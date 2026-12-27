@@ -1,0 +1,1 @@
+@reference class File{}function bad():File{return (move)(new File());}export function main(): void {}

@@ -1,0 +1,1 @@
+export function type(): boolean { return true; } export function as(): boolean { return false; }

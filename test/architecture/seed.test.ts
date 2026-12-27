@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename, join, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import { checkBoundaries, checkImport, checkMap } from "./modules.ts";
@@ -8,14 +8,32 @@ import { allowed, host, portable, standalone } from "./inventory.ts";
 
 const inputs = new Set([...portable, ...host]);
 
+// Only the closed verifier may obtain the constructor. Check the original
+// export name so a rename, a namespace or a re-export cannot bypass this.
+function checkVerified(file: string, path: string, node: ts.ImportDeclaration | ts.ExportDeclaration): void {
+    if (file === "verify/checks/verify.ts" || !path.endsWith("/verified.js")) return;
+    if (join(file, "..", path).replaceAll(sep, "/") !== "core/bodies/verified.js") return;
+    const names = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
+    if (ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) return;
+    if (names === undefined && ts.isImportDeclaration(node)) return;
+    assert.ok(names && (ts.isNamedImports(names) || ts.isNamedExports(names)), file + " exposes the Verified constructor");
+    for (const item of names.elements) {
+        if ((item.propertyName ?? item.name).text === "Verified") assert.ok(item.isTypeOnly, file + " imports the Verified constructor");
+    }
+}
+
 function dependencies(file: string, source: string): Map<string, boolean> {
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, file === "core/bodies/verified.ts");
     const imports = new Map<string, boolean>();
     function collect(node: ts.Node): void {
+        if (file === "core/bodies/verified.ts" && ts.isIdentifier(node) && node.text === "Verified") {
+            assert.ok(ts.isClassDeclaration(node.parent) || ts.isTypeNode(node.parent), file + " uses the Verified constructor");
+        }
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             const path = node.moduleSpecifier;
             if (path === undefined) return;
             if (!ts.isStringLiteral(path)) assert.fail(file + ": expected a module path");
+            checkVerified(file, path.text, node);
             const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly;
             imports.set(path.text, !typeOnly || imports.get(path.text) === true);
         }
@@ -58,12 +76,33 @@ function checkCycles(graph: Map<string, string[]>) {
     for (const file of graph.keys()) visit(file);
 }
 
+// The part index assigns all chapters of a subject to the same owner.
+function chapters(directory: string): Map<string, string> {
+    const parts = new Map<string, string>();
+    const index = readFileSync(join(directory, "README.md"), "utf8");
+    const table = index.split("| Part | Contents | File |")[1]!.split("\n\n")[0]!;
+    for (const line of table.split("\n")) {
+        const part = /^\| (\d+) \|/.exec(line);
+        if (!part) continue;
+        for (const link of line.matchAll(/\]\(([^)]+\.md)\)/g)) {
+            const file = link[1]!;
+            assert.ok(!parts.has(file), "Duplicate chapter " + file);
+            parts.set(file, part[1]!.padStart(2, "0"));
+        }
+    }
+    const files = readdirSync(directory, { recursive: true, encoding: "utf8" })
+        .filter(name => name.endsWith(".md") && name !== "README.md")
+        .map(name => name.replaceAll(sep, "/"));
+    assert.deepEqual([...parts.keys()].sort(), files.sort());
+    return parts;
+}
+
 test("the written files of each stage match the low-level design", () => {
     const planned = new Set<string>();
     const written = new Set<string>();
     const owners = new Map<string, string>();
     const directory = "spec/current/lld";
-    for (const file of readdirSync(directory, { recursive: true, encoding: "utf8" }).filter(name => /^\d+-.*\.md$/.test(basename(name)))) {
+    for (const [file, part] of chapters(directory)) {
         const text = readFileSync(join(directory, file), "utf8");
         for (const line of text.split("\n")) {
             if (!/^\| (?:[a-z][a-z0-9-]*\/|index \|)/.test(line)) continue;
@@ -71,17 +110,20 @@ test("the written files of each stage match the low-level design", () => {
             assert.ok(row, file + " has an invalid file row " + line);
             const path = row[1] + ".ts";
             assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
-            if (!row[2]) owners.set(path, basename(file).slice(0, 2));
+            if (!row[2]) owners.set(path, part);
             (row[2] ? planned : written).add(path);
         }
     }
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
+    const present = new Set(files);
+    for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
+    const missing = files.filter(file => !written.has(file));
+    const stale = [...written].filter(file => !present.has(file));
+    assert.deepEqual({ missing, stale }, { missing: [], stale: [] });
     checkMap(owners);
     checkBoundaries(owners);
-    for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
-    assert.deepEqual(files.sort(), [...written].sort());
 });
 
 test("the driver supplies every portable body and host declaration in root order", async () => {
@@ -145,6 +187,18 @@ test("all static imports obey decision ownership and runtime imports are acyclic
     ] as const) {
         assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";'), /cannot import/);
     }
+});
+
+test("only verify can import the Verified constructor", () => {
+    const file = "program/assembly/compile.ts";
+    const path = '"../../core/bodies/verified.js"';
+    for (const form of ["import { Verified }", "import { Verified as V }", "import * as rows", "export *", "export { Verified as V }"]) {
+        assert.throws(() => dependencies(file, form + " from " + path), /Verified constructor/);
+    }
+    assert.throws(() => dependencies("core/bodies/verified.ts", "const V = Verified; new V();"), /Verified constructor/);
+    dependencies(file, "import { type Verified as V, Facts } from " + path);
+    dependencies(file, "import type { Verified } from " + path);
+    dependencies("verify/checks/verify.ts", "import { Verified } from " + path);
 });
 
 test("the inventory sees type edges and re-exports, and refuses dynamic loading", () => {

@@ -1,0 +1,1 @@
+function id<T extends ImplicitlyCopyable>(x:T):T{return x;}function use():uint32{return id(1);}export function main(): void {}

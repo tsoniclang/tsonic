@@ -1,0 +1,1 @@
+function choose(a:boolean|string,b:boolean|string,c:boolean):boolean {return false;}function choose(a:boolean,b:string,c:boolean):boolean {return true;}function choose(a:boolean,b:string,c:boolean|string):string {return 'first';}function use():string {return choose(true, 'x', true);}export function main(): void {}

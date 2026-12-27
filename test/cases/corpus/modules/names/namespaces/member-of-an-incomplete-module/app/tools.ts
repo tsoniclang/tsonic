@@ -1,0 +1,1 @@
+export function read(): string { return "\d"; }

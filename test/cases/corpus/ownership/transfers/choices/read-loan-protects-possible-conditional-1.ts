@@ -1,0 +1,1 @@
+class Token{}function pair(first:Token,second:Token):void{}function run(flag:boolean,other:boolean):void{let left=new Token();let right=new Token();pair(flag?left:right,move(left));}export function main(): void {}

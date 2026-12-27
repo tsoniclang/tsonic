@@ -1,0 +1,2 @@
+class Box<T extends { n: int32 }> { private v: T; constructor(v: owned<T>) { this.v = move(v); } get(): int32 { return this.v.n; } }
+export function run(): int32 { const b = new Box<{ n: int32 }>({ n: 5 }); return b.get(); }

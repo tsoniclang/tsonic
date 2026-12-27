@@ -1,0 +1,1 @@
+const result=int8(0.0/0.0);export function main(): void {}

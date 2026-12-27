@@ -1,0 +1,1 @@
+import { each } from "./native"; function named(i: uint32): void {} function send(k: (i: uint32) => void): void { each(k); } function relay(k: (i: uint32) => void): void { send(k); } export function run(): void { relay(named); relay(i => named(i + 1)); }

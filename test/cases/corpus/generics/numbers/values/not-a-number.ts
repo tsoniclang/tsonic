@@ -1,0 +1,2 @@
+function f<T extends int32 | float64>(x: T): boolean[] { return [x === x, x !== x, x < x, x <= x]; }
+export function run(): boolean[] { const a = f(0.0 / 0.0); const b = f(int32(1)); return [a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]]; }

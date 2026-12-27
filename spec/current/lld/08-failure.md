@@ -1,13 +1,14 @@
 # 8. Failure and finish
 
-[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Evaluation](07-evaluation.md)
+[Design index](README.md) · [Core and Program](program/checked-program.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Evaluation](07-evaluation.md)
 
-This part adds `throw`, `try`, `catch` and `finally`, and completes the checks of `@drop` and `@finish` on paths with an error. `using` needs a lock and is in part 9. So are the edges `closed` and `released`.
+This part adds `throw`, `try`, `catch` and `finally`, and completes the checks of `@drop` and `@finish` on paths with an error. `using` needs a lock and is in part 9. Part 9 also covers `closed`. Failure of an end is always keyed by the action in its context.
 
 ## 1. Files
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| typing/bodies/handlers | Check the handler and finalizer of a protected statement with their incoming flow | Choosing a runtime destination |
 | types/builtins/faults | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
 | flow/routes | The open scopes, loops and protected regions, where each way out arrives, which way out is also a way to a handler, and what waits for a finalizer | Meaning of a fact |
 | signatures/relations/releases | Whether the release of a value of a type can fail | Which values are released |
@@ -28,15 +29,15 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | Operation | Can fail |
 | --- | --- |
 | `Leave` with `ThrowExit` | always |
-| `Call` of an instance | if its body can let an error out |
-| `Call` of a function value whose body is known (part 6) | if this body can let an error out |
+| `Call` of an instance | If an ordinary call or construction can let an error out at entry. Task and producer execution deliver errors later. |
+| `Call` of a known function value | Apply the entry contract of the selected body or external. |
 | `Call` of another function value, an interface or an open target | always |
 | `Call` of a built-in operation | if its constant in `types/builtins/operations` says so, which is the only place that decides it. It can depend on the number of inputs: `find` of a text fails only with a start, and a `slice` of a whole array never. |
-| `Call` of an operation of a library | if its contract does not say that it cannot ([part 14](14-descriptions.md)) |
+| `Call` of a library operation | Its external mayFail at entry. Later execution and close have their own may answers. |
 | `Find` of a map, `Split` | if the field `fails` is true: `m[key]` of a map, and `split` with a place that is not known to be inside |
-| the step of a sequence (`Advance`) | always ([part 15](15-iteration-and-async.md)) |
+| `Advance` | Only Produce can fail directly, on a failed request. An end of its work can fail separately. |
 | `Compare` of two positions | always, because their texts can be different |
-| `Await` | always |
+| `Await` | A possible failure of the task execution. Keep this way unless the actual contract excludes it. |
 | `Bound` | if the field `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/builtins/faults` says |
 | `OpenCompute` | if the operation can fail for one member of the bound ([part 5](05-generics.md)) |
@@ -49,6 +50,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | any with a known result | the calculation has a result |
 | `/` and `%` on integers | the divisor is known and not 0. A checked signed `/` also needs a divisor other than -1. |
 | `<<` and `>>` | the count is known and less than the width. A checked `<<` also needs the count 0. |
+| `x ** n` on integers | the exponent is known to be 0 or 1, even under `checked` |
 | other arithmetic | it is not `checked` |
 | float to integer | the operand is known and in range |
 | integer to integer | it is not `checked`, or the target has every value of the source |
@@ -68,7 +70,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | everything else, also a loan, `Weak`, a guard and `Error` | cannot fail |
 | `Slice<T>` | cannot fail. A slice owns nothing, whatever its elements are. Writing `s[i] = value` through it releases the old element, and then the type of the element answers. |
 
-**The function in a slot.** `verify/obligations/fallible` asks `verify/effects/suppliers` what filled the whole slot. It follows a single write, move, copy or loan to a named function, a function made by `code` or an arrow. A named function and a function made by `code` have no captures. For an arrow the same question applies to its owned captures. Only when the whole release cannot fail does verify publish the supplier in [the facts](00-core-and-program.md#which-releases-can-fail). This is the same decision that selects the failed-release edge. A slot filled on two branches, a replacement, a loan for change, an input, a capture at entry to a body, a field and an element have no such proof.
+**The function in a slot.** `verify/obligations/fallible` asks `verify/effects/suppliers` what filled the whole slot. It follows a single write, move, copy or loan to a named function, a function made by `code` or an arrow. A named function and a function made by `code` have no captures. For an arrow the same question applies to its owned captures. Only when the whole release cannot fail does verify publish the supplier in [the facts](program/checked-program.md#which-releases-can-fail). This is the same decision that selects the failed-release edge. A slot filled on two branches, a replacement, a loan for change, an input, a capture at entry to a body, a field and an element have no such proof.
 
 Check the slot and its type before walking captures. An unowned slot or an infallible type ends the question. Only a supplied closure with captures needs a work list. Mark the root as seen before following its owned captures. Keep the proof of the supplier only after every such capture has passed.
 
@@ -83,7 +85,7 @@ So `clear` of an `int32[]` cannot fail and does not make a handler reachable, an
 - `error.message` is a call of the built-in operation `error text` with the error as its receiver. Its result is a new owned `string`, so the error is only read, and no loan remains. It cannot fail. It is no place: an assignment to it is refused like one to the result of another call. Another name after the point is FIELD04.
 - The text of a language fault belongs to its `Fault` in `types/domains/operators`. A backend takes it from there, or a test compares each of its texts with this file. `faultReentry` and `faultGroup` are for a lock and for a match, which no evaluation has.
 
-**Exits.** `flow/routes` has a stack of open destinations: the step and the end of each loop, each handler, each finalizer. A destination collects the state of every path that arrives. A state is whether control gets there, and the facts of the walk. A `Route` is the kind of a path: `next`, `break`, `continue`, `return` or `error`.
+**Exits.** `flow/routes` has a stack of open destinations: the step and the end of each loop, each handler, each finalizer. A destination collects the state of every path that arrives. A state is whether control gets there, and the facts of the walk. A `Route` records whether a path takes `next`, `break`, `continue`, `return`, `error` or `closed`. A suspension can send `closed` through the enclosing finalizers past ordinary handlers, as in [part 0, section 5](program/checked-program.md#5-control-releases-and-failure).
 
 | Function of `Routes` | When |
 | --- | --- |
@@ -144,7 +146,7 @@ A round of a loop that is repeated can have sent paths to a handler or a finaliz
 
 - The body, the handler and the finalizer are one `Scope` each.
 - The slot of the error belongs to the scope of the handler. It is full when that scope opens.
-- An `Error` has a text and nothing else. A string is not released. So the error owes nothing, and neither slot is ever released.
+- An Error owns its immutable message. Move the current error from the root error home into pending before entering a finalizer. Initialize the handler scope before moving the error into the catch slot. A transfer clears its old home. No release of the message can raise an error.
 - `pending` belongs to a scope that contains nothing but the `Protect`. So whatever leaves the finalizer also leaves this scope. Without a finalizer there is no `w`.
 - `throw` prepares its operand in the scope of the expression, like the argument of a call.
 - `return` stores its value in a result slot and leaves. The value waits there while finalizers run.
@@ -193,80 +195,50 @@ the ordinary abandonment of a known pending task.
 **How it is found.** The answer for one body depends on those for the bodies that it calls and for the cleanup methods that its releases run. So it is a fixed point:
 
 1. `link` notes once for each body what it names: the bodies of its calls, and the cleanup methods of every type that it can release. These are the types of its owned slots, of the places that a `Write` changes, and of the elements that a call removes, also behind a loan: `x.clear()` and `x = null` release something that no slot of the body owns. A link says nothing about the way that leads there.
-2. `solve` walks every body with what is known so far. At first nothing fails except by itself. `scan` walks one body along all its edges and gives an `Escaped`: `written`, if an error of an operation gets out, here or in something that is called, and `fails`, if that or the error of a release does.
-3. If the answer for a body grows, all that name it are walked again. An answer only grows, from nothing to a release and then to an operation, so each body changes at most twice.
+2. `solve` walks every body with what is known so far. At first nothing fails except by itself. `scan` walks one body along all its edges and gives an `Escaped`: `written`, if an error of an operation gets out, here or in something that is called, `fails`, if that or the error of a release does, and independently `closes`, if a close can deliver an error to its caller.
+3. If the answer for a body grows, all that name it are walked again. An answer only grows, from nothing to a release and then to an operation, plus the independent close bit. Each body changes at most three times.
 
 `scan` is the walk for ownership without findings, because only that one knows what a release still finds. If nothing that the body can release fails, there is no such edge, and a walk without facts gives the same answer for less work. The choice is made from the same `Course` in each round.
 
-At an edge out of the root scope the operation decides. The error of a release counts as `fails`. A `throw`, and an operation that fails and is no call of a known body, count as `written`. The call of a known body has the answer of that body. An edge that closes the body does not count, because nobody inside of the program gets its error.
+At an edge out of the root scope the operation decides. The error of a release counts as `fails`. A `throw`, and an operation that fails and is no call of a known body, count as `written`. The call of a known body has the answer of that body. An error delivered only to the closer sets `closes` alone. Apply the same rule to a sequence, an asynchronous sequence and a task.
+
+A jump out of a closing finalizer restores ordinary handler selection on arrival (part 0, section 5). It does not erase the origin of that execution. For each escaping failure, include the close effect if a closed edge can lead to it, including through a loop step, a handler or a further release. For example, in `for (...; test; step()) { try { yield item; } finally { continue; } }`, an error from `step()` can reach the closer even when the step never returns. Follow the recorded predecessors of escaping failures, sharing visited points and matching finalizer returns with their own callers. An ordinary failure before the first suspension alone contributes no close effect.
 
 **What is not known yet.** The walks before the end of `solve` ask with `askEffects`. Two things follow:
 
-- A handler counts as reached if a call of a function is in the body, whether or not this function can fail. A task or a sequence does not count, since its errors stay inside until an `await`, a step or the closing. The error itself gets out only if the function can fail.
+- A call of an ordinary body can reach a handler before its answer is known. The error itself gets out only if the body can fail. A call that starts a task or a sequence cannot reach that handler through an error of its later execution or close.
 - A refused operation concludes nothing. It has its finding when the body is verified.
 
-The bodies of tasks and of sequences are not walked here, because their errors do not go to the caller. Verification walks every body in the end, with all answers, and finds the moves, loans, threads and demands on the same edges.
+Keep three effects apart. The caller sees only failure at entry. `solve` walks task and sequence bodies for failure during execution (delivered at an `await` or a step) and failure on close (delivered to the closer). An external has its own answer for each effect. Verification walks every body in the end, with all answers, and finds the moves, loans, threads and demands on the same edges.
 
 **`@drop`.** A hook that can let out an error of an operation of the source, by itself or in something that it calls, is DROP03 at its block, related to the method. This is `written` ([part 9](09-concurrency.md#4-closing-and-failing-releases)), and not `fails`: an error that comes only from a release, such as closing a task, may leave the hook. It is asked after `solve`, for each hook of the program in `program/search/bodies`, and for those of generic classes in their definition in `program/templates/templates`, whether or not somebody makes such an object. Both use `contained` of `program/templates/groups`. [Part 5](05-generics.md#what-a-definition-lets-out) says what the definition can know.
 
 **Tests.** In `tsonic-mojo/test/cases`, `failure/releases/tasks` and `failure/releases/hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. The next two groups occur in both `test/cases/corpus` of the compiler and `test/cases` of the Mojo target. `failure/releases/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/handlers/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](details/12-case-format.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
 
-## 6. The walk through a protected region
+## 6. A protected region
 
-`Forward` gets a frame for `Protect`. It has the phase (body, handler or finalizer), the state that arrives at the handler, and the edges that wait.
+For each arrival use the start, current waiting row and closing point of part 0. Leave only the scopes crossed before the first destination. A handler in the body catches an ordinary escaping error before the surrounding finalizer. An error of the handler bypasses that handler. An error while closing bypasses handlers enclosing the suspension. A handler local to the cleanup still protects its own body.
 
-**An edge goes outwards** from its operation through the open frames. At a scope the rule records the exit, and the slots of the scope become empty if control can go on somewhere in this body. At a loop a jump arrives if the loop is its destination. At a protected region:
-
-| Phase | An error | A return or a jump |
-| --- | --- | --- |
-| body, with a handler | arrives at the handler | waits, if there is a finalizer |
-| body without a handler, or handler | waits, if there is a finalizer | the same |
-| finalizer | goes on outwards, and what waited is abandoned | the same |
+A return or jump waits at each intervening finalizer. The same applies to an error without a nearer eligible handler. The finalizer can complete and resume the saved route, or displace its reason. A local catch or jump inside the finalizer does not displace the outer reason. In `try { return make(); } finally { note(); }` only an escaping error of note loses the result.
 
 **Groups.** The finalizer can end in a different state for each edge that waits. An object can be there for one and be gone for another:
 
     const tx = new Tx();
     try { first(); move(tx).commit(); second(); } finally { note(); }    // FINISH02 at first(), not at second()
 
-One walk with a join of all edges would report both. One walk for each edge would take too long. The state at a finalizer depends on few edges, because the slots inside the body are gone. So edges with the same state are one **group**, whatever kind of exit they are, and the finalizer is walked once for each group. An edge has the state of the edge before it if no key that lives longer than the region has another value now. The log of `flow/facts` answers this, so a call that fails does not cost what the body has stored before it. Afterwards each edge of the group goes on outwards from the state at the end, with exits of its own.
-
-**Facts of the finalizer.** The body of the finalizer exists once, so each operation in it has one list of releases for each edge, valid for all groups. If there is more than one group, one more walk starts with the join of all groups. The two kinds of walk differ in what the rule records:
-
-| Walk | Findings | Exits, previous values, fills and drains | Edges that leave the finalizer |
-| --- | --- | --- | --- |
-| one for each group | yes | no | go on and arrive |
-| the join | no | yes | go on and record exits, but arrive nowhere outside of the finalizer |
-| the only group | yes | yes | go on and arrive |
-
-Two walks can find the same mistake. It is reported once.
-
-An edge from the walk of the join can wait at a finalizer further out. It is a member of a group there too, and it records its exits after that finalizer. The same edge of the other walks does not record them. So for each scope and edge there is exactly one exit, for the join of all states in which control can take it.
-
-*Why the join is right for the facts and wrong for findings.* A list for a joined state names a flag for each owner that is there on some paths only, and the flag is right on each path. A finding for a joined state can combine two edges that never come together.
-
-*Cost.* A finalizer inside `n` other finalizers is walked at most `(g + 1)^n` times for `g` groups. Each step is charged. A loop in a finalizer starts each walk of the finalizer without what earlier visits have learned, because the groups of two rounds need not correspond. Within one walk of the finalizer the claim of [part 3](03-ownership.md#4-loops) holds unchanged.
+For each way into a finalizer preserve the corresponding presence, remaining duties and waiting transfer. The facts, effects and findings must cover the same arrivals. Sharing requires agreement on the affected state and the remaining destinations. A conditional action needs its checked guard. Include failures reachable only through cleanup. The [checker method](details/03-checker.md#6-finalizers-and-handlers) describes grouping, cost and validation.
 
 ### What the rules are told
 
-`Rule` gets five methods:
+For each arrival supply the exact pending reason, its result or error slot, the parent waiting context and the selected route. A handler opens with its error slot filled. End the waiting result once when it is displaced. Retain it when control stays inside the finalizer. A result waiting at an outer finalizer is unaffected until its own transfer is displaced.
 
-| Method | Meaning |
-| --- | --- |
-| `record(findings, facts)` | what to record from now on |
-| `arrive(facts, protect, edge, slot)` | The edge arrives at the handler or waits for the finalizer. `slot` is that of the error, or the one that the return names, or null. |
-| `resume(facts, protect, edge, slot)` | The finalizer has ended and the edge goes on. An error is no longer in `slot`. |
-| `abandon(facts, scope, edge, slot)` | Control leaves the finalizer by another edge, and the return that waits with this slot does not go on. Called for each such slot, before the exit of `scope`, which is `w`. |
-| `lose(facts, scope, edge, slot)` | The release of a return has failed, and the error stops at this region: it arrives at the handler or waits for the finalizer. The result in `slot` does not go with it. `scope` is that of the body or of the handler that the edge comes from. Called before `arrive`. |
-
-**Ownership.** An error that arrives fills the slot. A result slot belongs to the root scope, so a waiting result is added to the exit of `w` by `abandon` and is empty afterwards. A value that must be finished gives FINISH02 there. If several returns wait with the same state, the finding names the first of them. A `return` in the finalizer has a slot of its own. It stores its value first, and the one that waited is released when control leaves.
-
-Which slots `abandon` concerns is known from the edges: those that the returns name which wait for this finalizer. A result that waits for a finalizer further out is not among them.
+An error during that end takes the place of the previous error. Follow the action's failure answer even when there is no further ordinary operation. A displaced value requiring explicit finish is an error at the displacement.
 
     try { return new Tx(1); } finally { return new Tx(2); }    // FINISH02 at the second return, related to the first
 
-**A lost result.** `lose` adds the exit `(return, released)` to the scope of the region ([part 0](00-core-and-program.md#a-result-that-nobody-gets)), after the lists of the scopes inside. The slot is empty afterwards, so the handler, the finalizer and the exits further out do not see the value. A value that must be finished gives FINISH02 at the return. A loan in the result ends here too: it is a use, like the end in `abandon`. A constructor keeps its object. If the return comes from a finalizer, `abandon` for the results that waited for it comes first, on the way of the edge, and `lose` where the edge stops.
+**A lost result.** Put Lose on the selected failure route at the [loss point](program/checked-program.md#a-result-that-nobody-gets). The handler, finalizer and outer scopes then see the empty slot. A mandatory finish gives FINISH02 at the return. Ending a result loan is a use. A constructor keeps its object through internal handlers and finalizers. Only escape ends an undelivered receiver. A return leaving a finalizer first disposes of any older result it displaces. If the new return itself fails, its own result ends where its failure route requires.
 
-**A flag of an abandoned result** can be read again: `break` in a finalizer, and a later `return`. So this holds for all targets: *a release of an exit that depends on a flag clears the flag*. It can be left out if the exit belongs to the scope of the flag, because nobody reads the flag afterwards. The releases before a write do not do this: the changes on the edges of the write still ask for the flag. A release that `abandon` or `lose` adds always names the flag.
+**A flag of a lost result** can be read again after a break in a finalizer and a later return. Read the guards of each action before its changes. Clear the duty before ending that owner. A replacement has a separate Install even if the old end failed. A target may omit a redundant flag store only when no reader remains.
 
 **Loans.** A waiting result is used at the end: when the return leaves the root scope, and also when it is abandoned. If the finalizer broke one of its loans, that is LOAN02 at the operation that broke it, related to the `return`.
 
@@ -276,7 +248,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 
     try { const m: mut<P> = p; return m.n; } finally { note(); }    // accepted
 
-**Continuations.** Each `arrive` at a finalizer is a row `Continuation { edge, slot }` of the `Protect`.
+**Continuations.** Each arrival supplies the Waiting row of part 0 with its parent, reason, payload and resume route. A finalizer may share code across activations. Each invocation or suspended frame owns its pending state.
 
 ## 7. Rules
 
@@ -298,5 +270,9 @@ The return ends the scopes around it before the finalizer runs. That does not br
 - A finalizer in a finalizer where the inner one is left by a return that replaces the result, and one where the evaluation of the new result fails. Unequal groups in both, while the outer walk records no facts.
 - Random bodies with nested `Protect`, loops, returns, jumps and throws in every phase. The interpreter runs them with the facts of verify and checks that each owner is released exactly once. A second implementation of the rules, by enumeration of paths, gives the same findings.
 - Exact exits, flags and continuations of small bodies: a result that is replaced, one that is abandoned by `break` and by an error and then returned again, an error that waits, a finalizer in a finalizer with two groups each, a loop in a finalizer, a handler that throws, a handler that nothing reaches.
-- The 71 programs of the comparison with 0.2.0 on codes, positions and related positions, and the emitted JavaScript of those that are accepted, with an error at each operation that can fail.
+- Keep every failure program of the [reference release](12-cases.md#6-whole-projects). Compare codes, positions and related positions. Check the emitted JavaScript of accepted programs with an error at each operation that can fail.
 - A finalizer after 1,000 operations that can fail, and finalizers in finalizers up to the depth limit, with the work that they are charged.
+
+## Required results
+
+- Checks that depend on the paths to a place say nothing about code that no path reaches. A second store to a readonly field after a `return` is accepted, and an assignment there narrows its destination like any other. The paths out of such code do not count behind it either: a handler for a block that cannot fail changes nothing after the `try`.

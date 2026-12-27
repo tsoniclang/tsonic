@@ -1,0 +1,1 @@
+export function f(x: uint32): uint32 { return x + (true ? 2 : 3); }

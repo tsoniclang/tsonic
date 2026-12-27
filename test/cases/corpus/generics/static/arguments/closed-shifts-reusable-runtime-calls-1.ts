@@ -1,0 +1,1 @@
+function run():int32{return scale<32>(1);}function scale<N extends comptime<uint32>>(v:int32):int32{return v<<N;}export function main(): void {}

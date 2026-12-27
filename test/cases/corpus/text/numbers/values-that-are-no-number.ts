@@ -1,0 +1,1 @@
+export function run(zero: float64): string { return `${zero / zero} ${1.0 / zero} ${-1.0 / zero} ${-zero}`; }

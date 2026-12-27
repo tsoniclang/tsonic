@@ -1,0 +1,1 @@
+function overwrite(values:mut<int32[4]>):void{values[1]=true;}export function main(): void {}

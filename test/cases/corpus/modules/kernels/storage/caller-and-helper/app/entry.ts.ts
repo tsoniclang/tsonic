@@ -1,0 +1,1 @@
+import { each, Memory, read, write, cells } from "./native"; function put(m: Memory): void { write(m); } export function run(input: Memory): void { each(i => { read(input); put(input); }); }

@@ -1,0 +1,1 @@
+class First{constructor() implements Movable{}}export function main(): void {}

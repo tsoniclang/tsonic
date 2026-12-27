@@ -18,6 +18,13 @@ test("front end layers own their data and depend only on earlier stages", () => 
 test("readers of a verified body choose reached operations or all positions explicitly", () => {
     const file = "program/targets/calls.ts";
     const plain = "for (let i = 0; i < rows.operations.count(); i += 1) read(i)";
+    const raw = plain.replace("rows.operations.count()", "code.body.operationCount()");
+    assert.throws(() => inspect(file, raw), /nextReached/);
+    assert.throws(() => rules.inspect({ ...frontend, folders: ["emit"] }, "emit/body.ts", raw), /nextReached/);
+    assert.throws(() => inspect(file, "const n = body.operationCount(); while (i < n) i++"), /nextReached/);
+    assert.throws(() => inspect(file, "const n = body.operationCount; while (i < n()) i++"), /aliases operationCount/);
+    inspect(file, "const allOperations = body.operationCount(); for (let i = 0; i < allOperations; i++) read(i)");
+    inspect(file, "const marks = zeros(body.operationCount()); if (code.reached(id)) read(code.nextReached(0))");
     assert.throws(() => inspect(file, plain), /nextReached/);
     assert.throws(() => rules.inspect({ ...frontend, folders: ["emit"] }, "emit/body.ts", plain), /nextReached/);
     assert.throws(() => inspect(file, "const n = rows.operations.count(); while (i < n) i++"), /nextReached/);

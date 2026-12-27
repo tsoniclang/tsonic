@@ -1,0 +1,1 @@
+type Opt<T> = T | null;type Bad = Opt<void>;export function main(): void {}

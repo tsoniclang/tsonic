@@ -1,0 +1,1 @@
+export function run(): int32 { const f = (b: boolean) => { if (b) return 1; return "a"; }; const x: int32 | string = f(true); const y: int32 | string = f(false); return (is<int32>(x) ? 1 : 0) + (is<string>(y) ? 2 : 0); }

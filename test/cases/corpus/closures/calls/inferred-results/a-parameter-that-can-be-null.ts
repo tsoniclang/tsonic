@@ -1,0 +1,2 @@
+function maybe<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(a: T, call: ((a: T) => U) | null): origins<U | null, call> { return call === null ? null : call(a); }
+export function run(): int32 { const t: boolean | null = maybe("a", a => a === "a"); return t === null ? 0 : t ? 1 : 2; }

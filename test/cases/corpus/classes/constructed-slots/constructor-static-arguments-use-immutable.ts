@@ -1,0 +1,1 @@
+class Dim<N extends comptime<uint32>>{}function make():Dim<3>{const size=uint32(3);const local=new Dim<size>();return new Dim<size>();}export function main(): void {}

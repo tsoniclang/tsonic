@@ -1,0 +1,1 @@
+export interface Show {show():int32;}

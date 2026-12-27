@@ -115,7 +115,7 @@ class Candidates {
         for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
             const item = file.rows.child(0, index);
             const data = file.rows.production(item);
-            if (is<ModuleList>(data)) this.imported(file, item, data, types, values);
+            if (is<ModuleList>(data) && data.path !== null) this.links(file, item, data, types, values);
             else if (is<Routine>(data)) values.intern(nameAt(file, item + data.name.offset));
             else if (is<ModuleConstant>(data)) this.constant(file, item + data.name.offset, values);
             else if (is<TypeAlias>(data)) types.intern(nameAt(file, item + data.name.offset));
@@ -127,6 +127,8 @@ class Candidates {
         }
         for (let node: uint32 = 0; node < file.count(); node += 1) {
             const data = file.rows.production(node);
+            // Local exports can name a declaration or import later in the file.
+            if (is<ModuleList>(data) && data.path === null) this.links(file, node, data, types, values);
             if (!is<Identifier>(data)) continue;
             const type = data.role.same(typeNameRole) || data.role.same(typeHeadName);
             if (!type && !data.role.same(valueNameRole) && !data.role.same(constructorNameRole)) continue;
@@ -139,7 +141,7 @@ class Candidates {
     }
 
     // A list without a path uses the names, and one with a path that exports does not touch them.
-    private imported(this: mut<Candidates>, file: ParsedFile, item: uint32, data: ModuleList, types: mut<TextIndex>,
+    private links(this: mut<Candidates>, file: ParsedFile, item: uint32, data: ModuleList, types: mut<TextIndex>,
         values: mut<TextIndex>): void {
         const exporting = data.role.same(moduleExportList) || data.role.same(moduleTypeExport);
         if (exporting && data.path !== null) return;
@@ -149,8 +151,9 @@ class Candidates {
             if (!is<Link>(link)) throw new Error("Expected a module link");
             const alias = link.alias;
             const name = nameAt(file, node + (alias === null || exporting ? link.name.offset : alias.offset));
-            if (exporting) this.names.intern(name);
-            else {
+            if (exporting) {
+                if (types.lookup(name) === null && values.lookup(name) === null) this.names.intern(name);
+            } else {
                 types.intern(name);
                 values.intern(name);
             }
@@ -193,8 +196,10 @@ export class Requests {
     private collectAmbients(this: mut<Requests>, discovery: Discovery): void {
         while (this.ambients < discovery.ambientCount()) {
             const row = discovery.ambientAt(this.ambients);
-            this.slot(row.address, row.place, row.specifier);
             this.ambients += 1;
+            const address = row.address;
+            if (address === null) continue;
+            this.slot(address, row.place, row.specifier);
             if (this.package(row.owner) !== null) continue;
             // The files that were read before have to be read for this package.
             this.searched = 0;
@@ -312,7 +317,8 @@ export class Requests {
 
     private ambient(discovery: Discovery, id: AddressId): boolean {
         for (let position: uint32 = 0; position < discovery.ambientCount(); position += 1) {
-            if (discovery.ambientAt(position).address.same(id)) return true;
+            const address = discovery.ambientAt(position).address;
+            if (address !== null && address.same(id)) return true;
         }
         return false;
     }

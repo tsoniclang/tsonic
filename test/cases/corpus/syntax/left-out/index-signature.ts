@@ -1,0 +1,1 @@
+type A = { [k: string]: int32 };

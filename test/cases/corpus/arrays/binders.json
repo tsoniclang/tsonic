@@ -3,65 +3,13 @@
     {
       "rule": "an extent is one typed term across array, index and forwarded static arguments",
       "cases": [
+        { "name": "extent-one-typed-term-across", "accepted": true },
         {
-          "name": "extent-one-typed-term-across",
-          "source": [
-            "const four:uint32=4;",
-            "function keep<N extends comptime<uint32>>(items:float32[N],index:Index<N>):void{}",
-            "function run(items:float32[four],index:Index<4>,more:float32[8],other:Index<8>):void{",
-            "    const local:uint32=4;",
-            "    keep<4>(items,index);",
-            "    keep<local>(items,index);",
-            "    keep<four>(items,index);",
-            "    keep<8>(more,other);",
-            "}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "fixed-extent-comptime",
-          "source": [
-            "",
-            "function twice(n: uint32): uint32 {",
-            "    return n + n;",
-            "}",
-            "",
-            "const size: uint32 = comptime(twice(2));",
-            "",
-            "function pick<N extends comptime<uint32>>(",
-            "    row: int32[N],",
-            "    index: uint32",
-            "): int32 {",
-            "    return row[index];",
-            "}",
-            "",
-            "export function f(index: uint32 | null): int32 {",
-            "    const row: int32[size] = [5, 7, 9, 11];",
-            "    return pick(row, index ?? 0);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["f"],
+          "name": "fixed-extent-comptime", "library": true, "accepted": ["f"],
           "calls": [{ "call": "f", "with": [null], "gives": 5 }, { "call": "f", "with": [2], "gives": 9 }]
         },
         {
-          "name": "fixed-extent-literal",
-          "source": [
-            "",
-            "function pick<N extends comptime<uint32>>(",
-            "    row: int32[N],",
-            "    index: uint32",
-            "): int32 {",
-            "    return row[index];",
-            "}",
-            "",
-            "export function f(index: uint32 | null): int32 {",
-            "    const row: int32[4] = [5, 7, 9, 11];",
-            "    return pick(row, index ?? 0);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["f"],
+          "name": "fixed-extent-literal", "library": true, "accepted": ["f"],
           "calls": [{ "call": "f", "with": [null], "gives": 5 }, { "call": "f", "with": [2], "gives": 9 }]
         }
       ]
@@ -71,66 +19,29 @@
       "cases": [
         {
           "name": "array-index-slots-require-declared-1",
-          "source": "type Bad=Index;export function main(): void {}",
           "refused": [{ "code": "SIG03", "at": "Index", "start": 9, "end": 14, "expected": 1, "actual": 0 }]
         },
         {
           "name": "array-index-slots-require-declared-2",
-          "source": "type Bad=Index<4,8>;export function main(): void {}",
-          "refused": [
-            { "code": "SIG03", "at": "Index<4,8>", "start": 9, "end": 19 },
-            { "code": "KIND03", "at": "4", "start": 15, "end": 16 },
-            { "code": "KIND03", "at": "8", "start": 17, "end": 18 }
-          ]
+          "refused": [{ "code": "SIG03", "at": "Index<4,8>", "start": 9, "end": 19 }, { "code": "KIND03", "at": "4", "start": 15, "end": 16 }, { "code": "KIND03", "at": "8", "start": 17, "end": 18 }]
         },
-        {
-          "name": "array-index-slots-require-declared-3",
-          "source": "type Bad=float32[-1];export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "-1", "start": 17, "end": 19 }]
-        },
-        {
-          "name": "array-index-slots-require-declared-4",
-          "source": "type Bad=Index<true>;export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "true", "start": 15, "end": 19 }]
-        },
-        {
-          "name": "array-index-slots-require-declared-5",
-          "source": "type Bad=Index<4294967296>;export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "4294967296", "start": 15, "end": 25 }]
-        },
-        {
-          "name": "array-index-slots-require-declared-6",
-          "source": "type Bad=void[0];export function main(): void {}",
-          "refused": [{ "code": "SIG01", "at": "void", "start": 9, "end": 13 }]
-        },
+        { "name": "array-index-slots-require-declared-3", "refused": [{ "code": "KIND03", "at": "-1", "start": 17, "end": 19 }] },
+        { "name": "array-index-slots-require-declared-4", "refused": [{ "code": "KIND03", "at": "true", "start": 15, "end": 19 }] },
+        { "name": "array-index-slots-require-declared-5", "refused": [{ "code": "KIND03", "at": "4294967296", "start": 15, "end": 25 }] },
+        { "name": "array-index-slots-require-declared-6", "refused": [{ "code": "SIG01", "at": "void", "start": 9, "end": 13 }] },
         {
           "name": "array-index-slots-require-declared-7",
-          "source": "type Test<F extends typefn<1>>=F<int32>;type Bad=Test<Index>;export function main(): void {}",
-          "refused": [
-            { "code": "KIND02", "at": "Index", "start": 54, "end": 59, "related": [{ "at": "F extends typefn<1>", "start": 10, "end": 29 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Index", "start": 54, "end": 59, "related": [{ "at": "F extends typefn<1>", "start": 10, "end": 29 }] }]
         },
         {
           "name": "array-index-slots-require-declared-8",
-          "source": "function f(x:Index<4>):void{let n=uint32(4);const z:Index<n>=x;}export function main(): void {}",
-          "refused": [{"code":"CONST03","at":"n","start":58,"end":59,"reason":"A mutable local has no compile-time value.","related":[{"at":"let n=uint32(4);","start":28,"end":44}]}]
+          "refused": [{ "code": "CONST03", "at": "n", "start": 58, "end": 59, "reason": "A mutable local has no compile-time value.", "related": [{ "at": "let n=uint32(4);", "start": 28, "end": 44 }] }]
         },
-        {
-          "name": "array-index-slots-require-declared-9",
-          "source": "const width:int32=4;type Row=float32[width];export function run(): float32 { const row: Row = new float32[4](); return row[3]; }",
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0 }]
-        },
-        {
-          "name": "array-index-slots-require-declared-10",
-          "source": "const width:boolean=true;type Bad=Index<width>;export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "width", "start": 40, "end": 45 }]
-        },
+        { "name": "array-index-slots-require-declared-9", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
+        { "name": "array-index-slots-require-declared-10", "refused": [{ "code": "KIND03", "at": "width", "start": 40, "end": 45 }] },
         {
           "name": "array-index-slots-require-declared-11",
-          "source": "function run(width:uint32):void{is<Index<width>>(width);}export function main(): void {}",
-          "refused": [{"code":"CONST03","at":"width","start":41,"end":46,"reason":"A parameter gets its value when the program runs.","related":[]}]
+          "refused": [{ "code": "CONST03", "at": "width", "start": 41, "end": 46, "reason": "A parameter gets its value when the program runs.", "related": [] }]
         }
       ]
     }

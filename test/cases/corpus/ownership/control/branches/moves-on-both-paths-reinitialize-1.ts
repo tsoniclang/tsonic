@@ -1,0 +1,1 @@
+export function both(flag:boolean):int32{let value:int32=1;if(flag){const first=move(value);}else{const second=move(value);}value=2;return value;}export function main(): void {}

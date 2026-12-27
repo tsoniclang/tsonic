@@ -1,108 +1,378 @@
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
-import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { ClassLayout, Field } from "../../core/storage/layout.js";
-import { type borrow, move, type mut, type uint32 } from "../../platform/core.js";
-import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak, kindSlice,
-    grows, produces } from "../../types/domains/domains.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { neverFails } from "../../core/bodies/verified.js";
+import { type Call, elementUse } from "../../core/operations/call.js";
+import { ClosureBuild } from "../../core/operations/build.js";
+import type { ClosureId, DeliveryId, DeliveryKey } from "../../core/storage/key.js";
+import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
+import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../core/storage/layout.js";
+import type { CallSignature } from "../../core/storage/signature.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
+    kindAbsence, kindSlice, kindString, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { BodyList } from "../rows/body-list.js";
 import type { Program } from "../rows/program.js";
 
-// The edges between types, while they are collected. They go from a type to the types that contain it.
-class Containers {
-    // Only through what a value owns.
+export class FieldPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class ArmPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class ArgumentPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class WeakPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class DeliveryPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class InputPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly requirement: Id<Requirement> | null;
+
+    constructor(position: uint32, requirement: Id<Requirement> | null) {
+        this.position = position;
+        this.requirement = requirement;
+    }
+}
+
+export class ResultPart implements ImplicitlyCopyable {
+    readonly requirement: Id<Requirement> | null;
+
+    constructor(requirement: Id<Requirement> | null) { this.requirement = requirement; }
+}
+
+export class ImplementationPart implements ImplicitlyCopyable {
+    readonly delivery: DeliveryId;
+
+    constructor(delivery: DeliveryId) { this.delivery = delivery; }
+}
+
+export class CapturePart implements ImplicitlyCopyable {
+    readonly closure: ClosureId;
+    readonly position: uint32;
+
+    constructor(closure: ClosureId, position: uint32) {
+        this.closure = closure;
+        this.position = position;
+    }
+}
+
+export type PartPath = FieldPart | ArmPart | ArgumentPart | WeakPart | DeliveryPart | InputPart | ResultPart
+    | ImplementationPart | CapturePart;
+
+export class TypeEdge implements ImplicitlyCopyable {
+    readonly path: PartPath;
+    readonly type: TypeId;
+    readonly owned: boolean;
+    readonly inline: boolean;
+    readonly support: boolean;
+    readonly signature: boolean;
+    readonly exposure: boolean;
+    readonly access: PassingMode | null;
+
+    constructor(path: PartPath, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
+        this.path = path;
+        this.type = type;
+        this.access = access;
+        this.owned = access !== null && access.owned() && !signature;
+        this.inline = inline && this.owned;
+        this.support = !signature && ((access !== null && !access.owned()) || is<WeakPart>(path));
+        this.signature = signature;
+        this.exposure = true;
+    }
+}
+
+// The same ordered parts determine the graphs for each propagation direction.
+class Parts {
+    rows: List<TypeEdge>;
+    firsts: Uint32Vector;
+    tails: Uint32Vector;
+    next: Uint32Vector;
     owned: Graph;
-    // Also through a loan, and through a `Weak` or a `Guard`, which refer to something without owning it.
     named: Graph;
+    expose: Graph;
     reads: Uint32Vector;
     changes: Uint32Vector;
     functions: Uint32Vector;
     interfaces: Uint32Vector;
 
     constructor(count: uint32) {
+        this.rows = createList<TypeEdge>();
+        this.firsts = zeros(count);
+        this.tails = zeros(count);
+        this.next = new Uint32Vector(0xffff_ffff);
         this.owned = new Graph(count);
         this.named = new Graph(count);
+        this.expose = new Graph(count);
         this.reads = zeros(count);
         this.changes = zeros(count);
         this.functions = zeros(count);
         this.interfaces = zeros(count);
     }
 
-    private own(this: mut<Containers>, type: uint32, part: TypeId): void {
-        this.owned.connect(part.position, type);
-        this.named.connect(part.position, type);
+    add(this: mut<Parts>, type: TypeId, edge: TypeEdge): void {
+        const at = type.position;
+        const index = rowCount(this.rows) + 1;
+        appendRow(this.rows, edge);
+        this.next.append(0);
+        const last = this.tails.at(at);
+        if (last === 0) this.firsts.replace(at, index);
+        else this.next.replace(last - 1, index);
+        this.tails.replace(at, index);
+        const part = edge.type.position;
+        if (edge.exposure) this.expose.connect(at, part);
+        if (edge.owned) this.owned.connect(part, at);
+        if (edge.owned || edge.support) this.named.connect(part, at);
+        const access = edge.access;
+        if (!edge.support || access === null) return;
+        if (access.mutable()) this.changes.replace(at, 1);
+        else this.reads.replace(at, 1);
     }
 
-    private lend(this: mut<Containers>, type: uint32, part: TypeId, changes: boolean): void {
-        this.named.connect(part.position, type);
-        if (changes) this.changes.replace(type, 1);
-        else this.reads.replace(type, 1);
+    private signature(this: mut<Parts>, program: Program, type: TypeId, owner: Id<Requirement>, signature: CallSignature): void {
+        for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+            const input = program.input(program.at(signature.inputs, i));
+            this.add(type, new TypeEdge(new InputPart(i, owner), input.type, input.content, false, true));
+        }
+        this.add(type, new TypeEdge(new ResultPart(owner), signature.result, signature.content, false, true));
     }
 
-    layout(this: mut<Containers>, program: Program, layout: ClassLayout): void {
-        for (let position: uint32 = 0; position < layout.fields.count; position += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at<Field>(layout.fields, position));
-            if (field.content.owned()) this.own(layout.type.position, field.type);
-            else this.lend(layout.type.position, field.type, field.content.mutable());
+    private layout(this: mut<Parts>, program: Program, type: TypeId): void {
+        const fields = program.fieldsOf(type);
+        if (fields !== null) {
+            for (let i: uint32 = 0; i < fields.count; i += 1) {
+                const field = program.field(program.at(fields, i));
+                this.add(type, new TypeEdge(new FieldPart(i), field.type, field.content, true, false));
+            }
+        }
+        const face: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
+        if (face === null) return;
+        for (let i: uint32 = 0; i < face.requirements.count; i += 1) {
+            const id = program.at(face.requirements, i);
+            this.signature(program, type, id, program.requirement(id).signature);
         }
     }
 
-    add(this: mut<Containers>, types: Types, type: TypeId): void {
-        const at = type.position;
-        const kind = types.kind(type);
-        if (kind.same(kindCallable)) this.functions.replace(at, 1);
-        else if (kind.same(kindInterface)) this.interfaces.replace(at, 1);
-        else if (kind.same(kindUnion) || kind.same(kindRecord)) {
-            for (let part: uint32 = 0; part < types.partCount(type); part += 1) this.own(at, types.part(type, part));
-        } else if (grows(kind)) {
-            for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) this.own(at, types.argument(type, slot));
-        } else if (kind.same(kindArray) || kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || produces(kind)) this.own(at, types.argument(type, 0));
-        else if (kind.same(kindWeak) || kind.same(kindSlice)) this.named.connect(types.argument(type, 0).position, at);
-        // It has a loan of its mutex.
-        else if (kind.same(kindGuard)) this.lend(at, types.argument(type, 0), false);
+    describe(this: mut<Parts>, program: Program, type: TypeId): void {
+        const kind = program.types.kind(type);
+        if (kind.same(kindCallable)) {
+            this.functions.replace(type.position, 1);
+            for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
+                const input = program.types.input(type, i);
+                this.add(type, new TypeEdge(new InputPart(i, null), input.type, input.access, false, true));
+            }
+            this.add(type, new TypeEdge(new ResultPart(null), program.types.resultType(type), null, false, true));
+            return;
+        }
+        if (kind.same(kindInterface)) this.interfaces.replace(type.position, 1);
+        if (kind.same(kindUnion) || kind.same(kindRecord)) {
+            for (let i: uint32 = 0; i < program.types.partCount(type); i += 1) {
+                const path: PartPath = kind.same(kindUnion) ? new ArmPart(i) : new FieldPart(i);
+                this.add(type, new TypeEdge(path, program.types.part(type, i), ownedPassing, true, false));
+            }
+            return;
+        }
+        this.layout(program, type);
+        if (!program.types.applied(type)) return;
+        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            const part = program.types.argument(type, i);
+            const inline = i === 0 && (kind.same(kindArray) || kind.same(kindAtomic) || kind.same(kindMutex));
+            const owns = inline || grows(kind) || (i === 0 && kind.same(kindShared));
+            const borrows = i === 0 && (kind.same(kindSlice) || kind.same(kindGuard));
+            const path: PartPath = kind.same(kindWeak) ? new WeakPart(i) : produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
+            const mode = owns ? ownedPassing : borrows ? readPassing : null;
+            this.add(type, new TypeEdge(path, part, mode, inline, produces(kind)));
+        }
+    }
+
+    hidden(this: mut<Parts>, program: Program): void {
+        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            const row = program.delivery(id);
+            this.add(row.seen, new TypeEdge(new ImplementationPart(id), row.concrete, ownedPassing, false, false));
+        }
+        const bodies = new BodyList(program);
+        for (let i: uint32 = 0; i < bodies.count; i += 1) {
+            const code = bodies.code(program, i);
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const build = code.body.row(id).operation;
+                if (!is<ClosureBuild>(build)) continue;
+                const type = code.body.slot(build.result).type;
+                for (let j: uint32 = 0; j < build.captures.count; j += 1) {
+                    const capture = code.body.capture(code.body.at(build.captures, j));
+                    const slot = code.body.slot(capture.value);
+                    const path = new CapturePart(build.body, j);
+                    this.add(type, new TypeEdge(path, slot.type, slot.content, false, false));
+                }
+            }
+        }
+    }
+
+    close(this: mut<Parts>): void {
+        this.named.spread(this.reads);
+        this.named.spread(this.changes);
+        this.owned.spread(this.functions);
+        this.owned.spread(this.interfaces);
     }
 }
 
-// What a value of a closed type contains.
+class Duties {
+    finish: Uint32Vector;
+    visible: Uint32Vector;
+    hooks: Uint32Vector;
+    failures: Uint32Vector;
+
+    constructor(program: Program, parts: Parts) {
+        const count = program.types.count();
+        this.finish = zeros(count);
+        this.visible = zeros(count);
+        this.hooks = zeros(count);
+        this.failures = zeros(count);
+        let weak = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!program.types.open(type) && program.types.kind(type).same(kindWeak)) weak.replace(program.types.argument(type, 0).position, 1);
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (program.types.open(type)) continue;
+            const layout: borrow<ClassLayout | null> = program.classLayout(type);
+            if (layout !== null && layout.requiresFinish) this.finish.replace(i, 1);
+            const kind = program.types.kind(type);
+            if (kind.same(kindShared) && weak.at(program.types.argument(type, 0).position) !== 0) this.visible.replace(i, 1);
+            if (fallibleEnd(kind)) {
+                this.failures.replace(i, 1);
+                this.visible.replace(i, 1);
+            }
+            // The interner also contains types with no storage in this program. Only a published plan can have a hook.
+            const end = program.rows.cleanup(type);
+            if (end === null) continue;
+            const hook = end.hook;
+            if (hook === null) continue;
+            this.visible.replace(i, 1);
+            if (program.instance(hook).code.effect().same(neverFails)) continue;
+            this.hooks.replace(i, 1);
+            this.failures.replace(i, 1);
+        }
+        parts.owned.spread(this.finish);
+        parts.owned.spread(this.visible);
+        parts.owned.spread(this.failures);
+    }
+}
+
 export class TypeContents {
-    private readonly found: Containers;
+    private readonly found: Parts;
+    private readonly duties: Duties;
     private readonly circles: Circles;
 
     constructor(program: Program) {
-        const types: borrow<Types> = program.types;
-        let found = new Containers(types.count());
-        for (let position: uint32 = 0; position < types.count(); position += 1) {
-            const type = new Id<TypeRow>(position);
-            if (!types.open(type)) found.add(types, type);
+        let parts = new Parts(program.types.count());
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!program.types.open(type)) parts.describe(program, type);
         }
-        for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
-            found.layout(program, program.rows.classes.at(new Id<ClassLayout>(position)));
-        }
-        found.named.spread(found.reads);
-        found.named.spread(found.changes);
-        found.owned.spread(found.functions);
-        found.owned.spread(found.interfaces);
-        this.circles = new Circles(found.owned);
-        this.found = move(found);
+        parts.hidden(program);
+        parts.close();
+        this.duties = new Duties(program, parts);
+        this.circles = new Circles(parts.owned);
+        this.found = move(parts);
     }
 
-    // A loan for reading or for change, also one inside of what another loan refers to. A target that writes the origin of
-    // a loan into a type writes it for each of these types.
+    // Edge cursors start at one. Zero is the end.
+    first(type: TypeId): uint32 { return this.found.firsts.at(type.position); }
+    next(cursor: uint32): uint32 { return this.found.next.at(cursor - 1); }
+    edge(cursor: uint32): TypeEdge { return rowAt(this.found.rows, cursor - 1); }
     reads(type: TypeId): boolean { return this.found.reads.at(type.position) !== 0; }
     changes(type: TypeId): boolean { return this.found.changes.at(type.position) !== 0; }
-
-    // The value owns a function or an interface value. Both can hide loans that the type does not show.
+    containsLoan(type: TypeId): boolean { return this.reads(type) || this.changes(type); }
     functions(type: TypeId): boolean { return this.found.functions.at(type.position) !== 0; }
     interfaces(type: TypeId): boolean { return this.found.interfaces.at(type.position) !== 0; }
-
-    // The group of types that contain each other, or null if a value of the type owns no other value of it. A field leads
-    // back to its class if the type of the field has the same group.
+    finish(type: TypeId): boolean { return this.duties.finish.at(type.position) !== 0; }
+    visible(type: TypeId): boolean { return this.duties.visible.at(type.position) !== 0; }
+    hookThrows(type: TypeId): boolean { return this.duties.hooks.at(type.position) !== 0; }
+    throws(type: TypeId): boolean { return this.duties.failures.at(type.position) !== 0; }
     group(type: TypeId): uint32 | null { return this.circles.of(type.position); }
-
-    // From each type to those that own a value of it.
     owned(): borrow<Graph> { return this.found.owned; }
-    // The same, and also to those that have a loan of it or refer to it without owning it.
     named(): borrow<Graph> { return this.found.named; }
+    exposure(): borrow<Graph> { return this.found.expose; }
+}
+
+// A union constant stores one component. Text constants have no stored type id.
+export function activeType(program: Program, type: TypeId, value: ConstantId): TypeId | null {
+    const types: borrow<Types> = program.types;
+    const wrapped = program.value(value);
+    const union = types.kind(type).same(kindUnion);
+    let part = value;
+    if (union && is<AggregateConstant>(wrapped) && wrapped.type.same(type)) {
+        if (wrapped.components.count !== 1) return null;
+        part = program.at(wrapped.components, 0);
+    }
+    const stored = storedType(program.value(part));
+    let found: TypeId | null = null;
+    const count: uint32 = union ? types.alternativeCount(type) : 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const arm = union ? types.alternative(type, i) : type;
+        const matches = stored === null ? types.kind(arm).same(kindString) : arm.same(stored);
+        if (!matches) continue;
+        if (found !== null) return null;
+        found = arm;
+    }
+    return found;
+}
+
+export function optionalPayload(program: Program, type: TypeId): TypeId | null {
+    const types: borrow<Types> = program.types;
+    if (!types.kind(type).same(kindUnion) || types.alternativeCount(type) !== 2) return null;
+    const left = types.alternative(type, 0);
+    const right = types.alternative(type, 1);
+    const a = types.kind(left).same(kindAbsence);
+    const b = types.kind(right).same(kindAbsence);
+    return a === b ? null : a ? right : left;
+}
+
+export function bindingType(program: Program, type: TypeId, path: List<uint32>): TypeId | null {
+    let current = type;
+    for (let i: uint32 = 0; i < rowCount(path); i += 1) {
+        const position = rowAt(path, i);
+        if (program.types.kind(current).same(kindUnion)) {
+            const payload = optionalPayload(program, current);
+            if (position !== 0 || payload === null) return null;
+            current = payload;
+        } else {
+            if (!program.types.applied(current) || position >= program.types.argumentCount(current)) return null;
+            current = program.types.argument(current, position);
+        }
+    }
+    return current;
+}
+
+// The call itself releases these values, even when it only borrows the collection.
+export function releasedElement(types: Types, call: Call): TypeId | null {
+    const target = elementUse(call.target);
+    if (target === null || !target.operation.effect.elements.releases) return null;
+    const at = insideAt(types.kind(target.type));
+    return at === null ? null : types.argument(target.type, at);
 }

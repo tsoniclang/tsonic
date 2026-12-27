@@ -16,7 +16,7 @@ The compiler is a Tsonic program. The released compiler, version 0.2.0, checks a
 | Verify | `flow`, `verify` | the ownership rules hold, and each release has its place |
 | Close | `instances`, `evaluate`, `program` | functions with their type arguments, and constants |
 
-`project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend reads the closed program.
+`project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend asks the shared compiler for a [selection](../../spec/current/lld/24-native-targets.md#2-selection) from the checked program.
 
 A file imports only from its own folder and from the folders before it in the list of the design. `test/architecture` checks this. The rules are in `rules.ts` there, and a backend checks its own folders with them.
 
@@ -34,41 +34,44 @@ export class Id<Row> implements ImplicitlyCopyable {
 
 `Id<Slot>` and `Id<Place>` hold the same number and are different types, so the position of a slot cannot be used in the table of places. The type argument has no field and costs nothing in the output.
 
-[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the row and its `edit` lends it for change, both for as long as the table is lent:
+[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `exchange` installs a new value and returns the old one.
 
 ```ts
 at(key: Id<Key>): borrow<Value, this> { return rowAt(this.facts, key.position); }
-edit(this: mut<Table<Key, Value>>, key: Id<Key>): mut<Value, this> { return editRow(this.facts, key.position); }
+exchange(this: mut<Table<Key, Value>>, key: Id<Key>, value: owned<Value>): origins<Value, this> {
+    return exchangeRow(this.facts, key.position, move(value));
+}
 ```
 
 ## A union for each kind of row
 
-The operations of a body are a union of classes, in groups:
+The [operations of a body](../../src/core/operations/operation.ts) form a union of classes in six groups.
 
 ```ts
-export type Operation = Transfer | Compute | Build | Call | Control;
+export type Operation = Transfer | Compute | Build | Parts | Call | Control;
 ```
 
-`is<T>` selects one of them. A function that has to handle all of them ends with a call that accepts only the rest. This is from [`core/walk`](../../src/core/bodies/walk.ts):
+`is<T>` selects a class. The [body walk](../../src/core/bodies/walk.ts) handles each control operation that affects the walk and passes the rest to `ordinary`.
 
 ```ts
-export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Sequential {
+export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Advance | Sequential {
     if (is<Scope>(operation)) return operation;
     if (is<Choose>(operation)) return operation;
     if (is<Loop>(operation)) return operation;
     if (is<Protect>(operation)) return operation;
     if (is<Leave>(operation)) return operation;
+    if (is<Advance>(operation)) return operation;
     return ordinary(operation);
 }
 ```
 
-The parameter of `ordinary` is a union without these five. If the language gets another operation with blocks, this line has a type error until the function handles it.
+The parameter of `ordinary` excludes all six cases. For example, omitting the `Advance` check would leave a possible end block unhandled. The call to `ordinary` would fail to type check.
 
-A set of names without data is a class with a label and one constant for each name, for example `localSlot`, `temporarySlot` and `resultSlot` in [`core/slot`](../../src/core/storage/slot.ts). `same` compares the labels.
+A set of names without data is a class with a label and one constant for each name, for example `localSlot`, `temporarySlot` and `resultSlot` in [`SlotUse`](../../src/core/storage/slot.ts). `same` compares the labels.
 
 ## Absence is a value
 
-A function that may find nothing returns a type with `null`, and the caller has to test it. Position 0 is an ordinary row, so nothing depends on whether a number is zero:
+A function that may find nothing returns a type with `null`, and the caller has to test it. [`Facts.get`](../../src/flow/facts.ts) can return a fact at position zero.
 
 ```ts
 get(key: Id<K>): Id<V> | null {
@@ -86,15 +89,16 @@ Typing and verification ask what holds at a point of a body. [`Facts<K, V>`](../
 
 | Rule | Facts |
 | --- | --- |
-| `verify/ownership` | which places hold a value, and what each exit has to release |
-| `verify/loans` | which loans each slot holds, and which of them are broken |
-| `verify/suspension` | which values live across an `await` or a `yield` |
+| [`Ownership`](../../src/verify/checks/ownership.ts) | which places hold a value, and what each exit has to release |
+| [`Loans`](../../src/verify/checks/loans.ts) | which loans each slot holds, and which of them are broken |
+| [`Suspension`](../../src/verify/releases/suspension.ts) | which values live across an `await` or a `yield` |
+| [`Calls`](../../src/verify/checks/scan.ts) | which failures can leave the function |
 
 A rule does not look for the next operation, and the walk does not know what a rule means.
 
 ## Ownership of a result
 
-Each stage gives its result away with `move` and keeps nothing of it. A parameter that keeps a value is `owned`, one that changes a value of the caller is `mut`, and any other one reads. So a signature says who may change a table:
+[`Table.append`](../../src/base/identity/table.ts) borrows the table for change with `mut`. It takes the new value with `owned` and passes it to the list with `move`.
 
 ```ts
 append(this: mut<Table<Key, Value>>, value: owned<Value>): void { appendRow(this.facts, move(value)); }
@@ -110,7 +114,7 @@ The input sets limits for the size of the source, the work of the analysis and t
 
 ## Work that belongs to the host
 
-Text, bytes, exact arithmetic and growing lists come from modules whose names begin with `platform/`. Most of them have no file in `src`: they consist of declarations, and each function is an external operation about which facts are stated: whether it can fail, what it changes and what it keeps. The checks of the callers rely on them. [`bootstrap/declarations.mjs`](../../bootstrap/declarations.mjs) has the declarations and facts, and [`bootstrap/node.mjs`](../../bootstrap/node.mjs) the implementations for Node.
+Text, bytes, exact arithmetic and growing lists come from modules whose names begin with `platform/`. The [platform catalog](../../src/platform/catalog.ts) declares the external operations and states which can fail, what they change and what they keep. The checks of the callers rely on these facts. [`bootstrap/declarations.mjs`](../../bootstrap/declarations.mjs) reads the catalog and [`bootstrap/node.mjs`](../../bootstrap/node.mjs) supplies the implementations for Node.
 
 ## The interface
 

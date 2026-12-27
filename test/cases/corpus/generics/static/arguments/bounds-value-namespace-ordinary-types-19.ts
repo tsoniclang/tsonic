@@ -1,0 +1,1 @@
+interface Sized{size<N extends comptime<uint32>>():uint32;}class Item implements Sized{size<M extends comptime<int32>>():uint32{return M;}}export function main(): void {}

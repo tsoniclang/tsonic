@@ -1,0 +1,1 @@
+class Box<T>{}function choose<T>(value:Box<T>):void{}function choose(value:Box<never>):void{}function run():void{choose(new Box<never>());}export function main(): void {}

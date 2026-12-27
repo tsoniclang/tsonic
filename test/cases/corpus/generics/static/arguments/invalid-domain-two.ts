@@ -1,0 +1,1 @@
+class Dim<Extent extends comptime>{}function run(first:Dim<4>,second:Dim<second>){}

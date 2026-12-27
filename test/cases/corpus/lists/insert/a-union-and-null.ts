@@ -1,0 +1,1 @@
+export function run(): int32 { let l: (int32 | null)[] = [1]; l.insert(0, null); l.insert(1, 5); return (l[0] ?? 9) * 100 + (l[1] ?? 9) * 10 + (l[2] ?? 9); }

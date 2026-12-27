@@ -9,7 +9,7 @@ import { unitLength } from "../../platform/strings.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { SourceText } from "../../platform/text.js";
 import type { ModuleKey } from "../../source/project.js";
-import { CursorMark, type SourceCursor } from "../../source/cursor.js";
+import { CursorMark, isLineBreak, type SourceCursor } from "../../source/cursor.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Span } from "../../source/span.js";
 import { decimal, identifierPart, identifierStart } from "../../patterns/characters.js";
@@ -237,7 +237,7 @@ export class Scanner {
                 this.current = tokenEnd;
                 return null;
             }
-            if (this.isLineBreak(scalar)) {
+            if (isLineBreak(scalar)) {
                 this.breakBefore = true;
                 continue;
             }
@@ -364,7 +364,7 @@ export class Scanner {
             let scalar = this.cursor.read();
             const escaped = scalar !== null && scalar === 0x5c;
             if (escaped) scalar = this.cursor.read();
-            if (scalar === null || this.isLineBreak(scalar)) return false;
+            if (scalar === null || isLineBreak(scalar)) return false;
             if (escaped) continue;
             if (scalar === 0x2f && !set) {
                 this.slash = end;
@@ -396,7 +396,7 @@ export class Scanner {
 
     private restOfLine(this: mut<Scanner>): void {
         let following = this.peek();
-        while (following !== null && !this.isLineBreak(following)) {
+        while (following !== null && !isLineBreak(following)) {
             this.cursor.read();
             following = this.peek();
         }
@@ -414,7 +414,7 @@ export class Scanner {
                 this.cursor.read();
                 return true;
             }
-            if (this.isLineBreak(scalar)) this.breakBefore = true;
+            if (isLineBreak(scalar)) this.breakBefore = true;
         }
     }
 
@@ -431,9 +431,5 @@ export class Scanner {
             || scalar === 0x00a0 || scalar === 0x1680
             || (scalar >= 0x2000 && scalar <= 0x200a)
             || scalar === 0x202f || scalar === 0x205f || scalar === 0x3000 || scalar === 0xfeff;
-    }
-
-    private isLineBreak(scalar: uint32): boolean {
-        return scalar === 0x0a || scalar === 0x0d || scalar === 0x2028 || scalar === 0x2029;
     }
 }

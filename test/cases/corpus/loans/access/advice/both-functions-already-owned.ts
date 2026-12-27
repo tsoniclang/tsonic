@@ -1,0 +1,1 @@
+export function f(a: owned<() => int32>, b: owned<() => int32>): () => int32 { return move(a); }

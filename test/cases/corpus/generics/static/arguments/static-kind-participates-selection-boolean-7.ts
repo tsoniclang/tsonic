@@ -1,0 +1,1 @@
+function id<T>():void{}function f():void{id<1>();}export function main(): void {}

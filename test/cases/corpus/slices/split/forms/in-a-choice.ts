@@ -1,0 +1,1 @@
+export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b] = xs.count > 1 ? xs.split(1) : xs.split(2); return 1; }

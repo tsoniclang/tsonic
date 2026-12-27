@@ -1,0 +1,1 @@
+export function run(): int32 { const next = (x: int32) => x + 1; return next(2); }

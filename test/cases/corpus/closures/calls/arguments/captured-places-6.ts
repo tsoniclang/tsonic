@@ -1,0 +1,1 @@
+export function f(a: int32): int32 { let sum = 0; for (let i = 0; i < a; i += 1) { const k = (x: int32): int32 => x * i; sum = sum * 10 + k(i + 1); } return sum; }

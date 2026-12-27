@@ -1,0 +1,2 @@
+class Work { constructor() {} @finish end(this: owned<Work>): void {} }
+export function run(w: owned<Work | int32 | null>): int32 { if (is<Work>(w)) { move(w).end(); return 0; } return is<int32>(w) ? w : 1; }

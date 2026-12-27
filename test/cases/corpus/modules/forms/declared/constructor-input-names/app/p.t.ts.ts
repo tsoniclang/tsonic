@@ -1,0 +1,2 @@
+export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }
+export function run(x: int32, y: int32): int32 { const a = new A(x, y); return a.sum(); }

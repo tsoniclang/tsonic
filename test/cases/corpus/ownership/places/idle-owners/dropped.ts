@@ -1,0 +1,1 @@
+export function run<T extends Copyable>(value: owned<T>): void {}

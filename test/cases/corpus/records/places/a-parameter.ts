@@ -1,0 +1,1 @@
+function f(n: int32): int32 { [n] = [2]; return n; } export function run(): int32 { return f(1); }

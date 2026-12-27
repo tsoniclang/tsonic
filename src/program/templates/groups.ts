@@ -28,7 +28,7 @@ import { Misuse } from "../../verify/places/journal.js";
 import { convert, received, Seen } from "../../verify/releases/retention.js";
 import type { Threads } from "../../verify/obligations/threads.js";
 import { verify } from "../../verify/checks/verify.js";
-import { waysOf } from "../../verify/checks/ways.js";
+import { checkWays, waysOf } from "../../verify/checks/ways.js";
 import type { Demand } from "../applications/demand.js";
 import { implementations } from "../projection/deliveries.js";
 import type { Facts, Group } from "../applications/pending.js";
@@ -106,18 +106,23 @@ export class Groups {
         const position = group.instance.position;
         const applied = !demand.symbolic && generic(demand.bindings, this.facts.headers, demand.at(position));
         const request = applied ? demand.requested(position) : null;
-        const count = rowCount(group.bodies);
+        const count = rowCount(group.projected.bodies);
+        const expected: borrow<List<Ways> | null> = group.projected.ways;
+        if (expected !== null && rowCount(expected) !== count) throw new Error("Wrong selected body count");
         let codes = createList<Verified>();
         let ways = createList<Ways>();
         for (let i = count; i > 0; i -= 1) {
             const id: BodyId = i === 1 ? group.instance : new Id<ClosureKey>(group.first + i - 2);
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
-            if (this.hidden.count() !== 0) this.conceal(rowAt(group.bodies, i - 1), evidence, request, demands);
+            if (this.hidden.count() !== 0) this.conceal(rowAt(group.projected.bodies, i - 1), evidence, request, demands);
             let handover = new Handover(ownerOf(id), demands, threads, request);
             const before = reports.findingCount();
-            const code = verify(popRow(group.bodies), this.effects, evidence, handover, reports);
+            const code = verify(popRow(group.projected.bodies), this.effects, evidence, handover, reports);
             if (reports.stopped() || !traced(before, request, reports)) return null;
             if (code === null) continue;
+            if (expected !== null && !checkWays(rowAt(expected, i - 1), code)) {
+                throw new Error("Closed operation exceeds its template");
+            }
             if (demand.symbolic) {
                 const possible = waysOf(new Course(code.body, this.effects, evidence, askWays), reports);
                 if (possible === null) return null;

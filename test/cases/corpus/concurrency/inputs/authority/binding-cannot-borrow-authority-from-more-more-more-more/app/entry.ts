@@ -1,0 +1,4 @@
+export declare function abs(x:int32):int32;
+
+        function unsafe(cb:()=>int32):int32 { return cb(); }
+        function f(x:int32):int32 { return unsafe(() => abs(x)); }export function main(): void {}

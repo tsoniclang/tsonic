@@ -1,0 +1,1 @@
+export function now(): int32 { return 2; } export const e: int32 = 2;

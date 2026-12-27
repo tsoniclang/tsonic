@@ -1,19 +1,16 @@
-import { type borrow, is, type ImplicitlyCopyable, move, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List } from "../../platform/list.js";
+import { Arena } from "../../base/identity/arena.js";
+import { is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Block } from "../storage/block.js";
 import type { Body } from "./body.js";
 import type { Build } from "../operations/build.js";
 import type { Call } from "../operations/call.js";
 import type { Compute } from "../operations/compute.js";
-import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
+import { Background, Advance, Produce, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
     Yield } from "../operations/control.js";
-import { Edge, wayLeft, wayReleased } from "./edge.js";
-import type { ScopeId } from "../storage/marks.js";
 import type { Operation, OperationId } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
-import type { ScopeExit } from "./release.js";
 import type { Transfer } from "../operations/transfer.js";
-import type { Facts, Verified } from "./verified.js";
 
 // A saved cursor remains valid while another body runs. It borrows no rows.
 export class Cursor implements ImplicitlyCopyable {
@@ -61,7 +58,9 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
 
 // Whether the body can wait in this operation, and can be closed while it waits.
 export function suspends(operation: Operation): boolean {
-    return is<Advance>(operation) ? operation.waits : is<Start | Await | Yield>(operation);
+    if (!is<Advance>(operation)) return is<Start | Await | Yield>(operation);
+    const item = operation.item;
+    return is<Produce>(item) && item.waits;
 }
 
 // The blocks of an operation as they are written.
@@ -83,6 +82,54 @@ export function blocksOf(operation: Operation): List<Block> {
         if (finalizer !== null) appendRow(result, finalizer.body);
     }
     return move(result);
+}
+
+// The root has owner 0. Otherwise owner is one plus the enclosing operation position.
+export class Occurrence implements ImplicitlyCopyable {
+    readonly block: Block;
+    readonly owner: uint32;
+    readonly ordinal: uint32;
+    readonly last: boolean;
+
+    constructor(block: Block, owner: uint32, ordinal: uint32, last: boolean) {
+        this.block = block;
+        this.owner = owner;
+        this.ordinal = ordinal;
+        this.last = last;
+    }
+}
+
+// The parent is visited before its children and each child before its next sibling.
+// Use after checking the tree. Empty blocks remain separate occurrences.
+export class BlockWalk {
+    private pending: List<Occurrence>;
+
+    constructor(body: Body) {
+        this.pending = createList<Occurrence>();
+        appendRow(this.pending, new Occurrence(body.root, 0, 0, true));
+    }
+
+    more(): boolean { return rowCount(this.pending) !== 0; }
+
+    next(this: mut<BlockWalk>, body: Body): Occurrence {
+        const entry = popRow(this.pending);
+        for (let p = entry.block.count; p !== 0; p -= 1) {
+            const id = body.rows.operation(entry.block, p - 1);
+            const children = blocksOf(body.rows.operations.at(id).operation);
+            const count = rowCount(children);
+            for (let i = count; i !== 0; i -= 1) {
+                appendRow(this.pending, new Occurrence(rowAt(children, i - 1), id.position + 1, i - 1, i === count));
+            }
+        }
+        return entry;
+    }
+}
+
+export function blockOccurrences(body: Body): Arena<Block> {
+    let walk = new BlockWalk(body);
+    let occurrences = new Arena<Block>();
+    while (walk.more()) occurrences.add(walk.next(body).block);
+    return move(occurrences);
 }
 
 class LoopPart implements ImplicitlyCopyable {
@@ -114,22 +161,4 @@ export function afterLoop(loop: Loop, part: LoopPart, exit: Exit | null): LoopNe
         if (!is<ContinueExit>(exit) || !exit.loop.same(loop.mark)) return propagate;
     }
     return part.same(loopBody) ? enterStep : enterBody;
-}
-
-export function exitOf(verified: Verified, scope: ScopeId, edge: Edge): ScopeExit | null {
-    const facts: borrow<Facts> = verified.facts;
-    const exits = facts.scopes.at(scope);
-    for (let position: uint32 = 0; position < exits.count; position += 1) {
-        const exit = facts.exits.at(facts.pool.at(exits, position));
-        if (exit.edge.same(edge)) return exit;
-    }
-    return null;
-}
-
-// An error during release can reach scopes the original departure would not have crossed. Where the departure itself has gone, its
-// own list goes on. For a return that is every scope: its exit after a failed release has only the result.
-export function afterRelease(verified: Verified, scope: ScopeId, edge: Edge): ScopeExit | null {
-    const original = exitOf(verified, scope, edge.way.same(wayReleased) ? new Edge(edge.operation, wayLeft) : edge);
-    if (original !== null) return original;
-    return exitOf(verified, scope, new Edge(edge.operation, wayReleased));
 }

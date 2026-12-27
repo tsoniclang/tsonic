@@ -1,0 +1,1 @@
+class Box<T>{}type Wrap<T>=Box<T>;function consume<F extends typefn<1>,T>(box:F<T>):void{}type Erased<X>=int32;function run():void{consume<Erased>(int32(1));}export function main(): void {}

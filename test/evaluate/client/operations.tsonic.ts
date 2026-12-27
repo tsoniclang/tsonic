@@ -4,7 +4,7 @@ import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, Interfac
 import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
 import { builtAtomic, builtClear, builtError, type BuiltIn, builtLoad, builtLock, builtMap, builtMutex, builtPut, builtShared, builtStore,
     builtUpgrade, builtWeaken } from "../../../src/types/builtins/operations.js";
-import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
+import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../../src/core/operations/control.js";
 import { Block } from "../../../src/core/storage/block.js";
@@ -36,7 +36,7 @@ export function add(draft: mut<Draft>, operation: Operation): void {
 
 export function moves(draft: mut<Draft>, result: uint32, source: uint32): void { add(draft, new Move(slotAt(result), placeAt(source))); }
 export function copies(draft: mut<Draft>, result: uint32, source: uint32): void {
-    add(draft, new Copy(slotAt(result), placeAt(source), false));
+    add(draft, new Copy(slotAt(result), placeAt(source)));
 }
 export function lends(draft: mut<Draft>, result: uint32, source: uint32, mode: uint32): void {
     const view = draft.code.places.at(placeAt(source)).type;
@@ -144,7 +144,7 @@ export function converts(draft: mut<Draft>, result: uint32, from: string, to: st
 export function bounds(draft: mut<Draft>): void {
     const length = popRow(draft.operands);
     const index = popRow(draft.operands);
-    add(draft, new Bound(index, length, new Id<Node>(0), true, false));
+    add(draft, new Bound(index, length, below, true, false));
 }
 export function compares(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const right = popRow(draft.operands);
@@ -173,10 +173,12 @@ function calls(draft: mut<Draft>, result: uint32, target: Target): void {
 
 // `result` is one more than the position of a slot, or zero.
 export function callsInstance(draft: mut<Draft>, result: uint32, target: uint32): void { calls(draft, result, new Id<InstanceKey>(target)); }
-export function callsValue(draft: mut<Draft>, result: uint32, callee: uint32): void { calls(draft, result, new ValueTarget(slotAt(callee), null)); }
+export function callsValue(draft: mut<Draft>, result: uint32, callee: uint32, exclusive: boolean): void {
+    calls(draft, result, new ValueTarget(slotAt(callee), null, exclusive));
+}
 export function callsExternal(draft: mut<Draft>, result: uint32, target: uint32): void { calls(draft, result, new Id<ExternalKey>(target)); }
 export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32): void {
-    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null));
+    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
 }
 function builtIn(name: string): BuiltIn {
     if (name === "map") return builtMap;

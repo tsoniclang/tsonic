@@ -1,0 +1,1 @@
+function pair(first:mut<int32>,second:mut<int32>):void{}function run(values:mut<int32[65536]>):void{pair(values[1+1],values[3]);}export function main(): void {}

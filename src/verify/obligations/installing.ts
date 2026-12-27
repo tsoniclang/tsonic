@@ -1,12 +1,15 @@
+import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { noMembers } from "../../base/identity/sets.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import type { SlotId } from "../../core/storage/slot.js";
+import type { Borrow } from "../../core/operations/transfer.js";
+import { ArmStep, TargetStep } from "../../core/storage/place.js";
+import { isTemporary, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region } from "../../flow/regions.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Ledger } from "../places/access.js";
-import { by, type Reach, Reached } from "../state/entries.js";
+import { by, granted, type Reach, Reached } from "../state/entries.js";
 import { Cells, loanCells } from "../state/inside.js";
 import { settled } from "../places/origins.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
@@ -32,6 +35,27 @@ export function fresh(ledger: mut<Ledger>, held: Lending, reach: Reach): void {
             const support = ledger.supportOf(held, cells.at(next));
             if (ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
         }
+    }
+}
+
+// A loan of a union payload goes through the temporary holding the
+// selected arm. Each grant keeps its own region as the diagnostic key.
+export function reborrow(ledger: mut<Ledger>, held: Lending, row: Borrow, operation: OperationId): void {
+    const place = ledger.body.rows.places.at(row.place);
+    const root = place.root;
+    if (!is<Id<Slot>>(root) || place.steps.count < 2) return;
+    const slot = ledger.body.rows.slots.at(root);
+    if (!isTemporary(slot) || slot.content.owned()) return;
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        const step = ledger.body.rows.steps.at(ledger.body.rows.pool.at(place.steps, i));
+        if (i === 0 ? !is<TargetStep>(step) : !is<ArmStep>(step)) return;
+    }
+    const source = ledger.storage.ofSlot(root).at(0);
+    const support = ledger.supportOf(held, source);
+    const cell = ledger.storage.ofSlot(row.result).at(0);
+    for (let i: uint32 = 0; i < ledger.supports.entryCount(support); i += 1) {
+        const parent = ledger.supports.entryAt(support, i);
+        ledger.makers.inherit(cell, parent.changed(granted(operation)), source, parent);
     }
 }
 

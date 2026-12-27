@@ -1,0 +1,1 @@
+import { second as next } from "./right.js"; export function first(flag: boolean): boolean { return flag && next(!flag); } export function main(): void { first(true); }

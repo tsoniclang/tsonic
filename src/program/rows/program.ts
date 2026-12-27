@@ -8,7 +8,7 @@ import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
-import { type ClassLayout, type Cleanup, type CleanupPart, type Field, type InterfaceLayout, laidOut, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
+import { type ClassLayout, type Cleanup, type CleanupPart, type EndKind, type Field, type InterfaceLayout, laidOut, NoEnd, Storage, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Input } from "../../core/storage/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
@@ -51,11 +51,12 @@ export class ProgramRows {
     pool: Pool;
     descriptions: Descriptions;
     // What the `ast` parameters of its instances stand for.
+    private roots: PairIndex;
     private classOf: PairIndex;
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
     private cleanupOf: PairIndex;
-    // 1 for a type with a copy, 0 for one without.
+    // Copy permission from the closed layout. 0 is none, 1 explicit only, 2 implicit.
     private copyOf: PairIndex;
     // Explicit bounds of published native applications. Only a checked program can use them as proofs.
     private nativeBounds: PairIndex;
@@ -86,6 +87,7 @@ export class ProgramRows {
         this.aliases = new Arena<ExportedAlias>();
         this.pool = new Pool();
         this.descriptions = new Descriptions();
+        this.roots = new PairIndex();
         this.classOf = new PairIndex();
         this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();
@@ -96,6 +98,9 @@ export class ProgramRows {
         this.names = createList<string>();
         this.declarations = createList<Origin | null>();
     }
+
+    addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void { this.roots.insert(id.position, 0, 0); }
+    libraryRoot(id: ModuleId): boolean { return this.roots.lookup(id.position, 0) !== null; }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
@@ -129,15 +134,22 @@ export class ProgramRows {
         return this.nativeBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
     }
 
-    addCopy(this: mut<ProgramRows>, type: TypeId, copies: boolean): void {
-        this.copyOf.insert(type.position, 0, copies ? 1 : 0);
+    addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {
+        if (implicit && !copies) throw new Error("Inconsistent copy permission");
+        const permission: uint32 = implicit ? 2 : copies ? 1 : 0;
+        if (this.copyOf.insert(type.position, 0, permission) !== null) throw new Error("Duplicate layout evidence");
     }
 
-    // Whether the type of a layout has a copy. Null for another type.
-    layoutCopies(type: TypeId): boolean | null {
+    hasEvidence(type: TypeId): boolean { return this.copyOf.lookup(type.position, 0) !== null; }
+
+    private permission(type: TypeId): uint32 {
         const answer = this.copyOf.lookup(type.position, 0);
-        return answer === null ? null : answer === 1;
+        if (answer === null) throw new Error("Missing layout evidence");
+        return answer;
     }
+
+    layoutCopies(type: TypeId): boolean { return this.permission(type) !== 0; }
+    implicit(type: TypeId): boolean { return this.permission(type) === 2; }
 
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
         if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) !== null) return;
@@ -202,6 +214,7 @@ export class ProgramRows {
         return this.pool.at(layout.requirements, position);
     }
 
+    // The work plan for evaluation and assembly. The complete end kind is Program.cleanup.
     cleanup(type: TypeId): borrow<Cleanup | null, this> {
         const position = this.cleanupOf.lookup(type.position, 0);
         if (position === null) return this.absent;
@@ -232,15 +245,66 @@ export class Program {
         this.main = main;
     }
 
+    at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
+    entry(position: uint32): Entry { return this.rows.entries.at(new Id<Entry>(position)); }
+    alias(position: uint32): ExportedAlias { return this.rows.aliases.at(new Id<ExportedAlias>(position)); }
+    instance(id: Id<InstanceKey>): borrow<Instance, this> { return this.rows.instances.at(id); }
+    closure(id: Id<ClosureKey>): borrow<Closure, this> { return this.rows.closures.at(id); }
+    external(id: Id<ExternalKey>): borrow<External, this> { return this.rows.externals.at(id); }
+    delivery(id: Id<DeliveryKey>): Delivery { return this.rows.deliveries.at(id); }
+    libraryRoot(id: ModuleId): boolean { return this.rows.libraryRoot(id); }
+    module(id: Id<ModuleKey>): Module { return this.rows.modules.at(id); }
+    constant(id: Id<ModuleConstantKey>): ModuleConstant { return this.rows.moduleConstants.at(id); }
+    value(id: Id<Constant>): Constant { return this.rows.constants.at(id); }
+    component(id: Id<ChangedElement>): ChangedElement { return this.rows.changes.at(id); }
+    input(id: Id<Input>): Input { return this.rows.inputs.at(id); }
+    field(id: Id<Field>): Field { return this.rows.fields.at(id); }
+    requirement(id: Id<Requirement>): Requirement { return this.rows.requirements.at(id); }
+    part(id: Id<CleanupPart>): CleanupPart { return this.rows.parts.at(id); }
+    entries(): uint32 { return this.rows.entries.count(); }
+    aliases(): uint32 { return this.rows.aliases.count(); }
+    modules(): uint32 { return this.rows.modules.count(); }
+    instances(): uint32 { return this.rows.instances.count(); }
+    closures(): uint32 { return this.rows.closures.count(); }
+    constants(): uint32 { return this.rows.moduleConstants.count(); }
+    values(): uint32 { return this.rows.constants.count(); }
+    deliveries(): uint32 { return this.rows.deliveries.count(); }
+    externals(): uint32 { return this.rows.externals.count(); }
+
+    classLayout(type: TypeId): borrow<ClassLayout | null, this> { return this.rows.classLayout(type); }
+    recordLayout(type: TypeId): borrow<RecordLayout | null, this> { return this.rows.recordLayout(type); }
+    interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> { return this.rows.interfaceLayout(type); }
+    fieldsOf(type: TypeId): Run<Field> | null { return this.rows.fieldsOf(type); }
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> { return this.rows.requirementAt(type, position); }
+    name(id: DeclarationId): borrow<string, this> { return this.rows.nameOfDeclaration(id); }
+
     sendable(type: TypeId): boolean { return this.rows.requested(type, sendable); }
     shareable(type: TypeId): boolean { return this.rows.requested(type, shareable); }
 
     // Whether `copy(x)` is allowed for a value of this closed type.
     copies(type: TypeId): boolean {
-        const answer = this.rows.layoutCopies(type);
-        if (answer !== null) return answer;
-        if (laidOut(this.types.kind(type))) throw new Error("The program does not use this type");
+        if (laidOut(this.types.kind(type))) return this.rows.layoutCopies(type);
         return offersCopy(this.types, type, explicitCopy);
+    }
+
+    // The work plan, if present, is authoritative. A plain owner only returns storage.
+    cleanup(type: TypeId): EndKind {
+        if (!laidOut(this.types.kind(type))) return new NoEnd();
+        const implicit = this.rows.implicit(type);
+        const plan: borrow<Cleanup | null> = this.rows.cleanup(type);
+        if (plan !== null) return plan;
+        return implicit ? new NoEnd() : new Storage();
+    }
+
+    validOrigin(origin: Origin): boolean {
+        if (origin.node.position >= this.sites.count()) return false;
+        const site = this.sites.at(origin.node);
+        if (site.module.position >= this.modules() || site.start > site.end) return false;
+        const source = origin.patternSource;
+        if (source === null) return true;
+        if (source.position >= this.sites.count()) return false;
+        const pattern = this.sites.at(source);
+        return pattern.module.same(site.module) && pattern.start <= pattern.end;
     }
 
     site(origin: Origin): Site {

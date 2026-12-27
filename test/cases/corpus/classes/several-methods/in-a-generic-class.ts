@@ -1,0 +1,2 @@
+class Box<T> { items: T[]; constructor() { this.items = []; } put(this: mut<Box<T>>, item: owned<T>): void { this.items.add(move(item)); } put(this: mut<Box<T>>, item: owned<T>, n: int32): int32 { this.put(move(item)); return n; } }
+export function run(): string { let b = new Box<string>(); b.put("b"); const n = b.put("c", 2); return `${b.items[0]}${b.items[1]}${n}`; }

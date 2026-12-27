@@ -1,0 +1,1 @@
+import { exit } from "absent"; function give(): int32 { while (true) { exit(1); break; } } export function main(): void {}

@@ -1,0 +1,1 @@
+@missing class Box {}export function main(): void {}

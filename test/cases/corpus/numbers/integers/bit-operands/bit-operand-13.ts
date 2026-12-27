@@ -1,0 +1,1 @@
+export function f(b: boolean): float64 { return (b ? 1 : 0) | 2; }

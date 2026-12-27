@@ -1,0 +1,1 @@
+const [low, high] = [1, 2]; export { low, high as second };

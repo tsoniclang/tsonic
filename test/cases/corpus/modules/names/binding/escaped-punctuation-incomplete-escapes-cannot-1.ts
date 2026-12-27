@@ -1,0 +1,1 @@
+export function \u0031x(): void {}

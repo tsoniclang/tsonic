@@ -1,0 +1,1 @@
+export function run<T>(p: T): int32 { const { a } = p; return 1; }

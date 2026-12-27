@@ -1,0 +1,1 @@
+export function run(at: uint32): int32 { let list: int32[] = [1, 2, 3, 4]; let part: mut<Slice<int32>> = list.slice(1, 3); part[at] += 10; let inner: mut<Slice<int32>> = part.slice(1); inner[0] *= 2; return list[0] + list[1] * 100 + list[2]; }

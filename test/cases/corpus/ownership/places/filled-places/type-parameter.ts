@@ -1,0 +1,2 @@
+function fill<T extends Copyable>(x: mut<T>, y: T): void { x ??= copy(y); }
+export function run(): int32 { let r: int32 | null = null; fill<int32 | null>(r, 4); let s: int32 = 5; fill<int32>(s, 6); return (r ?? 0) * 10 + s; }

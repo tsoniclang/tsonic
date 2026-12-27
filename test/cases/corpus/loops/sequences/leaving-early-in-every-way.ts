@@ -1,0 +1,2 @@
+function* numbers(): Sequence<int32> { yield 1; yield 2; }
+export function run(kind: int32): int32 { for (const item of numbers()) { if (kind === 0) continue; if (kind === 1) break; if (kind === 2) return item; throw new Error("x"); } return 0; }

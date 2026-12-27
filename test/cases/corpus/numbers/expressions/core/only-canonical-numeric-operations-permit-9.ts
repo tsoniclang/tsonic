@@ -1,0 +1,1 @@
+type Upper = Int32;export function main(): void {}

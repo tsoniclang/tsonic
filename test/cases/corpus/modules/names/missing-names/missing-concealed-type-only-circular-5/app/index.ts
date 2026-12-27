@@ -1,0 +1,1 @@
+import type {Flag} from "./point.js"; function f(): boolean { return Flag; } export function main(): void {}

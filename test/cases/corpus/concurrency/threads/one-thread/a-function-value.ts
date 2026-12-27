@@ -1,0 +1,1 @@
+export function run(later: (f: owned<() => int32>) => Task<int32>, n: int32): Task<int32> { return later((): int32 => n); }

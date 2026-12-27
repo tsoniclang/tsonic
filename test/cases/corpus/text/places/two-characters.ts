@@ -1,0 +1,1 @@
+export function run(): uint32 { return "éa".code + "€a".code + "😀a".code; }

@@ -1,0 +1,1 @@
+class Box<T> { constructor() {} } function matches(x: Box<int32> | null): boolean { return is<Box<(int32)>>(x); } export function run(): boolean { return matches(new Box<int32>()) && !matches(null); }

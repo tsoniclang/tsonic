@@ -4,14 +4,14 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { ArrayBuild, Begin, ClosureBuild, Complete } from "../../core/operations/build.js";
 import { Call, elementUse } from "../../core/operations/call.js";
-import { Background, Leave, Advance, Yield } from "../../core/operations/control.js";
-import { type Edge, wayCompleted, wayLeft, wayReleased } from "../../core/bodies/edge.js";
+import { Background, Await, Leave, Advance, Produce, Yield } from "../../core/operations/control.js";
+import { type Edge, wayClosed, wayCompleted, wayLeft } from "../../core/bodies/edge.js";
 import type { Fillers } from "../../core/bodies/fillers.js";
 import { type OperationInputs, resultOf, returnedTo, partSlots } from "../../core/bodies/inputs.js";
 import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
-import { ArmStep, FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
+import { ArmStep, FieldStep, type Place, type PlaceId, type Taken, type Step } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Move, Write } from "../../core/operations/transfer.js";
@@ -25,23 +25,25 @@ import type { Span } from "../../source/span.js";
 import type { Conditions, Found } from "../places/conditions.js";
 import type { Course } from "../effects/course.js";
 import { readPlace } from "../effects/outcome.js";
-import { dutyNothing, dutyRelease } from "../state/evidence.js";
+import { dutyNothing } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
-import { hole, setState, settle, stateOf, usual } from "../obligations/holdings.js";
+import { hole, setState, settle, stateOf, mergedHolding } from "../obligations/holdings.js";
 import { Known, rouse } from "../obligations/known.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "../places/journal.js";
 import { Escapes } from "../effects/escapes.js";
 import { type ListId, noReleases } from "../places/lists.js";
 import type { Recording } from "../state/recording.js";
 import { type Holdings, Records } from "../places/records.js";
-import { abandoning, replaced, replacedPart, Request } from "../releases/release.js";
-import { givenBy, returnOf } from "../state/returns.js";
+import { abandoning, contribution, replaced, replacedPart, Request } from "../releases/release.js";
+import { givenBy } from "../state/returns.js";
 import type { Rule } from "../effects/rule.js";
 import { Standing } from "../releases/standing.js";
-import { empty, full, joined, lesser, maybe, possible, present, type State, unfinished, whole } from "../state/state.js";
-import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "../state/subjects.js";
+import { empty, full, incomplete, lesser, maybe, present, type State, unfinished, whole } from "../state/state.js";
+import { FieldSubject, type Subject, type SubjectId, type Target } from "../state/subjects.js";
 import { delivered, enclosed, keepCaptures, listed, stored } from "../obligations/unfinished.js";
 import type { Departing } from "../effects/waiting.js";
+
+import { acquire, readableOwner, vacate } from "./replacements.js";
 
 // What each slot and each field holds.
 export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
@@ -57,6 +59,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // The places that somebody else can write from the current operation on.
     private begun: IdList<Place>;
     private readonly inputs: borrow<OperationInputs, course>;
+    private readonly openWays: boolean;
     // About the value that the current operation takes over.
     private known: Known;
     // The value of a slot that the current operation reads can be missing.
@@ -81,6 +84,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.escapes = new Escapes(course);
         this.spilling = false;
         this.inputs = course.inputs;
+        this.openWays = course.opens();
         this.known = new Known();
         this.lacking = false;
         this.refused = false;
@@ -103,7 +107,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     private readable(held: Holdings, slot: SlotId): boolean {
         const state = stateOf(this.records.subjects, held, this.records.subjects.slot(slot));
-        return whole(state) || state.same(unfinished());
+        return readableOwner(state);
     }
 
     private refuse(this: mut<Ownership>, code: DiagnosticCode, site: Span, subject: SubjectId): void {
@@ -141,7 +145,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             const stored = this.stored;
             if (stored !== null) this.writers.replace(operation.position, stored.position + 1);
         }
-        this.drain(held, operation);
+        // A non-task substitution removes Background. Its result then ends in this expression's scope.
+        if (!this.openWays || !is<Background>(row) || this.records.evidence.delayed(this.body.rows.slots.at(row.value).type)) {
+            this.drain(held, operation);
+        }
         if (is<Move>(row)) this.moveOut(held, row, operation);
         this.fillers.begins(row, this.inputs.of(operation), this.begun);
         for (let position: uint32 = 0; position < this.begun.count(); position += 1) rouse(this.records, held, this.begun.at(position));
@@ -151,15 +158,25 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         } else if (is<ArrayBuild>(row)) listed(this.records, row.type, operation);
         else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
         else if (is<Background>(row)) delivered(this.records, this.body, row.value, operation);
-        else if (is<Yield | Advance>(row)) this.deliver(row, operation);
+        const outstanding: Taken | null = is<Await>(row) ? row.task
+            : is<Yield | Advance>(row) ? this.deliver(row, operation) : null;
+        if (is<Id<Slot>>(outstanding) && this.fallible.slot(outstanding)) {
+            this.fallible.note(null, operation, this.records.recording.point);
+        }
         return true;
     }
 
     // An item of an asynchronous sequence can be left behind before somebody has taken it.
-    private deliver(this: mut<Ownership>, row: Yield | Advance, operation: OperationId): void {
-        const waits = is<Advance>(row) ? row.waits : this.records.evidence.form().waits;
-        const item = is<Advance>(row) ? row.result : row.value;
-        if (waits && is<Id<Slot>>(item)) delivered(this.records, this.body, item, operation);
+    private deliver(this: mut<Ownership>, row: Yield | Advance, operation: OperationId): Taken | null {
+        if (is<Advance>(row)) {
+            const item = row.item;
+            if (!is<Produce>(item) || !item.waits) return null;
+            delivered(this.records, this.body, item.value, operation);
+            return row.source;
+        }
+        if (!this.records.evidence.form().waits) return null;
+        if (is<Id<Slot>>(row.value)) delivered(this.records, this.body, row.value, operation);
+        return row.value;
     }
 
     // The parts of the place that the operation reads or replaces, or of the object that it completes.
@@ -190,6 +207,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     private clear(this: mut<Ownership>, held: mut<Holdings>, subject: SubjectId, operation: OperationId): void {
+        vacate(this.records.subjects, held, subject);
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);
         if (this.recorded(subject)) this.records.note(new Drain(subject, operation));
@@ -224,7 +242,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const start = this.records.subjects.slot(root);
         const stored = written && target.whole;
         if (!this.readable(held, root) || (stored && start.same(target.subject))) return target;
-        const early = stateOf(this.records.subjects, held, start).same(unfinished());
+        const early = incomplete(stateOf(this.records.subjects, held, start));
         if (early && start.same(target.subject)) {
             if (!target.whole) return target;
             const method = this.records.evidence.method(this.body.rows.operations.at(operation).origin);
@@ -272,10 +290,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         if (!target.whole) {
             const releases = replacedPart(this.records, row, operation);
-            this.supersede(operation, releases);
+            this.supersede(new Replacement(operation, releases, full(), null));
             return;
         }
-        const missing = present(stateOf(this.records.subjects, held, target.subject))
+        const before = stateOf(this.records.subjects, held, target.subject);
+        const missing = present(before)
             ? hole(this.records.subjects, held, target.subject) : null;
         if (missing !== null) {
             const site = this.records.evidence.place(this.body.rows.operations.at(operation).origin);
@@ -284,20 +303,20 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             return;
         }
         const releases = replaced(this.records, held, target.subject, operation);
-        this.supersede(operation, releases);
+        this.supersede(new Replacement(operation, releases, before, target.subject));
     }
 
     // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
     private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
         if (!this.fallible.type(this.body.rows.places.at(row.place).type)) return;
-        if (this.records.judges) this.fallible.note(null, operation);
+        if (this.records.judges) this.fallible.note(null, operation, this.records.recording.point);
         else this.spillAt(operation);
     }
 
-    private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {
-        if (releases.same(noReleases())) return;
-        this.records.note(new Replacement(operation, releases));
-        if (this.fallible.list(this.records, releases)) this.spillAt(operation);
+    private supersede(this: mut<Ownership>, entry: Replacement): void {
+        this.records.note(entry);
+        if (entry.releases.same(noReleases())) return;
+        if (this.fallible.list(this.records, entry.releases)) this.spillAt(entry.operation);
     }
 
     // Elements of a list are released when the operation is complete otherwise.
@@ -309,7 +328,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     private spillAt(this: mut<Ownership>, operation: OperationId): void {
-        this.fallible.note(null, operation);
+        this.fallible.note(null, operation, this.records.recording.point);
         this.records.spilled = this.records.span(operation);
         this.spilling = true;
     }
@@ -389,8 +408,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         if (!this.charge(this.records.subjects.parts(subject) + this.known.count(), operation, reports)) return false;
         if (!whole(before)) {
-            if (!this.follow(held, subject, operation, reports)) return false;
-            if (this.recorded(subject)) this.records.note(new Fill(subject, operation, before));
+            if (!acquire(this.records, held, subject, operation, reports)) return false;
+            if (this.recorded(subject) && !is<Write>(this.body.row(operation).operation)) {
+                this.records.note(new Fill(subject, operation, before));
+            }
         }
         setState(this.records.subjects, held, subject, full());
         settle(this.records.subjects, held, subject);
@@ -398,27 +419,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return true;
     }
 
-    // Nobody asks later how a slot was filled that owes nothing.
+    // Replacement already records occupancy. Only a tracked duty or field needs a separate change.
     private recorded(subject: SubjectId): boolean {
         return is<FieldSubject>(this.records.subjects.at(subject)) || !this.records.subjects.duty(subject).same(dutyNothing);
-    }
-
-    // A field of an unfinished object comes after those that can be there already.
-    private follow(this: mut<Ownership>, held: mut<Holdings>, subject: SubjectId, operation: OperationId,
-        reports: mut<Reports>): boolean {
-        const object = this.records.subjects.object(subject);
-        if (object.same(subject) || !stateOf(this.records.subjects, held, object).same(unfinished())) return true;
-        if (!this.records.subjects.lenient(subject).same(dutyRelease)) return true;
-        const count = this.records.subjects.fieldCount(object);
-        const site = this.records.span(operation);
-        if (!reports.admitWork(chargeFlow, count, site)) return false;
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const other = this.records.subjects.field(object, position);
-            if (other.same(subject) || !this.records.subjects.lenient(other).same(dutyRelease)) continue;
-            if (!present(stateOf(this.records.subjects, held, other))) continue;
-            held.set(this.records.subjects.arrival(other, subject), possible());
-        }
-        return true;
     }
 
     leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
@@ -443,32 +446,37 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (result !== null && this.body.rows.slots.at(result).scope.same(scope)) this.complete(held, result, edge.operation);
         if (scope.same(rootScope())) {
             keepCaptures(this.records, this.body, held, edge);
-            this.escapes.leave(edge);
+            this.escapes.leave(edge, this.records.recording.failedEnd, this.records.recording.closing, this.records.recording.point);
         }
-        let call = new Request(scope, edge, reports);
+        let call = new Request(scope, edge, reports, this.records.recording.failedEnd);
         const own = this.standing.departing(this.records, held, call);
         if (own === null) return false;
         const releases = this.records.lists.append(waited, own);
-        // After a return only the result can be left, which is nobody's now.
-        if (!releases.same(noReleases()) || !this.returned(edge)) this.records.note(new Departure(scope, edge, releases));
+        // Every reached exit has an answer, including zero-work and empty exits.
+        this.records.note(new Departure(scope, edge, releases, held.logged(), waited));
         this.spill(scope, edge, releases);
         return true;
     }
 
-    private returned(edge: Edge): boolean { return edge.way.same(wayReleased) && returnOf(this.body, edge.operation) !== null; }
-
     // Notes that a release can fail while no error is on its way.
     private spill(this: mut<Ownership>, scope: ScopeId, edge: Edge, releases: ListId): void {
         this.spilling = false;
-        if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft)) return;
         if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
-        this.fallible.note(scope, edge.operation);
+        this.fallible.departure(scope, edge.operation);
+        if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft) && !edge.way.same(wayClosed)) return;
+        this.fallible.note(scope, edge.operation, this.records.recording.point);
+        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing, this.records.recording.point);
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;
     }
 
-    spills(scope: ScopeId | null, operation: OperationId): boolean { return this.spilling; }
+    spills(scope: ScopeId | null, operation: OperationId): boolean {
+        if (scope === null && is<Await | Yield | Advance>(this.body.row(operation).operation)) {
+            return this.fallible.atPoint(scope, operation, this.records.recording.point);
+        }
+        return this.spilling;
+    }
 
     // From here on a hole is a new finding, also on an edge that has another one.
     record(this: mut<Ownership>, recording: Recording): void {
@@ -491,6 +499,12 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     resume(this: mut<Ownership>, held: mut<Holdings>, protect: OperationId, waiting: Departing, reports: mut<Reports>): boolean {
+        const slot = waiting.slot;
+        if (waiting.failing && slot !== null) {
+            const subject = this.records.subjects.slot(slot);
+            setState(this.records.subjects, held, subject, empty());
+            settle(this.records.subjects, held, subject);
+        }
         return true;
     }
 
@@ -509,22 +523,31 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return true;
     }
 
-    // The exit of the scope releases what is left after its own list, as that of the root scope does without a region. An error can
-    // also come from further out, when the result has gone through the region, so the release asks a flag. An object that the body
-    // builds is still there.
+    // A constructor keeps its receiver through handlers and finalizers.
+    // A failed root end prevents delivery and ends it as on any escaping error.
     lose(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
-        if (this.records.scopes.builds) return true;
+        const building = this.records.scopes.builds;
+        if (building && !scope.same(rootScope())) return true;
         const subject = this.records.subjects.slot(slot);
         if (!present(stateOf(this.records.subjects, held, subject))) return true;
-        const kept = this.records.recording;
-        if (!this.readable(held, slot)) this.records.recording = kept.withoutFindings();
-        const own = abandoning(this.records, held, subject, edge);
-        this.records.recording = kept;
-        this.records.returns.lose(edge.operation);
-        if (!own.same(noReleases())) this.records.note(new Departure(scope, edge, own));
+        if (!this.charge(1 + this.records.subjects.parts(subject), edge.operation, reports)) return false;
+        let own: ListId;
+        if (building) {
+            let call = new Request(scope, edge, reports, true);
+            const end = contribution(this.records, held, subject, call);
+            if (end === null) return false;
+            own = end;
+        } else {
+            const kept = this.records.recording;
+            if (!this.readable(held, slot)) this.records.recording = kept.withoutFindings();
+            own = abandoning(this.records, held, subject, edge);
+            this.records.recording = kept;
+            this.records.returns.lose(edge.operation);
+        }
+        if (!own.same(noReleases())) this.records.note(new Departure(scope, edge, own, null, own));
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);
-        return this.charge(1 + this.records.subjects.parts(subject), edge.operation, reports);
+        return true;
     }
 
     end(key: SubjectId): OperationId | null {
@@ -539,14 +562,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     forget(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
         const count = this.records.scopes.count(scope);
-        let work = count;
+        if (!this.charge(count + this.records.subjects.scopeParts(scope), operation, reports)) return false;
         for (let position: uint32 = 0; position < count; position += 1) {
             const subject = this.records.scopes.at(scope, position);
             held.set(subject, null);
             settle(this.records.subjects, held, subject);
-            work += this.records.subjects.parts(subject);
         }
-        return this.charge(work, operation, reports);
+        return true;
     }
 
     enter(this: mut<Ownership>, held: mut<Holdings>, choice: OperationId, taken: boolean): void {
@@ -569,9 +591,6 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     rewind(this: mut<Ownership>, mark: uint32): void { this.records.rewind(mark); }
 
     merge(this: mut<Ownership>, key: SubjectId, left: Id<State> | null, right: Id<State> | null): Id<State> | null {
-        if (is<ArrivalSubject>(this.records.subjects.at(key))) return left === null ? right : left;
-        const normal = usual(this.records.subjects, key);
-        const state = joined(left === null ? normal : left, right === null ? normal : right);
-        return state.same(normal) ? null : state;
+        return mergedHolding(this.records.subjects, key, left, right);
     }
 }

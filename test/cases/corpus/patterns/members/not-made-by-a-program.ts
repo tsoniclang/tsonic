@@ -1,0 +1,1 @@
+export function run(): void { const m = new Match(); }

@@ -1,0 +1,2 @@
+class V { readonly n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: V, b: int32): V { return new V(a.n + b); } }
+export function run(): int32 { let v = new V(1); v++; return v.n; }

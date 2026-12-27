@@ -1,0 +1,1 @@
+function build<T,N extends comptime<uint32>>(value:T):void{const made: T[N] = [value];}export function main(): void {}

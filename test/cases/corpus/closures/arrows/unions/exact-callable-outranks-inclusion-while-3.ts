@@ -1,0 +1,1 @@
+function select(f:((n:int32)=>int32)|undefined):void{}function select(f:((b:boolean)=>boolean)):void{}function run():void{select(x=>!x);}export function main(): void {}

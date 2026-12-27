@@ -1,0 +1,1 @@
+const n: int32 = 0; export const a: int32[3] = [1, 0, n];

@@ -1,3 +1,4 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Table } from "../../base/identity/table.js";
@@ -14,9 +15,26 @@ export class Escaped implements ImplicitlyCopyable {
     // From that, or from a release.
     readonly fails: boolean;
 
+    // A failure delivered to the closer alone does not enter a local catch.
+    private close: boolean;
+
     constructor(written: boolean, fails: boolean) {
+        this.close = false;
         this.written = written;
-        this.fails = fails;
+        this.fails = fails || written;
+    }
+
+    closes(): boolean { return this.close; }
+    onClose(this: mut<Escaped>): void { this.close = true; }
+
+    union(other: Escaped): Escaped {
+        let result = new Escaped(this.written || other.written, this.fails || other.fails);
+        if (this.close || other.closes()) result.onClose();
+        return result;
+    }
+
+    covers(other: Escaped): boolean {
+        return (!other.written || this.written) && (!other.fails || this.fails) && (!other.closes() || this.close);
     }
 }
 
@@ -62,8 +80,10 @@ export class Effects {
     of(row: EffectId): Escaped { return this.rows.at(row).escaped; }
 
     // Whether a call of the body, or a release that runs this cleanup method, can end with an error.
-    fails(body: BodyId): boolean { return this.of(this.row(body)).fails; }
-    written(body: BodyId): boolean { return this.of(this.row(body)).written; }
+    fails(body: BodyId): boolean { return !this.contained(body) && this.of(this.row(body)).fails; }
+    written(body: BodyId): boolean { return !this.contained(body) && this.of(this.row(body)).written; }
+    executionMayFail(body: BodyId): boolean { return this.contained(body) && this.of(this.row(body)).fails; }
+    closeMayFail(body: BodyId): boolean { return this.contained(body) && this.of(this.row(body)).closes(); }
     // Whether a type of the caller can let an error out of this body.
     doubtful(body: BodyId): boolean { return this.doubted(this.row(body)); }
     doubted(row: EffectId): boolean { return this.doubts.at(row.position) !== 0; }
@@ -73,14 +93,15 @@ export class Effects {
     // Whether nothing that is still found can change what is known about errors.
     settled(row: EffectId): boolean {
         const effect = this.rows.at(row);
-        return effect.contained || effect.escaped.written;
+        return effect.escaped.written && (!effect.contained || effect.escaped.closes());
     }
 
     // False if this was known.
     fail(this: mut<Effects>, row: EffectId, escaped: Escaped): boolean {
         const before: Effect = this.rows.at(row);
-        if (this.settled(row) || !escaped.fails || (before.escaped.fails && !escaped.written)) return false;
-        this.rows.exchange(row, new Effect(escaped, before.completes, false));
+        if (before.escaped.covers(escaped)) return false;
+        const after = before.escaped.union(escaped);
+        this.rows.exchange(row, new Effect(after, before.completes, before.contained));
         return true;
     }
 
@@ -97,11 +118,13 @@ export class Effects {
 export class Summaries {
     effects: Effects;
     private callers: IdList<Effect>;
+    private links: PairIndex;
     callees: IdList<Effect>;
 
     constructor(instances: uint32) {
         this.effects = new Effects(instances);
         this.callers = new IdList<Effect>();
+        this.links = new PairIndex();
         this.callees = new IdList<Effect>();
     }
 
@@ -112,8 +135,11 @@ export class Summaries {
     }
 
     relies(this: mut<Summaries>, caller: BodyId, callee: BodyId): void {
-        this.callers.append(this.effects.row(caller));
-        this.callees.append(this.effects.row(callee));
+        const from = this.effects.row(caller);
+        const to = this.effects.row(callee);
+        if (this.links.insert(from.position, to.position, 0) !== null) return;
+        this.callers.append(from);
+        this.callees.append(to);
     }
 
     caller(link: uint32): EffectId { return this.callers.at(link); }
@@ -125,7 +151,7 @@ export interface Bodies {
 }
 
 // Each body is walked with what is known about the others, and again if something that it names has got a new effect. An effect
-// only grows, from nothing to a release and then to an operation of the source, so this ends.
+// only grows, from nothing to a release and then to a written error, plus the independent close bit.
 function settle<B extends Bodies>(summaries: mut<Summaries>, uses: Callers<Effect>, bodies: B, reports: mut<Reports>): boolean {
     let queue = new IdList<Effect>();
     let waiting = new Uint32Vector(summaries.effects.count());

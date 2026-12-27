@@ -1,0 +1,1 @@
+class C { n: int32; constructor(n: int32) { this.n = n; } } function reader(c: C): () => int32 { return () => c.n; } function pass(c: C) { return reader(c); } export function run(n: int32): int32 { const c = new C(n); return pass(c)(); }

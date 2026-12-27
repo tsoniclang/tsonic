@@ -1,0 +1,1 @@
+class Value { readonly constructor() {} }

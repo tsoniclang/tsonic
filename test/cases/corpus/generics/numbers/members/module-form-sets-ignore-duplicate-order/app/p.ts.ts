@@ -1,0 +1,1 @@
+export function f<T extends float64 | int32 | float64>(x: T): T { return x; }

@@ -1,0 +1,1 @@
+function f() { return size; } const size = width(); function width() { return 4; } export function run(n: int32): int32 { return n + f(); }

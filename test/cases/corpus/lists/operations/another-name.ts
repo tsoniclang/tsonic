@@ -1,0 +1,1 @@
+export function run(a: mut<int32[]>): void { a.push(1); const n = a.length; }

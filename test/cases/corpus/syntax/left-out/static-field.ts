@@ -1,0 +1,1 @@
+class A { static x: int32 = 1; }

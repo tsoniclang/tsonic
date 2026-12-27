@@ -1,0 +1,1 @@
+interface Stop { stop(): never; }export function f<S extends Stop>(s: S): boolean { s.stop(); }

@@ -1,0 +1,1 @@
+function run():void{for(;;)break label;}export function main(): void {}

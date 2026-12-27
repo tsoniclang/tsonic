@@ -1,0 +1,24 @@
+{
+  "rules": [{
+    "rule": "A platform list in a description takes the list type of the language. A platform name alone introduces no type.",
+    "noRuntime": "The checker resolves the list type when admitting an unused declaration, before any program can call it.",
+    "cases": [
+      {
+        "name": "a-list-and-a-count-in-the-example-of-part-14", "library": true,
+        "libraries": [{
+          "instance": "l", "module": "lib", "native": "lib", "content": "1",
+          "items": [{ "id": "each", "name": "each", "text": "export declare function each<T extends Copyable, N extends comptime<int64>>(items: T[], count: mut<int64>, last: owned<T>): void;", "facts": { "thread": "program", "requires": "nothing", "fails": false, "inputs": [{ "escapes": "no" }, { "writes": ["replace", "none"], "escapes": "no" }, {}] } }]
+        }],
+        "accepted": ["run"]
+      },
+      {
+        "name": "an-undeclared-platform-name-in-a-description", "library": true,
+        "libraries": [{
+          "instance": "l", "module": "lib", "native": "lib", "content": "1",
+          "items": [{ "id": "each", "name": "each", "text": "export declare function each<T extends Copyable, N extends comptime<int64>>(items: List<T>, count: mut<int64>, last: owned<T>): void;", "facts": { "thread": "program", "requires": "nothing", "fails": false, "inputs": [{ "escapes": "no" }, { "writes": ["replace", "none"], "escapes": "no" }, {}] } }]
+        }],
+        "invalid": { "code": "IN10", "field": "BIND02", "instance": "l", "module": "lib", "path": null, "item": "each", "native": "each" }
+      }
+    ]
+  }]
+}

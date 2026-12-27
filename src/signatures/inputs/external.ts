@@ -5,7 +5,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { CallRule, DeviceOperation, ExternalRules, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
+import { CallRule, DeviceOperation, ExternalRules, Failures, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
@@ -32,6 +32,8 @@ class Whole {
     feature: string | null;
     place: boolean;
     fails: boolean;
+    execution: boolean | null;
+    close: boolean | null;
     ends: boolean | null;
     requires: Requires | null;
     independent: boolean | null;
@@ -44,6 +46,8 @@ class Whole {
         this.feature = null;
         this.place = false;
         this.fails = true;
+        this.execution = null;
+        this.close = null;
         this.ends = null;
         this.requires = null;
         this.independent = null;
@@ -63,7 +67,11 @@ class Whole {
                 else if (fact.name === "deviceFeature") this.feature = fact.value;
                 else if (fact.name === "devicePlace") this.place = fact.value === "yes";
             }
-            else if (is<Fails>(fact)) this.fails = fact.possible;
+            else if (is<Fails>(fact)) {
+                if (fact.name === "fails") this.fails = fact.possible;
+                else if (fact.name === "failslater") this.execution = fact.possible;
+                else this.close = fact.possible;
+            }
             else if (is<Ends>(fact)) this.ends = fact.possible;
             else if (is<Requires>(fact)) this.requires = fact;
             else if (is<AnyThread>(fact)) this.independent = true;
@@ -90,6 +98,10 @@ class Calls implements ImplicitlyCopyable {
         this.later = later;
         this.foreign = foreign;
         this.overlapping = overlapping;
+    }
+
+    consistent(): boolean {
+        return this.during || this.later || !(this.repeated || this.foreign || this.overlapping);
     }
 
     and(time: CallTime): Calls {
@@ -141,8 +153,8 @@ class Stated {
         const accepts = this.accepts;
         if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null, false);
         const stated = calls !== null || accepts !== null;
-        if (calls === null) return new CallRule(stated, false, true, "nothing says when and where it calls a function that it gets: calls is missing", false);
-        if (calls.foreign) return new CallRule(true, calls.later, true, "a function that is called on another thread is not supported yet", false);
+        if (calls === null) return new CallRule(stated, false, false, "nothing says when and where it calls a function that it gets: calls is missing", false);
+        if (calls.foreign) return new CallRule(true, calls.later, calls.overlapping, "a function that is called on another thread is not supported yet", false);
         if (accepts !== null && accepts.kernel) return new CallRule(true, false, false, null, true);
         const errors = accepts !== null && accepts.errors;
         return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet", false);
@@ -243,6 +255,7 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const calls = stated.calls;
     const accepts = stated.accepts;
     if (input.position === null) return calls === null && accepts === null;
+    if (calls !== null && !calls.consistent()) return false;
     if (accepts !== null && accepts.kernel) {
         if (calls === null || !calls.during || !calls.repeated || calls.later || calls.foreign || calls.overlapping) return false;
         if (access.mutable() || (stated.keeps ?? false) || (stated.escapes ?? false)) return false;
@@ -281,7 +294,7 @@ function placed(item: Item, count: uint32, generic: uint32, method: boolean): bo
             continue;
         }
         // How many places the result has is known when all headers are.
-        if (!row.subject.same(subjectResult) && (row.subject.same(subjectInput) ? row.position >= count : row.position !== 0)) return false;
+        if (row.subject.same(subjectInput) && row.position >= count) return false;
         if (is<InputThread>(fact) && fact.position >= count) return false;
     }
     return true;
@@ -296,6 +309,10 @@ function placeRules(item: Item, reports: mut<Reports>, site: Span): List<PlaceRu
         if (!row.subject.same(subjectResult) || known.insert(row.position, 0, 0) !== null) continue;
         if (!reports.admitWork(chargeHeaders, item.count(), site)) return null;
         const stated = new Stated(item, subjectResult, row.position);
+        if (stated.calls !== null && !stated.calls.consistent()) {
+            reports.report(Finding.plain(issueEXTERNAL02, site, null));
+            return null;
+        }
         appendRow(rules, new PlaceRule(row.position, stated.called()));
     }
     return move(rules);
@@ -389,7 +406,8 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         const plain = supportsCopy(types, type, implicitCopy, reports, site);
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
-        if (!agrees(types, input, stated)) {
+        const calls = stated.calls;
+        if ((whole.device && calls !== null && calls.later) || !agrees(types, input, stated)) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
@@ -401,7 +419,8 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const condition = requires.condition;
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place) : null;
     const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported);
-    const effects = new OperationRule(whole.fails, ends, independent, support, device);
+    const failures = new Failures(whole.fails, whole.execution, whole.close);
+    const effects = new OperationRule(failures, ends, independent, support, device);
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), new InputRules(move(rules), move(places)));
 }
 

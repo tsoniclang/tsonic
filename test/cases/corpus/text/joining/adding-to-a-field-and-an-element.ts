@@ -1,0 +1,2 @@
+class Line { text: string; constructor() { this.text = "a"; } }
+export function run(): string { let line = new Line(); let parts = ["x", "y"]; line.text += "b"; parts[1] += line.text; return line.text + parts[1]; }

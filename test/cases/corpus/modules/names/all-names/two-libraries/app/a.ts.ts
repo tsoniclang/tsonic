@@ -1,0 +1,1 @@
+import { C } from "lib"; export function run(): int32 { return new C(3).n; }

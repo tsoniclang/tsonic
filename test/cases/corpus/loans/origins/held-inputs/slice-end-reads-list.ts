@@ -1,0 +1,1 @@
+export function run():int32{let a:int32[]=[1,5];let p:mut<Slice<int32>>=a.slice(1,a.count);p[0]=7;return a[1];}

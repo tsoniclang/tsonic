@@ -188,7 +188,7 @@ export class Relocation {
         }
         if (is<ValueTarget>(target)) {
             const known = target.known;
-            return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known));
+            return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known), target.exclusive);
         }
         if (is<RequirementTarget>(target)) return this.witnesses.at(target);
         if (is<EvaluationTarget>(target)) throw new Error("Unresolved open call");

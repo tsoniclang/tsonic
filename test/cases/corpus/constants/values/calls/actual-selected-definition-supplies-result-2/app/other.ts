@@ -1,0 +1,1 @@
+export function choose(x:int32):int32{return 1/0;}export function choose(x:string):int32{return 42;}

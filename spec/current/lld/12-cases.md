@@ -14,8 +14,10 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | --- | --- | --- |
 | `test/owners/collections.d.mts` | The declarations of PairIndex, TextIndex and Uint32Vector that `test/owners/client.d.mts` exports to tests by name | Exposing the local type aliases or implementing their operations |
 | `test/owners/probes.mjs` | Read the declarations of the client and follow its re-exports of values once per declaration file to generate calls into the compiler | Type-only exports and direct platform operations of `providers.mjs`, which the JavaScript view supplies |
-| `test/cases/corpus/<group>/<path>.json` | the cases about one subject | results that a compiler produced and nobody checked |
+| `test/cases/corpus/<group>/<path>.json` | the rules and expectations of the cases about one subject | results that a compiler produced and nobody checked |
+| `test/cases/corpus/<group>/<path>/<case>.ts`, `<case>/<instance>/<module>.ts` | the program of a case with one module, and each module of a case with several | expectations |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
+| `test/cases/read.test.mjs` | Repeated structured inputs and distinct module keys in case comparisons | Emitting code |
 | `test/cases/attributes.mjs` | a described library marker imported under an alias, accepted by the shared compiler | each target's support and refusal at the marker |
 | `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |
 | `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
@@ -29,6 +31,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/command/faults.mjs` | failures and interruption at a selected filesystem call, confined to the test folder | |
 | `test/cases/command/contract.mjs` | the invented target, recovery, limits and competing builds | package installation |
 | `test/cases/command/packages.mjs` | the steps for a new application and library with the actual command | files of the platform and the invocation of a built application |
+| `test/cases/command/shutdown.mjs` | entry and background failures with and without an accepting listener, expected trace and exit status | process launch and target-specific cleanup trace |
 | `test/cases/generated/random.mjs` | the repeatable sequence of choices for release trees and output trees | the shape of a tree |
 | `test/cases/generated/releases.mjs` | the nested owners, their expected order of release and the last error | |
 | `test/cases/generated/chains.mjs` | long chains of owners and generated trees with their expected results | |
@@ -67,7 +70,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. Each run of attributes moves with its declaration. Keep a final run without a subject at the end. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](details/12-case-format.md#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
-| `test/cases/bytes.mjs` | the compiler of this repository with texts in UTF-8: a copy of the frontend or of a target with the frontend whose functions of `platform/strings` count bytes | |
+| `test/cases/bytes.mjs` | the compiler of this repository with texts in UTF-8: a copy of the frontend or of a target with the frontend whose runtime text functions count bytes | |
 | `test/cases/units.test.mjs` | the test: this compiler gives the same rows and the same program for every case with a character beyond ASCII, and with `EVERY_CASE` set for all cases. Both give modules, findings and wanted names in the same order. A number in UTF-16 is charged where the text is walked through, a pass walks through each text once, and a question for wanted modules only through the files that still want one ([part 1](01-source-to-signatures.md#2-base-and-source)) | |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, every case agrees with the current compiler and every call has its required outcome in the interpreter. No list names the cases, so a new one cannot be left out. | |
 
@@ -133,19 +136,19 @@ A case waits if its text of `failed` begins with a code `<TARGET>_UNSUPPORTED` (
 
 ### The adapter of a target
 
-The caller supplies the public compiler functions as `api`. The target supplies the operations below. They may finish asynchronously. The runner owns the inputs, expectations, comparison, sampling and names of cases. Only the target chooses files of the output, links, representations of values and how many outputs fit in one build.
+The caller supplies the public compiler functions as `api`. The target supplies the operations below. They may finish asynchronously. The runner owns the inputs, expectations, comparison, sampling and names of cases. An adapter never receives an expected answer. Construct an argument that needs a program type in a Tsonic caller shared by all targets. Never change a caller in response to a failed emission. Only the target chooses files of the output, links, representations of values and how many outputs fit in one build.
 
 | Operation and inputs | Result | Excludes |
 | --- | --- | --- |
 | `emit(program, root, names)`, a checked program, index of the first root and names of called exports | an output for `runAll` or `{ failed }` with code and message. An output that `emitted.mjs` can load has `folder`, `exports` with `name` and `module`, and optionally `outcome(value)` to receive a task | checking the source again, choosing an expectation |
-| `runAll(rows)`, rows of `name`, `calls` and `output` | one array per row, in order. Each call gives `{}`, `{ gives }` or `{ throws }` as in [section 2](details/12-case-format.md#calls). A build failure or missing answer fails the test | retries with other expectations, counting a compiler failure as a thrown value |
+| `runAll(rows)`, rows of `name`, `calls` and `output`. Each call has only `call` and optional `with` | one array per row, in order. Each call gives `{}`, `{ gives }` or `{ throws }` as in [section 2](details/12-case-format.md#calls). A build failure or missing answer fails the test | retries with other expectations, counting a compiler failure as a thrown value |
 | `emit(program, positions)`, `single(output)`, `check(output)` for `everyOutput` | output for these entry indices, whether entries need to be tried separately, and a problem text or null | changing entries to fit an output, executing the calls |
 | `runProgram(files, inputs)`, paths and source texts of an application and its arguments | `{ code, output, errors }` with the exit code and the two streams. A failed build has no application result | deciding whether the exit is expected |
 | `command(folder, words, options)`, a fresh package or an earlier step's folder, arguments and the environment and fault selected by the case | `{ code, output, errors }` of the invocation. The adapter supplies the command for the contract and for a real package, and the platform files and build line for the latter | parsing cases, deciding what changed or which failures count |
 
 **A wait that actually suspends.** A single-source case with `"turn": true` gets one additional module, `turn.ts`, in the same package. Its source imports `later` from `"./turn"`, with a local name if needed. The module declares `export declare function later(): Task<void>;`. The named operation `later` takes no inputs, needs nothing, cannot fail or call back before returning and uses the current loop. Each adapter links it to a task that is still pending on return and completes in a later turn. It makes no promise about the order in which two such tasks finish. A program that needs an order has one task wait for the other. The same declaration and link serve generated programs. A case that only awaits an already completed task cannot require a suspension ([part 9](09-concurrency.md)).
 
-One expected outcome applies to each shared case on every backend. Keep tests that depend on immediate closing of suspended tasks, unstarted inputs or target-specific release errors in the target suites. See [the test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases) for the division. Use `turn` wherever a test requires a real wait. A stand-alone call of a task belongs to the background on every target. Exercise it from a process entry so that the test can observe completion and uncaught errors.
+One expected outcome applies to each shared case on every backend. Keep tests that depend on immediate closing of suspended tasks or target-specific release errors in the target suites. See [the test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases) for the division. Use `turn` wherever a test requires a real wait. A stand-alone call of a task belongs to the background on every target. Exercise it from a process entry so that the test can observe completion and uncaught errors. Include close before the first request in the shared cases. For a generator with no language input end, compare generated JavaScript to the unchanged native form byte for byte. Check the guarded case for cleanup exactly once before entry and for normal queuing after the first request.
 
 **A native call.** A single-source case with `"boundary": true` also gets `boundary.ts` in its package. Import from `"./boundary"`. The one module in `test/cases/boundary.mjs` owns the declarations, including overloaded names, and their facts. A target links the used operations by id to its native test module. It uses the usual calls, conversions, handling of errors and releases. No link may depend on a case name or its expected answer.
 
@@ -185,7 +188,7 @@ The runner of `test/cases/generated` uses the same checking, emission and execut
 
 A generated program can have one expected answer for each input, a predicate on its results, or other members of a group against which its results are compared. Use a predicate for a count that encodes all objects made and ended in a particular run. It must account for every object, including one ended twice. In the sets that intentionally include invalid programs the frontend judges the refusals independently. Count the refusals separately. A limit, a missing program without a diagnostic or an emitter failure is never such a refusal. A refused first member of a pair removes that pair from execution. If it is accepted, both members must give the result of the model for every input. Include a serial number where a generator reuses names.
 
-In the corpus, use `record` and `notes` to observe the order of side effects at a boundary, including releases and failed operations. Check the log after the operation and before the next observation. Use Tsonic callers to create inputs containing loans, to consume sequences, to leave a task before it completes, and to read from the actual caller’s storage. Make a wait with `turn` where the observation requires a suspended task. An adapter can also check the delivery, cancellation and worker protocols of its own platform. The language comparison uses none of those protocols.
+In the corpus, use `record` and `notes` to observe the order of side effects at a boundary, including releases and failed operations. Check the log after the operation and before the next observation. Use Tsonic callers to create inputs containing loans, to consume sequences, to await tasks and to read from the actual caller’s storage. Make a wait with `turn` where the observation requires a suspended task. An adapter can also check the delivery, cancellation and worker protocols of its own platform. The language comparison uses none of those protocols.
 
 The choices of constants cover both arms of a conditional, a missing value, a switch, an optional projection and a block result. Use the result after another call, in a loop, across a wait and through a function returning a loan, wherever the source form can carry that loan. Include numbers, text, records, lists, slices, unions, absence and functions. Derive the expected answers from the choices of the generator.
 
@@ -231,6 +234,10 @@ For a split, check both lengths and the elements of the original storage after w
 
 For loops with suspension, combine waits at each pair of the source, test, body, advance and step that the form admits, then at all of them together. Include nested loops, exits on either side of a wait and waits in the body, handler and finalizer of a `try`. Exercise generators with yields and with yields and waits together, wherever closing permits them. Use a task that actually suspends. Check the order of the items, skipped rounds and the effects of cleanup.
 
+**Loan crossings.** In `use(local, await step())` compare `const local = new P(1)` with an inline `new P(1)`. Accept both when the frame owns P and step cannot interfere. Accept a view of independently supported frame storage and a reassigned holder when every incoming grant qualifies. Reject an ordinary borrowed caller input, a branch with one unsupported grant and a callback that could replace the backing. Require SUSPEND03 for an unprotected crossing. Keep direct access conflicts at the conflicting operation.
+
+Run with immediate and genuinely delayed delivery. Fail during preparation and delivery, close before use and keep a dependent read made only by cleanup. Count a computed index once. Include an external loan with and without a checked retention guarantee, a guard and a second wait while closing. Check exact live storage and rights, the same element after movement and one end per owner on each route. An undelivered argument remains with the preparer.
+
 When a loop source fails before the loop begins, check the handler and a later local, also inside an arrow with captures. No item, statement in the loop or later argument of the source runs. For an inferred result, check a return of a void expression and a return whose operand is abrupt. In either case the finalizer still runs. Compare class fields, constructor arguments and missing fields in a description, and observe both copies after resizing a list with an object. Matching an agreed pattern still requires execution on the target.
 
 Check which constants a test or a count needs, including an inferred result in a drop hook and a computed body whose parameter reads an extent. Compare the exported arrays of two forms when zero entries occur explicitly or by construction. A private class can lack a counterpart. The header of a common form selects only the names that it needs from a description.
@@ -251,7 +258,7 @@ A rule whose result cannot be observed by running a program uses the optional st
 
 A backend cannot select which of the shared cases it executes. A temporary refusal follows the exact `pending` check above. Before release its list must be empty. Verify the two checks by removing the only observation of a rule and by adding an unexercised form.
 
-**Counting the forms of a call.** After all answers agree, the backend gives the shared check the names of the cases it ran. Require exactly the cases with calls. Compile the same sources with the test client and select only the names actually called in the first root. For one entry take only the bodies that `Reach` makes available from that entry. The test builds the forward edges from the public rows and the node numbers of [part 24](24-native-targets.md#2-who-reaches-what). A call reaches its concrete instance, the suppliers of its function type or the implementations of the selected interface member. A release reaches its hook and the releases of its contents. Follow these edges from the entry. Merely making an arrow or an interface table gives no mark for a body. This measures static reach from real calls. It does not say which branch a particular argument took.
+**Counting the forms of a call.** After all answers agree, the backend gives the shared check the names of the cases it ran. Require exactly the cases with calls. Compile the same sources with the test client and select only the names actually called in the first root. For one entry take only bodies marked for code by the selection of that entry. The test builds the forward edges from the public rows and the node numbers of [part 24](24-native-targets.md#2-selection). A call reaches its concrete instance, the suppliers of its function type or the implementations of the selected interface member. A release reaches its hook and the releases of its contents. Follow these edges from the entry. Merely making an arrow or an interface table gives no mark for a body. This measures static reach from real calls. It does not say which branch a particular argument took.
 
 Read the operations of the root block in written order, the exit of each leave and the rule of each conversion. Follow slots, places, the result and their constituent types and fields. For written statements take the source body of the reached instance or closure in the syntax of the same project. Skip nested arrows until they are reached themselves. Text made during checking has no written statement in those input modules and gets no mark for one. Its reached operations count as usual.
 
@@ -261,7 +268,7 @@ Derive the alternatives of `Operation`, `Statement`, `Exit`, `Type`, the `Kind` 
 
 The scope of each reference library lists the declarations a client can use. Its running clients, including the generated ones, must use each exported function and overload, constructor, method, field and constant. Each public name leads to the declaration in its defining module. Several names of the same declaration need one use. The library records any gaps by declaration. A new gap fails the comparison, as does an entry that has acquired a use.
 
-Starting at the application entry, `clientUses(program, client)` follows `Reach` and visits the written operations in each closed body. A client call selects the declaration of the instance or external, or the requirement at the selected position of an interface. A call through an interface or a bound that selects its requirement uses that member. The class implementation needs its own client use. A read or write selects each field on its path and a module constant at its root. An actual client release step for a class uses its drop hook. Building a place for a release does not use its fields.
+Starting at the application entry, `clientUses(program, client)` follows the application selection and visits the reached operations in written order in each closed body. A client call selects the declaration of the instance or external, or the requirement at the selected position of an interface. A call through an interface or a bound that selects its requirement uses that member. The class implementation needs its own client use. A read or write selects each field on its path and a module constant at its root. An actual client release step for a class uses its drop hook. Building a place for a release does not use its fields.
 
 A use has the package instance, module and source position of the declaration, and for an interface the position of the requirement. A generic instance has the position of its declaration. A selected call in a reachable library body is marked indirect. This counts only for a declaration with an input containing a type that the library neither exports nor provides through any public declaration. This includes nested type arguments and applies to constructors and other functions alike. Only an actual type declaration in the library can establish a hidden input. A language type such as `Slice` or `owned` cannot, although its type argument can. The library adapter resolves names and re-exports in public modules, including public result types and fields, to decide which inputs meet this rule. Only the checked program selects the called declaration. A signature without a reachable call remains uncovered.
 
@@ -299,7 +306,7 @@ This measures presence in the checked bodies of clients that run and whose resul
 | `text` | characters, conversion, members, positions, templates and joining |
 | `unknown` | values of unknown type, accepted uses and refusals |
 
-Paths below are relative to `test/cases/corpus`. A group can have files of its own and folders for larger subjects. A subject can have subfolders. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
+Paths below are relative to `test/cases/corpus`. The programs of a file stand in the folder of the same name beside it ([format](details/12-case-format.md)), and the table does not list them. The limit of 20 files in a folder does not count them. A group can have files of its own and folders for larger subjects. A subject can have subfolders. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
 
 | Group and subject | Files |
 | --- | --- |
@@ -330,7 +337,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `concurrency/inputs` | `advice.json`, `authority.json`, `boundaries.json`, `closure-frames.json`, `evaluation.json`, `external-finish.json`, `own-inputs.json`, `unnamed-releases.json` |
 | `concurrency/sequences` | `close-at-loop.json`, `close-at-yield.json`, `handler-close.json`, `results-without-values.json`, `results.json`, `traversal.json` |
 | `concurrency/threads` | `atomic-domains.json`, `bounds.json`, `one-thread.json`, `releases.json`, `transfer-bounds.json`, `transfer.json`, `weak-after-release.json` |
-| `concurrency/waiting` | `loans.json`, `loops.json`, `optional-owners.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
+| `concurrency/waiting` | `arrival.json`, `loans.json`, `loops.json`, `optional-owners.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
 | `constants/applications` | `calls.json`, `deferred.json`, `instances.json`, `places.json`, `results.json` |
 | `constants/failure` | `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
 | `constants/failure/cleanup` | `conditional.json`, `constants.json`, `inputs.json`, `requests.json` |
@@ -338,7 +345,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
 | `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `union-members.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
-| `failure/releases` | `async-advance.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json` |
+| `failure/releases` | `async-advance.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json`, `remaining-parts.json` |
 | `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
 | `functions/arguments` | `calls.json`, `entry.json`, `named-arguments.json`, `parameters.json`, `written-types.json` |
 | `functions/control` | `branches.json`, `ended-returns.json`, `loops.json`, `program-exits.json`, `refused-in-loops.json`, `return-expressions.json` |
@@ -357,7 +364,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `loans/origins` | `caller-storage.json`, `copied-inputs.json`, `exits.json`, `held-inputs.json`, `kept-inputs.json`, `loan-lifetimes.json`, `loan-sources.json`, `location-contracts.json`, `open-types.json`, `places.json`, `rebuilt-view.json`, `remaining-places.json`, `results.json`, `self-containing.json`, `through-fields.json`, `waiting-loans.json` |
 | `modules/callbacks` | `given-functions.json`, `given-results.json`, `inputs.json`, `positions.json`, `returned-functions.json` |
 | `modules/classes` | `arguments.json`, `class-heads.json`, `classes.json`, `conditions.json`, `interfaces.json`, `loans.json`, `owners.json`, `results.json` |
-| `modules/descriptions` | `applied-externals.json`, `body-conditions.json`, `contracts.json`, `described-inputs.json`, `external-crossings.json`, `left-out-functions.json`, `left-out-members.json`, `libraries.json` |
+| `modules/descriptions` | `applied-externals.json`, `body-conditions.json`, `contracts.json`, `described-inputs.json`, `examples.json`, `external-crossings.json`, `left-out-functions.json`, `left-out-members.json`, `libraries.json` |
 | `modules/forms` | `classes.json`, `constant-forms.json`, `declarations.json`, `declared.json`, `imports.json`, `signatures.json`, `target-declarations.json`, `types.json`, `values.json` |
 | `modules/attributes` | `places.json`, `requests.json` |
 | `modules/kernels` | `barriers.json`, `calls.json`, `captures.json`, `features.json`, `storage.json` |
@@ -368,11 +375,11 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
 | `numbers/integers` | `bit-operands.json`, `operators.json`, `oracle.json`, `ranges.json`, `unsigned-shift.json` |
 | `ownership/activation` | `begun-loans.json`, `callee.json`, `grants.json`, `hook-receivers.json`, `lent-values.json`, `owned.json`, `receiver.json`, `start.json` |
-| `ownership/control` | `branches.json`, `conditions.json`, `early-ends.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
+| `ownership/control` | `branches.json`, `conditions.json`, `departures.json`, `early-ends.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
 | `ownership/fields` | `calls.json`, `faults.json`, `grants.json`, `joins.json`, `loops.json`, `nested-fields.json`, `retry.json`, `whole.json` |
 | `ownership/finish` | `arrival.json`, `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
 | `ownership/places` | `exchange-through-places.json`, `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
-| `ownership/transfers` | `advice.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `spare-text.json`, `transfer.json` |
+| `ownership/transfers` | `advice.json`, `backing.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `spare-text.json`, `transfer.json` |
 | `records/instances` | `creation.json`, `handlers.json`, `members.json`, `values.json` |
 | `slices/split` | `forms.json`, `instances.json`, `loops.json`, `positions.json` |
 
@@ -424,6 +431,10 @@ The following files have these particular obligations. The check of each branch 
 
 ## 6. Whole projects
 
+The reference for comparison is the released `@tsonic/javascript` 0.2.0. Keep every case of the reference release in the comparison inventory, including the ownership codes and positions, closure group, failure programs, concurrency probes and interface input cases. In particular the reference reports IN01 for a project copy and for a missing or malformed project. Judge these against the current input contract as intended differences. Keep the named cases and reasons even when the owning chapter states only the current rule.
+
+Pair acceptance with refusal, destination with ordered effects and normal execution with failed release and close. Include missing-case mutations in tests of verification and a wrong destination in a consumer test. Keep the expected trace independent of the implementation under test.
+
 The cases compare what the language says about small programs. A second command compares two compilers on whole projects: 0.2.0, and a compiler with the present interface and a backend. It also measures them. It is used until no comparison with 0.2.0 is needed.
 
 Both the comparison and the separate measurement of the compiler read their inputs through the same catalog. A project can supply the form of its sources and bindings that 0.2.0 requires. The catalog returns it for the released compiler. Without such a form, it returns the ordinary project if 0.2.0 can read it and no reference otherwise. The present compiler always gets the ordinary project.
@@ -456,7 +467,7 @@ Both the comparison and the separate measurement of the compiler read their inpu
 
 ### Errors on the way out
 
-The last error leaves ([part 0](00-core-and-program.md), section 5). If a body throws E and releases throw A and B in that order, the caller receives B. The cases check both the error and the order. Shared paths below are relative to `test/cases/corpus/failure`. Cases that observe immediate task or sequence cleanup are relative to `test/cases/failure` in `tsonic-mojo`.
+The last error leaves ([part 0](program/checked-program.md), section 5). If a body throws E and releases throw A and B in that order, the caller receives B. The cases check both the error and the order. Shared paths below are relative to `test/cases/corpus/failure`. Cases that observe immediate task or sequence cleanup are relative to `test/cases/failure` in `tsonic-mojo`.
 
 | Files | Observation |
 | --- | --- |
@@ -485,7 +496,7 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | `recorded` | the programs in `test/replay/corpus` of the backend, with their clients. A client of 0.2.0 reads `entries` from its manifest. For the current compiler, change only that access to `exports`. |
 | `examples/main` | the program of `docs/examples`. Each handbook example is checked by the [handbook runner](10-self-build.md#5-handbook). |
 | `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
-| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. A project can have another form for 0.2.0: here it is the declarations of the names that the language has now. The run checks a small program with the compiler that came out, and the backend translates it. |
+| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. The 0.2.0 form of the project supplies explicit declarations for the language names that release requires by import. The run checks a small program with the compiler that came out, and the backend translates it. |
 
 ### Groups selected by name
 
@@ -493,7 +504,7 @@ These four groups run only when named. Neither the ordinary case reader nor `npm
 
 | Name | What the project checks |
 | --- | --- |
-| `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift each expected diagnostic and related range in UTF-16 units and set the byte budget to the new UTF-8 length. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
+| `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift expected source ranges in UTF-16 units, keep ranges inside generated text unchanged and use the ordinary byte budget for both texts. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
 | `budgets` | Give each changed single source one byte less. The first admission request must fail with the exact byte count, even for a source with a syntax error. |
 | `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
 | `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/comparisons/libraries/README.md), including sequence closure at every prefix. |
@@ -539,6 +550,27 @@ A project with more than 100000 bytes of source is compiled three times in a pro
 
 ## Tests by subject
 
+Use the [part 0 control cases](program/releases.md#independent-tests) as independent fixtures. Include an error that reaches a catch only through cleanup, a failed close of a held request, a handoff between pause and close, distinct entry and execution failures, a field replacement retaining its rank and a read of a borrowed map entry in a finalizer. Compare the observable order to the expected trace.
+
+For [prefix permission](program/checked-program.md#prefix-links) check the published answer and the execution separately. Each row is a required test. Use an ordinary text and a list with a whole first spread where applicable.
+
+| Construction or path | Required observation |
+| --- | --- |
+| `s += x`, `s = s + x + y`, template beginning with s, `xs = [...xs, n]` | True on the first read. One evaluation per suffix and correct order. |
+| `s = s + (p ? x : y)` | True on the one prefix. Only the selected suffix runs. |
+| `s = p ? s + x : s + y` and `s = (p ? s : s) + x` | True separately on both supplying arms. Only one transfer at the final Replace. |
+| `s = s + independent()` in a try whose catch reads s | True on success even if the call can fail. On failure the handler sees the original. |
+| Repeated assignment in a loop to a local, field or stable indexed place | True on each eligible iteration. Evaluate the index once. |
+| `s = s + await next()` on a private frame local | True across immediate and delayed delivery. Keep the prior value on failure and close. |
+| `if (s !== null) s = s + "!"` for nullable text, and the nullable list counterpart | True from the active arm through owned Widen. Preserve the tag. |
+| `out = out + (out === "" ? "" : ", ") + item` | True. Test the old text before choosing the separator. |
+| `out += repeatFor(out.byteCount)`, `s = s + indentOf(s)` or `xs = [...xs, next(xs)]` with a call that only reads | True. Finish the read before Replace. Preserve any copy kept by a callback and detach if still shared. |
+| A suffix may change, move or invalidate the place directly, by callback or through an unresolved alias | False. Preserve the earlier snapshot. |
+| `s = s + s` or `xs = [...xs, ...xs]` | False. The second use reads the old value. |
+| Same value but a different destination, saved index or active payload | False. Do not use equality of contents to prove identity. |
+
+For a true answer measure work across doubled lengths with unique storage and one initially shared buffer. Check at most one detachment for that sharing, an unchanged alias, geometric capacity where controlled and linear total growth work. For false check ordinary native behavior without imposing a growth bound.
+
 The structure check uses the same subject and size rules for source and test modules. In `test/comparisons/libraries` the license of an adapted program is a companion of that program. The companion and its JSON source form one unit. Each rule names its own tests. These are the other files of the same modules and the shared test clients. A client only constructs inputs or reads results. The test decides which result is required.
 
 | Module | Tests or provides | Additional files |
@@ -560,3 +592,7 @@ The structure check uses the same subject and size rules for source and test mod
 | `test/comparisons/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
 | `test/cost` | Tsonic inputs for timed pairs on every target | Section 1 |
 | `test/applications` | application runner and its shared console declaration | See the tests of the corresponding rule. |
+
+## Regression checks
+
+- Treat any difference from the release baseline in acceptance, diagnostic code or position as a defect until the intended difference is recorded with its owning rule and test. Use the comparison inventory to identify the baseline and the recorded exceptions.

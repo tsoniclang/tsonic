@@ -1,0 +1,1 @@
+export function run(x: int32 | string): void { switch (x) { case is<int32>: break; case is<string>: ; } }

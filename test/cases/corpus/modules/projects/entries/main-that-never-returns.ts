@@ -1,0 +1,1 @@
+export function main(): never { throw new Error("end"); }

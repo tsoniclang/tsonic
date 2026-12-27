@@ -1,0 +1,1 @@
+export class M { private static readonly size: int32 = 3; }

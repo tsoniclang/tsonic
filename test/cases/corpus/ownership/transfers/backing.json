@@ -1,0 +1,472 @@
+{
+  "rules": [
+    {
+      "rule": "The loss of the original value takes precedence over a sibling dependency in the same store",
+      "cases": [
+        { "name": "separate-holder-keeps-both-fields", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
+        {
+          "name": "sibling-first", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "(): int32 => o.n + o.f()", "start": 156, "end": 180, "related": [{ "at": "let o = new Holder();", "start": 128, "end": 149 }] }]
+        },
+        {
+          "name": "origin-first", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "(): int32 => o.f() + o.n", "start": 156, "end": 180, "related": [{ "at": "let o = new Holder();", "start": 128, "end": 149 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "Only an intact return of a checked body guarantees compatible rights to the receiver",
+      "noRuntime": "These tests compare rights at the return and at the next handoff.",
+      "cases": [
+        { "name": "whole-delivery-moved", "library": true, "accepted": true },
+        {
+          "name": "conflict-at-return", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 439, "end": 446, "related": [{ "at": "o.a.n", "start": 424, "end": 429 }] }]
+        },
+        {
+          "name": "derived-after-delivery", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "o", "start": 567, "end": 568, "related": [{ "at": "o.a.n", "start": 554, "end": 559 }] }]
+        },
+        { "name": "repeated-whole-delivery", "library": true, "accepted": true },
+        {
+          "name": "external-origin-alone",
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "view", "name": "view", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "roots": [["app", "entry.ts"]], "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "o", "start": 188, "end": 189, "related": [{ "at": "s", "start": 179, "end": 180 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "An intact input supplies compatible rights after the caller checks each packed carrier",
+      "noRuntime": "The checker compares the grants before a container hides the separate positions.",
+      "cases": [
+        { "name": "input-element-to-call", "library": true, "accepted": ["run"] },
+        { "name": "input-element-to-return", "library": true, "accepted": ["run"] },
+        { "name": "intact-element-through-list", "library": true, "accepted": ["run"] },
+        {
+          "name": "incompatible-at-list-literal", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 631, "end": 638, "related": [{ "at": "o.a.n", "start": 606, "end": 611 }] }]
+        },
+        {
+          "name": "incompatible-at-index-write", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 642, "end": 649, "related": [{ "at": "o.a.n", "start": 606, "end": 611 }] }]
+        },
+        {
+          "name": "incompatible-at-widen", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 582, "end": 589, "related": [{ "at": "o.a.n", "start": 554, "end": 559 }] }]
+        },
+        {
+          "name": "input-element-after-partial-write", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{ "at": "xs[0].a.n", "start": 534, "end": 543 }] }]
+        },
+        {
+          "name": "input-element-after-other-change", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{ "at": "xs[1].a.n", "start": 534, "end": 543 }] }]
+        },
+        {
+          "name": "separate-element-arguments", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[1]", "start": 561, "end": 566, "related": [{ "at": "new Many(xs[0].a.n)", "start": 531, "end": 550 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "A handoff compares a new part with simultaneous grants retained inside one list position",
+      "noRuntime": "The input list is supplied by an external caller. The conflict belongs to the handoff.",
+      "cases": [
+        {
+          "name": "retained-in-list-whole", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{ "at": "xs[0].a.n", "start": 586, "end": 595 }] }]
+        },
+        {
+          "name": "retained-in-list-different", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{ "at": "xs[1].a.n", "start": 586, "end": 595 }] }]
+        },
+        {
+          "name": "retained-in-list-join-changed", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 625, "end": 627, "related": [{ "at": "xs[0].a.n", "start": 607, "end": 616 }] }]
+        },
+        { "name": "retained-in-list-dormant", "library": true, "accepted": ["run"] },
+        { "name": "retained-in-list-replace", "library": true, "accepted": ["run"] },
+        { "name": "retained-in-list-join-replaced", "library": true, "accepted": ["run"] },
+        { "name": "retained-in-list-join", "library": true, "accepted": ["run"] }
+      ]
+    },
+    {
+      "rule": "A scalar assignment through a loan leaves the original right in place",
+      "noRuntime": "The caller provides an exclusive input, including the list element in the indexed cases.",
+      "cases": [
+        { "name": "through-editor-scalar", "library": true, "accepted": ["run"] },
+        { "name": "through-editor-list", "library": true, "accepted": ["run"] },
+        { "name": "through-editor-member", "library": true, "accepted": ["run"] },
+        { "name": "through-editor-exact", "library": true, "accepted": ["run"] }
+      ]
+    },
+    {
+      "rule": "A generated loan type cannot displace a public user name",
+      "noRuntime": "These public types require a native caller to check the exported names.",
+      "cases": [{ "name": "public-choice", "library": true, "accepted": true }, { "name": "public-item", "library": true, "accepted": true }]
+    },
+    {
+      "rule": "Loan, transfer and lifetime decisions for storage, rights and competing uses",
+      "noRuntime": "Acceptance, diagnostics and byte positions are properties of the source checker.",
+      "cases": [
+        { "name": "rule-01a", "library": true, "accepted": true },
+        {
+          "name": "rule-01b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "xs", "start": 160, "end": 162, "related": [{ "at": "xs", "start": 115, "end": 117 }] }]
+        },
+        { "name": "rule-02a", "library": true, "accepted": true },
+        {
+          "name": "rule-02b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 130, "end": 132, "related": [{ "at": "xs", "start": 66, "end": 68 }] }]
+        },
+        { "name": "rule-03a", "library": true, "accepted": true },
+        {
+          "name": "rule-03b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "n", "start": 77, "end": 78, "related": [{ "at": "n", "start": 37, "end": 38 }] }]
+        },
+        { "name": "rule-05a", "library": true, "accepted": true },
+        {
+          "name": "rule-05b", "library": true,
+          "refused": [{ "code": "CAP04", "at": "r", "start": 221, "end": 222, "related": [{ "at": "copy", "start": 216, "end": 220 }] }]
+        },
+        { "name": "rule-06a", "library": true, "accepted": true },
+        {
+          "name": "rule-06b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 238, "end": 249, "related": [{ "at": "let a = `a${1}`;", "start": 188, "end": 204 }] }]
+        },
+        { "name": "rule-07a", "library": true, "accepted": true },
+        {
+          "name": "rule-07b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 210, "end": 213, "related": [{ "at": "let w = new View(a);", "start": 142, "end": 162 }] }]
+        },
+        { "name": "rule-09a", "library": true, "accepted": true },
+        {
+          "name": "rule-09b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "settings", "start": 190, "end": 198, "related": [{ "at": "settings", "start": 160, "end": 168 }] }]
+        },
+        { "name": "rule-10a", "library": true, "accepted": true },
+        {
+          "name": "rule-10b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 294, "end": 297, "related": [{ "at": "const w = copy(alias);", "start": 228, "end": 250 }] }]
+        },
+        { "name": "rule-11a", "library": true, "accepted": true },
+        {
+          "name": "rule-11b", "library": true,
+          "refused": [{ "code": "CAP04", "at": "xs", "start": 79, "end": 81, "related": [{ "at": "copy", "start": 74, "end": 78 }] }]
+        },
+        { "name": "rule-13a", "library": true, "accepted": true },
+        {
+          "name": "rule-13b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "a", "start": 198, "end": 199, "related": [{ "at": "a", "start": 174, "end": 175 }] }]
+        },
+        { "name": "rule-14a", "library": true, "accepted": true },
+        {
+          "name": "rule-14b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "p.a", "start": 162, "end": 165, "related": [{ "at": "p.a", "start": 157, "end": 160 }] }]
+        },
+        { "name": "rule-15a", "library": true, "accepted": true },
+        {
+          "name": "rule-15b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "p.a", "start": 142, "end": 145, "related": [{ "at": "move", "start": 137, "end": 141 }] }]
+        },
+        { "name": "rule-16a", "library": true, "accepted": true },
+        {
+          "name": "rule-16b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 154, "end": 156, "related": [{ "at": "xs", "start": 125, "end": 127 }] }]
+        },
+        { "name": "rule-17a", "library": true, "accepted": true },
+        { "name": "rule-17b", "library": true, "refused": [{ "code": "LOAN01", "at": "fresh()", "start": 194, "end": 201 }] },
+        { "name": "rule-18a", "library": true, "accepted": true },
+        {
+          "name": "rule-18b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 69, "end": 71, "related": [{ "at": "xs", "start": 38, "end": 40 }] }]
+        },
+        { "name": "rule-19a", "library": true, "accepted": true },
+        {
+          "name": "rule-19b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "p.a", "start": 231, "end": 234, "related": [{ "at": "p", "start": 228, "end": 229 }] }]
+        },
+        { "name": "rule-20a", "library": true, "accepted": true },
+        {
+          "name": "rule-20b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[j]", "start": 151, "end": 156, "related": [{ "at": "xs[i]", "start": 144, "end": 149 }] }]
+        },
+        { "name": "rule-21a", "library": true, "accepted": true },
+        {
+          "name": "rule-21b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q.a", "start": 172, "end": 175, "related": [{ "at": "let q: mut<P> = p;", "start": 137, "end": 155 }] }]
+        },
+        { "name": "rule-22a", "library": true, "accepted": true },
+        {
+          "name": "rule-22b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 207, "end": 209, "related": [{ "at": "xs[0]", "start": 186, "end": 191 }] }]
+        },
+        { "name": "rule-23a", "library": true, "accepted": true },
+        {
+          "name": "rule-23b", "library": true,
+          "refused": [{ "code": "ACCESS02", "at": "n", "start": 168, "end": 169, "related": [{ "at": "n: mut<int32 | null>", "start": 67, "end": 87 }] }]
+        },
+        { "name": "rule-24a", "library": true, "accepted": true },
+        {
+          "name": "rule-24b", "library": true,
+          "refused": [{ "code": "BODY02", "at": "o.tx", "start": 176, "end": 180, "related": [{ "at": "int32", "start": 122, "end": 127 }] }]
+        },
+        { "name": "rule-25a", "library": true, "accepted": true },
+        {
+          "name": "rule-25b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "p.a", "start": 244, "end": 247, "related": [{ "at": "move", "start": 239, "end": 243 }] }, { "code": "FIELD06", "at": "p.a", "start": 266, "end": 269, "related": [{ "at": "a", "start": 112, "end": 113 }] }]
+        },
+        { "name": "rule-26a", "library": true, "accepted": true },
+        {
+          "name": "rule-26b", "library": true,
+          "refused": [{ "code": "MOVE02", "at": "risky(c)", "start": 245, "end": 253, "related": [{ "at": "p", "start": 195, "end": 196 }] }]
+        },
+        { "name": "rule-27a", "library": true, "accepted": true },
+        {
+          "name": "rule-27b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "xs[i]", "start": 134, "end": 139, "related": [{ "at": "move", "start": 129, "end": 133 }] }]
+        },
+        { "name": "rule-28a", "library": true, "accepted": true },
+        { "name": "rule-28b", "library": true, "refused": [{ "code": "SYN03", "at": "=", "start": 121, "end": 122 }] },
+        { "name": "rule-30a", "library": true, "accepted": true },
+        {
+          "name": "rule-30b", "library": true,
+          "refused": [{ "code": "CALL03", "at": "prev", "start": 216, "end": 220, "related": [{ "at": "a: A", "start": 118, "end": 122 }] }]
+        },
+        { "name": "rule-32a", "library": true, "accepted": true },
+        {
+          "name": "rule-32b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "q", "start": 234, "end": 235, "related": [{ "at": "move", "start": 229, "end": 233 }] }]
+        },
+        { "name": "rule-33a", "library": true, "accepted": true },
+        {
+          "name": "rule-33b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q", "start": 197, "end": 198, "related": [{ "at": "const q = editPart(a);", "start": 158, "end": 180 }] }]
+        },
+        { "name": "rule-34a", "library": true, "accepted": true },
+        {
+          "name": "rule-34b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q.a", "start": 223, "end": 226, "related": [{ "at": "const q = part(p);", "start": 186, "end": 204 }] }]
+        },
+        { "name": "rule-35a", "library": true, "accepted": true },
+        {
+          "name": "rule-35b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "x", "start": 192, "end": 193, "related": [{ "at": "move", "start": 187, "end": 191 }] }]
+        },
+        { "name": "rule-36a", "library": true, "accepted": true },
+        { "name": "rule-36b", "library": true, "refused": [{ "code": "LOAN01", "at": "m.get(k)", "start": 88, "end": 96 }] },
+        { "name": "rule-37a", "library": true, "accepted": true },
+        {
+          "name": "rule-37b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "view(local)", "start": 202, "end": 213, "related": [{ "at": "const local = fresh();", "start": 172, "end": 194 }] }]
+        },
+        { "name": "rule-38a-l16", "library": true, "accepted": true },
+        { "name": "rule-38b", "library": true, "refused": [{ "code": "ORIGIN01", "at": "borrow<string[]>", "start": 59, "end": 75 }] },
+        { "name": "rule-39a", "library": true, "accepted": true },
+        {
+          "name": "rule-39b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q", "start": 259, "end": 260, "related": [{ "at": "let q = pick(a, b, c);", "start": 220, "end": 242 }] }]
+        },
+        { "name": "rule-40a-l14", "library": true, "accepted": true },
+        {
+          "name": "rule-40b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "pair.right", "start": 248, "end": 258, "related": [{ "at": "const pair = new Pair(a, b);", "start": 201, "end": 229 }] }]
+        },
+        { "name": "rule-41a", "library": true, "accepted": true },
+        {
+          "name": "rule-41b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 244, "end": 255, "related": [{ "at": "let a = `a${1}`;", "start": 190, "end": 206 }] }]
+        },
+        { "name": "rule-42a", "library": true, "accepted": true },
+        {
+          "name": "rule-42b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "}", "start": 244, "end": 245, "related": [{ "at": "const w = new View(a);", "start": 195, "end": 217 }] }]
+        },
+        { "name": "rule-44a", "library": true, "accepted": true },
+        {
+          "name": "rule-44b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "other", "start": 81, "end": 86, "related": [{ "at": "other: string", "start": 55, "end": 68 }] }]
+        },
+        { "name": "rule-45a", "library": true, "accepted": true },
+        {
+          "name": "rule-45b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(local)", "start": 145, "end": 160, "related": [{ "at": "const local = `l${1}`;", "start": 118, "end": 140 }] }]
+        },
+        { "name": "rule-46a", "library": true, "accepted": true },
+        {
+          "name": "rule-46b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "o", "start": 531, "end": 532, "related": [{ "at": "o.a.n", "start": 512, "end": 517 }] }]
+        },
+        { "name": "rule-47a", "library": true, "accepted": true },
+        {
+          "name": "rule-47b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 233, "end": 244, "related": [{ "at": "let a = `a${1}`;", "start": 172, "end": 188 }] }]
+        },
+        { "name": "rule-48a", "library": true, "accepted": true },
+        {
+          "name": "rule-48b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "f", "start": 207, "end": 208, "related": [{ "at": "const f = () => p.a;", "start": 170, "end": 190 }] }]
+        },
+        { "name": "rule-49a", "library": true, "accepted": true },
+        {
+          "name": "rule-49b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "f", "start": 230, "end": 231, "related": [{ "at": "const f = () => size(p);", "start": 187, "end": 211 }] }]
+        },
+        { "name": "rule-50a", "library": true, "accepted": true },
+        {
+          "name": "rule-50b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "() => { n++; }", "start": 58, "end": 72, "related": [{ "at": "() => { n++; }", "start": 58, "end": 72 }] }]
+        },
+        { "name": "rule-51a", "library": true, "accepted": true },
+        {
+          "name": "rule-51b", "library": true,
+          "refused": [{ "code": "CALL03", "at": "(x: mut<int32>) => edit(x)", "start": 173, "end": 199, "related": [{ "at": "f: (x: int32) => void", "start": 77, "end": 98 }] }]
+        },
+        { "name": "rule-52a", "library": true, "accepted": true },
+        { "name": "rule-52b", "library": true, "refused": [{ "code": "FIELD04", "at": "a", "start": 160, "end": 161 }] },
+        { "name": "rule-53a-l18", "library": true, "accepted": true },
+        {
+          "name": "rule-53b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "xs", "start": 150, "end": 152, "related": [{ "at": "xs", "start": 71, "end": 73 }] }]
+        },
+        { "name": "rule-55a", "library": true, "accepted": true },
+        {
+          "name": "rule-55b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "n", "start": 64, "end": 65, "related": [{ "at": "n: mut<int32>", "start": 20, "end": 33 }] }]
+        },
+        { "name": "rule-56a", "library": true, "accepted": true },
+        {
+          "name": "rule-56b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "}", "start": 139, "end": 140, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 74, "end": 101 }] }]
+        },
+        { "name": "rule-57a", "library": true, "accepted": true },
+        {
+          "name": "rule-57b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "tx", "start": 178, "end": 180, "related": [{ "at": "const tx = new Tx();", "start": 131, "end": 151 }] }]
+        },
+        { "name": "rule-58a", "library": true, "accepted": true },
+        {
+          "name": "rule-58b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q", "start": 248, "end": 249, "related": [{ "at": "const q = f(xs);", "start": 214, "end": 230 }] }]
+        },
+        { "name": "rule-59a", "library": true, "accepted": true },
+        {
+          "name": "rule-59b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "() => xs.count", "start": 73, "end": 87, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 38, "end": 65 }] }]
+        },
+        { "name": "rule-60a", "library": true, "accepted": true },
+        {
+          "name": "rule-60b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "() => xs.count", "start": 178, "end": 192, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 131, "end": 158 }] }]
+        },
+        { "name": "rule-61a", "library": true, "accepted": true },
+        {
+          "name": "rule-61b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "() => xs.count", "start": 239, "end": 253, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 207, "end": 234 }] }]
+        },
+        { "name": "rule-62a", "library": true, "accepted": true },
+        {
+          "name": "rule-62b", "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "p", "start": 164, "end": 165, "related": [{ "at": "p: string[]", "start": 100, "end": 111 }] }]
+        },
+        { "name": "rule-63a", "library": true, "accepted": true },
+        {
+          "name": "rule-63b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "v", "start": 245, "end": 246, "related": [{ "at": "const v = view(xs);", "start": 204, "end": 223 }] }]
+        },
+        { "name": "rule-64a", "library": true, "accepted": true },
+        {
+          "name": "rule-64b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 182, "end": 184, "related": [{ "at": "xs", "start": 118, "end": 120 }] }]
+        },
+        { "name": "rule-65a", "library": true, "accepted": true },
+        {
+          "name": "rule-65b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "v", "start": 161, "end": 162, "related": [{ "at": "const v = m.get(k);", "start": 107, "end": 126 }] }]
+        },
+        { "name": "rule-66a", "library": true, "accepted": true },
+        {
+          "name": "rule-66b", "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "c", "start": 143, "end": 144, "related": [{ "at": "this: mut<Counter>", "start": 61, "end": 79 }] }]
+        },
+        { "name": "rule-67a", "library": true, "accepted": true },
+        {
+          "name": "rule-67b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "xs", "start": 80, "end": 82, "related": [{ "at": "xs", "start": 74, "end": 76 }] }]
+        },
+        { "name": "rule-68a", "library": true, "accepted": true },
+        {
+          "name": "rule-68b", "library": true,
+          "refused": [{ "code": "FIELD06", "at": "value", "start": 68, "end": 73, "related": [{ "at": "h", "start": 66, "end": 67 }] }]
+        },
+        { "name": "rule-71a", "library": true, "accepted": true },
+        {
+          "name": "rule-71b", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "risky(c)", "start": 198, "end": 206, "related": [{ "at": "const tx = new Tx();", "start": 177, "end": 197 }] }]
+        },
+        { "name": "rule-78a", "library": true, "accepted": true },
+        {
+          "name": "rule-78b", "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await tick()", "start": 121, "end": 133, "related": [{ "at": "using g = m.lock();", "start": 101, "end": 120 }] }]
+        },
+        { "name": "rule-79a", "library": true, "accepted": true },
+        {
+          "name": "rule-79b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "t", "start": 123, "end": 124, "related": [{ "at": "t", "start": 85, "end": 86 }] }]
+        },
+        { "name": "rule-80a", "library": true, "accepted": true },
+        {
+          "name": "rule-80b", "library": true,
+          "refused": [{ "code": "BOUND01", "at": "() => xs.count", "start": 149, "end": 163, "related": [{ "at": "T extends Sendable", "start": 16, "end": 34 }] }]
+        },
+        { "name": "rule-81a", "library": true, "accepted": true },
+        {
+          "name": "rule-81b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "() => edit(n)", "start": 194, "end": 207, "related": [{ "at": "n", "start": 191, "end": 192 }] }]
+        },
+        { "name": "rule-82a", "library": true, "accepted": true },
+        {
+          "name": "rule-82b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 219, "end": 222, "related": [{ "at": "let w = new View(b);", "start": 152, "end": 172 }] }]
+        },
+        { "name": "rule-83a", "library": true, "accepted": true },
+        {
+          "name": "rule-83b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "o.v", "start": 302, "end": 305, "related": [{ "at": "o.k", "start": 317, "end": 320 }] }]
+        },
+        { "name": "rule-84a", "library": true, "accepted": true },
+        {
+          "name": "rule-84b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 533, "end": 540, "related": [{ "at": "o.a.n", "start": 514, "end": 519 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "The two editors must be disjoint on each path through a loop or finalizer",
+      "noRuntime": "The conflicting alternative must be rejected even if a call supplies a nonconflicting path.",
+      "cases": [
+        { "name": "finally-distinct", "library": true, "accepted": true },
+        {
+          "name": "finally-conflict", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "y.n", "start": 407, "end": 410, "related": [{ "at": "x.n", "start": 402, "end": 405 }] }]
+        },
+        { "name": "loop-distinct", "library": true, "accepted": true },
+        {
+          "name": "loop-conflict", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "y.n", "start": 389, "end": 392, "related": [{ "at": "x.n", "start": 384, "end": 387 }] }]
+        },
+        { "name": "loop-distinct-reversed", "library": true, "accepted": true },
+        {
+          "name": "loop-conflict-reversed", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x.n", "start": 389, "end": 392, "related": [{ "at": "y.n", "start": 384, "end": 387 }] }]
+        },
+        { "name": "finally-distinct-reversed", "library": true, "accepted": true },
+        {
+          "name": "finally-conflict-reversed", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x.n", "start": 407, "end": 410, "related": [{ "at": "y.n", "start": 402, "end": 405 }] }]
+        }
+      ]
+    }
+  ]
+}

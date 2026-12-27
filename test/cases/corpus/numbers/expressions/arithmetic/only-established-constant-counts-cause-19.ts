@@ -1,0 +1,1 @@
+function count():uint32{return 32;}function sample(input:int32):int32{return input << (true ? 32 : count());}export function main(): void {}

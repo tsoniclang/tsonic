@@ -1,0 +1,1 @@
+const x=1; function change():void{x+=1;}export function main(): void {}

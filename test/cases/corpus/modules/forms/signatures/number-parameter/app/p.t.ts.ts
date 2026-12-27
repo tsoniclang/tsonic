@@ -1,0 +1,1 @@
+export function f<U>(a: U[]): void {}

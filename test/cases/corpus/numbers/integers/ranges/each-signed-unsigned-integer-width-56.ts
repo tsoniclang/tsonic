@@ -1,0 +1,1 @@
+function value():uint32{return uint32((-1));}export function main(): void {}

@@ -1,0 +1,2 @@
+class A { n: int32; constructor(f: () => int32) { this.n = f(); } constructor(f: (x: int32) => int32, x: int32) { this.n = f(x); } }
+export function run(): int32 { return new A(() => 3).n * 10 + new A(x => x + 1, 4).n; }

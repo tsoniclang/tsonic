@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkTargetReads } from "./target-reads.mjs";
+
+function check(text, dependencies = []) {
+    checkTargetReads(new Map([["emit/reader.ts", text], ...dependencies]));
+}
+
+test("part 24 permits reading the shared answers and writing target-owned data", () => {
+    check(`
+        import { Id } from "@base/identity/id";
+        import type { Verified as Checked, Verified } from "@core/bodies/verified";
+        import type { OperationRow } from "@core/operations/operation";
+        import type { TypeId } from "@types/rows/type-rows";
+        import type { Program } from "@program/rows/program";
+        import type { SlotAccess } from "@program/reads/slot-access";
+        import type { Supply } from "@program/targets/supply";
+        import type { LoanFlow } from "@program/loans/flow";
+        import { identifierStart } from "@patterns/characters";
+        export function read(body: Checked, p: Program, t: TypeId, links: Supply, slots: SlotAccess, flow: LoanFlow) {
+            const local = { rows: 0 };
+            local.rows += 1;
+            return body.reached(new Id<OperationRow>(0)) && p.copies(t) && !links.repeated(0) && identifierStart(65);
+        }
+    `);
+});
+
+test("part 24 follows type-only imports, relative dependencies and re-exports", () => {
+    assert.throws(() => check('import type { Result } from "./barrel.js";', [
+        ["emit/barrel.ts", 'export { Facts as Result } from "@core/bodies/verified";']
+    ]), /Facts/);
+    assert.throws(() => check('import "./helper.js";', [
+        ["emit/helper.ts", 'export * from "@verify/checks/verify";']
+    ]), /verify\/checks\/verify/);
+    assert.throws(() => check('import type { ProgramRows } from "@program/rows/program";'), /ProgramRows/);
+    assert.throws(() => check('import type { Invented } from "@program/targets/supply";'), /Invented/);
+    assert.throws(() => check('type Proof = import("@verify/checks/verify").Result;'), /verify\/checks\/verify/);
+});
+
+test("part 24 denies private constructors, table access and changes through aliases", () => {
+    const imports = 'import { Verified as V } from "@core/bodies/verified"; import type { Program as P } from "@program/rows/program";';
+    assert.throws(() => check(imports + 'const A = V; new A();'), /construct.*Verified/);
+    assert.throws(() => check(imports + 'function f(p: P){const q=p; return q.rows;}'), /Program.rows/);
+    assert.throws(() => check(imports + 'function f(p: P){const { rows } = p; return rows;}'), /Program.rows/);
+    assert.throws(() => check(imports + 'function f(p: P){return p["rows"];}'), /Program.rows/);
+    assert.throws(() => check(imports + 'function f(p: P){p.main = null;}'), /write/);
+    assert.throws(() => check(imports + 'function f(p: P){const v=p.main; if (v) v.position++;}'), /write/);
+});
+
+test("part 24 rejects release-list matching and missing required facts treated as false", () => {
+    const reader = 'import type { Verified } from "@core/bodies/verified"; function read(body: Verified) {';
+    assert.throws(() => check(reader + 'return body.state;}'), /Verified.state/);
+    assert.throws(() => check(reader + 'return body.project;}'), /Verified.project/);
+    assert.throws(() => check(reader + 'return body.facts.lists.at(0) === body.facts.lists.at(1);}'), /Verified.facts/);
+    assert.throws(() => check(reader + 'const selected = body.reached(0); return selected ?? false;}'), /required/);
+    assert.throws(() => check(reader + 'return body?.reached(0) || false;}'), /required/);
+    check(reader + 'const flag = local(); return flag ?? false;} function local(){return true;}');
+});
+
+test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after narrowing", () => {
+    const guard = `
+        import { is as matches, type borrow } from "@platform/core";
+        import { Primitive, type Type } from "@types/rows/type-rows";
+        import { opAdd, type NumericOperator } from "@syntax/tokens/operators";
+        import { textOfType, textOfInstance } from "@program/types/type-text";
+        import type { Types } from "@types/formation/formation";
+        import type { TypeId } from "@types/rows/type-rows";
+        function arms(types: Types, id: TypeId) { return types.alternativeCount(id); }
+        function read(type: borrow<Type>, op: NumericOperator) {
+            if (matches<Primitive>(type) && op.same(opAdd)) return type.`;
+    check(guard + "domain; }");
+    assert.throws(() => check(guard + "privateTable; }"), /Primitive.privateTable/);
+    assert.throws(() => check('import { operatorSlot } from "@syntax/tokens/operators";'), /operatorSlot/);
+    assert.throws(() => check('import { appliedText } from "@program/types/type-text";'), /appliedText/);
+});
+
+test("part 24 resolves shared command paths and distinguishes command inputs from construction", () => {
+    check(`
+        import { run } from "@command/run";
+        import { cleaned, forward } from "@command/settings/paths";
+        import type { Question, Use } from "@command/project/question";
+        function first(q: Question): Use { return q.uses[0]; }
+        function path(file: string) { return cleaned(forward(file)); }
+        import type { Target } from "@command/target";
+        import { quoted } from "@command/output/json";
+        import { Answer } from "@command/project/answer";
+        import { shift, opShiftLeft } from "@syntax/tokens/operators";
+        function text(value: string) { return shift(opShiftLeft) && quoted(value); }
+    `);
+    assert.throws(() => check('import { Use } from "@command/project/question"; new Use("a", "b", "c", []);'), /cannot construct Use/);
+    assert.throws(() => check('import type { Use } from "@command/project/question"; function edit(u: Use) { u.folder = ""; }'), /write to Use.folder/);
+    assert.throws(() => check('import { replaced } from "@command/settings/paths";'), /paths.replaced/);
+    assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
+});
+
+test("part 24 exposes the variants of departures and deliveries without their constructors", () => {
+    const reads = `
+        import { Normal, Returning, Raising, Breaking, Continuing, ClosingBody, Void, Value,
+            type BlockId } from "@core/bodies/ways";
+        import { First, Next, Completed, LoopBody, LoopStep, AfterLoop, Handler, Finalizer, Paused, ResumeWaiting, Caller,
+            CallerError, Closer, Stop, type Site, frameValue, frameError, frameRequest, frameExhausted, FirstStore, Conditional,
+            Occupied, ifReady } from "@core/bodies/release";
+        import type { Program } from "@program/rows/program";
+        function first(p: Program, v: Verified) {
+            const body = v.body;
+            const op = body.row(body.operation(body.root, 0));
+            const entry = p.entry(0);
+            return v.start(v.at(v.boundaries(body.rootScope), 0));
+        }
+    `;
+    check(reads);
+    assert.throws(() => check(reads + "new Normal();"), /cannot construct Normal/);
+});
+
+test("targets enumerate operations and read uses without deriving flow from lexical order", () => {
+    const imports = 'import { Outline } from "@program/rows/outline";';
+    check(imports + "function f(o: Outline) { return o.count(); }");
+    for (const name of ["following", "finalized"]) {
+        assert.throws(() => check(imports + "function f(o: Outline) { return o." + name + "; }"), /Outline\./);
+    }
+    for (const name of ["Inputs", "SlotInput", "InputRun", "OperationInputs"]) {
+        assert.throws(() => check('import { ' + name + ' } from "@core/bodies/inputs";'), /inputs/);
+    }
+});
+
+test("implicit core narrows the receiver on the surviving branch", () => {
+    check(`
+        import { FieldStep, type Step } from "@core/storage/place";
+        function index(step: borrow<Step>): uint32 | null {
+            if (!is<FieldStep>(step)) return null;
+            return step.position;
+        }
+    `);
+});
+
+test("structurally similar shared variants keep distinct identities across successive tests", () => {
+    const reads = `
+        import { is } from "@platform/core";
+        import { type Exit, BreakExit, ContinueExit } from "@core/operations/control";
+        import { type Constant, ScalarConstant, AbsentConstant } from "@core/storage/constant";
+        import { type Compute, Not, Convert } from "@core/operations/compute";
+        function loop(exit: Exit) {
+            if (is<BreakExit>(exit)) return exit.loop;
+            if (is<ContinueExit>(exit)) return exit.loop;
+        }
+        function type(c: Constant) {
+            if (is<ScalarConstant>(c)) return c.type;
+            if (is<AbsentConstant>(c)) return c.type;
+        }
+        function input(op: Compute) {
+            if (is<Not>(op)) return op.operand;
+            if (is<Convert>(op)) return op.operand;
+        }
+    `;
+    check(reads);
+    assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakExit.error/);
+});
+
+test("the target may initialize a fresh refusal but cannot overwrite shared input", () => {
+    const lead = `import { Refusal } from "@program/targets/refusal";
+        function make(other: Refusal) {
+            let refusal = new Refusal("JS", "unsupported", null); `;
+    check(lead + "refusal.related = null; }");
+    for (const line of ["other.related = null;", "refusal = other; refusal.related = null;",
+        "let alias = other; alias.related = null;", "refusal.code = 'x';"]) {
+        assert.throws(() => check(lead + line + "}"), /write to Refusal/);
+    }
+});
+
+test("part 24 permits querying operand slots without constructing new uses", () => {
+    check(`
+        import type { Verified, Use } from "@core/bodies/verified";
+        import { base, whole } from "@program/reads/slot-access";
+        import { Outside } from "@program/types/outside";
+        import type { Selection } from "@program/targets/selection/selection";
+        import type { Program } from "@program/rows/program";
+        function boundary(p: Program, s: Selection) { return new Outside(p, s.bodies, s.contents, s.index); }
+        function input(code: Verified, use: Use) {
+            return whole(code.body, use.subject) ?? base(code.body, use.subject);
+        }
+    `);
+    assert.throws(() => check('import { Use } from "@core/bodies/verified"; new Use();'), /cannot construct Use/);
+});

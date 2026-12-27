@@ -1,0 +1,1 @@
+function pick(x: string): string { return x; } export function pick(x: int32): int32 { return x; } export function pick(): int32 { return 9; } export function run(): int32 { return pick(3) + pick(); }

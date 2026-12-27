@@ -1,0 +1,1 @@
+export function factor(): int32 { return 2; } export class Rule { value: int32; constructor(value: int32) { this.value = value; } apply(): int32 { return this.value * 10; } }

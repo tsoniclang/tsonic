@@ -1,0 +1,1 @@
+function choose<T>(x:T,y:T):origins<T,x>{while(true){}}export function main(): void {}

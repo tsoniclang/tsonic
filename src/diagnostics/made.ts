@@ -61,6 +61,20 @@ export class MadeTexts {
         return number === null ? span : rowAt(this.rows, number - 1).site;
     }
 
+    // Follow the outer call through any enclosing texts, innermost first.
+    follow(site: Span, result: mut<List<Application>>): void {
+        let number = site.key().text();
+        while (number !== null) {
+            const row = this.row(number - 1);
+            number = null;
+            for (let position: uint32 = 0; position < rowCount(row.applications); position += 1) {
+                const application = rowAt(row.applications, position);
+                appendRow(result, application);
+                number = application.site.key().text();
+            }
+        }
+    }
+
     // The same piece of the same words, in one text or in two.
     alike(first: Span, second: Span): boolean {
         const left = this.piece(first);
@@ -106,15 +120,12 @@ export class MadePlaces {
     // The applications that lead to the text with this place, from the innermost one to the one that a source asks for.
     applications(span: Span, lines: SourceIndex): List<LocatedApplication> {
         let result = createList<LocatedApplication>();
-        let number = span.key().text();
-        while (number !== null) {
-            const row = this.made.row(number - 1);
-            number = null;
-            for (let position: uint32 = 0; position < rowCount(row.applications); position += 1) {
-                const application = rowAt(row.applications, position);
-                appendRow(result, new LocatedApplication(application.name, this.locate(application.site, lines)));
-                number = application.site.key().text();
-            }
+        if (span.key().text() === null) return move(result);
+        let calls = createList<Application>();
+        this.made.follow(span, calls);
+        for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
+            const application = rowAt(calls, i);
+            appendRow(result, new LocatedApplication(application.name, this.locate(application.site, lines)));
         }
         return move(result);
     }

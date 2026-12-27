@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
-let check, routine, constructorBody;
+let check, routine, constructorBody, describe;
 before(async () => {
     const client = await compileClient("test/program/typing/expressions.tsonic.ts");
+    describe = (type, work) => client.descriptionFits(Buffer.from("type T = " + type + ";"), work);
     constructorBody = (field, body) => client.expression(Buffer.from(
         "class Box { " + field + " constructor(i: mut<int32>, flag:boolean) { " + body + " } }"));
     routine = (body, result = "int32", parameters = "") => client.expression(Buffer.from(
@@ -20,6 +21,14 @@ test("a numeric peer fixes the literal on either side and a shift checks the wid
     assert.equal(check("int8", "int8(1) << 8"), "NUM04");
     assert.equal(check("int8", "int8(1) << uint32(8)"), "NUM04");
     assert.equal(check("int8", "int8(1) + int16(2)"), "BODY03");
+});
+
+test("a decisive right operand cannot give a shift width through a fault on the left", () => {
+    const width = test => routine(`const k: uint32 = (${test}) ? 32 : 33; return x << k;`, "int32", "x: int32");
+    assert.equal(width("1 / 0 === 0 || true"), "Int32");
+    assert.equal(width("1 / 0 === 0 && false"), "Int32");
+    assert.equal(width("true || 1 / 0 === 0"), "NUM04");
+    assert.equal(width("false && 1 / 0 === 0"), "NUM04");
 });
 
 test("known tests retain comparison, negation, conditional choice and string meaning", () => {
@@ -138,5 +147,17 @@ test("a direct field installation follows only paths that reach the store", () =
         assert.equal(constructorBody(field, "if(flag) this.a=i; else this.a=i;"), "ok");
         assert.equal(constructorBody(field, "if(flag) { this.a=i; return; } this.a=i;"), "ok");
         assert.equal(constructorBody(field, "while(true) { this.a=i; break; }"), "ok");
+    }
+});
+
+test("a description pays per position and visits equal types once", () => {
+    for (const [type, work] of [
+        ["int32", 1], ["int32[]", 3], ["int32[0]", 3], ["Map<int32, int32>", 4],
+        ["{a: int32, b: int32}", 4], ["{a: int32[], b: int32[]}", 6],
+        // Three types, two arms, preparation of the union and both arms, one comparison.
+        ["int32 | string", 9],
+    ]) {
+        assert.equal(describe(type, work), true, type);
+        assert.equal(describe(type, work - 1), false, type);
     }
 });

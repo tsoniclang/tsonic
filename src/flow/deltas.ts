@@ -48,24 +48,19 @@ export class Delta<K, V> {
             const change = facts.loggedAt(index);
             if (facts.gone(change.slot, this.outside)) continue;
             const known = this.keys.lookup(change.key.position, 0);
-            if (known === null) return this.idle(facts, index);
+            if (known === null) return unchanged(facts, index, this);
             if (!sameFact<V>(rowAt(this.rows, known).now, facts.get(change.key))) return false;
         }
         return true;
     }
 
-    // The same from a change of a key without a row. The first change of such a key remembers the value that it had.
-    private idle(facts: Facts<K, V>, since: uint32): boolean {
-        let first = new PairIndex();
-        for (let index = since; index < facts.logged(); index += 1) {
-            const change = facts.loggedAt(index);
-            if (facts.gone(change.slot, this.outside)) continue;
-            const known = this.keys.lookup(change.key.position, 0);
-            if (known === null && first.insert(change.key.position, 0, 0) !== null) continue;
-            const before: Id<V> | null = known === null ? change.before : rowAt(this.rows, known).now;
-            if (!sameFact<V>(before, facts.get(change.key))) return false;
-        }
-        return true;
+    matches(facts: Facts<K, V>, change: uint32, first: mut<PairIndex>): boolean {
+        const row = facts.loggedAt(change);
+        if (facts.gone(row.slot, this.outside)) return true;
+        const known = this.keys.lookup(row.key.position, 0);
+        if (known === null && first.insert(row.key.position, 0, 0) !== null) return true;
+        const value: Id<V> | null = known === null ? row.before : rowAt(this.rows, known).now;
+        return sameFact<V>(value, facts.get(row.key));
     }
 
     same(other: Delta<K, V>): boolean {
@@ -86,4 +81,20 @@ export class Delta<K, V> {
             if (row.changed()) facts.set(new Id<K>(this.keys.leftAt(position)), row.now);
         }
     }
+}
+
+// Changes followed by their undo are invisible to a cached input. For a
+// loop compare all premises. For a suspended edge use its projected delta.
+export function unchanged<K, V>(facts: Facts<K, V>, since: uint32, delta: Delta<K, V> | null): boolean {
+    let first = new PairIndex();
+    for (let index = since; index < facts.logged(); index += 1) {
+        if (delta !== null) {
+            if (!delta.matches(facts, index, first)) return false;
+        } else {
+            const change = facts.loggedAt(index);
+            if (first.insert(change.key.position, 0, 0) !== null) continue;
+            if (!sameFact<V>(change.before, facts.get(change.key))) return false;
+        }
+    }
+    return true;
 }

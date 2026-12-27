@@ -1,0 +1,1 @@
+const test = false ? 1 << count : 0;const count:uint32 = 32;export function main(): void {}

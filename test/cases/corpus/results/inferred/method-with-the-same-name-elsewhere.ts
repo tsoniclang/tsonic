@@ -1,0 +1,1 @@
+class A { constructor() {} load(b: B): int32 { return this.work(b); } private work(b: B) { return b.load(); } } class B { constructor() {} load(): int32 { return this.work(); } private work() { return 7; } } export function run(n: int32): int32 { return n + new A().load(new B()); }

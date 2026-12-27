@@ -1,0 +1,2 @@
+class Counter { n: int32; constructor() { this.n = 1; } add(this: mut<Counter>, { by, twice }: { by: int32, twice: boolean }): int32 { this.n += twice ? by * 2 : by; return this.n; } }
+export function run(): int32 { let c = new Counter(); c.add({ by: 3, twice: false }); return c.add({ by: 4, twice: true }); }

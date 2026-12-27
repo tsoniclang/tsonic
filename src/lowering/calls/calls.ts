@@ -72,7 +72,7 @@ export function invokeValue(frame: mut<Frame>, row: TypedExpression, type: TypeI
     if (run === null || callee === null) return null;
     const mode = frame.targets.output(type);
     const result = resultOfExpression(frame, row.type, mode);
-    const target = new ValueTarget(callee, knownOf(frame, call.known));
+    const target = new ValueTarget(callee, knownOf(frame, call.known), call.exclusive);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

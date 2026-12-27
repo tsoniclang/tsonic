@@ -1,0 +1,4 @@
+class Count { n: uint32; constructor() { this.n = 0; } }
+function note(count: mut<Count>, by: uint32): null { count.n += by; return null; }
+function made(value: string | null): string | null { return value; }
+export function run(): uint32 { let count = new Count(); const value = made(note(count, 40)); return value === null ? count.n : 0; }

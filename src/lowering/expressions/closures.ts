@@ -1,7 +1,7 @@
 import { IdList } from "../../base/identity/list.js";
 import { Capture, ClosureBuild } from "../../core/operations/build.js";
 import type { ClosureId } from "../../core/storage/key.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { Origin, roleImplicitCopy, roleWritten } from "../../core/storage/origin.js";
 import { ElementStep, type PlaceId } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
@@ -126,8 +126,10 @@ export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, 
         const value = frame.builder.loan(source.type, capture.access, scope);
         const origin = new Origin(arrow.arrow, roleWritten);
         const stored = frame.builder.rows.places.at(place).type;
-        if (is<Transfer>(form)) frame.emit(origin, form.moving ? new Move(value, place) : new Copy(value, place, false));
-        else frame.emit(origin, new Borrow(value, place, capture.access, stored));
+        if (is<Transfer>(form)) {
+            if (form.moving) frame.emit(origin, new Move(value, place));
+            else frame.emit(new Origin(arrow.arrow, roleImplicitCopy), new Copy(value, place));
+        } else frame.emit(origin, new Borrow(value, place, capture.access, stored));
         captures.append(frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))));
     }
     const run = frame.builder.rows.pool.run(captures);

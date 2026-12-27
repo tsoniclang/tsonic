@@ -1,0 +1,1 @@
+export function run(): int32 { const f = (x: int32) => { if (x > 1) return x; return null; }; return (f(3) ?? 10) + (f(1) ?? 20); }

@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1, 2]; let ys: int32[] = [3]; let more = (): uint32 => { ys.add(4); return ys.count - 1; }; return xs[more()] * 10 + ys[1]; }

@@ -1,0 +1,1 @@
+export declare class Cell implements ImplicitlyCopyable { constructor(); get<T>(x: owned<T>): origins<T, x>; }

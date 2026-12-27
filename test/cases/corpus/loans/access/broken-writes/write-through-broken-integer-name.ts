@@ -1,0 +1,1 @@
+export function run(): int32 { let x = 1; let y: mut<int32> = x; x = 2; y = 3; return x; }

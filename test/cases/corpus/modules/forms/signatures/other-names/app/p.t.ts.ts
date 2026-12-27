@@ -1,0 +1,1 @@
+export function f<U>(a: owned<U>): U { return move(a); }

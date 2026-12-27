@@ -1,0 +1,2 @@
+function f<T>(x: T): int32 { if (has<{ age: int32 }>(x)) return x.age; return 0; }
+export function run(): int32 { return f<{ age: int32 }>({ age: 3 }) * 10 + f<int32>(2) + f<{ age: int32, b: int32 } | { q: int32 }>({ age: 4, b: 1 }); }

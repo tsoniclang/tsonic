@@ -1,0 +1,1 @@
+class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function inspect(value:Pair):int32 {return value.right;}function build():void {let local=new Pair();const old=move(local.left);inspect(local);local.left=old;}export function main(): void {}

@@ -1,0 +1,1 @@
+function run():void{let i=1;for(i=0;i<3;i+=1){const i=true;}i=3;}export function main(): void {}

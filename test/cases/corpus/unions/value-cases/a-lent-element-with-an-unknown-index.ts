@@ -1,0 +1,1 @@
+export function run(i: uint32): int32 { const list: string[] = ["a", "b", "c"]; switch (list[i]) { case "a": return 1; case "b": return 2; default: return 3; } }

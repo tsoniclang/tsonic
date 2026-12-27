@@ -1,0 +1,1 @@
+import { each } from "./native"; const action = (i: uint32): void => {}; export function run(): void { each(action); }

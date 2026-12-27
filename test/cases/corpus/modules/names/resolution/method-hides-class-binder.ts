@@ -1,0 +1,1 @@
+class Printer<B> { constructor() {} private write<B>(x: B): int32 { return code<(x: B) => int32>({ text: "(x: B) => x + 1", types: [] })(x); } print(x: int32): int32 { return this.write(x); } } export function run(): int32 { return new Printer<boolean>().print(7); }

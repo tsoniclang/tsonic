@@ -1,0 +1,1 @@
+import {matches} from "./bridge.js";function is(value:boolean):boolean{return value;}export function main():void{is(true); (matches)<int64>(3);}

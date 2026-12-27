@@ -34,6 +34,7 @@ export function compare(body, seen, name) {
     });
     const facts = plain(actual.answer, body);
     assert.deepEqual(owners(body, instances, facts).wrong.slice(0, 3), [], "releases of " + name);
+    assert.deepEqual([...facts.unvisited], [], "unused intervals of " + name);
     add("flags", facts.flags.length);
     add("conditions", facts.flags.filter(({ changes }) => changes.some(({ unless }) => unless !== null)).length);
     for (const key of [...exitsOf(actual.answer, body).values()]) if (steps(actual.answer, key).some(({ first }) => first !== undefined)) add("choices");

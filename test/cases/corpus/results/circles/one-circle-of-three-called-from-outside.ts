@@ -1,0 +1,1 @@
+export function run(): int32 { return a(); } function a() { return b(); } function b() { return c(); } function c() { return b(); }

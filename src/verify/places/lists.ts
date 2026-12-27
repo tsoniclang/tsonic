@@ -110,7 +110,7 @@ export class Lists {
 
     part(this: mut<Lists>, place: PlaceId, plain: boolean): ListId {
         const next = this.known.count();
-        const known = this.parts.insert(place.position, 0, next);
+        const known = this.parts.insert(place.position, plain ? 1 : 0, next);
         return this.single(known, new PartStep(place, plain));
     }
 
@@ -126,6 +126,7 @@ export class Lists {
 
     // All steps of the first list, and then the second list.
     append(this: mut<Lists>, first: ListId, rest: ListId): ListId {
+        if (first.same(noReleases())) return rest;
         if (rest.same(noReleases())) return first;
         let steps = new IdList<ListStep>();
         let at: ListRow = this.rows.at(first);

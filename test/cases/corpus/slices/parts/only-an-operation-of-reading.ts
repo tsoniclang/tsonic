@@ -1,0 +1,1 @@
+export function run(items: Slice<int32>): void { items.add(1); items.clear(); }

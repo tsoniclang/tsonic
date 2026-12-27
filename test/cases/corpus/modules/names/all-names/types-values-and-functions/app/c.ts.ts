@@ -1,0 +1,1 @@
+export class C { n: int32; constructor(n: int32) { this.n = n; } } export const limit = 5; export type Shape = { n: int32 }; export function size(text: string): int32 { return 2; } export function size(n: int32): int32 { return n; } export const { low, high } = { low: 1, high: 2 };

@@ -1,4 +1,5 @@
 import type { Problems } from "../diagnostics/admission.js";
+import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Discovery } from "../names/modules/discovery.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -39,6 +40,13 @@ export class Collection {
         }
         this.ambients = rowCount(input.ambients);
         this.discovery.advance(this.admitted.catalog, this.admitted.paths, reports);
+        if (input.firstDescription === null || reports.stopped()) return;
+        for (let i: uint32 = 0; i < this.discovery.waitingCount(); i += 1) {
+            if (!this.admitted.paths.row(this.discovery.waitingAt(i)).library) {
+                problems.invalid(InputIssue.late("path", null));
+                return;
+            }
+        }
     }
 
     complete(): boolean { return this.discovery.waitingCount() === 0; }

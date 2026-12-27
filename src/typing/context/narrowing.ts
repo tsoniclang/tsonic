@@ -152,13 +152,15 @@ export class Narrowing {
         return place !== null && this.facts.get(place) !== null;
     }
 
-    // A fact with the declared type of a local is about a function. Nobody can store another kind of function there.
+    // The declared type can also arise from joining all arms of a union.
+    // It stays true for the local (including a callable holder), but gives
+    // no guarantee that a write preserves facts about any of its fields.
     exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
         rows.write(id);
         const view = rows.expressions.at(id).meaning;
         const fact = is<Read>(view) ? this.current(rows, id) : null;
-        if (fact !== null && is<Read>(view) && fact.same(rows.locals.at(view.local).type)) return;
-        this.remove(rows, id, is<View>(view) && view.payload, site, reports);
+        const declared = fact !== null && is<Read>(view) && fact.same(rows.locals.at(view.local).type);
+        this.remove(rows, id, declared || (is<View>(view) && view.payload), site, reports);
     }
 
     // Something below the place has changed, but not which arm it holds.

@@ -1,0 +1,1 @@
+const { a, ...others } = { a: 1, b: 2, c: 3 }; const [first, ...tail] = [7, 8, 9]; export function run(): int32 { return others.b * 1000 + others.c * 100 + first * 10 + tail[1]; }

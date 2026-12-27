@@ -1,0 +1,1 @@
+export class T implements Ticks { constructor() {} tick(): Id { return 1; } }

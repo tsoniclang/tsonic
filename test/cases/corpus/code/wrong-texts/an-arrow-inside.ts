@@ -1,0 +1,1 @@
+export function run(): void { const f = code<(x: int32) => int32>({ text: "x => { const f = (y: int32) => y; return f(x); }", types: [] }); }

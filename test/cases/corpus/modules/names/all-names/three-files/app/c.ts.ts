@@ -1,0 +1,1 @@
+export * from "./a.ts"; export const z: int32 = 3;

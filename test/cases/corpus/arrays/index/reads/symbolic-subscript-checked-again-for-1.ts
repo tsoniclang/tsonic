@@ -1,0 +1,1 @@
+function at<N extends comptime<uint32>>(values:int32[4]):int32{return values[N];}function run(values:int32[4]):int32{return at<3>(values);}export function main(): void {}

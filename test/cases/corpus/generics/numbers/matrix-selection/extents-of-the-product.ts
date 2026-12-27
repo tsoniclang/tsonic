@@ -1,0 +1,2 @@
+class Matrix<R extends comptime<uint32>,C extends comptime<uint32>>{size():uint32{return R*10+C;}static [operators.multiply]<L extends comptime<uint32>,S extends comptime<uint32>,N extends comptime<uint32>>(left:Matrix<L,S>,right:Matrix<S,N>):Matrix<L,N>{return new Matrix<L,N>();}}
+export function run():uint32{const product=new Matrix<2,3>()*new Matrix<3,4>();return product.size();}

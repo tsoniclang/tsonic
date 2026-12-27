@@ -1,0 +1,1 @@
+interface Drawable { draw(): int32; }function store(x:Drawable):void{}type Stored=Drawable;export function main(): void {}

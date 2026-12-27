@@ -1,0 +1,1 @@
+export function f(b: boolean): int8 { return -(b ? 1 : 0); }

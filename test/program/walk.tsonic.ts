@@ -3,15 +3,17 @@ import { IdList } from "../../src/base/identity/list.js";
 import { Block } from "../../src/core/storage/block.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import { BreakExit, ContinueExit, Leave, Loop, ReturnExit } from "../../src/core/operations/control.js";
-import { Edge, wayCompleted, wayLeft, wayReleased } from "../../src/core/bodies/edge.js";
+import { Edge, wayLeft } from "../../src/core/bodies/edge.js";
 import { LoopMark } from "../../src/core/storage/marks.js";
 import { OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
-import { Release, ReleaseList, ScopeExit, always } from "../../src/core/bodies/release.js";
-import type { Place } from "../../src/core/storage/place.js";
+import { Action, always, Caller, CallerError, FailedEnd, type FlagChange, Possible, Release, Route,
+    RunEnd, ScopeExit, Start } from "../../src/core/bodies/release.js";
+import { Raising, Returning, Void } from "../../src/core/bodies/ways.js";
+import { Run } from "../../src/core/storage/run.js";
 import { SlotName } from "../../src/core/storage/slot.js";
-import { Facts, Verified } from "../../src/core/bodies/verified.js";
-import { after, afterLoop, afterRelease, control, Cursor, enterBody, enterStep, exitOf, last, loopBody,
+import { Facts, releaseFailureOnly, Verified } from "../../src/core/bodies/verified.js";
+import { after, afterLoop, control, Cursor, enterBody, enterStep, last, loopBody,
     loopStep, propagate } from "../../src/core/bodies/walk.js";
 import { is, move } from "../../src/platform/core.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
@@ -60,30 +62,42 @@ export function order(): boolean {
         && body.rows.places.at(place).type.same(type) && body.rows.pool.at(body.inputs, 0).same(input);
 }
 
+// The original return has one end. Its failure has already consumed that
+// owner, so even in the same scope the remaining interval is empty.
 export function releases(): boolean {
     let builder = new Builder();
     const scope = builder.root;
-    let operations = new IdList<OperationRow>();
     const origin = new Origin(new Id<Node>(0), roleWritten);
+    const type = new Id<TypeRow>(0);
+    const input = builder.input(type, ownedPassing, new SlotName("x", origin));
+    const place = builder.place(input);
+    const error = builder.result(type, ownedPassing);
+    let operations = new IdList<OperationRow>();
     const operation = builder.append(operations, origin, new Leave(new ReturnExit(null)));
     const block = builder.rows.block(operations);
     const body = move(builder).finish(block, null);
-    const exact = new Edge(operation, wayLeft);
-    const missing = new Edge(operation, wayCompleted);
-    const fallback = new Edge(operation, wayReleased);
-    let facts = new Facts();
-    let exits = new IdList<ScopeExit>();
-    const step = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, true));
-    const list = facts.lists.add(new ReleaseList(step, null));
-    const first = facts.exits.add(new ScopeExit(scope, fallback, list));
-    const second = facts.exits.add(new ScopeExit(scope, exact, null));
-    exits.append(first);
-    exits.append(second);
-    const rows = facts.pool.run(exits);
-    facts.scopes.append(rows);
+    let facts = new Facts(releaseFailureOnly);
+    const failure = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
+    const step = facts.releases.add(new Release(place, type, always, false));
+    const action = facts.actions.add(new Action(scope, new RunEnd(step), null, new Possible(failure), new Run<FlagChange>(0, 0)));
+    const result = new Void();
+    const normal = facts.routes.add(new Route(new Returning(result), action, new Caller(result)));
+    const leave = facts.starts.add(new Start(new Edge(operation, wayLeft), null, null));
+    const failed = facts.starts.add(new Start(new FailedEnd(action), null, null));
+    facts.answers.append(new Possible(normal));
+    facts.answers.append(new Possible(failure));
+    let leaving = new IdList<ScopeExit>();
+    leaving.append(facts.exits.add(new ScopeExit(scope, leave, action, null)));
+    facts.spans.append(facts.pool.run(leaving));
+    let empty = new IdList<ScopeExit>();
+    empty.append(facts.exits.add(new ScopeExit(scope, failed, null, null)));
+    facts.spans.append(facts.pool.run(empty));
     const verified = new Verified(move(body), move(facts));
-    const original = afterRelease(verified, scope, exact);
-    const replaced = afterRelease(verified, scope, missing);
-    return original !== null && original.releases === null && replaced !== null && replaced.releases !== null
-        && exitOf(verified, scope, missing) === null;
+    const first = verified.exit(verified.at(verified.exits(leave), 0)).first;
+    const lastExit = verified.exit(verified.at(verified.exits(failed), 0));
+    const answer = verified.answer(failed);
+    const onError = verified.action(action).failure;
+    return first !== null && first.same(action) && lastExit.start.same(failed) && lastExit.first === null && lastExit.after === null
+        && is<Possible>(answer) && is<Possible>(onError) && onError.route.same(answer.route)
+        && is<CallerError>(verified.route(answer.route).to);
 }

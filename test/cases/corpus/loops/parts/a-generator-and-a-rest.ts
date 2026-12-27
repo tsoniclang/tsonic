@@ -1,0 +1,2 @@
+function* make(): Sequence<int32[]> { yield [1, 2, 3]; yield [4]; }
+export function run(): int32 { let sum = 0; for (const [first, ...rest] of make()) sum = sum * 100 + first * 10 + int32(rest.count); return sum; }

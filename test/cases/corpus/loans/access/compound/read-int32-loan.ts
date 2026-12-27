@@ -1,0 +1,1 @@
+export function run():int32{let x:int32=3;let p:mut<int32>=x;p+=p;return p;}

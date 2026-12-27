@@ -1,0 +1,1 @@
+function f<T extends int8 | int32>(x: T): uint32 { const b: T = 64; return comptime(uint32(b)); }

@@ -1,0 +1,2 @@
+class A { constructor() {} } class B { constructor() {} }
+export function run(): int32 { let n: int32 = 0; const u: A | B = new B(); a: for (;;) { n += 1; switch (u) { case is<A>: continue a; case is<B>: break a; } } return n; }

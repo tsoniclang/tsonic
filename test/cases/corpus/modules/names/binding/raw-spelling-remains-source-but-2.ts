@@ -1,0 +1,1 @@
+export function \u{6d}a\u0069\u{6E}(): void {}

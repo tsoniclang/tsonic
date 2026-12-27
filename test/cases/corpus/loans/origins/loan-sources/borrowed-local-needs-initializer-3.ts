@@ -1,0 +1,1 @@
+export function f(n: int32): int32 { let v = n; const a: borrow<int32> = v; return a + 1; }

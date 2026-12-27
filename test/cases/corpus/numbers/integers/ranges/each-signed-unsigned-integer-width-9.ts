@@ -1,0 +1,1 @@
+function value():uint8{return 254;}export function main(): void {}

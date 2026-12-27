@@ -1,0 +1,1 @@
+class Box<T> { a: int32[2]; i: uint32; constructor() { this.a = [1, 2]; this.i = 1; } @drop end(this: mut<Box<T>>): void { const one = this.a[this.i]; } }

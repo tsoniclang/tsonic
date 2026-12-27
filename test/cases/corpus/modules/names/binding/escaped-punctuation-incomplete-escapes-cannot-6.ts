@@ -1,0 +1,1 @@
+export function main\u{110000}(): void {}

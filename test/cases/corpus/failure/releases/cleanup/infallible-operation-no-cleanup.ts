@@ -1,0 +1,2 @@
+class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }
+export function run(n: int32): int32 { const t = new T(1); const a = n / 2; const r = t.v + a; move(t).end(); return r; }

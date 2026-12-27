@@ -1,0 +1,2 @@
+class Box<T> { items: T[]; constructor() { this.items = []; } constructor(item: owned<T>) { this.items = [move(item)]; } }
+export function run(): uint32 { return new Box<string>().items.count + new Box<string>("a").items.count; }

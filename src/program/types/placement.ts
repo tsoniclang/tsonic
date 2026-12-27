@@ -4,8 +4,8 @@ import { appendRow, createList, popRow, rowCount } from "../../platform/list.js"
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { ClassHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { insideAt, type Kind, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord,
-    kindShared, kindUnion, kindWeak, produces } from "../../types/domains/domains.js";
+import { hasElements, insideAt, type Kind, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord,
+    kindShared, kindSlice, kindUnion, kindWeak, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Placing } from "../../verify/state/evidence.js";
@@ -45,9 +45,7 @@ export function fits(headers: Headers, place: TypeId, seen: TypeId): boolean {
     }
     if (other.same(kindRecord)) return kind.same(kindRecord) || kind.same(kindNominal);
     // A slice shows the elements of something else.
-    const one = elementOf(types, place);
-    const two = elementOf(types, seen);
-    return one !== null && two !== null && one.same(two);
+    return other.same(kindSlice) && hasElements(kind) && types.argument(place, 0).same(types.argument(seen, 0));
 }
 
 // A type that is a part of another one.

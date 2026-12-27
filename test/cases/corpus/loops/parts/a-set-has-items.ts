@@ -1,0 +1,1 @@
+export function run(): int32 { let set = new Set<int32>(); set.add(4); let sum = 0; for (const key of set) sum += key; for (const { key } of set) sum += key; return sum; }

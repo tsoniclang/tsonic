@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compileClient } from "../../../bootstrap/client.mjs";
+
+const api = await compileClient("src/index.ts", { roots: ["test/verify/cleanup/close.tsonic.ts"] });
+
+function observed(text, inspect = api.closeEffects) {
+    const project = api.createProject(false);
+    api.limitSource(project, 10, 10000, 10000, 100);
+    api.limitAnalysis(project, 512, 500000000, 100000);
+    api.limitEvaluation(project, 10000000, 256, 33554432);
+    api.addModule(project, "app", "entry", Buffer.from(text));
+    api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
+    api.addRoot(project, "app", "entry");
+    const result = api.checkSource(project);
+    assert.deepEqual(result.diagnostics.map(d => d.code), []);
+    return inspect(result.program);
+}
+
+test("a decided arm is excluded even in a body without owned locals", () => {
+    for (const condition of ["true", "false", "!true", "!false", "true && false", "false || true"]) {
+        const body = "export function f(): int32 { if (" + condition + ") return 1; else return 2; }";
+        assert.equal(observed(body, () => true), true);
+    }
+});
+
+const consumer = `
+export function run(): string {
+    try { for (const value of items()) { if (value === 1) break; } }
+    catch (e) { return e.message; }
+    return "missed the step";
+}`;
+
+test("close reaches a throwing loop step after a continue restores the enclosing handler", () => {
+    const source = `
+function step(i: int32): never { throw new Error("step"); }
+function* items(): Sequence<int32> {
+    try {
+        for (let i: int32 = 0; i < 1; i = step(i)) {
+            try { yield 1; } finally { continue; }
+        }
+    } catch (e) { throw new Error(e.message); }
+}`;
+    assert.equal(observed(source + consumer), "fails");
+    assert.equal(observed(source.replace("throw new Error(e.message);", "return;") + consumer), "quiet");
+    assert.equal(observed('function* items(): Sequence<int32> { yield 1; throw new Error("step"); }' + consumer), "quiet");
+});
+
+test("closing a task can reach the code after a break in a finalizer", () => {
+    const task = `
+async function tick(): Task<void> {}
+async function pending(): Task<void> {
+    while (true) { try { await tick(); } finally { break; } }
+    throw new Error("after");
+}
+export function run(): void { const task = pending(); }`;
+    assert.equal(observed(task), "fails");
+    assert.equal(observed(task.replace("finally { break; }", "finally { return; }")), "quiet");
+});
+
+test("sharing the inner finalizer emits one unconditional end per local value and exit", () => {
+    const source = `
+class Mark {
+    n: int32;
+    constructor(n: int32) { if (n === 0) throw new Error("zero"); this.n = n; }
+    @drop end(this: mut<Mark>): void { this.n = 0; }
+}
+export function run(digit: int32): Mark {
+    try { return new Mark(digit); }
+    finally {
+        const other = new Mark(2);
+        try {} finally { const third = new Mark(digit - 1); }
+    }
+}`;
+    assert.equal(observed(source, api.uniqueEnds), true);
+});
+
+test("only an asynchronous offer can still own the item at close", () => {
+    const item = "class Item { constructor() {} @drop close(this: mut<Item>): void {} }";
+    assert.equal(observed(item + "export function* plain(): Sequence<Item> { yield new Item(); }"), "no end");
+    assert.equal(observed(item + "export async function* later(): AsyncSequence<Item> { yield new Item(); }"), "quiet");
+    assert.equal(observed("export async function* plain(): AsyncSequence<int32> { let i = 1; yield i; }"), "no end");
+});
+
+test("suspension in a finalizer saves just its pending error or return value", () => {
+    const source = `
+async function later(): Task<void> {}
+export async function read(n: int32): Task<int32> {
+    try { if (n === 0) throw new Error("zero"); return n; }
+    finally { await later(); }
+}`;
+    assert.equal(observed(source, api.exactWaits), true);
+});
+
+test("a failing end and loss of a returned task cross the root just once", () => {
+    const source = `
+async function pause(): Task<int32> { return 1; }
+export function run(): Task<void> {
+    let n: int32 = 4;
+    let f = move(async (): Task<void> => { n += 1; await pause(); });
+    return f();
+}`;
+    assert.equal(observed(source, api.rootLoss), true);
+});
+
+test("a failed input end runs the completed receiver's drop exactly once", () => {
+    const source = `
+class C {
+    n: int32;
+    constructor(x: owned<Task<int32>>) { this.n = 1; }
+    @drop end(this: mut<C>): void { this.n = 0; }
+}
+export function f(x: owned<Task<int32>>): void { new C(move(x)); }`;
+    assert.equal(observed(source, api.receiverEnd), true);
+});
+
+test("the receiver's last use is before suspension and its later end is plain", () => {
+    const source = `
+class Calls { async async(): Task<int32> { return 2; } }
+export async function run(): Task<int32> { return await new Calls().async(); }`;
+    assert.equal(observed(source, api.savedPlain), true);
+});
+
+test("a local error crosses an inner finalizer without ending the active close", () => {
+    const nested = 'try { throw new Error("oops"); } finally { marker(); }';
+    for (const first of [
+        "export function* f(): Sequence<int32> { try { yield 1; }",
+        "async function start(): Task<int32> { return 1; } export async function f(): Task<int32> { try { return await start(); }",
+    ]) {
+        const head = "function marker(): void {} " + first;
+        const caught = head + " finally { try { " + nested + " } catch { marker(); } } }";
+        const escaping = head + " finally { " + nested + " } }";
+        assert.equal(observed(caught, program => api.nestedFailure(program, 1)), "handler");
+        assert.equal(observed(escaping, program => api.nestedFailure(program, 1)), "closer");
+        const deeper = "try { try { " + nested + " } finally { marker(); } } finally { marker(); }";
+        assert.equal(observed(caught.replace(nested, deeper), program => api.nestedFailure(program, 3)), "handler");
+        assert.equal(observed(escaping.replace(nested, deeper), program => api.nestedFailure(program, 3)), "closer");
+    }
+});
+
+test("a conditional move keeps the proof that the remaining arm owes no end", () => {
+    const head = `
+class Tx { @finish end(this: owned<Tx>): void {} }
+class K { @drop close(this: mut<K>): void {} }
+type U = Tx | K | null;
+export function f(c: boolean): void {
+    let a: U = new Tx();
+    if (is<Tx>(a)) move(a).end();
+`;
+    // The first move needs a presence flag. After the next store the
+    // flag still distinguishes present from absent on the last two paths.
+    for (const tail of [
+        "a = null; if (c) move(a);",
+        'a = null; try { if (c) throw new Error("e"); move(a); } catch {}',
+        "a = null; if (c) move(a); a = new K();",
+        "a = new K(); if (c) move(a);",
+    ]) assert.equal(observed(head + tail + "}", () => true), true, tail);
+});

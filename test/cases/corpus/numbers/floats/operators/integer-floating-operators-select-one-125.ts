@@ -1,0 +1,1 @@
+function wrong():boolean{return 1 < 2 < 3;}export function main(): void {}

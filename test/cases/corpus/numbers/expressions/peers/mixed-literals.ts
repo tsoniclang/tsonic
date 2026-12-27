@@ -1,0 +1,1 @@
+export function run(c: boolean): void { const n = c ? 1 : 1.0; }

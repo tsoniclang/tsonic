@@ -1,0 +1,1 @@
+function pick<N extends comptime<uint32>>():uint32{return N;}function pick<M extends comptime<uint32>>():uint32{return M;}export function main(): void {}

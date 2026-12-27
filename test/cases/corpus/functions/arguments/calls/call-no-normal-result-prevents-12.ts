@@ -1,0 +1,1 @@
+function stop():never {return stop();} function take(value:boolean):boolean {return value;}function test():boolean {stop(); missing();}export function main(): void {}

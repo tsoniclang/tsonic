@@ -1,0 +1,2 @@
+class Cell { code: int32; constructor(code: int32) { this.code = code; } }
+export function run(n: int32): int32 { let cell = new Cell(n); switch (cell.code) { case 1: cell.code = 2; case 2: cell.code = 3; default: ; } return cell.code; }

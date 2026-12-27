@@ -7,16 +7,16 @@ import type { Build } from "../../core/operations/build.js";
 import { Call, type Target, ValueTarget } from "../../core/operations/call.js";
 import { CallableConstant } from "../../core/storage/constant.js";
 import { Advance, Await, Choose, Scope } from "../../core/operations/control.js";
-import { Fillers } from "../../core/bodies/fillers.js";
+import { nesting, ordered, Site } from "../reads/nesting.js";
 import { Inputs, resultOf, partSlots } from "../../core/bodies/inputs.js";
 import type { ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import type { Operation, OperationRow } from "../../core/operations/operation.js";
 import { type Parts, partsOf } from "../../core/operations/parts.js";
 import { type Place, type PlaceId, type Taken, TargetStep } from "../../core/storage/place.js";
-import { Release, type ReleaseStep } from "../../core/bodies/release.js";
+import { type Action, RunEnd } from "../../core/bodies/release.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
-import { Borrow, Copy, Move, Pin, Write } from "../../core/operations/transfer.js";
-import type { Verified } from "../../core/bodies/verified.js";
+import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
+import { type Subject, type Use, usePut, type Verified } from "../../core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { ResultBinding } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -247,18 +247,29 @@ export class LoanSources {
         const rows: borrow<BodyRows> = code.body.rows;
         let loans = new SlotLoans(rows.slots.count());
         let uses = new Graph(rows.slots.count());
-        let inputs = new Inputs();
         let slots = new LoanSlots(program, contents, rows, loans);
         slots.given();
-        const allOperations = rows.operations.count();
-        for (let position: uint32 = 0; position < allOperations; position += 1) {
-            const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+        const placement = nesting(code, ordered);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const operation = code.body.row(id).operation;
             slots.read(operation);
-            inputs.read(rows, operation);
-            for (let input: uint32 = 0; input < inputs.count(); input += 1) uses.connect(inputs.at(input).slot.position, position);
-            const place = is<Write>(operation) ? operation.place : is<Pin>(operation) ? operation.place : null;
-            const root = place === null ? null : rows.places.at(place).root;
-            if (is<Id<Slot>>(root)) uses.connect(root.position, position);
+            const run = code.uses(id);
+            for (let i: uint32 = 0; i < run.count; i += 1) {
+                const use = code.use(code.at(run, i));
+                const slot = subjectSlot(code, use.subject);
+                if (slot !== null && (!use.action.same(usePut) || is<Write>(operation))) uses.connect(slot.position, id.position);
+                supportingUses(uses, code, use, id.position);
+                const at = placement.at(new Site(id, use.order));
+                const original = at === null ? null : at.original;
+                if (original === null) continue;
+                const root = code.body.place(original.place).root;
+                if (is<Id<Slot>>(root)) uses.connect(root.position, id.position);
+                for (let j: uint32 = 0; j < original.via.count; j += 1) {
+                    const through = placement.via(original.via, j);
+                    const result = resultOf(code.body.row(through).operation);
+                    if (result !== null) uses.connect(result.position, id.position);
+                }
+            }
         }
         this.released = releasedSlots(code);
         this.uses = move(uses);
@@ -291,14 +302,11 @@ export class LoanSources {
     // One more than the identity of the last operation, or zero when no operation alone is known to be last.
     lastOperations(code: Verified, outline: Outline): Uint32Vector {
         const rows: borrow<BodyRows> = code.body.rows;
-        const order = written(rows, code.body.root);
+        const order = written(code.body, code.body.root);
         let ranks = zeros(rows.operations.count());
-        const fillers = new Fillers(rows);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
             ranks.replace(id.position, i + 1);
-            const operation = rows.operations.at(id).operation;
-            if (is<Call>(operation)) throughCall(code, fillers, operation, i + 1, ranks);
         }
         let result = this.positions(code, outline, ranks);
         for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
@@ -365,15 +373,18 @@ export class LoanSources {
     }
 }
 
-// A spare copy can be a read of the original place until the call returns.
-function throughCall(code: Verified, fillers: Fillers, call: Call, rank: uint32, ranks: mut<Uint32Vector>): void {
-    const rows: borrow<BodyRows> = code.body.rows;
-    for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
-        const input = rows.taken.at(rows.pool.at(call.inputs, position));
-        if (!is<Id<Slot>>(input)) continue;
-        const copy = fillers.inputCopy(input);
-        const source = copy === null ? null : fillers.source(copy);
-        if (source !== null && code.facts.spare.at(source)) ranks.replace(source.position, rank);
+function subjectSlot(code: Verified, id: Subject): SlotId | null {
+    if (is<Id<Slot>>(id)) return id;
+    if (!is<Id<Place>>(id)) return null;
+    const root = code.body.place(id).root;
+    return is<Id<Slot>>(root) ? root : null;
+}
+
+function supportingUses(graph: mut<Graph>, code: Verified, use: Use, position: uint32): void {
+    for (let i: uint32 = 0; i < use.support.count; i += 1) {
+        const support = code.support(code.at(use.support, i));
+        const slot = subjectSlot(code, support.backing);
+        if (slot !== null) graph.connect(slot.position, position);
     }
 }
 
@@ -389,12 +400,22 @@ function lastInside(rows: BodyRows, outline: Outline, scope: uint32, operation: 
 }
 
 function releasedSlots(code: Verified): Uint32Vector {
-    let result = zeros(code.body.rows.slots.count());
-    for (let position: uint32 = 0; position < code.facts.releases.count(); position += 1) {
-        const step = code.facts.releases.at(new Id<ReleaseStep>(position));
-        if (!is<Release>(step) || step.plain) continue;
-        const root = code.body.rows.places.at(step.place).root;
-        if (is<Id<Slot>>(root)) result.replace(root.position, 1);
+    let result = zeros(code.body.slotCount());
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const id = new Id<Action>(i);
+        const work = code.action(id).work;
+        if (is<RunEnd>(work) && code.release(work.step).plain) continue;
+        const run = code.uses(id);
+        for (let j: uint32 = 0; j < run.count; j += 1) {
+            const use = code.use(code.at(run, j));
+            const root = subjectSlot(code, use.subject);
+            if (root !== null) result.replace(root.position, 1);
+            for (let k: uint32 = 0; k < use.support.count; k += 1) {
+                const support = code.support(code.at(use.support, k));
+                const backing = subjectSlot(code, support.backing);
+                if (backing !== null) result.replace(backing.position, 1);
+            }
+        }
     }
     return move(result);
 }

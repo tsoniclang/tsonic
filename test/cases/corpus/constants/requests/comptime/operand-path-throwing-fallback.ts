@@ -1,0 +1,1 @@
+function stop():never{throw new Error("x");}export function run():void{comptime(null??stop());}

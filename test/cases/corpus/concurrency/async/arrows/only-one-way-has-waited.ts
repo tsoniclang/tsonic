@@ -1,0 +1,2 @@
+async function pause(): Task<int32> { return 1; }
+export async function run(flag: owned<boolean>): Task<int32> { const n: int32 = 4; const f = move(async (): Task<int32> => { if (flag) await pause(); return n; }); return await f(); }

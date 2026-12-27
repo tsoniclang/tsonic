@@ -1,0 +1,1 @@
+function run(n:int32):int32{return f<string>(n)+f<boolean>(n);}function f<T>(n:int32):int32{return n<<comptime(is<T>(true)?32:0);}export function main(): void {}

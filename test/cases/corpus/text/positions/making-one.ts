@@ -1,0 +1,1 @@
+export function run(): Position { return new Position(); }

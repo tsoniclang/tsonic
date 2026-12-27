@@ -1,0 +1,1 @@
+import { n } from "./sizes.js"; export function run(): int32 { let xs = new int32[n](); xs[2] = 3; return xs[2]; }

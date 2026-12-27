@@ -1,0 +1,1 @@
+class Label<T>{value:int32; constructor(value:int32, tag:T){this.value=value;}}function f(x:Label<string>):int32{return x.value;}export function main():void{f(new Label<string>(7,'x'));}

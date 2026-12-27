@@ -1,0 +1,1 @@
+function at<N extends comptime<uint32>>(a:int32[N]):int32{return a[0];}function use(a:int32[0]):int32{return at(a);}export function main(): void {}

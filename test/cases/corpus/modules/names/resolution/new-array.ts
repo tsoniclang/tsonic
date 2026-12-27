@@ -1,0 +1,1 @@
+function visit(): void { const xs = new uint8[Missing](); }

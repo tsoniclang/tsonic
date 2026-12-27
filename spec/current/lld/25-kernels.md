@@ -1,8 +1,8 @@
 # 25. Kernels
 
 A kernel is a function passed to an operation that prepares it for a device.
-The same source has the same checks on every target. A target without a device
-can build the host program. It cannot start the kernel.
+The same checks apply wherever the kernel input resolves. JavaScript can
+build the host program without starting a kernel. See [Target support](#target-support).
 
 ## Files
 
@@ -22,7 +22,7 @@ can build the host program. It cannot start the kernel.
 | program/assembly/features | type and operation requirements and the guards under which a device needs them | runtime availability |
 | program/assembly/storage | the captured source of a device access through parameters and field projections | checking two runtime handles for aliasing |
 | program/assembly/uniformity | value and control dependencies of barriers through calls and loops | runtime synchronization |
-| `src/program/targets/reach.ts` | roots needed by host output | discovering device calls again |
+| `src/program/targets/selection/demand.ts` | roots needed by host output | discovering device calls again |
 | `src/diagnostics/codes.ts`, `command/output/messages.ts` | numbers and explanations | deciding which uses are allowed |
 
 ## From the call to its body
@@ -43,7 +43,7 @@ arguments and two parameters, the element type and a comptime uint32
 extent. A storage access has at least one data argument. An atomic method
 uses the first element type of its receiver. An optional `deviceRole` identifies a test of a feature
 (`has`), a literal error (`fail`), synchronization of the group (`barrier`),
-a separate static allocation at each source site (`shared`), an atomic operation on the selected element type (`atomic`), or access through the first data argument (`read`, `write`, `cells`).
+a separate static allocation at each source site (`shared`), an atomic operation on the selected element type (`atomic` or `atomicBits`), or access through the first data argument (`read`, `write`, `cells`).
 `devicePlace` requests the site of an operation that checks its inputs.
 `deviceFeature` names a feature required by a native call or the use of a native type. A native type
 marked `device` has a device representation. With `encoded` its host
@@ -61,19 +61,24 @@ more than one call. Only demanded function inputs are static. For example in
 of f. The environment of f supplies values, never a function pointer. Two calls
 with the same function and different numbers share code and pass different
 values. A choice of function that depends on runtime data gives KERNEL03.
+A public entry has no caller-supplied static bindings. Check it with the
+empty environment even if a call inside the program supplies a known function.
 
 A device instance key consists of the closed body id (hence the instance key
-with all type, value and quotation arguments, or the closure of that instance),
-the ordered bindings of static functions and the answers to device tests in
-force. A device instance has its own identity in the device table. The CPU
+with all type, value and quotation arguments, or the closure of that instance)
+and the ordered bindings of static functions. The instance has its own
+identity in the device table. The answers to device tests in force select
+a variant at launch. They do not duplicate the checked body or its instance. The CPU
 instance of that same body never has the extra position input or device checks.
 Intern the key before visiting calls. A call edge names the operation and the
 selected instance. Keep the site of the caller when following an edge.
 
-A launch is keyed by the host body, operation and static bindings. It records
+A launch is keyed by the host instance (body and static bindings), operation
+and receiver-inclusive input position. It records
 the native input, the entry device instance, capture sources in order, their
-types and access, the reachable device instances, the sites that can report
-an error, and features for each selected branch. The body and operation rows
+types and access, the reachable device instances and features for each
+selected branch. An error site is the origin of the reached operation in
+its verified body. The body and operation rows
 are shared with verification. Host reach excludes a function used only by a
 launch. A separate ordinary use still contributes its host reach.
 
@@ -98,8 +103,9 @@ The instance's `values` maps (slot, 0) to the same fixed identity through
 whole transfers. The device layout can therefore name the concrete data
 of a function even in a local variable or a borrowed parameter.
 An operation can take several functions. All such paths contribute checks
-and required features, including access through captured values. No native
-operation can keep a function to call later on a device.
+and required features, including access through captured values. A device operation cannot keep an input function to call later.
+An explicit `later` on that input gives EXTERNAL02 at the parameter,
+with the operation as the related place.
 A native operation can invoke a supplied function a different number of
 times on each thread. Treat entry into that function as varying and report
 the native call as the cause when it would reach a barrier. Trace each
@@ -111,7 +117,15 @@ The function table holds the closed body of each
 A binding maps a formal or capture slot to a function and links to the
 remaining bindings. Zero denotes the empty environment. A `KernelLaunch`
 names its host instance, operation, input, function, device entry and list
-of reached device instances. Its ordered `KernelCapture` rows identify
+of reached device instances. Record each device once in the order of the
+first checked visit from this launch, entry first. A path requiring opposite
+answers to one feature query cannot reach a device or demand an operation.
+The launch plan records each external call by device instance and operation
+if at least one checked visit reaches it under consistent feature tests.
+Use the actual visits of the device checker for both answers. Ordinary
+body reach alone cannot distinguish these paths.
+
+Its ordered `KernelCapture` rows identify
 the producing function and capture position, source slot, type and site.
 The existing verified body supplies all values. No runtime address or
 target-specific handle is part of a key.
@@ -128,7 +142,7 @@ A local loan of device storage may be used within its verified lifetime.
 
 | Verified form | Device action |
 | --- | --- |
-| Move, Copy, Borrow, Write, Pin, Unpin | Keep verified order and places. Check an element before addressing it when required by [part 28](target-access/28-access.md). Never move a host loan into the launch. |
+| Move, Copy, Borrow, Write, Pin, Unpin | Use ordered accesses, checked replacements and held destinations. Test a required bound before addressing the element as in [part 28](target-access/28-access.md). Never move a host loan into the launch. |
 | Arithmetic, Unary, Compare, Not, Convert, Test, Bound | Use the closed value type. A failing bound or integer division records the site. [Part 28](target-access/28-access.md) governs emission of a bound. |
 | Begin, Complete, ArrayBuild, ArrayFill, Widen, Unpack, UnpackList, Split | Use the fixed layout. Refuse a heap layout or text operation with KERNEL02. |
 | ClosureBuild, callable constant, ValueTarget | Bind a static identity and its environment. KERNEL03 if it is unknown. |
@@ -136,8 +150,9 @@ A local loan of device storage may be used within its verified lifetime.
 | Call of an external | Require the device fact and apply the stated role, otherwise KERNEL02. |
 | BuiltInTarget | Allow scalar and fixed storage operations. Allocation, host state and synchronization of host threads give KERNEL02. |
 | Scope, Choose, Loop, Leave with return, break or continue | Preserve order, branches and the verified destination. |
-| InterfaceBuild, SlotTarget, Find, Join, Protect, throw, Start, Background, Await, Yield, Advance | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
-| Quoted, OpenCompute, open target | Already eliminated by closing the program. Their presence is a compiler error. |
+| Advance with Element | Use the index and extent fixed at entry for an admitted array or slice. On exhaustion take the `end` block before addressing an element. Preserve the current position through the round. |
+| InterfaceBuild, SlotTarget, Find, Join, Protect, throw, Start, Background, Await, Yield, Advance with Entry, Scalar or Produce | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
+| An unresolved template form | Publication error. The device walk takes only a closed body. |
 
 A feature test takes a constant name. Treat its result as a static choice
 when preparing each variant. Visit only the selected arm for its output and
@@ -186,8 +201,10 @@ A test and its negation keep their meaning across a transfer of the value.
 A launch records the distinct tests. A requirement carries the conjunction
 of enclosing test outcomes, including those around calls. The empty guard
 always applies. An inconsistent guard contributes nothing. An operation
-on a device type requires the feature of that type. Atomic floating-point
-and 64-bit integer operations additionally require their own feature.
+on a device type requires the feature of that type. Both 64-bit integer
+types require `int64`. The types `float16`, `bfloat16` and `float64`
+require the feature of the same name. Other numeric types need no feature
+by themselves.
 
 The first receiver type argument of an `atomic` or `atomicBits` operation
 must be int32, uint32, int64 or uint64. The role `atomic` also accepts
@@ -229,8 +246,13 @@ kernel through a capture, or choose between captured buffers there.
 Track which inputs of a device function can affect a result or a decision
 to synchronize. A primitive expression depends on its operands. A transfer
 from a place depends on its base and on every selected element index. A
-write under a varying choice can vary even when it writes a constant. A
-choice affects both arms. Control rejoins after the choice unless a path
+write under a varying choice can vary even when it writes a constant.
+For `Advance` with `Element`, exhaustion depends on the extent. An array's
+extent is fixed by its type even if its elements vary. A slice can vary in
+length. Its exhaustion can change how often the group reaches a barrier.
+A slice counts as varying as a whole when its data varies, even with
+constant endpoints. Iterate over the array itself in that case.
+A choice affects both arms. Control rejoins after the choice unless a path
 can leave it early. A return can exclude later operations of that invocation.
 A continue can exclude the rest of that loop body. A break or return can
 also change the number of visits to a barrier inside the loop.

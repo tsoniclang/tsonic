@@ -1,0 +1,1 @@
+function bad(a: int32): () => int32 { const x = a; return () => x; }export function main(): void {}

@@ -1,0 +1,1 @@
+function example():void{-true;}export function main(): void {}

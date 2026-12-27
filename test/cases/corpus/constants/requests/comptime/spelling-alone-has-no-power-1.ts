@@ -1,0 +1,1 @@
+function comptime(x:boolean):boolean{return !x;}export function f():boolean{return comptime(true);}export function main(): void {}

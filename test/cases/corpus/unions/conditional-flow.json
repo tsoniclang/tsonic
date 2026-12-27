@@ -1,30 +1,25 @@
 {
   "rules": [
     {
-      "rule": "the checked expression retains original source order and each operand's active alternatives",
+      "rule": "Rejoining all arms restores the declared union and gives no proof of one arm.",
       "cases": [
         {
-          "name": "checked-expression-retains-original-source",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{return is<int32>(x) && y!==null ? x+y : 0;}export function main(): void {}"
-          ],
-          "accepted": true
+          "name": "rejoin-whole-declared-type", "library": true, "accepted": ["rejoin"],
+          "calls": [{ "call": "rejoin", "with": [8], "gives": 8 }, { "call": "rejoin", "with": [null], "gives": null }]
         },
         {
-          "name": "both-values-present",
-          "source": [
-            "function choose(x:int32|null,y:int32|null):int32{return is<int32>(x)&&y!==null?x+y:0;}",
-            "export function run(x:int32|null,y:int32|null):int32{return choose(x,y);}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [
-            { "call": "run", "with": [2, 3], "gives": 5 },
-            { "call": "run", "with": [null, 3], "gives": 0 },
-            { "call": "run", "with": [2, null], "gives": 0 }
-          ]
+          "name": "rejoin-cannot-select-one-arm", "library": true,
+          "refused": [{ "code": "BODY02", "at": "x", "start": 83, "end": 84, "related": [{ "at": "int32", "start": 41, "end": 46 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "the checked expression retains original source order and each operand's active alternatives",
+      "cases": [
+        { "name": "checked-expression-retains-original-source", "accepted": true },
+        {
+          "name": "both-values-present", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [2, 3], "gives": 5 }, { "call": "run", "with": [null, 3], "gives": 0 }, { "call": "run", "with": [2, null], "gives": 0 }]
         }
       ]
     },
@@ -33,319 +28,84 @@
       "cases": [
         {
           "name": "executed-whole-slot-grant-invalidates-1",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x!==null && clear(x))return x;return 0;}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY02", "at": "x", "start": 296, "end": 297, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
         {
           "name": "executed-whole-slot-grant-invalidates-2",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null || clear(x))return 0;return x;}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY02", "at": "x", "start": 305, "end": 306, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
         {
           "name": "executed-whole-slot-grant-invalidates-3",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x!==null && clear(x) && x>0)return x;return 0;}export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY03", "at": "x", "start": 292, "end": 293 },
-            { "code": "BODY02", "at": "x", "start": 303, "end": 304, "related": [{ "at": "int32", "start": 259, "end": 264 }] }
-          ]
+          "refused": [{ "code": "BODY03", "at": "x", "start": 292, "end": 293 }, { "code": "BODY02", "at": "x", "start": 303, "end": 304, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
-        {
-          "name": "executed-whole-slot-grant-invalidates-4",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x!==null && clear(y))return x;return 0;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "executed-whole-slot-grant-invalidates-5",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x!==null && clear(x) && is<int32>(x))return x;return 0;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
+        { "name": "executed-whole-slot-grant-invalidates-4", "accepted": true },
+        { "name": "executed-whole-slot-grant-invalidates-5", "accepted": true },
         {
           "name": "executed-whole-slot-grant-invalidates-6",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x!==null){x+=reset(x);return x;}return 0;}export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "x", "start": 297, "end": 298, "related": [{ "at": "int32", "start": 259, "end": 264 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "x", "start": 297, "end": 298, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
+        { "name": "executed-whole-slot-grant-invalidates-7", "accepted": true },
+        { "name": "executed-whole-slot-grant-invalidates-8", "accepted": true },
         {
-          "name": "executed-whole-slot-grant-invalidates-7",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(!(x!==null && y!==null))return 0;return x+y;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "executed-whole-slot-grant-invalidates-8",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null || y===null)return 0;return x+y;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "whole-slot-grant-invalidation",
-          "library": true,
-          "source": [
-            "function clear(x:mut<int32|null>):boolean {",
-            "    x = null;",
-            "    return true;",
-            "}",
-            "function choose(x:mut<int32|null>):int32 {",
-            "    if (x !== null && clear(x) && is<int32>(x)) return x;",
-            "    return 0;",
-            "}",
-            "export function run(input:int32):int32 {",
-            "    let x:int32|null = input;",
-            "    return choose(x);",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [7], "gives": 0}]
+          "name": "whole-slot-grant-invalidation", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [7], "gives": 0 }]
         }
       ]
     },
     {
       "rule": "a sibling, skipped expression or terminating arm cannot erase a fact on the continuing path",
       "cases": [
-        {
-          "name": "sibling-skipped-expression-terminating-arm-1",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;return flag?reset(x):x;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "sibling-skipped-expression-terminating-arm-2",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;return flag?x:reset(x);}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "sibling-skipped-expression-terminating-arm-3",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;const off=false;off&&clear(x);return x;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "sibling-skipped-expression-terminating-arm-4",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;true||clear(x);return x;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "sibling-skipped-expression-terminating-arm-5",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;false?reset(x):x;return x;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "sibling-skipped-expression-terminating-arm-6",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;flag?abort(x):0;return x;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "sibling-skipped-expression-terminating-arm-7",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;x??reset(x);return x;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
+        { "name": "sibling-skipped-expression-terminating-arm-1", "accepted": true },
+        { "name": "sibling-skipped-expression-terminating-arm-2", "accepted": true },
+        { "name": "sibling-skipped-expression-terminating-arm-3", "accepted": true },
+        { "name": "sibling-skipped-expression-terminating-arm-4", "accepted": true },
+        { "name": "sibling-skipped-expression-terminating-arm-5", "accepted": true },
+        { "name": "sibling-skipped-expression-terminating-arm-6", "accepted": true },
+        { "name": "sibling-skipped-expression-terminating-arm-7", "accepted": true },
         {
           "name": "sibling-skipped-expression-terminating-arm-8",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;flag?reset(x):x;return x;}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY02", "at": "x", "start": 309, "end": 310, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
         {
           "name": "sibling-skipped-expression-terminating-arm-9",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;flag?x:reset(x);return x;}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY02", "at": "x", "start": 309, "end": 310, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
         {
           "name": "sibling-skipped-expression-terminating-arm-10",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;flag&&clear(x);return x;}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY02", "at": "x", "start": 308, "end": 309, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
         {
           "name": "sibling-skipped-expression-terminating-arm-11",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;flag||clear(x);return x;}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY02", "at": "x", "start": 308, "end": 309, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
         {
           "name": "sibling-skipped-expression-terminating-arm-12",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null)return 0;y??reset(x);return x;}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY02", "at": "x", "start": 305, "end": 306, "related": [{ "at": "int32", "start": 259, "end": 264 }] }]
         },
+        { "name": "sibling-skipped-expression-terminating-arm-13", "accepted": true },
         {
-          "name": "sibling-skipped-expression-terminating-arm-13",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{x??abort(x);return x;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "sibling-skipped-arm-preserves-fact",
-          "library": true,
-          "source": [
-            "function reset(x:mut<int32|null>):int32 {",
-            "    x = null;",
-            "    return 0;",
-            "}",
-            "function choose(x:mut<int32|null>, flag:boolean):int32 {",
-            "    if (x === null) return 0;",
-            "    return flag ? reset(x) : x;",
-            "}",
-            "export function run(input:int32, flag:boolean):int32 {",
-            "    let x:int32|null = input;",
-            "    return choose(x, flag);",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [5, false], "gives": 5}, {"call": "run", "with": [5, true], "gives": 0}]
+          "name": "sibling-skipped-arm-preserves-fact", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5, false], "gives": 5 }, { "call": "run", "with": [5, true], "gives": 0 }]
         }
       ]
     },
     {
       "rule": "skipped arms still require types and permissions but have no incoming initialization obligation",
       "cases": [
-        {
-          "name": "skipped-arms-still-require-types-1",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{let item:int32; false && item>0; return 0;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "skipped-arms-still-require-types-2",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{let item:int32; flag||true?0:item; return 0;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "skipped-arms-still-require-types-3",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{let item:int32; return abort(x)>0 ? item : item;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
+        { "name": "skipped-arms-still-require-types-1", "accepted": true },
+        { "name": "skipped-arms-still-require-types-2", "accepted": true },
+        { "name": "skipped-arms-still-require-types-3", "accepted": true },
         {
           "name": "skipped-arms-still-require-types-4",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{let item:int32; true && item>0; return 0;}export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "LOCAL01", "at": "item", "start": 289, "end": 293, "related": [{ "at": "item", "start": 269, "end": 273 }] }
-          ]
+          "refused": [{ "code": "LOCAL01", "at": "item", "start": 289, "end": 293, "related": [{ "at": "item", "start": 269, "end": 273 }] }]
         },
-        {
-          "name": "skipped-arms-still-require-types-5",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{let item:int32; false && item; return 0;}export function main(): void {}"
-          ],
-          "refused": [{ "code": "BODY03", "at": "item", "start": 290, "end": 294 }]
-        },
+        { "name": "skipped-arms-still-require-types-5", "refused": [{ "code": "BODY03", "at": "item", "start": 290, "end": 294 }] },
         {
           "name": "skipped-arms-still-require-types-6",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{const item:int32|null=null; false && clear(item); return 0;}export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "ACCESS01", "at": "item", "start": 308, "end": 312, "related": [{ "at": "x:mut<int32|null>", "start": 15, "end": 32 }] }
-          ]
+          "refused": [{ "code": "ACCESS01", "at": "item", "start": 308, "end": 312, "related": [{ "at": "x:mut<int32|null>", "start": 15, "end": 32 }] }]
         },
         {
-          "name": "a-skipped-read-must-not-contribute-to-the-answer",
-          "library": true,
-          "source": [
-            "export function run(n: int32): int32 {",
-            "    let item: int32;",
-            "    const result = false && item > 0;",
-            "    item = n;",
-            "    return result ? 0 : item;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [7], "gives": 7}]
+          "name": "a-skipped-read-must-not-contribute-to-the-answer", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [7], "gives": 7 }]
         }
       ]
     }

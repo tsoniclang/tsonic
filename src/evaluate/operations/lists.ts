@@ -4,6 +4,7 @@ import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCou
 import { AggregateConstant, FilledConstant } from "../../core/storage/constant.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
+import { Shorten } from "../../core/bodies/release.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
@@ -11,7 +12,7 @@ import { type Fault, faultBounds, faultOrder } from "../../types/domains/operato
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
-import { Discarding, Draining, Shrinking } from "../state/activity.js";
+import { Discarding, Shrinking } from "../state/activity.js";
 import { isUnion, zeroOf } from "../state/constants.js";
 import { copyAt, elementAt, give, owned, put, Spot, take, takeFlat, takeLoan, inputOf, resultOf } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
@@ -144,15 +145,17 @@ export class ListCall {
         return null;
     }
 
-    // A loan of a part. The end is checked first.
+    // A reversed explicit interval takes precedence over an end outside the source.
     private part(machine: mut<Machine>, source: Source, place: Location): Fault | null {
         const count = countAt(machine, source, place);
         const written = this.call.inputs.count;
         const none: uint32 = 0;
         const start = written < 2 ? none : this.number(machine, source, 1);
         const end = written < 3 ? count : this.number(machine, source, 2);
-        if (end > count || (written === 2 && start > count)) return faultBounds;
-        if (end < start) return faultOrder;
+        if (written === 3) {
+            if (start > end) return faultOrder;
+            if (end > count) return faultBounds;
+        } else if (start > count) return faultBounds;
         const whole = is<SlicePlace>(place) ? place.whole : place;
         const first = is<SlicePlace>(place) ? place.start : none;
         this.result(machine, plainCell(new SlicePlace(whole, first + start, end - start)));
@@ -178,7 +181,7 @@ export class ListCall {
 
     // The elements from `left` on are released, the last one first.
     private shrink(machine: mut<Machine>, list: ObjectId, left: uint32): void {
-        machine.push(new Draining(null, new Shrinking(this.id, list, this.element, left), null));
+        machine.depart(this.code, new Shorten(this.id), new Shrinking(this.id, list, this.element, left), null);
     }
 
     // False if the operation goes on with releases.
@@ -245,9 +248,9 @@ export class ListCall {
 export function shrink(machine: mut<Machine>, account: mut<Account>, shrinking: Shrinking): boolean {
     const count = machine.memory.count(shrinking.list);
     if (count <= shrinking.left) return false;
-    if (!account.takeSteps(1)) return true;
     const last = count - 1;
-    if (machine.memory.read(shrinking.list, last).value === null) machine.memory.remove(shrinking.list, last);
-    else machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));
+    // An empty position is a gap or the cell of an element already charged.
+    if (machine.memory.gap(shrinking.list, last)) machine.memory.remove(shrinking.list, last);
+    else if (account.takeSteps(1)) machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));
     return true;
 }

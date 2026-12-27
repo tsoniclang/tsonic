@@ -1,0 +1,1 @@
+export function run():int32{let n:int32=3;let bump=():int32=>{n=7;return 9;};n+=bump();return n;}

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { lendings } from "./loan-runs.mjs";
 import { build } from "./bodies.mjs";
 import { check, client, effects, findings, start, text, types } from "./check-loans.mjs";
 
 const int = 0, pair = 1, editor = 2, view = 3, guard = 4, outer = 5, plain = 6, loans = 7, numbers = 8;
+const arrow = 14;
 before(start);
 
 const local = (type, content = "owned", scope = 0) => ({ kind: "local", type, content, scope });
@@ -148,12 +150,45 @@ test("all loans of an array are one", () => {
     assert.deepEqual(check(body([set(1)])), ["LOAN02 7 s5"]);
 });
 
-test("a loan made through a view ends when the view is replaced", () => {
+test("a detached read survives replacing a view but a loan of an owned field ends", () => {
     // const q: mut<V> = v; const m: borrow<int32> = q.a; q = new V(a, a); m;
     const body = last => ({ slots: [input(int, "read"), input(view), loan(view, "mut"), local(view, "mut"), loan(int, "read"), local(int, "read"), loan(int, "read"), loan(int, "read"), temporary(view), temporary(int)],
         operations: [lend(2, 1, "mut"), write(3, 2), lend(4, [3, "*", 0, "*"], "read"), write(5, 4), lend(6, [0, "*"], "read"), lend(7, [0, "*"], "read"), call(2, [6, 7], 8), last, copy(9, [5, "*"])] });
-    assert.deepEqual(check(body(write([3, "*"], 8))), ["LOAN02 8 s5"]);
+    assert.deepEqual(check(body(write([3, "*"], 8))), []);
     assert.deepEqual(check(body(call(0, [8]))), []);
+    const own = { slots: [input(pair), loan(pair, "mut"), local(pair, "mut"), loan(int, "read"), local(int, "read"), temporary(pair), temporary(int)],
+        operations: [lend(1, 0, "mut"), write(2, 1), lend(3, [2, "*", 0], "read"), write(4, 3),
+            call(0, [], 5), write([2, "*"], 5), copy(6, [4, "*"])] };
+    assert.deepEqual(check(own), ["LOAN02 6 s4"]);
+});
+
+test("reading a loan field directly or by a call keeps its backing when the view is rebuilt", () => {
+    // v = new V(v.a, first(v)). Neither read needs the wrapper after acquisition.
+    const body = { slots: [input(view), loan(int, "read"), loan(view, "read"), loan(int, "read"), temporary(view)],
+        operations: [lend(1, [0, 0, "*"], "read"), lend(2, 0, "read"), call(5, [2], 3),
+            call(2, [1, 3], 4), write(0, 4)] };
+    assert.deepEqual(check(body), []);
+    assert.deepEqual(lendings(body).finds, []);
+});
+
+test("a read derived from a mutable field keeps its exclusive parent", () => {
+    // A read of e.n still needs the right in e, which the replacement ends.
+    const body = { slots: [input(editor), input(int, "mut"), loan(int, "read"), local(int, "read"),
+        loan(int, "mut"), temporary(editor), temporary(int)],
+        operations: [lend(2, [0, 0, "*"], "read"), write(3, 2), lend(4, [1, "*"], "mut"),
+            call(1, [4], 5), write(0, 5), copy(6, [3, "*"])] };
+    assert.deepEqual(check(body), ["LOAN02 5 s3"]);
+    assert.deepEqual(lendings(body).finds, [[{ kills: 4, use: "5", root: 3 }]]);
+});
+
+test("a movable owner cannot install its own sibling as backing", () => {
+    const body = from => ({ slots: [input(outer), input(int, "mut"), loan(int, "mut"), temporary(editor)],
+        operations: [lend(2, from, "mut"), call(1, [2], 3), write([0, 0], 3)] });
+    const self = body([0, 1]), outside = body([1, "*"]);
+    assert.deepEqual(check(self), ["LOAN02 2 0"]);
+    assert.deepEqual(lendings(self).finds, [[{ sibling: 2 }]]);
+    assert.deepEqual(check(outside), []);
+    assert.deepEqual(lendings(outside).finds, []);
 });
 
 // What a hook or a finish method does with its receiver.
@@ -182,6 +217,25 @@ test("a finish method owns its receiver and does not replace it either", () => {
     const body = operations => ({ slots: [input(plain), temporary(plain), loan(plain, "mut")], operations, role: "finish" });
     assert.deepEqual(group(body([lend(2, 0, "mut"), call(21, [2])]), replaces), ["FINISH03 0 f"]);
     assert.deepEqual(group(body([lend(2, [0, 0], "mut"), call(21, [2])]), hands(22)), []);
+});
+
+test("loan queries reject an unclassified result and a capture without a filler", () => {
+    const query = operation => {
+        const body = build(client, types, { slots: [input(int), temporary(int), temporary(arrow)], operations: [operation] });
+        client.checkProducer(body, effects, client.answersFor(text, types, ""));
+    };
+    assert.throws(() => query(copy(1, 0)), /The loans of this operation are not known/);
+    assert.throws(() => query({ kind: "close", to: 2, closure: 0, captures: [[0, 0]] }),
+        /The slot given away has no operation that filled it/);
+});
+
+test("a closure must take its capture from a slot filled by an operation", () => {
+    const body = source => ({
+        slots: [input(int), temporary(int), temporary(arrow)],
+        operations: [copy(1, 0), { kind: "close", to: 2, closure: 0, captures: [[source, 0]] }],
+    });
+    assert.deepEqual(check(body(1)), []);
+    assert.throws(() => check(body(0)), /The slot given away has no operation that filled it/);
 });
 
 test("a hook does not replace its receiver through a closure", () => {
@@ -242,4 +296,42 @@ test("the result of a return is needed until the last finalizer has ended", () =
     const leaves = (...before) => { const body = region([...before, { kind: "break", mark: 0 }], again); body.slots[4].scope = 0; return check(body); };
     assert.deepEqual(leaves(), []);
     assert.deepEqual(leaves(set([0, "*"])), ["LOAN02 4 2"]);
+});
+
+test("an edit breaks a stored read on the arm that actually acquired it", () => {
+    // Only the yes arm binds v to a. An edit of a on no leaves the read of b valid.
+    const arm = conflict => ({
+        slots: [input(int), input(int), input(int), loan(int, "read"), local(int, "read"), loan(int, "read"), temporary(int), temporary(int)],
+        operations: [copy(6, 2),
+            { kind: "choose", test: 6, yes: [lend(5, 0, "read"), write(4, 5), ...(conflict ? [set(0)] : [])],
+                no: [lend(3, 1, "read"), write(4, 3), ...(conflict ? [] : [set(0)])] },
+            copy(7, [4, "*"])],
+    });
+    assert.deepEqual(check(arm(false)), []);
+    assert.deepEqual(check(arm(true)), ["LOAN02 7 s4"]);
+});
+
+test("a result promise cannot expose the hidden cleanup of a captured owner", () => {
+    // Both constructors return a value holding input 0. Only the guard has a hook.
+    const result = (type, make) => ({
+        slots: [input(int, "mut"), loan(int, "mut"), temporary(type), temporary(arrow), { kind: "result", type: arrow }],
+        operations: [lend(1, [0, "*"], "mut"), call(make, [1], 2),
+            { kind: "close", to: 3, closure: 0, captures: [[2, 2]] }, write(4, 3), { kind: "return" }],
+    });
+    assert.deepEqual(check(result(editor, 1)), []);
+    assert.deepEqual(check(result(guard, 3)), ["ORIGIN02 2 s0"]);
+});
+
+test("a known closure retaining its input reaches the caller in either body order", () => {
+    const caller = {
+        slots: [input(numbers, "read"), local(int), loan(int, "read"), temporary(arrow)],
+        operations: [set(1), lend(2, 1, "read"), { kind: "close", to: 3, closure: 1, captures: [[2, 1]] },
+            { kind: "value", callee: 0, known: 0, inputs: [3] }],
+    };
+    const keeps = { closure: 0, role: "suspend", slots: [input(arrow)], operations: [{ kind: "start" }] };
+    const drops = { closure: 0, slots: [input(arrow)], operations: [] };
+    assert.deepEqual(group(caller, keeps), ["ORIGIN02 2 s1"]);
+    assert.deepEqual(group(keeps, caller), ["ORIGIN02 2 s1"]);
+    assert.deepEqual(group(caller, drops), []);
+    assert.deepEqual(group(drops, caller), []);
 });

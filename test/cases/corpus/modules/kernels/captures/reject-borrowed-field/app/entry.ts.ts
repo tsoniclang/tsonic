@@ -1,0 +1,1 @@
+import { each } from "./native"; class Loan { value: borrow<int32, value>; constructor(value: int32) { this.value = value; } } function touch<T>(x: T): void {} export function run(value: Loan): void { each(i => { touch(value); }); }

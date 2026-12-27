@@ -1,0 +1,1 @@
+function call<R>(run: () => R): R { return run(); } function noop(): void { } function stop9(): never { throw new Error("s"); } export function run(): int32 { call(comptime((null ?? noop) ?? stop9())); return 1; }

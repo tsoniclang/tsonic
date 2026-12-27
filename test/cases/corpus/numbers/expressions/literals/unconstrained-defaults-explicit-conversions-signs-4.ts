@@ -1,0 +1,1 @@
+function value():int32{return int16(2);}export function main(): void {}

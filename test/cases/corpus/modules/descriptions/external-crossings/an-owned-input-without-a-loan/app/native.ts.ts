@@ -1,0 +1,1 @@
+export declare function part<T>(x: owned<T>): borrow<int32, x>;

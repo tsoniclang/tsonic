@@ -1,0 +1,1 @@
+export function run<T extends Movable & Sendable>(value: owned<T>): void {}

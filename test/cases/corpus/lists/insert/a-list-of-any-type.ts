@@ -1,0 +1,2 @@
+function front<T extends Copyable>(l: mut<T[]>, x: T): void { l.insert(0, copy(x)); }
+export function run(): string { let l: string[] = ["b"]; front(l, "a"); let m: int32[] = [2]; front(m, 1); return `${l[0]}${l[1]}${m[0]}${m[1]}`; }

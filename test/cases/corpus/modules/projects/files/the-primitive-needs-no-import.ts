@@ -1,0 +1,1 @@
+export function run(): int32 { const n: uint8 = 8; return int32(n) + 2; }

@@ -1,7 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { Bound } from "../../core/operations/compute.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { below, Bound } from "../../core/operations/compute.js";
+import { Origin, patternOrigin, roleWritten } from "../../core/storage/origin.js";
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../core/operations/parts.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
@@ -85,5 +85,5 @@ export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void
     const limit = action.limit;
     const size: Taken = is<Id<Local>>(limit) ? frame.slot(limit) : extentOf(frame, limit);
     const count = operand(frame, size);
-    frame.emit(new Origin(node, roleWritten), new Bound(index, count, action.source, true, false));
+    frame.emit(patternOrigin(node, action.source), new Bound(index, count, below, true, false));
 }

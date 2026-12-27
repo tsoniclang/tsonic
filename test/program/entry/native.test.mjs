@@ -251,6 +251,13 @@ export function* more(): Sequence<int32> { yield* count(); }
     assert.deepEqual([framesIn(program, "sum"), framesIn(program, "more")], [[true, true], [true]]);
 });
 
+test("a finalizer saves the pending error in a separate owned local", () => {
+    const program = compile(`export function run(): void {
+        try { throw new Error("body"); } finally { throw new Error("end"); }
+    }`, { library: true });
+    assert.equal(api.savedError(program, bodiesOf(program).get("run")), true);
+});
+
 test("what the place of a loan needs lives as long as the loan in a temporary", () => {
     const program = compile(`
 class Point { x: int32; constructor() { this.x = 1; } }
@@ -262,6 +269,30 @@ export async function run(at: owned<uint32>): Task<int32> { return add(points()[
     const run = bodiesOf(program).get("run");
     assert.equal(api.livingLoans(program, run) > 0, true);
     assert.equal(api.lostPlaces(program, run), 0);
+});
+
+test("a library with only type exports has no native entry", () => {
+    const program = compile("export type Count = uint32;", { library: true });
+    assert.equal(api.selectedEntries(program, null), null);
+});
+
+// A library may export distinct instances under one spelling. Exercise every
+// entry separately when those choices cannot form one native boundary.
+function selections(program) {
+    const all = api.selectedEntries(program, null);
+    if (all !== null) return [all];
+    return range(api.entryCount(program)).map(id => api.selectedEntries(program, id));
+}
+
+test("each overload can be selected by id even when their public names coincide", () => {
+    const program = compile(`
+export function pick(n: int32): int32 { return n; }
+export function pick(s: string): string { return s; }
+`, { library: true });
+    assert.equal(api.selectedEntries(program, null), null);
+    const entries = selections(program);
+    assert.equal(entries.length, 2);
+    for (const entry of entries) assert.ok(entry);
 });
 
 test("an owner of a Shared crosses threads only through code outside of the program", () => {
@@ -277,7 +308,7 @@ export function main(): void {
     send(move(() => sent.value.n));
 }
 `, { native, named });
-    const owners = api.owners(program), types = typesOf(program);
+    const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
     assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
 });
 
@@ -287,7 +318,7 @@ class Inside { n: int32; constructor() { this.n = 1; } }
 export class Outside { n: int32; constructor() { this.n = 1; } }
 export function make(): Shared<Outside> { const kept = new Shared<Inside>(new Inside()); return new Shared<Outside>(new Outside()); }
 `, { library: true });
-    const owners = api.owners(program), types = typesOf(program);
+    const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
     assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
 });
 
@@ -311,7 +342,7 @@ export function main(): void {
     const shape: Shape = new Group();
 }
 `);
-    const releasing = api.releasing(program), types = typesOf(program), group = name => api.releaseGroup(releasing, at(types, name));
+    const selected = api.selectedEntries(program, null), types = typesOf(program), group = name => api.releaseGroup(selected, at(types, name));
     for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) assert.notEqual(group(name), null, name);
     for (const name of ["Point", "Child", "Waiting", "Lease", "Leases"]) assert.equal(group(name), null, name);
     assert.equal(group("Tree"), group("Branch"));
@@ -319,8 +350,8 @@ export function main(): void {
     assert.equal(group("Group"), group("Shape"));
     assert.notEqual(group("Node"), group("Tree"));
     // Without anything of the platform only a hook does something.
-    assert.deepEqual(["Lease", "Leases", "Node", "Point"].map(name => api.releases(releasing, at(types, name))), [true, true, false, false]);
-    assert.deepEqual(["Lease", "Leases"].map(name => [api.throwing(releasing, at(types, name)), api.hookThrowing(releasing, at(types, name))]), [[false, false], [false, false]]);
+    assert.deepEqual(["Lease", "Leases", "Node", "Point"].map(name => api.releases(program, selected, at(types, name))), [true, true, false, false]);
+    assert.deepEqual(["Lease", "Leases"].map(name => [api.throwing(selected, at(types, name)), api.hookThrowing(selected, at(types, name))]), [[false, false], [false, false]]);
 });
 
 test("an interface of the program has a requirement without an id for each function", () => {
@@ -382,6 +413,21 @@ function differences(program, other) {
     return found;
 }
 
+test("only a producer step can start work in a traversal and scalar slots have no frame", () => {
+    const text = `
+export function f(a: int32[]): int32 {
+    let n: int32 = 0;
+    for (const x of a) n = n + x;
+    return n;
+}`;
+    const program = compile(text, { library: true }), other = compile(text, { client: slow, library: true });
+    const body = at(bodiesOf(program), "f");
+    assert.equal(api.bodyReaches(api.startsTask(api.callers(program)), body), false);
+    const marks = api.stays(program, body);
+    for (const row of range(api.operationCount(program, body))) assert.equal(api.marked(marks, row), false);
+    assert.deepEqual(differences(program, other), []);
+});
+
 test("the answers for every program of the corpus are those of a second calculation", async () => {
     let programs = 0;
     const wrong = [];
@@ -392,10 +438,13 @@ test("the answers for every program of the corpus are those of a second calculat
         const other = slow.checkSource(build(slow, project)).program;
         assert.ok(program !== null && other !== null, name);
         programs += 1;
-        api.owners(program);
-        api.releasing(program);
+        for (const selected of selections(program)) {
+            api.owners(program, selected);
+            api.releases(program, selected, 0);
+        }
         wrong.push(...differences(program, other).map(text => name + ": " + text));
     }
+    console.log(`Compared ${programs} accepted programs, ${wrong.length} differences`);
     assert.deepEqual(wrong.slice(0, 20), []);
     assert.ok(programs > 1000, String(programs));
 });
@@ -524,7 +573,7 @@ test("outside owners can use every slot but the program receives only reached re
         const program = compile(`class P {} interface R { get(): ${result}; }
 export function read(r: R): void { ${call} }`, { library: true });
         const payload = at(typesOf(program), "P");
-        assert.equal(api.cross(api.owners(program), payload), true, result);
+        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), payload), true, result);
         assert.equal(api.outsideGives(program, payload), enters, result);
     }
 });
@@ -534,7 +583,7 @@ test("the arguments of a slot travel back to the receiver's provider", () => {
         const program = compile(`class P {} interface R { put(x: ${mode}): void; }
 export function pass(r: R): void { let x = new Shared<P>(new P()); r.put(x); }`, { library: true });
         const payload = at(typesOf(program), "P");
-        assert.equal(api.cross(api.owners(program), payload), true);
+        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), payload), true);
         assert.equal(api.outsideGives(program, payload), mode.startsWith("mut"));
     }
 });
@@ -545,6 +594,6 @@ test("a private interface and its implementation need no outside owners", () => 
 class S implements R { get(): Shared<P> { return new Shared<P>(new P()); } }
 ${prefix}function make(): R { return new S(); }
 export function read(): void { make().get(); }`, { library: true });
-        assert.equal(api.cross(api.owners(program), at(typesOf(program), "P")), prefix !== "");
+        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), at(typesOf(program), "P")), prefix !== "");
     }
 });

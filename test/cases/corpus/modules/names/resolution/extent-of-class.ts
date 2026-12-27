@@ -1,0 +1,1 @@
+class Box<N extends comptime<uint32>> {} function visit(x: Box<Missing>): void {}

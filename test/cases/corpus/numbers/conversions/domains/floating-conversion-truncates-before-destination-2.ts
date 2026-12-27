@@ -1,0 +1,1 @@
+const result=int8(128.0);export function main(): void {}

@@ -1,7 +1,6 @@
 import type { Source } from "../applications/translation.js";
 import { IdList } from "../../base/identity/list.js";
 import { InstanceKey } from "../../core/storage/key.js";
-import { chargeSpecialization } from "../../diagnostics/dimensions.js";
 import { MadeText } from "../../diagnostics/made.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ComputedText } from "../../evaluate/operations/computed.js";
@@ -10,8 +9,7 @@ import type { Declaration, DeclarationId } from "../../names/declarations/declar
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
-import { unitLength } from "../../platform/strings.js";
-import { SourceText } from "../../platform/text.js";
+import { byteLength, SourceText } from "../../platform/text.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { parseComputed } from "../../syntax/declarations/computed.js";
 import { noArguments, type TypeId, type TypeList, type TypeRow } from "../../types/rows/type-rows.js";
@@ -55,7 +53,8 @@ export class Rounds {
     run(this: mut<Rounds>, reader: string, reports: mut<Reports>): boolean {
         let progress = new Progress(reader);
         const ready = this.constants.requests.ready();
-        for (let round: uint32 = 0; ; round += 1) {
+        let round: uint32 = 0;
+        while (true) {
             let headers = this.tasks.view();
             const empty: Source | null = null;
             const roots = new Roots(this.bindings, this.constants.requests, ready, empty);
@@ -67,7 +66,14 @@ export class Rounds {
                 if (rowCount(waiting) === 0) continue;
             }
             if (rowCount(waiting) === 0) return true;
-            if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
+            const first = rowAt(waiting, 0);
+            if (first.text) {
+                if (!reports.canNest(round)) {
+                    const calls = progress.applications(this.bindings, this.tasks.view(), first.application);
+                    return reports.textDepthLimit(round, this.bindings.syntax().calleeSpan(first.place), move(calls));
+                }
+                round += 1;
+            }
             if (!this.round(waiting, progress, reports) || reports.hasErrors()) return false;
         }
     }
@@ -80,10 +86,13 @@ export class Rounds {
         let headers = this.tasks.view();
         const texts = this.constants.texts(this.bindings, headers, this.bodies, reached, reports);
         if (texts === null) return false;
-        for (let i: uint32 = 0; i < rowCount(texts); i += 1) {
-            const request = rowAt(waiting, i);
-            const application = request.application;
-            if (!request.text && application !== null && bind(headers, application.key, application.site, reports) === null) return false;
+        if (!rowAt(waiting, 0).text) {
+            for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
+                const application = rowAt(waiting, i).application;
+                if (application === null) throw new Error("Missing application of a size");
+                if (bind(headers, application.key, application.site, reports) === null) return false;
+            }
+            return true;
         }
         let added = new IdList<Declaration>();
         for (let i: uint32 = 0; i < rowCount(texts); i += 1) {
@@ -122,11 +131,15 @@ export class Rounds {
         const around = Surroundings.of(this.bindings, waiting.owner);
         const closed = this.closed(waiting, text, around, reports);
         if (closed === null) return null;
-        const unit = this.bindings.nextText(around.home, new SourceText(text.text, unitLength(text.text)));
+        const site = this.bindings.syntax().calleeSpan(waiting.place);
+        const bytes = byteLength(text.text);
+        if (bytes === null) throw new Error("Invalid scalar in generated text");
+        if (!reports.admitText(bytes, site)) return null;
+        const unit = this.bindings.nextText(around.home, new SourceText(text.text, bytes));
         const number = unit.key().text();
         if (number === null) throw new Error("Expected a text");
         const applications = progress.applications(this.bindings, this.tasks.view(), waiting.application);
-        reports.addText(number, new MadeText(this.bindings.syntax().calleeSpan(waiting.place), text.text, move(applications)));
+        reports.addText(number, new MadeText(site, text.text, move(applications)));
         const file = parseComputed(move(unit), around.names(this.bindings), reports);
         if (file === null) return null;
         const task = this.tasks.taskCount();

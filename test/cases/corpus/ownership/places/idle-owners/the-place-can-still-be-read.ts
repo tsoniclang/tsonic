@@ -1,0 +1,1 @@
+export function run<T>(row: owned<T | null>, more: (value: owned<T>) => void): boolean { if (row === null) return row === null; more(move(row)); return true; }

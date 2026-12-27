@@ -1,0 +1,1 @@
+import { evaluate } from "../point.js"; export function main(): void {}

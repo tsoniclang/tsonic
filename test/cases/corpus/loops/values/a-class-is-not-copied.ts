@@ -1,0 +1,2 @@
+class Name { text: string; constructor(text: string) { this.text = text; } }
+export function run(names: Name[]): uint32 { let count: uint32 = 0; for (const name of names) { if (name.text === "a") count = count + 1; } return count; }

@@ -4,15 +4,16 @@ import type { EvaluationTarget } from "../../core/operations/call.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
-import { type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Specialization } from "../../signatures/headers/specialize.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Required } from "../../typing/rows/expressions.js";
 import { bind } from "../projection/applications.js";
 import type { Demand } from "../applications/demand.js";
-import { Applied, AppliedRequests, type Requests, resultOf } from "../templates/requests.js";
+import { Applied, AppliedRequests, type Requests, WrittenRequest, requestOrder } from "../templates/requests.js";
 import { Search } from "./search.js";
 import type { Templates } from "../templates/templates.js";
 import type { Source } from "../applications/translation.js";
@@ -47,19 +48,30 @@ class Applying {
     // A required value has a body of its own, which can ask for others.
     next(this: mut<Applying>): NodeId | null { return this.pending.count() === 0 ? null : this.pending.pop(); }
 
-    // In the order of the source, the function before its arrows.
-    reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<AppliedRequests>, rows: TypedRows, reports: mut<Reports>): boolean {
-        const application = this.application;
+    private selected(syntax: Syntax, rows: TypedRows, body: uint32, result: mut<List<WrittenRequest>>): uint32 {
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             if (!is<Required>(row.meaning) || this.sites.lookup(row.node.position, 0) === null) continue;
-            const type = this.context.project(headers, resultOf(rows, id), application.site, reports);
-            if (type === null) return false;
-            inputs.add(group, application, row.node, type);
+            appendRow(result, new WrittenRequest(syntax, rows, body, id));
         }
+        let next = body + 1;
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
-            if (!this.reserve(headers, group, inputs, rowAt(rows.arrows, i).rows, reports)) return false;
+            next = this.selected(syntax, rowAt(rows.arrows, i).rows, next, result);
+        }
+        return next;
+    }
+
+    reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<AppliedRequests>, rows: TypedRows, reports: mut<Reports>): boolean {
+        const application = this.application;
+        let selected = createList<WrittenRequest>();
+        this.selected(group.bindings.syntax(), rows, 0, selected);
+        const order = requestOrder(selected);
+        for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+            const input = rowAt(selected, order.at(i));
+            const type = this.context.project(headers, input.type, application.site, reports);
+            if (type === null) return false;
+            inputs.add(group, application, input.node, type);
         }
         return true;
     }

@@ -1,0 +1,1 @@
+import { extent } from "./relay.js";class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Four=Dim<extent>;function input(value:Four):Dim<4>{return value;}export function main(): void {}

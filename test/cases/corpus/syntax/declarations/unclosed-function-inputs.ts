@@ -1,0 +1,1 @@
+type Read = (offset: int32 => string;

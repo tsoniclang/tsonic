@@ -1,0 +1,1 @@
+function accept(f: (null) => int32): void {}

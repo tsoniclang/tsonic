@@ -1,0 +1,1 @@
+const size = f(); function f() { return size; }

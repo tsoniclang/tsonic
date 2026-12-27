@@ -1,0 +1,3 @@
+function size(): uint32 { return 4; }
+function f(x: int32[4]): uint32 { return x.slice(comptime(size())).count; }
+export function run(): uint32 { return f([1, 2, 3, 4]); }

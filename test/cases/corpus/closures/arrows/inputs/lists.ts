@@ -1,0 +1,2 @@
+function sum<T, U extends ImplicitlyCopyable>(xs: T[], call: (item: T, index: uint32, list: T[]) => origins<U, item>, add: (all: int32, item: U) => int32): int32 { let all = 0; for (let i: uint32 = 0; i < xs.count; i += 1) all = add(all, call(xs[i], i, xs)); return all; }
+export function run(): int32 { const xs: int32[] = [1, 2, 3]; return sum(xs, x => x * 2, (a, b) => a + b) * 100 + sum(xs, (x, i) => x + int32(i), (a, b) => a + b) * 10 + sum(xs, (x, i, list) => int32(list.count), (a, b) => a + b); }

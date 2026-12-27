@@ -1,0 +1,1 @@
+function value():int8{return (-((0b1000_0000)));}export function main(): void {}

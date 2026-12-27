@@ -1,0 +1,1 @@
+export function run(): void { let a: int32[] = [1]; a.insert(0, a.pop() ?? 0); }

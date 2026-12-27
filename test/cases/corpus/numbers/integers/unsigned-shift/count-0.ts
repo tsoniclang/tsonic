@@ -1,0 +1,1 @@
+export function run(): int32 { const m: int32 = -5; return m >>> 0; }

@@ -1,0 +1,1 @@
+function stop<T>(value:owned<T>):T {for(;;){}}export function f(run:boolean):int32 {return run?stop<int32>(1):2;}

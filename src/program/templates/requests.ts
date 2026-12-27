@@ -8,6 +8,8 @@ import { gather, operand } from "../../lowering/statements/lower.js";
 import { operandRows, Range } from "../../typing/context/requests.js";
 import { ResolvedTargets } from "../applications/targets.js";
 import { Id } from "../../base/identity/id.js";
+import { OrderedPositions } from "../../base/order/order.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type InstanceId, type InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
 import type { Span } from "../../source/span.js";
@@ -208,6 +210,33 @@ export class Texts {
     has(position: uint32): boolean { return this.numbers.lookup(position, 0) !== null; }
 }
 
+// Checking can visit a later expression before an earlier arrow. Number the selected
+// operands by their written subtrees. Nested operands finish before their parent.
+export class WrittenRequest implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly end: uint32;
+    readonly body: uint32;
+    readonly row: ExpressionId;
+    readonly type: TypeId;
+
+    constructor(syntax: Syntax, rows: TypedRows, body: uint32, id: ExpressionId) {
+        this.node = rows.expressions.at(id).node;
+        this.end = syntax.subtreeEnd(this.node);
+        this.body = body;
+        this.row = id;
+        this.type = resultOf(rows, id);
+    }
+}
+
+export function requestOrder(selected: List<WrittenRequest>): OrderedPositions {
+    return new OrderedPositions(rowCount(selected), (left, right) => {
+        const a = rowAt(selected, left);
+        const b = rowAt(selected, right);
+        if (a.end !== b.end) return a.end < b.end ? -1 : 1;
+        return a.node.same(b.node) ? 0 : a.node.position > b.node.position ? -1 : 1;
+    });
+}
+
 // The numbers of the requests that the bodies of one group have. A request that needs another one waits for it, so their order decides only which
 // finding comes first.
 export class Requests {
@@ -237,69 +266,67 @@ export class Requests {
         return position === null ? null : new Id<Node>(position);
     }
 
-    private add(this: mut<Requests>, headers: Headers, group: mut<Demand>, origin: Origin, rows: TypedRows): void {
-        const id = origin.row;
-        const node = rows.expressions.at(id).node;
-        if (headers.learned(node) !== null || group.answers.has(node, null)) return;
-        const root = group.fragment(origin.owner, resultOf(rows, id));
-        group.answers.reserve(node, this.end(), root, null);
-        appendRow(this.operands, new Operand(node, root, origin));
+    private reserve(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, selected: List<WrittenRequest>): void {
+        if (rowCount(selected) === 0) return;
+        const order = requestOrder(selected);
+        for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+            const input = rowAt(selected, order.at(i));
+            if (headers.learned(input.node) !== null || group.answers.has(input.node, null)) continue;
+            const root = group.fragment(owner, input.type);
+            group.answers.reserve(input.node, this.end(), root, null);
+            appendRow(this.operands, new Operand(input.node, root, new Origin(owner, input.body, input.row)));
+        }
     }
 
-    // The text of a `code` in a function that is not generic, after the requests that it needs.
+    // A generated text includes only its own operand and the arrows created inside it.
     computed(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows, place: RequestPlace): void {
+        const syntax = group.bindings.syntax();
         const rows: borrow<TypedRows> = bodyAt(outer, place.body);
         const needed = operandRows(rows, place.row);
+        let selected = createList<WrittenRequest>();
         for (let i: uint32 = 0; i < needed.count(); i += 1) {
             if (needed.at(i) === 0) continue;
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             const operation = row.meaning;
             this.called(rows, row);
-            if (is<ArrowValue>(operation)) this.arrow(headers, group, owner, place.body + arrowPosition(rows, operation.body), outer);
+            if (is<ArrowValue>(operation)) {
+                const first = place.body + arrowPosition(rows, operation.body);
+                this.gather(syntax, rowAt(rows.arrows, operation.body).rows, first, false, selected);
+            }
             if (is<Required>(operation) && (!operation.made || i === place.row.position)) {
-                this.add(headers, group, new Origin(owner, place.body, id), rows);
+                appendRow(selected, new WrittenRequest(syntax, rows, place.body, id));
             }
         }
+        this.reserve(headers, group, owner, selected);
     }
 
-    // The arrow with this body and those inside of it.
-    private arrow(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, first: uint32, outer: TypedRows): void {
-        const count = bodyCount(bodyAt(outer, first));
-        for (let i = first; i < first + count; i += 1) this.own(headers, group, owner, i, bodyAt(outer, i));
-    }
-
-    // The texts of all `code` in a function and its arrows. The proof of a generic function has them too, and otherwise a round
-    // asks for the ones that it computes.
+    // The proof also reserves the texts of generated functions.
     made(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows): void {
-        const count = bodyCount(outer);
-        for (let body: uint32 = 0; body < count; body += 1) {
-            const rows: borrow<TypedRows> = bodyAt(outer, body);
-            if (!rows.hasRequests) continue;
-            for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
-                const id = rows.expressionAt(i);
-                const operation = rows.expressions.at(id).meaning;
-                if (is<Required>(operation) && operation.made) this.add(headers, group, new Origin(owner, body, id), rows);
-            }
-        }
+        let selected = createList<WrittenRequest>();
+        this.gather(group.bindings.syntax(), outer, 0, true, selected);
+        this.reserve(headers, group, owner, selected);
     }
 
-    // The requests of the function, then those of its arrows. A request with an answer has been checked and run.
     collect(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, rows: TypedRows): void {
-        this.own(headers, group, owner, 0, rows);
-        const count: uint32 = rowCount(rows.arrows) === 0 ? 1 : bodyCount(rows);
-        for (let i: uint32 = 1; i < count; i += 1) this.own(headers, group, owner, i, bodyAt(rows, i));
+        let selected = createList<WrittenRequest>();
+        this.gather(group.bindings.syntax(), rows, 0, false, selected);
+        this.reserve(headers, group, owner, selected);
     }
 
-    private own(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, body: uint32, rows: TypedRows): void {
-        if (!rows.hasRequests) return;
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+    private gather(this: mut<Requests>, syntax: Syntax, rows: TypedRows, body: uint32, made: boolean, selected: mut<List<WrittenRequest>>): uint32 {
+        for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             const operation = row.meaning;
-            this.called(rows, row);
-            if (is<Required>(operation) && !operation.made) this.add(headers, group, new Origin(owner, body, id), rows);
+            if (!made) this.called(rows, row);
+            if (is<Required>(operation) && operation.made === made) appendRow(selected, new WrittenRequest(syntax, rows, body, id));
         }
+        let next = body + 1;
+        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
+            next = this.gather(syntax, rowAt(rows.arrows, i).rows, next, made, selected);
+        }
+        return next;
     }
 
     private called(this: mut<Requests>, rows: TypedRows, row: TypedExpression): void {

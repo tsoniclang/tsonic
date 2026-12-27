@@ -1,0 +1,1 @@
+export function main<T>(x:T):void {}function main<U>(y:U):void {}

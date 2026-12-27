@@ -1,0 +1,1 @@
+export function decide(flag: boolean, text: string): boolean {return !flag === false !== true || flag && (text === 'a\u{1F640}');}export function main(): void {}

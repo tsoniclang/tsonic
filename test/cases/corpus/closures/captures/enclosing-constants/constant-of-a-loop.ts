@@ -1,0 +1,2 @@
+function q<N extends comptime<uint32>>(): uint32 { return N; }
+export function run(): uint32 { let all: uint32 = 0; for (let i: uint32 = 0; i < 3; i += 1) { const n: uint32 = 2; const f = (): uint32 => q<n>(); all += f(); } return all; }

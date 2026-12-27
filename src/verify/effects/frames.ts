@@ -10,14 +10,17 @@ import { type Merge, Paths, pathsOutside } from "../../flow/paths.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Recording } from "../state/recording.js";
-import { Waiting } from "./waiting.js";
+import type { Arrival, Wait } from "./waiting.js";
 
 // An operation with blocks, and where control goes on after it.
 export class Position implements ImplicitlyCopyable {
     readonly operation: OperationId;
     readonly next: Cursor;
 
-    constructor(operation: OperationId, next: Cursor) {
+    readonly context: uint32;
+
+    constructor(operation: OperationId, next: Cursor, context: uint32) {
+        this.context = context;
         this.operation = operation;
         this.next = next;
     }
@@ -43,7 +46,10 @@ export class ChooseFrame<K, V> {
     other: Block | null;
     joined: Paths<K, V>;
 
-    constructor(operation: OperationId, next: Cursor, other: Block | null, mark: uint32) {
+    readonly source: uint32;
+
+    constructor(operation: OperationId, next: Cursor, other: Block | null, mark: uint32, source: uint32) {
+        this.source = source;
         this.operation = operation;
         this.next = next;
         this.other = other;
@@ -66,7 +72,10 @@ export class LoopFrame<K, V> {
     readonly recorded: uint32;
     readonly waits: uint32;
 
+    readonly context: uint32;
+
     constructor(place: Position, loop: Loop, mark: uint32, recorded: uint32, waits: uint32) {
+        this.context = place.context;
         this.operation = place.operation;
         this.next = place.next;
         this.loop = loop;
@@ -103,14 +112,11 @@ export class LoopFrame<K, V> {
 // What a walk is for when it enters something.
 export class Purpose implements ImplicitlyCopyable {
     readonly recording: Recording;
-    // Nothing arrives at the frames below this position.
-    readonly shadow: uint32;
     // Two visits of a loop can learn from each other only if this number is the same.
     readonly visit: uint32;
 
-    constructor(recording: Recording, shadow: uint32, visit: uint32) {
+    constructor(recording: Recording, visit: uint32) {
         this.recording = recording;
-        this.shadow = shadow;
         this.visit = visit;
     }
 }
@@ -151,15 +157,17 @@ export class GuardFrame<K, V> {
     part: GuardPart;
     handler: Paths<K, V>;
     after: Paths<K, V>;
-    waiting: Waiting;
+    waiting: List<Arrival>;
     // The different states of the edges that wait, and the length of the log at the last one.
     states: List<Delta<K, V>>;
     private seen: uint32;
-    // The group whose walk through the finalizer is open. After the last group comes the walk for all of them together.
+    // The active caller, including its own saved payload and close boundary.
     group: uint32;
-    joined: Paths<K, V>;
+
+    readonly context: uint32;
 
     constructor(place: Position, protect: Protect, entry: Entry, purpose: Purpose) {
+        this.context = place.context;
         this.operation = place.operation;
         this.next = place.next;
         this.protect = protect;
@@ -170,21 +178,17 @@ export class GuardFrame<K, V> {
         this.part = guardBody;
         this.handler = pathsOutside<K, V>(mark, entry.inner);
         this.after = pathsOutside<K, V>(mark, place.operation.position);
-        this.waiting = new Waiting();
+        this.waiting = createList<Arrival>();
         this.states = createList<Delta<K, V>>();
         this.seen = 0;
         this.group = 0;
-        this.joined = pathsOutside<K, V>(mark, place.operation.position);
     }
 
-    // Whether whatever leaves the open walk through the finalizer leaves a body that is being closed.
+    current(): Wait { return rowAt(this.waiting, this.group).wait; }
+
     closes(): boolean {
-        if (!this.part.same(guardFinalizer)) return false;
-        return this.together() ? this.waiting.closing : this.waiting.at(this.waiting.last(this.group)).departing.closing;
+        return this.part.same(guardFinalizer) && this.current().departing.closing;
     }
-
-    // Whether that is so only for some of the edges that wait.
-    partly(): boolean { return this.together() && this.waiting.going; }
 
     // Whether an edge ends here instead of going further out. `failing` is true if a handler can get its error.
     holds(failing: boolean): boolean {
@@ -230,16 +234,7 @@ export class GuardFrame<K, V> {
         if (count === 0 || !rowAt(this.states, count - 1).same(state)) appendRow(this.states, move(state));
     }
 
-    // Only one group reaches the finalizer, so one walk gives everything.
-    alone(): boolean { return this.waiting.groups() === 1; }
-
-    // Whether the open walk is one for the facts.
-    together(): boolean { return this.group === this.waiting.groups(); }
-
-    more(): boolean {
-        const groups = this.waiting.groups();
-        return this.group < groups || (this.group === groups && groups > 1 && this.purpose.recording.facts);
-    }
+    more(): boolean { return this.group < rowCount(this.waiting); }
 }
 
 export type Frame<K, V> = ScopeFrame | ChooseFrame<K, V> | LoopFrame<K, V> | GuardFrame<K, V>;

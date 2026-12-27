@@ -3,7 +3,11 @@ import { move } from "tsonic/core";
 import { Charge } from "../../src/diagnostics/charge.js";
 import { Reference, type Detail, DiagnosticCode, Difference, ExpectedName, FaultReport, Decorator, Missing, Term, Unsupported,
     Wanted } from "../../src/diagnostics/detail.js";
-import { budgetEvaluationSteps } from "../../src/diagnostics/dimensions.js";
+import { issueSYN01, issueSYN02 } from "../../src/diagnostics/codes.js";
+import { Counter } from "../../src/diagnostics/counter.js";
+import { budgetEvaluationSteps, budgetWork } from "../../src/diagnostics/dimensions.js";
+import { Reports } from "../../src/diagnostics/reports.js";
+import { Withheld } from "../../src/diagnostics/withheld.js";
 import { MadePlaces, MadeTexts } from "../../src/diagnostics/made.js";
 import { LimitIssue, Usage } from "../../src/diagnostics/refusal.js";
 import { actualSource, actualValue, expectedSource, expectedValue, productionName, suppliedReason, writtenName } from "../../src/diagnostics/detail.js";
@@ -11,10 +15,43 @@ import { requestWidth } from "../../src/platform/input.js";
 import { appendRow, createList } from "../../src/platform/list.js";
 import { Check } from "../../src/public/check.js";
 import { Catalog, Extents } from "../../src/source/catalog.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
 
 function span(module: string, start: uint32): Span { return new Span(new ModuleKey("app", module, 0), start, start + 1); }
+
+function trialReports(ceiling: uint32): Reports {
+    const limits = new ProjectLimits(new SourceLimits(10, 100, 100, ceiling), new AnalysisLimits(128, 100, 100),
+        new EvaluationLimits(100, 100, 100));
+    return new Reports(limits, new Counter(budgetWork, 100));
+}
+
+export function nestedTrial(ceiling: uint32): boolean {
+    let reports = trialReports(ceiling);
+    const outer = reports.beginTrial();
+    reports.lexical(issueSYN01, span("outer", 0));
+    const inner = reports.beginTrial();
+    reports.lexical(issueSYN02, span("inner", 1));
+    return !reports.discardTrial(inner) && !reports.discardTrial(outer)
+        && !reports.hasErrors() && !reports.stopped() && reports.errorCount() === 0;
+}
+
+export function withdrawn(ceiling: uint32): string {
+    let reports = trialReports(ceiling);
+    let saved = new Withheld();
+    const outer = reports.beginTrial();
+    reports.lexical(issueSYN01, span("outer", 0));
+    const before = reports.findingCount();
+    reports.lexical(issueSYN02, span("inner", 1));
+    saved.settle(before, reports);
+    reports.discardTrial(outer);
+    if (!saved.settle(0, reports)) {
+        const limit = move(reports).limit(new Catalog());
+        return limit.charge.operation() === "SYN02" && limit.usage.ceiling === 0 ? "limit SYN02" : "wrong limit";
+    }
+    return reports.hasErrors() ? reports.latestCode().name : "clean";
+}
 
 // A constant of `inner` needs one of `middle`, and that is needed by one of `outer`.
 export function nested(): Check {

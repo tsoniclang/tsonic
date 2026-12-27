@@ -235,6 +235,9 @@ export class Declarations {
         const data = syntax.production(definition);
         // The names of a pattern are declarations of their own.
         if (hasParts(syntax, name)) return null;
+        // An alias for an omitted input has a declaration for its type, but no name in the module.
+        if (is<TypeAlias>(data) && syntax.items.placed(definition.position) === null
+            && syntax.fileOf(definition).parsed.unit().described()) return null;
         const key = nameId(syntax, name);
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);

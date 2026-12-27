@@ -1,0 +1,1 @@
+function visit<R>(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);}function g(n:int32):void{}export function run():int32{visit<void>(3,g);return 1;}

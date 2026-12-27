@@ -1,0 +1,1 @@
+interface Drawable { draw(): int32; }class Dot implements Drawable{draw<T>():int32{return 3;}}export function main(): void {}

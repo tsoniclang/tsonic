@@ -1,0 +1,1 @@
+export class N { m: Map<int32, () => int32>; constructor() { this.m = new Map<int32, () => int32>(); const n = new Shared<int32>(1); this.m.set(1, () => n.value); } }

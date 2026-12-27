@@ -1,0 +1,1 @@
+export function put<T>(to: mut<T[]>, t: owned<T>): void { to.add(move(t)); }

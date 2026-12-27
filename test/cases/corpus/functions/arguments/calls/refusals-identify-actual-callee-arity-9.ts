@@ -1,0 +1,1 @@
+function apply(cb: (x:boolean) => void):void {cb(); cb('bad');}export function main(): void {}

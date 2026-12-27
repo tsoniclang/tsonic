@@ -1,0 +1,1 @@
+export function run(items: Indexed<int32>): int32 { let text = ""; try { for (const item of items) {} } catch (error) { return 1; } return 0; }

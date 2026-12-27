@@ -1,0 +1,1 @@
+function f(x:boolean):float64 {return float64(x);}export function main(): void {}

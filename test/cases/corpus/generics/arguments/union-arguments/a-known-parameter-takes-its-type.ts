@@ -1,0 +1,2 @@
+function two<T, U>(a: T | U, b: T): origins<U[], a> { return []; }
+export function run(a: int32): uint32 { const b: int32 | string = a > 0 ? a : ""; const x: string[] = two(b, a); const y: string[] = two(b, 1); const z: int32[] = two(b, "a"); return x.count + y.count + z.count; }

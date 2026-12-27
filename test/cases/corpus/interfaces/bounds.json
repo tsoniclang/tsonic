@@ -3,215 +3,75 @@
     {
       "rule": "resizeAndDraw binds both method requirements under the declared intersection before any instantiation",
       "cases": [
-        {
-          "name": "resizeanddraw-binds-both-method-requirements-1",
-          "source": [
-            "interface Drawable {draw():int32;}",
-            "interface Resizable {resize(this:mut<this>,size:uint32):void;}",
-            "function resizeAndDraw<T extends Drawable & Resizable>(item:mut<T>):int32 {",
-            "    item.resize(4);",
-            "    return item.draw();",
-            "}export function main(): void {}"
-          ],
-          "accepted": true
-        },
+        { "name": "resizeanddraw-binds-both-method-requirements-1", "accepted": true },
         {
           "name": "resizeanddraw-binds-both-method-requirements-2",
-          "source": [
-            "interface Drawable {draw():int32;}",
-            "interface Resizable {resize(this:mut<this>,size:uint32):void;}",
-            "function resizeAndDraw<T extends Drawable & Resizable>(item:T):int32 {",
-            "    item.resize(4);",
-            "    return item.draw();",
-            "}export function main(): void {}"
-          ],
-          "refused": [{"code": "ACCESS01", "at": "item", "start": 173, "end": 177, "related": [{"at": "this:mut<this>", "start": 63, "end": 77}]}]
+          "refused": [{ "code": "ACCESS01", "at": "item", "start": 173, "end": 177, "related": [{ "at": "this:mut<this>", "start": 63, "end": 77 }] }]
         },
         {
           "name": "resizeanddraw-binds-both-method-requirements-3",
-          "source": [
-            "interface Drawable {draw():int32;}",
-            "interface Resizable {resize(this:mut<this>,size:uint32):void;}",
-            "function resizeAndDraw<T extends Drawable>(item:mut<T>):int32 {",
-            "    item.resize(4);",
-            "    return item.draw();",
-            "}export function main(): void {}"
-          ],
           "refused": [{ "code": "FIELD04", "at": "resize", "start": 171, "end": 177 }]
         },
         {
           "name": "resizeanddraw-binds-both-method-requirements-4",
-          "source": [
-            "interface Drawable {draw():int32;}",
-            "interface Resizable {resize(this:mut<this>,size:uint32):void;}",
-            "function resizeAndDraw<T extends Drawable & Resizable>(item:mut<T>):int32 {",
-            "    item.resize(4);",
-            "    return item.extra();",
-            "}export function main(): void {}"
-          ],
           "refused": [{ "code": "FIELD04", "at": "extra", "start": 210, "end": 215 }]
         },
         {
           "name": "resizeanddraw-binds-both-method-requirements-5",
-          "source": [
-            "interface Drawable {draw():int32;}",
-            "interface Resizable {resize(this:mut<this>,size:uint32):void;}",
-            "function resizeAndDraw<T extends Drawable & Resizable>(item:mut<T>):int32 {",
-            "    item.resize(true);",
-            "    return item.draw();",
-            "}export function main(): void {}"
-          ],
-          "refused": [{"code": "CALL03", "at": "true", "start": 190, "end": 194, "related": [{"at": "size:uint32", "start": 78, "end": 89}]}]
+          "refused": [{ "code": "CALL03", "at": "true", "start": 190, "end": 194, "related": [{ "at": "size:uint32", "start": 78, "end": 89 }] }]
         },
         {
           "name": "resizeanddraw-binds-both-method-requirements-6",
-          "source": [
-            "interface Drawable {draw():int32;}",
-            "interface Resizable {resize(this:mut<this>,size:uint32):void;}",
-            "function resizeAndDraw<T extends Drawable & Resizable>(item:mut<T>):int32 {",
-            "    item.resize(4);",
-            "    return item.draw;",
-            "}export function main(): void {}"
-          ],
           "refused": [{ "code": "BODY05", "at": "draw", "start": 210, "end": 214, "related": [{ "at": "draw", "start": 20, "end": 24 }] }]
         },
-        {
-          "name": "two-bounds-of-one-value",
-          "source": [
-            "interface Drawable{draw():int32;}",
-            "interface Resizable{resize(this:mut<this>,size:uint32):void;}",
-            "class Pixel implements Drawable,Resizable{size:uint32;constructor(){this.size=1;}draw():int32{return int32(this.size)*10;}resize(this:mut<Pixel>,size:uint32):void{this.size=size;}}",
-            "function resizeAndDraw<T extends Drawable&Resizable>(item:mut<T>):int32{item.resize(4);return item.draw();}",
-            "export function run():int32{let pixel=new Pixel();return pixel.draw()*100+resizeAndDraw(pixel);}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1040 }]
-        }
+        { "name": "two-bounds-of-one-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1040 }] }
       ]
     },
     {
       "rule": "project the requirement's own arguments and self, preserving access and avoiding receiver aliasing",
       "cases": [
-        {
-          "name": "project-requirement-s-own-arguments-1",
-          "source": "interface Change<V>{patch(this:mut<this>,prior:V,other:this):origins<V,prior>;}function update<T extends Change<int32>>(a:mut<T>,b:T):int32{return a.patch(1,b);}export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "project-requirement-s-own-arguments-1", "accepted": true },
         {
           "name": "project-requirement-s-own-arguments-2",
-          "source": "interface Change<V>{patch(this:mut<this>,prior:V,other:this):origins<V,prior>;}function update<T extends Change<int32>>(a:mut<T>,b:T):int32{return a.patch(1,a);}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "a", "start": 157, "end": 158, "related": [{ "at": "a", "start": 147, "end": 148 }] }]
         },
         {
           "name": "project-requirement-s-own-arguments-3",
-          "source": "interface Change<V>{patch(this:mut<this>,prior:V,other:this):origins<V,prior>;}function update<T extends Change<int32>>(a:mut<T>,b:T):int32{return a.patch(1,2);}export function main(): void {}",
-          "refused": [{"code": "CALL03", "at": "2", "start": 157, "end": 158, "related": [{"at": "other:this", "start": 49, "end": 59}]}]
+          "refused": [{ "code": "CALL03", "at": "2", "start": 157, "end": 158, "related": [{ "at": "other:this", "start": 49, "end": 59 }] }]
         },
-        {
-          "name": "project-requirement-s-own-arguments-4",
-          "source": "interface Take<T>{use(v:mut<T>,w:T):void;}function f<T extends Take<uint32>>(o:T,x:mut<uint32>):void{o.use(x,x);}export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "project-requirement-s-own-arguments-4", "accepted": true },
         {
           "name": "project-requirement-s-own-arguments-4-lent",
-          "source": "interface Take<T>{use(v:mut<T>,w:T):borrow<T,w>;}function f<T extends Take<uint32>>(o:T,x:mut<uint32>):void{o.use(x,x);}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "x", "start": 116, "end": 117, "related": [{ "at": "x", "start": 114, "end": 115 }] }]
         },
+        { "name": "project-requirement-s-own-arguments-5", "accepted": true },
         {
-          "name": "project-requirement-s-own-arguments-5",
-          "source": "interface Take<T>{use(v:mut<T>,w:T):void;}function f<T extends Take<uint32>>(o:T,x:mut<uint32>):void{o.use(x,2);}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "project-requirement-args-self-no-receiver-alias",
-          "library": true,
-          "source": [
-            "interface Change<V> {",
-            "  patch(this: mut<this>, prior: V, other: this): origins<V, prior>;",
-            "}",
-            "class Cell implements Change<int32> {",
-            "  value: int32;",
-            "  constructor(value: int32) { this.value = value; }",
-            "  patch(this: mut<this>, prior: int32, other: this): int32 {",
-            "    this.value = this.value + other.value + prior;",
-            "    return prior;",
-            "  }",
-            "}",
-            "function update<T extends Change<int32>>(a: mut<T>, b: T): int32 {",
-            "  return a.patch(1, b);",
-            "}",
-            "export function run(x: int32): int32 {",
-            "  let a: Cell = new Cell(x);",
-            "  const b: Cell = new Cell(10);",
-            "  const p: int32 = update(a, b);",
-            "  return a.value * 10 + b.value + p;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3], "gives": 151}, {"call": "run", "with": [5], "gives": 171}]
+          "name": "project-requirement-args-self-no-receiver-alias", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 151 }, { "call": "run", "with": [5], "gives": 171 }]
         }
       ]
     },
     {
       "rule": "select across bounds by arguments, never result, receiver permission or declaration order",
       "cases": [
-        {
-          "name": "select-across-bounds-by-arguments-1",
-          "source": "interface A{f(x:int32):int32;}interface B{f(x:boolean):boolean;}function choose<T extends A & B>(item:T):boolean{return (item.f)(true);}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "select-across-bounds-by-arguments-2",
-          "source": "interface A{f(x:int32):int32;}interface B{f(x:boolean):boolean;}function choose<T extends B & A>(item:T):boolean{return (item.f)(true);}export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "select-across-bounds-by-arguments-1", "accepted": true },
+        { "name": "select-across-bounds-by-arguments-2", "accepted": true },
         {
           "name": "select-across-bounds-by-arguments-3",
-          "source": "interface A{f(x:boolean):int32;}interface B{f(x:boolean):boolean;}function choose<T extends A & B>(item:T):boolean{return (item.f)(true);}export function main(): void {}",
-          "refused": [{"code": "CALL04", "at": "(item.f)(true)", "start": 122, "end": 136, "related": [{"at": "f", "start": 44, "end": 45}]}]
+          "refused": [{ "code": "CALL04", "at": "(item.f)(true)", "start": 122, "end": 136, "related": [{ "at": "f", "start": 44, "end": 45 }] }]
         },
         {
           "name": "select-across-bounds-by-arguments-4",
-          "source": "interface A{f(this:mut<this>,x:boolean):int32;}interface B{f(x:boolean):boolean;}function choose<T extends A & B>(item:T):boolean{return (item.f)(true);}export function main(): void {}",
-          "refused": [{"code": "CALL04", "at": "(item.f)(true)", "start": 137, "end": 151, "related": [{"at": "f", "start": 59, "end": 60}]}]
+          "refused": [{ "code": "CALL04", "at": "(item.f)(true)", "start": 137, "end": 151, "related": [{ "at": "f", "start": 59, "end": 60 }] }]
         },
-        {
-          "name": "select-across-bounds-by-arguments-5",
-          "source": "interface A<U>{f():boolean;}function test<T extends A<int32>&A<boolean>>(v:T):boolean{return v.f();}export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "select-across-bounds-by-arguments-5", "accepted": true },
         {
           "name": "select-across-bounds-by-arguments-6",
-          "source": "interface A<U>{f():U;}function test<T extends A<int32>&A<boolean>>(v:T):boolean{return v.f();}export function main(): void {}",
           "refused": [{ "code": "CALL04", "at": "v.f()", "start": 87, "end": 92, "related": [{ "at": "f", "start": 15, "end": 16 }] }]
         },
         {
-          "name": "select-bounds-by-arguments-not-result-order",
-          "library": true,
-          "source": [
-            "interface A { f(x: int32): int32; }",
-            "interface B { f(x: boolean): boolean; }",
-            "class Impl implements A, B {",
-            "  constructor() {}",
-            "  f(x: int32): int32 { return x + 100; }",
-            "  f(x: boolean): boolean { return x; }",
-            "}",
-            "function chooseInt<T extends A & B>(item: T, v: int32): int32 {",
-            "  return (item.f)(v);",
-            "}",
-            "function chooseBool<T extends B & A>(item: T, v: boolean): boolean {",
-            "  return (item.f)(v);",
-            "}",
-            "export function run(x: int32, b: boolean): int32 {",
-            "  const item: Impl = new Impl();",
-            "  const n: int32 = chooseInt(item, x);",
-            "  const r: boolean = chooseBool(item, b);",
-            "  return n + (r ? 1000 : 2000);",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3, true], "gives": 1103}, {"call": "run", "with": [5, false], "gives": 2105}]
+          "name": "select-bounds-by-arguments-not-result-order", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3, true], "gives": 1103 }, { "call": "run", "with": [5, false], "gives": 2105 }]
         }
       ]
     },
@@ -220,102 +80,28 @@
       "cases": [
         {
           "name": "renamed-contract-from-another-module-1",
-          "modules": [
-            { "instance": "app", "module": "library", "logical": "library.ts", "path": "src/library.ts", "text": "export interface Show {show():int32;}" },
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "import type {Show as Foreign} from \"./library.js\";interface Show{show():int32;}class Pixel implements Foreign{show():int32{return 3;}}type Only<T extends Foreign>=T;type Ok=Only<Pixel>;function show<T extends Foreign>(x:T):int32{return x.show();}export function main(): void {}"
-            }
-          ],
+          "modules": [{ "instance": "app", "module": "library", "logical": "library.ts", "path": "src/library.ts" }, { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": true
         },
         {
           "name": "renamed-contract-from-another-module-2",
-          "modules": [
-            { "instance": "app", "module": "library", "logical": "library.ts", "path": "src/library.ts", "text": "export interface Show {show():int32;}" },
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "import type {Show as Foreign} from \"./library.js\";interface Show{show():int32;}class Pixel implements Show{show():int32{return 3;}}type Only<T extends Foreign>=T;type Ok=Only<Pixel>;function show<T extends Foreign>(x:T):int32{return x.show();}export function main(): void {}"
-            }
-          ],
-          "refused": [{"code": "BOUND01", "at": "Pixel", "start": 175, "end": 180, "related": [{"at": "Foreign", "start": 151, "end": 158}]}]
+          "modules": [{ "instance": "app", "module": "library", "logical": "library.ts", "path": "src/library.ts" }, { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "BOUND01", "at": "Pixel", "start": 175, "end": 180, "related": [{ "at": "Foreign", "start": 151, "end": 158 }] }]
         },
         {
-          "name": "renamed-contract-cross-module-declaration",
-          "library": true,
-          "modules": [
-            { "instance": "app", "module": "library", "logical": "library.ts", "path": "src/library.ts", "text": "export interface Show {show():int32;}" },
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": [
-                "import type {Show as Foreign} from \"./library\";",
-                "interface Show {show():string;}",
-                "class Pixel implements Foreign {",
-                "  constructor() {}",
-                "  show(): int32 { return 3; }",
-                "}",
-                "type Only<T extends Foreign> = T;",
-                "type Ok = Only<Pixel>;",
-                "function show<T extends Foreign>(x: T): int32 { return x.show(); }",
-                "export function run(x: int32): int32 {",
-                "  const p: Ok = new Pixel();",
-                "  return show(p) + x;",
-                "}"
-              ]
-            }
-          ],
-          "roots": [["app", "entry"]],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [2], "gives": 5}, {"call": "run", "with": [9], "gives": 12}]
+          "name": "renamed-contract-cross-module-declaration", "library": true,
+          "modules": [{ "instance": "app", "module": "library", "logical": "library.ts", "path": "src/library.ts" }, { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "roots": [["app", "entry"]], "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [2], "gives": 5 }, { "call": "run", "with": [9], "gives": 12 }]
         }
       ]
     },
     {
       "rule": "direct and bounded calls both mutate the same receiver",
-      "cases": [
-        {
-          "name": "class-method-and-bound-call-same-interface",
-          "source": [
-            "interface Counter {",
-            "    add(this: mut<this>, n: int32): int32;",
-            "}",
-            "class Cell implements Counter {",
-            "    count: int32;",
-            "    constructor(count: int32) {",
-            "        this.count = count;",
-            "    }",
-            "    add(this: mut<Cell>, n: int32): int32 {",
-            "        this.count += n;",
-            "        return this.count;",
-            "    }",
-            "}",
-            "function direct(cell: mut<Cell>, n: int32): int32 {",
-            "    return cell.add(n);",
-            "}",
-            "function bounded<T extends Counter>(item: mut<T>, n: int32): int32 {",
-            "    return item.add(n);",
-            "}",
-            "export function f(n: int32): int32 {",
-            "    let cell = new Cell(0);",
-            "    const first = direct(cell, n);",
-            "    const second = bounded(cell, n);",
-            "    return first * 100 + second;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{"call": "f", "with": [2], "gives": 204}, {"call": "f", "with": [3], "gives": 306}]
-        }
-      ]
+      "cases": [{
+        "name": "class-method-and-bound-call-same-interface", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [2], "gives": 204 }, { "call": "f", "with": [3], "gives": 306 }]
+      }]
     }
   ]
 }

@@ -1,0 +1,1 @@
+function mark(outer:int32):void{const inner=():int32=>outer;}export function main(): void {}

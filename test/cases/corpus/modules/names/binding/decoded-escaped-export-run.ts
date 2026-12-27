@@ -1,0 +1,1 @@
+export function r\u0075n(x: int32): int32 { return x + 2; }

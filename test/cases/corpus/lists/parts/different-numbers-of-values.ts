@@ -1,0 +1,1 @@
+export function run(): int32 { const [a, b] = [1, 2, 3]; return a + b; }

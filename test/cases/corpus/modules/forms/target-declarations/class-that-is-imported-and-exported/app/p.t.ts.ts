@@ -1,0 +1,1 @@
+import { S } from "./s.ts"; export { S };

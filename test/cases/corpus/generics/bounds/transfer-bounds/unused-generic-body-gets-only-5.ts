@@ -1,0 +1,1 @@
+class Other<T> implements Copyable{v:T;constructor(v:T){this.v=copy(v);}}export function main(): void {}

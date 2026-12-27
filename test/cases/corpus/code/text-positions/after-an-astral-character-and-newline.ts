@@ -1,0 +1,1 @@
+export function run():int32{const outside:int32=2;const f=code<(x:int32)=>int32>({text:"x=>{\n const s=\"𐀀\";\n return x+outside;\n}",types:[]});return 1;}

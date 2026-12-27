@@ -1,0 +1,1 @@
+export function run(items: mut<int32[]>): int32 { const a: borrow<int32> = items[0]; for (const item of items) { items.clear(); return item + a; } return 0; }

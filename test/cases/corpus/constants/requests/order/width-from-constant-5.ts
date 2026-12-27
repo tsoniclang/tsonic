@@ -1,0 +1,1 @@
+export function f(): uint8 { const w: uint32 = 8; let n: uint8 = 1; n <<= move(w); return n; }

@@ -1,0 +1,1 @@
+export function run(): string { const [a, b = "none"] = "x".split(","); return `${a}${b}`; }

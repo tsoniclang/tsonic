@@ -17,6 +17,6 @@ export const {
     mutablePassing, newSpan, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opGreater,
     opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opPower, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned,
     opSubtract, packFloat, parseModule, policy, readLiteral, readPassing, readPattern, resolveHeaders, placeItems, prepareShape, shapeField, hasShape, membersWithShape,
-    rightValue, rowCount, shift, supportsCopy, tokenName, typeName, unitRejection, unpackFloat,
+    rightValue, rowCount, shift, supportsCopy, supportsPlain, tokenName, typeName, unitRejection, unpackFloat,
     validLabel,
 } = owners;

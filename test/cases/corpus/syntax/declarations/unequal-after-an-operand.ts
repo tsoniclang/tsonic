@@ -1,0 +1,1 @@
+function read(n: int32): boolean { return n != 2; }

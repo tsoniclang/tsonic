@@ -1,0 +1,1 @@
+function f(flag: string = ''): void {}export function main(): void {}

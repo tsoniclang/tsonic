@@ -1,192 +1,120 @@
+import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { chargeFlow } from "../../diagnostics/dimensions.js";
-import type { Reports } from "../../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import type { Span } from "../../source/span.js";
-import { arrived } from "./holdings.js";
-import type { ListId, ListRow, Lists } from "../places/lists.js";
-import type { Holdings } from "../places/records.js";
-import type { Subject, SubjectId, Subjects } from "../state/subjects.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type ListId, type ListRow, type Lists, noReleases } from "../places/lists.js";
+import type { Subject, SubjectId } from "../state/subjects.js";
 
-class Pair implements ImplicitlyCopyable {
-    readonly first: uint32;
-    readonly second: uint32;
-
-    constructor(first: uint32, second: uint32) {
-        this.first = first;
-        this.second = second;
-    }
-}
-
-// The fields that still have to be released, in order of declaration, and which of them can have arrived before which.
+// The fields still owned, in declaration order. Each observed comparison
+// identifies the flag set when the second occupant arrived after the first.
 export class Remaining {
     private readonly fields: IdList<Subject>;
-    // One if the field is there on every path.
-    private sure: Uint32Vector;
-    private open: Uint32Vector;
-    // By first and second field, one if the first can have arrived before the second.
-    private earlier: Uint32Vector;
-    // How many open fields can have arrived after each one.
+    private readonly sure: Uint32Vector;
+    private earlier: PairIndex;
+    private removed: Uint32Vector;
     private later: Uint32Vector;
 
-    constructor(fields: owned<IdList<Subject>>, sure: owned<Uint32Vector>, open: owned<Uint32Vector>,
-        earlier: owned<Uint32Vector>, later: owned<Uint32Vector>) {
+    constructor(fields: owned<IdList<Subject>>, sure: owned<Uint32Vector>) {
+        const count = fields.count();
         this.fields = move(fields);
         this.sure = move(sure);
-        this.open = move(open);
-        this.earlier = move(earlier);
-        this.later = move(later);
+        this.earlier = new PairIndex();
+        this.removed = zeros(count);
+        this.later = zeros(count);
+    }
+
+    before(this: mut<Remaining>, first: uint32, second: uint32, comparison: SubjectId): void {
+        const prior = this.earlier.insert(first, second, comparison.position);
+        if (prior === null) {
+            const count = this.later.at(first);
+            this.later.replace(first, count + 1);
+        }
     }
 
     count(): uint32 { return this.fields.count(); }
     field(position: uint32): SubjectId { return this.fields.at(position); }
-    isSure(position: uint32): boolean { return this.sure.at(position) !== 0; }
-    isOpen(position: uint32): boolean { return this.open.at(position) !== 0; }
+    open(position: uint32): boolean { return this.removed.at(position) === 0; }
 
-    private before(first: uint32, second: uint32): boolean {
-        return this.earlier.at(first * this.count() + second) !== 0;
-    }
-
-    copy(): Remaining {
-        let fields = new IdList<Subject>();
-        for (let position: uint32 = 0; position < this.count(); position += 1) fields.append(this.fields.at(position));
-        return new Remaining(move(fields), copied(this.sure), copied(this.open), copied(this.earlier), copied(this.later));
-    }
-
-    // A field that nothing can have followed, the last one in order of declaration.
     latest(): uint32 | null {
-        for (let position = this.count(); position > 0; position -= 1) {
-            if (this.isOpen(position - 1) && this.later.at(position - 1) === 0) return position - 1;
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            if (this.open(i) && this.later.at(i) === 0) return i;
         }
         return null;
     }
 
-    first(): uint32 | null {
-        for (let position: uint32 = 0; position < this.count(); position += 1) if (this.isOpen(position)) return position;
-        return null;
+    take(this: mut<Remaining>, lists: mut<Lists>, position: uint32): ListId {
+        this.removed.replace(position, 1);
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            if (this.earlier.lookup(i, position) === null) continue;
+            const count = this.later.at(i);
+            this.later.replace(i, count - 1);
+        }
+        return lists.owner(this.fields.at(position), this.sure.at(position) === 0);
     }
 
-    // An open field that can have arrived after this one.
-    private follower(first: uint32): uint32 {
-        for (let second: uint32 = 0; second < this.count(); second += 1) {
-            if (this.isOpen(second) && this.before(first, second)) return second;
+    // Enter with a present candidate. A missing competitor cannot win,
+    // regardless of the comparison left by its previous occupant.
+    private candidate(lists: mut<Lists>, i: uint32, skip: ListId): ListId {
+        const field = this.fields.at(i);
+        let win = lists.owner(field, false);
+        for (let j: uint32 = 0; j < this.count(); j += 1) {
+            if (!this.open(j)) continue;
+            const flag = this.earlier.lookup(i, j);
+            if (flag === null) continue;
+            const fixed = this.earlier.lookup(j, i) === null;
+            const compare = fixed ? skip : lists.fork(new Id<Subject>(flag), skip, win);
+            win = lists.fork(this.fields.at(j), compare, win);
         }
-        throw new Error("Nothing arrived after this field");
+        return lists.fork(field, win, skip);
     }
 
-    // Every open field has a follower, so a walk along them comes to a cycle. Its first field that can be missing.
-    onCycle(start: uint32): uint32 | null {
-        let at = start;
-        for (let steps = this.count(); steps > 0; steps -= 1) at = this.follower(at);
-        const entry = at;
-        let least: uint32 | null = null;
-        while (true) {
-            if (!this.isSure(at) && (least === null || at < least)) least = at;
-            at = this.follower(at);
-            if (at === entry) return least;
+    // Both orders share the owner steps. With only one occupant the
+    // comparison can have either value. The absent owner skips its end.
+    private pair(lists: mut<Lists>): ListId | null {
+        let first: uint32 | null = null;
+        let second: uint32 | null = null;
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            if (!this.open(i)) continue;
+            if (first === null) first = i;
+            else if (second === null) second = i;
+            else return null;
         }
-    }
-
-    // Two fields that arrived in both orders. A closed field is in no such pair.
-    conflict(): Pair | null {
-        for (let first: uint32 = 0; first < this.count(); first += 1) {
-            for (let second = first + 1; second < this.count(); second += 1) {
-                if (this.before(first, second) && this.before(second, first)) return new Pair(first, second);
-            }
-        }
-        return null;
-    }
-
-    remove(this: mut<Remaining>, position: uint32): void {
-        this.open.replace(position, 0);
-        for (let first: uint32 = 0; first < this.fields.count(); first += 1) {
-            if (this.before(first, position)) this.follow(first);
-        }
-    }
-
-    exclude(this: mut<Remaining>, first: uint32, second: uint32): void {
-        this.earlier.replace(first * this.fields.count() + second, 0);
-        this.follow(first);
-    }
-
-    // One field less can have arrived after this one.
-    private follow(this: mut<Remaining>, first: uint32): void {
-        const count = this.later.at(first);
-        this.later.replace(first, count - 1);
-    }
-
-    require(this: mut<Remaining>, position: uint32): void { this.sure.replace(position, 1); }
-}
-
-function copied(values: Uint32Vector): Uint32Vector {
-    let result = new Uint32Vector(0xffff_ffff);
-    for (let position: uint32 = 0; position < values.count(); position += 1) result.append(values.at(position));
-    return move(result);
-}
-
-export function remaining(subjects: Subjects, held: Holdings, fields: owned<IdList<Subject>>, sure: owned<Uint32Vector>): Remaining {
-    const count = fields.count();
-    let open = new Uint32Vector(0xffff_ffff);
-    let earlier = new Uint32Vector(0xffff_ffff);
-    let later = new Uint32Vector(0xffff_ffff);
-    for (let first: uint32 = 0; first < count; first += 1) {
-        let followers: uint32 = 0;
-        for (let second: uint32 = 0; second < count; second += 1) {
-            const before = first !== second && arrived(subjects, held, fields.at(first), fields.at(second));
-            earlier.append(before ? 1 : 0);
-            if (before) followers += 1;
-        }
-        open.append(1);
-        later.append(followers);
-    }
-    return new Remaining(move(fields), move(sure), move(open), move(earlier), move(later));
-}
-
-// The fields in reverse order of arrival. Null if the work is refused.
-export function ordered(subjects: Subjects, lists: mut<Lists>, rest: owned<Remaining>, site: Span,
-    reports: mut<Reports>): ListId | null {
-    let list = new IdList<ListRow>();
-    while (true) {
-        if (!reports.admitWork(chargeFlow, rest.count(), site)) return null;
-        const next = rest.latest();
-        if (next !== null) {
-            list.append(lists.owner(rest.field(next), !rest.isSure(next)));
-            rest.remove(next);
-            continue;
-        }
-        const start = rest.first();
-        if (start === null) return lists.join(move(list));
-        if (!reports.admitWork(chargeFlow, rest.count() * rest.count(), site)) return null;
-        let other = rest.copy();
-        const pair = rest.conflict();
-        const unsure = pair === null ? rest.onCycle(start) : null;
-        let flag: SubjectId | null = null;
-        if (pair !== null) {
-            // The flag says that the second field came after the first one.
-            flag = subjects.knownArrival(rest.field(pair.first), rest.field(pair.second));
-            rest.exclude(pair.second, pair.first);
-            other.exclude(pair.first, pair.second);
-        } else if (unsure !== null) {
-            flag = rest.field(unsure);
-            rest.require(unsure);
-            other.remove(unsure);
-        }
-        if (flag === null) {
-            declared(lists, list, rest);
-            return lists.join(move(list));
-        }
-        const first = ordered(subjects, lists, move(rest), site, reports);
-        const second = first === null ? null : ordered(subjects, lists, move(other), site, reports);
         if (first === null || second === null) return null;
-        list.append(lists.fork(flag, first, second));
-        return lists.join(move(list));
+        const flag = this.earlier.lookup(first, second);
+        if (flag === null) return null;
+        const a = lists.owner(this.field(first), this.sure.at(first) === 0);
+        const b = lists.owner(this.field(second), this.sure.at(second) === 0);
+        const newer = lists.append(b, a);
+        const older = lists.append(a, b);
+        return lists.fork(new Id<Subject>(flag), newer, older);
+    }
+
+    // Use the same decision graph after success and after a failed end.
+    // The winner's presence flag is cleared before its release starts.
+    rounds(lists: mut<Lists>, result: mut<IdList<ListRow>>): void {
+        const pair = this.pair(lists);
+        if (pair !== null) {
+            result.append(pair);
+            return;
+        }
+        let round = noReleases();
+        for (let n = this.count(); n > 0; n -= 1) {
+            if (this.open(n - 1)) round = this.candidate(lists, n - 1, round);
+        }
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            if (this.open(i)) result.append(round);
+        }
     }
 }
 
-// All of these fields are there and each arrived before another one. No path does that, so any complete list is right.
-function declared(lists: mut<Lists>, list: mut<IdList<ListRow>>, rest: Remaining): void {
-    for (let position = rest.count(); position > 0; position -= 1) {
-        if (rest.isOpen(position - 1)) list.append(lists.owner(rest.field(position - 1), false));
+export function ordered(lists: mut<Lists>, rest: owned<Remaining>): ListId {
+    let result = new IdList<ListRow>();
+    while (true) {
+        const next = rest.latest();
+        if (next === null) break;
+        result.append(rest.take(lists, next));
     }
+    rest.rounds(lists, result);
+    return lists.join(move(result));
 }

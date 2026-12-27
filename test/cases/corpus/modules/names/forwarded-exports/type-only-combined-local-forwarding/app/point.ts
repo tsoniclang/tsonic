@@ -1,0 +1,1 @@
+type Flag = boolean; function Flag(): boolean { return true; } function Flag(value: string): string { return value; } export { Flag };

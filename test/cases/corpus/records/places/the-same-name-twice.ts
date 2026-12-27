@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 1; [a, a] = [2, 3]; return a; }

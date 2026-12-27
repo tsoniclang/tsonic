@@ -1,0 +1,1 @@
+function bad<N extends comptime<Id<N>>>():void{}type Id<T>=uint32;export function main(): void {}

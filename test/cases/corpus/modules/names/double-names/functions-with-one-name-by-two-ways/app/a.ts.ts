@@ -1,0 +1,1 @@
+import { f } from "./b.ts"; export function run(): int32 { return f(1) + f("a"); }

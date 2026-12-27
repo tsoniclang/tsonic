@@ -1,0 +1,1 @@
+export function run(): int32 { let x: int32 | null = 1; a: while (true) { while (true) { x = null; break a; } } return x; }

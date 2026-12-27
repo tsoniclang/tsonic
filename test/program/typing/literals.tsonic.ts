@@ -23,7 +23,7 @@ import { OpenNumber } from "../../../src/types/builtins/open-numbers.js";
 import { fitNumber, Unfit } from "../../../src/typing/values/literals.js";
 
 function parsed(text: string, reports: mut<Reports>): Syntax {
-    const paths = new SourcePaths("main.ts", "main.ts");
+    const paths = new SourcePaths("main.ts", "main.ts", "main.ts");
     const unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "main", 0), paths,
         new SourceText(text, unitLength(text)), null);
     const file = parseModule(move(unit), reports);

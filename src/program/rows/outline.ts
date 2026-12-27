@@ -1,13 +1,12 @@
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Block } from "../../core/storage/block.js";
-import type { Body, BodyRows } from "../../core/bodies/body.js";
-import { Protect, Scope } from "../../core/operations/control.js";
+import type { Body } from "../../core/bodies/body.js";
+import { Scope } from "../../core/operations/control.js";
 import { rootScope, type ScopeId, type ScopeMark } from "../../core/storage/marks.js";
-import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
-import { blocksOf } from "../../core/bodies/walk.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import { BlockWalk, type Occurrence } from "../../core/bodies/walk.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { rowAt, rowCount } from "../../platform/list.js";
 
 // An operation by its block and its position there.
 export class Spot implements ImplicitlyCopyable {
@@ -31,23 +30,23 @@ export class Outline {
     // For each scope the number of its body, and for each block one more than its scope, or zero.
     private scopes: Uint32Vector;
     private marks: Uint32Vector;
-    // Blocks whose operations have no number yet.
+    // A following sibling can be separated from its predecessor by a whole subtree.
+    private lasts: Uint32Vector;
     private firsts: Uint32Vector;
     private counts: Uint32Vector;
 
     constructor(body: Body) {
-        this.blocks = zeros(body.rows.operations.count());
-        this.positions = zeros(body.rows.operations.count());
-        this.contents = zeros(body.rows.operations.count());
+        this.blocks = zeros(body.operationCount());
+        this.positions = zeros(body.operationCount());
+        this.contents = zeros(body.operationCount());
         this.owners = new Uint32Vector(0xffff_ffff);
-        this.scopes = zeros(body.rows.scopes.count());
+        this.scopes = zeros(body.scopeCount());
         this.marks = new Uint32Vector(0xffff_ffff);
         this.firsts = new Uint32Vector(0xffff_ffff);
         this.counts = new Uint32Vector(0xffff_ffff);
-        this.add(body.root, 0);
-        // The root block is the body of the root scope, which has no operation.
-        this.marks.replace(0, rootScope().position + 1);
-        for (let block: uint32 = 0; block < this.owners.count(); block += 1) this.number(body.rows, block);
+        this.lasts = new Uint32Vector(0xffff_ffff);
+        let walk = new BlockWalk(body);
+        while (walk.more()) this.number(body, walk.next(body));
     }
 
     count(): uint32 { return this.owners.count(); }
@@ -55,15 +54,8 @@ export class Outline {
     spot(operation: OperationId): Spot { return new Spot(this.blocks.at(operation.position), this.positions.at(operation.position)); }
 
     // The operation at a position of a block.
-    operation(rows: BodyRows, spot: Spot): OperationId {
-        return rows.operation(new Block(this.firsts.at(spot.block), this.counts.at(spot.block)), spot.position);
-    }
-
-    // The operation after this one in the same block, or null.
-    following(rows: BodyRows, operation: OperationId): OperationId | null {
-        const spot = this.spot(operation);
-        if (spot.position + 1 === this.counts.at(spot.block)) return null;
-        return this.operation(rows, new Spot(spot.block, spot.position + 1));
+    operation(body: Body, spot: Spot): OperationId {
+        return body.operation(new Block(this.firsts.at(spot.block), this.counts.at(spot.block)), spot.position);
     }
 
     // The number of the first block that belongs to the operation.
@@ -74,19 +66,7 @@ export class Outline {
     scope(scope: ScopeId): uint32 { return this.scopes.at(scope.position); }
 
     // Whether the block is the last one of its operation. In a `Protect` with a finalizer that is the finalizer.
-    last(block: uint32): boolean { return block + 1 === this.count() || this.owner(block + 1) !== this.owner(block); }
-
-    // Whether a finalizer runs when the operation leaves the body.
-    finalized(rows: BodyRows, operation: OperationId): boolean {
-        let block = this.spot(operation).block;
-        while (block !== 0) {
-            const owner = new Id<OperationRow>(this.owner(block) - 1);
-            const around = rows.operations.at(owner).operation;
-            if (is<Protect>(around) && around.finalizer !== null && !this.last(block)) return true;
-            block = this.spot(owner).block;
-        }
-        return false;
-    }
+    last(block: uint32): boolean { return this.lasts.at(block) !== 0; }
 
     // The scope whose body is this block, or null.
     scopeOf(block: uint32): ScopeId | null {
@@ -119,31 +99,26 @@ export class Outline {
         return around === block;
     }
 
-    private add(this: mut<Outline>, block: Block, owner: uint32): void {
-        this.owners.append(owner);
+    private number(this: mut<Outline>, body: Body, item: Occurrence): void {
+        const block = this.owners.count();
+        this.owners.append(item.owner);
         this.marks.append(0);
-        this.firsts.append(block.first);
-        this.counts.append(block.count);
-    }
-
-    private number(this: mut<Outline>, rows: BodyRows, block: uint32): void {
-        const inside = new Block(this.firsts.at(block), this.counts.at(block));
-        for (let position: uint32 = 0; position < inside.count; position += 1) {
-            const id = rows.operation(inside, position);
+        this.firsts.append(item.block.first);
+        this.counts.append(item.block.count);
+        this.lasts.append(item.last ? 1 : 0);
+        if (item.owner === 0) this.marks.replace(block, rootScope().position + 1);
+        else if (item.ordinal === 0) {
+            this.contents.replace(item.owner - 1, block);
+            const operation = body.row(new Id<OperationRow>(item.owner - 1)).operation;
+            if (is<Scope>(operation)) {
+                this.scopes.replace(operation.mark.position, block);
+                this.marks.replace(block, operation.mark.position + 1);
+            }
+        }
+        for (let position: uint32 = 0; position < item.block.count; position += 1) {
+            const id = body.operation(item.block, position);
             this.blocks.replace(id.position, block);
             this.positions.replace(id.position, position);
-            this.contents.replace(id.position, this.owners.count());
-            this.contained(rows.operations.at(id).operation, id.position + 1);
         }
-    }
-
-    // Adds the blocks of an operation in the order in which they are written.
-    private contained(this: mut<Outline>, operation: Operation, owner: uint32): void {
-        const next = this.owners.count();
-        const inside = blocksOf(operation);
-        for (let position: uint32 = 0; position < rowCount(inside); position += 1) this.add(rowAt(inside, position), owner);
-        if (!is<Scope>(operation)) return;
-        this.scopes.replace(operation.mark.position, next);
-        this.marks.replace(next, operation.mark.position + 1);
     }
 }

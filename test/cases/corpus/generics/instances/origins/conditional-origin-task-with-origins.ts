@@ -1,0 +1,1 @@
+async function f<R>(op:()=>R):origins<Task<R>,op>{return op();} function g():void{}export async function run():Task<void>{await f(g);}

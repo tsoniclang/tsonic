@@ -133,9 +133,11 @@ test("a wrong key of any module comes before a wrong path, and a path before the
     const noKey = { ...main, key: new ModuleKey("", "entry", 0) };
     const noPath = { ...main, logical: "" };
     const noDisplay = { ...main, logical: "a.ts", diagnostic: wrong<string>(3) };
+    const noPhysical = { ...main, logical: "a.ts", physical: "" };
     const noBytes = { ...main, bytes: wrong<string>([]) };
     invalid(projectOf(root(), [noBytes, noDisplay, noPath, noKey]), "IN03", "key");
     invalid(projectOf(root(), [noBytes, noDisplay, noPath]), "IN03", "logicalPath");
+    invalid(projectOf(root(), [noBytes, noDisplay, noPhysical]), "IN03", "physicalPath");
     invalid(projectOf(root(), [noBytes, noDisplay]), "IN03", "diagnosticPath");
     invalid(projectOf(root(), [noBytes]), "IN03", "utf8");
 });
@@ -357,7 +359,7 @@ test("every row of an answer is paid before it is read", () => {
 
 test("what adds to the last row throws without one", () => {
     const project = createProject(true);
-    assert.throws(() => nameModule(project, "a", "b"), /Nothing was added/);
+    assert.throws(() => nameModule(project, "a", "a", "b"), /Nothing was added/);
     assert.throws(() => declareItem(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
     assert.throws(() => declareType(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
     assert.throws(() => declareMember(project, "a", "a", ""), /Cannot select the last row of an empty list/);

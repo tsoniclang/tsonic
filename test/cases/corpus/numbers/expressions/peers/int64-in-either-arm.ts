@@ -1,0 +1,6 @@
+export function run(c: boolean): int32 {
+    const x: int64 = 8;
+    const a = c ? (1 + 2) : x;
+    const b = c ? x : (+4);
+    return int32(a * 10 + b);
+}

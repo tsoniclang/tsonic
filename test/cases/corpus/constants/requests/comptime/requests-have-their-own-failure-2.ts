@@ -1,0 +1,1 @@
+function f():boolean{return true||comptime(1/0===0);}export function main(): void {}

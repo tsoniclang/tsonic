@@ -1,0 +1,1 @@
+export class A<T> { private f: ((v: T) => void) | null; constructor() { this.f = null; } }

@@ -1,0 +1,1 @@
+export function run(): int32[2] { return ([1, (2)]); }

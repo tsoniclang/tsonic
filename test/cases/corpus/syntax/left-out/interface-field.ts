@@ -1,0 +1,1 @@
+interface A { x: int32; }

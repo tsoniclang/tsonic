@@ -1,0 +1,1 @@
+export function run(a: boolean): boolean { return a + a; }

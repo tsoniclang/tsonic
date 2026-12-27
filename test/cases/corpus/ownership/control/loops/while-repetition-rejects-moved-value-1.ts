@@ -1,0 +1,1 @@
+function carried(flag:boolean):void{let value:int32=1;while(flag){const seen:int32=value;move(value);}}export function main(): void {}

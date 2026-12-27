@@ -1,0 +1,1 @@
+class Picture implements ImplicitlyCopyable{ pixel:Point;constructor(){this.pixel=new Point(0);}duplicate():Picture{return this;}read():Point{return this.pixel;}clone():Picture{return copy(this);} }class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}export function main(): void {}

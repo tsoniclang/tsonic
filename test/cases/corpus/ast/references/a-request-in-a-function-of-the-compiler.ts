@@ -1,0 +1,1 @@
+function ref(t: TypeAst): TypeReference { if (is<ListType>(t)) return t.element; throw new Error("no list"); } function g(t: TypeAst): boolean { const a = comptime(ref(ast<int32[]>())); return ref(t).same(a); } export function run(): boolean { return comptime(g(ast<int32[]>())); }

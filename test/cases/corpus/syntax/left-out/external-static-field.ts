@@ -1,0 +1,1 @@
+declare class D { static n: int32; }

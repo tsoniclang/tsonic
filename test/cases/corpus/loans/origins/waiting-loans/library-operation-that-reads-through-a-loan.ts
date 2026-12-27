@@ -1,0 +1,1 @@
+export function run(): int32 { let list: int32[] = [1, 2, 3]; list.resize(9, list[0]); return list[8]; }

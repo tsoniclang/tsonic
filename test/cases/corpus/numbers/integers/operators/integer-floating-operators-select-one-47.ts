@@ -1,0 +1,1 @@
+function pair(value:uint16):boolean{return 2 > value;}export function main(): void {}

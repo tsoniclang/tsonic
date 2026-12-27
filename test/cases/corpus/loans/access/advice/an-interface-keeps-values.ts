@@ -1,0 +1,1 @@
+interface Rule { run(): int32; } export function f(a: int32, b: int32): Rule { throw new Error("no"); }

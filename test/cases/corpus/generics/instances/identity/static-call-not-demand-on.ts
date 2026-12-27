@@ -1,0 +1,1 @@
+class Q<T>{static show():int32{return 1;}}class V<U>{f(x:U):int32{return (Q).show();}}function run(v:V<boolean>):void{v.f(true);}export function main(): void {}

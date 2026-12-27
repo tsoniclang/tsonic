@@ -1,0 +1,2 @@
+function pipe<A extends ImplicitlyCopyable, B extends ImplicitlyCopyable, C extends ImplicitlyCopyable>(g: (b: B) => C, f: (a: A) => B, a: A): origins<C, g> { return g(f(a)); }
+export function run(): int32 { return pipe(b => b ? int32(1) : int32(2), x => x > 1, 1.5); }

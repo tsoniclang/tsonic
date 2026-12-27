@@ -1,0 +1,1 @@
+export type { Clock } from "./g.ts";

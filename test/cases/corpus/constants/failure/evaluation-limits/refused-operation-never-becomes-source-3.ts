@@ -1,0 +1,1 @@
+const bad=true || (false && 1);export function main(): void {}

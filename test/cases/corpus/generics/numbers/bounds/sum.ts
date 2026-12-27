@@ -1,0 +1,2 @@
+function sum<T extends int32 | float64>(values: Slice<T>): T { let total: T = 0; for (const value of values) total += value; return total; }
+export function run(): float64[] { const a: int32[] = [1, 2]; const b: float64[] = [1.5, 2.5]; return [float64(sum(a)), sum(b)]; }

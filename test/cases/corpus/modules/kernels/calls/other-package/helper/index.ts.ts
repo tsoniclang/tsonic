@@ -1,0 +1,1 @@
+export function inspect(n: uint32): void { const list: uint32[] = [n]; }

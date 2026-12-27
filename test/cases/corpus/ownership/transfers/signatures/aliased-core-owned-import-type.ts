@@ -1,0 +1,1 @@
+function read(plain:int32):void{}function change(value:mut<int32>):void{}function take(value:owned<int32>):void{}export function main():void{let value:int32=1;read(1);change(value);take(2);}

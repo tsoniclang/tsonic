@@ -1,0 +1,1 @@
+type mut<T>=T;function view(x:mut<int32>):void{}export function main():void{view(4);}

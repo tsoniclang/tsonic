@@ -1,0 +1,2 @@
+const out=f();function f():int32{let x=3;loop(x,3000);return x;}function loop(n:mut<int32>,limit:int32):void{if(limit>0){n+=1;loop(n,limit-1);}}export function main(): void {}
+export function readOut():int32{return out;}

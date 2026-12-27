@@ -1,0 +1,1 @@
+export function run<Indexed>(items: Indexed): borrow<Indexed, items> { return items; }

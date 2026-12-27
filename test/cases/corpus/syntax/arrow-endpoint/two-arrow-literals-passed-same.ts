@@ -1,0 +1,1 @@
+function run(f: () => int32): int32 { return f(); } export function choose(first: boolean): int32 { if (first) return run(() => 1); return run(() => 2); }export function main(): void {}

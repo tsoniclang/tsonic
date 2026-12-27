@@ -1,0 +1,3 @@
+class Item { log: Shared<Atomic<int32>>; readonly k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }
+function first<N extends comptime<uint32>>(xs: owned<Item[N]>): int32 { const [a, , b] = move(xs); return a.k * 10 + b.k; }
+export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); const n = first<3>([new Item(copy(log), 1), new Item(copy(log), 2), new Item(copy(log), 3)]); const m = first<4>([new Item(copy(log), 4), new Item(copy(log), 5), new Item(copy(log), 6), new Item(copy(log), 7)]); return log.value.load(); }

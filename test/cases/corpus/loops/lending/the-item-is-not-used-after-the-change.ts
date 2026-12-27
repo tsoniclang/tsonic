@@ -1,0 +1,2 @@
+class Name { text: string; constructor(text: string) { this.text = text; } }
+export function run(names: mut<Name[]>): uint32 { let count: uint32 = 0; for (const name of names) { names.clear(); if (name.text === "a") count = 1; } return count; }

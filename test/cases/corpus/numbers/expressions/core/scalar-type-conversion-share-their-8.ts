@@ -1,0 +1,1 @@
+function convert(input:uint64): uint64 {return (uint64)(input);}export function main(): void {}

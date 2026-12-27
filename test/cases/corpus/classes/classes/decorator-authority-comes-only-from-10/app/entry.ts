@@ -1,0 +1,1 @@
+import type {reference} from "./bridge.js";@reference class Link {}export function main(): void {}

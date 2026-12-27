@@ -1,0 +1,1 @@
+function f():int32{let slot:never;}export function main(): void {}

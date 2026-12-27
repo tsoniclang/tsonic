@@ -1,0 +1,1 @@
+export class A { private b: borrow<string[], b>; constructor(b: string[]) { this.b = b; } }

@@ -1,0 +1,1 @@
+class Box{value:int32;constructor(value:int32){this.value=value;}}class Pure{static keep():void{}}function run(flag:boolean):void{let cell=new Box(1);while(flag){move(cell.value);Pure.keep();cell.value=1;}}export function main(): void {}

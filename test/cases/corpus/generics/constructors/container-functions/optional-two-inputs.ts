@@ -1,0 +1,2 @@
+class Box<T> { items: T | null; constructor() { this.items = null; } }
+export function run(a: owned<Box<() => int32>>, b: owned<Box<() => int32>>, first: boolean): Box<() => int32> { if (first) return move(a); return move(b); }

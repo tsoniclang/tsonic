@@ -1,0 +1,1 @@
+class X<R>{f(a:int32):borrow<R,a>{while(true){}}}export function run():void{const x=new X<void>();}

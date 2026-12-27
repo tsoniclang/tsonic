@@ -1,0 +1,2 @@
+class Box<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } @drop end(this: mut<Box<T>>): void { if (is<string>(this.t)) { throw new Error("x"); } } }
+export function run(): int32 { const x = new Box<string>("a"); return 1; }

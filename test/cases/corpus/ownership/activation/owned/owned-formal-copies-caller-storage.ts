@@ -1,0 +1,2 @@
+const result=run();export function run():int32{let input:int32=4;const changed=forward(input);return changed*100+input;}function forward(value:owned<int32>):int32{first(value);first(value);return value;}function first(value:mut<int32>):void{second(value);}function second(value:mut<int32>):void{value+=1;}export function main(): void {}
+export function readResult():int32{return result;}

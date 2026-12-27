@@ -1,0 +1,1 @@
+class Money { static [missing.add](x: Money): Money { return x; } }

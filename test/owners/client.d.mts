@@ -305,6 +305,9 @@ export class OriginExtent {
 }
 export class OriginLayouts {
     private constructor(); private readonly brand: void;
+    close(this: mut<OriginLayouts>, node: NodeId, paths: owned<List<LoanPath>>): void;
+    reopen(this: mut<OriginLayouts>, start: uint32, end: uint32): void;
+    closing(node: NodeId): uint32 | null;
     expand(types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null;
 }
 export class ParameterList {
@@ -390,7 +393,10 @@ export class SourceText {
     content(): string;
     slice(start: uint32, end: uint32): string | null;
 }
-export type Environment = { readonly owner: "Environment" };
+export type Environment = {
+    readonly scope: uint32;
+    readonly actuals: { readonly start: uint32, readonly count: uint32 };
+};
 export class Substitutions {
     private readonly brand: void; constructor(obligations: owned<ValueRequirements | null>);
     bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList, reports: mut<Reports>, site: Span): Environment | null;
@@ -474,6 +480,8 @@ export class TypeList {
 export class Types {
     private readonly brand: void; constructor();
     primitive(this: mut<Types>, kind: Kind): TypeId;
+    bodyEnvironment(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment;
+    answers(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment;
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId;
     selfOwner(id: TypeId): DeclarationId;
     count(): uint32;
@@ -499,7 +507,7 @@ export class Types {
     layouts: OriginLayouts;
 }
 export class SourcePaths {
-    private readonly brand: void; constructor(logical: string, diagnostic: string);
+    private readonly brand: void; constructor(logical: string, physical: string, diagnostic: string);
 }
 export class UnitSource {
     private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText, references: null);
@@ -507,6 +515,7 @@ export class UnitSource {
     id(): ModuleId;
     key(): ModuleKey;
     logicalPath(): string;
+    physicalPath(): string;
     diagnosticPath(): string;
 }
 export class ValueBinding {
@@ -523,7 +532,7 @@ export function limitSource(project: mut<SourceProject>, modules: uint32, bytes:
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
 export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void;
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void;
-export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void;
+export function nameModule(project: mut<SourceProject>, logical: string, physical: string, diagnostic: string): void;
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void;
@@ -547,6 +556,7 @@ export function stateNumber(project: mut<SourceProject>, id: string, position: u
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
+export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean;
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;

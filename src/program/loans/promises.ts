@@ -5,11 +5,11 @@ import type { ExternalId, ExternalKey, InstanceId, InstanceKey } from "../../cor
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
-import { Constructor } from "../../syntax/nodes/declaration.js";
+import { constructedType } from "../projection/applications.js";
 import { finishedSignature } from "../../types/relations/origin-projection.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { OriginPromise } from "../../verify/state/evidence.js";
@@ -66,13 +66,12 @@ class Contract implements ImplicitlyCopyable {
 }
 
 // A constructor has a void source return and an owned class result in core.
-function contractOf(bindings: Bindings, headers: Headers, target: Selected): Contract {
+function contractOf(headers: Headers, target: Selected): Contract {
     const header = target.header;
-    const constructor = is<Constructor>(bindings.syntax().production(bindings.definition(target.declaration)));
     const owner = target.owner;
-    if ((constructor || header.receiver !== null) && owner === null) throw new Error("Missing receiver");
+    if (header.receiver !== null && owner === null) throw new Error("Missing receiver");
     const receiver = header.receiver === null ? null : owner;
-    const output = constructor && owner !== null ? owner : headers.types().resultType(header.signature);
+    const output = constructedType(target) ?? headers.types().resultType(header.signature);
     return new Contract(header.signature, receiver, output);
 }
 
@@ -125,7 +124,7 @@ export class Promises {
 
     declare(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
-        const contract = contractOf(bindings, headers, target);
+        const contract = contractOf(headers, target);
         const selected = this.project(bindings, headers, contract, site, reports);
         if (selected === null) return false;
         this.rows.append(move(selected));
@@ -135,7 +134,7 @@ export class Promises {
     // The operations come in the order of their ids.
     external(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
-        const contract = contractOf(bindings, headers, target);
+        const contract = contractOf(headers, target);
         const selected = this.project(bindings, headers, contract, site, reports);
         if (selected === null) return false;
         this.externals.append(move(selected));
@@ -148,7 +147,7 @@ export class Promises {
         const signature = target.header.signature;
         if (this.methods.lookup(receiver.position, signature.position) !== null) return true;
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
-        const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
+        const selected = this.project(bindings, headers, contractOf(headers, target), site, reports);
         if (selected === null) return false;
         const row = this.keep(signature, move(selected));
         this.methods.insert(receiver.position, signature.position, row);
@@ -159,7 +158,7 @@ export class Promises {
         const receiver = target.owner;
         if (receiver === null) throw new Error("A requirement needs a receiver");
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
-        const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
+        const selected = this.project(bindings, headers, contractOf(headers, target), site, reports);
         if (selected === null) return false;
         const row = this.keep(target.header.signature, move(selected));
         this.slots.insert(receiver.position, position, row);

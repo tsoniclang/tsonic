@@ -1,0 +1,1 @@
+export function run(): void { let items: int32[] = [1, 2]; let left: mut<Slice<int32>> = items.slice(0, 1); let right: mut<Slice<int32>> = items.slice(1); left[0] = 5; right[0] = 6; }

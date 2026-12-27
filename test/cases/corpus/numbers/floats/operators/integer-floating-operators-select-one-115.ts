@@ -1,0 +1,1 @@
+function pair(value:float64):float64{return 2 | value;}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { let x: int32 = 1; replace(x, 2); return x; }

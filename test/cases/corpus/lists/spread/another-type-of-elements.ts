@@ -1,0 +1,1 @@
+export function run(a: uint8[]): void { const l: int32[] = [...a]; }

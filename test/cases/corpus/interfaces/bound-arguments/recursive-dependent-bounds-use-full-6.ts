@@ -1,0 +1,1 @@
+interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface P<T>{take<X>(v:X):void;}class Q implements P<string>{take<Y extends I<string>>(w:Y):void{}}export function main(): void {}

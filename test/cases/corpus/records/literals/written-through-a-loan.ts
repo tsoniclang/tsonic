@@ -1,0 +1,1 @@
+export function run(p: { x: int32 }): void { p.x = 2; }

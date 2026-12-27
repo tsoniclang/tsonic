@@ -1,9 +1,10 @@
-// The releases of a body: which lists it has, which exits need them, and which case of a `try` they are.
+// Project each checked departure with and without native storage.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
+import { build as closeBody, compileChecker } from "../../verify/bodies.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
@@ -18,15 +19,15 @@ function compile(source, change = project => project) {
     return program;
 }
 
-// How many lists the bodies have together, without the empty one.
-const lists = (program, all) => range(api.bodyCount(program)).reduce((sum, body) => sum + api.listCount(program, api.releasing(program), body, all) - 1, 0);
+// Count retained end actions over all bodies.
+const retained = (program, all) => range(api.bodyCount(program)).reduce((sum, body) => sum + api.retainedCount(program, body, all), 0);
 
 test("a step whose type has nothing to release is left out, except where the target gives the storage back", () => {
     const plain = compile("class Point { x: int32; constructor(x: int32) { this.x = x; } } export function run(): int32 { const p = new Point(1); return p.x; }");
-    assert.equal(lists(plain, false), 0);
-    assert.ok(lists(plain, true) > 0);
+    assert.equal(retained(plain, false), 0);
+    assert.ok(retained(plain, true) > 0);
     const hook = compile("class Point { x: int32; constructor(x: int32) { this.x = x; } @drop end(this: mut<Point>): void { this.x = 0; } } export function run(): int32 { const p = new Point(1); return p.x; }");
-    assert.ok(lists(hook, false) > 0);
+    assert.ok(retained(hook, false) > 0);
 });
 
 test("each function without a body has the one link with its id, and two or none are seen", () => {
@@ -48,18 +49,81 @@ test("each function without a body has the one link with its id, and two or none
     assert.deepEqual(["one", "two", "three"].map(found), [[2, false], [1, true], [null, false]]);
 });
 
-test("in every shared case each exit has its list, once with and once without a step for all storage", async () => {
+test("a failing inner end preserves the handler and outer cleanup in both projections", () => {
+    const program = compile(`
+class Log { @drop close(this: mut<Log>): void {} }
+export function run(flag: boolean, task: owned<Task<void>>): int32 {
+    const outer = new Log();
+    try { const inner = move(task); if (flag) return 1; }
+    catch { return 2; }
+    return 3;
+}
+`);
+    for (const body of range(api.bodyCount(program))) {
+        for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+        assert.equal(api.individual(program, body), null);
+    }
+});
+
+test("a failing end after the last field leaves the constructed value to clean up", () => {
+    const fromInput = `
+class C { a: int32[]; constructor(x: owned<Task<int32>>) { this.a = [1]; } }
+export function f(x: owned<Task<int32>>): void { new C(move(x)); }`;
+    const fromLocal = `
+function* g(): Sequence<int32> { try { yield 1; } finally { throw new Error("x"); } }
+class C { a: int32[]; constructor() { const x = g(); this.a = [1]; } }
+export function run(): void { new C(); }`;
+    const fromCall = `
+function own(y: owned<int32[]>): int32[] { return move(y); }
+class C { a: int32[]; constructor(x: owned<Task<int32>>, y: owned<int32[]>) { this.a = own(move(y)); } }
+export function f(x: owned<Task<int32>>, y: owned<int32[]>): void { new C(move(x), move(y)); }`;
+    for (const source of [fromInput, fromLocal, fromCall]) {
+        const program = compile(source);
+        for (const body of range(api.bodyCount(program))) {
+            for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+            assert.equal(api.individual(program, body), null);
+        }
+    }
+});
+
+test("storage requests and protected intervals are bounded by the selected body", () => {
+    const program = compile(`
+class P { x: int32; constructor(n: int32) { this.x = n; } }
+export function empty(): void {}
+export function run(flag: boolean, t: owned<Task<void>>): int32 {
+    let a = new P(1);
+    const b = new P(2);
+    if (flag) a = move(b);
+    try { if (flag) return a.x; }
+    finally { const s = move(t); }
+    return 0;
+}
+`);
+    assert.ok(api.bodyCount(program) >= 2);
+    for (const body of range(api.bodyCount(program))) {
+        assert.equal(api.individual(program, body), null);
+        for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+        for (const past of [api.pastType, api.pastPlace, api.pastParts, api.pastAction]) {
+            assert.throws(() => past(program, body), /retained/i);
+        }
+    }
+});
+
+test("in every shared case the projection preserves every departure with and without native storage", async () => {
     const wrong = [];
     let bodies = 0;
     for (const { name, content } of await readCases()) {
         if (content.accepted === undefined) continue;
         const { program } = api.checkSource(build(api, projectOf(content)));
         assert.ok(program, name);
-        const releasing = api.releasing(program);
-        for (const body of range(api.bodyCount(program))) for (const all of [false, true]) {
-            const text = api.wrongIn(program, releasing, body, all);
-            if (text !== null) wrong.push(`${name} ${body} ${all}: ${text}`);
-            bodies += 1;
+        for (const body of range(api.bodyCount(program))) {
+            for (const all of [false, true]) {
+                const text = api.wrongIn(program, body, all);
+                if (text !== null) wrong.push(`${name} ${body} ${all}: ${text}`);
+                bodies += 1;
+            }
+            const individual = api.individual(program, body);
+            if (individual !== null) wrong.push(`${name} ${body} individual: ${individual}`);
         }
     }
     assert.deepEqual(wrong.slice(0, 20), []);
@@ -132,4 +196,233 @@ test("only the precise release of a known function loses the failure edge", () =
         checked += 1;
     }
     assert.equal(checked, 11);
+});
+
+function effectsOf(program, name) {
+    return [...api.closedEffects(program)].filter(row => row.body === name).map(row => row.fails).sort();
+}
+
+function selected(program, name) {
+    return [...api.selectedBodies(program, "entry", name)].sort();
+}
+
+test("a cleanup-only handler selects the call that lets an error out", () => {
+    const program = compile(`
+        function signal(): void { throw new Error("again"); }
+        function release<T extends Copyable>(x: owned<T>): void {
+            try { const held = move(x); } catch { signal(); }
+        }
+        export function plain(): void { release<int32>(1); }
+        export function pending(t: owned<Shared<Task<void>>>): void { release<Shared<Task<void>>>(move(t)); }
+        export function direct(t: owned<Task<void>>): void {
+            try { const held = move(t); } catch { signal(); }
+        }
+    `);
+    assert.deepEqual(effectsOf(program, "release"), [false, true]);
+    for (const name of ["pending", "direct"]) {
+        assert.deepEqual(effectsOf(program, name), [true]);
+        assert.ok(selected(program, name).includes("signal"));
+    }
+    assert.deepEqual(effectsOf(program, "plain"), [false]);
+    assert.ok(!selected(program, "plain").includes("signal"));
+});
+
+test("a call before replacing its callable input keeps the first supplier", () => {
+    const program = compile(`
+        function second(): void {}
+        function first(): void { throw new Error("first"); }
+        function through<T extends ImplicitlyCopyable>(f: owned<() => void>, x: owned<T>): void {
+            f();
+            f = second;
+            f();
+        }
+        function direct(f: owned<() => void>): void { f(); f = second; f(); }
+        export function alarm(): void { through<int32>(first, 2); }
+        export function quiet(): void { through<string>(second, "ok"); }
+        export function test(): void { direct(first); }
+    `);
+    assert.deepEqual(effectsOf(program, "alarm"), [true]);
+    assert.deepEqual(effectsOf(program, "test"), [true]);
+    assert.ok(selected(program, "alarm").includes("first"));
+    assert.ok(!selected(program, "quiet").includes("first"));
+});
+
+test("one Advance per native traversal, but ordinary calls for Indexed", () => {
+    const program = compile(`
+        class Bag implements Indexed<int32> {
+            items: int32[];
+            constructor() { this.items = [1]; }
+            count(): uint32 { return this.items.count; }
+            at(position: uint32): borrow<int32, this> { return this.items[position]; }
+        }
+        function* steps(): Sequence<int32> { yield 1; }
+        export function run(xs: int32[], m: Map<int32, int32>, s: string, bag: Bag): void {
+            for (const x of xs) {}
+            for (const e of m) {}
+            for (const ch of s) {}
+            for (const x of steps()) {}
+            for (const x of bag) {}
+        }
+    `);
+    assert.deepEqual([...api.traversals(program)].filter(t => t.body === "run").map(t => t.item),
+        ["Element", "Entry", "Scalar", "Produce"]);
+    const names = selected(program, "run");
+    for (const method of ["count", "at"]) assert.ok(names.includes(method), method);
+});
+
+test("an unselected signature alone does not demand its native class", () => {
+    const edge = "export declare class Holder<T> { private items: T[]; }";
+    const content = {
+        library: true, roots: [["app", "entry"]],
+        modules: [
+            { instance: "app", module: "entry", logical: "entry.ts", text: `
+                import { Holder } from "./edge";
+                export function discarded(x: Holder<int32>): void {}
+                export function run(): int32 { return 42; }` },
+            { instance: "app", module: "edge", logical: "edge.ts", text: edge,
+                named: [{ id: "edge#0", name: "Holder", facts: { category: "owner", release: "platform" } }] },
+        ],
+    };
+    const { program, diagnostics } = api.checkSource(build(api, projectOf(content)));
+    assert.deepEqual([...diagnostics].map(d => d.code), []);
+    assert.ok(program);
+    assert.deepEqual([...api.selectedExternals(program, "entry", "run")], []);
+    assert.deepEqual([...api.selectedExternals(program, "entry", "discarded")], ["Holder"]);
+});
+
+test("a returned loan through a field reaches just the selected capture and its source", () => {
+    const program = compile(`
+class Point { x: int32; constructor(x: int32) { this.x = x; } }
+class View { readonly p: borrow<Point, p>; constructor(p: Point) { this.p = p; } }
+function read(watched: Point): int32 { return watched.x; }
+function pick(a: Point): borrow<Point> { return a; }
+function use(p: Point): int32 { const view = new View(p); return read(pick(view.p)); }
+function call(f: () => int32): int32 { return f(); }
+export function one(): int32 { const left = new Point(1); return call(() => use(left)); }
+export function two(): int32 { const right = new Point(2); return call(() => use(right)); }
+`);
+    assert.deepEqual([...api.selectedOrigins(program, "one")], ["left", "left"]);
+    assert.deepEqual([...api.selectedOrigins(program, "two")], ["right", "right"]);
+});
+
+test("device demand uses consistent paths from every selected launch", () => {
+    const facts = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
+    const named = [
+        { name: "each", facts: { ...facts, thread: "program", inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }] } },
+        { name: "supports", facts: { ...facts, device: true, deviceRole: "has", inputs: [{}] } },
+        { name: "host", facts },
+        { name: "wide", facts: { ...facts, device: true } },
+        { name: "small", facts: { ...facts, device: true } },
+    ].map(row => ({ ...row, id: "test#" + row.name }));
+    const source = `
+import { each, supports, host, wide, small } from "./edge";
+function both(): void { if (supports("wide")) wide(); else small(); }
+function other(): void { small(); }
+export function first(): void {
+    each(i => { if (supports("wide")) { both(); if (!supports("wide")) { host(); other(); } } });
+}
+export function second(): void { each(i => { if (!supports("wide")) both(); }); }
+export function run(): void { first(); second(); }
+`;
+    const edge = `
+export declare function each(f: (i: uint32) => void): void;
+export declare function supports(name: string): boolean;
+export declare function host(): void;
+export declare function wide(): void;
+export declare function small(): void;
+`;
+    const modules = [
+        { instance: "app", module: "entry", logical: "entry.ts", text: source },
+        { instance: "app", module: "edge", logical: "edge.ts", text: edge, named },
+    ];
+    const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
+    const { program, diagnostics } = api.checkSource(build(api, project));
+    assert.deepEqual([...diagnostics].map(d => d.code), []);
+    assert.ok(program);
+    const common = ["External", "each", "Capability", "supports"];
+    assert.deepEqual([...api.deviceUses(program, "first")], [...common, "Device", "wide"]);
+    assert.deepEqual([...api.deviceUses(program, "second")], [...common, "Device", "small"]);
+    assert.deepEqual([...api.deviceUses(program, "run")], [...common, "Device", "wide", "Device", "small"]);
+    assert.deepEqual(["first", "second", "run"].map(entry => api.selectedDevices(program, entry)), [2, 2, 3]);
+});
+
+test("a wait omits a dead storage owner but preserves its logical end at the common exit", () => {
+    function trace(tail, hook = "") {
+        const program = compile(`
+class Box { n: int32; constructor() { this.n = 1; } ${hook} }
+async function pause(): Task<void> {}
+export async function run(wait: boolean): Task<int32> {
+    const owner = new Box();
+    const before = owner.n;
+    if (wait) await pause();
+    return ${tail};
+}`);
+        return [...api.pauseOwner(program)];
+    }
+    assert.deepEqual(trace("before"), ["storage", "retained"]);
+    assert.deepEqual(trace("owner.n"), ["live", "storage", "retained"]);
+    assert.deepEqual(trace("before", "@drop close(this: mut<Box>): void {}"), ["live", "cleanup", "required", "retained"]);
+});
+
+// P4 and P8 are checked on each closed body before it enters the program.
+// Redirect exactly one borrow after construction. Keep slot modes, types and operations intact.
+test("closed bodies with redirected inputs lose access or take an already held lock", async () => {
+    const client = await compileChecker(), types = client.createTypes();
+    const int = 0, mutex = 1, guard = 2;
+    client.addType(types, "nothing", false, "");
+    client.addType(types, "plain", false, "");
+    client.addType(types, "release", false, "guard");
+    const summaries = client.createSummaries(1, types);
+    client.declare(summaries, true, false);
+    const effects = client.solveAll(summaries);
+    const input = type => ({ kind: "input", type });
+    const loan = (type, content) => ({ kind: "loan", type, content });
+    const lend = (from, to, access) => ({ kind: "lend", from, to, access });
+
+    function verify(slots, operations, second, expected) {
+        for (const damage of [false, true]) {
+            const body = closeBody(client, types, { slots, operations });
+            const places = body.rows.places.rows;
+            assert.notDeepEqual(places[second].root, places[0].root);
+            if (damage) places[second].root = places[0].root;
+            const answer = client.check(body, effects, client.answersFor(" ".repeat(20000), types, ""), 0xffff_ffff);
+            assert.equal(client.stopped(answer), false);
+            assert.equal(client.accepted(answer), !damage);
+            const found = range(client.findings(answer)).map(i =>
+                [client.codeAt(answer, i), client.foundAt(answer, i), client.declaredAt(answer, i)]);
+            assert.deepEqual(found, damage ? [expected] : []);
+        }
+    }
+
+    // pair(a, b) becomes pair(a, a). The second borrow conflicts with the first.
+    verify([input(int), input(int), loan(int, "mut"), loan(int, "mut")],
+        [lend(0, 2, "mut"), lend(1, 3, "mut"), { kind: "call", instance: 0, inputs: [2, 3] }],
+        1, ["ACCESS03", 1, 0]);
+
+    // using g = m.lock(); using h = n.lock(); redirect n to m. Report h with g as the related site.
+    const temporary = { kind: "temporary", type: guard }, local = { kind: "local", type: guard };
+    verify([input(mutex), input(mutex), loan(mutex, "read"), temporary, local, loan(mutex, "read"), temporary, local],
+        [lend(0, 2, "read"), { kind: "lock", to: 3, inputs: [2] }, { kind: "write", to: 4, value: 3 },
+            lend(1, 5, "read"), { kind: "lock", to: 6, inputs: [5] }, { kind: "write", to: 7, value: 6 }],
+        2, ["LOCK02", 10007, 10004]);
+});
+
+// Part 28. The ordinary and test decisions are adjacent for each reached bound.
+test("a closed subscript retains just its own acknowledgement through substitution and renumbering", () => {
+    const program = compile(`
+function update<T extends ImplicitlyCopyable>(rows: mut<T[][]>, j: uint32, i: uint32, other: T[], k: uint32): void {
+    unsafe(() => rows[j][i] = other[k]);
+}
+export function run(rows: mut<int32[][]>, j: uint32, i: uint32, other: int32[], k: uint32): void {
+    update<int32>(rows, j, i, other, k);
+}
+export function add(values: mut<int32[]>, i: uint32, n: int32): int32 {
+    unsafe(() => values[i] += n);
+    return values[i];
+}
+`);
+    // j and k stay checked in both modes. Only i is acknowledged.
+    assert.deepEqual(api.elementChecks(program, "update"), [true, true, false, true, true, true]);
+    // The read and write of += share a single bound. A following read has its own.
+    assert.deepEqual(api.elementChecks(program, "add"), [false, true, true, true]);
 });

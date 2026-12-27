@@ -1,0 +1,1 @@
+function runtime(): void {} @runtime class A {}export function main(): void {}

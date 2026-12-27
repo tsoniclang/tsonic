@@ -1,0 +1,1 @@
+function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&x!==null)return y;return 0;}export function main(): void {}

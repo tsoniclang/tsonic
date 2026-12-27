@@ -1,0 +1,3 @@
+class Pair{n:int32;items:string[];extra:int32;private state:int32;constructor(items:owned<string[]>,n:int32){this.n=n+1;this.items=move(items);this.extra=7;this.state=8;}}
+function info(t:TypeAst):string{if(!is<ClassType>(t))throw new Error("class");const c:borrow<ConstructorAst|null>=t.construction;if(c===null)throw new Error("constructor");return `${t.hidden} ${t.fields.count} ${c.inputs[0].name} ${c.inputs[0].owned} ${c.inputs[1].name} ${c.inputs[1].owned} ${c.missing[0].name} ${c.missing[0].type.same(t.fields[2].type)}`;}
+export function run():string{const p=new Pair(["a"],4);return comptime(info(ast<Pair>()))+" "+`${p.n}`;}

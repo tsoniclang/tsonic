@@ -1,0 +1,1 @@
+export function run(text: string): string { return text.slice(text.find("a")); }

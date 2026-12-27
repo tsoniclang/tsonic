@@ -28,8 +28,7 @@ function compareDiagnostic(project, expected, found, position) {
     const calls = (expected.applications ?? []).map(row => placeOf(project, row)), ways = (found.applications ?? []).map(row => placeOf(project, row));
     if (!same(calls, ways)) differences.push(at + "applications " + show(calls) + " expected, " + show(ways) + " found");
     for (const detail of ["expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]) {
-        // 0.2.0 has no reasons and no written types, so its rows do not have these fields.
-        if (expected[detail] !== undefined && detail in found && !same(expected[detail], found[detail])) {
+        if (expected[detail] !== undefined && !same(expected[detail], found[detail])) {
             differences.push(at + detail + " " + show(expected[detail]) + " expected, " + show(found[detail]) + " found");
         }
     }

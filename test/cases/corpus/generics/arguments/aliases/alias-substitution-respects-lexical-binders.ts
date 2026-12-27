@@ -1,0 +1,1 @@
+type Use = Swap<string, boolean>; type Swap<T,U> = Arrow<U,T>; type Arrow<T,U> = (arg: T) => U; type Again<T> = Arrow<T,Arrow<T,T>>;export function main(): void {}

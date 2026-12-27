@@ -1,0 +1,1 @@
+import { each } from "./native"; export function run(holder: { f: (i: uint32) => void }): void { each(holder.f); }

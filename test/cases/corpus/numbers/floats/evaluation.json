@@ -2,134 +2,39 @@
   "rules": [
     {
       "rule": "float32 evaluation preserves subnormals, ties to even and signed zero through selected calls",
-      "cases": [
-        {
-          "name": "float32-evaluation-preserves-subnormals-ties",
-          "source": [
-            "function halve(value: float32): float32 { return value / float32(2.0); }",
-            "export function add(left: float32, right: float32): float32 { return left + right; }",
-            "function negate(value: float32): float32 { return -value; }",
-            "const subnormal: float32 = halve(float32(1.1754943508222875e-38));",
-            "const lowerTie: float32 = add(float32(1.0), float32(5.960464477539063e-8));",
-            "const upperTie: float32 = add(float32(1.0000001192092896), float32(5.960464477539063e-8));",
-            "const signed: float32 = negate(float32(0.0));export function main(): void {}",
-            "export function readSubnormal():float32{return subnormal;}",
-            "export function readLowerTie():float32{return lowerTie;}",
-            "export function readUpperTie():float32{return upperTie;}",
-            "export function readSigned():float32{return signed;}"
-          ],
-          "library": true,
-          "accepted": ["add", "main", "readSubnormal", "readLowerTie", "readUpperTie", "readSigned"],
-          "calls": [
-            { "call": "readSubnormal", "gives": 5.877471754111438e-39 },
-            { "call": "readLowerTie", "gives": 1 },
-            { "call": "readUpperTie", "gives": 1.000000238418579 },
-            { "call": "readSigned", "gives": { "float": "-0" } },
-            { "call": "add", "with": [1, 5.960464477539063e-8], "gives": 1 }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "float32-evaluation-preserves-subnormals-ties", "library": true,
+        "accepted": ["add", "main", "readSubnormal", "readLowerTie", "readUpperTie", "readSigned"],
+        "calls": [{ "call": "readSubnormal", "gives": 5.877471754111438e-39 }, { "call": "readLowerTie", "gives": 1 }, { "call": "readUpperTie", "gives": 1.000000238418579 }, { "call": "readSigned", "gives": { "float": "-0" } }, { "call": "add", "with": [1, 5.960464477539063e-8], "gives": 1 }]
+      }]
     },
     {
       "rule": "integer to float32 rounds once from the exact uint64 witness, unlike float64 detour",
-      "cases": [
-        {
-          "name": "integer-float32-rounds-once-from",
-          "source": [
-            "export function direct(value: uint64): float32 { return float32(value); }",
-            "export function viaDouble(value: uint64): float32 { return float32(float64(value)); }",
-            "const exact: float32 = direct(9_223_372_586_610_589_697);",
-            "const detour: float32 = viaDouble(9_223_372_586_610_589_697);export function main(): void {}",
-            "export function readExact():float32{return exact;}",
-            "export function readDetour():float32{return detour;}"
-          ],
-          "library": true,
-          "accepted": ["direct", "viaDouble", "main", "readExact", "readDetour"],
-          "calls": [
-            { "call": "readExact", "gives": 9223373136366404000 },
-            { "call": "readDetour", "gives": 9223372036854776000 },
-            { "call": "direct", "with": [{ "integer": "9223372586610589697" }], "gives": 9223373136366404000 },
-            { "call": "viaDouble", "with": [{ "integer": "9223372586610589697" }], "gives": 9223372036854776000 }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "integer-float32-rounds-once-from", "library": true, "accepted": ["direct", "viaDouble", "main", "readExact", "readDetour"],
+        "calls": [{ "call": "readExact", "gives": 9223373136366404000 }, { "call": "readDetour", "gives": 9223372036854776000 }, { "call": "direct", "with": [{ "integer": "9223372586610589697" }], "gives": 9223373136366404000 }, { "call": "viaDouble", "with": [{ "integer": "9223372586610589697" }], "gives": 9223372036854776000 }]
+      }]
     },
     {
       "rule": "reached NaN and comparisons keep float32 IEEE results through selected source calls",
-      "cases": [
-        {
-          "name": "reached-nan-comparisons-keep-float32",
-          "source": [
-            "function divide(left: float32, right: float32): float32 { return left / right; }",
-            "export function less(left: float32, right: float32): boolean { return left < right; }",
-            "function equal(left: float32, right: float32): boolean { return left === right; }",
-            "function negate(value: float32): float32 { return -value; }",
-            "const notNumber: float32 = divide(float32(0.0), float32(0.0));",
-            "const below: boolean = less(divide(float32(0.0), float32(0.0)), float32(1.0));",
-            "const same: boolean = equal(divide(float32(0.0), float32(0.0)), divide(float32(0.0), float32(0.0)));",
-            "const zeroPair: boolean = equal(float32(0.0), negate(float32(0.0)));export function main(): void {}",
-            "export function readNotNumber():float32{return notNumber;}",
-            "export function readBelow():boolean{return below;}",
-            "export function readSame():boolean{return same;}",
-            "export function readZeroPair():boolean{return zeroPair;}"
-          ],
-          "library": true,
-          "accepted": ["less", "main", "readNotNumber", "readBelow", "readSame", "readZeroPair"],
-          "calls": [
-            { "call": "readNotNumber", "gives": { "float": "NaN" } },
-            { "call": "readBelow", "gives": false },
-            { "call": "readSame", "gives": false },
-            { "call": "readZeroPair", "gives": true },
-            { "call": "less", "with": [{ "float": "NaN" }, 1], "gives": false }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "reached-nan-comparisons-keep-float32", "library": true,
+        "accepted": ["less", "main", "readNotNumber", "readBelow", "readSame", "readZeroPair"],
+        "calls": [{ "call": "readNotNumber", "gives": { "float": "NaN" } }, { "call": "readBelow", "gives": false }, { "call": "readSame", "gives": false }, { "call": "readZeroPair", "gives": true }, { "call": "less", "with": [{ "float": "NaN" }, 1], "gives": false }]
+      }]
     },
     {
       "rule": "float16 and bfloat16 round directly, preserve the selected type and print its shortest digits",
       "cases": [
         {
-          "name": "small-direct-rounding",
-          "source": [
-            "function half(x: float64): float16 { return float16(x); }",
-            "function short(x: float64): bfloat16 { return bfloat16(x); }",
-            "const a: float16 = half(1.0004882812500002);",
-            "const b: bfloat16 = short(1.0039062500000002);",
-            "const c: float16 = 1.000488281250000000001;",
-            "const d: bfloat16 = 1.003906250000000000001;",
-            "export function direct(x: float64, y: float64): boolean {",
-            "  return a === 1.0009765625 && b === 1.0078125 && c === a && d === b && half(x) === a && short(y) === b",
-            "      && half(float64(float32(x))) === 1 && short(float64(float32(y))) === 1;",
-            "}"
-          ],
-          "calls": [{ "call": "direct", "with": [1.0004882812500002, 1.0039062500000002], "gives": true }],
-          "library": true,
-          "accepted": true
+          "name": "small-direct-rounding", "calls": [{ "call": "direct", "with": [1.0004882812500002, 1.0039062500000002], "gives": true }],
+          "library": true, "accepted": true
         },
         {
-          "name": "small-generic-domains",
-          "source": [
-            "function halfway<T extends float16 | bfloat16>(x: T): T { return x + 0.0009765625; }",
-            "function different<T extends float16 | bfloat16>(x: T, b: boolean): T { return b ? 1.0078125 : x % 1.5; }",
-            "export function check(x: float16, y: bfloat16): boolean {",
-            "  const xs: float16[] = [x, halfway(x), different(x, false)];",
-            "  const ys: bfloat16[] = [y, halfway(y), different(y, true)];",
-            "  return xs[1] === 1.0009765625 && ys[1] === 1 && xs[2] === 1 && ys[2] === 1.0078125;",
-            "}"
-          ],
-          "calls": [{ "call": "check", "with": [1, 1], "gives": true }],
-          "library": true,
-          "accepted": true
+          "name": "small-generic-domains", "calls": [{ "call": "check", "with": [1, 1], "gives": true }], "library": true, "accepted": true
         },
         {
           "name": "small-text-and-parse",
-          "source": [
-            "export function show(x: string, y: string): string {",
-            "  const a = float16.parse(x); const b = bfloat16.parse(y);",
-            "  if (a === null || b === null) return `none`;",
-            "  return `${a} / ${b}`;",
-            "}"
-          ],
           "calls": [
             { "call": "show", "with": ["1.000488281250000000001", "1.003906250000000000001"], "gives": "1.001 / 1.01" },
             { "call": "show", "with": ["1.00048828125", "1.00390625"], "gives": "1 / 1" },
@@ -138,21 +43,11 @@
             { "call": "show", "with": ["65520", "1"], "gives": "none" },
             { "call": "show", "with": ["1", "1e39"], "gives": "none" }
           ],
-          "library": true,
-          "accepted": true
+          "library": true, "accepted": true
         },
         {
-          "name": "small-exact-integer",
-          "source": [
-            "function rounded(v: uint64): bfloat16 { return bfloat16(v); }",
-            "const first: bfloat16 = rounded(9259400833873739777);",
-            "export function integer(v: uint64): boolean {",
-            "  return rounded(v) === first && first === 9295429630892703744 && bfloat16(float64(v)) === 9223372036854775808;",
-            "}"
-          ],
-          "calls": [{ "call": "integer", "with": [{ "integer": "9259400833873739777" }], "gives": true }],
-          "library": true,
-          "accepted": true
+          "name": "small-exact-integer", "calls": [{ "call": "integer", "with": [{ "integer": "9259400833873739777" }], "gives": true }],
+          "library": true, "accepted": true
         }
       ]
     }

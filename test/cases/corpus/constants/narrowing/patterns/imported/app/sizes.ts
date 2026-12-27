@@ -1,0 +1,1 @@
+export const { low, high } = { low: 1, high: 2 };

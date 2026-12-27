@@ -1,0 +1,1 @@
+function f<T extends Copyable>(item:T):void{}class Unique{}function f(item:Unique):void{}function run():void{f<Unique>(new Unique());}export function main(): void {}

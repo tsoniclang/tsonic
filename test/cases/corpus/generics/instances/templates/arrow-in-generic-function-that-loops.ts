@@ -1,0 +1,1 @@
+function make<T>(step:()=>T):int32 {return 1;}function use<T>():int32 {return make<T>(():T=>{for(;;){}});}export function f():int32 {return use<boolean>();}

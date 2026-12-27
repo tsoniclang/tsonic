@@ -1,0 +1,1 @@
+interface Service{apply<T>():void;}class Concrete implements Service{apply<U>():void{}}function call<A extends Service>(a:A):void{a.apply<void>();}function run(c:Concrete):void{call(c);}export function main(): void {}

@@ -1,0 +1,1 @@
+export function f(a: int64): void {}

@@ -1,0 +1,1 @@
+export function run(x: float64): string { return `${x}`; }

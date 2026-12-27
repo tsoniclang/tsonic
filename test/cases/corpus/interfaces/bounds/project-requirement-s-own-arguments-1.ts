@@ -1,0 +1,1 @@
+interface Change<V>{patch(this:mut<this>,prior:V,other:this):origins<V,prior>;}function update<T extends Change<int32>>(a:mut<T>,b:T):int32{return a.patch(1,b);}export function main(): void {}

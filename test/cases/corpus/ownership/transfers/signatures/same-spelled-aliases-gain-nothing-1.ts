@@ -1,0 +1,1 @@
+type owned<T>=T;function inspect(value:owned<int32>):void{}export function main():void{inspect(1);}

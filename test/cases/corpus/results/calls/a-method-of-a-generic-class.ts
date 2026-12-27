@@ -1,0 +1,2 @@
+class Box<T extends ImplicitlyCopyable> { v: T; constructor(v: T) { this.v = v; } go<U extends ImplicitlyCopyable, V extends ImplicitlyCopyable>(x: U, y: V, n: int32): int32 { return n === 0 ? (is<string>(x) ? 1 : 2) : new Box<U>(x).go<V>(y, this.v, n - 1); } }
+export function run(n: int32): int32 { return new Box<int32>(1).go("a", true, n); }

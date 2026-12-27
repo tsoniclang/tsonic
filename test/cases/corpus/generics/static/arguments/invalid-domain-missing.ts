@@ -1,0 +1,1 @@
+class Dim<N extends comptime>{}function f(n:Dim<n>){}

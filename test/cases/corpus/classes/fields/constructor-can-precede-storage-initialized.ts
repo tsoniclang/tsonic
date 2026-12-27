@@ -1,0 +1,1 @@
+class State { public constructor(x:uint8){this.first=x;this.second=this.first;this.first=1;}public first:uint8; private readonly second:uint8; } export function main():void {new State(255);}

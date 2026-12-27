@@ -1,54 +1,94 @@
 # Part 24: what a native target gets
 
-A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that C#, Mojo and Rust need and JavaScript does not, and those that a target needs while it writes the releases of a body. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
+Every writer reads one checked Program. [Part 0](program/checked-program.md#the-checked-program) defines its meaning. Selection gives what the output needs. State identifies the occupied storage and its permitted uses. Structure follows the parts of a closed type. Control gives the next work and destination. The writer chooses syntax, layout, ABI and platform support.
 
-The program analyses run after verification, on request. They cannot refuse a program. JavaScript requests the release and link analyses but pays nothing for queries used only by native targets.
-
-For calls, dependencies, exits and frame requirements, walk `Verified.nextReached(start)` from [part 0](00-core-and-program.md). In written order use `Verified.reached(id)`. The analyses of representation and possible aliasing use `allOperations` where they need a complete structural view of the body. A row's entry and completion are separate questions.
-
-**The rule of all answers.** Each has one side that is always correct and costs something, such as an object on the heap or an input that is not needed. Where something is not known, the answer is that side. No answer is a guess, and no backend makes a second calculation of its own.
+Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact refers to published rows, may includes every possibility, must grants permission only with a proof. Analyses run on demand after verification. They cannot reject the language. A missing required fact, foreign id or inconsistent witness stops publication. Empty means none, Impossible requires a proof, an unavailable optimization requires the general representation. An unsupported platform operation has a Refusal.
 
 ## 1. Files
 
-| File | Owns | Does not |
+| File | Owns | Excludes |
 | --- | --- | --- |
-| program/targets/type-names | selected public aliases and stable codes of closed types | native spellings and manifest serialization |
-| program/targets/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
-| program/targets/callers | which bodies, calls and releases reach something | what a target does with the answer |
-| program/targets/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
-| program/targets/flags | which flags a release reads, the changes on each operation and the flags declared in each scope | variable names, storage and statements |
-| program/targets/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
-| program/targets/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
-| program/targets/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
-| program/targets/releases | the release lists of a body without the steps that do nothing in this program, each different list with one number | writing a list |
-| program/targets/exits | the exits of each operation, which of them exist with the types of this program, and which releases can fail | what a handler looks like |
-| program/targets/regions | which operations of a scope the `try` of the target contains, and whether it needs a `finally` | writing it |
-| program/targets/cases | the different lists of one `try`, and the number that each exit gives to the variable that chooses between them | that variable |
-| program/targets/supply | which given link belongs to each function without a body | what a link says, and whether it fits |
-| program/targets/refusal | the form of a refusal of a target, its place, and the refusal of what a target does not have yet | the other codes and texts of a target |
+| program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
+| program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
+| program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
+| program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
+| program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
+| program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
+| program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
+| program/types/public-names | Stable names of selected public types and aliases | Native spelling |
+| program/targets/supply | Match external demands with available links | Loading a package |
+| program/targets/refusal | Attribute a refusal to the selected source site | Language checking |
+| program/targets/releasing | Combine end facts with the storage work of a writer | Choosing the checked end |
+| program/targets/shared-owners | Derive exposure and possible thread crossings for selected payloads | Choosing physical counts |
+| program/targets/control/releases | Project the verified starts and their actions for a writer | Deciding control |
+| program/targets/control/exits | Mark retained actions and outgoing work for each projection | Inventing additional transfers |
+| program/targets/control/flags | Retain observed flags and their changes | Deciding occupancy |
+| program/targets/control/regions | Group starts by the checked destinations they share | Inferring destinations from cleanups |
+| program/targets/control/cases | Classify retained answers for a region | Changing the selected answer |
+| program/targets/control/stays | Prove when a value stays within an activation | Selecting a native allocation |
+| program/targets/control/frames | Prove when a producer frame can use local storage | Determining producer progress |
 
-All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
+These are internal interfaces between shared and the writers. They are not a public package API. A writer receives an immutable Program and requests a selection for its chosen entries. Builders and checker state stay private. The following list is closed for reading program meaning. Private helper and platform code in a target still belongs to that target.
 
-## 2. Who reaches what
+| Import owner | Admitted names and operations |
+| --- | --- |
+| `base` and `platform` | Numeric domains, text, identity, immutable runs, containers, diagnostics and the platform operations needed to write source. No route from a container to a program builder. |
+| `types` and `core` | Only the identifiers, enums, operation, operand, signature, checked body, result and storage row types of part 0, the closed type forms of part 1, the tests on those forms and the operation constants of part 0. Read a row only through its body or Program. No construction of a verified row. |
+| `program/rows` | Program and the return types of the queries of part 0 sections 6 and 7. A read-only projection of those fields. No mutation of the source tables. |
+| `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess and the [placement view](program/construction-and-queries.md#placement-at-one-use). Read ordered operation and action uses. They cannot grant a loan or add a destination. |
+| `program/targets/releasing`, `program/targets/shared-owners` | Construct `Releasing(program, selected, own)` and `SharedOwners(program, selected)` for the same selection. Read has, throws, hookThrows, group and reached, cross respectively. |
+| `program/targets` | The read-only kernel plan of part 25 for selected launches and the selection and facts below and their projections. Only a selected program supplies checked results. The writer supplies entries, marked external uses, storage needs and its available links. |
+| Shared queries for loans, names and target access | LoanFlow, LoanSources, the projection and crossing queries of part 0, selected public names, checked attributes and the operations allowed by parts 27 to 30. No target invokes verification, typing, lowering, instance creation or the evaluator to replace an answer. |
+| Writing source text | Shared output buffers, escaping, Unicode data, pattern reader, manifest and source location utilities. They consume text or the rows above. They cannot inspect bodies by another route. |
 
-    export class Callers {
-        constructor(program: Program, bodies: BodyList);
-        startsTask(): Reached;
-        uses(constants: Uint32Vector, externals: Uint32Vector): Reached;    // one for each marked row of `program.rows`
+The list of semantic exports consists only of the types, constants and queries named here, in the remaining sections of this chapter and in part 0, plus their read-only field types. A class name does not export a constructor. Use readers supplied by the selection. A query that takes target inputs may build its own local index. Maintain the symbol list at the shared interface. Check imports after resolving aliases, relative paths, type-only imports, re-exports, generated code and transitive project dependencies. Check member access and construction against the same list. Fail the architecture test on an unlisted name, a write to a checked row, a raw table behind a query, a second route selector or a target constructing a proof. Compile one allowed reader per group. Reject fixtures that import the checker through a re-export, call a private constructor, select a handler from matching release lists or replace a missing required answer with false. For semantic duplication also run the same selected examples through the evaluator and all writers, including `if (c) break; else continue;` with empty work. A module check alone cannot prove program behavior.
+
+Use immutable records and runs. No public constructors for program facts. The signatures specify readable fields or projections. A writer may index them for output. Follow `nextReached` for execution dependencies and `reached` in written order. Use `allOperations` only for structural questions such as aliasing and representation. Entry and completion differ.
+
+## 2. Selection
+
+**Selection for one output**
+
+    select(program: Program, choices: List<ById(entry) | ByName(root, name)>)
+      → Selection | SelectionIssue(position: uint32?, reason)
+    Selection { entries: List<Entry>, demand: List<Demand>, index: DemandIndex, contents: TypeContents,
+                bodies: BodyList, loans: LoanFlow, names: TypeNames, kernels: part 25 plan,
+                attributes: List<uint32> }
+    Demand { subject: checked id, reason: role, origin: Origin, home: ModuleId,
+             source: subject origin and position?, body: uint32?, operation: OperationId? }
+
+Use this library throughout the four questions. Select run alone. Assume the old task may fail when ended.
+
+    function observe(t: Task<int32>): void {}
+    export function run(x: mut<Task<int32>>, y: owned<Task<int32>>): void {
+        try { x = move(y); } catch (err) { observe(x); }
     }
-    export class Reached {
-        body(number: uint32): boolean;                   // the number in `BodyList`
-        release(type: TypeId): boolean;
-        value(type: TypeId): boolean;                    // calling a function value of the type
-        requirement(id: Id<Requirement>): boolean;       // calling a function of an interface, by its row in `InterfaceLayout.requirements`
-    }
-    export function requirementAt(program: Program, type: TypeId, position: uint32): Id<Requirement>;
+
+The selected entry identifies run at its exporting root. Its signature demands the task type. The write demands End for the previous task. Its possible failure reaches observe even if no written call in the protected body can fail. Neither the type alone nor the unused result of observe selects anything else.
+
+Read the exact entries and the may closure of their uses. Each subject keeps one row per reason with its first origin. Keep the exporting home in the key for links across modules. Include source identity where spellings, declarations or attributes matter. Body and operation name the first site if there is one. Null source denotes a synthetic use. Order by first discovery, entries in request order, direct dependencies in part 0 order, then a queue in insertion order. Revisit on additional facts, preserving the first site. Consume all uses even when they share a key.
+
+`select(program, choices)` resolves all requests before creating the immutable selection. For an application require empty choices, otherwise ApplicationChoices. Return one entry for main with its checked module, name and instance. For a library require at least one choice, otherwise NoLibraryEntry. ById names an entry by its position in this program, like every other id. A position outside the entries gives InvalidId. An id carries no reference to its program, and a caller uses it only with the program that gave it. ByName requires a root of this library (InvalidRoot otherwise). Match the exported spelling there. No matching instance gives Missing and several distinct concrete instances give Ambiguous. Check duplicates by resolved root and exported spelling across both choice forms. A second request gives Repeated. Return the first issue in request order with its zero-based position, null for a whole-request issue. On success give entries in request order. In `export { f as g }` select g at its exporting root.
+
+**Type and end.** Select types in boundary signatures, bodies, places, arguments, frames, yields, reachable constants, device calls and releases. Follow required components to closure. Separately mark End on each possible end, including an owned outward result, captures, implementations, abandoned deliveries, close and implicit element disposal. Follow remaining owned parts transitively, excluding an arm only with proof at every contributing end. Add all necessary hooks to execution demand. Missing hooks are an error. Borrowing Box for `inspect(b: Box)` alone needs layout. Returning an owned Box also needs its end. An unrelated export alone demands neither.
+
+**Delivery.** A reached InterfaceBuild marks the delivery id for construction and, when owned, ownership. Keep first use for each reason. In `const x:Named=new Person()` the owning use remains even if a later use lends it.
+
+**Code.** Include called and value bodies, constants and external applications. Mark cross-module uses for linking. Discover each arrow in body order at its defining home. In `export function make(n:int32):()=>int32 { return ()=>n; }` the arrow stays with make.
+
+**Device.** Keep host and device demand distinct. The part 25 plan covers only selected launches, including all possible guarded variants and closed device instances. Mark device placement before a kernel argument at the same call. Mark a capability separately from execution. In `if (enabled) runKernel(k)` use the first reached site. Visit host providers first, then selected launches and device calls in order. For each launch use its [checked instances and calls](25-kernels.md#published-tables), in instance order and then written operation order. The same device can contribute different calls to different launches. Keep one device identity in the selection, and include the calls of every selected launch. Give Supply one position per closed external application in first provider-use order. Device has and fail require checked descriptors only. An independent host use can still need a link. Other device operations require their declared providers in an emitted domain. Apply the platform rule of part 25 before enumerating Supply. Keep checked uses in each domain, including descriptions and first sites. Restrict executable link demand, duplicate and missing checks, helper code and dependencies to emitted domains. When JS omits device code a device-only use needs no JS provider. An independent selected host use of the same application still requires the host link at its first host site. A writer cannot omit a required domain at will.
+
+**Names and attributes.** Preserve each selected alias with root, spelling and origin in declaration order. For `export type Other=Pair` keep both selected names. Follow the actual source identities of selected exports, signatures, members, parameters, layouts, calls and external declarations before erasure. `Selection.attributes` gives the positions of their requests in [Program.attributes](target-access/27-attributes.md#publication), each once in source order. Equal types do not select an unused annotated alias. Check malformed directives everywhere, unsupported markers only on selected subjects.
+
+For example, let `Old` and `New` both name `{ total: int32 }` and mark only `Old` and its field. Selecting `run(x: New)` alone selects neither request. Selecting `run(x: Old)` or `run(x: New, y: Old, z: Old)` selects both once. The layout is shared. A marker placed on the single native type applies to all its users. A writer must [refuse an unrepresentable distinction](target-access/27-attributes.md#publication).
+
+**Call dependencies.** Index demand backwards from task starts or marked constants and external uses. Include all possible uses, even when the first has already been recorded. An empty mark set seeds no uses. Read body by BodyList number, release and callable value by type, requirement by declared id at a checked position. Use matching homes and origins from demand. `DemandIndex` indexes membership in the selection. `Callers` and `Outside` use that index. `Reached` answers the requested dependency question.
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
 
-An outside caller can release an owned result. `Reach` includes the hooks of that result and its parts from each selected export module, including a module that re-exports the function. Several exports can use one definition. This is a link dependency. The returning body transfers the result without adding a release or a failure edge.
+An outside caller can release an owned result. Selection includes the hooks of that result and its parts from each selected export module, including a module that re-exports the function. Several exports can use one definition. This is a link dependency. The returning body transfers the result without adding a release or a failure edge.
 
-For `Reach`, `Callers` and `Exits`, `program/targets/releasing` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
+For selection, `Callers` and the checked control view, `releasedElement` in `program/types/type-contents` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
 
 **Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.
 
@@ -76,14 +116,18 @@ For `Reach`, `Callers` and `Exits`, `program/targets/releasing` answers which ty
 
 The program is closed, and a function type never becomes another one, so all function values of a type and all classes behind an interface are known. The one who calls a value does not know which of them it is. So the answer that both sides use is that of the type: `value` for all functions of this type, and `requirement` for all functions at this position. A function whose own answer is no gets a small function of the backend in front where the answer of the type is yes.
 
-**What comes from outside** (`program/targets/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. For an interface given to outside code, follow every declared slot. For an interface received from outside, follow a slot when the program reaches a call to it. In both cases use the closed requirement signature, skipping the receiver. A slot needs no local implementation to carry a value. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
+**What comes from outside** (`program/types/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. For an interface given to outside code, follow every declared slot. For an interface received from outside, follow a slot when the program reaches a call to it. In both cases use the closed requirement signature, skipping the receiver. A slot needs no local implementation to carry a value. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
 
-The two sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](00-core-and-program.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
+The received and supplied sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](program/construction-and-queries.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
 
 | Question | Begins at |
 | --- | --- |
 | `startsTask` | each body with the form of an async function or of an async generator, each reached `Background` operation and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
 | `uses(constants, externals)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one, and each call of a marked external function. The backend marks the constants that its platform makes at run time, and the functions whose link asks for the object. |
+
+For `Releasing(program, selected, own)`, give one native storage bit per type. `has(type)` starts with that storage or an end that does something (`contents.visible(type)`). Propagate these marks from owned parts to their containers. The presence of a cleanup plan alone does not require native work. `throws(type)`, `hookThrows(type)` and `group(type)` read the selection’s type contents unchanged. Use the action’s failure answer for a particular end. Two suppliers of the same task type can differ on close.
+
+`SharedOwners(program, selected)` follows the exposure edges from selected external applications and library entries. `reached(type)` tests exposure. `cross(payload)` tests whether a Shared or Weak of the payload is exposed. Neither query grants a transfer.
 
 Something is reached by one of two questions exactly if one of the answers says so, so a backend that has one object for both asks both.
 
@@ -94,14 +138,37 @@ Something is reached by one of two questions exactly if one of the answers says 
     function each(list: Person[], f: (p: Person) => void): void { … f(p); … }     // yes, if one function of this type in the program does
     class Job { readonly task: Task<void>; … }                                    // its release: yes
 
-A graph with one node for each body, each external function, each constant and each requirement, and two for each type: its release and a call of a value. One pass answers each question.
+Use one node for each body, each external function, each constant and each requirement, and two for each type: its release and a call of a value. One pass answers each question.
 
-## 3. What stays in its function
+Answer Outside.gives by receipt and crosses by either direction. Use the part 0 loan graph directly for accesses, crossings, supports and last uses. A stopped edge limits storage propagation only. The earlier `const n=list.count` cannot be delayed across `change(list)` when `use(n)` follows. Always keep the original temporary if the part 0 nesting proof fails.
 
-    export class Stays {
-        constructor(body: Body);
-        inside(operation: OperationId): boolean;
-    }
+## 3. State
+
+**Storage at a departure**
+
+Read the verified action’s guard. Always means present, ByFlag tests its bit and IfReady tests the offer’s occupancy. A false guard skips the work. RunEnd names the place. EndRemaining names the live parts. Use `replaced(start)` for the previous occupant of a write. At a wait, `frame(start)` gives the exact saved places with their parts, supports and indices. Read `live(operation)` for the union over possible suspensions.
+
+In run, Replace holds the incoming task separately from the old task in x. The Move emptied y. Install stores the incoming task even if the old end failed, so observe sees it in x. There is no second live y to end.
+
+The producer closes exactly once from its current state. Before the first request use the closed route of Start for any unopened inputs. At a suspension use the frame’s closed start. After termination close is inert. One cleanup may receive a producer at different stages. The producer distinguishes these cases at run time. Omit a test for unopened input duties only when there are none. Inspect the current tag for a union’s active arm. The verifier remains responsible for proving ownership and progress.
+
+Read the receiver, stores and symbolic intervals below with their producing operations. Give exact ids and endpoints. A failed construction proof permits no grouping.
+
+Read `Instance.form.receiver` independently of grouping. The receiver is the original Begin result in the constructor result slot. In `constructor(x:int32){this.x=x;}` use that receiver. Absence of such a Begin means no construction. Reject conflicting roots.
+
+A complete construction run consists of a Begin, contiguous first stores to distinct direct fields covering the object and its matching Complete in one block. Ask `construction(program, code, outline, begin)` in `program/reads/construction` with the body’s existing Outline. Return null unless the Begin and all those operations are reached and every possible Replace at each write has FirstStore. Require at least one such Replace per write. Use the closed field count, including zero. A successful Construction gives `complete`, `count()` and `at(i)` returning Store with `operation` and zero-based `field`. An index outside that run is a compiler error. The proof grants no change of input or exit order. Read operation ids and field positions in execution order. If the proof fails, use the separate operations. In `const p:Pair={ b:f(), a:g() }` keep f before g.
+
+For a list pattern use `pattern(body, operation)` from `program/reads/pattern`.
+The operation must be an UnpackList in that body. Read the original count before moving any element.
+
+    Pattern.count() → uint32
+    Pattern.at(i) → Interval { first: uint32, after: uint32?, destination: SlotId? }
+
+There is one gap before each named index, then a final gap and, if requested, a tail. Include empty gaps. Index from zero in this order. An index outside the pattern is a compiler error.
+A gap starts at zero or just after the preceding named index. It ends before the next named index, otherwise at width with a tail or at the original count without it. The tail runs from width to the original count. Null after means that count. Clip both ends to it. For a fixed array the count is its length.
+The destination is the skipped slot for a gap, the tail slot for a tail and null for unclaimed storage. In `const [x]=move(xs)` the first gap is empty and the final gap starts at one when present.
+
+**Storage permissions.** Read the following must facts on this body. A failed proof requires the general representation. For each operation read locality and frame containment, for each slot its unique maker and for each call its frame body. For each body read the exact recursion group. The optional unique maker and frame body are absent without proof.
 
 For a `ClosureBuild`, for an `InterfaceBuild` that owns its object, and for a `Call` whose result is a task or a sequence. `inside` means that one place in the storage of the running function is enough for the environment, the object or the frame:
 
@@ -118,144 +185,158 @@ An `await` and the step of a loop take a task or a sequence and do not let it le
 
 In a body that waits the place is in its frame. If a target moves a frame between two steps, it must not point into the frame from there. It then uses an object of its own, which is always correct.
 
-## 4. Tasks and sequences
+## 4. Structure
 
-    export function makerOf(rows: BodyRows, fillers: Fillers, slot: SlotId): OperationId | null;    // the only call that made what is in the slot
-    export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null;        // the body of a task or generator
-    export class Frames {
-        constructor(program: Program, bodies: BodyList);
-        inside(body: uint32, call: OperationId): boolean;         // the frame of the callee lies in the frame of the caller
-        circle(body: uint32): uint32 | null;
-    }
+**Properties of closed types and their parts**
 
-Mojo uses `makerOf` and `frameBody` to specialize the end of an awaited task whose producer is unique. A direct async call or resolved closure has a frame of its body. A synchronous function returning another task has no frame of its own. The separate `Frames` query concerns placement. It is unnecessary for a direct end. A background task escapes its caller.
+    Selection.contents: TypeContents
+        each closed TypeId → ordered edges (part path, TypeId, labels),
+                             read and change dependencies, duties, effects,
+                             group if recursive, exposure and crossing
 
-`makerOf` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
+In run a Task<int32> can have a failing end. Its result is delivered by running the task. It is not a stored field to dispose of when x changes. A mutable loan of the slot needs support and gives no ownership of the slot. Replacing the occupant uses the separate right to change it.
 
-`inside(call)` is true if all of this holds:
+`PartPath` is a closed choice. `FieldPart`, `ArmPart`, `ArgumentPart`, `WeakPart` and `DeliveryPart` give a position in the corresponding list. `InputPart` gives an input position. It and `ResultPart` identify the requirement for a method signature, absent for a callable type. `CapturePart` gives the closure and capture position. `ImplementationPart` identifies the delivery. Use the row ids for requirements, closures and deliveries. Only an implementation or a capture needs a separate demand before its type contributes to a layout.
 
-1. The target is a known instance or a known arrow of this program.
-2. `Stays.inside(call)`.
-3. `makerOf` finds this call from every `await`, every step of a loop and every release that ends the value. So the caller always knows whose frame it is.
-4. A task does not live across another suspension than its own `await`. Otherwise it has to go on alone while the caller waits for something else. A sequence runs only when it is asked, so this does not concern it.
-5. The caller and the callee are not in the same circle.
+TypeContents gives the ordered edges of each closed type. Each edge identifies the part by declaration, argument, position, type or delivery as appropriate. Preserve its part type, ownership, inline possibility and whether this is a support, signature or exposure edge. Multiple labels can apply. The same edge can propagate a duty without permitting inline storage. Read one labelled relation, with a least closure per property. For an edge from container to part propagate exposure down, part properties up. Cycles require no recursive expansion.
 
-`circle` gives the group of bodies that call each other so that 1 to 4 hold, or null. Without rule 5 their frames would contain themselves.
+If the payload cannot cross, all owners of every `Shared<T>` stay on the thread that made it, and a plain count is enough. The answer is for a type, because two objects of one type have the same code. An `Atomic` or a `Mutex` whose type is never exposed is used on one thread as well: a plain field is enough, and nobody waits for the lock.
 
-    await load(i);                                   // inside
-    const t = load(i); … await move(t);              // inside, if nothing waits in between
-    const a = signal(e); await other(e); await move(a);   // not inside: `a` has to go on during the `await`
-    async function walk(n: Node): Task<int32> { … await walk(n.next); … }    // not inside: a circle
-
-## 5. What lives across a suspension
-
-`live(operation)` in the facts names every slot that has to be in the frame. This includes the sequence of a loop and of `yield*`, the count and the index of a loop, and every temporary without a name.
-
-**A loan in a temporary** can live across an `await`, as in `use(rows()[at], await step())`. A target that cannot keep a loan in its frame makes it again from its place, which `Fillers.loan(slot)` gives. No statement runs again for this. The slot in which the place lies and the slots with an index in it are temporaries too ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)), so `live` names them. A loan of a named local does not live across an `await` (SUSPEND03).
-
-**A loan of a loop** lives across an `await` too: that of the source, of an item, of a key or a value, and of a part of one of these ([part 9](09-concurrency.md#loops-that-wait)). Its slot can have a name. `Fillers.lent(slot)` gives the `Borrow` that made it, also through the `Write` that put it there, and answers for a temporary as `loan` does. `live` names the slots in its place. The place can go through another such loan, which is made again first.
-
-The rest follows from the facts by two rules, and needs no answer:
-
-- **Flags.** The frame has each flag whose scope contains a suspension.
-- **A pending exit.** If a suspension lies in a finalizer, the frame also has which of the `continuations` of this `Protect` waits. The value of the exit is in a slot, which `live` names.
-
-## 6. What is filled at a way out
-
-The exits in the facts give this for every value that owns something, also for the edge `closed` of each suspension: the release stands in the list, and if it depends on the way, a flag says so. A release that only gives storage back is there too, with `plain`.
-
-**A value that is copied implicitly has no release,** for example a `string` or a record of numbers. A platform on which such a value owns storage keeps it in a form that releases itself: a local variable of the platform, and in a frame a field that is empty at first, such as an empty text or an optional value. **Reason:** nobody can see when the storage of a text ends, so no order has to be kept. A list of these values at each way out would make the facts of every program longer for something that the platform does itself.
-
-## 7. Owners of a `Shared` on other threads
-
-    export class SharedOwners {
-        constructor(program: Program, bodies: BodyList);
-        reached(type: TypeId): boolean;                  // code outside of the program can have a value of this type
-        cross(payload: TypeId): boolean;                 // for `Shared<T>` and `Weak<T>` with this T
-    }
-
-If `cross` is false, all owners of every `Shared<T>` stay on the thread that made it, and a plain count is enough. The answer is for a type, because two objects of one type have the same code. An `Atomic` or a `Mutex` whose type is not `reached` is used on one thread as well: a plain field is enough, and nobody waits for the lock.
-
-No operation of the language starts a thread. So a value can only get there through code outside of the program, and `cross` is true if the type is contained in one of these:
+No operation of the language starts a thread. So a value can only get there through code outside of the program, and a payload may cross if the type is contained in one of these:
 
 - an input or the result of an external function that the program uses, also as a loan, and its type arguments,
 - an input or the result of a function that a library exports for callers of the platform.
 
 "Contained" goes through everything: fields, elements, arms, arguments, the content of a `Shared`, a `Weak`, a `Mutex` or a `Guard`, what a loan refers to, the captures of every arrow with this function type, the inputs and results of every closed interface slot, and each concrete class delivered behind the interface. Code outside the program may own a value in a slot signature even when the program never calls that slot. This count gives no permission to transfer a value. An external function that keeps nothing counts too: what it does with threads is not described.
 
-## 8. Releases
+### Owned parts and release groups
 
-`program/targets/releasing` computes release behavior for every backend. The target supplies only the storage obligations of its platform.
+A field, element, key, mapped value, union member, owned capture, possible implementing class or payload of Shared, Mutex or Atomic is owned. Stop at a loan, Weak or guard and at a task or sequence result whose close is a call. Group by strongly connected components of ownership even for plain ends. Give no group outside a cycle. A [chain of values](program/checked-program.md#5-control-releases-and-failure) must not require a call stack proportional to its length.
 
-    export class Releasing {
-        constructor(program: Program, bodies: BodyList, own: Uint32Vector);
-        has(type: TypeId): boolean;                      // the release does something
-        throws(type: TypeId): boolean;                   // it can end with an error
-        hookThrows(type: TypeId): boolean;               // its own hook can, without the parts
-        group(type: TypeId): uint32 | null;
-    }
-
-`own` has one for each type for which the platform itself has something to do, such as an `Atomic` where nothing collects garbage. A function type releases what any arrow of this type owns, and an interface what any class behind it owns.
-
-**`group`** names the types of which one can own another one of the same group at any depth. A chain of such values can be as long as the data, and [its release must not need a stack that grows with it](00-core-and-program.md#5-releases). `group` does not depend on `own` and not on `has`: on a platform without a garbage collector a chain without any cleanup method needs the storage of each part given back too. A backend leaves out the types that its platform releases itself.
-
-| Edge from a type to one that owns it | |
+| Mark | Seed and propagation |
 | --- | --- |
-| a field, an arm, an element, a key, a value of an entry | also of a type without a `Cleanup` |
-| the value of a `Shared`, a `Mutex` or an `Atomic` | the last owner releases it |
-| the type of an owned capture | the function type of the arrow |
-| a class | each interface behind which a value of it is |
+| Finish | Declared explicit finish. Follow every possible owned part including captures. A handle finalizer cannot finish an owned `Box<Ticket>`. |
+| Visible | A language end with work or possible observation. Include last strong release when a Weak upgrade could distinguish its timing, including outside observers. Propagate through ownership. In `const w=x.weak(); return w.upgrade()!==null;` keep the last strong end after the upgrade. |
+| Hook failure, end failure | Use checked hook effects for the first. Include all direct end failures, close effects and failing owned parts for the second. Preserve the supplier proof at an individual action. Storage cannot add failure. |
+| Contains loan | Take the disjunction of the part 0 read and change marks. Follow owned parts and dependencies through loans, Weak and Guard to a fixed point for representation. Exposure can follow signatures too. These edges never transfer ownership. For a read of a View containing a loan of n, keep the backing of n through actual use. The reader owes no end of View. |
+| Native storage | The writer may spread a private set of required part types to all owning containers. A private mark cannot change any language mark. |
 
-A `Weak`, a loan and a guard own nothing. A `Task`, a `Sequence` and an `AsyncSequence` have no edge to what they give, because closing one is a call.
+An end of a callable or interface value can run an unknown implementation. An end of a producer can close it. These kinds seed both visible work and possible end failure. Use the same predicate in `types/domains/domains` for `signatures/relations/releases` and `program/types/type-contents`. Propagate the marks through owned parts only. For an individual action use the checked supplier proof. A particular action may exclude a type's possible failure. A failing action requires a may-failing type.
 
-### The releases of a body
+These are may properties of closed values. End demand in section 2 instead starts only from selected uses. A type can require Finish even when there is no End demand. The strong end of Shared can be visible with either an atomic or a local count. For each closed type publish its ordered part edges, all five language marks (Finish, Visible, hook failure, end failure and Contains loan), recursive group if any, exposure and payload crossing. Publish the active type of a constant, the optional payload if unique and the terminal type of each binding path if valid as projections on these edges.
 
-The facts have a list of releases for each [exit of a scope](00-core-and-program.md#5-releases). They hold for every program, so many steps do nothing in this one, and many exits cannot happen. Every target has to leave out the same ones, so the answer is here.
+The projections in `program/types/type-contents` return `TypeId | null`. Use `activeType(program, type, value: ConstantId)`, `optionalPayload(program, type)` and `bindingType(program, type, path: List<uint32>)`. A constant with a union wrapper has one component. Match that component against the declared type. The hook query reads the published cleanup plan directly. An interned type outside the program's layouts has no such plan and requires no storage decision. A missing required layout still prevents publication.
 
-    export class Releases {
-        constructor(code: Verified, releasing: Releasing, kept: Uint32Vector);
-        of(list: ReleaseListId | null): uint32;          // zero is the empty list
-        lists(): uint32;  count(list: uint32): uint32;  first(list: uint32): Id<ReleaseStep>;  rest(list: uint32): uint32;
-        ends(end: uint32, list: uint32): boolean;        // the first list is the end of the other one
-        throws(list: uint32): boolean;                   // a release of the list can fail
-        does(step: Id<ReleaseStep>): boolean;  fails(step: Id<ReleaseStep>): boolean;
-        all(list: uint32): IdList<ReleaseStep>;
-    }
-    export class Exits {
-        constructor(code: Verified, types: Types, releasing: Releasing, releases: Releases, outline: Outline);
-        first(operation: OperationId): ExitId | null;    // from the inner scope to the outer ones
-        after(exit: ExitId): ExitId | null;
-        happens(exit: ExitId): boolean;                  // with the types of this program
-        matters(exit: ExitId): boolean;                  // and something has to be released
-        abandons(facts: Facts, exit: ExitId): boolean;  late(facts: Facts, exit: ExitId): ReleaseListId | null;
-        replacedThrows(operation: OperationId): boolean;  shortensThrows(operation: OperationId): boolean;  endThrows(operation: OperationId): boolean;
-    }
-    export class Regions { constructor(code: Verified, outline: Outline, exits: Exits);  at(scope: ScopeId): Region | null; }
-    export class Numbers {
-        constructor(code: Verified, outline: Outline, exits: Exits);
-        cases(releases: Releases, scope: ScopeId, region: Region): Cases;
-        at(exit: ExitId): uint32 | null;  placed(exit: ExitId): boolean;  restored(scope, protect, finalizer): Restored | null;
-    }
+Resolve a constant against its stored component type or matching text arm. Require exactly one closed arm. For `const c:string | int32="x"` it is string.
 
-- `kept` has one for each release step (`code.facts.releases`) whose storage the target gives back itself, also if the type has nothing to release. A target whose platform does that for every place gives only zeros. Mojo has ones for the places that it keeps in a `Space`.
-- A step is left out if its type has nothing to release, or if the facts say that it is `plain`, except where `kept` has one.
-- `Releases.fails(step)` answers for the value in the place. For a whole slot with a [known nonthrowing function](00-core-and-program.md#which-releases-can-fail) the answer is false. The supplier is an arrow whose owned captures cannot fail on release, a named function or a function made by `code`. Every other value is unknown here, including a choice, a field, an element, a changed slot and an input. It uses `Releasing.throws(type)`. A target still gives back storage and runs any nonthrowing cleanup.
+In a two-member union with null the other member is the payload, independent of order. For `let x:string | null=null` the payload type is string. With two non-null alternatives there is no unique payload.
 
-- `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo and Rust write a list for each way out and use only `Releases` and `Exits`.
+Possible inline edges include fixed array elements, Atomic and Mutex contents, record and union parts and owned class fields. Stop at list storage. In `class Node { children: Node[]; constructor() { this.children = []; } }` no inline cycle follows.
+
+An empty binding path names the root. Each further index follows an in-range argument of an application or zero for the unique optional payload. Other steps have no answer. Never index a union by its arm order. For `function f(xs:string[] | null):void {}` path [0,0] selects string.
+## 5. Control
+
+**Next action and destination**
+
+    Verified.answer(start: StartId) → Impossible(proof) | Possible(route)
+    Route → reason, first ActionId if any, destination
+    Action → work, changes, next ActionId if any, failure answer
+
+In run, Replace ends the old occupant and Install stores the held task. The successful route enters Completed(write). If ending the old occupant fails, its FailedEnd suffix still performs Install and then delivers the error to the enclosing Handler. It does not also take Completed(write). Filtering native work cannot remove this distinction.
+
+Read part 0 on the selected verified body. Start names the site with its waiting and closing contexts. A point within this departure uses the same start and the current action id. A start is possible exactly when its answer is Possible. For each possible start follow the route to its destination even when it has no work. Crossing intervals give scopes left inside out. Arrival gives the surviving context. Use replaced on Replace starts. Read deliveries and close from the selected frame. Ready and delayed use the same delivery start.
+
+On a failed end switch to its FailedEnd start with the active context. Keep the remaining suffix, installation, lost result and new destination. Classify failures of replacement, shortening and scope ends by their corresponding possible starts and actions. Separate the body error from a failing close of its active Advance iterator. A failed next has consumed that iterator. Apply the asynchronous iteration rule in [part 0](program/checked-program.md#where-targets-may-differ) to a failing close. The close begins before the action ending an outstanding request. Its failure stays in the closing context. At ResumeWaiting continue the scope intervals of the entering start until the next start.
+
+    project(program: Program, bodies: BodyList, body: uint32,
+            retained: List<TypeId | PlaceId | RemainingPartsId | ActionId>) → Projection
+    Projection { work: marks by ActionId, changes: ordered by StartId or ActionId,
+                 flags: by scope, regions: by scope, cases: by region }
+    Region { block: BlockId, first: uint32, after: uint32, exits: IdList<Start>, cases: List<Case> }
+    Case { number: uint32, starts: IdList<Start>, answer: Possible }
+
+Read per-start work, per-action retention and possible failure, per-scope flags in id order, bits read, clears needed again and the ordered changes at each point. These are exact on the projection. A guard that may be read on a later path requires the clear. Use ids of this selection and body. An out-of-range action or operation is a compiler error even if another table or body follows it in storage. Union physical requirements for all values of a type or for one place, remaining set or action. Include containing storage and undelivered results. Empty requests no extra work. An action id selects that occurrence only. Never introduce a language end for an implicit copy. Physical storage remains the writer’s duty.
+
+The work mark on an action says whether to emit the work of this action at its position. Follow the original Action ids, including then, the selected arm and a failing action’s own answer. RunEnd, EndRemaining and Lose retain observable ends or required storage work. A false answer for Lose still consumes the pending claim. Install always stores. Select is needed if its alternatives differ in retained work, changes or control. An action id marks the indicated occurrence, including a pending result or remaining parts. An omitted physical end does not omit its checked ownership transition. Apply the retained changes even when no end call remains. No new number or reconstructed list identifies the action.
+
+A start matters when a possible route from this start requires work or retained changes before its destination. False never removes the destination. An action can fail exactly when the action’s failure answer is Possible. It uses the checked answer even for an end behind a guard. A false guard skips the work. Narrow a whole function slot only by its proved supplier. No filter can erase observable work. Account separately for physical ends of implicit copies.
+
+The region of a scope gives a sufficient protected interval or null when none is needed. Positions count direct operations of the named block from zero. Include first and exclude after, with first ≤ after ≤ block length. Include operations nested within that range. The exits run identifies exactly the ordinary boundary transfers included, also when first equals after. In an empty block both are zero and its Empty start can be included. Cases cover every applicable protected start in the interval and the specified exits. In `before(); const x=get(); risky();` an interval beginning after the store needs no end for x on failure of get. Expanding protection to cover get requires preserving that distinction. The target chooses native placement, catch or finally and may use other intervals only with equivalent protection on all starts.
+
+Cases partition the possible starts of that interval by complete answer. A writer can use a smaller work selector if its native control preserves all remaining distinctions. Read late actions and lost payloads from the selected route. A missing start, wrong body id or uncovered arrival fails compilation.
+
+For `if (c) break; else continue;` both routes can have no work. The two cases still go to different places.
 
 ### Flags for a body
 
-`ReleaseFlags(code, releases, omitted)` uses the steps for which `releases.does` is true. The target can pass an additional vector with a one at each step it handles without reading the flag, or `null` to include every such step. For example, JavaScript closes its dedicated iterator separately.
+Initialize retained flags on each scope entry in flag order including every loop restart. Mark every bit read by retained actions including selected arms, then all guards of changes needed for those bits to closure. A later read can depend on an earlier clear even outside the inner scope. At each point the projection lists changes guarded by presence before the unconditional changes of presence. Apply them in that order so an arrival test reads the old bit. Preserve every such clear before calling the end on success and failure alike. A native guard can substitute if it has the same effect on all later reads. IfReady reads the saved item occupancy directly. Exclude it from the flag dependency graph. On claim or disposal consume that one occupancy.
 
-For each scope, visit each release list at most once, including the arms of `Either`. A guarded release on the exit of an inner scope may leave the flag in use in an outer one. In this case `readAgain` tells the target to clear it on release. Mark the flags read by `Either` and `ByFlag` and the flags needed for their conditional changes. A change guard has no further conditions.
+Shorten includes the FailedEnd route for every removed part including the last. In `m.clear(); const b=open();` a failed end must never release b.
 
-Keep one list of marked flags per scope in flag order and one list of changes per operation. Zero ends each list. A link to an item gives its position plus one. The target chooses the variables or fields and emits conditional assignments first so that they can read the previous value of a guard. The lists live only while the target writes the body.
+Only the finalizer’s last completed operation or Empty on normal completion resumes its waiting transfer. In `try { return f(); } finally { g(); }` a failed g must not resume the return.
+
+At one start or action read every guard on the entering bits, then apply guarded changes first in checked order followed by unconditional ones. Save old values if needed. In `if(c) a=move(b)` a change may depend on the previous presence of b.
+## 6. Tasks and sequences
+
+**Creation and closing rights**
+
+A unique maker and its frame body permit a specialized end of the awaited task. A direct async call or resolved closure has a frame of its body. A synchronous function returning another task has no frame of its own. Frame containment concerns placement. It is unnecessary for a direct end. A background task escapes its caller.
+
+The unique maker proof goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
+
+Frame containment is permitted if all of this holds:
+
+1. The target is a known instance or a known arrow of this program.
+2. The result stays in this function by section 3.
+3. The unique maker proof finds this call from every `await`, every step of a loop and every release that ends the value. So the caller always knows whose frame it is.
+4. A task does not live across another suspension than its own `await`. Otherwise it has to go on alone while the caller waits for something else. A sequence runs only when it is asked, so this does not concern it.
+5. The caller and the callee are not in the same circle.
+
+The exact recursion group gives the group of bodies that call each other so that 1 to 4 hold, or null. Without rule 5 their frames would contain themselves.
+
+    await load(i);                                   // inside
+    const t = load(i); … await move(t);              // inside, if nothing waits in between
+    const a = signal(e); await other(e); await move(a);   // not inside: `a` has to go on during the `await`
+    async function walk(n: Node): Task<int32> { … await walk(n.next); … }    // not inside: a circle
+
+## 7. What lives across a suspension
+
+**Live places and rights**
+
+Read `frame(start)` for the exact pause. `live(operation)` is the union over possible contexts. Keep only the required live places, support, indices, progress, pending transfers and flags for this arrival. A wait owns its outstanding task or producer in the frame alone. A Yield frame has a single offer with mutable occupancy.
+
+Apply the [storage-only rule](09-concurrency.md#5-what-lives-across-a-suspension) to the occupant at this suspension. If its storage was reclaimed by the pause, a retained plain action at a later exit discharges the logical obligation without reading the slot or freeing it again. On a path that bypassed the wait, or after a fresh installation in that slot, the same exit can still owe physical reclamation. A storage request never makes a dead occupant live.
+
+A live place carries its required backing, access interval and stability demand through cleanup, callback and close. The target keeps a valid reference, uses stable storage, or recomputes the same path from preserved keys without repeating source evaluation.
+
+In `use(rows()[at], await step())` preserve the base and the evaluated index. Follow the checked support chain, including required parent rights. A writer can reproject a stable path without repeating the source evaluation. Apply the [same crossing proof](09-concurrency.md#5-what-lives-across-a-suspension) to a named local and an unnamed temporary.
+
+For a [loop that waits](09-concurrency.md#loops-that-wait), restore the support of the source before the key, value or element. The current position remains distinct from progress. A produced item restores its producer only on successful delivery. Do not reserve a second copy of the producer while the request owns it.
+
+The rest follows from the facts by two rules, and needs no answer:
+
+- **Flags.** The frame has each retained flag whose scope contains a suspension.
+- **A pending exit.** If a suspension lies in a finalizer, the frame also has its waiting and closing context from the frame. The value of the exit is in a slot, which `live` names.
+
+## 8. What is filled at a way out
+
+**Remaining owners and parts**
+
+The exits in the facts give this for every value that owns something, also for the edge `closed` of each suspension: the release stands in the list, and if it depends on the way, a flag says so. A release that only gives storage back is there too, with `plain`. At a shared exit follow the [suspension rule](#7-what-lives-across-a-suspension) for that occupant.
+
+**A value that is copied implicitly has no release,** for example a `string` or a record of numbers. A platform on which such a value owns storage keeps it in a form that releases itself: a local variable of the platform, and in a frame a field that is empty at first, such as an empty text or an optional value. **Reason:** nobody can see when the storage of a text ends, so no order has to be kept. A list of these values at each way out would make the facts of every program longer for something that the platform does itself.
+
+Consume the residual occupancy description even when the release list is empty. Destroy unclaimed native storage exactly once and exclude positions already transferred.
 
 ## 9. Interfaces of a library
+
+**Requirement signatures and deliveries**
 
 A class of the program can stand behind an interface that a target has described. Each row of `InterfaceLayout.requirements` gives the closed call signature of the declared member and the id under which the target has described it, or null for an interface of the program. Read the signature there even when no class stands behind the interface. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
 
 ## 10. What is not answered
+
+**Runtime checks**
 
 **Whether a position belongs to a text** ([part 18](18-text-and-maps.md#2-places-in-a-text)). The check at each use stays. It compares two references and two lengths, and the contents only if these differ. An answer would need a calculation through copies, joins of ways, loops and calls, for two comparisons that the compiler of a platform can often leave out itself after it has put the function in place.
 
@@ -281,6 +362,8 @@ A target that has its own engine for patterns or its own `upper` and `lower` nee
 
 ## 12. One link for each function
 
+**Provider selection**
+
 A function without a body needs exactly one link of the target. The caller gives the links with the ids of the functions, and `Supply` compares them with the functions that the output uses:
 
     export class Supply {
@@ -293,6 +376,8 @@ A function without a body needs exactly one link of the target. The caller gives
 
 ## 13. A refusal of a target
 
+**Reporting an unsupported use**
+
     export class Refusal { code: string; message: string; site: SourceSite | null; related: SourceSite | null }
     export class SourceSite { instance: string; source: string; start: uint32 }     // package, module, offset in its text
     export function siteOf(program: Program, origin: Origin): SourceSite;
@@ -304,12 +389,14 @@ A target that is finished never uses `unsupported`. What it refuses then is a ru
 
 ## 14. Tests
 
+**Independent checks of the shared answers**
+
 All of this is tested without a native backend, in `test/program/entry/native.test.mjs` and, for the releases of a body and the links, `test/program/ownership/ways.test.mjs`:
 
 - **Small programs with the expected answer** for each row of the tables and each example above, and for each rule one program that breaks only this rule.
 - **All shared cases.** Each answer is compared with a second calculation in the test that is slow and simple: a search from each body along the calls for `Callers`, and from each operation along the slots for `Stays` and `Frames`. They must be equal, or differ to the side that is always correct where the tables say so.
-- **The releases of every body of the shared cases,** once with zeros and once with ones in `kept`: each list has exactly the steps that a walk through the facts keeps, each exit belongs to its operation once, a failure with something to release is never without a handler, and the case that the number of an exit names has the list of this exit.
-- **JavaScript.** The backend consumes `Releasing`, `Releases`, `Exits`, `Regions`, `Cases` and `Supply`. With the same program and options, the shared cases must give byte-identical output.
+- **Each shared body.** In `test/program/ownership/ways.test.mjs` use the independent calculation in `test/program/ownership/projection.tsonic.ts`. It scans the checked actions and changes to a fixed point without the projection graph. Compare the projection for no extra storage, all checked ends and a selection of individual places, ranges and steps against an independent walk. Compare every possible start and its actions, guards, failure answers and destination, even with empty work. Verify that every required protected interval and case is present. Reject a missing answer.
+- **JavaScript.** Consume selection, structure, state, control, their storage projection and Supply. Require byte-identical output on the same shared cases and options.
 
 **Only a running backend can prove** that a program without the additional input, with a plain count or with an environment in place runs correctly: the backend for Mojo with the address checker and the thread checker, on the shared cases.
 
@@ -331,7 +418,7 @@ no native type definitions.
 * `ProgramRows.aliases` is an arena of `ExportedAlias(root, name, type, origin)`.
   Follow the checked type exports of each library root in source order
   ([part 5](05-generics.md#closed-aliases-of-a-library)). An application has none.
-* Construct `TypeNames(program, entries)` with the selected entries.
+* Read `names` of this selection.
   `selected(root)` identifies their roots. `alias(type)` returns the first
   selected alias in root then source order, or null. A second spelling
   denotes the same declaration. Emit companion aliases where supported.

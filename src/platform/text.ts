@@ -35,6 +35,22 @@ export function hasScalar(text: string, offset: uint32, expected: uint32): boole
     return value !== null && value === expected;
 }
 
+const firstHalf: uint32 = 0xd800;
+const lastHalf: uint32 = 0xdfff;
+
+// The size in UTF-8, by which every source is counted. Null if it has half of a pair.
+export function byteLength(text: string): uint32 | null {
+    let bytes: uint32 = 0;
+    let offset: uint32 = 0;
+    while (true) {
+        const scalar = scalarAt(text, offset);
+        if (scalar === null) return offset === unitLength(text) ? bytes : null;
+        if (scalar >= firstHalf && scalar <= lastHalf) return null;
+        bytes += width8(scalar);
+        offset += unitWidth(scalar);
+    }
+}
+
 export class SourceText implements ImplicitlyCopyable {
     private readonly text: string;
     readonly byteLength: uint32;

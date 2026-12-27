@@ -1,0 +1,1 @@
+export function f(a: int32 | string, b: int32): boolean { return a === b; }

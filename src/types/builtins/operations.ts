@@ -165,10 +165,8 @@ export const builtReplace = new BuiltIn("replace", familyMap, changing, new Effe
 export const builtTake = new BuiltIn("take", familyMap, searching, new Effect(0, false, false, new ElementUse(false, true, false, true, false), false));
 export const builtInclude = new BuiltIn("include", familyMap, changing, harmless);
 export const builtExclude = new BuiltIn("exclude", familyMap, searching, harmless);
-// For an entry, and for a loop over entries.
+// Test the position returned by Find.
 export const builtFound = new BuiltIn("found", familyMap, given, harmless);
-export const builtFirst = new BuiltIn("first", familyMap, reading, harmless);
-export const builtFollowing = new BuiltIn("following", familyMap, readingValue, harmless);
 
 export const builtJoin = new BuiltIn("join", familyText, reading, harmless);
 export const builtIsEmpty = new BuiltIn("is empty", familyText, reading, harmless);
@@ -201,11 +199,6 @@ export const builtCode = new BuiltIn("code", familyText, reading, harmless);
 export const builtParse = new BuiltIn("parse", familyText, reading, harmless);
 export const builtFromCode = new BuiltIn("from code", familyText, given, harmless);
 export const builtFromBytes = new BuiltIn("from bytes", familyText, reading, harmless);
-// For a loop over characters. The numbers are those of the units in which a platform stores a text.
-export const builtUnits = new BuiltIn("units", familyText, reading, harmless);
-export const builtCodeAt = new BuiltIn("code at", familyText, readingValue, harmless);
-export const builtWidth = new BuiltIn("width", familyText, given, harmless);
-
 // A second input is the flags.
 export const builtRegExp = new BuiltIn("create RegExp", familyPattern, reading, fallible);
 export const builtTest = new BuiltIn("test", familyPattern, reading, harmless);

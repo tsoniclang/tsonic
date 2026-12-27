@@ -1,0 +1,1 @@
+export function run(): int32 { let all: (() => int32)[] = []; { const k: int32 = 3; all.add(() => k); } return all[0](); }

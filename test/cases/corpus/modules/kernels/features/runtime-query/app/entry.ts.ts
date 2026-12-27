@@ -1,0 +1,1 @@
+import { each, supports } from "./native"; export function run(): void { each(i => { supports(i === 0 ? "wide" : "other"); }); }

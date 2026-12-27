@@ -1,0 +1,1 @@
+export class U { private name: string; constructor() { this.name = ''; } } export function l<T extends { name: string }>(x: T): void {} export function f(u: U): void { l(u); }

@@ -1,0 +1,2 @@
+class Box{n:int32;constructor(n:int32){this.n=n;}}
+export function run():int32{let x:int32=3;const before=replace(x,x+4);return before*10+x;}

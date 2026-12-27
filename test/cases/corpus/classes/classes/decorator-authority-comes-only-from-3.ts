@@ -1,0 +1,1 @@
+@reference class Link {}function reference():void {}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { let sum = 0; rows: for (let i = 0; i < 10; i += 1) { switch (i) { case 2: continue rows; case 5: break rows; default: sum += i; } } return sum; }

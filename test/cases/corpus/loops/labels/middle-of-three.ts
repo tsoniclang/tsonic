@@ -1,0 +1,1 @@
+export function run(): int32 { let n: int32 = 0; for (let i: int32 = 0; i < 2; i += 1) { b: for (let j: int32 = 0; j < 3; j += 1) { while (true) { n += 1; if (j === 1) break b; continue b; } } } return n; }

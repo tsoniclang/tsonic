@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): int32 => { xs.add(3); return 1; }; xs[1] += more(); return xs[1]; }

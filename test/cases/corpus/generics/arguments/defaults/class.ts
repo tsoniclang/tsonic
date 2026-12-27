@@ -1,0 +1,2 @@
+class Box<T = int32> { item: T; constructor(item: owned<T>) { this.item = move(item); } }
+export function run(): int32 { const b = new Box(4); const c: Box<int32> = move(b); const d: Box = move(c); return d.item; }

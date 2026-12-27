@@ -1,0 +1,1 @@
+function f(flag:boolean):string{if(flag)return 'ok';else stop();}function stop():never{return stop();}export function main(): void {}

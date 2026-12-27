@@ -327,6 +327,7 @@ export class TypeSearch {
 
     private unionOf(this: mut<TypeSearch>, headers: Headers, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         const type = rowAt(this.visits, position).type;
+        if (!reports.admitWork(chargeSpecialization, headers.types().alternativeCount(type), this.asked.site)) return false;
         const foreign = this.foreign(headers, type);
         if (foreign !== null) {
             this.push(new Visit(foreign, position, "member", false));
@@ -356,14 +357,19 @@ export class TypeSearch {
         const types: borrow<Types> = headers.types();
         let inside = createList<Visit>();
         if (kind.same(kindRecord)) {
-            for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
+            const count = types.argumentCount(type);
+            if (!reports.admitWork(chargeSpecialization, count, this.asked.site)) return false;
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
                 appendRow(inside, new Visit(types.argument(type, slot), position, joined("field ", types.fieldName(type, slot)), false));
             }
         } else if (kind.same(kindMap)) {
+            if (!reports.admitWork(chargeSpecialization, 2, this.asked.site)) return false;
             appendRow(inside, new Visit(types.argument(type, 0), position, "key", false));
             appendRow(inside, new Visit(types.argument(type, 1), position, "value", false));
-        } else if (kind.same(kindList) || kind.same(kindArray)) appendRow(inside, new Visit(types.argument(type, 0), position, "element", false));
-        else return this.refuse(headers, position, reasonOf(kind), reports);
+        } else if (kind.same(kindList) || kind.same(kindArray)) {
+            if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) return false;
+            appendRow(inside, new Visit(types.argument(type, 0), position, "element", false));
+        } else return this.refuse(headers, position, reasonOf(kind), reports);
         this.enter(inside);
         return true;
     }

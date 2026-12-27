@@ -1,0 +1,1 @@
+import { Handle } from "files"; export function use(x: Handle): void {}

@@ -1,0 +1,1 @@
+import { each, supports, host } from "./native"; export function run(): void { each(i => { if (supports("wide")) { if (!supports("wide")) host(); } }); }

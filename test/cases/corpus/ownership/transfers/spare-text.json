@@ -1,53 +1,11 @@
 {
-  "rules": [
-    {
-      "rule": "a text in a field reaches a reading input as it was when its argument was evaluated",
-      "cases": [
-        {
-          "name": "unchanged-fields",
-          "source": [
-            "function measure(text: string, at: uint32): uint32 { return text.byteCount + at; }",
-            "class Kept {",
-            "    source: string;",
-            "    at: uint32;",
-            "    constructor(source: string) { this.source = source; this.at = 1; }",
-            "    read(): uint32 { return measure(this.source, this.at); }",
-            "    change(this: mut<Kept>): uint32 { return measure(this.source, this.at); }",
-            "}",
-            "class View {",
-            "    readonly source: borrow<string, source>;",
-            "    at: uint32;",
-            "    constructor(source: string) { this.source = source; this.at = 1; }",
-            "    read(): uint32 { return measure(this.source, this.at); }",
-            "    change(this: mut<View>): uint32 { return measure(this.source, this.at); }",
-            "}",
-            "export function run(text: string): uint32 {",
-            "    let kept = new Kept(text);",
-            "    let view = new View(text);",
-            "    return kept.read() + kept.change() * 10 + view.read() * 100 + view.change() * 1000;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": ["ab"], "gives": 3333 }]
-        },
-        {
-          "name": "changed-by-a-later-argument",
-          "source": [
-            "function measure(text: string, at: uint32): uint32 { return text.byteCount * 10 + at; }",
-            "class Kept {",
-            "    source: string;",
-            "    constructor(source: string) { this.source = source; }",
-            "    grow(this: mut<Kept>): uint32 { this.source += \"cd\"; return this.source.byteCount; }",
-            "    run(this: mut<Kept>): uint32 { return measure(this.source, this.grow()); }",
-            "}",
-            "export function run(text: string): uint32 { let kept = new Kept(text); return kept.run(); }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": ["ab"], "gives": 24 }]
-        }
-      ]
-    }
-  ]
+  "rules": [{
+    "rule": "a text in a field reaches a reading input as it was when its argument was evaluated",
+    "cases": [
+      { "name": "unchanged-fields", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": ["ab"], "gives": 3333 }] },
+      {
+        "name": "changed-by-a-later-argument", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": ["ab"], "gives": 24 }]
+      }
+    ]
+  }]
 }

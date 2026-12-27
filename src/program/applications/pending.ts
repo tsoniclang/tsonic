@@ -1,3 +1,4 @@
+import type { Ways } from "../../core/bodies/ways.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -29,17 +30,33 @@ export class Facts {
     }
 }
 
+// The operations of a closed application are numbered after selection.
+// Its proof uses those numbers, including those of each surviving arrow.
+export class Projected {
+    bodies: List<Body>;
+    readonly ways: List<Ways> | null;
+
+    constructor(bodies: owned<List<Body>>, ways: owned<List<Ways> | null>) {
+        this.bodies = move(bodies);
+        this.ways = move(ways);
+    }
+}
+
+export function direct(bodies: owned<List<Body> | null>): Projected | null {
+    return bodies === null ? null : new Projected(move(bodies), null);
+}
+
 // A function and its arrows.
 export class Group {
     readonly instance: InstanceId;
     // The number of the first closure.
     readonly first: uint32;
-    bodies: List<Body>;
+    projected: Projected;
 
-    constructor(instance: InstanceId, first: uint32, bodies: owned<List<Body>>) {
+    constructor(instance: InstanceId, first: uint32, bodies: owned<Projected>) {
         this.instance = instance;
         this.first = first;
-        this.bodies = move(bodies);
+        this.projected = move(bodies);
     }
 }
 
@@ -47,7 +64,7 @@ export class Group {
 // failure from its declaration while keeping its own (possibly never) return type.
 export class Pending {
     aliases: PairIndex;
-    groups: List<List<Body> | null>;
+    groups: List<Projected | null>;
     // The number of the first closure of each group.
     firsts: Uint32Vector;
     // One for each group of a template in which closed types can answer a test or give a number.
@@ -57,7 +74,7 @@ export class Pending {
 
     constructor() {
         this.aliases = new PairIndex();
-        this.groups = createList<List<Body> | null>();
+        this.groups = createList<Projected | null>();
         this.firsts = new Uint32Vector(0xffff_ffff);
         this.varied = new Uint32Vector(0xffff_ffff);
         this.published = 0;
@@ -66,10 +83,10 @@ export class Pending {
     count(): uint32 { return rowCount(this.groups); }
 
     // The function comes first. `first` is the number of the first closure.
-    add(this: mut<Pending>, first: uint32, bodies: owned<List<Body> | null>): void {
+    add(this: mut<Pending>, first: uint32, bodies: owned<Projected | null>): void {
         this.firsts.append(first);
         this.varied.append(0);
-        appendRow<List<Body> | null>(this.groups, move(bodies));
+        appendRow<Projected | null>(this.groups, move(bodies));
     }
 
     alias(this: mut<Pending>, representative: uint32): void {
@@ -79,7 +96,7 @@ export class Pending {
     }
 
     take(this: mut<Pending>, position: uint32): Group | null {
-        const bodies = exchangeRow<List<Body> | null>(this.groups, position, null);
+        const bodies = exchangeRow<Projected | null>(this.groups, position, null);
         return bodies === null ? null : new Group(new Id<InstanceKey>(position), this.firsts.at(position), move(bodies));
     }
 
@@ -124,8 +141,8 @@ class Graph implements Bodies {
         this.hidden = hidden;
         let homes = zeros(facts.demand.arrows.count());
         for (let i: uint32 = 0; i < pending.count(); i += 1) {
-            const bodies: borrow<List<Body> | null> = rowAt(pending.groups, i);
-            const count: uint32 = bodies === null ? 1 : rowCount(bodies);
+            const bodies: borrow<Projected | null> = rowAt(pending.groups, i);
+            const count: uint32 = bodies === null ? 1 : rowCount(bodies.bodies);
             for (let at: uint32 = 1; at < count; at += 1) homes.replace(pending.firsts.at(i) + at - 1, i + 1);
         }
         this.homes = move(homes);
@@ -166,11 +183,11 @@ class Graph implements Bodies {
             if (other !== null) summaries.relies(id, other);
             return;
         }
-        const bodies: borrow<List<Body> | null> = rowAt(this.pending.groups, home);
+        const bodies: borrow<Projected | null> = rowAt(this.pending.groups, home);
         if (bodies === null) return;
         const constants: borrow<Arena<Constant>> = home < this.pending.published ? this.constants : this.hidden;
         const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
-        link(summaries, id, rowAt(bodies, this.place(row, home)), evidence);
+        link(summaries, id, rowAt(bodies.bodies, this.place(row, home)), evidence);
     }
 
     walk(effects: Effects, row: EffectId, reports: mut<Reports>): Escaped | null {
@@ -178,10 +195,10 @@ class Graph implements Bodies {
         const other = this.alias(row);
         const nothing = new Escaped(false, false);
         if (home === null) return other === null ? nothing : effects.of(effects.row(other));
-        const bodies: borrow<List<Body> | null> = rowAt(this.pending.groups, home);
+        const bodies: borrow<Projected | null> = rowAt(this.pending.groups, home);
         if (bodies === null) return nothing;
         const constants: borrow<Arena<Constant>> = home < this.pending.published ? this.constants : this.hidden;
         const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, this.name(row));
-        return scan(new Course(rowAt(bodies, this.place(row, home)), effects, evidence, this.asking(home)), reports);
+        return scan(new Course(rowAt(bodies.bodies, this.place(row, home)), effects, evidence, this.asking(home)), reports);
     }
 }

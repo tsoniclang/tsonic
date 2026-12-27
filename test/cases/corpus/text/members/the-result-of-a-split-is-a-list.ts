@@ -1,0 +1,1 @@
+export function run(): string { let parts = "a b".split(" "); parts.add("c"); parts[0] = "x"; return parts.join(""); }

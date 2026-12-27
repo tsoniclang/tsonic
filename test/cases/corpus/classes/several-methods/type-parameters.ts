@@ -1,0 +1,2 @@
+class A { f<T>(a: T, b: T): int32 { return 1; } f<T>(a: T[]): int32 { return 2; } f(a: string): int32 { return 3; } }
+export function run(): int32 { const a = new A(); const xs: int32[] = [1]; return a.f(1, 2) * 100 + a.f(xs) * 10 + a.f(""); }

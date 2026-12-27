@@ -1,7 +1,7 @@
 import type { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { move, type uint32 } from "../../platform/core.js";
+import { Error, move, type uint32 } from "../../platform/core.js";
 
 // For each row the calls of it, as a chain. Zero ends a chain, so a call is stored as its position plus one.
 export class Callers<Row> {
@@ -15,6 +15,7 @@ export class Callers<Row> {
         for (let position: uint32 = 0; position < rows; position += 1) first.append(0);
         for (let call: uint32 = 0; call < callees.count(); call += 1) {
             const callee = callees.at(call).position;
+            if (callee >= rows) throw new Error("Effect dependency on an undeclared body");
             next.append(first.at(callee));
             first.replace(callee, call + 1);
         }

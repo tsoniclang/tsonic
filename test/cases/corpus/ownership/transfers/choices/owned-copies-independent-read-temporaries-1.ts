@@ -1,0 +1,1 @@
+function take(input:owned<int32>,writer:mut<int32>):void{}function run(flag:boolean):void{let value=4;take(flag?value:value,value);}export function main(): void {}

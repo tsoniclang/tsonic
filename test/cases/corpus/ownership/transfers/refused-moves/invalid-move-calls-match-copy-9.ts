@@ -1,0 +1,1 @@
+const value:int32=1;function bad():void{move(value);}export function main(): void {}

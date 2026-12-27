@@ -1,0 +1,2 @@
+class View { text: borrow<string | null, text>; constructor(text: string) { this.text = text; } }
+export function run(): string { const s = "a"; const v = new View(s); const q: borrow<string | null> = v.text; const read = (): string => q ?? "no"; return read(); }

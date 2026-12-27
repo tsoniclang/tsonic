@@ -1,0 +1,1 @@
+function bad<T>():int32{return comptime(1+true);}export function main(): void {}

@@ -16,7 +16,7 @@ function result(source) {
     api.limitEvaluation(project, 100000, 64, 1000000);
     api.addRoot(project, "app", "a.ts");
     api.addModule(project, "app", "a.ts", Buffer.from(source));
-    api.nameModule(project, "a.ts", "src/a.ts");
+    api.nameModule(project, "a.ts", "a.ts", "src/a.ts");
     return api.checkSource(project);
 }
 

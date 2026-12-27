@@ -1,0 +1,1 @@
+function f<T>():void {}function factory():()=>void {return f;}export function main(): void {}

@@ -1,0 +1,1 @@
+export function f<A, B>(a: A, b: B): void {}

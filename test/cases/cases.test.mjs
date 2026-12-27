@@ -3,13 +3,13 @@ import { test } from "node:test";
 import { evaluationProblems } from "./evaluation.mjs";
 import * as host from "@tsonic/host";
 import { describedAttribute } from "./attributes.mjs";
-import { current, outcomeOf } from "./current.mjs";
+import { compiler as using, current, outcomeOf } from "./current.mjs";
 import { formOf } from "./comparison/forms.mjs";
 import { intended, reasonOf } from "./comparison/intended.mjs";
 import { judge } from "./comparison/judge.mjs";
 import { applicationRules, applications } from "../applications/run.mjs";
 import { corpusRules, limits } from "./read.mjs";
-import { calledCases, runCalls } from "./runner.mjs";
+import { calledCases, everyOutput, runCalls } from "./runner.mjs";
 
 const rules = await corpusRules();
 const cases = new Map(rules.flatMap(rule => rule.cases).map(({ name, content }) => [name, content]));
@@ -149,6 +149,70 @@ test("a checked program reaches emission once and every call has one answer", as
     }
 });
 
+test("a smaller budget cannot replace the ordinary program or silently change its result", async () => {
+    const content = { library: true, source: "export function f(): void {}", accepted: ["f"], cuts: ["bytes"], calls: [{ call: "f" }] };
+    const ordinary = { accepted: ["f"] }, program = {}, tried = new Set();
+    let calls = 0;
+    const run = smallest => judge({
+        prepare: () => ({ program, outcome: ordinary }),
+        check({ limits }) {
+            tried.add(limits.bytes);
+            if (limits.bytes < 7) return { limited: { dimension: "bytes" } };
+            return limits.bytes === 7 ? smallest : ordinary;
+        },
+        call(project, inputs, checked) {
+            assert.equal(checked, program);
+            assert.equal(project.limits.bytes, limits.bytes);
+            calls++;
+            return { calls: [{}] };
+        },
+    }, content);
+    assert.equal((await run(ordinary)).result, "agrees");
+    assert.ok(tried.has(6) && tried.has(7));
+    assert.match((await run({ accepted: [] })).differences[0], /smallest bytes of 7/);
+    assert.equal(calls, 1);
+});
+
+test("the parse check waits for emission, selection and inspection of each callable entry", async () => {
+    const content = { source: "function a(): void {} function b(): void {}", accepted: true };
+    const inspected = [];
+    const result = await everyOutput(host, [{ name: "both", content }], {
+        async emit(program, positions) { return positions; },
+        async single(positions) { return positions.length > 1; },
+        async check([position]) {
+            inspected.push(position);
+            return position === 1 ? "bad output" : null;
+        },
+    });
+    assert.deepEqual(inspected, [0, 1]);
+    assert.deepEqual(result, { emitted: 1, wrong: ["both bad output"] });
+});
+
+test("emission takes three arguments and a native caller receives only call inputs", async () => {
+    const source = "export function f(n: int32): int32 { return n; }";
+    const calls = [{ call: "f", with: [4], gives: 4 }, { call: "f", with: [5], gives: 5 }];
+    const content = { library: true, source, accepted: ["f"], calls };
+    const requests = [{ call: "f", with: [4] }, { call: "f", with: [5] }];
+    const engine = using(host, (...args) => {
+        assert.equal(args.length, 3);
+        assert.deepEqual(args.slice(1), [0, ["f"]]);
+        return {};
+    });
+    const runAll = ([row]) => {
+        assert.deepEqual(row.calls, requests);
+        return [[{ gives: 4 }, { gives: 6 }]];
+    };
+    const result = await runCalls(engine, [{ name: "one", content }], { runAll });
+    assert.match(result.wrong[0], /call 2 f/);
+});
+
+test("the common caller constructs the empty list of a program class", async () => {
+    const sample = cases.get("arrays/element-lifetimes:cleared-only-use");
+    assert.ok(sample.calls.length && sample.calls.every(row => row.with === undefined));
+    assert.equal((await judge(current, sample)).result, "agrees");
+    assert.deepEqual(evaluationProblems(sample), []);
+});
+
 test("every case has the outcome that it says", async () => {
     const wrong = [];
     for (const [name, content] of cases) {
@@ -174,6 +238,29 @@ test("every call gives its answer in the interpreter or its exact refusal at the
     t.diagnostic(`${evaluated} calls evaluated, ${refused} refused at compile time`);
 });
 
+test("the shared checker publishes closed union views and reports both uses of a suspended guard", async () => {
+    const { prepare } = await import("./generated/run.mjs");
+    const { unionPrograms } = await import("./generated/unions.mjs");
+    const { combinations } = await import("./generated/combinations.mjs");
+    for (const { name, source } of unionPrograms()) {
+        const checked = prepare(current, source);
+        assert.ok(checked.program, name + " " + JSON.stringify(checked.outcome));
+    }
+    const guards = combinations(false).filter(row => row.name.startsWith("guard / ") && row.refused);
+    assert.equal(guards.length, 2);
+    for (const { name, source, turn, boundary, refused } of guards) {
+        const { outcome } = prepare(current, source, turn, boundary);
+        const errors = outcome.refused;
+        assert.deepEqual(errors?.map(row => row.code), refused, name);
+        assert.deepEqual(errors.map(row => source.slice(row.start, row.end)),
+            [turn ? "await later()" : "yield 8;", "held.value"], name);
+        for (const error of errors) {
+            const [declaration] = error.related;
+            assert.equal(source.slice(declaration.start, declaration.end), "using held = gate.lock();", name);
+        }
+    }
+});
+
 test("generated programs use the pending list and have exactly one answer per call", async () => {
     const { runSet } = await import("./generated/run.mjs");
     const source = "export function run(): int32 { return 1; }";
@@ -181,6 +268,7 @@ test("generated programs use the pending list and have exactly one answer per ca
     const compiler = { ...current, emit: () => ({}) };
     const output = { runAll: rows => rows.map(() => [{ gives: 1 }]) };
     const listed = { ...output, pending: ["two"] };
+    await assert.rejects(runSet(compiler, [...cases, cases[0]], output), /duplicate program one/);
     await assert.rejects(runSet(compiler, cases, listed), /two is in the list and does not wait/);
     let next = 0;
     const waiting = { ...current, emit: () => ++next === 2 ? { failed: "TEST_UNSUPPORTED missing" } : {} };

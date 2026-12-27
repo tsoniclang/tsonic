@@ -1,65 +1,52 @@
 import { Id } from "../../base/identity/id.js";
-import { Error, type ImplicitlyCopyable } from "../../platform/core.js";
+import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 
-// What can be true about a subject on the paths that reach a point. All states are named here, so an id is enough.
+// One subject only. Absence is a case, never the value of an unreachable
+// point. A set of cases is the id itself. No id describes the other slots.
 export class State implements ImplicitlyCopyable {
     constructor() {}
 }
 
 export type StateId = Id<State>;
 
-export function empty(): StateId { return new Id<State>(0); }
-export function full(): StateId { return new Id<State>(1); }
-export function maybe(): StateId { return new Id<State>(2); }
-// The slot holds an object that is not complete yet. Its fields have states of their own.
-export function unfinished(): StateId { return new Id<State>(3); }
-// For two fields: on some path the first one arrived before the second one.
-export function possible(): StateId { return new Id<State>(4); }
-// There is a value, and it is in an arm of its union that owes nothing.
-export function idle(): StateId { return new Id<State>(5); }
-// On some path there is no value, and on the others it is idle.
-export function spent(): StateId { return new Id<State>(6); }
-// There is a value, and it is in an arm of its union that nobody has to finish.
-export function loose(): StateId { return new Id<State>(7); }
-// On some path there is no value, and on the others it is loose.
-export function left(): StateId { return new Id<State>(8); }
+const absent: uint32 = 1;
+const noDuty: uint32 = 2;
+const noFinish: uint32 = 4;
+const declared: uint32 = 8;
+const building: uint32 = 16;
+const earlier: uint32 = 32;
 
-// On every path there is a value.
-export function whole(state: StateId): boolean { return state.same(full()) || state.same(idle()) || state.same(loose()); }
+export function empty(): StateId { return new Id<State>(absent); }
+export function idle(): StateId { return new Id<State>(noDuty); }
+export function loose(): StateId { return new Id<State>(noFinish); }
+export function full(): StateId { return new Id<State>(declared); }
+export function maybe(): StateId { return new Id<State>(absent | declared); }
+export function unfinished(): StateId { return new Id<State>(building); }
+// Arrival subjects carry the comparison only when both arrivals were observed.
+export function possible(): StateId { return new Id<State>(earlier); }
 
-// Nothing has to be finished or released, on any path.
-export function settled(state: StateId): boolean { return state.same(empty()) || state.same(idle()) || state.same(spent()); }
+export function joined(one: StateId, two: StateId): StateId {
+    return one.same(two) ? one : new Id<State>(one.position | two.position);
+}
 
-// On no path somebody has to finish the value, whatever its type is.
-export function lenient(state: StateId): boolean { return settled(state) || state.same(loose()) || state.same(left()); }
+export function includes(state: StateId, part: StateId): boolean {
+    return (state.position & part.position) === part.position;
+}
 
-// On some path there is a value.
-export function present(state: StateId): boolean { return !state.same(empty()); }
+export function whole(state: StateId): boolean { return (state.position & (absent | building | earlier)) === 0; }
+export function incomplete(state: StateId): boolean { return (state.position & building) !== 0; }
+export function settled(state: StateId): boolean { return (state.position & (declared | building | noFinish | earlier)) === 0; }
+export function lenient(state: StateId): boolean { return (state.position & (declared | building | earlier)) === 0; }
+export function present(state: StateId): boolean { return state.position !== absent; }
+export function unsure(state: StateId): boolean { return present(state) && (state.position & absent) !== 0; }
 
-// On some path there is a value, and on another one there is none.
-export function unsure(state: StateId): boolean { return state.same(maybe()) || state.same(spent()) || state.same(left()); }
-
-// The one of two values that needs less, or more.
+// Bounds on the duty of an occupied arm for a type test. These are not joins.
 export function lesser(one: StateId, other: StateId): StateId {
     if (settled(one) || settled(other)) return idle();
     return lenient(one) || lenient(other) ? loose() : full();
 }
+
 export function greater(one: StateId, other: StateId): StateId {
     if (settled(one) && settled(other)) return idle();
     return lenient(one) && lenient(other) ? loose() : full();
-}
-
-// The union of the possible cases.
-export function joined(one: StateId, two: StateId): StateId {
-    if (one.same(two)) return one;
-    if (!one.same(unfinished()) && !two.same(unfinished())) {
-        const most = greater(one, two);
-        if (whole(one) && whole(two)) return most;
-        return most.same(idle()) ? spent() : most.same(loose()) ? left() : maybe();
-    }
-    // A constructor can return in a protected region while another path has not finished the object. A finished object is one
-    // with all of its fields.
-    const other = one.same(unfinished()) ? two : one;
-    if (!other.same(full())) throw new Error("An unfinished object meets another state");
-    return unfinished();
 }

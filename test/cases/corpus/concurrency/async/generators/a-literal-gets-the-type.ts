@@ -1,0 +1,1 @@
+export async function* f(): AsyncSequence<uint8> { yield 1; }

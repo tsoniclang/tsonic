@@ -1,0 +1,2 @@
+type Probe=Dim<result>;const result:uint32=read(4294967295+0);class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Word<N extends comptime<uint32>>=uint32;function read(value:Word<size>):uint32{return value;}const size=uint32(4);export function main(): void {}
+export function readResult():uint32{return result;}

@@ -1,0 +1,1 @@
+import { each, Cells } from "./native"; export function run(cells: Cells<float32>, value: float32): void { each(i => { cells.change(i, value); }); }

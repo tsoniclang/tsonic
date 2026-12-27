@@ -1,0 +1,1 @@
+main();export function main(): void {}

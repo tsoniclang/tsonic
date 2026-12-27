@@ -1,0 +1,2 @@
+async function pause(): Task<int32> { return 1; }
+export async function run(): Task<int32> { const n: int32 = 4; const f = move(async (): Task<int32> => { const m = await pause(); return m + n; }); return await f(); }

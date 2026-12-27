@@ -4,129 +4,31 @@
       "rule": "the release of a type that grows in each instance is looked at once, so the instances end first and not the work",
       "cases": [
         {
-          "name": "a-class-around-a-class-with-little-work",
-          "source": [
-            "class Box<T> {",
-            "    item: T;",
-            "    constructor(item: owned<T>) { this.item = move(item); }",
-            "}",
-            "function grow<T>(value: owned<T>): void { grow(new Box<T>(move(value))); }",
-            "export function main(): void { grow(1); }"
-          ],
-          "limits": { "instances": 2000, "work": 60000 },
+          "name": "a-class-around-a-class-with-little-work", "limits": { "instances": 2000, "work": 60000 },
           "limited": { "dimension": "instances", "used": 2000, "requested": "1" }
         },
-        {
-          "name": "a-class-around-a-class",
-          "source": [
-            "class Box<T> {",
-            "    item: T;",
-            "    constructor(item: owned<T>) { this.item = move(item); }",
-            "}",
-            "function grow<T>(value: owned<T>): void { grow(new Box<T>(move(value))); }",
-            "export function main(): void { grow(1); }"
-          ],
-          "limited": { "dimension": "instances", "used": 100000, "requested": "1" }
-        },
-        {
-          "name": "a-union-in-each-class",
-          "source": [
-            "class Box<T> {",
-            "    item: T;",
-            "    other: Shared<T> | null;",
-            "    constructor(item: owned<T>) { this.item = move(item); this.other = null; }",
-            "}",
-            "function grow<T>(value: owned<T>): void { grow<Box<T> | null>(new Box<T>(move(value))); }",
-            "export function main(): void { grow(1); }"
-          ],
-          "limited": { "dimension": "instances", "used": 100000, "requested": "1" }
-        },
-        {
-          "name": "a-list-in-a-list",
-          "source": [
-            "function grow<T>(value: owned<T>): void { let items: T[] = []; items.add(move(value)); grow(move(items)); }",
-            "export function main(): void { grow(1); }"
-          ],
-          "limited": { "dimension": "instances", "used": 100000, "requested": "1" }
-        }
+        { "name": "a-class-around-a-class", "limited": { "dimension": "instances", "used": 100000, "requested": "1" } },
+        { "name": "a-union-in-each-class", "limited": { "dimension": "instances", "used": 100000, "requested": "1" } },
+        { "name": "a-list-in-a-list", "limited": { "dimension": "instances", "used": 100000, "requested": "1" } }
       ]
     },
     {
       "rule": "the search for requests has a count of instances of its own",
       "noRuntime": "The request search counts instances before emission and the count is unavailable to a running program.",
       "cases": [
+        { "name": "functions-that-the-search-has-too", "library": true, "limits": { "instances": 5 }, "accepted": true },
         {
-          "name": "functions-that-the-search-has-too",
-          "source": [
-            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
-            "export function a(): int32 { return twice<1>(); }",
-            "export function b(): int32 { return 2; }",
-            "export function c(): int32 { return 3; }",
-            "export function d(): int32 { return 4; }"
-          ],
-          "library": true,
-          "limits": { "instances": 5 },
-          "accepted": true
-        },
-        {
-          "name": "functions-that-the-search-has-too-and-one-less",
-          "source": [
-            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
-            "export function a(): int32 { return twice<1>(); }",
-            "export function b(): int32 { return 2; }",
-            "export function c(): int32 { return 3; }",
-            "export function d(): int32 { return 4; }"
-          ],
-          "library": true,
-          "limits": { "instances": 4 },
+          "name": "functions-that-the-search-has-too-and-one-less", "library": true, "limits": { "instances": 4 },
           "limited": { "dimension": "instances", "used": 4, "requested": "1" }
         },
+        { "name": "functions-that-nothing-uses", "library": true, "limits": { "instances": 2 }, "accepted": true },
         {
-          "name": "functions-that-nothing-uses",
-          "source": [
-            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
-            "export function a(): int32 { return twice<1>(); }",
-            "function b(): int32 { return 2; }",
-            "function c(): int32 { return 3; }"
-          ],
-          "library": true,
-          "limits": { "instances": 2 },
-          "accepted": true
-        },
-        {
-          "name": "functions-that-nothing-uses-and-one-less",
-          "source": [
-            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
-            "export function a(): int32 { return twice<1>(); }",
-            "function b(): int32 { return 2; }",
-            "function c(): int32 { return 3; }"
-          ],
-          "library": true,
-          "limits": { "instances": 1 },
+          "name": "functions-that-nothing-uses-and-one-less", "library": true, "limits": { "instances": 1 },
           "limited": { "dimension": "instances", "used": 1, "requested": "1" }
         },
+        { "name": "a-size-that-is-computed-first", "library": true, "limits": { "instances": 4 }, "accepted": true },
         {
-          "name": "a-size-that-is-computed-first",
-          "source": [
-            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
-            "const four: uint32 = uint32(twice<2>());",
-            "export function a(): int32[four] { return new int32[four](); }",
-            "export function b(): int32 { return 2; }"
-          ],
-          "library": true,
-          "limits": { "instances": 4 },
-          "accepted": true
-        },
-        {
-          "name": "a-size-that-is-computed-first-and-one-less",
-          "source": [
-            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
-            "const four: uint32 = uint32(twice<2>());",
-            "export function a(): int32[four] { return new int32[four](); }",
-            "export function b(): int32 { return 2; }"
-          ],
-          "library": true,
-          "limits": { "instances": 3 },
+          "name": "a-size-that-is-computed-first-and-one-less", "library": true, "limits": { "instances": 3 },
           "limited": { "dimension": "instances", "used": 3, "requested": "1" }
         }
       ]

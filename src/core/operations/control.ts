@@ -135,20 +135,44 @@ export class Yield implements ImplicitlyCopyable {
     constructor(value: Taken) { this.value = value; }
 }
 
-// Takes the sequence and asks for the next item. With an item it gives the sequence back. At its end, `end` runs without it
-// and leaves. On the other edges the sequence is gone too.
-export class Advance implements ImplicitlyCopyable {
-    readonly result: SlotId;
-    readonly sequence: SlotId;
-    readonly end: Block;
-    // Whether the body waits for the item. Then it can be closed here, as at an `Await`.
+// A successful request supplies the cursor for Element and Entry, or an owned value.
+export class Element implements ImplicitlyCopyable {
+    readonly at: SlotId;
+    constructor(at: SlotId) { this.at = at; }
+}
+
+export class Entry implements ImplicitlyCopyable {
+    readonly at: SlotId;
+    constructor(at: SlotId) { this.at = at; }
+}
+
+export class Scalar implements ImplicitlyCopyable {
+    readonly value: SlotId;
+    constructor(value: SlotId) { this.value = value; }
+}
+
+export class Produce implements ImplicitlyCopyable {
+    readonly value: SlotId;
     readonly waits: boolean;
 
-    constructor(result: SlotId, sequence: SlotId, end: Block, waits: boolean) {
-        this.result = result;
-        this.sequence = sequence;
-        this.end = end;
+    constructor(value: SlotId, waits: boolean) {
+        this.value = value;
         this.waits = waits;
+    }
+}
+
+export type Item = Element | Entry | Scalar | Produce;
+
+// Only Produce takes the source. Successful delivery restores it before the item.
+export class Advance implements ImplicitlyCopyable {
+    readonly source: SlotId;
+    readonly item: Item;
+    readonly end: Block;
+
+    constructor(source: SlotId, item: Item, end: Block) {
+        this.source = source;
+        this.item = item;
+        this.end = end;
     }
 }
 

@@ -1,52 +1,17 @@
 {
-  "rules": [
-    {
-      "rule": "the types of arrays and indices survive aliases and a type-only re-export, not matching user spellings",
-      "cases": [
-        {
-          "name": "collection-type-identities-survive-aliases",
-          "modules": [
-            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import type {Slot} from \"./bridge.js\";type Direct=boolean[4];type Next=Slot<4>;type Other=Next[2];class Array<T,N extends comptime<uint32>>{}class Index<N extends comptime<uint32>>{}type Mine=Array<boolean,4>;type Position=Index<4>;function same(a:Mine,b:Position):boolean{return true;}export function main(): void {}" },
-            { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts", "text": "export type {Index as Slot};" }
-          ],
-          "accepted": true
-        },
-        {
-          "name": "collection-identities-through-aliases-and-reexport",
-          "library": true,
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": [
-                "import type { Slot } from \"./bridge\";",
-                "import { first } from \"./bridge\";",
-                "type Direct = int32[2];",
-                "type Next = Slot<2>;",
-                "class Array<T, N extends comptime<uint32>> {}",
-                "class Index<N extends comptime<uint32>> {}",
-                "export function run(n: int32): int32 {",
-                "    const pair: Direct = [n, n + 4];",
-                "    const slot: Next | null = first();",
-                "    if (slot === null) return 0;",
-                "    return pair[slot];",
-                "}"
-              ]
-            },
-            {
-              "instance": "app",
-              "module": "bridge",
-              "logical": "bridge.ts",
-              "path": "src/bridge.ts",
-              "text": "export type {Index as Slot};\nexport function first(): Index<2> | null {\n    return Index.from<2>(1);\n}"
-            }
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3], "gives": 7}]
-        }
-      ]
-    }
-  ]
+  "rules": [{
+    "rule": "the types of arrays and indices survive aliases and a type-only re-export, not matching user spellings",
+    "cases": [
+      {
+        "name": "collection-type-identities-survive-aliases",
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts" }],
+        "accepted": true
+      },
+      {
+        "name": "collection-identities-through-aliases-and-reexport", "library": true,
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts" }],
+        "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 7 }]
+      }
+    ]
+  }]
 }

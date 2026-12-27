@@ -1,0 +1,1 @@
+export function run(): int32 { const inside = (): int32 => { try { return 1; } finally { while (true) { try { return 2; } finally { break; } } } }; try { return inside() * 10 + 3; } finally { while (true) { try { return inside(); } finally { break; } } } }

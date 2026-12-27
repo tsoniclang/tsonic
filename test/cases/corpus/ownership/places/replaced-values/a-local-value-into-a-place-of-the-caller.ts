@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function f(v: mut<View>): void { const b = new Box(1); replace(v, new View(b)); }

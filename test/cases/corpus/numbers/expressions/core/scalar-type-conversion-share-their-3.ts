@@ -1,0 +1,1 @@
+function convert(input:int16): int16 {return (int16)(input);}export function main(): void {}

@@ -1,0 +1,1 @@
+import { now } from "h"; export function f(): int32 { return now(); }

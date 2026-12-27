@@ -1,0 +1,2 @@
+class Pixel{red:int32;green:int32;constructor(){this.red=1;this.green=2;}change(this:mut<Pixel>,other:int32):void{this.red=other;}inspect(other:mut<int32>):void{other=this.green;}}
+export function run():int32{let sample=new Pixel();let n:int32=3;sample.change(n);sample.inspect(n);return sample.red*10+n;}

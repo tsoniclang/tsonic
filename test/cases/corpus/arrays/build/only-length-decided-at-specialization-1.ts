@@ -1,0 +1,1 @@
+function build<N extends comptime<uint32>>():void{new string[N]();}function run():void{build<0>();}export function main(): void {}

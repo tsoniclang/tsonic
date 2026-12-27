@@ -1,0 +1,1 @@
+class View{static [class.add](a:View,b:View):int32{return 1;}}export function main(): void {}

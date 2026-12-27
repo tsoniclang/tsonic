@@ -1,0 +1,1 @@
+export function f(b:boolean): int32 { const a: int32[1] = [5]; const i: uint32 = 0; if (b) { const keep = move(i); return 0; } return a[i]; }

@@ -1,0 +1,1 @@
+import type { Native } from "./index.js"; export type Flag = Native;

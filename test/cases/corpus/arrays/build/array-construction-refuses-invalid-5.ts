@@ -1,0 +1,1 @@
+function bad(value:int32):void{const made: uint32[0] = [1];}export function main(): void {}

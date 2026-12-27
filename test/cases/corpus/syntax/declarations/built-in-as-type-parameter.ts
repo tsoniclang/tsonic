@@ -1,0 +1,1 @@
+function choose<this>(): void {}

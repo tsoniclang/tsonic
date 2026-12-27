@@ -1,0 +1,2 @@
+type A = { v: { w: int32 | null }, a: int32 }; type B = { v: { w: int32 | null }, b: string };
+export function run(x: mut<A | B>): int32 { if (x.v.w === null) return 0; if (is<A>(x)) { x.v.w = null; } return x.v.w; }

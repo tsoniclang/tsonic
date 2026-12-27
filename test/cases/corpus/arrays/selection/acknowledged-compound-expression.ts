@@ -1,0 +1,1 @@
+function get(a:int32[],i:uint32):int32{return unsafe(()=>a[i]+1);}export function main(): void {}

@@ -1,0 +1,1 @@
+interface Stop { stop(): never; }export function f(s: Stop): boolean { s.stop(); }

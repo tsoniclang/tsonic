@@ -1,0 +1,2 @@
+class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }
+export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up; head.up.up.up.up.v = 1; return a.v; }

@@ -1,0 +1,1 @@
+const result=uint8(-1.0);export function main(): void {}

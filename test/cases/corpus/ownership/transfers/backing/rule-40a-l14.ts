@@ -1,0 +1,2 @@
+class Pair { left: borrow<string, a>; right: borrow<string, b>; constructor(a: string, b: string) { this.left = a; this.right = b; } }
+export function run(): string { let a = `a${1}`; let b = `b${2}`; const pair = new Pair(a, b); b = "new"; return pair.left; }

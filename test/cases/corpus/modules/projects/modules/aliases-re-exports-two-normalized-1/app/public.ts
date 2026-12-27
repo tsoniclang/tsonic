@@ -1,0 +1,1 @@
+export { type Value as Shape, evaluate as run } from "./point.js";

@@ -1,0 +1,2 @@
+const out=flag<int32>();function flag<T>():boolean{return comptime(comptime(is<T>(1))&&comptime(next<T>()));}function next<U>():boolean{return comptime(is<U>(later));}const later=1;export function main(): void {}
+export function readOut():boolean{return out;}

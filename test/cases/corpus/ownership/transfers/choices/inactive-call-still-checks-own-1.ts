@@ -1,0 +1,1 @@
+function alias(writer:mut<int32>,input:int32):boolean{return true;}function run():boolean{let first=1;let second=2;return true||alias(first,false?first:second);}export function main(): void {}

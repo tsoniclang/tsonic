@@ -1,0 +1,2 @@
+function* steps(): Sequence<int32> { try { try { yield 1; } finally { throw new Error("end"); } } catch (err) { return; } }
+export function run(): int32 { let n: int32 = 0; try { for (const step of steps()) { n += step; break; } } catch (err) { return 2; } return n; }

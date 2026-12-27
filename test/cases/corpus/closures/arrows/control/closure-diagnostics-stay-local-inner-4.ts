@@ -1,0 +1,1 @@
+function outer():void{if(false){const action:() => int32 = () => true;}}export function main(): void {}

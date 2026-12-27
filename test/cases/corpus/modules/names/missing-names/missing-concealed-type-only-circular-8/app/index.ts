@@ -1,0 +1,1 @@
+import {A} from "./point.js"; type A = boolean; export function main(): void {}

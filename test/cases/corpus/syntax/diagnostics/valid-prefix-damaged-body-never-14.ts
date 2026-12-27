@@ -1,0 +1,1 @@
+export function main(x: boolean): void {}

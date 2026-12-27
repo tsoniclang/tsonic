@@ -132,6 +132,7 @@ export class Types {
     resultBindingId(id: TypeId): ResultBindingId { return this.signature(id).binding; }
     resultBinding(id: owned<TypeId>): borrow<ResultBinding> { return this.binding(this.resultBindingId(id)); }
 
+    hasBinding(id: ResultBindingId): boolean { return this.bindings.has(id); }
     binding(id: owned<ResultBindingId>): borrow<ResultBinding> { return this.bindings.at(id); }
     ownedBinding(): ResultBindingId { return this.bindings.owned; }
 
@@ -334,11 +335,15 @@ export class Types {
 
     bodyEnvironment(this: mut<Types>, owner: DeclarationId, values: TypeList): Environment {
         const domain = this.internSequence(values);
+        const prior = this.environments.knownBody(owner, domain);
+        if (prior !== null) return prior;
         return this.environments.body(owner, this.sequences.retain(this.rows, domain, values));
     }
 
     answers(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList): Environment {
         const domain = this.internSequence(argumentsList);
+        const prior = this.environments.knownAnswers(owner, domain);
+        if (prior !== null) return prior;
         const range = this.sequences.retain(this.rows, domain, argumentsList);
         return this.environments.answers(owner, range);
     }

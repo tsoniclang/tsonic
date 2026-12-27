@@ -116,8 +116,6 @@ export class Kinds {
     private shapes: PairIndex;
     private declarations: PairIndex;
     private restricted: PairIndex;
-    // The declarations with a parameter that stands for no type.
-    private special: PairIndex;
     private requests: PairIndex;
     private statics: PairIndex;
 
@@ -129,7 +127,6 @@ export class Kinds {
         this.shapes = new PairIndex();
         this.declarations = new PairIndex();
         this.restricted = new PairIndex();
-        this.special = new PairIndex();
         this.requests = new PairIndex();
         this.statics = new PairIndex();
     }
@@ -232,7 +229,7 @@ export class Kinds {
                 if (!this.bounded(bindings, types, new BoundPlace(owner, position, binder, false), reports)) return false;
                 const bound = boundAt(syntax, binder, 0);
                 const role = boundCount(syntax, binder) === 1 ? bindings.coreType(headOf(syntax, bound)) : null;
-                if (role !== null && (role.isComptimeOperation() || role.isConstructorBound())) this.special.insert(owner.position, 0, 0);
+                if (role !== null && (role.isComptimeOperation() || role.isConstructorBound())) types.bounds.declareNonType(owner);
                 if (role !== null && role.isConstructorBound()) {
                     arity = list === null ? readArity(bindings, bound, reports)
                         : this.entries(bindings, types, new BoundPlace(owner, hidden, list, true), reports);
@@ -293,9 +290,6 @@ export class Kinds {
         const index = this.requests.lookup(node.position, 0);
         return index === null ? null : new Id<Node>(index);
     }
-
-    // Whether every parameter stands for a type.
-    takesTypes(owner: DeclarationId): boolean { return this.special.lookup(owner.position, 0) === null; }
 
     // `F<X>`. In a text of `code` the name `F` stands for a class. False if no finding is taken any more.
     apply(this: mut<Kinds>, syntax: Syntax, types: Types, use: ConstructorUse, constructor: TypeId, reports: mut<Reports>): boolean {

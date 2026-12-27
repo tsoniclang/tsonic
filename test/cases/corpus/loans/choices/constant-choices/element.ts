@@ -1,0 +1,2 @@
+function read(items: Slice<string>): borrow<string | null, items> { return items[0]; }
+export function run(): string { const items: string[] = ["a"]; const q: borrow<string | null> = read(items); return q ?? "no"; }

@@ -1,0 +1,1 @@
+class X<N extends comptime<uint64>> {} export function f(x: X<18446744073709551615>): int32 { return x; }

@@ -1,0 +1,1 @@
+export function run(t: string, r: RegExp): boolean { return r === r; }

@@ -1,0 +1,1 @@
+type Bad<T> = T<boolean>;export function main(): void {}

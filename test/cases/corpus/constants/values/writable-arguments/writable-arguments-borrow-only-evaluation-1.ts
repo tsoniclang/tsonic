@@ -1,0 +1,2 @@
+const out=test();function next(n:mut<int32>):int32{n+=1;return n;}function forward(n:mut<int32>):int32{return next((n));}export function test():int32{let n=0;const first=forward(n);const second=forward(n);return first*100+second*10+n;}export function main(): void {}
+export function readOut():int32{return out;}

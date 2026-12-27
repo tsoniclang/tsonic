@@ -1,0 +1,1 @@
+class Token{}function transfer(item:owned<Token>):Token{const first=move(item);item=move(first);return move(item);}export function main(): void {}

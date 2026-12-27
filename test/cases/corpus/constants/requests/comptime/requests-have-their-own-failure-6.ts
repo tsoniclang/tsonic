@@ -1,0 +1,1 @@
+const x:int32=7/0;function f():int32{return comptime(x);}export function main(): void {}

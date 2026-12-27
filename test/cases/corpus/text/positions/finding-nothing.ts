@@ -1,0 +1,1 @@
+export function run(text: string): boolean { const first = text.find(""); const last = text.findLast(""); return first !== null && last !== null && first === text.start && last === text.end; }

@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1]; let n = 0; const all: borrow<int32[]> = xs; [xs, n] = [[2], 3]; return all[0]; }

@@ -1,0 +1,1 @@
+export class B {} export class A {} export type C = null | B | A;

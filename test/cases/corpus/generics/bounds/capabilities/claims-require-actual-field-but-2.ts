@@ -1,0 +1,1 @@
+class Part implements ImplicitlyCopyable{}class Shell implements ImplicitlyCopyable{private readonly part:Part|null;constructor(){this.part=null;}}export function main(): void {}

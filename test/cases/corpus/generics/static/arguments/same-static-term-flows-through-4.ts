@@ -1,0 +1,1 @@
+class Cell<N extends comptime<int8>>{static width():int8{return N;}}export function main(): void {}

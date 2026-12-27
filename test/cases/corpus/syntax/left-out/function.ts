@@ -1,0 +1,1 @@
+const f = function (a: int32): int32 { return a; };

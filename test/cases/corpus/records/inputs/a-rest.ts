@@ -1,0 +1,2 @@
+function f({ a, ...rest }: owned<{ a: int32, b: int32, c: int32 }>, [x, ...others]: owned<int32[]>): int32 { return a * 1000 + rest.b * 100 + rest.c * 10 + int32(others.count) + x; }
+export function run(): int32 { return f({ a: 1, b: 2, c: 3 }, [4, 5, 6]); }

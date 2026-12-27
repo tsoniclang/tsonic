@@ -1,0 +1,1 @@
+export function run(): int32 { let a: int32 = 1; let b: int32 = 2; const x = a; a = b; b = x; return a * 10 + b; }

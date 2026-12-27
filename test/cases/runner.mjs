@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { compareCalls } from "./comparison/compare.mjs";
 import { build } from "./current.mjs";
 import { callAll } from "./emitted.mjs";
-import { found } from "./comparison/judge.mjs";
+import { found, requests } from "./comparison/judge.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
 export async function calledCases() {
@@ -35,22 +35,25 @@ export async function runCalls(compiler, cases, options) {
 // `runAll` gets { name, calls, output } of all cases and gives the results of the calls of each. `pending` has the
 // names of the cases that wait for something that the target does not have yet.
 export async function runBatch(compiler, cases, { runAll = eachAlone, pending = [] } = {}) {
-    const rows = [], wrong = [], waiting = new Set();
+    const rows = [], inputs = [], wrong = [], waiting = new Set();
     for (const { name, project, program, differences, calls } of cases) {
         if (differences.length > 0) {
             wrong.push(name + " " + differences.join("; "));
             continue;
         }
-        const output = await compiler.emit(project, calls, program);
-        if (output.failed === undefined) rows.push({ name, calls, output });
-        else if (/^[A-Z]+_UNSUPPORTED /.test(output.failed)) waiting.add(name);
+        const argumentsOnly = requests(calls);
+        const output = await compiler.emit(project, argumentsOnly, program);
+        if (output.failed === undefined) {
+            rows.push({ name, calls, output });
+            inputs.push({ name, calls: argumentsOnly, output });
+        } else if (/^[A-Z]+_UNSUPPORTED /.test(output.failed)) waiting.add(name);
         else wrong.push(name + " not emitted: " + output.failed);
     }
     const listed = new Set(pending);
     if (listed.size !== pending.length) wrong.push("a name is twice in the list of the cases that wait");
     for (const name of listed) if (!waiting.has(name)) wrong.push(name + " is in the list and does not wait");
     for (const name of waiting) if (!listed.has(name)) wrong.push(name + " waits and is not in the list");
-    const results = await runAll(rows);
+    const results = await runAll(inputs);
     assert.equal(results.length, rows.length);
     return { rows, results, wrong };
 }
@@ -63,9 +66,9 @@ function opened(content) {
     return Array.isArray(source) ? { ...content, source: source.map(open), library: true } : null;
 }
 
-function* outputs(program, positions, { emit, single }) {
-    const output = emit(program, positions);
-    if (!single(output)) yield output;
+async function* outputs(program, positions, { emit, single }) {
+    const output = await emit(program, positions);
+    if (!await single(output)) yield output;
     else if (positions.length > 1) for (const position of positions) yield* outputs(program, [position], { emit, single });
 }
 
@@ -79,8 +82,8 @@ export async function everyOutput(api, cases, { emit, single, check }) {
         try {
             const { program } = api.checkSource(build(api, projectOf(row)));
             if (program === null) continue;
-            for (const output of outputs(program, [...api.programEntries(program).keys()], { emit, single })) {
-                const text = check(output);
+            for await (const output of outputs(program, [...api.programEntries(program).keys()], { emit, single })) {
+                const text = await check(output);
                 if (text !== null) wrong.push(name + " " + text);
             }
             emitted += 1;

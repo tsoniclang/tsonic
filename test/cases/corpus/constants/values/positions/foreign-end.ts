@@ -1,0 +1,8 @@
+function compute(): string {
+    const s = "abc";
+    try { const value = s.slice(s.start, "xy".end); }
+    catch (e) { return e.message; }
+    return "no error";
+}
+const result = compute();
+export function run(): string { return result; }

@@ -1,0 +1,1 @@
+export function run(a:int32,b:int32):int32{const first=(left:int32,right:int32):int32=>right;const nested:(same:int32)=>int32=same=>{const inner:(same:int32)=>int32=same=>same*2;return inner(same)+same;};return first(a,b)*100+nested(a);}

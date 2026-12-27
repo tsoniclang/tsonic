@@ -1,0 +1,2 @@
+const out=run();export function run():int32{let value:int32=1;for(let round=0;round<4;round+=1){value=move(value)+1;}return move(value);}export function main(): void {}
+export function readOut():int32{return out;}

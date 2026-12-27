@@ -1,0 +1,2 @@
+class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }
+export function f(t: owned<Tx[0]>): void { const k = move((): void => { const s: borrow<Tx[0]> = t; }); }

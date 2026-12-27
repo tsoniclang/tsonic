@@ -1,0 +1,1 @@
+function run():int32{let value:int32=1;return comptime(move(value));}export function main(): void {}

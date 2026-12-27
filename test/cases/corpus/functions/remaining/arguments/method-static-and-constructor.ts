@@ -1,0 +1,2 @@
+class Bag { items: int32[]; constructor(...items: owned<int32[]>) { this.items = move(items); } add(...more: Slice<int32>): uint32 { return this.items.count + more.count; } static of(...v: Slice<int32>): uint32 { return v.count; } }
+export function run(): uint32 { const l: int32[] = [1]; return new Bag(1, 2).add(1) * 100 + new Bag().add(...l) * 10 + Bag.of(1, 2, 3, 4); }

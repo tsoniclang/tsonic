@@ -1,0 +1,1 @@
+export function f(): uint32 { return checked(1) + 1; }

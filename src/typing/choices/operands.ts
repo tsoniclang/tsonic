@@ -179,8 +179,8 @@ export class Request implements ImplicitlyCopyable {
             context.trials.need(this.node, family.first, reports);
             return faulty(context, rows, this.node);
         }
-        const header = context.headers.at(family.first);
-        if (!is<CallableHeader>(header)) return faulty(context, rows, this.node);
+        const declared = context.headers.at(family.first);
+        if (!is<CallableHeader>(declared)) return faulty(context, rows, this.node);
         const syntax = context.bindings.syntax();
         if (family.count() === 1 && context.bindings.quotedCount(family.first) !== 0) {
             const name = syntax.span(context.bindings.nameNode(family.first));
@@ -193,6 +193,8 @@ export class Request implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
             return faulty(context, rows, this.node);
         }
+        const header = context.headers.resultContract(declared, null, syntax.span(this.node), reports);
+        if (header === null) return faulty(context, rows, this.node);
         const target = new Selected(family.first, null, noArguments, header, null);
         const refusal = refusedValue(context, target, syntax.span(this.node));
         if (refusal !== null) {

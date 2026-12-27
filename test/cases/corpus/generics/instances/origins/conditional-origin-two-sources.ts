@@ -1,0 +1,1 @@
+function visit<P extends ImplicitlyCopyable,R>(p:P,f:(p:P)=>R):origins<R,p | f>{return f(p);}function g(n:int32):void{}export function run():int32{visit(3,g);return 4;}

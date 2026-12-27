@@ -1,0 +1,1 @@
+function stop():never{return stop();}function next(input:boolean):boolean{return input;}function f(input:boolean|null):boolean{input ?? stop();}export function main(): void {}

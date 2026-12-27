@@ -1,0 +1,1 @@
+class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}export function main():void{const value=new Item(1,2,3);move(value.left);}

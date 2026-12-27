@@ -1,0 +1,1 @@
+export function run(a: int32[]): uint32 { const b = copy(a); let c: int32[][] = []; c.resize(2, a); return b.count; }

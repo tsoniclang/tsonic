@@ -1,0 +1,1 @@
+export function f(): void { comptime(1, 2); }

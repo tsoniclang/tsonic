@@ -1,0 +1,1 @@
+import type {Show as Foreign} from "./library.js";interface Show{show():int32;}class Pixel implements Show{show():int32{return 3;}}type Only<T extends Foreign>=T;type Ok=Only<Pixel>;function show<T extends Foreign>(x:T):int32{return x.show();}export function main(): void {}

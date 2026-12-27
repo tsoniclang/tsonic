@@ -1,0 +1,1 @@
+export function run(a: int32[-1]): void {}

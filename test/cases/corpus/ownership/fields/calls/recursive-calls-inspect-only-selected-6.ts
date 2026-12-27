@@ -1,0 +1,1 @@
+class Packet { value:int32; constructor(){this.value=1;} }function spin(value:int32):never{1/value;return spin(value);}function run(input:int32):void{let item=new Packet();const before=move(item.value);spin(input);item.value=before;}export function main(): void {}

@@ -1,0 +1,1 @@
+const a=b;const b=f();function f():boolean{return comptime(b);}export function main(): void {}

@@ -1,0 +1,1 @@
+interface A{f(x:boolean):int32;}interface B{f(x:boolean):boolean;}function choose<T extends A & B>(item:T):boolean{return (item.f)(true);}export function main(): void {}

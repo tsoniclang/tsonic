@@ -1,0 +1,1 @@
+export function f(b: boolean): uint32 { return b ? comptime(2) : 1; }

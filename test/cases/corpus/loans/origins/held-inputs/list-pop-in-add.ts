@@ -1,0 +1,1 @@
+export function run():int32{let a:int32[]=[3];a.add(a.pop()??0);return a[0];}

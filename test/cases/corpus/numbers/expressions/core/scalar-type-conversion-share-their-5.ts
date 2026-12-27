@@ -1,0 +1,1 @@
+function convert(input:int32): int32 {return (int32)(input);}export function main(): void {}

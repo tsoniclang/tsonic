@@ -1,0 +1,1 @@
+export function run():int32{let a:int32[]=[1,5];return a.remove(a.count-1);}

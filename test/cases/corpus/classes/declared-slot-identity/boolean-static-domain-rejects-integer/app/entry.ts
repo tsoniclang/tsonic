@@ -1,0 +1,1 @@
+import type {Flag} from "./relay.js";const bad=pick<1>();function pick<B extends comptime<Flag>>():boolean{return B;}export function main(): void {}

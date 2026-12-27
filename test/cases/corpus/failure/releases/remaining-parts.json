@@ -1,0 +1,19 @@
+{
+  "rules": [{
+    "rule": "End only the remaining owners, in reverse order, and finish a detached range before reporting its last error",
+    "cases": [
+      {
+        "name": "two-named-items-and-two-residual-intervals", "boundary": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [5, 4, 2, 13, 3, 1], "evaluation": "CONST03" }]
+      },
+      {
+        "name": "a-moved-middle-field-leaves-three-owners", "boundary": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [4, 3, 1, 12, 2], "evaluation": "CONST03" }]
+      },
+      {
+        "name": "clear-detaches-once-despite-two-failed-ends", "boundary": true, "turn": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [3, 2, 1, 9], "evaluation": "CONST03" }]
+      }
+    ]
+  }]
+}

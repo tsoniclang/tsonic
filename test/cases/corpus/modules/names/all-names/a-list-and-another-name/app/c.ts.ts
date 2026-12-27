@@ -1,0 +1,1 @@
+export { C as D } from "./d.ts";

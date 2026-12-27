@@ -2,6 +2,11 @@ import { compare, compareCalls } from "./compare.mjs";
 import { cut } from "./limits.mjs";
 import { projectOf } from "../read.mjs";
 
+// Only arguments and public names cross the adapter boundary.
+export function requests(calls) {
+    return calls.map(({ call, with: args }) => args === undefined ? { call } : { call, with: args });
+}
+
 function checked(compiler, project, content, outcome) {
     const differences = compare(project, content, outcome);
     for (const dimension of content.cuts ?? []) differences.push(...cut(compiler.check, project, dimension, outcome));
@@ -27,7 +32,7 @@ export async function judge(compiler, content) {
     if (failed !== undefined) return { result: "differs", differences: findings, failed, called };
     let differences = findings;
     if (differences.length === 0 && content.calls !== undefined) {
-        const results = await compiler.call(project, content.calls, program);
+        const results = await compiler.call(project, requests(content.calls), program);
         called = results !== null;
         if (called) differences = results.failed === undefined ? compareCalls(content.calls, results.calls) : ["not emitted: " + results.failed];
     }

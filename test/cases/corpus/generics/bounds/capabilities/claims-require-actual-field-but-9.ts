@@ -1,0 +1,1 @@
+function invalid(value:Copyable):void{}export function main(): void {}

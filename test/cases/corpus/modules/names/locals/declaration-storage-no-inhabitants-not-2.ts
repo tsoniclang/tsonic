@@ -1,0 +1,1 @@
+function stop():never{return stop();}function f():int32{let slot=stop();}export function main(): void {}

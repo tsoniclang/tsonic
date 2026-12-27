@@ -1,0 +1,2 @@
+class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }
+export function f(): int32 { let s: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { const q = comptime(new P(3)); s += q.n + comptime(new P(1)).n; } return s; }

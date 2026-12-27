@@ -1,0 +1,1 @@
+export declare function each(f: (i: uint32) => void): void; export declare function sync(): void; export declare function repeat(f: () => void): void;

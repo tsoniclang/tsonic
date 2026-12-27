@@ -1,0 +1,1 @@
+import{visible}from "library";export function main():void{visible();}

@@ -1,0 +1,1 @@
+class Box<T extends ImplicitlyCopyable>{field:T|null;constructor(v:T|null){this.field=v;}}function get<T extends ImplicitlyCopyable>(x:Box<T>,fallback:T):origins<T,x|fallback>{if(x.field===null)return fallback;return x.field;}function run(x:Box<int32>):int32{return get(x,3);}export function main(): void {}

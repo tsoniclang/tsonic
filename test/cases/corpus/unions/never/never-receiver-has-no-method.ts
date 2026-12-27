@@ -1,0 +1,1 @@
+function f(n:never):void{n.toString();}

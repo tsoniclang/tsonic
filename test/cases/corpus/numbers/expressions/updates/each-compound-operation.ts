@@ -1,0 +1,1 @@
+export function run(start:uint8):uint8{let channel=start;channel+=3;channel-=1;channel*=5;channel/=2;channel%=100;channel&=62;channel|=1;channel^=8;channel<<=1;channel>>=2;return channel;}

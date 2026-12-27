@@ -3,166 +3,44 @@
     {
       "rule": "a private constructor is only for its class",
       "cases": [
-        {
-          "name": "private-constructor-only-class-1",
-          "source": [
-            "class A { n: int32; private constructor(n: int32) { this.n = n; } static make(): A { return new A(4); } }",
-            "export function f(): int32 { return A.make().n; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 4 }]
-        },
+        { "name": "private-constructor-only-class-1", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 4 }] },
         {
           "name": "private-constructor-only-class-2",
-          "source": [
-            "class A { n: int32; private constructor(n: int32) { this.n = n; } static make(): A { return new A(4); } }",
-            "export function f(): int32 { return new A(4).n; }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "FIELD02", "at": "A", "start": 146, "end": 147, "related": [{ "at": "constructor", "start": 28, "end": 39 }] }
-          ]
+          "refused": [{ "code": "FIELD02", "at": "A", "start": 146, "end": 147, "related": [{ "at": "constructor", "start": 28, "end": 39 }] }]
         },
-        {
-          "name": "private-constructor-only-class-3",
-          "source": [
-            "class A { n: int32; public constructor(n: int32) { this.n = n; } }",
-            "export function f(): int32 { return new A(4).n; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 4 }]
-        }
+        { "name": "private-constructor-only-class-3", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 4 }] }
       ]
     },
     {
       "rule": "a method can change its receiver in a constructor from the last field on",
       "cases": [
+        { "name": "changing-method-after-all-fields", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 3 }] },
         {
-          "name": "changing-method-after-all-fields",
-          "source": [
-            "class A { n: int32; constructor(k: int32) { this.n = k; this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; } }",
-            "export function f(): int32 { return new A(1).n; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 3 }]
+          "name": "changing-method-before-last-field", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this.add", "start": 58, "end": 66, "related": [{ "at": "add", "start": 85, "end": 88 }] }]
         },
         {
-          "name": "changing-method-before-last-field",
-          "source": [
-            "class A { n: int32; m: int32; constructor() { this.n = 1; this.add(2); this.m = 1; } add(this: mut<A>, by: int32): void { this.n += by; } }",
-            "export function f(): int32 { return new A().n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this.add", "start": 58, "end": 66, "related": [{ "at": "add", "start": 85, "end": 88 }] }
-          ]
+          "name": "changing-method-after-one-of-two-paths", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this.add", "start": 91, "end": 99, "related": [{ "at": "add", "start": 118, "end": 121 }] }]
         },
+        { "name": "changing-method-on-both-paths", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 43 }] },
         {
-          "name": "changing-method-after-one-of-two-paths",
-          "source": [
-            "class A { n: int32; m: int32; constructor(b: boolean) { this.n = 1; if (b) { this.m = 2; } this.add(2); this.m = 3; } add(this: mut<A>, by: int32): void { this.n += by; } }",
-            "export function f(): int32 { return new A(true).n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this.add", "start": 91, "end": 99, "related": [{ "at": "add", "start": 118, "end": 121 }] }
-          ]
+          "name": "method-writes-frozen-field", "library": true,
+          "refused": [{ "code": "FIELD06", "at": "this.n", "start": 109, "end": 115, "related": [{ "at": "n", "start": 19, "end": 20 }] }]
         },
+        { "name": "method-beside-frozen-field", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 4 }] },
+        { "name": "failing-method-caught-in-constructor", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 13 }] },
+        { "name": "failing-method-leaves-constructor", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 5 }] },
         {
-          "name": "changing-method-on-both-paths",
-          "source": [
-            "class A { n: int32; m: int32; constructor(b: boolean) { this.n = 1; if (b) { this.m = 2; this.add(1); } else { this.m = 3; } this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; } }",
-            "export function f(): int32 { return new A(true).n * 10 + new A(false).n; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 43 }]
-        },
-        {
-          "name": "method-writes-frozen-field",
-          "source": [
-            "class A { readonly n: int32; constructor() { this.n = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.n = by; } }",
-            "export function f(): int32 { return new A().n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD06", "at": "this.n", "start": 109, "end": 115, "related": [{ "at": "n", "start": 19, "end": 20 }] }
-          ]
-        },
-        {
-          "name": "method-beside-frozen-field",
-          "source": [
-            "class A { readonly n: int32; m: int32; constructor() { this.n = 1; this.m = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.m += this.n + by; } }",
-            "export function f(): int32 { return new A().m; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 4 }]
-        },
-        {
-          "name": "failing-method-caught-in-constructor",
-          "source": [
-            "class A { n: int32; constructor() { this.n = 1; try { this.add(2); } catch (e) { this.n += 10; } } add(this: mut<A>, by: int32): void { this.n += by; throw new Error(\"x\"); } }",
-            "export function f(): int32 { return new A().n; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 13 }]
-        },
-        {
-          "name": "failing-method-leaves-constructor",
-          "source": [
-            "class A { n: int32; constructor() { this.n = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; throw new Error(\"x\"); } }",
-            "export function f(): int32 { try { return new A().n; } catch (e) { return 5; } }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 5 }]
-        },
-        {
-          "name": "unfinished-object-as-exclusive-argument",
-          "source": [
-            "function change(a: mut<A>): void { a.n = 9; }",
-            "class A { n: int32; constructor() { this.n = 1; change(this); } }",
-            "export function f(): int32 { return new A().n; }"
-          ],
-          "library": true,
+          "name": "unfinished-object-as-exclusive-argument", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 101, "end": 105 }]
         },
         {
-          "name": "unfinished-object-as-read-argument",
-          "source": [
-            "function look(a: A): int32 { return a.n; }",
-            "class A { n: int32; constructor() { this.n = 1; this.n = look(this); } }",
-            "export function f(): int32 { return new A().n; }"
-          ],
-          "library": true,
+          "name": "unfinished-object-as-read-argument", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 105, "end": 109 }]
         },
-        {
-          "name": "changing-method-in-loop",
-          "source": [
-            "class A { n: int32; constructor() { this.n = 1; for (let i: int32 = 0; i < 3; i += 1) this.add(i); } add(this: mut<A>, by: int32): void { this.n += by; } }",
-            "export function f(): int32 { return new A().n; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 4 }]
-        },
-        {
-          "name": "method-replaces-owned-field",
-          "source": [
-            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
-            "class A { p: P; constructor() { this.p = new P(1); this.put(4); } put(this: mut<A>, n: int32): void { this.p = new P(n); } }",
-            "export function f(): int32 { return new A().p.n; }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 4 }]
-        }
+        { "name": "changing-method-in-loop", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 4 }] },
+        { "name": "method-replaces-owned-field", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 4 }] }
       ]
     }
   ]

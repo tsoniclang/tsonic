@@ -1,0 +1,1 @@
+export class A implements Copyable { constructor() {} }

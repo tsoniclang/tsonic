@@ -1,0 +1,1 @@
+type Bad<T> = Bad<T>;export function main(): void {}

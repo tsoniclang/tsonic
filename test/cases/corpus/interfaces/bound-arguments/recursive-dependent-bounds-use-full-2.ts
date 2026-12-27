@@ -1,0 +1,1 @@
+type Check<T extends I<U>,U>=T;interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}type Failure=Check<Bad,Bad>;export function main(): void {}

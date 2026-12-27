@@ -1,0 +1,1 @@
+class View{constructor:int32;}export function main(): void {}

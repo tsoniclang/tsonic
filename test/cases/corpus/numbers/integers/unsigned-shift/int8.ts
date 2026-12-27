@@ -1,0 +1,1 @@
+export function run(): int8 { let m: int8 = -128; m >>>= 7; return m; }

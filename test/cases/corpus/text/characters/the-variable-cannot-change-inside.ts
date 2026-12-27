@@ -1,0 +1,1 @@
+export function run(): void { let text = "abc"; for (const c of text) text += "d"; }

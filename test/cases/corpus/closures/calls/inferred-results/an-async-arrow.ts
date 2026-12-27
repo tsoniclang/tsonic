@@ -1,0 +1,1 @@
+export async function run(): Task<int32> { const f = async (x: int32) => x > 1; const b: boolean = await f(2); return b ? 1 : 2; }

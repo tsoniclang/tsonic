@@ -1,0 +1,1 @@
+class Box{value:int32;constructor(value:int32){this.value=value;}}function mayFail(n:int32):void{const next:int32=n/n;}function run(flag:boolean,other:boolean,n:int32):void{let cell=new Box(1);while(flag){if(other){move(cell.value);cell.value=1;}mayFail(n);}}export function main(): void {}

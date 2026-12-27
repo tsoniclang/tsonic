@@ -1,0 +1,1 @@
+export function run(): string { const p = { x: 1, y: 2 }; const q = { ...p, x: "a" }; return `${q.x}${q.y}`; }

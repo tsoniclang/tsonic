@@ -1,0 +1,1 @@
+class First implements ImplicitlyCopyable,Copyable,Movable{}function f(x:First|null):First|null{return x;}export function main(): void {}

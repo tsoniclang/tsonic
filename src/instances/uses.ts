@@ -231,8 +231,8 @@ export class Uses {
             this.value(rows, op.task);
             this.filled(rows, op);
         } else if (is<Advance>(op)) {
-            this.slot(rows, op.result);
-            this.slot(rows, op.sequence);
+            this.slot(rows, op.source);
+            this.filled(rows, op);
         } else if (is<Protect>(op)) {
             const finalizer = op.finalizer;
             if (finalizer !== null) this.slot(rows, finalizer.pending);

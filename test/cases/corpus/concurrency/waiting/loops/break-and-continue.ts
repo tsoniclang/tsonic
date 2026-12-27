@@ -1,0 +1,2 @@
+function* g(l: owned<int32[]>): Sequence<int32> { for (const n of l) { if (n === 2) continue; yield n; if (n === 3) break; yield 0; } }
+export function run(): int32 { let all: int32 = 0; for (const n of g([1, 2, 3, 4])) all = all * 10 + n; return all; }

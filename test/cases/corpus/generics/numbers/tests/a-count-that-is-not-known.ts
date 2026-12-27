@@ -1,0 +1,2 @@
+class Work { constructor() {} @finish done(this: owned<Work>): void {} }
+export function f<T extends int8 | int64>(x: T, n: uint32): T { const w = new Work(); const z = x << n; move(w).done(); return z; }

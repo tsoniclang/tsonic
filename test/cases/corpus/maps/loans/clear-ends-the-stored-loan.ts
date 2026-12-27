@@ -1,0 +1,2 @@
+class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }
+export function run(): uint32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); m.clear(); x = 2; return m.count; }

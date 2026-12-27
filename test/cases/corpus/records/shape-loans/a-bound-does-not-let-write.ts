@@ -1,0 +1,1 @@
+export function run<T extends { name: int32 }>(x: mut<T>): void { x.name = 1; }

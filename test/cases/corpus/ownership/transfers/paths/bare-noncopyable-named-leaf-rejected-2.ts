@@ -1,0 +1,1 @@
+class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(input:Packet|null):void{let fallback:Packet=new Packet(3);accept(input??fallback);}export function main(): void {}

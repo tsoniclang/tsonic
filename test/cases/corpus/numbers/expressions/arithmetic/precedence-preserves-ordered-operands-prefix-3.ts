@@ -1,0 +1,1 @@
+export function calc():float32{return (16777216 + 1) - 16777216;}export function main(): void {}

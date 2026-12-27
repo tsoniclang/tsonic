@@ -1,0 +1,1 @@
+type A = (B | C); type C = string; type B = A;export function main(): void {}

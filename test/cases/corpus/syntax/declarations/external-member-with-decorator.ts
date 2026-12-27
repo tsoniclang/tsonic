@@ -1,0 +1,1 @@
+declare class Port { @drop close(): void; }

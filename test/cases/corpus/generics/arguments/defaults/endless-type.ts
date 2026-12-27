@@ -1,0 +1,1 @@
+class A<T = int32> { next: A<A<T>>[]; constructor() { this.next = []; } }

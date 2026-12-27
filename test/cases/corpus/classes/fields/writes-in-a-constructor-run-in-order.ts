@@ -1,0 +1,2 @@
+class State{constructor(x:uint8){this.first=x;this.second=this.first;this.first=1;}first:uint8;readonly second:uint8;}
+export function run():uint32{const s=new State(255);return uint32(s.first)*1000+uint32(s.second);}

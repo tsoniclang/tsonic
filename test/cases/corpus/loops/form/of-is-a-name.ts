@@ -1,0 +1,1 @@
+export function run(of: int32[]): int32 { let sum: int32 = 0; for (const of1 of of) sum = sum + of1; for (const of = 1; sum < 3; sum += 1) {} return sum; }

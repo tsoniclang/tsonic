@@ -1,0 +1,1 @@
+function convert(input:float64): float64 {return (float64)(input);}export function main(): void {}

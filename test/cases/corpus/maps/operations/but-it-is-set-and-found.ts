@@ -1,0 +1,1 @@
+export function run(): int32 { let items = new Map<string, int32 | null>(); items.set("a", null); items.set("b", 4); if (!items.has("a") || items["a"] !== null) return 0; return items["b"] ?? 1; }

@@ -1,0 +1,1 @@
+function value():uint64{return 18446744073709551614;}export function main(): void {}

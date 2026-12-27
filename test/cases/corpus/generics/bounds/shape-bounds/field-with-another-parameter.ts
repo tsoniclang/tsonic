@@ -1,0 +1,1 @@
+export function get<T extends { item: U }, U>(x: T, y: U): void {} export function f(a: { item: int32 }): void { get(a, 1); }

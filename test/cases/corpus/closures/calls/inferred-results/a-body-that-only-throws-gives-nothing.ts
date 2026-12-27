@@ -1,0 +1,1 @@
+export function run(): int32 { const f = () => { throw new Error("no"); }; try { f(); } catch { return 4; } return 5; }

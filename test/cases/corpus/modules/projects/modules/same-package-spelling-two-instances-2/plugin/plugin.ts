@@ -1,0 +1,1 @@
+export type { Item as Value } from "data";

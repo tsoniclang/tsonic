@@ -1,0 +1,1 @@
+function next(x: mut<int32>): int32 { return replace(x, 0); } export function run(): int32 { let n: int32 = 7; const old = next(n); return old * 10 + n; }

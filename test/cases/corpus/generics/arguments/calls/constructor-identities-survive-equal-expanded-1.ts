@@ -1,0 +1,1 @@
+class Box<T>{}type Wrap<T>=Box<T>;function consume<F extends typefn<1>,T>(box:F<T>):void{}function run(value:Box<boolean>):void{consume<Box>(value);consume<Wrap>(value);consume<Box,boolean>(value);}export function main(): void {}

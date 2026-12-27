@@ -1,0 +1,1 @@
+function run(op:(item:mut<int32>)=>void):void{}function run(op:(item:int32)=>void):void{}export function main():void{run((item:int32)=>{item=int32(1);});}

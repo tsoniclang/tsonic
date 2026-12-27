@@ -1,0 +1,1 @@
+class A { f: int32; constructor() { this.f = 1; } f(a: int32): void { } }

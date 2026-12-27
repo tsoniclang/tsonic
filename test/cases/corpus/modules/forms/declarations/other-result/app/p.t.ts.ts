@@ -1,0 +1,1 @@
+export function f(): int64 { return 1; }

@@ -1,0 +1,1 @@
+const extent: uint32 = new Four(); interface Sized<N extends comptime<uint32>> {} class Four implements Sized<extent> {}

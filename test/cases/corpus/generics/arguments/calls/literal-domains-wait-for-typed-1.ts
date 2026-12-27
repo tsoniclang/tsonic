@@ -1,0 +1,1 @@
+function combine<T>(left:T,right:T):void{}function run(value:uint32):void{combine(value,1);combine(2,value);combine<uint32>(1,2);combine(1,2);combine<uint32|string>(1,"text");}export function main(): void {}

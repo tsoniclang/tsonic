@@ -17,6 +17,7 @@ import { type borrow, is, move, type mut, type uint32 } from "../../platform/cor
 import { appendRow, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindCallable } from "../../types/domains/domains.js";
 import type { BodyList } from "../rows/body-list.js";
+import type { Entry } from "../rows/boundary.js";
 import { type FixedFunction, KernelInstance, KernelLaunch, Kernels } from "../rows/kernels.js";
 import type { Program } from "../rows/program.js";
 import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource, KernelBody, KernelSource, KernelWork, separateHosts } from "./functions.js";
@@ -324,29 +325,19 @@ class Selection {
         for (let body: uint32 = 0; body < context.bodies.count; body += 1) {
             if (demands.needed.at(body) !== 0 && demands.specialized.at(body) === 0) this.hosts.add(work.kernels.hosts, body, 0, 0);
         }
+        // A call from outside the program supplies no static function identities.
+        for (let i: uint32 = 0; i < context.program.rows.entries.count(); i += 1) {
+            const entry = context.program.rows.entries.at(new Id<Entry>(i));
+            const body = context.bodies.instance(entry.instance);
+            if (demands.specialized.at(body) !== 0) this.hosts.add(work.kernels.hosts, body, 0, 0);
+        }
         for (let i: uint32 = 0; i < rowCount(work.kernels.hosts); i += 1) {
             if (!this.visit(context, demands, work, false, i)) return false;
         }
         for (let i: uint32 = 0; i < rowCount(work.kernels.devices); i += 1) {
             if (!this.visit(context, demands, work, true, i)) return false;
         }
-        for (let i: uint32 = 0; i < rowCount(work.kernels.launches); i += 1) {
-            reached(work.kernels.devices, editRow(work.kernels.launches, i));
-        }
         return true;
-    }
-}
-
-function reached(devices: List<KernelInstance>, launch: mut<KernelLaunch>): void {
-    let seen = new PairIndex();
-    seen.insert(launch.entry, 0, 0);
-    launch.devices.append(launch.entry);
-    for (let i: uint32 = 0; i < launch.devices.count(); i += 1) {
-        const edges: borrow<PairIndex> = rowAt(devices, launch.devices.at(i)).calls;
-        for (let j: uint32 = 0; j < edges.count(); j += 1) {
-            const child = edges.valueAt(j);
-            if (seen.insert(child, 0, 0) === null) launch.devices.append(child);
-        }
     }
 }
 

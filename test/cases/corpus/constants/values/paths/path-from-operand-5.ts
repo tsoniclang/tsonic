@@ -1,0 +1,1 @@
+export function f(x: uint32): int32 { return comptime([5, 6])[x]; }

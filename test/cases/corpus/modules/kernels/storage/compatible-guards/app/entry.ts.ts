@@ -1,0 +1,1 @@
+import { each, Memory, read, write, cells, supports } from "./native"; export function run(input: Memory): void { each(i => { if (supports("wide")) read(input); if (supports("fast")) write(input); }); }

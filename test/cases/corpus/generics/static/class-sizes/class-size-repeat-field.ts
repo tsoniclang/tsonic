@@ -1,0 +1,2 @@
+class Ring<N extends comptime<uint32>> { static readonly dimensions = { w: N + 4 }; read(): uint32 {return Ring.dimensions.w;} read2(): uint32 {return Ring.dimensions.w;} }
+export function run(): uint32 { const r = new Ring<4>(); return r.read()+r.read2(); }

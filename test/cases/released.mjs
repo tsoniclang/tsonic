@@ -15,9 +15,16 @@ export async function released(directory) {
             const output = emit(api, project, [...new Set(calls.map(row => row.call))]);
             if (output.project === null) return { failed: output.diagnostic.code + " " + output.diagnostic.message };
             const answer = await callAll(await store(output.project), calls);
-            return { ...answer, calls: answer.calls?.map(row => ({ ...row, ...(faults[row.throws] === undefined ? {} : { throws: faults[row.throws] }) })) };
+            return { ...answer, calls: answer.calls?.map(row => Object.hasOwn(faults, row.throws) ? { throws: faults[row.throws] } : row) };
         },
     };
+}
+
+// Only these details have no counterpart in 0.2.0. Leave the original case intact for the comparison report.
+export function comparableFields(content) {
+    if (!content.refused) return content;
+    const refused = content.refused.map(({ expectedSource, actualSource, reason, ...row }) => row);
+    return { ...content, refused };
 }
 
 // A diagnostic names its module only by its path, and two modules can have the same one.

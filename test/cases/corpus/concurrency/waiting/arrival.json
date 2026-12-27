@@ -1,0 +1,39 @@
+{
+  "rules": [{
+    "rule": "A surviving slot retains only the input loan carried on that arrival at a wait.",
+    "cases": [
+      {
+        "name": "input-only-needed-after-replacement", "library": true, "accepted": ["f", "run"],
+        "calls": [{ "call": "run", "with": [true], "gives": 2, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }]
+      },
+      {
+        "name": "wait-after-the-finalizer", "library": true, "accepted": ["f", "run"],
+        "calls": [{ "call": "run", "with": [true], "gives": 2, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }]
+      },
+      {
+        "name": "no-later-use", "library": true, "accepted": ["f", "run"],
+        "calls": [{ "call": "run", "with": [true], "gives": 2, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 42, "evaluation": "CONST03" }]
+      },
+      {
+        "name": "read-original-after-wait", "library": true,
+        "refused": [{ "code": "ORIGIN02", "at": "v:owned<View>", "start": 139, "end": 152, "related": [{ "at": "await pause()", "start": 244, "end": 257 }] }]
+      },
+      {
+        "name": "nested-wait-on-two-outer-arrivals", "library": true, "accepted": ["f", "run"],
+        "calls": [{ "call": "run", "with": [true], "gives": 2, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }]
+      },
+      {
+        "name": "nested-read-input-after-wait", "library": true,
+        "refused": [{ "code": "ORIGIN02", "at": "v:owned<View>", "start": 139, "end": 152, "related": [{ "at": "await pause()", "start": 279, "end": 292 }] }]
+      },
+      {
+        "name": "nested-replace-after-wait", "library": true, "accepted": ["f", "run"],
+        "calls": [{ "call": "run", "with": [true], "gives": 2, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }]
+      },
+      {
+        "name": "nested-keep-only-for-release", "library": true,
+        "refused": [{ "code": "ORIGIN02", "at": "v:owned<View>", "start": 191, "end": 204, "related": [{ "at": "await pause()", "start": 331, "end": 344 }] }]
+      }
+    ]
+  }]
+}

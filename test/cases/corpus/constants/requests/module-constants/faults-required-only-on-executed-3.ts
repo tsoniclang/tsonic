@@ -1,0 +1,1 @@
+const q: int32 = false;export function main(): void {}

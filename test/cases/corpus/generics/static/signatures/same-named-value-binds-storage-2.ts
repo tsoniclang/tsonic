@@ -1,0 +1,1 @@
+class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}const size:uint32=5;class Field{dim:Dim<size>;constructor(dim:Dim<size>){this.dim=dim;}read():Dim<4>{return this.dim;}}function use():void{const field=new Field(new Dim<size>());const value:Dim<4>=field.read();}export function main(): void {}

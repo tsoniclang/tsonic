@@ -1,0 +1,1 @@
+class V<N extends comptime<string> = 1> {}

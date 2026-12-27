@@ -1,0 +1,1 @@
+function edit(v:mut<int32[2]>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<int32[2]>,y:mut<int32[2]>):void{take((flag?x:y)[edit(x)],y[0]);}export function main(): void {}

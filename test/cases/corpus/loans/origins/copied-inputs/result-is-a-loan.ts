@@ -1,0 +1,2 @@
+function pick(a: int32, b: int32): borrow<int32, a | b> { return a < b ? a : b; }
+export function g(): int32 { let n: int32 = 1; const m: int32 = 4; const r: borrow<int32> = pick(n, m); n = 2; return r; }

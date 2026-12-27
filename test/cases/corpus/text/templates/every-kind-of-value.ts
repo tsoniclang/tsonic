@@ -1,0 +1,1 @@
+export function run(name: string, n: int32, x: float64, y: float32, b: boolean, big: uint64): string { return `${name}: ${n} ${x} ${y} ${b} ${big}`; }

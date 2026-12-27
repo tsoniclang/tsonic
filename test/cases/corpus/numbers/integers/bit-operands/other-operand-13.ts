@@ -1,0 +1,1 @@
+export function f(b: boolean): uint32 { return (b ? uint32(1) : null) ?? 0 | 2; }

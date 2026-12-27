@@ -1,0 +1,1 @@
+class Box<T>{}function f<F extends typefn<1>,U,V>(x:U|int32,y:V):void{}function run():void{f<Box,void>(3,true);}export function main(): void {}

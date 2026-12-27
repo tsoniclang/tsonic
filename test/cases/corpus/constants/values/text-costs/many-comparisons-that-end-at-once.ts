@@ -1,0 +1,3 @@
+function long(): string { let s = "x"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }
+function f(): uint32 { const s = long(); let k: uint32 = 0; const t = "y" + s; for (let i: int32 = 0; i < 20000; i += 1) if (s.compare(t) < 0) k += 1; return k; }
+export const total: uint32 = f();

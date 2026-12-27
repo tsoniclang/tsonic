@@ -1,0 +1,1 @@
+function invalid(x:mut):void{}export function main(): void {}

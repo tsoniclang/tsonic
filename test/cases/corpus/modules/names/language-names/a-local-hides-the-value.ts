@@ -1,0 +1,1 @@
+export function run(): int32 { const move = 3; return move; }

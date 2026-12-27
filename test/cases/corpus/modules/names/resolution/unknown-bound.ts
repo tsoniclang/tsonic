@@ -1,0 +1,1 @@
+type Word<N extends Missing<uint32>> = uint32; function read(x: Word<size>): void {} const size: uint32 = 4;

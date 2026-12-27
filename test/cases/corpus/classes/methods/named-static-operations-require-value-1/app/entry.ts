@@ -1,0 +1,1 @@
+import {Counter as Meter} from "./model.js";function f(m:Meter):void{m.valueOf();Meter.build(1);}export function main(): void {}

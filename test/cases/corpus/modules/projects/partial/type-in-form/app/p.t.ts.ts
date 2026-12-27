@@ -1,0 +1,1 @@
+export function read(n: int32): void {}

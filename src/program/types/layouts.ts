@@ -1,6 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { InstanceId } from "../../core/storage/key.js";
+import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Run } from "../../core/storage/run.js";
@@ -62,8 +62,16 @@ function releasable(headers: Headers, type: TypeId): boolean {
 }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
+// The id that a target gave to the declaration, or null.
+export function externalId(bindings: Bindings, declaration: DeclarationId): string | null {
+    const items: borrow<Items> = bindings.syntax().items;
+    const position = items.placed(bindings.definition(declaration).position);
+    return position === null ? null : items.at(position).id;
+}
+
 export class Layouts {
     private readonly bindings: borrow<Bindings, bindings>;
+    private expanded: uint32;
     private positions: PairIndex;
     private order: IdList<TypeRow>;
     private parents: List<IdList<TypeRow>>;
@@ -85,6 +93,7 @@ export class Layouts {
 
     constructor(bindings: Bindings) {
         this.bindings = bindings;
+        this.expanded = 0;
         this.positions = new PairIndex();
         this.order = new IdList<TypeRow>();
         this.parents = createList<IdList<TypeRow>>();
@@ -110,13 +119,11 @@ export class Layouts {
     }
 
     terminal(declaration: DeclarationId): boolean {
-        const decorator = this.bindings.decorator(declaration);
-        return decorator !== null && decorator.isFinishDecorator();
+        return this.bindings.hasFinishDecorator(declaration);
     }
 
     hooked(declaration: DeclarationId): boolean {
-        const decorator = this.bindings.decorator(declaration);
-        return decorator !== null && decorator.isDropDecorator();
+        return this.bindings.hasDropDecorator(declaration);
     }
 
     definition(declaration: DeclarationId): Span {
@@ -144,13 +151,6 @@ export class Layouts {
         if (this.owes(headers, type) || undecided(headers, type) || this.unknown.has(type)) return dutyFinish;
         if (this.releasesValue(type) || releasable(headers, type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
-    }
-
-    // The id that a target gave to the declaration, or null.
-    external(declaration: DeclarationId): string | null {
-        const items: borrow<Items> = this.bindings.syntax().items;
-        const position = items.placed(this.bindings.definition(declaration).position);
-        return position === null ? null : items.at(position).id;
     }
 
     fieldCount(headers: Headers, type: TypeId): uint32 {
@@ -250,6 +250,14 @@ export class Layouts {
         return true;
     }
 
+    // Owners and arguments belong to the application even when its signature and body omit them.
+    application(this: mut<Layouts>, headers: Headers, key: InstanceKey): void {
+        if (key.owner !== null) this.include(headers, key.owner);
+        for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) {
+            this.include(headers, headers.types().argument(key.actuals, slot));
+        }
+    }
+
     // The same for a declared function, whose type no value has to have.
     signature(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const types = headers.types();
@@ -257,7 +265,24 @@ export class Layouts {
         this.include(headers, types.resultType(type));
     }
 
-    expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    siteOf(headers: Headers, type: TypeId, other: Span): Span {
+        if (!headers.types().kind(type).same(kindNominal)) return other;
+        return this.bindings.syntax().span(this.bindings.nameNode(headers.types().nominalOwner(type)));
+    }
+
+    // Complete the fields before projecting loan paths. A published layout already has all its components.
+    components(this: mut<Layouts>, headers: mut<Headers>, other: Span, published: ProgramRows | null, reports: mut<Reports>): boolean {
+        while (this.expanded < this.count()) {
+            const type = this.at(this.expanded);
+            this.expanded += 1;
+            if (published !== null && published.hasEvidence(type)) continue;
+            const site = this.siteOf(headers, type, other);
+            if (!this.expand(headers, type, site, reports) || !this.paid(site, reports)) return false;
+        }
+        return true;
+    }
+
+    private expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
         if (!supportsCopy(types, type, implicitCopy, reports, site)) {
@@ -291,7 +316,8 @@ export class Layouts {
         const at = insideAt(kind);
         if (at !== null) {
             const element = types.argument(type, at);
-            if (kind.same(kindMap)) this.include(headers, types.argument(type, 0));
+            // A live entry owns the retained key as well as the value.
+            if (kind.same(kindMap)) this.contain(headers, type, types.argument(type, 0));
             if (grows(kind)) this.contain(headers, type, element);
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
@@ -315,7 +341,7 @@ export class Layouts {
     }
 
     // Pays for the questions about releases since the last time.
-    paid(this: mut<Layouts>, site: Span, reports: mut<Reports>): boolean {
+    private paid(this: mut<Layouts>, site: Span, reports: mut<Reports>): boolean {
         const work = this.answers.work;
         this.answers.work = 0;
         return work === 0 || reports.admitWork(chargePublication, work, site);
@@ -330,12 +356,12 @@ export class Layouts {
     }
 
     // The fields in their order. `parts` gets those that have a release, the last one first.
-    private fields(headers: Headers, type: TypeId, parts: mut<IdList<CleanupPart>>, rows: mut<ProgramRows>): Run<Field> {
+    private fields(headers: Headers, type: TypeId, parts: mut<IdList<CleanupPart>>, ends: boolean, rows: mut<ProgramRows>): Run<Field> {
         let fields = new IdList<Field>();
         for (let position: uint32 = 0; position < this.fieldCount(headers, type); position += 1) {
             const field = this.field(headers, type, position);
             fields.append(rows.fields.add(field));
-            if (field.content.owned() && this.releasesValue(field.type)) {
+            if (ends && field.content.owned() && this.releasesValue(field.type)) {
                 parts.append(rows.parts.add(new FieldPart(position, field.type)));
             }
         }
@@ -343,24 +369,26 @@ export class Layouts {
         return rows.pool.run(fields);
     }
 
-    private publishRecord(headers: Headers, type: TypeId, rows: mut<ProgramRows>): void {
+    private publishRecord(headers: Headers, type: TypeId, ends: boolean, rows: mut<ProgramRows>): void {
         let parts = new IdList<CleanupPart>();
-        const fields = this.fields(headers, type, parts, rows);
+        const fields = this.fields(headers, type, parts, ends, rows);
         rows.addRecord(new RecordLayout(type, fields));
-        if (!this.releasesValue(type)) return;
+        if (!ends || !this.releasesValue(type)) return;
         const cleanup = new Cleanup(type, null, rows.pool.run(parts));
         rows.addCleanup(cleanup);
     }
 
-    publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
+    publish(headers: Headers, type: TypeId, hook: InstanceId | null, ends: boolean, rows: mut<ProgramRows>): void {
+        if (this.positions.lookup(type.position, 0) === null) throw new Error("Unrequested layout");
+        rows.addEvidence(type, this.copies(type), this.owners.lookup(type.position, 0) === null);
         const types = headers.types();
         const kind = types.kind(type);
         if (kind.same(kindRecord)) {
-            this.publishRecord(headers, type, rows);
+            this.publishRecord(headers, type, ends, rows);
             return;
         }
         if (!kind.same(kindNominal)) {
-            if (!this.releasesValue(type)) return;
+            if (!ends || !this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
             const at = insideAt(kind);
             if (at !== null) {
@@ -385,15 +413,15 @@ export class Layouts {
         const origin = new Origin(name, roleWritten);
         const text = spelling(this.bindings.syntax(), name);
         let parts = new IdList<CleanupPart>();
-        const fields = this.fields(headers, type, parts, rows);
+        const fields = this.fields(headers, type, parts, ends, rows);
         const category = header.rule === null ? null : header.rule.category;
-        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner),
+        const form = new ClassForm(header.reference, category, header.compares(), externalId(this.bindings, owner),
             header.rule === null ? null : header.rule.device);
         if (header.rule !== null) rows.nativeArguments(types, owner, types.actuals(type));
         let layout = new ClassLayout(origin, type, text, form, fields);
         layout.requiresFinish = headers.requiresFinish(owner);
         rows.addClass(layout);
-        if (this.releasesValue(type)) {
+        if (ends && this.releasesValue(type)) {
             const cleanup = new Cleanup(type, hook, rows.pool.run(parts));
             rows.addCleanup(cleanup);
         }

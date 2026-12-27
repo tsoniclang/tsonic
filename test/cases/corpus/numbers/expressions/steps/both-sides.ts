@@ -1,0 +1,1 @@
+export function run(): int32 { let n = 1; n++; ++n; ++n; n--; --n; return n; }

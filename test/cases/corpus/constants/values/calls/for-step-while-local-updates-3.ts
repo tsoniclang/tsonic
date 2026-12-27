@@ -1,0 +1,2 @@
+const out=step(1)+step(2);export function step(n:int32):int32{let acc=0;for(let i=0;i<n;i+=1){const x=i+1;acc=acc+x;}return acc;}export function main(): void {}
+export function readOut():int32{return out;}

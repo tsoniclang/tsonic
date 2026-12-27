@@ -1,0 +1,1 @@
+class Heap { rows: int32[]; constructor() { this.rows = [3, 1]; } top(this: mut<Heap>): int32 { const end = this.rows.count - 1; this.rows.exchange(0, end); return this.rows[0]; } } export function run(): int32 { let heap = new Heap(); return heap.top(); }

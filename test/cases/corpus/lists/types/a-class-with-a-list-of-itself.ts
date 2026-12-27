@@ -1,0 +1,2 @@
+class Node { children: Node[]; name: string; constructor(name: string) { this.children = []; this.name = name; } }
+export function run(): uint32 { let root = new Node("root"); root.children.add(new Node("first")); root.children[0].children.add(new Node("second")); return root.children[0].children.count; }

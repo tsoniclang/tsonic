@@ -1,0 +1,1 @@
+function value():uint32{return 4294967295;}export function main(): void {}

@@ -1,0 +1,2 @@
+class Box { n: int32 | null; constructor(n: int32 | null) { this.n = n; } }
+export function run(x: int32 | null): int32 { const p = new Box(x); const q = new Box(null); const [{ n = 4 }, { n: m = n + 1 }] = [p, q]; return n * 10 + m; }

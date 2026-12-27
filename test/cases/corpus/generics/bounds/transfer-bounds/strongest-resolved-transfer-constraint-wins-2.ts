@@ -1,0 +1,1 @@
+function identity<T extends Movable & Copyable & ImplicitlyCopyable>(item:T):T{return item;}export function main(): void {}

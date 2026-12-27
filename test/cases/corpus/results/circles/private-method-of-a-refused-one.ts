@@ -1,0 +1,1 @@
+class C { constructor() {} private a() { return this.b(); } private b() { return this.b(); } get(): int32 { return this.a(); } }

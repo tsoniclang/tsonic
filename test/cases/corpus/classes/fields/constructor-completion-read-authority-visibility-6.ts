@@ -1,0 +1,1 @@
+class A {readonly x:boolean; constructor(){this.x=true;this.x=false;} }export function main(): void {}

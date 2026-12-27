@@ -1,0 +1,1 @@
+class A { f<T>(a: T): void { } f<U>(b: U): void { } }

@@ -1,0 +1,1 @@
+import { scaled } from "plugin"; import { factor } from "data"; export function both(): int32 { return scaled(3) * 100 + factor(); }

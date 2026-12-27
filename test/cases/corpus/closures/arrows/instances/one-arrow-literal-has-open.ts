@@ -1,0 +1,1 @@
+function build<T>(): (value:T)=>void { return value => {}; }export function main():void { build<int32>()(1); build<boolean>()(true); }

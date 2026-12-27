@@ -1,0 +1,1 @@
+export declare function hold<T>(x: mut<int32>): T;

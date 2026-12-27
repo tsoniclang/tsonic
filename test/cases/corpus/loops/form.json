@@ -4,111 +4,52 @@
       "rule": "Only `const`, a name and `of`",
       "cases": [
         {
-          "name": "let",
-          "source": "export function run(items: int32[]): void { for (let item of items) {} }",
-          "library": true,
+          "name": "let", "library": true,
           "refused": [{ "code": "SYN03", "at": "let", "start": 49, "end": 52, "expected": "Const", "actual": "Word" }]
         },
         {
-          "name": "no-keyword",
-          "source": "export function run(items: int32[]): void { for (item of items) {} }",
-          "library": true,
+          "name": "no-keyword", "library": true,
           "refused": [{ "code": "SYN03", "at": "of", "start": 54, "end": 56, "expected": "Semicolon", "actual": "Word" }]
         },
         {
-          "name": "a-type",
-          "source": "export function run(items: int32[]): void { for (const item: int32 of items) {} }",
-          "library": true,
+          "name": "a-type", "library": true,
           "refused": [{ "code": "SYN03", "at": "of", "start": 67, "end": 69, "expected": "Assign", "actual": "Word" }]
         },
+        { "name": "a-pattern", "library": true, "accepted": ["run"] },
         {
-          "name": "a-pattern",
-          "source": "export function run(items: int32[3][]): void { for (const [a, b] of items) {} }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "in",
-          "source": "export function run(items: int32[]): void { for (const item in items) {} }",
-          "library": true,
+          "name": "in", "library": true,
           "refused": [{ "code": "SYN03", "at": "in", "start": 60, "end": 62, "expected": "Assign", "actual": "Word" }]
         },
         {
-          "name": "await",
-          "source": "export async function run(items: owned<int32[]>): Task<void> { for await (const item of items) {} }",
-          "library": true,
+          "name": "await", "library": true,
           "refused": [{ "code": "LOOP03", "at": "items", "start": 88, "end": 93, "expected": "AsyncSequence", "actual": "List" }]
         },
         {
-          "name": "two-sources",
-          "source": "export function run(items: int32[]): void { for (const item of items, items) {} }",
-          "library": true,
+          "name": "two-sources", "library": true,
           "refused": [{ "code": "SYN03", "at": ",", "start": 68, "end": 69, "expected": "RParen", "actual": "Comma" }]
         },
         {
-          "name": "no-source",
-          "source": "export function run(): void { for (const item of ) {} }",
-          "library": true,
+          "name": "no-source", "library": true,
           "refused": [{ "code": "SYN03", "at": ")", "start": 49, "end": 50, "expected": "Expression", "actual": "RParen" }]
         },
         {
-          "name": "a-declaration-as-body",
-          "source": "export function run(items: int32[]): void { for (const item of items) const x = 1; }",
-          "library": true,
+          "name": "a-declaration-as-body", "library": true,
           "refused": [{ "code": "SYN03", "at": "const", "start": 70, "end": 75, "expected": "LBrace", "actual": "Word" }]
         },
+        { "name": "of-is-a-name", "library": true, "accepted": ["run"] },
+        { "name": "the-item-is-called-of", "library": true, "accepted": ["run"] },
+        { "name": "a-star-after-yield", "library": true, "accepted": ["run"] },
         {
-          "name": "of-is-a-name",
-          "source": "export function run(of: int32[]): int32 { let sum: int32 = 0; for (const of1 of of) sum = sum + of1; for (const of = 1; sum < 3; sum += 1) {} return sum; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "the-item-is-called-of",
-          "source": "export function run(items: int32[]): int32 { let sum: int32 = 0; for (const of of items) sum = sum + of; return sum; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "a-star-after-yield",
-          "source": [
-            "function* inner(): Sequence<int32> { yield 1; }",
-            "export function* run(): Sequence<int32> { yield *inner(); yield* (inner()); }"
-          ],
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "a-star-without-a-source",
-          "source": "export function* run(): Sequence<int32> { yield*; }",
-          "library": true,
+          "name": "a-star-without-a-source", "library": true,
           "refused": [{ "code": "SYN03", "at": ";", "start": 48, "end": 49, "expected": "Expression", "actual": "Semicolon" }]
         },
         {
-          "name": "a-star-on-the-next-line",
-          "source": [
-            "function* inner(): Sequence<int32> { yield 1; }",
-            "export function* run(): Sequence<int32> { yield",
-            "* inner(); }"
-          ],
-          "library": true,
+          "name": "a-star-on-the-next-line", "library": true,
           "refused": [{ "code": "SYN03", "at": "*", "start": 96, "end": 97, "expected": "Expression", "actual": "Star" }]
         },
         {
-          "name": "for-of-only-const-name-of-observable",
-          "library": true,
-          "source": [
-            "export function run(n: int32): int32 {",
-            "    let items: int32[] = [n, n + 1, n + 2];",
-            "    let sum: int32 = 0;",
-            "    for (const of of items) {",
-            "        sum = sum + of;",
-            "    }",
-            "    return sum;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3], "gives": 12}, {"call": "run", "with": [10], "gives": 33}]
+          "name": "for-of-only-const-name-of-observable", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 12 }, { "call": "run", "with": [10], "gives": 33 }]
         }
       ]
     },
@@ -116,72 +57,16 @@
       "rule": "A continue reaches the step once even if the step waits",
       "cases": [
         {
-          "name": "continue-outer-through-a-waiting-step",
-          "turn": true,
-          "source": [
-            "import { later } from \"./turn\";",
-            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
-            "export async function run(): Task<int32> {",
-            "    let result: int32 = 0;",
-            "    rows: for (let i: int32 = 0; i < 3; i = await step(i)) {",
-            "        for (let j: int32 = 0; j < 3; j += 1) {",
-            "            if (j === i) continue rows;",
-            "            result = result * 10 + i + j;",
-            "        }",
-            "    }",
-            "    return result;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
+          "name": "continue-outer-through-a-waiting-step", "turn": true, "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 123, "evaluation": "CONST03" }]
         },
         {
-          "name": "wait-in-the-body-and-in-the-step",
-          "turn": true,
-          "source": [
-            "import { later } from \"./turn\";",
-            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
-            "export async function run(stop: int32): Task<int32> {",
-            "    let result: int32 = 0;",
-            "    for (let i: int32 = 0; i < 4; i = await step(i)) {",
-            "        await later();",
-            "        if (i === stop) break;",
-            "        result = result * 10 + i + 1;",
-            "        continue;",
-            "    }",
-            "    return result;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [
-            { "call": "run", "with": [2], "gives": 12, "evaluation": "CONST03" },
-            { "call": "run", "with": [9], "gives": 1234, "evaluation": "CONST03" }
-          ]
+          "name": "wait-in-the-body-and-in-the-step", "turn": true, "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [2], "gives": 12, "evaluation": "CONST03" }, { "call": "run", "with": [9], "gives": 1234, "evaluation": "CONST03" }]
         },
         {
-          "name": "wait-in-the-step-only",
-          "turn": true,
-          "source": [
-            "import { later } from \"./turn\";",
-            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
-            "export async function run(skip: int32): Task<int32> {",
-            "    let result: int32 = 0;",
-            "    for (let i: int32 = 0; i < 4; i = await step(i)) {",
-            "        if (i === skip) continue;",
-            "        result = result * 10 + i + 1;",
-            "    }",
-            "    return result;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [
-            { "call": "run", "with": [0], "gives": 234, "evaluation": "CONST03" },
-            { "call": "run", "with": [2], "gives": 124, "evaluation": "CONST03" },
-            { "call": "run", "with": [9], "gives": 1234, "evaluation": "CONST03" }
-          ]
+          "name": "wait-in-the-step-only", "turn": true, "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 234, "evaluation": "CONST03" }, { "call": "run", "with": [2], "gives": 124, "evaluation": "CONST03" }, { "call": "run", "with": [9], "gives": 1234, "evaluation": "CONST03" }]
         }
       ]
     }

@@ -1,0 +1,2 @@
+class P { v: int32; constructor(v: int32) { this.v = v; } }
+export function f(): int32 { let p = new P(1); { let a: mut<int32> = ((p.v)); a = 3; } { let b: mut<P> = p; b.v = b.v * 10 + 4; } return p.v; }

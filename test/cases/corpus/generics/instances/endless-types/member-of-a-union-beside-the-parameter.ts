@@ -1,0 +1,1 @@
+export interface Tree<T> { child(): Tree<T | T[]>; } export function f(x: Tree<int32>): void {}

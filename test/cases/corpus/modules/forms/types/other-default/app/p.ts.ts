@@ -1,0 +1,1 @@
+export type A<T = string> = T | null;

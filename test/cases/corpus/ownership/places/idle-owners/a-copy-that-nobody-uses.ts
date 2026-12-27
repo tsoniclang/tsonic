@@ -1,0 +1,1 @@
+export function run<T extends Copyable>(a: T): void { const b = copy(a); }

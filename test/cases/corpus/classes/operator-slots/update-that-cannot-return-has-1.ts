@@ -1,0 +1,1 @@
+class Cell { static [operators.add](a:Cell,b:uint8):never{return stop();} }function stop():never{return stop();}function noExit():boolean{let value=new Cell();value+=1;}export function main(): void {}

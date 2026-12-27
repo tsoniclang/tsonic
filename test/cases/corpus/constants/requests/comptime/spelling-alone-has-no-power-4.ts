@@ -1,0 +1,1 @@
+const x=comptime<int32>(1);export function main(): void {}

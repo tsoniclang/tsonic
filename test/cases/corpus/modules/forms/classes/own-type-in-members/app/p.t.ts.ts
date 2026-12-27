@@ -1,0 +1,1 @@
+export class A { constructor() {} g(a: A): A { return new A(); } }

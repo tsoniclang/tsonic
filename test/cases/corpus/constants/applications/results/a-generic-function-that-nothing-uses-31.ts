@@ -1,0 +1,3 @@
+function size(): uint32 { return 31; }
+const k: uint32 = size();
+function f<T>(x: int32): int32 { return x << k; }

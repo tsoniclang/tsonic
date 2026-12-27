@@ -97,6 +97,7 @@ export class KernelAccess implements ImplicitlyCopyable {
 }
 
 export class KernelPlan {
+    private calls: PairIndex;
     queries: List<FeatureUse>;
     guards: List<FeatureGuard>;
     requirements: List<FeatureUse>;
@@ -109,6 +110,7 @@ export class KernelPlan {
     accesses: List<KernelAccess>;
 
     constructor() {
+        this.calls = new PairIndex();
         this.queries = createList<FeatureUse>();
         this.guards = createList<FeatureGuard>();
         this.requirements = createList<FeatureUse>();
@@ -118,6 +120,15 @@ export class KernelPlan {
         this.tails = new Uint32Vector(0xffff_ffff);
         this.links = new Uint32Vector(0xffff_ffff);
         this.accesses = createList<KernelAccess>();
+    }
+
+    // A device instance may be visited with different guards in different launches.
+    noteCall(this: mut<KernelPlan>, device: uint32, operation: OperationId): void {
+        this.calls.insert(device, operation.position, 0);
+    }
+
+    usesCall(device: uint32, operation: OperationId): boolean {
+        return this.calls.lookup(device, operation.position) !== null;
     }
 
     part(outer: uint32, position: uint32): uint32 | null { return this.paths.lookup(outer, position); }

@@ -1,0 +1,1 @@
+export function run(items: int32[]): void { items.slice(); items.slice(0, 1, 2); items.slice("a"); items.slice<int32>(0); }

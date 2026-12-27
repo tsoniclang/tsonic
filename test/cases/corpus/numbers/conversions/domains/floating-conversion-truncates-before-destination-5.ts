@@ -1,0 +1,1 @@
+const result=int64(9223372036854775808.0);export function main(): void {}

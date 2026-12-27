@@ -1,0 +1,2 @@
+@reference class A { n: int32; constructor() { this.n = 0; } put(this: mut<A>, n: int32): void { this.n = n; } put(this: mut<A>, s: string): void { this.n = 7; } }
+export function run(): int32 { let a = new A(); a.put(3); const x = a.n; a.put(""); return x * 10 + a.n; }

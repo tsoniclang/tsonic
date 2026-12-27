@@ -1,0 +1,1 @@
+export * from "./d.ts"; export function f(): int32 { return 1; }

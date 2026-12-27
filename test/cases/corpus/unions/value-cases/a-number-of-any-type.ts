@@ -1,0 +1,2 @@
+function name<T extends int32 | float64>(x: T): int32 { switch (x) { case 0: return 1; case -1: return 2; default: return 3; } }
+export function run(): int32 { return name<int32>(0) * 100 + name<float64>(-1.0) * 10 + name<int32>(5); }

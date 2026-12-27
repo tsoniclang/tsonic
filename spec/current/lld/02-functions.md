@@ -1,6 +1,6 @@
 # 2. Functions and scalar values
 
-[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Source to signatures](01-source-to-signatures.md)
+[Design index](README.md) · [Core and Program](program/checked-program.md) · [Source to signatures](01-source-to-signatures.md)
 
 A project of ordinary functions can run. This part covers numeric, Boolean and string values, direct calls, locals, assignment, conditions, short circuits, returns and classic loops. The first observable result is the return value of an exported library function, called from the JavaScript module emitted for that library. An application runs its exported main.
 
@@ -10,7 +10,7 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one | Meaning of a fact |
+| flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one. The observation table indexes each body's dense point or comparison numbers directly, keeping an unreached number distinct from a reached one with no observations | Meaning of a fact |
 | flow/paths | Fork, the two answers of a condition, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
 | typing/rows/field-rows | What a use can do with a place, and the fields that members of a union share | Finding them |
 | typing/rows/expressions | Typed values, places and selected operations | Syntax productions |
@@ -47,20 +47,23 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 | lowering/statements/loops | Initializer, guarded body, step and targeted exits | Loop analysis |
 | lowering/statements/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
 | lowering/statements/lower | Typed body traversal, scopes, returns and body construction | Syntax |
-| verify/state/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
+| verify/state/evidence | `Evidence` describes the source and constants. `constantType(id)` gives the type at the use. The shared `core/storage/constant.storedType(row)` reads the type carried by the row, with null only for text. In that case use the prepared string type. | Reports |
 | verify/effects/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
 | verify/effects/outcome | Whether one operation can fail and whether it can complete, given the effects and what the walk asks for | Reachability |
 | verify/checks/scan | [The errors that leave one body](08-failure.md#5-effects), and the bodies that it names | Order of the bodies |
 | verify/effects/escapes | What one edge out of the root scope lets out | Whether the edge is reached |
 | verify/checks/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
 | verify/effects/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
-| verify/checks/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
+| verify/checks/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-a-protected-region) | Decisions of a rule |
 | verify/checks/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/applications/entries | Application main and library exports | Repeating name resolution |
 | program/applications/demand | Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search | Overload ranking |
 | program/applications/sites | Module rows and source locations for origins | Writing diagnostics |
 | program/types/declarations | Callable definitions, signatures and body annotations | Computing a type again |
 | program/search/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |
+| program/assembly/validation | Check the complete candidate and every referenced body before publication | Construction of the rows |
+| program/assembly/references | Match closed values, signatures, origins and closure captures to their rows before publication | Choosing a callable or inferring a type |
+| program/assembly/bounds | Check element proofs against the closed collection, index and control path | Choosing where to emit a check |
 | program/assembly/compile | Sequence the stages, check every selected body and publish reachable instances | Admission |
 | program/rows/intact | Which declarations can be relied on after a finding, and which bodies mention only those | Checking a body |
 | program/templates/remaining | After a refused stage, the types of the bodies that were not checked yet and mention only intact declarations | Ownership, instances and publication |
@@ -78,7 +81,7 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 
 ## 3. From input to a program
 
-`checkProject(project: SourceProject): Outcome` in `project/check` returns exactly one of `Program | InputIssue | Diagnostics | LimitIssue`. It admits the input, selects roots, builds paths, discovers modules and binds the syntax. Admission issues retain their priority. After discovery, reports own the remaining work and the refusal. Resolve locations while the syntax is alive. A stopped report takes precedence over a diagnostic list. A source error cannot produce a program. An error in the names still reaches `compile`, which then checks what does not depend on it ([Independent failures](07-evaluation.md#independent-failures)).
+`checkProject(project: mut<SourceProject>): Outcome` in `project/check` returns exactly one of `Program | InputIssue | Diagnostics | LimitIssue`. It admits the input, selects roots, builds paths, discovers modules and binds the syntax. Admission issues retain their priority. After discovery, reports own the remaining work and the refusal. Resolve locations while the syntax is alive. A stopped report takes precedence over a diagnostic list. A source error cannot produce a program. An error in the names still reaches `compile`, which then checks what does not depend on it ([Independent failures](07-evaluation.md#independent-failures)).
 
 `compile(bindings, roots, reports): Program | null` resolves headers, forms annotations in their declared contexts, completes the signature checks and publishes headers. A body may use a literal or conversion whose type appeared in no declaration. Before header publication, `typing/context/context` interns the finite set of primitive types in the same type table. After publication, `Types` in `types/formation/formation` supplies a read-only lookup of an already interned primitive. No body mutates a published signature. The application flag and selected root positions travel together. A pending prerequisite must be satisfied before publication. A limit ends the pass at the inducing site. There is no call to another compiler for a missing case.
 
@@ -108,23 +111,23 @@ An `if` test ends its expression scope before either branch starts. Only the res
 
 Lower a conditional value to a choice whose reachable arms each install the same result. Lower a short circuit to a choice with one constant arm. Lower a loop to an enclosing scope for the initializer and a loop with separate body and step. A false test leaves the loop before the written body. A continue enters the step, a break bypasses it. The step leads to the next test. Loop marks are lexical and local to the callable.
 
-`core/bodies/walk` owns the order shared with evaluation. `Cursor { block, position }` identifies the next operation. `current(body)` returns its id or null at the end. `next()` advances once. `control(operation)` returns the existing scope, choice, loop, protected region or leave, or the sequential case. `afterLoop(loop, part, exit)` distinguishes body, step, continuation after the loop and propagation to the enclosing region. An enclosing frame stores the parent operation and the return cursor. Traversal never unrolls a loop into copies of its body.
+`core/bodies/walk` owns the order shared with evaluation. `Cursor { block, position }` identifies the next operation. `current(body)` returns its id or null at the end. `next()` advances once. `control(operation)` returns the existing scope, choice, loop, protected region, advance or leave, or the sequential case. `afterLoop(loop, part, exit)` distinguishes body, step, continuation after the loop and propagation to the enclosing region. An enclosing frame stores the parent operation and the return cursor. Traversal never unrolls a loop into copies of its body.
 
-`last(body, block)` returns the operation whose completed edge ends a block, or null for an empty block. `exitOf(verified, scope, edge)` looks up the exact exit and returns its run of release steps, including a run of length zero, or null when there is no such exit. Only a departure carrying an error from a release calls `afterRelease(verified, scope, edge)`. It takes the original edge if present and otherwise looks up the released edge of the same operation.
+`last(body, block)` gives the last direct operation of a nonempty block. Null identifies an empty block. Its ordinary completion uses Empty. Follow [part 0](program/checked-program.md#5-control-releases-and-failure) for the applicable start, scope intervals and destination. When an action fails follow that action’s FailedEnd answer for the active context.
 
 `Facts<K,V>` stores values by key id and remembers the previous presence and value of each change. A mark is a position in the undo log. A fork retains the changes of one path and restores the starting mark for the other. Joining visits changed keys, using the incoming value on an unchanged arm. A missing value is different from a dead path. A join with no continuing predecessor stays dead. Initialization intersects the ready sets of continuing paths. Liveness and effects take the union. Each rule supplies its merge including the case of a missing value on one side. Exits retain their destination and their facts separately. On scope exit local keys only are left behind. A round joins the entry with the continuing back edges and repeats only on change. A break contributes to the exit and never to the next round. Work is charged on every visit, findings only on settled paths.
 
 ## 5. Verification
 
-The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above. There is no walk against control: [part 9](09-concurrency.md#5-what-lives-across-a-suspension) finds what lives across a suspension at the use.
+The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above. [Part 9](09-concurrency.md#5-what-lives-across-a-suspension) identifies what lives across a suspension at the use. For [last uses](details/03-checker.md#4-loan-storage), follow predecessors back to the grant before searching forward through matched calls and returns.
 
 **Interface.** The caller works through all bodies three times:
 
-1. When it reserves an instance: `summaries.effects.declare(completes, contained)`. `completes` is false if the declared result is `never`, and `contained` says that the errors stay in a task or a sequence. The order is the order of the instances.
-2. When every body exists: `link(summaries, instance, body, evidence)` for each, which notes the bodies that it names. Then `solve(summaries, bodies, reports): Effects | null`, which takes the summaries over and asks `bodies` to walk one body with the effects that are known so far. `program/applications/pending` has the bodies and answers with `scan(course, reports): Escaped | null` ([part 8, section 5](08-failure.md#5-effects)). Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
-3. `verify(body, effects, evidence, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
+1. `Pending.effects` calls `summaries.effects.declare(completes, contained)` in instance order, then in arrow order. The first argument says whether the body result differs from `never`. The second says whether the errors stay in a task or a sequence. A contained call can return its task or sequence even if the body cannot return.
+2. When every body exists: `link(summaries, id, body, evidence)` for each, which notes the bodies that it names. Then `solve(summaries, bodies, reports): Effects | null`, which takes the summaries over and asks `bodies` to walk one body with the effects that are known so far. `Graph.walk(effects, body, reports)` in `program/applications/pending` answers for that row, calling `scan(course, reports): Escaped | null` for a body ([part 8, section 5](08-failure.md#5-effects)). Failure information propagates to callers. Completion follows the declared result. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
+3. `verify(body, effects, evidence, handover, reports): Verified | null` takes the body over. `Handover` identifies its owner and carries demands and thread obligations for the group. Null after a finding or a refused charge.
 
-`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with `span(origin): Span`, `truth(constant): boolean | null` for a constant test (null for a constant without a known truth value or in the private root of a single evaluation request, where both arms stay open) and `isNever(type): boolean` for the empty type. [03](03-ownership.md#1-files) adds queries about types. The same object supplies all these answers.
+`Effects` answers `fails(body)` and `completes(body)` for a call. For a task or sequence, `executionMayFail(body)` and `closeMayFail(body)` describe the work after the call as in [part 9](09-concurrency.md). `Evidence` is an interface with `span(origin): Span`, `truth(constant): boolean | null` for a constant test (null for a constant without a known truth value or in the private root of a single evaluation request, where both arms stay open) and `isNever(type): boolean` for the empty type. [03](03-ownership.md#1-files) adds queries about types. The same object supplies all these answers.
 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
@@ -138,22 +141,22 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
-**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](00-core-and-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Both targets consume this answer before planning or emitting their work. In particular an unreachable task or sequence cannot cause a JavaScript async refusal.
+**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](program/checked-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Each target uses this answer before planning or emitting its work. An unreachable task or sequence alone cannot require support for asynchronous execution.
 
-**The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
+**The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcomeOf` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
 
 | Call | State | Used for |
 | --- | --- | --- |
-| `take(facts, operation)` | before the operation; afterwards as on its `failed` edge | reads, inputs that are taken over |
-| `give(facts, operation)` | as on its `completed` edge. Not for an operation with blocks and not for a `Leave`. | the result |
-| `leave(facts, scope, edge)` | on an edge out of the scope, from inside out. It does not change the state. | releases |
+| `take(facts, operation, reports)` | before the operation; afterwards as on its `failed` edge | reads, inputs that are taken over |
+| `give(facts, operation, reports)` | as on its `completed` edge. Not for an operation with blocks and not for a `Leave`. | the result |
+| `leave(facts, scope, edge, reports)` | on an edge out of the scope, from inside out. It does not change the state. | releases |
 | `merge(key, left, right)` | where paths meet | the `Merge` of `flow`, which the same class implements |
 
 `Facts` and `Paths` of `flow` keep the state and join it. The walk contains no second join. An arm that ends in a `Leave` contributes only to the destination of that `Leave`.
 
 **Loops.** The state at the start of a body is the join of the entry and of all ways back. The walk repeats the body until a round changes nothing. What `exits` and the walk record is replaced in each round, so the last round decides. In this part one round is enough: nothing makes a slot not ready again except a new execution of its scope. The successors of an operation are fixed before the walk and the transfer of installation is monotone: a slot that is not ready in an early round is not ready in the last one. So a finding is reported at once, and at most one time for an operation. Part 3 brings moves, and with them a second round; [03](03-ownership.md#4-loops) has the rule for nested loops.
 
-**Initialization.** The key is a slot, the value is `Ready`. Inputs and captures are ready at the start.
+**Initialization.** For a scalar slot the key is its subject and readiness is part of the ownership state of [part 3](03-ownership.md). The default for a slot is empty. Inputs and captures start full.
 
 - A result is ready if everything the operation reads or takes is ready.
 - A `Copy`, `Move`, `Borrow` or `Test` of a place whose root is a written slot that is not ready is LOCAL01, at the root name of the place, with the declaration of the slot as related position.
@@ -166,7 +169,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 An operation whose result has type `never` has no normal successor. A container of such a type is a value in its own right. For a call without a body, the evidence of the target decides whether it can return. A built-in that takes an element and cannot report a miss has to give that element back. If its type is `never`, the call has no normal successor. Removing by index from `never[]` can still fail at the index. A `pop` of the same list can return null. The absence of a result slot alone does not distinguish a call of type `never` from a call of type `void`.
 
-**Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order in which control first left by them. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
+**Exits.** For every reached context give the starts that [part 0](program/checked-program.md#5-control-releases-and-failure) requires. On a possible departure each scope crossed has an interval of actions, including an empty interval if no end runs. Use the final completed operation of a nonempty block or Empty for an empty one. Publish the settled facts after the last loop round. Share only identical answers. The implicitly copied scalar values of this chapter have no language end. Their storage belongs to their slots.
 
 **Work.** Each visit of an operation charges one unit at its origin, and each scope that an edge leaves one more.
 
@@ -240,7 +243,7 @@ In a compound assignment a target index can fail or have type `never`. Once a pl
 
 **Labels.** A label stands before `while`, `do` or `for`, and `break name` and `continue name` go to that loop. The name stands on the same line as the word.
 
-- The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes, and whether the word had a label: `LoopExit { breaking, loops, named }`. Only the rule for `break` in a `switch` asks for the last one ([part 20](20-records-and-patterns.md#5-switch)). No later stage knows the name of a label, and an arrow starts without any.
+- The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes, and whether the word had a label: `LoopExit { breaking, loops, named }`. The jump ends after the label if present, otherwise after the keyword. Include a terminating semicolon if written. Only the rule for `break` in a `switch` asks for the `named` bit ([part 20](20-records-and-patterns.md#5-switch)). No later stage knows the name of a label, and an arrow starts without any.
 - LOOP04: no open loop has the label, an open loop has the label already, or it stands before something that is no loop. TypeScript also has `a: { break a; }`; here a block is left by the end of its function or by `if`. A label that nobody uses is no finding.
 - Labels have names of their own: `rows` can be a variable too.
 - `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame/frame` finds the loop by the same number, counting each enclosing loop once even across several blocks of that loop. The parser has checked the target. Failing to find it is an internal error. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
@@ -258,3 +261,14 @@ In a compound assignment a target index can fail or have type `never`. Once a pl
 | `lowering/statements/assignment`, `lowering/statements/loops`, `lowering/statements/lower` | as above |
 
 **Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.
+
+## Required results
+
+- For a function with a type error, defer ownership diagnostics until its types are correct.
+- A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03.
+- If the value of a local was refused, the uses of its name give no LOCAL01.
+- If a place may not be written, the value of the assignment is checked too: `fixed = true;` with `const fixed: int32` is LOCAL02 and BODY02.
+- If neither operand fits a declared operator, each has its own CALL03, as in a call.
+- After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused.
+- Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`.
+- The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`.

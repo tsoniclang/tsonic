@@ -1,0 +1,1 @@
+class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} take(this: owned<Packet>):Packet {const taken=move(this.value);const sibling=this.sibling;this.value=taken;return move(this);} }function relay(packet: owned<Packet>):Packet {return move(packet).take();}export function main(): void {}

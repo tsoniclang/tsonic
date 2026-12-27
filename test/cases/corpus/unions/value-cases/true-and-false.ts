@@ -1,0 +1,1 @@
+export function run(a: boolean): int32 { switch (a) { case true: return 1; default: return 2; } }

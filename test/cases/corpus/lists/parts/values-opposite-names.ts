@@ -1,0 +1,1 @@
+export function run(): int32 { const [a, b, [c, { d }]] = [1, "ok", [2, { d: 3 }]]; return b === "ok" ? a * 100 + c * 10 + d : 0; }

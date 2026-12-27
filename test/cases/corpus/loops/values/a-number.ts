@@ -1,0 +1,1 @@
+export function run(count: int32): void { for (const item of count) {} }

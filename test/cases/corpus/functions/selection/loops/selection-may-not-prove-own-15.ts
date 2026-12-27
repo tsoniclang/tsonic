@@ -1,0 +1,1 @@
+function gate(item:int32):boolean{return false;}function gate(item:int32|null):never{for(;;){}}function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){if(gate(value))value=null;}}export function main(): void {}

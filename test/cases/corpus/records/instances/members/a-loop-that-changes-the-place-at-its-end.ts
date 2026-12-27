@@ -1,0 +1,3 @@
+type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };
+function f<T extends ImplicitlyCopyable>(given: T, y: T, n: int32): int32 { let x = given; let r: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { if (has<A>(x)) r += x.a; else if (has<B>(x)) r += x.b + 5; else r += 3; x = y; } return r; }
+export function run(): string { let out = ""; out = `${out} ${f<A | B | C>({ a: 1 }, { b: 2 }, 1) * 10000 + f<A | B | C>({ b: 1 }, { a: 2 }, 1) * 100 + f<A | B | C>({ c: 1 }, { a: 2 }, 1)}`; out = `${out} ${f<A | B | C | D>({ a: 1 }, { b: 2 }, 1) * 10000 + f<A | B | C | D>({ b: 1 }, { a: 2 }, 1) * 100 + f<A | B | C | D>({ c: 1 }, { a: 2 }, 1)}`; return out; }

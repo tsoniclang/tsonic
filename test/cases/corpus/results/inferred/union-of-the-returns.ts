@@ -1,0 +1,1 @@
+function f(b: boolean) { if (b) return { name: "jeswin", age: 55 }; return null; } export function run(b: boolean): int32 { const v = f(b); return v === null ? 0 : v.age; }

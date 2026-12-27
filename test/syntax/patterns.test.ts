@@ -1,5 +1,6 @@
 import { readPattern } from "../owners/client.mjs";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 function mistake(text: string) {
@@ -30,6 +31,23 @@ test("the reader accepts the grammar of the edition with the flag u", () => {
         assert.equal(mistake(text), null, text);
         assert.equal(engine(text), true, text);
     }
+});
+
+test("the shared reader checks the Unicode literal syntax cases from Test262", () => {
+    const file = new URL("./test262-patterns.json", import.meta.url);
+    const corpus: { accepted: string[], refused: string[] } = JSON.parse(readFileSync(file, "utf8"));
+    assert.equal(corpus.accepted.length, 3400);
+    assert.equal(corpus.refused.length, 212);
+    for (const pattern of corpus.accepted) assert.equal(mistake(pattern), null, pattern);
+    for (const pattern of corpus.refused) assert.notEqual(mistake(pattern), null, pattern);
+});
+
+test("a surrogate escape is legal but cannot match half of a scalar", () => {
+    for (const pattern of ["\\ud83d", "\\ude00", "\\u{d800}", "[\\ud800-\\udfff]"]) {
+        assert.equal(mistake(pattern), null, pattern);
+        assert.equal(new RegExp(pattern, "u").test("😀"), false, pattern);
+    }
+    assert.equal(/\ud83d\ude00/u.test("😀"), true);
 });
 
 test("a mistake has its place and its reason", () => {

@@ -1,0 +1,1 @@
+class Cell { static [operators.power](a:Cell,b:uint8):Cell{return new Cell();} }export function main(): void {}

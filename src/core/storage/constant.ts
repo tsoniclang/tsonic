@@ -1,7 +1,7 @@
 import type { Id } from "../../base/identity/id.js";
 import type { PatternText } from "../../patterns/pattern.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { ExternalId, InstanceId } from "./key.js";
@@ -97,3 +97,17 @@ export class CallableConstant implements ImplicitlyCopyable {
 export type Constant = StaticConstant | OpenNumber | ScalarConstant | TextConstant | PatternConstant | AbsentConstant
     | AggregateConstant | FilledConstant | CallableConstant;
 export type ConstantId = Id<Constant>;
+
+// Only text has an implicit type. Numeric literals carry the type chosen
+// at this use, including after the substitution of an application.
+export function storedType(row: Constant): TypeId | null {
+    if (is<TextConstant>(row)) return null;
+    if (is<StaticConstant>(row)) return row.type;
+    if (is<ScalarConstant>(row)) return row.type;
+    if (is<PatternConstant>(row)) return row.type;
+    if (is<AbsentConstant>(row)) return row.type;
+    if (is<AggregateConstant>(row)) return row.type;
+    if (is<FilledConstant>(row)) return row.type;
+    if (is<CallableConstant>(row)) return row.type;
+    return row.type;
+}

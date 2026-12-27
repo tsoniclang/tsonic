@@ -1,0 +1,1 @@
+export * from "./c.ts"; export type C = int32;

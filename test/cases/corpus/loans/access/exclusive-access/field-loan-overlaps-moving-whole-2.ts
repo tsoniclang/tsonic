@@ -1,0 +1,1 @@
+class Owner{value:int32;constructor(value:int32){this.value=value;}}function pair(value:mut<int32>,owner:Owner):void{}export function main():void{let owner=new Owner(1);pair(owner.value,move(owner));}

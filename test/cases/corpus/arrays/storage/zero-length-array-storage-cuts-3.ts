@@ -1,0 +1,1 @@
+class Node{field:Node[65536]|null;constructor(){this.field=null;}}export function main(): void {}

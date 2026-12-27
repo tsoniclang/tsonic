@@ -1,0 +1,1 @@
+export function run(): int32 { let r: int32 | string | null = null; r ??= "ab"; return is<string>(r) ? 2 : 1; }

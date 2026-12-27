@@ -1,0 +1,1 @@
+function cellsPair(first:mut<uint32>,second:mut<uint32>):void{}function run(cells:mut<uint32[65536]>,other:mut<uint32[65536]>):void{cellsPair(cells[0],other[cells[1]]);}export function main(): void {}

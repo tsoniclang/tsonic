@@ -1,0 +1,1 @@
+function test(apply:(arg:uint32)=>int32):int32{return apply(4294967295);}export function main(): void {}

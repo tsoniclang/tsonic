@@ -1,0 +1,1 @@
+export function run(): void { const a = new int32[][2](); }

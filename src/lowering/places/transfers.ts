@@ -26,7 +26,7 @@ export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pa
         return result;
     }
     const result = frame.temporary(type);
-    frame.emit(new Origin(node, roleImplicitCopy), new Copy(result, place, false));
+    frame.emit(new Origin(node, roleImplicitCopy), new Copy(result, place));
     return result;
 }
 
@@ -35,7 +35,7 @@ export function explicit(frame: mut<Frame>, node: NodeId, place: PlaceId, moving
     const result = frame.temporary(type);
     const origin = new Origin(node, roleTransfer);
     if (moving) frame.emit(origin, new Move(result, place));
-    else frame.emit(origin, new Copy(result, place, true));
+    else frame.emit(origin, new Copy(result, place));
     return result;
 }
 

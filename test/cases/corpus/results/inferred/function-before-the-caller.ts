@@ -1,0 +1,1 @@
+function b(n: int32) { return n * 2; } function a(n: int32) { return b(n); } export function run(n: int32): int32 { return a(n); }

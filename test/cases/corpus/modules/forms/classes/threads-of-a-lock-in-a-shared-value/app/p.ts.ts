@@ -1,0 +1,1 @@
+export class A<T> { private v: Shared<Mutex<T>> | null; constructor() { this.v = null; } }

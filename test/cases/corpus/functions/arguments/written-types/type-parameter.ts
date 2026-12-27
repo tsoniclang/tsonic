@@ -1,0 +1,1 @@
+function empty<T>(): T[] { return []; } export function f(): void { const a = empty(); }

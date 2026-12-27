@@ -1,0 +1,1 @@
+import { f } from "./p.ts"; export function run(): int32 { return f(); }

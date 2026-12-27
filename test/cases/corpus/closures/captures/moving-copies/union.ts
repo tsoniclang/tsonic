@@ -1,0 +1,1 @@
+export function run(): int32 { let u: int32 | null = 4; const f = move(() => u ?? 0); u = null; return f() + (u ?? 1); }

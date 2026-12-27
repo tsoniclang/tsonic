@@ -1,0 +1,1 @@
+function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Point {}class First{item:Link; constructor(){this.item=fail();}}@reference class Link{item:First; constructor(){this.item=fail();}}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): uint32 { let a: uint8[] = []; a.insert(0, 7); a.insert(0, 5); a.insert(1, 6); return a.count * 1000 + uint32(a[0]) * 100 + uint32(a[1]) * 10 + uint32(a[2]); }

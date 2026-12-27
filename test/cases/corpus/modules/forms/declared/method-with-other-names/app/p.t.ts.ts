@@ -1,0 +1,1 @@
+export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } add(n: int32): int32 { return n; } } export function f(a: int32): void {}

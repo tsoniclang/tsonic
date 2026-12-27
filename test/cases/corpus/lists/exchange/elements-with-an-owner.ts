@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } export function run(): int32 { let a = [new Box(1), new Box(2), new Box(3)]; a.exchange(0, 2); return a[0].n * 100 + a[1].n * 10 + a[2].n; }

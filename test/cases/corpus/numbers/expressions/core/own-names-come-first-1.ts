@@ -1,0 +1,1 @@
+export function use(arg:int32):boolean {return int32(arg);}function int32(arg:int32):boolean {return true;}export function main(): void {}

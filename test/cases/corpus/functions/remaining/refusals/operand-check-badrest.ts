@@ -1,0 +1,1 @@
+function f(...v:(x:int32)=>int32){return f();}

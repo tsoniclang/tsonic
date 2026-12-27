@@ -1,0 +1,1 @@
+interface Count<N extends comptime<uint32>>{}class Good implements Count<4>{}export function main(): void {}

@@ -1,0 +1,1 @@
+class Box{value:int32;constructor(value:int32){this.value=value;}}function initialized(limit:int32):void{let rounds:int32=limit;for(let cell=new Box(1);rounds>0;cell.value=1){move(cell.value);rounds-=1;}}export function main(): void {}

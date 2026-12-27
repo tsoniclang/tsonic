@@ -1,0 +1,1 @@
+const count:uint32=32;function demo(n:int32):int32{return n<<count;}export function main(): void {}

@@ -1,0 +1,1 @@
+@reference class A implements Plain{}export function main():void{}

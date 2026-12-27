@@ -30,7 +30,27 @@ test("no way into an object that stays lets a loan of a local in", () => { asser
 test("no container takes a loan of a local out of its function", () => { assert.equal(check(waysOut(), alone), 2295); });
 test("no container takes something to another thread that belongs to one", () => { assert.equal(check(threads(), withLibrary), 3812); });
 test("no method of an object for another thread does what is tied to one", () => { assert.equal(check(threadBodies(), withLibrary), 462); });
-test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1140); });
+test("the ordinary release sample covers every legal pair of place, transfer and use", () => {
+    function coverage(rows) {
+        const names = new Set(), pairs = [new Set(), new Set(), new Set()];
+        for (const { name } of rows) {
+            assert.ok(!names.has(name), name);
+            names.add(name);
+            const parts = name.split(" / ");
+            assert.equal(parts.length, 3);
+            for (const [i, set] of pairs.entries()) set.add(parts.toSpliced(i, 1).join(" / "));
+        }
+        return { names, pairs };
+    }
+    const all = coverage(givenAway());
+    assert.equal(all.names.size, 9135);
+    assert.deepEqual(all.pairs.map(set => set.size), [595, 261, 665]);
+    const ordinary = coverage(givenAway(8));
+    assert.ok(ordinary.names.isSubsetOf(all.names));
+    assert.deepEqual(ordinary.pairs, all.pairs);
+    assert.deepEqual(coverage(givenAway(8, true)).names, ordinary.names);
+});
+test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1204); });
 test("nothing is taken from a place that does not own it", () => { assert.equal(check(noOwner(), alone), 208); });
 test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
 test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1227]); });
@@ -44,8 +64,15 @@ test("a task started as a statement cannot fail the scope that starts it", () =>
             start();
             move(ticket).end();
         }`;
+    const kept = text => text.replace("start();", "{ const t = start(); }");
+    const cleanup = source.replace('throw new Error("later");',
+        'try { await wait(); } finally { throw new Error("close"); }')
+        + "\nasync function wait(): Task<void> {}";
+    // Failure during execution alone cannot be observed by closing the task.
     assert.equal(outcome(alone(source)), "accepted");
-    assert.deepEqual(outcome(alone(source.replace("start();", "{ const t = start(); }"))), ["FINISH02"]);
+    assert.equal(outcome(alone(kept(source))), "accepted");
+    assert.equal(outcome(alone(cleanup)), "accepted");
+    assert.deepEqual(outcome(alone(kept(cleanup))), ["FINISH02"]);
 });
 
 test("a union has to be finished exactly where an arm is possible that needs it", () => { assert.deepEqual(decide(knownArms(4000), alone, ["FINISH02", "LOCAL01", "MOVE02"]), [1197, 2803]); });
@@ -66,6 +93,23 @@ test("a generic function is accepted for a type that can fail if it is with the 
 test("what the error of a type parameter leads to is accepted like with the type written into it", () => {
     const { count, accepted } = agree(shapes(...some(4)), alone, instances);
     assert.ok(count > 400 && accepted > 400, `${accepted} of ${count}`);
+});
+test("a generic discard and a sequence step retain the possible failure of ending T", () => {
+    const source = `
+        async function none(): Task<void> {}
+        async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }
+        class Loud { constructor() {} @drop end(this: mut<Loud>): void { const t = start(); } }
+        type Bad = Shared<Loud>;
+        export function test(): void { run<Bad>(new Shared<Loud>(new Loud())); }
+    `;
+    assert.equal(outcome(alone(source + `
+        function give<T extends Copyable>(a: owned<T>): origins<T, a> { return move(a); }
+        function run<T extends Copyable>(a: owned<T>): void { give<T>(move(a)); }
+    `)), "accepted");
+    assert.equal(outcome(alone(source + `
+        function* give<T extends Copyable>(a: owned<T>): Sequence<int32> { yield 1; }
+        function run<T extends Copyable>(a: owned<T>): void { for (const n of give<T>(move(a))) {} }
+    `)), "accepted");
 });
 test("a body can have several results that nobody gets", () => {
     const refused = [];

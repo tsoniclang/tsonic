@@ -1,0 +1,1 @@
+function choose(n:int16):int16{return n;} function choose(n:int32):int32{return n;}const n:int32=comptime(choose(128));export function main(): void {}

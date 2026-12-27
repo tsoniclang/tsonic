@@ -1,0 +1,1 @@
+function f():void{if((-0.0 ?? 1.0) !== 0.0)return;}export function main(): void {}

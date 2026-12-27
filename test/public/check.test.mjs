@@ -18,6 +18,16 @@ test("a call without a project is a mistake of the caller", () => {
     for (const wrong of [null, undefined, {}]) assert.throws(() => api.checkSource(wrong), TypeError);
 });
 
+test("a project copy has the same input fields and needs no original object identity", () => {
+    const project = projectOf({ library: true, source: "export function run(): int32 { return 7; }" });
+    for (const copied of [false, true]) {
+        const input = build(api, project);
+        const result = api.checkSource(copied ? { ...input } : input);
+        assert.ok(result.program);
+        assert.deepEqual(api.programEntries(result.program), [{ root: 0, name: "run" }]);
+    }
+});
+
 test("the installed package returns a program and describes its modules and exports", () => {
     const result = check("export function run(): int32 { return 42; }");
     assert.deepEqual([result.issue, result.limit, result.diagnostics], [null, null, []]);
@@ -48,7 +58,7 @@ test("a type mismatch covers the written value including grouping", () => {
 });
 
 // A check of one module, whose other rows `state` adds.
-function invalid(text, state) {
+function described(text, state) {
     const project = api.createProject(false);
     api.limitSource(project, 4, 100000, 10000, 100);
     api.limitAnalysis(project, 128, 1000000, 100);
@@ -56,7 +66,11 @@ function invalid(text, state) {
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     api.addRoot(project, "app", "entry.ts");
     state(project);
-    const { issue } = api.checkSource(project);
+    return api.checkSource(project);
+}
+
+function invalid(text, state) {
+    const { issue } = described(text, state);
     return issue && [issue.code, issue.field, issue.item];
 }
 
@@ -131,4 +145,241 @@ test("a limit that is reached in a text of code has the place in the text", asyn
     const [{ start, end, text }] = limit.trail;
     assert.deepEqual([start, end], [finding.start, finding.end]);
     assert.deepEqual([text.text.slice(text.start, text.end), text.start, text.end], ["absent", 28, 34]);
+});
+
+test("a zero significand admits either exponent letter but no extra integer digit", () => {
+    for (const value of ["0e2", "-0E+1", "0.0e-2", "00e2", "-01.2", "0e"]) {
+        const result = described('import {f} from "m"; export function run():void { f(0.0); }', p => {
+            api.describeModule(p, "lib", "m", "m", "v");
+            api.declareItem(p, "f", "f", "f", "export declare function f(x:float64):void;");
+            api.stateThread(p, "f", "any", 0);
+            api.stateRequires(p, "f", "whole", 0, "nothing", null);
+            api.stateNumber(p, "f", 0, value);
+            api.mapModule(p, "app", "m", "lib", "m");
+        });
+        if (["0e2", "-0E+1", "0.0e-2"].includes(value)) assert.ok(result.program, value);
+        else {
+            const { code, field, item } = result.issue;
+            assert.deepEqual([code, field, item], ["IN10", "values", "f"], value);
+        }
+    }
+});
+
+test("JavaScript cannot pass invalid counts, positions or truth values through a description", () => {
+    const issue = provide => invalid("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        api.declareItem(p, "f", "f", "f", "export declare function f(x:boolean):void;");
+        api.stateRequires(p, "f", "whole", 0, "nothing", null);
+        api.omitItem(p, "g", null, "g", 1, "other overload");
+        provide(p);
+    });
+    for (const n of [-1, 0.5, NaN, Infinity, 2 ** 32, "0"]) {
+        assert.deepEqual(issue(p => api.omitItem(p, "h", null, "h", n, "reason")), ["IN10", "count", "h"]);
+        assert.deepEqual(issue(p => api.omittedKind(p, "g", n, "truth")), ["IN10", "input", "g"]);
+        assert.deepEqual(issue(p => api.omittedInput(p, "g", n, "boolean")), ["IN10", "input", "g"]);
+        assert.deepEqual(issue(p => api.stateTruth(p, "f", n, true)), ["IN10", "values", "f"]);
+        assert.deepEqual(issue(p => api.stateThread(p, "f", "input", n)), ["IN10", "thread", "f"]);
+    }
+    for (const value of [0, 1, null, "false"]) {
+        assert.deepEqual(issue(p => api.stateTruth(p, "f", 0, value)), ["IN10", "values", "f"]);
+        assert.deepEqual(issue(p => {
+            api.omittedKind(p, "g", 0, "truth");
+            api.stateTruth(p, "g", 0, value);
+        }), ["IN10", "values", "g"]);
+    }
+});
+
+test("nameItems always checks text and only resolves names in files reached for parsing", () => {
+    const row = (used, text, name) => {
+        const root = (used ? 'import {g} from "./misc"; ' : "") + "export function run():void {}";
+        const file = "export declare function g():void;";
+        return described(root, p => {
+            api.addModule(p, "app", "misc.ts", Buffer.from(file));
+            api.nameItems(p, "app", "misc.ts", file + text);
+            api.nameItem(p, name, "g");
+            api.stateThread(p, "g", "any", 0);
+            api.stateRequires(p, "g", "whole", 0, "nothing", null);
+        });
+    };
+    for (const used of [false, true]) {
+        const { code, field, module } = row(used, " ", "g").issue;
+        assert.deepEqual([code, field, module], ["IN10", "text", "misc.ts"]);
+        assert.ok(row(used, "", "g").program);
+    }
+    assert.ok(row(false, "", "h").program);
+    assert.equal(row(true, "", "h").issue.field, "name");
+});
+
+test("an Unknown argument rules out none of the omitted kinds", () => {
+    for (const type of ["Unknown", "boolean", "string"]) {
+        for (const kind of ["text", "number", "truth", "list", "function", "object", "null"]) {
+            const text = `import {f} from "m"; export function run(x:${type}):void { f(x); }`;
+            const result = described(text, p => {
+                api.describeModule(p, "lib", "m", "m", "v");
+                api.declareItem(p, "f", "f", "f", `export declare function f(x:${type}):void;`);
+                api.stateThread(p, "f", "any", 0);
+                api.stateRequires(p, "f", "whole", 0, "nothing", null);
+                api.omitItem(p, "other", null, "f", 1, "other overload");
+                api.omittedKind(p, "other", 0, kind);
+                api.mapModule(p, "app", "m", "lib", "m");
+            });
+            if (type === "Unknown" || kind === (type === "boolean" ? "truth" : "text")) {
+                assert.deepEqual(result.diagnostics.map(d => [d.code, d.reason]), [["LINK10", "other overload"]], type + " " + kind);
+            } else assert.ok(result.program, type + " " + kind);
+        }
+    }
+});
+
+test("a nonempty callback statement needs a time on an input or a result place", () => {
+    for (const subject of ["input", "result"]) {
+        const input = subject === "input";
+        const declaration = input ? "export declare function f(c: owned<() => void>): void;"
+            : "export declare function f(): (c: owned<() => void>) => void;";
+        for (const library of [true, false]) {
+            const row = (times, used = false) => {
+                const head = library ? 'import { f } from "m";' : declaration;
+                const call = input ? "f(() => {});" : "f()(() => {});";
+                const text = head + " export function run(): void { " + (used ? call : "") + " }";
+                return described(text, p => {
+                    if (library) {
+                        api.describeModule(p, "lib", "m", "m", "v");
+                        api.declareItem(p, "f", "f", "f", declaration);
+                        api.mapModule(p, "app", "m", "lib", "m");
+                    } else {
+                        api.nameItems(p, "app", "entry.ts", text);
+                        api.nameItem(p, "f", "f");
+                    }
+                    api.stateThread(p, "f", "any", 0);
+                    api.stateRequires(p, "f", "whole", 0, "nothing", null);
+                    api.stateFact(p, "f", subject, 0, "accepts", "native");
+                    for (const word of times) api.stateCalls(p, "f", subject, 0, word);
+                });
+            };
+            for (const words of [["foreign"], ["overlapping"], ["repeated"], ["repeated", "foreign"]]) {
+                const { issue, diagnostics } = row(words);
+                if (library) assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "f"]);
+                else assert.deepEqual(diagnostics.map(d => d.code), ["EXTERNAL02"]);
+            }
+            for (const words of [["never"], ["during", "repeated"], ["overlapping", "later"]]) assert.ok(row(words, true).program);
+            assert.ok(row(["during", "foreign"]).program);
+            assert.deepEqual(row(["during", "foreign"], true).diagnostics.map(d => d.code), ["LINK10"]);
+        }
+    }
+});
+
+test("only position zero names the whole declaration or its receiver", () => {
+    const row = (field, position) => described("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        api.declareType(p, "X", "X", "X", "export declare class X implements ImplicitlyCopyable");
+        api.declareMember(p, "g", "g", "g(): void;");
+        api.stateThread(p, "g", "any", 0);
+        api.stateRequires(p, "g", "whole", 0, "nothing", null);
+        if (field === "category" && position !== 0) api.stateFact(p, "X", "whole", 0, "category", "owner");
+        api.stateFact(p, "X", "whole", field === "category" ? position : 0, "category", "handle");
+        if (field === "escapes") api.stateFact(p, "g", "receiver", position, field, "no");
+        if (field === "identity" || field === "shareable") api.stateFact(p, "X", "whole", position, field, "yes");
+    });
+    for (const field of ["category", "identity", "shareable", "escapes"]) {
+        assert.ok(row(field, 0).program, field);
+        const issue = row(field, 1).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", field, field === "escapes" ? "g" : "X"]);
+    }
+});
+
+test("the item form and its statements match the declaration", () => {
+    const row = (text, type, fact) => described("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        if (type) api.declareType(p, "X", "X", "X", text);
+        else api.declareItem(p, "X", "X", "X", text);
+        if (fact) api.stateFact(p, "X", "whole", 0, "category", "handle");
+    });
+    const head = "export declare class X implements ImplicitlyCopyable";
+    assert.ok(row(head, true, true).program);
+    for (const text of [head, "export interface X"]) {
+        const issue = row(text + " {}", false, text === head).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "X"]);
+    }
+    for (const text of ["export type X = int32;", "export const X: int32 = 1;", "export interface X"]) {
+        const type = text.includes("interface");
+        assert.ok(row(text, type, false).program, text);
+        const issue = row(text, type, true).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "X"], text);
+    }
+});
+
+test("an interface requirement permits only an explicit text condition", () => {
+    const row = condition => described("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        api.declareType(p, "X", "X", "X", "export interface X");
+        api.declareMember(p, "g", "g", "g(): void;");
+        if (condition === "text") api.stateRequires(p, "g", "whole", 0, "text", "must be ready");
+        if (condition === "nothing") api.stateRequires(p, "g", "whole", 0, "nothing", null);
+        if (condition === "fails") api.stateFact(p, "g", "whole", 0, "fails", "no");
+    });
+    for (const condition of [null, "text"]) assert.ok(row(condition).program);
+    for (const condition of ["nothing", "fails"]) {
+        const issue = row(condition).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "g"]);
+    }
+});
+
+test("explicit overlap contradicts mut callbacks even when another fact would refuse use", () => {
+    for (const subject of ["input", "result"]) {
+        const input = subject === "input";
+        const declaration = input ? "export declare function f(c: mut<() => void>): void;"
+            : "export declare function f(): (c: mut<() => void>) => void;";
+        const row = (words, accepts) => described("export function run():void {}", p => {
+            api.describeModule(p, "lib", "m", "m", "v");
+            api.declareItem(p, "f", "f", "f", declaration);
+            api.stateThread(p, "f", "any", 0);
+            api.stateRequires(p, "f", "whole", 0, "nothing", null);
+            if (input) api.stateFact(p, "f", subject, 0, "escapes", "no");
+            if (accepts !== null) api.stateFact(p, "f", subject, 0, "accepts", accepts);
+            for (const word of words) api.stateCalls(p, "f", subject, 0, word);
+        });
+        for (const accepts of ["native", "no", null]) {
+            assert.ok(row([], accepts).program);
+            for (const words of [["during"], ["during", "foreign"]]) {
+                assert.ok(row(words, accepts).program);
+                const issue = row([...words, "overlapping"], accepts).issue;
+                assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "f"]);
+            }
+        }
+    }
+});
+
+test("an omitted input type neither declares a name nor hides a library declaration", () => {
+    const run = "export function run():void {}";
+    const types = (rows, input = "int32") => invalid(run, project => {
+        api.describeModule(project, "sys", "files", "Files", "1");
+        for (const [name, type] of rows) api.declareItem(project, name, name, name, "export type " + name + " = " + type + ";");
+        api.omitItem(project, "hidden", null, "hidden", 1, "unsupported result");
+        api.omittedInput(project, "hidden", 0, input);
+    });
+    assert.equal(types([["Free", "int32"]], "Free"), null);
+    assert.equal(types([["Omitted_0_0", "boolean"]]), null);
+    assert.equal(types([["Omitted_0_0", "boolean"], ["Free", "Omitted_0_0"]], "Free"), null);
+    assert.deepEqual(types([["Free", "Omitted_0_0"]]), ["IN10", "BIND02", "Free"]);
+    assert.deepEqual(types([], "Omitted_0_0"), ["IN10", "BIND02", "hidden"]);
+});
+
+test("an owned argument containing a loan needs escapes only if the result depends on it", () => {
+    const take = (type, escapes) => {
+        const text = "class View { a: borrow<int32, x>; constructor(x: int32) { this.a = x; } } "
+            + "export declare function take(v: " + type + "): void; export function run():void {}";
+        return described(text, project => {
+            api.nameItems(project, "app", "entry.ts", text);
+            api.nameItem(project, "take", "take");
+            api.stateThread(project, "take", "program", 0);
+            api.stateRequires(project, "take", "whole", 0, "nothing", null);
+            api.stateFact(project, "take", "whole", 0, "fails", "no");
+            if (type === "owned<View>") api.stateFact(project, "take", "input", 0, "keeps", "no");
+            if (escapes) api.stateFact(project, "take", "input", 0, "escapes", escapes);
+        });
+    };
+    assert.ok(take("owned<View>").program);
+    assert.ok(take("owned<View>", "no").program);
+    assert.deepEqual(take("owned<View>", "result").diagnostics.map(d => d.code), ["EXTERNAL02"]);
+    assert.deepEqual(take("View").diagnostics.map(d => d.code), ["EXTERNAL02"]);
+    assert.ok(take("View", "no").program);
 });

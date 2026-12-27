@@ -1,0 +1,1 @@
+export function f(): int32 { return comptime([5, 6])[1]; }

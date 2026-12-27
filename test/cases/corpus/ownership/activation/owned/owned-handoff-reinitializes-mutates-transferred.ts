@@ -1,0 +1,2 @@
+const result=run();export function run():int32{return relay(4);}function relay(value:owned<int32>):int32{const first=move(value);value=first+1;inc(value);return move(value);}function inc(value:mut<int32>):void{value+=1;}export function main(): void {}
+export function readResult():int32{return result;}

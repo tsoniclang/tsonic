@@ -1,0 +1,1 @@
+@int32 class Box {}export function main(): void {}

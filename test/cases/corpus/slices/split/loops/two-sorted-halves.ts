@@ -1,0 +1,4 @@
+function order(xs: mut<Slice<int32>>): void { if (xs.count < 2) return; let [low, high]: mut<Slice<int32>> = xs.split(xs.count / 2); order(low); order(high); let i: uint32 = 0; while (i < low.count) { if (high[0] < low[i]) { const n = low[i]; low[i] = high[0]; let j: uint32 = 1; while (j < high.count && high[j] < n) { high[j - 1] = high[j]; j += 1; } high[j - 1] = n; } i += 1; } }
+function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }
+function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }
+export function run(): int32 { let xs: int32[] = [5, 3, 1, 4, 2]; order(xs); return total(xs); }

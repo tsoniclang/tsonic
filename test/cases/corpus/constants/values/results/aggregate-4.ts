@@ -1,0 +1,1 @@
+export function f(): string { return comptime("a" + "b"); }

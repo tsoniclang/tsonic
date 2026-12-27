@@ -2,19 +2,37 @@ import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import { Body, BodyRows } from "../core/bodies/body.js";
-import type { Capture } from "../core/operations/build.js";
+import { type Capture, Widen } from "../core/operations/build.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
-import { OperationRow } from "../core/operations/operation.js";
+import { type Operation, OperationRow } from "../core/operations/operation.js";
 import type { NamedElement } from "../core/operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../core/storage/place.js";
-import { isLocal, Slot } from "../core/storage/slot.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Borrow, Copy, Move } from "../core/operations/transfer.js";
+import { Origin, roleWritten } from "../core/storage/origin.js";
+import { isLocal, Slot, temporarySlot } from "../core/storage/slot.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { allOf, type Kept } from "./kept.js";
 import { Renumbering } from "./renumber.js";
 import { complete, Uses } from "./uses.js";
 
 function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<Arena<Row>>, row: Row): void {
     for (let i: uint32 = 0; i < marks.count(); i += 1) if (marks.at(i) !== 0) count.add(row);
+}
+
+// Apply exactly the same storage read and Widen as for a multi-arm
+// narrowing known before instantiation. Keep the original destination.
+function converted(rows: mut<BodyRows>, origin: Origin, op: Operation): void {
+    const place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : null;
+    const output = is<Borrow>(op) ? op.result : is<Copy>(op) ? op.result : is<Move>(op) ? op.result : null;
+    if (output === null || place === null) throw new Error("Expected a closed union read");
+    const target: Slot = rows.slots.at(output);
+    const storage = rows.places.at(place).type;
+    const input = rows.slots.add(new Slot(temporarySlot, storage, target.content, null, target.scope));
+    const read: Operation = is<Borrow>(op) ? new Borrow(input, place, op.access, op.view) :
+        is<Copy>(op) ? new Copy(input, place) : new Move(input, place);
+    rows.operations.add(new OperationRow(origin, read));
+    const result = new Widen(output, storage, target.type, input);
+    rows.operations.add(new OperationRow(new Origin(origin.node, roleWritten), result));
 }
 
 // Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
@@ -53,7 +71,8 @@ export function tidy(body: Body, kept: Kept, uses: Uses): Body {
         if (!kept.has(id)) continue;
         const row = rows.operations.at(id);
         const operation = numbers.operation(result, id, row.operation);
-        result.operations.add(new OperationRow(row.origin, operation));
+        if (kept.width(id) === 2) converted(result, row.origin, operation);
+        else result.operations.add(new OperationRow(row.origin, operation));
     }
     const root = numbers.list(result, 0);
     const inputs = numbers.slotsOf(result.pool, body.inputs);
@@ -82,5 +101,5 @@ export function withoutIdleNames(body: owned<Body>): Body {
 // Closing a body can leave rows idle, including transfers of a result that has become void.
 export function withoutIdleRows(body: owned<Body>, kept: Kept): Body {
     const uses = new Uses(body, kept);
-    return kept.count === body.rows.operations.count() && complete(uses) ? move(body) : tidy(body, kept, uses);
+    return !kept.expanded && kept.count === body.rows.operations.count() && complete(uses) ? move(body) : tidy(body, kept, uses);
 }

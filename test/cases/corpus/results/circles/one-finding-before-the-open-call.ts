@@ -1,0 +1,1 @@
+function f() { const a: string = 1; return g(); } function g() { return 1; }

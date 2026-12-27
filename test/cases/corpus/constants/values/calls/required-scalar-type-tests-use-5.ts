@@ -1,0 +1,1 @@
+const out=comptime(is<int8|boolean>(uint8(5)));export function main(): void {}

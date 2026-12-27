@@ -1,0 +1,1 @@
+export function f(a: int32, b: int32): int32 { let s = 0; try { try { s = 1; const c = a / b; s = s * 10 + 2; } finally { s = s * 10 + 3; } s = s * 10 + 4; } catch { s = s * 10 + 5; } return s; }

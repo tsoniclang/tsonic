@@ -1,4 +1,5 @@
 import { projectOf, readCases } from "../cases/read.mjs";
+import { requests } from "../cases/comparison/judge.mjs";
 import { faults } from "../cases/released.mjs";
 
 const emitted = new URL("../cases/emitted.mjs", import.meta.url).href;
@@ -9,12 +10,13 @@ function client(calls) {
 const faults = ${JSON.stringify(faults)};
 import { callAll } from ${JSON.stringify(emitted)};
 // The same client runs against both versions. The runner checks the key for that compiler.
-const { entries: released, exports: entries = released } = JSON.parse(readFileSync("out/manifest.json", "utf8"));
+const manifest = JSON.parse(readFileSync("out/manifest.json", "utf8"));
 const outcome = value => typeof value?.take !== "function" ? value
     : new Promise((resolve, reject) => value.take(({ ok, value: result }) => ok ? resolve(result) : reject(result)));
-const results = await callAll({ folder: "out", exports: entries, outcome }, ${JSON.stringify(calls)});
-for (const { throws, ...answer } of results.calls) {
-    console.log(JSON.stringify(throws === undefined ? answer : { ...answer, throws: faults[throws] ?? throws }));
+const results = await callAll({ folder: "out", exports: manifest.exports ?? manifest.entries, outcome }, ${JSON.stringify(requests(calls))});
+for (const answer of results.calls) {
+    const oldFault = manifest.exports === undefined && Object.hasOwn(faults, answer.throws);
+    console.log(JSON.stringify(oldFault ? { throws: faults[answer.throws] } : answer));
 }
 `;
 }

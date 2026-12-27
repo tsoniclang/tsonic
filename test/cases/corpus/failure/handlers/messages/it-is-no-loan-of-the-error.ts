@@ -1,0 +1,1 @@
+export function run(): string { let error = new Error("a"); const text = error.message; error = new Error("b"); return text; }

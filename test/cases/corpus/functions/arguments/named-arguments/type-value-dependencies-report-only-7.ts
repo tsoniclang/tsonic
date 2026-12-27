@@ -1,0 +1,1 @@
+const out:uint32=helper(false);function helper(flag:boolean):uint32{if(flag)return width<out>();return uint32(1);}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

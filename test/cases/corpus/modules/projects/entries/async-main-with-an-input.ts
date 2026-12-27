@@ -1,0 +1,1 @@
+export async function main(n: owned<int32>): Task<void> {}

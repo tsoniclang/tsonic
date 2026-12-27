@@ -1,0 +1,3 @@
+class Tree<T> { value: T; kids: Tree<T>[]; constructor(value: owned<T>) { this.value = move(value); this.kids = []; } }
+function pick(a: owned<Tree<int32>>, b: owned<Tree<int32>>, first: boolean): Tree<int32> { if (first) return move(a); return move(b); }
+export function run(n: int32): int32 { let t = new Tree<int32>(n); t.kids.add(new Tree<int32>(n * 2)); return pick(move(t), new Tree<int32>(7), n > 0).value; }

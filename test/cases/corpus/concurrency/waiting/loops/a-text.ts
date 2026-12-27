@@ -1,0 +1,2 @@
+function* g(s: owned<string>): Sequence<int32> { for (const c of s) { yield 1; if (c === 98) yield 2; } }
+export function run(): int32 { let all: int32 = 0; for (const n of g("abé")) all = all * 10 + n; return all; }

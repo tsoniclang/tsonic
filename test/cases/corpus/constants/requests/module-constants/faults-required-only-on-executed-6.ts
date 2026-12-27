@@ -1,0 +1,1 @@
+const x: int32 = missing;const y=x;const z=y;const w=absent;export function main(): void {}

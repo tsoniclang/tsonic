@@ -1,0 +1,1 @@
+const { x, y: z } = { x: 3, y: 4 }; export function run(): int32 { return x * 10 + z; }

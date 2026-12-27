@@ -85,6 +85,47 @@ function prerequisiteDependencyTests(check, accepted) {
 }
 
 function prerequisiteBudgetTests(check) {
+    test("an unrelated refusal does not spend the work of a completed body twice", () => {
+        const body = "let x: int32 = 0; " + "x = x + 1; ".repeat(64) + "return x;";
+        for (const source of [
+            "function helper(): int32 { " + body + " } const a: int32 = helper(); export function main(): int32 { return a; }",
+            "export function run(): int32 { " + body + " }",
+        ]) {
+            // Find the budget for the complete valid project, including verification and publication.
+            const run = (value, work) => check({ "entry.ts": source + " function wrong(): int32 { return " + value + "; }" }, { work });
+            let low = 0, high = 16384;
+            assert.ok(run("1", high).program);
+            while (low < high) {
+                const work = (low + high) >>> 1;
+                if (run("1", work).program) high = work;
+                else low = work + 1;
+            }
+            const refused = run("true", high);
+            assert.equal(refused.limit, null);
+            assert.deepEqual(refused.diagnostics.map(row => row.code), ["BODY02"]);
+        }
+    });
+
+    test("the first step belongs to the first written request across a function and its arrows", () => {
+        const arrow = "const f: () => int32 = () => comptime(g(1));";
+        const later = "const a: int32 = comptime(g(2));";
+        for (const [generic, body, first] of [
+            [false, arrow + later, "g(1)"],
+            [false, later + arrow, "g(2)"],
+            [false, "const outer: () => int32 = () => { " + arrow + "return comptime(g(2)); };", "g(1)"],
+            [true, arrow + later, "g(1)"],
+            [false, "const a: int32 = comptime(g(comptime(g(1))));", "g(1)"],
+        ]) {
+            const text = "function g(x: int32): int32 { return x; } function use" + (generic ? "<T>" : "") +
+                "(): void { " + body + " } export function run(): void { use" + (generic ? "<int32>" : "") + "(); }";
+            const result = check({ "entry.ts": text }, { steps: 0 });
+            assert.deepEqual(result.diagnostics, [], text);
+            assert.equal(result.limit?.dimension, "evaluationSteps", text);
+            assert.equal(result.limit.trail[0].start, text.indexOf(first), text);
+            assert.ok(check({ "entry.ts": text }).program, text);
+        }
+    });
+
     test("a refusal while evaluating a header input stops publication", () => {
         const text = `${dim} type A = Dim<size>; const size: uint32 = 2 + 2; export function run(): void {}`;
         const result = check({ "entry.ts": text }, { steps: 0 });

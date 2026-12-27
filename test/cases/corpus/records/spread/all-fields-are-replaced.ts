@@ -1,0 +1,1 @@
+export function run(): int32 { let n: int32 = 0; const next = (n: mut<int32>): { x: int32 } => { n += 1; return { x: 9 }; }; const a = { ...next(n), x: 5 }; return n * 10 + a.x; }

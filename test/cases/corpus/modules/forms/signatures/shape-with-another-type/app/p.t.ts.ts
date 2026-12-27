@@ -1,0 +1,1 @@
+export function f<T extends { name: string }>(a: T): void {}

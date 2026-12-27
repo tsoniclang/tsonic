@@ -1,0 +1,2 @@
+type Pair<A, B = A> = { first: A; second: B };
+export function run(): int32 { const p: Pair<int32> = { first: 1, second: 7 }; const q: Pair<int32, boolean> = { first: 2, second: true }; return q.second ? p.second * 10 + q.first : 0; }

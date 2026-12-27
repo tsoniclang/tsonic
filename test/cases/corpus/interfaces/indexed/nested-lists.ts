@@ -1,0 +1,2 @@
+function cells<S extends Indexed<int32[]>>(rows: S): uint32 { let all: uint32 = 0; for (const row of rows) { const seen: borrow<Indexed<int32>> = row; all = all + seen.count(); } return all; }
+export function run(): uint32 { const rows: int32[][] = [[1, 2], [3]]; return cells(rows); }

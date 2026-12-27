@@ -1,0 +1,1 @@
+function f<R>(a:mut<int32>):mut<R,a>{while(true){}}export function run():void{let i=1;f<void>(i);}

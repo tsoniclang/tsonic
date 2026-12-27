@@ -1,0 +1,1 @@
+export function run(): int32 { const e: uint32 = 4294967295; const n: int32 = -1; return n ** e; }

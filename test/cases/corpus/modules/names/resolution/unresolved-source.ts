@@ -1,0 +1,1 @@
+import { Limits } from "./sizes"; function visit(): void { for (const item of new uint8[Limits.width]()) {} }

@@ -1,0 +1,3 @@
+@reference class Many<T> { n: int32; first: T | null; constructor(n: int32, first: owned<T | null>) { this.n = n; this.first = move(first); } }
+@reference class Tree<F extends typefn<1>> { n: int32; inner: F<Tree<F>> | null; constructor(n: int32, inner: owned<F<Tree<F>> | null>) { this.n = n; this.inner = move(inner); } }
+export function f(n: int32): int32 { const t = new Tree<Many>(n, new Many<Tree<Many>>(n + 1, new Tree<Many>(n + 2, null))); return t.n; }

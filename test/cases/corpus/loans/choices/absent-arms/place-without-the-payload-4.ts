@@ -1,0 +1,2 @@
+function pair(a: int32, b: mut<int32 | null>): void {}
+export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; let y: int32 | null = other; if (x === null) { y = null; pair((flag ? x : y) ?? 0, y); } }

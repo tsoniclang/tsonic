@@ -1,0 +1,2 @@
+function pair<A extends { value: int32 }>({ value }: A, [first]: A[]): int32 { return value * 10 + first.value; }
+export function run(): int32 { const list: { value: int32 }[] = [{ value: 5 }]; return pair({ value: 3 }, list); }

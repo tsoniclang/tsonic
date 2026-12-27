@@ -1,0 +1,1 @@
+export function f(a: string[] | null): void { const b = a.count; }

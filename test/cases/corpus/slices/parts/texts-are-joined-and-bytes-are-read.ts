@@ -1,0 +1,1 @@
+export function run(): string { const words = "a,b,c".split(","); const data: uint8[4] = [65, 66, 67, 255]; return words.slice(1).join("-") + (string.fromBytes(data.slice(0, 3)) ?? "none"); }

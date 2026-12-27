@@ -1,0 +1,2 @@
+class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32 | string): int32 { return a.n; } static [operators.add](a: C, b: boolean): int32 { return 10; } }
+export function f(): int32 { const c = new C(1); return (c + 1) + (c + "a") + (c + true) + (c + (1 + 2)); }

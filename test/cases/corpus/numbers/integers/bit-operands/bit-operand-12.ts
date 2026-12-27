@@ -1,0 +1,1 @@
+export function f(b: boolean, x: uint32): boolean { return ((b ? 1 : 0) | x) === x; }

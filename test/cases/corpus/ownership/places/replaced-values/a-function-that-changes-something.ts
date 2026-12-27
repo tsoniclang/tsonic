@@ -1,0 +1,1 @@
+export function f(n: mut<int32>): void { let g: () => void = () => {}; replace(g, () => { n += 1; }); }

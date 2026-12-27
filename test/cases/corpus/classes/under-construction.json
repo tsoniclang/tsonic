@@ -4,94 +4,36 @@
       "rule": "the object under construction is no value before the constructor ends",
       "cases": [
         {
-          "name": "object-as-value-1",
-          "source": [
-            "class P implements Copyable { constructor() { const a: P = this; } clone(): P { return new P(); } }",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this", "start": 59, "end": 63, "related": [] }
-          ]
+          "name": "object-as-value-1", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 59, "end": 63, "related": [] }]
         },
         {
-          "name": "object-as-value-2",
-          "source": [
-            "class P implements Copyable { read(): P { const a: P = this; return a; } clone(): P { return new P(); } }",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "BODY04", "at": "this", "start": 55, "end": 59, "related": [{ "at": "P", "start": 6, "end": 7 }] }
-          ]
+          "name": "object-as-value-2", "library": true,
+          "refused": [{ "code": "BODY04", "at": "this", "start": 55, "end": 59, "related": [{ "at": "P", "start": 6, "end": 7 }] }]
         },
         {
-          "name": "object-as-value-3",
-          "source": [
-            "class P { n: int32; constructor() { this.n = 1; const a = this; } }",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this", "start": 58, "end": 62, "related": [] }
-          ]
+          "name": "object-as-value-3", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 58, "end": 62, "related": [] }]
         },
         {
-          "name": "object-as-value-4",
-          "source": [
-            "class P implements ImplicitlyCopyable { n: int32; constructor() { this.n = 1; const a: P = this; } }",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this", "start": 91, "end": 95, "related": [] }
-          ]
+          "name": "object-as-value-4", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 91, "end": 95, "related": [] }]
         },
         {
-          "name": "object-as-value-5",
-          "source": [
-            "class P implements Copyable { n: int32; constructor() { this.n = 1; const a: P = copy(this); } clone(): P { return new P(); } }",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this", "start": 86, "end": 90, "related": [] }
-          ]
+          "name": "object-as-value-5", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 86, "end": 90, "related": [] }]
         },
         {
-          "name": "object-as-value-6",
-          "source": [
-            "class P implements Copyable { n: int32; constructor() { this.n = 1; const a: P = this; } clone(): P { return new P(); } }",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this", "start": 81, "end": 85, "related": [] }
-          ]
+          "name": "object-as-value-6", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 81, "end": 85, "related": [] }]
         },
         {
-          "name": "object-as-value-7",
-          "source": [
-            "class P { n: int32; constructor() { this.n = 1; take(move(this)); } }",
-            "function take(p: P): void {}",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this", "start": 58, "end": 62, "related": [] }
-          ]
+          "name": "object-as-value-7", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 58, "end": 62, "related": [] }]
         },
         {
-          "name": "object-as-value-8",
-          "source": [
-            "class P { n: int32; constructor() { this.n = 1; take(this); } }",
-            "function take(p: P): void {}",
-            "export function f(): void { new P(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FIELD03", "at": "this", "start": 53, "end": 57, "related": [] }
-          ]
+          "name": "object-as-value-8", "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 53, "end": 57, "related": [] }]
         }
       ]
     },
@@ -99,133 +41,51 @@
       "rule": "a class that contains itself through a type constructor is checked in each application",
       "cases": [
         {
-          "name": "through-constructor-1",
-          "source": [
-            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; constructor() { this.data = null; } }",
-            "type Id<T> = T;",
-            "export function f(a: Self<Id>): void {}"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 40, "end": 57, "related": [{ "at": "Self", "start": 6, "end": 10 }] }
-          ]
+          "name": "through-constructor-1", "library": true,
+          "refused": [{ "code": "SIG06", "at": "F<Self<F>> | null", "start": 40, "end": 57, "related": [{ "at": "Self", "start": 6, "end": 10 }] }]
+        },
+        { "name": "through-constructor-2", "library": true, "accepted": ["f"] },
+        {
+          "name": "through-constructor-3", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "new Self<F>()", "start": 155, "end": 168, "related": [{ "at": "new Self<F>()", "start": 155, "end": 168 }] }]
         },
         {
-          "name": "through-constructor-2",
-          "source": [
-            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; constructor() { this.data = null; } }",
-            "type Id<T> = T;",
-            "type No<T> = int32;",
-            "export function f(): void { new Self<No>(); }"
-          ],
-          "library": true,
-          "accepted": ["f"]
-        },
-        {
-          "name": "through-constructor-3",
-          "source": [
-            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; constructor() { this.data = null; } }",
-            "type Id<T> = T;",
-            "function g<F extends typefn<1>>(): void { new Self<F>(); }",
-            "export function f(): void { g<Id>(); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FINISH02", "at": "new Self<F>()", "start": 155, "end": 168, "related": [{ "at": "new Self<F>()", "start": 155, "end": 168 }] }
-          ]
-        },
-        {
-          "name": "self-through-type-constructor-application",
-          "library": true,
-          "source": [
-            "class Self<F extends typefn<1>> {",
-            "  data: F<Self<F>> | null;",
-            "  value: int32;",
-            "  constructor(value: int32) {",
-            "    this.data = null;",
-            "    this.value = value;",
-            "  }",
-            "  read(): int32 {",
-            "    return this.value;",
-            "  }",
-            "}",
-            "",
-            "type No<T> = int32;",
-            "export function run(x: int32): int32 {",
-            "  let s: Self<No> = new Self<No>(x);",
-            "  return s.read();",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [7], "gives": 7}]
+          "name": "self-through-type-constructor-application", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [7], "gives": 7 }]
         }
       ]
     },
     {
       "rule": "a finding about a field without a value stands at the name of the field",
-      "cases": [
-        {
-          "name": "in-parentheses",
-          "source": [
-            "class N { n: int32; constructor() { this.n = 1; } }",
-            "class P { a: N; constructor() { this.a = new N(); } }",
-            "class C { p: P; q: P; constructor() { const k = ((this.p).a).n; this.p = new P(); this.q = new P(); } }"
-          ],
-          "library": true,
-          "refused": [{ "code": "FIELD05", "at": "p", "start": 161, "end": 162, "related": [{ "at": "p", "start": 116, "end": 117 }] }]
-        }
-      ]
+      "cases": [{
+        "name": "in-parentheses", "library": true,
+        "refused": [{ "code": "FIELD05", "at": "p", "start": 161, "end": 162, "related": [{ "at": "p", "start": 116, "end": 117 }] }]
+      }]
     },
     {
       "rule": "A constructor always returns the object it builds. An arrow inside it has its own result.",
       "cases": [
         {
-          "name": "constructor-return-condition",
-          "library": true,
-          "source": "class C { constructor(n: int32) { if (n === 0) return new C(5); } }",
-          "refused": [{"code": "FIELD07", "at": "new C(5)", "start": 54, "end": 62, "related": []}]
+          "name": "constructor-return-condition", "library": true,
+          "refused": [{ "code": "FIELD07", "at": "new C(5)", "start": 54, "end": 62, "related": [] }]
         },
         {
-          "name": "constructor-return-try",
-          "library": true,
-          "source": "class C { constructor() { try { return new C(); } finally {} } }",
-          "refused": [{"code": "FIELD07", "at": "new C()", "start": 39, "end": 46, "related": []}]
+          "name": "constructor-return-try", "library": true,
+          "refused": [{ "code": "FIELD07", "at": "new C()", "start": 39, "end": 46, "related": [] }]
         },
         {
-          "name": "constructor-return-finally",
-          "library": true,
-          "source": "class C { constructor() { try { return; } finally { return new C(); } } }",
-          "refused": [{"code": "FIELD07", "at": "new C()", "start": 59, "end": 66, "related": []}]
+          "name": "constructor-return-finally", "library": true,
+          "refused": [{ "code": "FIELD07", "at": "new C()", "start": 59, "end": 66, "related": [] }]
         },
         {
-          "name": "constructor-return-this",
-          "library": true,
-          "source": "class C { constructor() { return this; } }",
-          "refused": [{"code": "FIELD07", "at": "this", "start": 33, "end": 37, "related": []}]
+          "name": "constructor-return-this", "library": true,
+          "refused": [{ "code": "FIELD07", "at": "this", "start": 33, "end": 37, "related": [] }]
         },
         {
-          "name": "constructor-return-number",
-          "library": true,
-          "source": "class C { constructor() { return 1; } }",
-          "refused": [{"code": "FIELD07", "at": "1", "start": 33, "end": 34, "related": []}]
+          "name": "constructor-return-number", "library": true,
+          "refused": [{ "code": "FIELD07", "at": "1", "start": 33, "end": 34, "related": [] }]
         },
-        {
-          "name": "constructor-return-plain",
-          "library": true,
-          "source": [
-            "class C {",
-            "    n: int32;",
-            "    constructor() {",
-            "        const get = (): int32 => { return 3; };",
-            "        this.n = get();",
-            "        try { return; } finally { this.n += 1; }",
-            "    }",
-            "}",
-            "export function run(): int32 { return new C().n; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 4 }]
-        }
+        { "name": "constructor-return-plain", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
     }
   ]

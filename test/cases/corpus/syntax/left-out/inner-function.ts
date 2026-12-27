@@ -1,0 +1,1 @@
+function f(): void { function g(): void {} }

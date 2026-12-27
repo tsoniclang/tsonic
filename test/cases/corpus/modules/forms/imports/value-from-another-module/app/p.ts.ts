@@ -1,0 +1,1 @@
+import { v } from "./v.ts"; export const w: int32 = v * 2;

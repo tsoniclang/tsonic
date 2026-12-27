@@ -1,0 +1,2 @@
+class A { n: int32; private constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 2; } static make(): A { return new A(7); } }
+export function run(): int32 { return A.make().n * 10 + new A("").n; }

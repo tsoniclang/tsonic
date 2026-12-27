@@ -1,0 +1,1 @@
+type X<T,U=X<int32,uint32>>=U;export function run():uint32{const x:X<int32>=3;return x;}

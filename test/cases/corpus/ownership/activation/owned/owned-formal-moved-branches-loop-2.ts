@@ -1,0 +1,2 @@
+const result=cycle();export function cycle():int32{return repeat(1);}function repeat(value:owned<int32>):int32{let total=0;for(let index=0;index<3;index+=1){value=move(value)+2;total=total+value;}return value*100+total;}export function main(): void {}
+export function readResult():int32{return result;}

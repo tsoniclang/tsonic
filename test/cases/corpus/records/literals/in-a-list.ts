@@ -1,0 +1,1 @@
+export function run(): int32 { const rows: { x: int32 }[] = [{ x: 1 }, { x: 2 }]; let n: int32 = 0; for (const row of rows) n += row.x; return n; }

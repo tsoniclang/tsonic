@@ -1,0 +1,1 @@
+export function run(): void { const u: { x: int32 } | null = { y: 1 }; }

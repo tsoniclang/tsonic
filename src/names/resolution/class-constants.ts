@@ -1,10 +1,11 @@
+import { ambientFinding, type AmbientProblem } from "../bindings/ambient.js";
 import type { Inputs } from "../bindings/inputs.js";
 import type { LexicalNames } from "../bindings/locals.js";
 import { BehindModule } from "../modules/namespaces.js";
 import { issueBIND02, issueFIELD02 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type borrow, is, type mut } from "../../platform/core.js";
+import { type borrow, is, move, type mut } from "../../platform/core.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -49,27 +50,32 @@ export class ClassConstants {
     }
 
     // The class before the point in the place of a type. No local name can hide it there.
-    private head(site: NodeId, written: PointedName): ClassValue | null {
+    private head(site: NodeId, written: PointedName): ClassValue | AmbientProblem | null {
         const home = this.syntax.homeOf(site);
         const key = this.syntax.file(home).findName(written.space);
         const known = key === null ? null : this.links.value(this.declared.heads, key, false);
         if (known !== null || (key !== null && (this.links.broken(key, false) || this.links.importedType(key) !== null))) {
             return is<ClassValue>(known) ? known : null;
         }
-        const match = this.links.ambient(this.syntax, this.declared.heads, home, written.space);
-        const value = is<Targets>(match) ? match.value : null;
-        return is<ClassValue>(value) ? value : null;
+        const match = this.links.ambient(this.syntax, this.declared.heads, home, written.space, false);
+        if (!is<Targets>(match)) return match;
+        return is<ClassValue>(match.value) ? match.value : null;
     }
 
     written(site: NodeId, written: PointedName): ConstantValue | null {
         const head = this.head(site, written);
-        return head === null ? null : this.named(head.owner, written.name);
+        return is<ClassValue>(head) ? this.named(head.owner, written.name) : null;
     }
 
-    // Reports a class that has no such constant. False if no class stands before the point.
+    // Preserve the finding on an ambient class before trying a module name.
     missing(site: NodeId, written: PointedName, reports: mut<Reports>): boolean {
         const head = this.head(site, written);
         if (head === null) return false;
+        if (!is<ClassValue>(head)) {
+            const finding = ambientFinding(head, this.syntax.span(site), written.space);
+            if (finding !== null) reports.report(move(finding));
+            return true;
+        }
         const name = this.syntax.span(this.declared.rows.at(head.owner).name);
         reports.report(Finding.named(issueBIND02, this.syntax.span(site), spelling(this.syntax, site), name));
         return true;

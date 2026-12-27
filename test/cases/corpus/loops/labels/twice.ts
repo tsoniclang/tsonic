@@ -1,0 +1,1 @@
+export function run(): int32 { a: while (true) { a: while (true) { break a; } } return 1; }

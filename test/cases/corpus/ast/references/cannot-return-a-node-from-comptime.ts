@@ -1,0 +1,1 @@
+export function run():int32{const x=comptime(ast<int32>());return 0;}

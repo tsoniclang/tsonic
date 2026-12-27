@@ -1,0 +1,1 @@
+export function run(a: mut<string[]>): string { return move(a[0]); }

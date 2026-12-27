@@ -1,0 +1,1 @@
+class Box {} function test():void {Box();}export function main(): void {}

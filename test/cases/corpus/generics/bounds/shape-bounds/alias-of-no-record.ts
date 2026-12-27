@@ -1,0 +1,1 @@
+type Id = int32; export function label<T extends Id>(x: T): void {}

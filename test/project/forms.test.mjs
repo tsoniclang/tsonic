@@ -6,7 +6,7 @@ const text = "export function f(): int32 { return 1; }";
 
 function add(project, module, logical, source, form = false) {
     (form ? api.addForm : api.addModule)(project, "app", module, Buffer.from(source));
-    api.nameModule(project, logical, "src/" + module);
+    api.nameModule(project, logical, logical, "src/" + module);
 }
 
 // A library with the root p.t.ts, whose other rows `state` adds.

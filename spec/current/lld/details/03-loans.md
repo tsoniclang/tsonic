@@ -2,9 +2,167 @@
 
 ## 5. Loans
 
-Loans have a walk of their own, after the one for ownership: the rule `Loans` with `Forward`, `Facts` and `Merge` as in section 4. The two rules ask each other nothing. A slot is **quiet** if its value has no loans and it is an owner, or an input or a capture that is lent for reading. Nothing in the body can break the loan of such an input, because a change through it is impossible and a change through another input does not touch it. Only a suspension breaks it, so in a task and in a sequence no loan is quiet. A body in which every slot is quiet skips the second walk. The body of a `@finish` method never does. A body with findings of the first walk gets the second one as well, and both report.
+### Rules for lifetime and access
 
-In a body with other slots the walk skips an operation if it can complete, it transfers, computes or builds a value and every slot that it reads or fills is quiet and never the root of a `Borrow` or a `Pin`. No loan refers to such a slot, so the operation can neither use nor break one. The walk still charges one unit for its visit. If the body has a protected region or an owner whose release uses loans, an operation that can fail is not skipped, because its error needs the state of the loans.
+The numbers identify examples and tests. P refers to the [promises of the high-level design](../../HLD.md). Ranges and lists in that column name all the indicated promises. The examples are Tsonic fragments in separate functions with the indicated types. In a prohibited example the issue can be a forbidden compiler action, such as dropping in the wrong order, for a source that should compile. `read` observes its input, `edit` needs a mut input, `take` an owned one, `both` two mut inputs, `keep` retains, `now` invokes without retention. `xs` and `ys` are owned lists. `p` has independent fields a and b. `v` is a read view, `e` a writable editor, `a` and `b` distinct owners. `view(a)` returns a view of a, `part(a)` a borrowed part, `fresh()` an independent value. `s` is text and `n` a number. Where a result borrows, its origin is part of the signature. Unrelated statements, declarations and surrounding scopes are omitted.
+
+#### What generates the examples
+
+Apply P1–P8 at every step, to all possible executions allowed by the contracts. Check the actual rights together at each step. Transfer the duties of completed steps on every outcome. A permitted example assumes the stated types, absence of other conflicts and satisfaction of all unrelated obligations. The numbers below identify tests. They do not introduce 84 independent checks.
+
+**Direct** marks a consequence of the promises given the situation in the example. The promises alone do not decide whether a class is copyable, when a call takes its inputs or which pending error wins. The following premises come from the definitions of the features. Each row below names the additional premises it uses. For example, copying a view and ending the first one uses Values and Origins to identify what was copied, then P3 to check what must remain. Advice illustrates a choice open to the author.
+
+| Premise | Definition used to instantiate the promises |
+| --- | --- |
+| Values | [Types](../01-source-to-signatures.md#6-types) and [ownership](../03-ownership.md) determine duplication, identity, transfer and occupied variants. Structural copy takes eligible fields without executing the constructor. |
+| Places | A path identifies storage. The whole covers its parts. Follow indirection and changes of backing. Disjoint direct fields or fixed positions need a separation proof. A child suspends conflicting rights of its parent. |
+| Contracts | [Operations](../program/checked-program.md) and declared modes give operand order, taking point, effects and the rights made available together on entry. A separately checked callee may exercise the entire advertised contract. |
+| Origins | Each result or stored loan has an allowed source at its particular path. Preserve that relation under substitution, reborrowing and each exit. A source annotation constrains the relation and grants no extra lifetime. |
+| Arrows | [Closures](../06-closures.md) determine the paths captured together, when they are acquired, how moved and borrowed environments differ and whether another call is permitted. |
+| Exits | [Departures](../program/checked-program.md#5-control-releases-and-failure) and [failure](../08-failure.md) determine end order, commit, loss, interception and the recipient of an error. |
+| Waiting | [Concurrency](../09-concurrency.md) specifies admitted support across a wait, worker handoff, shared handles and the lock protocol. A live synchronous guard bars suspension even if an address is stable. |
+| Relocation | Case 83 uses the language choice to exclude a stored dependency into its own movable owner. P3 requires stable backing. It does not force that particular restriction. |
+
+Cases 46 and 84 use one inference. Follow the rights the receiver is entitled to exercise at once, through every carried part in one possible alternative. If two independent editors can reach the same list, exercising the contract would violate P4. Reject that handoff. Two readers pass. A loan reachable only on a different alternative, a suspended parent or a private right the contract never offers together is not a second editor. Without the contract premise, P4 alone constrains actual uses and does not require rejecting creation of a dormant pair. Do not use the relocation policy to decide this.
+
+For 62 and 77, distinguish the general duty P7 from which loans part 9 admits. An isolated temporary has an owner in the frame. A loop protects the source, current position and backing while the item is available. A carried input depends on a caller guarantee. None excuses a conflicting writer or a missing close use. A named local alone does not supply a language exception.
+
+#### Index by promise and feature
+
+Read across for examples of one promise. Read down for the tests generated by one feature premise. Put each test in its main feature column and show every contributing promise. The detailed rows give secondary premises. The Direct column contains nine tests. The eight other columns contain 74 distinct tests. Case 63 gives advice only.
+
+| Promise | Direct | Values | Places | Contracts | Origins | Arrows | Exits | Waiting | Relocation |
+|---|---|---|---|---|---|---|---|---|---|
+| P1 | 52, 82 | 3, 4 | 24, 25, 26, 27, 34, 65 | 15, 18, 23, 30, 35, 56 | – | 54 | 69 | – | – |
+| P2 | 57, 59, 71 | 1, 2, 3, 5, 8, 9, 11, 64 | 25, 26, 27 | 13, 15, 16, 18, 28, 31, 35, 56, 75 | 32 | 53, 54 | 7, 69, 70, 72, 73, 74, 79 | 68 | – |
+| P3 | 37, 42, 47, 52, 57, 58, 59, 82 | 1, 5, 6 | 21, 34, 65, 67 | 13, 22, 35, 36, 43, 46, 60, 61, 81, 84 | 10, 32, 33, 38, 39, 40, 41, 44, 45 | 48, 49 | 7, 17 | 62, 68, 77, 80 | 83 |
+| P4 | 82 | 1, 5, 9, 11 | 19, 20, 21, 67 | 12, 13, 14, 22, 43, 46, 51, 55, 66, 81, 84 | 10, 33, 38, 39, 40 | 48, 49, 50 | – | 68, 77, 78 | 83 |
+| P5 | – | 4, 8 | 24 | 12, 13, 16, 22, 28, 29, 31, 43, 55, 75 | – | 53, 54 | 70, 72 | – | – |
+| P6 | 42, 71 | – | 26 | 29, 31, 56, 75 | 45 | – | 7, 17, 69, 70, 72, 73, 74, 76, 79 | – | – |
+| P7 | 47 | 6 | – | 60 | – | – | 76, 79 | 62, 77, 78, 80 | – |
+| P8 | 47 | – | – | 81 | – | – | – | 68, 78, 80 | – |
+
+#### Values, copies and calls
+
+| Case and reason | Permitted | Prohibited | Promises and premises |
+|---|---|---|---|
+| 1. One list owner, many compatible readers. Two owners could each resize or dispose the same buffer. | `read(xs); read(xs)` | `take(move(xs)); read(xs)` | P2–4 · Values |
+| 2. Implicit duplication requires permission on every stored component of every possible arm. Otherwise a hidden obligation doubles. | `let m = n; read(n)` | `let y = { items: xs }` with no transfer | P2 · Values |
+| 3. An explicit move empties even a scalar or const binding. Refill requires a writable destination. One meaning makes generic move independent of representation. | `let m = move(n); n = 1` | `const t = 1; move(t); read(t)` | P1–2 · Values |
+| 4. Compare the fields of ordinary records explicitly and reference instances by construction identity. Storage reuse cannot implement identity. | `a.id === b.id` for records | infer `a === b` for distinct reference instances with equal fields | P1, P5 · Values |
+| 5. Moving a reference object preserves its identity. Changing it requires the right to write, since an implicit copy could create a second writer. | `edit(r); take(move(r))` | `copy(r)` for a unique reference owner | P2–4 · Values + Places |
+| 6. Stable identity implies neither stable address nor persistent rights over a local. A collector may move the representation. | `r.save(fresh())` | `r.save(view(local))` when retained indefinitely | P3, P7 · Values + Places |
+| 7. End a live local when control leaves its scope, after narrower dependent uses. A borrowed element has no separate storage to extend. | `{ const x = fresh(); read(part(x)); }` | `{ const x = fresh(); v = view(x); } read(v)` | P2, P3, P6 · Exits |
+| 8. Opt in to structural class copy, copy eligible fields in declaration order without constructor replay. Replaying a constructor may repeat a visible effect. | `let b = copy(a)` for an opted-in class | translating that copy to a second `new A()` with side effects | P2, P5 · Values |
+| 9. Explicit Copyable needs `copy`. A unique duty, exclusive loan or finalization protocol cannot be duplicated this way. | `take(copy(settings))` | `take(settings)` when only explicitly copyable | P2, P4 · Values + Contracts |
+| 10. A copied view may still read the original data after the first view ends if the copy needs nothing else from that view. Copying a view keeps its loans and does not copy the data or allow a conflicting change. | `const w = copy(alias); alias = view(b); read(w)` with a still live | `w = copy(alias); take(move(a)); read(w)` when a backs w | P3, P4 · Values + Places + Origins |
+| 11. A fresh collection may duplicate eligible elements. A structural copy of a list would alias its mutable buffer. | `let ys = [...xs]` for numbers | `copy(xs)` | P2, P4 · Values |
+| 12. Snapshot an eligible scalar at its argument turn unless the declared result or effect needs its place. Otherwise a later write changes an earlier observation. | `record(n,n)` for a scalar snapshot and mut input | `record(n,n)` with a delayed read that observes the change through the second input | P4, P5 · Contracts + Origins |
+| 13. Honor the receiver and advertised callable modes, including generic bounds. A different implementation may rely on the full permission. The chosen body cannot silently strengthen it. | `f(copy(a))` for an owning interface input | `f(a)` with a noncopyable owner passed as a loan to an owning interface input | P2–5 · Contracts + Origins |
+| 14. Pass a place you can change to a mut parameter and keep it for that call alone until the call ends. Another name for the same place must not give a second writer. | `both(p.a,p.b)` | `both(p.a,p.a)` | P4 · Places + Contracts |
+| 15. Restore a mutable input on all exits. Callers keep ownership even after failure. | `return replace(p.a,fresh())` with the right owned result | `return move(p.a)` from a borrowed p | P1, P2 · Contracts + Exits |
+| 16. Ownership passes only from fresh, permitted copy or explicit transfer. This locates responsibility for failure before and after the call. | `take(fresh())` | `take(xs)` | P2, P5 · Values + Contracts |
+| 17. A temporary can back a loan throughout a call and its cleanup. A result used afterwards must refer to something that still lives. | `read(view(fresh()))` | `const w = view(fresh()); read(w)` | P3, P6 · Contracts + Origins + Exits |
+| 18. An owned return gives the caller one live value. Move a named owner explicitly unless it can be copied implicitly, so that the caller and function cannot both own it. | `return move(xs)` | `return xs` for an owned list | P1, P2 · Values + Contracts |
+
+#### Places, updates and returns
+
+| Case and reason | Permitted | Prohibited | Promises and premises |
+|---|---|---|---|
+| 19. Direct distinct fields are disjoint until a projection, indirection or declared effect joins them. A parent covers its parts. | `both(p.a,p.b)` | `changePair(p,p.a)` with two writers | P4 · Places |
+| 20. Proved distinct fixed positions may be independent. Unknown indices can be equal. Include buffer mutation as a parent change. | `both(fixed[0],fixed[1])` | `both(xs[i],xs[j])` without disjointness | P4 · Places |
+| 21. While a second loan made through the first is in use, suspend conflicting uses of the first, including through cleanup. Both use the same right to the same part. | `let q: mut<P> = p; edit(q.a); edit(p.a)` | `let q: mut<P> = p; edit(p.a); edit(q.a)` | P3, P4 · Places |
+| 22. Once a call has picked a place to change, later arguments may finish reading it but must leave it in place until all arguments can be used together. Otherwise the call could write to a different element or to one that no longer exists. | `set(xs[0],xs[0])` | `set(xs[i],clearAndCount(xs))` | P3–5 · Places + Contracts |
+| 23. Writable types are invariant. An operation may install any promised value, even when the current value is narrower. | `editA(a)` for A | `editChoice(a)` for a place accepting only A if the callee can store B | P1 · Contracts |
+| 24. Invalidate observations on an overlapping replacement or possible write on each affected outcome. Whole replacement kills all descendants. An unrelated sibling cannot change a direct fact. | `if (o.tx !== null) { o.n = 1; read(o.tx); }` | use `o.tx` as non-null after `reset(o)` | P1, P5 · Places |
+| 25. Partial take requires an owned, writable, independently tracked field. A readonly field has no general refill operation. | `take(move(p.a)); read(p.b); p.a = fresh()` | `take(move(r.fixed))` for a readonly field | P1, P2 · Values + Places |
+| 26. Restore a partial owner before whole use, replacement or any exit that releases it, including a close at a suspension. | `const n = move(p.n); try { await step(); } finally { p.n = n; }` | `const n = move(p.n); await step(); p.n = n;` leaves a hole on close | P1, P2, P6 · Places + Contracts + Exits |
+| 27. Null occupies a slot. Do not leave an untracked hole in an indexed element or variant payload. Its presence is part of the enclosing representation. | `replace(xs[i],fresh())` | `move(xs[i])` leaving a gap | P1, P2 · Values + Places |
+| 28. Assignment disposes the previous value. Exchange transports it. Both install once. A single old owner cannot be ended and returned. | `const old = replace(x,fresh())` | `const old = (x = fresh())` | P2, P5 · Contracts + Exits |
+| 29. Evaluate destination and checks once before the incoming expression. Commit only after that expression succeeds. This fixes failure visibility and prevents duplicated indices. | `replace(xs[next()],make())` | evaluate `next()` again when storing | P5, P6 · Places + Contracts + Exits |
+| 30. An exchange returns the declared type. The incoming alternative does not identify the previous occupant. | `const prev = replace(u,new A()); if (is<A>(prev)) read(prev)` | `const prev=replace(u,new A()); useA(prev)` with B possible | P1 · Contracts |
+| 31. Stage all right sides before destructuring stores. Until commit each staged value has its own duty. Otherwise a swap observes a changed operand or leaks a prior result on failure. | `[a,b] = [b,a]` for numbers | emit `a = b; b = a` for that swap | P2, P5, P6 · Contracts + Exits |
+| 32. A borrowed result identifies caller storage. The receiving binding holds that right. Treating it as an independent owner would permit disposal of somebody else's storage. | `const q = part(a); read(q)` | `take(move(q))` for that borrowed list | P2, P3 · Origins |
+| 33. A writable result requires mutable backing. Const limits the binding's use without lifting its existing exclusion. | `let q = editPart(a); edit(q)` | `const q = editPart(a); edit(a); read(q)` | P3, P4 · Places + Contracts + Origins |
+| 34. Use a borrowed part only while the original value is still there and unchanged in that part. A copy of a number keeps its own value, but replacing the data under a view breaks the view even if its name stays the same. | `const old = a.n; edit(a); read(old)` for a number | `const q = part(a); edit(a); read(q)` | P1, P3 · Values + Places + Origins |
+| 35. A nonimplicit map lookup lends the present payload, subject to the missing case. The container remains its owner. | `const x = m.get(k); if (x !== null) read(x)` | `const x=m.get(k); if(x!==null) take(move(x))` for a loan of a noncopyable value | P1–3 · Contracts + Origins |
+| 36. A copied map result has no continuing identity in the map. | `return m.get(k)` by value for a number | `return m.get(k)` as a reference to the temporary number | P3 · Values + Contracts |
+| 37. An origin bounds a real dependency. An annotation cannot make local storage outlive its frame. | `return part(arg)` from the promised input | `return part(local)` under an input annotation | P3 · Direct |
+| 38. Infer only an unambiguous eligible source, accounting for receivers and copy-only scalar inputs. Otherwise the caller cannot know which right to keep. | `first(xs)` with one eligible list input | infer only a for `pick(a,b,c)` when either can back the result | P3, P4 · Origins |
+| 39. Every returning path must fit the declared origin union. At a call protect every still-possible source. A forgotten alternative could be the one that executed. | `let q = pick(a,b,c); read(q); edit(a)` | `let q = pick(a,b,c); edit(a); read(q)` if a is possible | P3, P4 · Contracts + Origins |
+| 40. Map origin positions structurally through generic substitution, captures, unions and moves. A value-level union of all positions loses useful independence, while dropping a position loses safety. | use `pair.left` from a after changing unrelated b | reuse `pair.right` from b after replacing b | P3, P4 · Contracts + Origins |
+| 41. Stored loans need a representable carrier and origin at every escaping position. A naked untracked borrowed field gives no contract for its lifetime. | `class V { n: borrow<string, n>; constructor(n:string){this.n=n;} }` | `persistent.save(view(local))` without retained backing | P3 · Origins |
+| 42. Keep the borrowed data available through the last read, including one in a hook. A hook can still read a view when its name is never used again, but dropping a view without such a read adds no use. | `read(v); edit(a)` when v has no later use | `edit(a)` before a live hook reads v backed by a | P3, P6 · Direct |
+| 43. Write through a mut field to its original location. Rebinding the right would violate the origin promise. | `e.n = 3` updates backing n | `e.n=3` redirected to an unrelated field instead of the referent | P3–5 · Places + Contracts + Origins |
+| 44. Resolve each constructor's named field origin in that constructor. A name in another overload cannot establish backing. | `this.n = n` under the declared n | `this.n = other` under n alone | P3 · Origins |
+| 45. On both normal and exceptional exits a callee must respect the caller's surviving origin bounds. A replacement on a throw still reaches the caller. | `w = new View(w.n)` reusing the loan the caller supplied | install `view(local)` into caller storage then throw | P3, P6 · Contracts + Origins + Exits |
+| 46. Before a call or move, follow the loans inside each field and collection and check all the reads and changes the receiver could make together. Two different fields can give the right to change the same list. | `p.b = view(p.a.n)` preserving two independent read rights to external text | supply a pair of writable aliases to `bad(p)` | P3, P4 · Places + Contracts + Origins |
+| 47. A local right cannot enter unbounded shared or persistent storage. The next reader may run after the originating frame is gone. Accept independent owned data. | `new Shared<Title>(new Title(s))` for owned text | share `view(local)` past the local | P3, P7, P8 · Direct |
+
+#### Closures, retention and sharing
+
+| Case and reason | Permitted | Prohibited | Promises and premises |
+|---|---|---|---|
+| 48. A borrowing arrow takes its environment rights at creation. Revalidate through each call, escape and relevant cleanup. Invocation can be arbitrarily later. | `const f = () => a.n; read(f()); edit(a)` | `const f = () => a.n; edit(a); read(f())` | P3, P4 · Contracts + Origins + Arrows |
+| 49. Capture the smallest used path, coalescing a whole use and its parts. A whole use can observe a sibling, a direct field use cannot. | `const f = () => p.a; edit(p.b); read(f())` | `const f = () => size(p); edit(p.b); read(f())` | P3, P4 · Places + Arrows |
+| 50. To change a captured value the call must have exclusive use of the function and the place it changes. A second call through a read-only alias could otherwise overlap it. | `let f = () => { n++; }; f()` | `const f = () => { n++; }; f()` | P4 · Places + Contracts + Arrows |
+| 51. Check all possible callees with the actual calling mode. The runtime alternative may need a writer. | `visit(xs,(x:mut<Item>)=>edit(x))` with a mutable callback parameter | `visit(xs,(x:mut<Item>)=>edit(x))` under a read-only callback type | P4 · Contracts |
+| 52. Test a value again inside an arrow if it can change after the first test. The arrow can run later, after a write makes the earlier answer false. | `() => x === null ? 0 : x.n` | `()=>{ if(c) x=null; return x.n; }` relying on the earlier test | P1, P3 · Direct |
+| 53. A moving arrow duplicates eligible captures and takes other owners at creation. The number and timing of later calls cannot decide who owns a list now. | `const f = move(() => n); n = 9` | `const f = move(() => xs.count); read(xs)` | P2, P5 · Values + Contracts + Arrows |
+| 54. Coalesce overlapping captures and evaluate in first-source-use order. A double take would make the second use empty. Partial transfer requires the same restoration as any take. | `move(() => xs.count + xs.count)` with one capture | `move(()=>xs.count+xs.count)` translated with two takes of xs | P1, P2, P5 · Places + Arrows + Exits |
+| 55. Never turn a promised change of a borrowed input into a change of a snapshot. A private counter may deliberately own its state. | `let f = () => { n++; }` for a mut input | `move(() => { n++; })` silently mutating a copy of that input | P4, P5 · Contracts + Origins |
+| 56. A repeatable environment must be usable on every exit, including a failed invocation. The next call is permitted without rebuilding it. | `take(replace(xs,[]))` in a moving arrow | `take(move(xs))` leaving the capture empty | P1, P2, P6 · Contracts + Arrows + Exits |
+| 57. Do not put an owner that must be finished into a function that the caller may discard. Moving the function still requires every loan it holds to remain valid, and nobody can count on a later call. | `move(()=>xs.count)` | `move(()=>read(tx))` with an outstanding finish duty and no guaranteed invocation | P2, P3 · Direct |
+| 58. Keep what the function captures for as long as the function needs it, and keep a borrowed argument for as long as the result needs it. Keeping the function alive does not keep the argument alive. | read `f(a)` while both f and a live | keep a borrow from `f(a)` after a ends because f still lives | P3 · Direct |
+| 59. An arrow that owns its data may leave the function. A loan inside it cannot refer to a local that ends before the arrow is used. | `return move(() => xs.count)` for owned xs | `return () => xs.count` with local xs | P2, P3 · Direct |
+| 60. Retention is transitive through methods, storage, interfaces, generic parameters and owned callbacks. Ownership of the wrapper says nothing about the life of a captured borrower. | `keep(move(() => xs.count))` for independent xs | `keep(() => xs.count)` beyond local xs | P3, P7 · Contracts + Origins + Arrows |
+| 61. Immediate use is safe only if every possible downstream call also respects the no-retention bound. A hidden registration creates a new future use. | `now(() => n)` with a checked immediate contract | `function now(f:()=>void):void { keep(f); }` under the immediate-use promise | P3 · Contracts + Arrows |
+| 62. After an await or yield, use only data that will still be there with the required right to read or change it, including during cleanup. Another call can change or end a borrowed value while this one waits. | `await tick(); read(n)` when n is an owned number | `await tick(); read(p)` for an unprotected borrowed parameter | P3, P7 · Waiting |
+| 63. IDs for graph edges avoid a stored dependency on relocatable elements. This is guidance, not a mandated data structure. | `const i=nextIndex(xs); read(xs[i])` while that entry remains live | `const v=part(xs); take(move(xs)); read(v)` after disposal | P3 · Advice |
+| 64. A second independent owner requires fresh construction or authorized duplication. A second name is insufficient. | `let other = copy(style)` | `let other = xs` for a unique list | P2 · Values |
+| 65. A cache may lend while keeping ownership. Replacing or evicting the backing invalidates a dependent use even if the same key reappears. | `const v = cache.read(); read(v); cache.clear()` | `const v = cache.read(); cache.clear(); read(v)` | P1, P3 · Places |
+| 66. A callback may change only what its declared inputs let it change. A caller relying on read access could otherwise see a write through a second name. | `counter.next()` on a writable receiver | `function change(c:Counter):void { c.next(); }` for a changing method | P4 · Contracts |
+| 67. Iteration depends on position and backing storage. Removing an element may invalidate both even if the current element was copied. | finish `for (const x of xs) read(x)` before clearing | `for (const x of xs) xs.clear()` | P3, P4 · Places + Origins |
+| 68. Copying Shared creates a distinct handle to one payload. Keep the payload through the last handle and dependent read. Only a synchronization contract may confer a changing right. | `const h = copy(m); read(h.value)` | ordinary unsynchronized write to `h.value` | P2–4, P8 · Values + Contracts + Waiting |
+
+#### Additional obligations for execution
+
+| Rule and reason | Permitted | Prohibited | Promises and premises |
+|---|---|---|---|
+| 69. A field under construction acquires a duty only on successful fill. Its failure path cannot call a complete-object hook on missing fields. | `this.a = make(); this.b = make()` with a cleaned if b fails | `this.a=make(); this.b=fail()` with the complete hook run on failure | P1, P2, P6 · Exits |
+| 70. Named owners end in reverse declaration, expression temporaries first in reverse acquisition, unfinished fields in reverse [order of arrival](../03-ownership.md#3-releases). These provide deterministic order without a dynamic order log for named reassignment. | `let a = open(); let b = open(); a = open()` ends b then new a at exit | `let a=open(); let b=open(); a=open()` ending new a before b at exit | P2, P5, P6 · Exits |
+| 71. A required finish is a protocol transition. Discharge or transfer on every route, including cleanup failure. Nobody can finish an abandoned owner. | `move(tx).commit()` under a consuming finish contract | `risky(); move(tx).commit()` if the first error loses tx | P2, P6 · Direct |
+| 72. Clear the old duty once, finish remaining cleanup and deliver the last escaping error. A failed hook is still a consumed invocation. | `{ const a=open(); const b=open(); }` ending a after a failed end of b | `{ const a=open(); const b=open(); }` retrying b or skipping a | P2, P5, P6 · Contracts + Exits |
+| 73. A pending result is an owner until delivery. End it before the next handler or finalizer on losing delivery. Retain it across a locally handled failure. | `try { return make(); } finally { note(); }` delivering after note | `try { return make(); } finally { fail(); }` leaving the displaced result live | P2, P6 · Exits |
+| 74. Distinguish language actions from storage ends. Account for every skipped position, tail and moved hole. Native representation can require reclamation without a hook. | `const [x] = move(xs)` ending the remainder once | `const [x]=move(xs)` abandoning the remaining owned texts | P2, P6 · Values + Exits |
+| 75. Stage actuals until invocation, then transfer the group. Failure before entry has no callee to clean earlier operands. | `save(load(a),parse(b))` ending load's result if parse fails | `save(load(a),parse(b))` ending the first argument twice after save takes it | P2, P5, P6 · Contracts + Exits |
+| 76. Keep pending reasons by activation. Closing bypasses surrounding catches even after failure. An inner handler remains local. A jump only changes closing status at its specified destination. | `for(const x of steps()){ break; }` delivering the escaping finalizer error to the closer | `try { try { yield 1; } finally { fail(); } } catch { return; }` catching the close error in the outer handler | P6, P7 · Exits + Waiting |
+| 77. At each wait, save what the body needs to resume or close and keep each borrowed place safe from conflicting use, at a stable location or one the body can find again. A loan from outside needs a promise that its owner will keep the data available because the caller can continue while this body waits. | `use(new P(1),await step())` with an isolated P | `use(new View(local),await step())` absent backing protection | P3, P4, P7 · Places + Origins + Exits + Waiting |
+| 78. A live guard excludes suspension and reacquisition of the same lock. Progress may depend on a resumer needing that lock. Check definite identity, including payload projections. | `{ using g = m.lock(); } await tick()` | `using g = m.lock(); await tick()` | P4, P7, P8 · Exits + Waiting |
+| 79. Ownership of a task or sequence passes once. Include close before entry where possible, after suspension and on early break. A background call transfers to a responsible thread. | `const t = work(); await move(t)` | `const t=work(); await move(t); await move(t)` | P2, P6, P7 · Contracts + Exits + Waiting |
+| 80. A worker handoff requires independent sendable data, allowed code and a legal result or error handback. The originating frame may disappear immediately. | `worker(move(message))` for a thread entry and independent sendable message | `worker(()=>read(local))` with a loan of the local | P3, P7, P8 · Contracts + Waiting |
+| 81. Check protocol effects through callbacks, hook bodies and foreign calls. A claim limited to successful direct calls misses reentrancy. | `now(()=>read(a))` with no conflicting use | `update(a,()=>edit(a))` with a conflicting exclusive use during the callback | P3, P4, P8 · Contracts + Arrows + Waiting |
+| 82. At a branch or loop, check each possible loan only on the paths that carry it, including every trip around the loop. A write on a path where a view refers to b cannot break a loan of a on another path. | `if(c) v=view(a); else edit(a); read(v)` when v initially sees b | `if(c) { v=view(a); edit(a); } read(v)` | P1, P3, P4 · Direct |
+| 83. A movable owner may not carry a dependency on its own contained storage. No relocation can be assumed to update every hidden path. | `o.v = view(outside)` | `o.v = view(o.k)` | P3–4 · Places + Origins + Relocation |
+| 84. Before passing a whole value, check that the receiver can use together all the rights it gets. Two of its fields might let it change the same outside list through different names. | `take(move(o))` with two read views of outside text | `o.b=new Many(o.a.n); bad(move(o))` with two independently usable editors of one list | P3, P4 · Places + Contracts + Origins |
+
+Check each operation against the rules above, including accesses in callbacks, releases and suspension cleanup. A skipped check requires evidence that the operation can affect no relevant right or supporting place. The [checker method](03-checker.md) describes how to establish this.
+
+### Returning a carrier
+
+A return is a handoff. Before a ReturnExit that gives the caller usable rights in several positions, check those rights together under the result contract, including a constructed receiver. The result slot stays live through the exit and any finalizers. It is a subject of the transfer comparison at the return, even though the operation does not consume it there. A read-only result grants no writing authority. A function may promise the same supplying parameter for different compatible positions, for example two mutable loans of different fields of its receiver.
+
+A direct call of a checked body, with inputs already checked together, therefore delivers mutually compatible rights within **that one result**. The guarantee follows a whole transfer of the delivery. Two positions drawn from the same delivery do not conflict just because their origin promises name the same input. Every comparison against another grant still applies. An unrelated call, a derived loan or a separately installed part has no such joint guarantee with the retained positions. Two executions of the same call in a loop are different deliveries. An external or indirect call needs evidence of this contract for every possible implementation. An origin promise alone gives no such evidence. An interface call with a known closed set of checked implementations would have the same guarantee, but that set is unavailable at this stage, so the checker compares the grants conservatively.
+
+The caller checks the rights it gives together to each input. The creator of a closure does the same for a capture. If both positions trace back together to one intact input or capture on the entry edge, record the supplying slot on that edge as the exclusion proof. For example, in `take(xs[0])` the two fields of one unmodified element can refer to the same abstract cell of the input list. That cell stands for all the loans the caller supplied. The equality of cells alone proves neither overlap nor compatibility. Grants from different operands and a new part paired with an earlier part still require their comparison.
+
+Check the rights of a whole carrier together **before** its positions become indistinguishable. An array literal takes each element, a widening takes its arm and an interface takes its implementation. A write of a carrier into a position shared by its container also hands off the carrier, as in `xs[i] = move(o)`. A caller cannot hide incompatible grants by putting them into a list and passing the list. A local transfer preserving the positions keeps their comparisons for the next handoff.
+
+For a transfer, request the simultaneous pairs that still need a conflict check. Trace the two positions back together through whole transfers and matched entries. On an edge delivering both from one direct checked call, record that call as the exclusion proof. On a split into different operands or an installation pairing old and new, take the ordinary joint origins of the two operands, even when their static operation numbers coincide. At a partial write also retain comparisons between unchanged positions. A checked program requires successful proofs for the supplying bodies and the actual input checks. The absence of a pair without evidence on every incoming edge is an internal error.
+
+A common position can also receive **part** of a carrier later. In `xs[0].b = new Many(xs[0].a.n); use(xs)`, the fields `a` and `b` now give two editors of the same list. Check them at the handoff of `xs`, even though the element loans share one position. A dormant pair alone is no finding. Replacing the carrier as a whole before the handoff removes the former pair.
+
+For each handed-off position, use the same backward comparison with the purpose `compareRetained`. Ask for the grants installed and retained together by a partial store. Trace a whole transfer back through its one source. On a partial store, compare the incoming source with the retained source on that edge in both orders. Keep tracing the pairs within each source. At a single original supply there is no pair from a later store. Record that supply as the exclusion proof. Never pair two alternative origins of a grant merely because they share the position. Two visits to a store are distinct executions even if they use the same operation id.
 
 ### What is stored
 
@@ -20,11 +178,7 @@ The fact of a cell is a `Support { entries, breaks }`.
 - A way also has the cells that the loan **needs**: their loans must not be broken when it is used. These are all of the set, unless a place was left out because of its `view` (see below).
 - `breaks` are the operations that have ended the loan. If there are none, it can be used. A loan that is broken already is not broken again.
 
-Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts. Entries with the same region and the same access are one entry, whose set is the union of their sets: a broken way breaks the loan, whichever way it is. So a loan that goes through `n` choices of the same variable has one entry and not one for each way.
-
-The pairs whose cells can outlive their root are linked by the scope of the root, in the order in which they were found. Empty scopes need no separate list. To follow a loan, check the loans of a place or install a result, gather cells into working lists of the walk and use them before the next gathering. Keep their order and repetitions, including those of several positions in one cell. The same visits count towards the work of the operation.
-
-Most uses find nothing broken. `verify/places/access` keeps a list of the cells in open scopes whose loans have been broken. If none of them is broken now, a use ends there. Otherwise the use follows the sets, each cell once, and looks for the nearest cause only if it has reached a broken loan.
+Keep the possible origins together with the rights, invalidations and path conditions that apply to each one. A break on one path cannot invalidate a different origin present only on another. A fact used after joining must hold on every path that can reach that use. See the [checker method](03-checker.md#4-loan-storage).
 
 A cell behind an input that nothing has written holds what the caller put there: one entry with the `target` of the cell. So nothing is listed at the start of a body.
 
@@ -40,7 +194,7 @@ What this body puts there is known for every type: if a function lends a place o
 
 This is the answer for a class in place of `T`. `test/escapes/open/types.mjs` compares the two, and an instance with this class ([part 12](../12-cases.md)).
 
-**The regions are finite.** A step below what a loan refers to ends at the third object of the same class on one path. What a loan refers to below it is *somewhere inside* of it (next paragraph). A place that the source writes field by field from a slot is not cut.
+**Recursive places.** A summary of a recursive path must include every reachable part. Prove disjointness before relying on it. Recover more precise paths when a summary alone would reject a legal use. The [checker method](03-checker.md#4-loan-storage) describes a finite summary.
 
 **Somewhere inside.** A signature says from which input a loan in the result comes, and not from which place in it. So the entry of such a loan is the region of the input with the step `inside`: a place in this region, or behind a loan that is in it, at an unknown depth. The step has the depth of its region, as a half has. Such a region overlaps everything that its region overlaps, and it is never exact.
 
@@ -58,6 +212,8 @@ Whether a place of type `P` can be meant by a loan of type `X` is answered by `p
 - both are function types,
 - `X` is an interface, a type parameter or its application. Any place can be behind these, so every cell counts,
 - `P` is an interface, a type parameter or its application, because it can contain a place of any type.
+
+The slice rule works in one direction. For example, a loan of a list of `T` cannot refer to a map with values of type `T`. A loan of a slice of `T` can refer to that list.
 
 If the place has a type without loans, nothing is looked for: nothing that is written there can bring one.
 
@@ -145,7 +301,7 @@ Both halves of a [split](../17-arrays.md#9-split) have the depth of their whole.
 An access of a region breaks a loan if one of its entries `e` fits and the loan is not one of those that were used on the way:
 
 - the regions overlap, and the access or `e` is more than reading; or
-- the access is to a region that contains a cell in the set of `e`, and the access or `e` is more than reading. So a loan that was made through a view ends if the view is moved, replaced or lent for change.
+- A conflicting access invalidates a required intermediate right. A detached read of independently surviving backing need not retain the wrapper used to find it. Retain every continuing exclusivity or storage dependency.
 
 | Operation | Access |
 | --- | --- |
@@ -155,14 +311,16 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | `Pin` | reads the place, but nothing inside of it (see above) |
 | the end of the scope of a slot | changes the slot, without a use. A temporary that is a loan itself is an exception: its end changes nothing. |
 
-The exception is for a loan that lowering makes or that a call returns, and that the source does not name. In `const p: borrow<int32> = k ?? other;` a temporary holds the loan of `k`, and `p` is made through it. In `const p: borrow<P> = id(r).parsed` the temporary holds the loan of `r`. Nothing can refer to the temporary, and what `p` refers to goes on after it has ended. Two ends do break what was made through them, as in 0.2.0:
+The exception is for a loan that lowering makes or that a call returns, and that the source does not name. In `const p: borrow<int32> = k ?? other;` a temporary holds the loan of `k`, and `p` is made through it. In `const p: borrow<P> = id(r).parsed` the temporary holds the loan of `r`. Nothing can refer to the temporary, and what `p` refers to goes on after it has ended. Two ends do break what was made through them:
 
 - a temporary with an owned value: with `new View(r).p` the view ends, and `p` with it;
-- a loan with a name: `{ const q: borrow<F> = r; s = new View(q.parsed); }` leaves a view that is LOAN02 at its next use. A loan does not live longer than the name through which it was made.
+- A named alias bounds a loan that still needs the right it gives or the place it occupies. End of the name alone cannot invalidate a detached read of independently supported data.
 
 Most slots have a type without loans, and nothing refers to them. An operation that reads or writes such a slot as a whole changes and breaks nothing here, so the rule does not look at it.
 
-A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. If a choice asks which arm a temporary holds, the temporary has no loans in an arm in which the remaining arms of the union have none: in `maybe(log) ?? new M(log)` the right side runs only if the first value is null, so its release reads no loan and `log` is free. `Rule.enter(facts, choice, taken)` starts an arm. A named slot keeps its loans until it is written or moved, as in 0.2.0. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
+A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. If a choice asks which arm a temporary holds, the temporary has no loans in an arm in which the remaining arms of the union have none: in `maybe(log) ?? new M(log)` the right side runs only if the first value is null, so its release reads no loan and `log` is free. `Rule.enter(facts, choice, taken)` starts an arm. A named slot keeps its loans until it is written or moved. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
+
+Carry the actual source and rights of each position. At a join combine possible backing with validity on the paths that supplied that backing. A break in a path that supplied another loan cannot invalidate the first one. Verify loop closure including new values stored on a later trip around the loop.
 
 A loan also knows which arms its place has: the arm, if the place ends in an `ArmStep`, or else the `view` of its `Borrow`, if that has fewer arms than the stored type. The place cannot change while the loan can be used, so the view stays true as long as it matters. If an arm is reached through such loans, or lent with a view of its own, a place whose view has none of these arms is left out: it holds nothing there that could be lent. The new loan then needs no loan on the way to it, because the new loan has an entry of its own for everything it can refer to. So a change of the place that was left out does not concern it. A change beside its own place does not either, although that breaks the loan of the whole union.
 
@@ -182,6 +340,8 @@ A `Borrow` for change into a temporary **waits**, until an operation takes the l
 
 - The loan **begins** at the operation that takes the temporary, such as a `Call`, or that writes through it. The beginning is a change of the place through the path of the loan. It breaks every other loan of it, with the exceptions that every access has for the loans that it goes through.
 - An operation checks all loans that it takes together. They begin in the order of the inputs, and after each one the others must still be usable. So two inputs for overlapping places are refused, in both orders, and a loan inside of an arrow or an object is found as well. The finding is ACCESS03 at the later one of the two, with the earlier one as the related site, or LOAN02 if the refused input goes through a loan with a name.
+
+  Expand the usable rights inside each input, receiver, capture and retained value. Check the complete group against every simultaneous right allowed by the callee contract. Preserve suspended parent rights of a reborrow. Two distinct fields can still designate one external writable place.
 - A loan that was made before the `Borrow` counts as broken by it, so a later use has the same finding as if the loan had begun there. One that was made after it counts as broken by the operation.
 - If a later input fails, the loan ends without having begun.
 - **What is known about the place ends when the loan begins.** Only from there on can the other side store another value. So everything that a loan for change ends beside other loans, which members are left and what the value owes, it ends at its beginning, before each edge out of that operation. For a loan that waits this is the operation above, and for every other one its `Borrow`. While a loan waits, all of this stays as it was, also where a later input fails, and a test in a later input narrows like every test.
@@ -192,7 +352,7 @@ A `Borrow` for change into a temporary **waits**, until an operation takes the l
 
   `core/bodies/fillers` knows which loan waits in a temporary, and says for an operation which places are lent by the loans that begin there. `verify/checks/loans`, `verify/checks/ownership`, `verify/places/conditions` and `instances/members` ask it. Typing ends its facts after it has typed all inputs of the call, which is the same moment.
 - A loan that is stored, captured, given back, moved on or chosen has been taken, and does not go on waiting. A loan that comes from something else than a `Borrow`, such as the result of a call, does not wait either, and a temporary that several operations fill does not wait: a target has it as a value and cannot make it later.
-- A suspension breaks a waiting loan like every other one ([part 9](../09-concurrency.md#5-what-lives-across-a-suspension)).
+- A waiting loan across a suspension requires the same proof as any other loan ([part 9](../09-concurrency.md#5-what-lives-across-a-suspension)).
 
 ### Uses
 
@@ -206,16 +366,16 @@ If this fails, one loan is the **cause**: the nearest one, from the used loan ou
 
 | The cause is in | Finding |
 | --- | --- |
-| a named slot | LOAN02 with the declaration of this slot. The position is the use. If a temporary is used, it is the operation that filled it. For a write through the loan it is the whole assignment, `p.n = 8`. A compound assignment reads first, so in `p.n += 8` it is the place `p.n`. After a suspension (SUSPEND03) it is always the place. |
+| a named slot | LOAN02 with the declaration of this slot. The position is the use. If a temporary is used, it is the operation that filled it. For a write through the loan use its destination, `p.n` in both `p.n = 8` and `p.n += 8`. After a suspension (SUSPEND03) it is always the place. |
 | a temporary | ACCESS03 at each operation that broke it, with the operation that filled the used slot |
 
-A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. If the arms of a choice have put different loans into the used slot, the related site is the arm whose loan is broken: `x` for `two(b ? x : y, x)`. An arm that is a choice again passes on the site of its own arm, and `x ?? y` counts as a choice. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
+Check what the loan refers to before taking it, during the take or transfer itself and at each later use. Check every arm that can supply the value at that use. A successful earlier fill cannot justify a conflicting same-operation transfer.
 
     two(x, x)                    // ACCESS03 for two inputs that are lent, one of them for change
     see(mk(x).v) + x             // allowed: nothing uses the temporary view after `x` is read
     g(q.n, p.n)                  // q is mut<P> = p: LOAN02 at `q.n`, with the declaration of q
 
-**The end of a scope.** Slots end in the order of release: temporaries, then names, the last one first. The hook of an owner is a use after everything before it in this order has ended. So the rule marks for each edge which slots have ended on it already. A cleanup that needs one of them, or a broken loan, is LOAN02 at the edge, or at the closing brace. A function value or an interface value does not say by its type what its release uses. `ClosureBuild` and `InterfaceBuild` mark the entries of its loans (`cleans`) if a captured or contained value has such a hook, and then the release uses every loan of the value. It comes once for each owner. This finds more than 0.2.0:
+**The end of a scope.** Slots end in the order of release: temporaries, then names, the last one first. The hook of an owner is a use after everything before it in this order has ended. So the rule marks for each edge which slots have ended on it already. A cleanup that needs one of them, or a broken loan, is LOAN02 at the edge, or at the closing brace. A function value or an interface value does not say by its type what its release uses. `ClosureBuild` and `InterfaceBuild` mark the entries of its loans (`cleans`) if a captured or contained value has such a hook, and then the release uses every loan of the value. It comes once for each owner. The release below still uses the captured loan.
 
     let g: H; let r = new R(1); g = new H(r);    // LOAN02: r ends first, and the hook of g reads it
 
@@ -223,14 +383,17 @@ A temporary was filled after a use of everything it depends on. So for its use o
 
 A write into a loan field that already has a loan goes through it, so it is no write to the cell. Only the first store in a constructor and the initialization of a name install a loan into a cell. A write of a value installs all loans of the value.
 
-First the place is accessed, which breaks the loans that depend on the old value. If the old value has a hook, its loans are used. Then each entry of the value is checked:
+Validate the outgoing hook against its live backing and the authorized exclusive access. Account for all displaced rights, committed storage and the support installed by each incoming entry, also on failure of the old release.
 
 | The written place is | An entry is allowed if | Otherwise |
 | --- | --- | --- |
 | the result, or a part of it, also if a constructor fills it through a loan as in `this.items.add(item)` | its region is inside one that the declared origins of this position name, or behind a loan inside of it | ORIGIN02 |
 | behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place. Or an input has brought the loan, and the declared type of this input does not show it: then the function keeps this input ([closures](../06-closures.md), section 8) | ORIGIN02 |
 | in lasting storage: the way to the place, through all its steps, arms and loans, leads through a `@reference` object, a `Shared` or the guard of a `Mutex` | an input has brought the loan, and the function then keeps this input ([closures](../06-closures.md), section 8) | ORIGIN02 |
-| anything else | its region is not inside the place itself, and if the place is reached without a loan, it was not made through a cell of the place | ORIGIN02 |
+| any other movable destination | the incoming entry does not depend on the value being replaced or its storage | ORIGIN02 |
+| another part of the same movable owner | the incoming entry does not borrow from the owner's own contained storage, including through aggregation or an indirect store | LOAN02 |
+
+Check all incoming entries. In `k = () => k()`, replacement ends the origin itself. Report ORIGIN02 at the incoming value with the declaration of the destination. In `o.v = new View(o.k)`, the sibling survives but the owner would hold a loan into itself (rule 83). Report LOAN02 at `o.v` with the acquisition at `o.k`. If the same store has both failures, report only ORIGIN02. A detached read with independent external backing is permitted. Check simultaneous rights separately.
 
 Whether a region is in lasting storage is kept with the region when it is made. It has the answer of the region around it, or it is yes because of the type that has the step. So the answer cannot get lost where a union has another type than its arm, or where a loan begins inside of the object. A place *somewhere inside* is in lasting storage if a place of its type can be in such storage there.
 
@@ -238,7 +401,7 @@ If a write reaches several places, the rule holds for each of them.
 
 A called function that stores a value is checked twice, each time by what is known there. In `function put(i: mut<In>, k: owned<() => int32>): void { i.f = move(k); }` nobody can see in the type of `k` whether it holds a loan. So the body is right, and the function keeps `k`. A caller that gives it a function with the loan of a local gets ORIGIN02 at the argument. In `function put(i: mut<In>, v: owned<View>): void { i.v = move(v); }` the type of `v` shows the loan, and every caller would be refused. So this is ORIGIN02 at the store.
 
-An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. If the loan was made through the destination itself, as in `v = new V(v.n)`, it is the declaration of the destination. A local that ends too early needs no check here: its end breaks the loan.
+An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. If the new loan needs storage in the destination itself, the related site is the declaration of the destination. In `v = new V(v.n)`, distinguish a loan of an owned field `n` from a read through a borrowed field `n`. The first needs the old storage. The second can keep the same external backing after replacement. A local that ends too early needs no check here: its end breaks the loan.
 
 Then the cells of the place get the new facts. If the walk has reached exactly one region, without an unknown element, and nothing stands for more than it, the facts are replaced. Otherwise the entries are added. The used cells and those inside the place are removed from the sets of the new entries: the old value is gone.
 
@@ -251,7 +414,7 @@ A call uses every slot that it takes over. `Evidence` gives the promises of the 
 
 - for the storage of an input that is a loan, the result gets the entries of this loan,
 - for a position of an owned input, it gets the fact of this position,
-- for a position behind an input that is a loan, it gets the entries of the cell there, with this cell and the set of the loan added.
+- for a position behind an input that is a loan, it gets the entries of the cell there and the set of the input loan. Keep the cell itself when it supplies a required right, including exclusive access. A read of independent backing keeps its dependencies and can outlive the cell that held the read loan.
 
 The position of a result that is a loan itself is 0. An origin that is not certain in an open type gives nothing (section 5, open types).
 
@@ -261,7 +424,7 @@ If the promise only allows reading, the entries only read. The body of the calle
 
 [Ownership](../../OWNERSHIP.md#inputs-that-are-copied) says which reading inputs get a copy. `typing/places/transfers` decides it at the completed call, from the type of the input after the type arguments are put in (`supportsCopy`) and from the origins of the result. Lowering makes a `Copy` into a temporary and lends the temporary, as it does for a computed argument. So the input is a loan for reading for every function, function type and method of an interface, whoever made the copy. No signature, claim, overload or type of a function says anything about it. An instance has the `Copy` that its template has.
 
-`Facts.spare` comes from the walk over the loans. The temporary gets an entry as if it held a loan of the place. A change, move or suspension that breaks this entry before the call has ended gives no finding, and the copy is needed. If nothing breaks it, the copy is spare. In a loop a copy that one round needs is needed. `verify/places/spares` asks `Fillers.inputCopy` for these copies: the input of a `Call` is a loan of a whole temporary without a name whose only value is a `Copy`, or a `Widen` of one. A copy that contains loans, the result of a choice and a written `copy(p)` are never spare.
+The loan walk records every dependency that the [placement view](../program/construction-and-queries.md#placement-at-one-use) must preserve. Treat the observed place as needed through call completion. A change, move, suspension or conflicting loan precludes substitution without making the source program invalid. Prove stability on every round. A written `copy(p)` or a copy carrying loans cannot be omitted by this permission.
 
 An async function whose input has a declared type that is copied implicitly copies it into a slot of its own before its body begins. All uses in the body mean this slot, so the rules for [suspensions](../09-concurrency.md#5-what-lives-across-a-suspension) see an ordinary value. A copy that contains a loan keeps the loan and does not live across a suspension.
 

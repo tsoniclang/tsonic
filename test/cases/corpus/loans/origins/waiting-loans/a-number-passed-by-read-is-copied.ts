@@ -1,0 +1,2 @@
+class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): void { this.a = x; } }
+export function run(): int32 { let p = new P(); p.set(p.b); return p.a; }

@@ -170,7 +170,8 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     // Whatever leaves the finalizer also leaves the scope of the waiting error.
     if (last !== null) {
         frame.beginExpression();
-        pending = frame.temporary(action.error);
+        const scope = frame.scope();
+        pending = frame.builder.local(action.error, ownedPassing, null, scope, true);
     }
     const body = part(frame, rows, action.body);
     const handler = frame.stopped() || action.handler === null ? null : handled(frame, rows, action.handler, action.error);

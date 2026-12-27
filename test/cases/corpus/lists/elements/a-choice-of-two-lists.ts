@@ -1,0 +1,1 @@
+export function run(a: int32[], b: int32[], first: boolean, i: uint32): int32 { return (first ? a : b)[i]; }

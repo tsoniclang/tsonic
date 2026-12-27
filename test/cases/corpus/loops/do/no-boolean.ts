@@ -1,0 +1,1 @@
+export function run(): int32 { do { } while (1); return 2; }

@@ -1,0 +1,1 @@
+export function run(): int32 { return checked((-2) ** 31); }

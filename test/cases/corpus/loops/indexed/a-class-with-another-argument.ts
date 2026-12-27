@@ -1,0 +1,2 @@
+class Row<T extends Movable> implements Indexed<T> { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } count(): uint32 { return this.items.count; } at(position: uint32): borrow<T, this> { return this.items[position]; } }
+export function run(): string { const row = new Row<string>(["a", "b"]); let last = ""; for (const item of row) last = item; return last; }

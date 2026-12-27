@@ -9,18 +9,18 @@ import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { definitionName, spelling } from "../names/declarations/declaration.js";
 import { parameters } from "../names/bindings/inputs.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { requestWidth } from "../platform/input.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import { findUnits, scalarAt, unitLength, validLabel } from "../platform/strings.js";
-import { SourceText, unitWidth, width8 } from "../platform/text.js";
+import { byteLength, SourceText, unitWidth } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { Catalog } from "../source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
+import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, type Statement } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
-import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
+import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
-import { Constructor, Contract, externalOperation, Field, Parameter, Routine } from "../syntax/nodes/declaration.js";
+import { Constructor, Contract, externalOperation, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
 import { externalClass, Identifier } from "../syntax/nodes/production.js";
 import type { Syntax } from "../syntax/tree/tree.js";
@@ -30,14 +30,11 @@ const space: uint32 = 0x20;
 const tab: uint32 = 0x09;
 const lineFeed: uint32 = 0x0a;
 const carriageReturn: uint32 = 0x0d;
-const firstHalf: uint32 = 0xd800;
-const lastHalf: uint32 = 0xdfff;
-
 // The length of ` {` and of `}` with the end of the line.
 const typeStart: uint32 = 3;
 const typeEnd: uint32 = 2;
 
-// No source of a program can name it, because the module does not export it.
+// Key for Items.definition. The binder keeps the alias out of the module's names.
 function aliasName(omission: uint32, position: uint32): string {
     let name = createText();
     appendText(name, "Omitted_");
@@ -147,6 +144,7 @@ function register(row: DescribedInput, position: uint32, batch: mut<Batch>, item
         if (!validLabel(omission.id)) return invalid(row, null, "id");
         if (!validLabel(omission.name)) return invalid(row, omission.id, "name");
         if (!validLabel(omission.reason)) return invalid(row, omission.id, "reason");
+        if (omission.count !== null && !isUint32(omission.count)) return invalid(row, omission.id, "count");
         const name = omittedName(row, omission, items);
         if (name === null) return invalid(row, omission.id, "owner");
         const left = new Omission(omission.id, row.key, name, omission.count, omission.reason);
@@ -160,6 +158,7 @@ function known(row: OmittedRow, items: mut<Items>): InputIssue | null {
     const position = items.findOmission(row.id);
     if (position === null) return InputIssue.description(null, row.id, "id");
     const key = items.omission(position).module;
+    if (!isUint32(row.position)) return InputIssue.description(key, row.id, "input");
     let valid = false;
     if (row.typed) {
         const alias = aliasName(position, row.position);
@@ -171,8 +170,16 @@ function known(row: OmittedRow, items: mut<Items>): InputIssue | null {
     return valid ? null : InputIssue.description(key, row.id, "input");
 }
 
+function admitted(row: Statement | null): Statement | null {
+    if (row === null || !isUint32(row.position)) return null;
+    const fact = row.fact;
+    if (is<InputThread>(fact) && !isUint32(fact.position)) return null;
+    if (is<AllowedTruth>(fact) && !validFlag(fact.value)) return null;
+    return row;
+}
+
 function state(row: StatementInput, items: mut<Items>): InputIssue | null {
-    const statement = row.row;
+    const statement = admitted(row.row);
     const position = items.find(row.id);
     if (position !== null) {
         if (statement !== null && items.edit(position).state(statement)) return null;
@@ -256,21 +263,8 @@ class Description {
         const empty = new IdList<ModuleKey>();
         const references = move(this.references);
         this.references = move(empty);
-        catalog.add(key, new SourcePaths(key.module, native), new SourceText(text, bytes), new DescribedUnit(move(references)));
+        catalog.add(key, new SourcePaths(key.module, key.module, native), new SourceText(text, bytes), new DescribedUnit(move(references)));
         return bytes;
-    }
-}
-
-// The size in UTF-8, by which every source is counted. Null if it has half of a pair.
-function byteLength(text: string): uint32 | null {
-    let bytes: uint32 = 0;
-    let offset: uint32 = 0;
-    while (true) {
-        const scalar = scalarAt(text, offset);
-        if (scalar === null) return offset === unitLength(text) ? bytes : null;
-        if (scalar >= firstHalf && scalar <= lastHalf) return null;
-        bytes += width8(scalar);
-        offset += unitWidth(scalar);
     }
 }
 
@@ -396,11 +390,20 @@ function external(syntax: Syntax, node: NodeId): boolean {
     return externalClass(data) || (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
 }
 
-// A function or a class of the program. A library is described and has no code here.
-function coded(syntax: Syntax, node: NodeId): boolean {
+// A described type has a separate row for each member. Declarations without a contract cannot take statements.
+function matches(syntax: Syntax, node: NodeId, item: Item): boolean {
     const data = syntax.production(node);
-    if (is<Contract>(data) && !classRole(data.role)) return false;
-    return is<Contract | Routine | Constructor>(data) && !external(syntax, node);
+    if (item.place.form.same(itemType)) {
+        return is<Contract>(data) && (classRole(data.role) ? externalClass(data) : item.count() === 0);
+    }
+    if (item.place.form.same(itemWhole)) {
+        if (is<Routine>(data)) return externalOperation(data);
+        return is<TypeAlias | ModuleConstant>(data) && item.count() === 0;
+    }
+    if (is<Routine>(data) && data.modifiers.role.same(routineRequirement)) {
+        return item.count() === 0 || item.obligation() !== null;
+    }
+    return is<Field>(data) || ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data));
 }
 
 // The condition must be acknowledged at an explicit call. A release hook has no such site.
@@ -455,7 +458,7 @@ function follow(syntax: mut<Syntax>, file: uint32, row: DescribedInput, start: u
         const member = item.place.form.same(itemMember);
         const placed = begins !== null && syntax.span(node).start() === begins && member === (owner !== null);
         if (!placed || (!member && spelling(syntax, definitionName(syntax, node)) !== item.name)) return invalid(row, id, "declaration");
-        if (!member && coded(syntax, node)) return invalid(row, id, "declaration");
+        if (!matches(syntax, node, item)) return invalid(row, id, "declaration");
         if (item.place.form.same(itemType)) head = position;
         syntax.items.place(node.position, start + next);
         next += 1;
@@ -489,9 +492,10 @@ export function placeItems(input: ProjectInput, catalog: Catalog, syntax: mut<Sy
             const issue = follow(syntax, file, row, start, aliases);
             if (issue !== null) return move(issue);
         } else {
-            if (catalog.find(row.key) === null) return invalid(row, null, "module");
+            const module = catalog.find(row.key);
+            if (module === null) return invalid(row, null, "module");
+            if (!catalog.matches(module, row.content)) return invalid(row, null, "text");
             if (file !== null) {
-                if (syntax.file(file).parsed.unit().text().content() !== row.content) return invalid(row, null, "text");
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const node = named(syntax, file, rowAt(row.items, slot).name);
                     // What cannot be read has a finding already.

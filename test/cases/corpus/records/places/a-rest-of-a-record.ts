@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 0; let rest = { b: 0, c: 0 }; ({ a, ...rest } = { a: 1, b: 2, c: 3 }); return a * 100 + rest.b * 10 + rest.c; }

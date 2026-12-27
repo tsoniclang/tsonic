@@ -1,0 +1,1 @@
+function f(x:boolean):void {int32;}export function main(): void {}

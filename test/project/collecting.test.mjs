@@ -4,7 +4,7 @@ import * as api from "@tsonic/host";
 
 function start(text, limits = {}) {
     const project = api.createProject(false);
-    api.limitSource(project, 100, 100000, limits.nodes ?? 100000, 100);
+    api.limitSource(project, 100, limits.bytes ?? 100000, limits.nodes ?? 100000, 100);
     api.limitAnalysis(project, 128, limits.work ?? 1000000, 100);
     api.limitEvaluation(project, 1000, 64, 10000);
     add(project, "main.ts", text);
@@ -13,6 +13,55 @@ function start(text, limits = {}) {
 }
 
 function add(project, path, text, instance = "app") { api.addModule(project, instance, path, Buffer.from(text)); }
+
+test("code pays for UTF-8 from the remaining source bytes", () => {
+    const text = 'export function run(): int32 { return code<() => int32>({ text: "() => 1 /*λ😀*/", types: [] })(); }';
+    const check = bytes => api.checkSource(start(text, { bytes }));
+    assert.deepEqual(check(102).limit, {
+        kind: "budget", dimension: "bytes", used: 0, requested: 103n, ceiling: 102, operation: "decode",
+        trail: [{ instance: "app", module: "main.ts", start: null, end: null, text: null }],
+    });
+    const place = text.indexOf("code");
+    for (const ceiling of [103, 120]) {
+        assert.deepEqual(check(ceiling).limit, {
+            kind: "budget", dimension: "bytes", used: 103, requested: 18n, ceiling, operation: "function",
+            trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
+        });
+    }
+    assert.ok(check(121).program);
+});
+
+test("two code sites pay for their texts in source order", () => {
+    const call = 'code<() => int32>({ text: "() => 1", types: [] })()';
+    const text = 'export function run(): int32 { return ' + call + ' + ' + call + '; }';
+    const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+    const place = text.lastIndexOf("code");
+    assert.deepEqual(check(13).limit, {
+        kind: "budget", dimension: "bytes", used: text.length + 7, requested: 7n, ceiling: text.length + 13, operation: "function",
+        trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
+    });
+    assert.ok(check(14).program);
+});
+
+test("an array size or a class constant does not move an earlier code site to a later round", () => {
+    const first = 'code<() => int32>({ text: "() => 1", types: [] })()';
+    const last = 'code<() => int32>({ text: "() => 222", types: [] })()';
+    for (const [definition, call] of [
+        ['function f<N extends comptime<uint32>>(): int32 { const items = new int32[N * 2](); return ' + first + ' + items[0]; }', 'f<2>()'],
+        ['class F<N extends comptime<uint32>> { static readonly n: uint32 = N * 2; f(): int32 { return ' + first + ' + int32(F.n); } }', 'new F<2>().f()'],
+        ['function twice(n: uint32):uint32 {return n * 2;} function f<N extends comptime<uint32>>(): int32 { const items = new int32[twice(N)](); return ' + first + ' + items[0]; }', 'f<2>()'],
+    ]) {
+        const text = definition + ' export function run(): int32 { return ' + call + ' + ' + last + '; }';
+        const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+        for (const [extra, requested, place] of [[0, 7n, text.indexOf("code")], [7, 9n, text.lastIndexOf("code")]]) {
+            assert.deepEqual(check(extra).limit, {
+                kind: "budget", dimension: "bytes", used: text.length + extra, requested, ceiling: text.length + extra, operation: "function",
+                trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
+            });
+        }
+        assert.ok(check(16).program);
+    }
+});
 
 // The rows as "package path-or-name: names".
 function open(project) {
@@ -41,6 +90,16 @@ export function main(): void { load(); write(); disk.sync(); disk.sync(); const 
     api.mapModule(project, "app", "x:disk", "disk@1", "disk.ts");
     assert.equal(stateOf(project), "complete");
     assert.deepEqual(codes(api.checkSource(project)), [["LINK03", "files/read.ts", "all", null]]);
+});
+
+test("the physical importer is independent of its key, logical module and diagnostic path", () => {
+    const project = start('import { read } from "./text/read"; export function main(): void { read(); }');
+    add(project, "entry", 'import { a } from "../../text/shared"; export function read(): void { a(); }');
+    api.nameModule(project, "text/read.ts", "x/text/read.ts", "installed/acme/src/x/text/read.ts");
+    assert.deepEqual(open(project), ["app text/shared.ts: a"]);
+    add(project, "text/shared.ts", "export function a(): void {}");
+    assert.equal(stateOf(project), "complete");
+    assert.deepEqual(codes(api.checkSource(project)), []);
 });
 
 test("a project that was collected in steps is the project that was given at once", () => {
@@ -161,7 +220,7 @@ test("an answer is final, and what the first question fixed cannot change", () =
     const twice = (first, second) => later(project => { first(project); api.wantedModules(project); second(project); });
     const missing = project => api.answerMissing(project, "app", "a.ts"), unknown = project => api.answerUnknown(project, "app", "x:b", "none");
     const found = project => add(project, "a.ts", "export function a(): void {}");
-    const other = project => { api.addModule(project, "app", "again", Buffer.from("")); api.nameModule(project, "a.ts", "a.ts"); };
+    const other = project => { api.addModule(project, "app", "again", Buffer.from("")); api.nameModule(project, "a.ts", "a.ts", "a.ts"); };
     const mapped = project => api.mapModule(project, "app", "x:b", "app", "main.ts");
     const late = ["IN10", "answer", null];
     for (const [first, second] of [[missing, missing], [unknown, unknown], [found, missing], [mapped, unknown]]) assert.deepEqual(twice(first, second), late);
@@ -171,7 +230,7 @@ test("an answer is final, and what the first question fixed cannot change", () =
     assert.deepEqual(later(project => api.addRoot(project, "app", "main.ts")), ["IN10", "root", null]);
     assert.deepEqual(later(project => api.limitSource(project, 1, 1, 1, 1)), ["IN10", "limits", null]);
     assert.deepEqual(later(project => api.answerUnknown(project, "app", "x:b", "")), ["IN03", "answer", null]);
-    assert.throws(() => later(project => api.nameModule(project, "b.ts", "b.ts")), /Nothing was added/);
+    assert.throws(() => later(project => api.nameModule(project, "b.ts", "b.ts", "b.ts")), /Nothing was added/);
     const project = start("export function main(): void {}");
     assert.ok(api.checkSource(project).program);
     assert.deepEqual(refusedInput(project), ["IN10", "project", null]);
@@ -212,12 +271,51 @@ function inner(x: P): int32 { return x.size; }`);
 test("a common form asks for the names in its header even when an unused name shares the import", () => {
     const project = start('import { read } from "./p"; export function main(): int32 { return read(1); }');
     add(project, "p.t.ts", "export function read(n: int32): int32 { return n; }");
-    api.nameModule(project, "p.ts", "p.t.ts");
+    api.nameModule(project, "p.ts", "p.t.ts", "p.t.ts");
     api.addForm(project, "app", "p.ts", Buffer.from('import { Size, unused } from "types"; export function read(n: Size): int32 { return unused(n); }'));
-    api.nameModule(project, "p.ts", "p.ts");
+    api.nameModule(project, "p.ts", "p.ts", "p.ts");
     assert.deepEqual(open(project), ["app types: Size"]);
     add(project, "types.ts", "export type Size = int32;", "types");
     api.mapModule(project, "app", "types", "types", "types.ts");
     assert.equal(stateOf(project), "complete");
     assert.deepEqual(codes(api.checkSource(project)), []);
+});
+
+test("the first native description closes file mappings, even in a single batch", () => {
+    for (const late of [true, false]) {
+        const p = start('import {x} from "misc"; export function f():void { x(); }');
+        add(p, "misc", "export function x():void {}", "lib");
+        const map = () => api.mapModule(p, "app", "misc", "lib", "misc");
+        if (!late) map();
+        api.describeModule(p, "lib", "math", "math", "v");
+        api.describeModule(p, "lib", "other", "other", "v");
+        if (late) map();
+        if (late) assert.deepEqual(refusedInput(p), ["IN10", "mapping", "misc"]);
+        else assert.ok(api.checkSource(p).program);
+    }
+});
+
+test("descriptions require resolved source paths and may themselves be mapped later", () => {
+    const describe = p => api.describeModule(p, "lib", "math", "math", "v");
+    const local = () => start('import {x} from "./misc"; export function f():void { x(); }');
+    const pending = local();
+    describe(pending);
+    assert.deepEqual(refusedInput(pending), ["IN10", "path", null]);
+    const early = local();
+    add(early, "misc.ts", "export function x():void {}");
+    describe(early);
+    assert.ok(api.checkSource(early).program);
+    const missing = local();
+    api.answerMissing(missing, "app", "misc.ts");
+    describe(missing);
+    assert.deepEqual(api.checkSource(missing).diagnostics.map(d => d.code), ["LINK01"]);
+    const late = local();
+    describe(late);
+    api.answerMissing(late, "app", "misc.ts");
+    assert.deepEqual(refusedInput(late), ["IN10", "path", null]);
+    const target = start('import {N} from "math"; export function f():int32 { return N; }');
+    describe(target);
+    api.declareItem(target, "N", "N", "N", "export const N:int32 = 1;");
+    api.mapModule(target, "app", "math", "lib", "math");
+    assert.ok(api.checkSource(target).program);
 });

@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; function together(): void { sync(); } export function run(): void { each(i => { if (i === 0) together(); }); }

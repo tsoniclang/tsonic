@@ -1,0 +1,1 @@
+export function run(): string { const quote = "'"; const local = "😀"; return `${"a".code} ${quote.code} ${local.code} ${"\n".code}`; }

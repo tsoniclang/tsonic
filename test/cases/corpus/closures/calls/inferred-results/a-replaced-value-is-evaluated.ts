@@ -1,0 +1,2 @@
+function mark(xs: mut<int32[]>): string { xs.add(7); return "a"; }
+export function run(): int32 { const f = () => { let xs: int32[] = []; try { return mark(xs); } finally { return xs[0]; } }; return f(); }

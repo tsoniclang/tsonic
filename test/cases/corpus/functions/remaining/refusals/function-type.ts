@@ -1,0 +1,1 @@
+type F = (...v: Slice<int32>) => int32;

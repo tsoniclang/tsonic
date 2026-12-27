@@ -1,0 +1,1 @@
+class Resource { @drop amount: int32; }

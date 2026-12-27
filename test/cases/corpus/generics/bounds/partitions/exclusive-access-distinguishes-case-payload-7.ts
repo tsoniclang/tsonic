@@ -1,0 +1,1 @@
+function replace(x:mut<null>):void{}function f(x:mut<int32|null>):void{if(x===null)replace(x);}export function main(): void {}

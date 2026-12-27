@@ -1,0 +1,1 @@
+export function main():void{let value:int32;value=5;value=move(value);value=7;}

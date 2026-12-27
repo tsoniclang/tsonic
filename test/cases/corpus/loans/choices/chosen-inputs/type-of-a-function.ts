@@ -1,0 +1,1 @@
+class Row { size: int32; constructor(size: int32) { this.size = size; } } type Find = (row: Row, index: uint32) => borrow<int32>; function use(find: Find, row: Row): int32 { return find(row, 1); } export function run(): int32 { const row = new Row(4); return use((row, index) => row.size, row); }

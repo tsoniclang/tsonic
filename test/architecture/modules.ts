@@ -77,6 +77,8 @@ export function checkFolders(roots: string[]): void {
         for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
             if (!item.isFile()) continue;
             const folder = item.parentPath.replaceAll("\\", "/");
+            // The programs of one file of cases stand together, however many they are.
+            if (folder.startsWith("test/cases/corpus/") && item.name.endsWith(".ts")) continue;
             const files = byFolder.get(folder) ?? new Set<string>();
             files.add(item.name);
             byFolder.set(folder, files);
@@ -126,6 +128,9 @@ export function checkImport(source: string, target: string): void {
 }
 
 export function checkBoundaries(owners: ReadonlyMap<string, string>): void {
+    const omitted = new Map(owners);
+    omitted.delete("core/storage/slot.ts");
+    assert.throws(() => checkMap(omitted), /No part owns core\/storage\/slot.ts/);
     assert.throws(() => checkMap(new Map(owners).set("core/storage/unlisted.ts", "00")), assert.AssertionError);
     assert.throws(() => checkImport("typing/choices/operands.ts", "typing/calls/candidates.ts"), /private/);
     assert.throws(() => checkImport("typing/calls/application.ts", "typing/choices/operands.ts"), /cannot import/);

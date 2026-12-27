@@ -1,0 +1,1 @@
+export function f(): int32[] { const list: int32[] = [1]; return list; }

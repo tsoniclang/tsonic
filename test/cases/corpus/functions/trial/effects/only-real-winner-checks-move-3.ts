@@ -1,0 +1,1 @@
+const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{const value=x;value=x;return x+int32(1);});}export function main():void{}

@@ -1,0 +1,1 @@
+export function run(): int32 { a: if (true) return 1; return 2; }

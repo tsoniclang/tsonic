@@ -9,14 +9,59 @@ import { OperationRow } from "../../../src/core/operations/operation.js";
 import type { NamedElement } from "../../../src/core/operations/parts.js";
 import { ArmStep, ElementStep, FieldStep, MemberField, type Operand, Place, SharedStep, type Step, type Taken, TargetStep } from "../../../src/core/storage/place.js";
 import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotRole, temporarySlot } from "../../../src/core/storage/slot.js";
-import { FlagChange, ScopeExit } from "../../../src/core/bodies/release.js";
+import type { Release } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
-import { Facts } from "../../../src/core/bodies/verified.js";
 import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import { createList, type List } from "../../../src/platform/list.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
-import type { mut, uint32 } from "../../../src/platform/core.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../../../src/platform/core.js";
 import { passing, slotAt, typeAt } from "./builder.tsonic.js";
+
+// Tests prescribe effects in execution order, independent of analysis.
+export class Branch implements ImplicitlyCopyable {
+    readonly flag: uint32;
+    readonly yes: uint32;
+    readonly no: uint32;
+    constructor(flag: uint32, yes: uint32, no: uint32) { this.flag = flag; this.yes = yes; this.no = no; }
+}
+export type Piece = Release | Branch;
+
+export class Ending implements ImplicitlyCopyable {
+    readonly mark: uint32;
+    readonly operation: uint32;
+    readonly event: string;
+    readonly group: uint32;
+    constructor(mark: uint32, operation: uint32, event: string, group: uint32) {
+        this.mark = mark;
+        this.operation = operation;
+        this.event = event;
+        this.group = group;
+    }
+}
+
+export class Change implements ImplicitlyCopyable {
+    readonly operation: uint32;
+    readonly event: string;
+    readonly unless: uint32;
+    readonly value: boolean;
+    constructor(operation: uint32, event: string, unless: uint32, value: boolean) {
+        this.operation = operation;
+        this.event = event;
+        this.unless = unless;
+        this.value = value;
+    }
+}
+
+export class Bit implements ImplicitlyCopyable {
+    readonly scope: uint32;
+    readonly start: boolean;
+    readonly changes: Run<Change>;
+    constructor(scope: uint32, start: boolean, changes: Run<Change>) {
+        this.scope = scope;
+        this.start = start;
+        this.changes = changes;
+    }
+}
 
 // The body of one function while it is written.
 export class Draft {
@@ -41,25 +86,26 @@ export class Draft {
     firsts: Uint32Vector;
     counts: Uint32Vector;
     operands: List<Operand>;
-    // What verify would have found out, for a body that it does not know yet.
-    facts: Facts;
+    pieces: List<Piece>;
+    batches: List<Run<Piece>>;
+    exits: List<Ending>;
+    changes: List<Change>;
+    bits: List<Bit>;
     byHand: boolean;
-    exits: IdList<ScopeExit>;
-    changes: IdList<FlagChange>;
     arms: IdList<TypeRow>;
-    set: Run<FlagChange> | null;
     // For each operation the list of its previous value, and whether it completes.
     previous: Uint32Vector;
     completes: Uint32Vector;
 
     constructor(first: uint32) {
         this.first = first;
-        this.facts = new Facts();
+        this.pieces = createList<Piece>();
+        this.batches = createList<Run<Piece>>();
+        this.changes = createList<Change>();
+        this.bits = createList<Bit>();
         this.byHand = false;
-        this.exits = new IdList<ScopeExit>();
-        this.changes = new IdList<FlagChange>();
+        this.exits = createList<Ending>();
         this.arms = new IdList<TypeRow>();
-        this.set = null;
         this.previous = new Uint32Vector(0xffff_ffff);
         this.completes = new Uint32Vector(0xffff_ffff);
         this.starts = new Uint32Vector(0xffff_ffff);

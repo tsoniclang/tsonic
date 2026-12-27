@@ -1,0 +1,1 @@
+type Alias=string;interface K<T>{} class C implements K<Alias>,K<string>{}export function main(): void {}

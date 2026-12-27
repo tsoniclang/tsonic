@@ -6,8 +6,8 @@ import { Table } from "../../base/identity/table.js";
 import type { Units } from "../../base/text/units.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { builtLock } from "../../types/builtins/operations.js";
-import type { Bound } from "../../core/operations/compute.js";
-import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../../core/storage/constant.js";
+import { type Bound, through } from "../../core/operations/compute.js";
+import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type Field, laidOut } from "../../core/storage/layout.js";
@@ -35,7 +35,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../../types/domains/domains.js";
+import { kindAbsence, kindString, kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
 import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
@@ -145,9 +145,21 @@ export class DimensionSites implements Sites {
     index(row: Bound, origin: Origin): Locations {
         const node = origin.node;
         const data = this.syntax.production(node);
-        const base = this.syntax.span(ungroup(this.syntax, row.source));
-        if (is<Part | GapPart>(data)) return new Locations(this.syntax.span(node), base);
+        if (is<Part | GapPart>(data)) {
+            const source = origin.patternSource;
+            if (source === null) throw new Error("Missing pattern source");
+            return new Locations(this.syntax.span(node), this.syntax.span(ungroup(this.syntax, source)));
+        }
+        if (is<Call>(data) && row.comparison.same(through)) {
+            const receiver = data.callee.of(node);
+            const member = this.syntax.production(receiver);
+            if (!is<Member>(member) || data.inputs.count < 2) throw new Error("Missing insertion receiver or index");
+            const index = this.syntax.child(node, data.inputs.first);
+            const base = this.syntax.span(ungroup(this.syntax, member.receiver.of(receiver)));
+            return new Locations(this.syntax.span(ungroup(this.syntax, index)), base);
+        }
         if (!is<Index>(data)) throw new Error("Expected an indexed expression");
+        const base = this.syntax.span(ungroup(this.syntax, data.receiver.of(node)));
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
     }
 
@@ -301,6 +313,10 @@ export class BodyEvidence implements Evidence {
         return is<Id<InstanceKey>>(self) && this.demand.answers.operand(self) !== null;
     }
 
+    constantType(id: ConstantId): TypeId {
+        return storedType(this.constants.at(id)) ?? this.headers.types().existingPrimitive(kindString);
+    }
+
     truth(constant: ConstantId): boolean | null {
         if (this.singleUseRoot()) return null;
         const row = this.constants.at(constant);
@@ -437,6 +453,7 @@ export class BodyEvidence implements Evidence {
         return formOf(is<Id<InstanceKey>>(self) ? this.demand.selected(self.position).header.suspension : this.demand.arrows.at(self).suspension);
     }
 
+    isAbsence(type: TypeId): boolean { return this.headers.types().kind(type).same(kindAbsence); }
     isNever(type: TypeId): boolean { return this.headers.types().kind(type).same(kindNever); }
 
     settles(type: TypeId): boolean { return !this.isNever(this.headers.types().argument(type, 0)); }
@@ -446,6 +463,8 @@ export class BodyEvidence implements Evidence {
     }
 
     mayFail(external: ExternalId): boolean { return this.rules(external).effects.mayFail; }
+    executionMayFail(external: ExternalId): boolean { return this.rules(external).effects.executionMayFail; }
+    closeMayFail(external: ExternalId): boolean { return this.rules(external).effects.closeMayFail; }
     independent(external: ExternalId): boolean { return this.rules(external).effects.independent; }
 
     replaces(target: Target, input: uint32): boolean {
@@ -507,6 +526,8 @@ export class BodyEvidence implements Evidence {
         return move(methods);
     }
 
+    errorType(): TypeId { return this.demand.errorType(); }
+    delayed(type: TypeId): boolean { return produces(this.headers.types().kind(type)); }
     guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     inside(type: TypeId): TypeId | null {

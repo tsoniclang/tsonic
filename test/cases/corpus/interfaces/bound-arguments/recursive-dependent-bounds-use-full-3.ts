@@ -1,0 +1,1 @@
+interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Bad>{} class Bad implements I<Good>{}export function main(): void {}

@@ -1,0 +1,2 @@
+class Box<N extends comptime<uint32>> { a: int32[2]; constructor() { this.a = [1, 2]; } @drop end(this: mut<Box<N>>): void { const one = this.a[N]; } }
+export function run(): int32 { const x = new Box<1>(); return 1; }

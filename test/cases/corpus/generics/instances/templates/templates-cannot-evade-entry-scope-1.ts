@@ -1,0 +1,1 @@
+export function ma\u0069n<T>():void {}

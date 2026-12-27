@@ -1,0 +1,1 @@
+export declare function each(f: (i: At) => void): void; export declare function sync(): void; export declare class At implements ImplicitlyCopyable { readonly group: uint32; }

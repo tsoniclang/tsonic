@@ -1,0 +1,1 @@
+function bad():void{const value=copy;}export function main(): void {}

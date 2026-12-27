@@ -11,6 +11,15 @@ const cwd = fileURLToPath(root);
 const textOf = path => readFile(new URL(path, root), "utf8");
 const example = /```js\n([^]*?)```\n\n```text\n([^]*?)```/g;
 
+test("the frontend guide names each public function", async () => {
+    const declarations = await textOf("bootstrap/host.d.ts");
+    const guide = await textOf("docs/guide/frontend.md");
+    const names = new Set(guide.match(/[a-zA-Z_]\w*/g));
+    const functions = [...declarations.matchAll(/^export function (\w+)\(/gm)].map(match => match[1]);
+    assert.ok(functions.length > 0);
+    assert.deepEqual(functions.filter(name => !names.has(name)), []);
+});
+
 test("every program in the guide prints what the guide shows", async () => {
     const guide = await textOf("docs/guide/frontend.md");
     const examples = [...guide.matchAll(example)];

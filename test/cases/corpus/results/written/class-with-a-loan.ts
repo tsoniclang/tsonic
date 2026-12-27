@@ -1,0 +1,1 @@
+class T { constructor() {} } class View { t: borrow<T, t>; constructor(t: T) { this.t = t; } } function f(t: T) { return new View(t); } export function run(): void {}

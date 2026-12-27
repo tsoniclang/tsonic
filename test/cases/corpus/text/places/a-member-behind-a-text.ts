@@ -1,0 +1,1 @@
+export function run(): boolean { return "é€😀".nothing; }

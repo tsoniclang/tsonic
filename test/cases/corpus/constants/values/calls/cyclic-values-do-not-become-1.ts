@@ -1,0 +1,1 @@
+const out:int32=f();function f():int32{return out;}export function main(): void {}

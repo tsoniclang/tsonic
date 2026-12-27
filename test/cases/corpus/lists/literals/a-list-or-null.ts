@@ -1,0 +1,1 @@
+export function run(some: boolean): (int32[] | null) { return some ? [1] : null; }

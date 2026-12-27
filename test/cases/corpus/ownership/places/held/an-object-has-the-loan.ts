@@ -1,0 +1,2 @@
+class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } grow(this: mut<Holder>): uint32 { this.list.add(3); return 1; } size(this: Holder): uint32 { return this.list.count - 1; } }
+export function run(): int32 { let xs: int32[] = [1, 2]; let holder = new Holder(xs); return xs[holder.grow()]; }

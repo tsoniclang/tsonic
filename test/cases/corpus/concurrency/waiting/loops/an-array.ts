@@ -1,0 +1,2 @@
+function* g(): Sequence<int32> { const l: int32[3] = [1, 2, 3]; for (const n of l) { yield 0; yield n; } }
+export function run(): int32 { let all: int32 = 0; for (const n of g()) all = all * 10 + n; return all; }

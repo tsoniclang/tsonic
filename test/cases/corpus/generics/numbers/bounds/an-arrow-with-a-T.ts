@@ -1,0 +1,2 @@
+function f<T extends int32 | float64>(xs: T[], by: T): T { let total: T = 0; const g = (x: T): T => x * by; for (const x of xs) total += g(x); return total; }
+export function run(): float64 { return f([1.5, 2.5], 2.0); }

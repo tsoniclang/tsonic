@@ -1,0 +1,2 @@
+class P { x: int32; y: int32; constructor(p: { x: int32, y: int32 }) { ({ x: this.x, y: this.y } = p); } turn(this: mut<P>): void { [this.x, this.y] = [this.y, this.x]; } }
+export function run(): int32 { let p = new P({ x: 1, y: 2 }); p.turn(); return p.x * 10 + p.y; }

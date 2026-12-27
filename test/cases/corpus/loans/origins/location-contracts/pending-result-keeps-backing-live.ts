@@ -1,0 +1,1 @@
+function f(a: mut<int32>): mut<int32> { try { return a; } finally { a = 0; } }export function main(): void {}

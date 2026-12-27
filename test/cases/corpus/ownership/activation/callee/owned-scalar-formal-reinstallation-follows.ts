@@ -1,0 +1,1 @@
+export function refresh(item:owned<int32>):int32{item=move(item);return move(item);}export function choose(flag:boolean,item:owned<int32>):int32{if(flag)move(item);item=3;return move(item);}export function repeat(count:int32,item:owned<int32>):int32{let index:int32=0;while(index<count){move(item);item=1;index+=1;}return move(item);}export function main(): void {}

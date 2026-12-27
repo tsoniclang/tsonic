@@ -1,0 +1,1 @@
+function pair(value:uint8):uint8{return 2 - value;}export function main(): void {}

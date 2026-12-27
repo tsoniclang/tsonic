@@ -1,0 +1,1 @@
+export function run(): int32 { let x: int32 | string = "a"; switch (x) { case is<string>: x = 1; case is<int32>: ; } return 1; }

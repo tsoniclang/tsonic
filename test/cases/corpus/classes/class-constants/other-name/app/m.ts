@@ -1,0 +1,1 @@
+export class M { static readonly size: uint32 = 3; }

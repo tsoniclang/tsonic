@@ -1,0 +1,1 @@
+export function run(text: string): string { const a = int32.parse(text); const b = uint8.parse(text); const c = int64.parse(text); return `${a ?? 0} ${b ?? 0} ${c ?? 0}`; }

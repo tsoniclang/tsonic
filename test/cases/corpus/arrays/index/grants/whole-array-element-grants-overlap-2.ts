@@ -1,0 +1,1 @@
+function whole(all:mut<int32[65536]>,one:mut<int32>):void{}function reverse(one:mut<int32>,all:mut<int32[65536]>):void{}function run(values:mut<int32[65536]>,other:mut<int32[65536]>):void{reverse(values[2],values);}export function main(): void {}

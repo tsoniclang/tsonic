@@ -1,0 +1,2 @@
+class Item { value: int32; constructor(value: int32) { this.value = value; } }
+export function run(): int32 { let items: Item[] = [new Item(1), new Item(2), new Item(3)]; let part: mut<Slice<Item>> = items.slice(1); part[0].value = 7; part[1] = new Item(8); return items[1].value * 10 + items[2].value; }

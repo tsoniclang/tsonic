@@ -1,0 +1,1 @@
+class A implements Copyable { @drop end(this: mut<A>): void {} } export function main(): void {}

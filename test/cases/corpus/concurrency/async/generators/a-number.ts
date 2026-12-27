@@ -1,0 +1,1 @@
+export async function* run(): AsyncSequence<int32> { yield* 3; }

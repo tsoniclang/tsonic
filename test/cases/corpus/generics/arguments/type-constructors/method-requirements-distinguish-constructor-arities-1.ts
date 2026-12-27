@@ -1,0 +1,1 @@
+interface Mapper { map<F extends typefn<1>,T>(v:F<T>):void; }class A implements Mapper{map<G extends typefn<1>,U>(x:G<U>):void{}}export function main(): void {}

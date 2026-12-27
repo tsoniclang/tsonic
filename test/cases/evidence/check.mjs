@@ -8,7 +8,8 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 import { build } from "../current.mjs";
 import { projectOf } from "../read.mjs";
 import { calledCases } from "../runner.mjs";
-import { definitions } from "./definitions.mjs";
+import { checkBodyForms } from "../../program/bodies.mjs";
+import { checkCatalog, definitions } from "./definitions.mjs";
 
 export function checkForms(cases) {
     const input = JSON.stringify(cases.map(row => row.name));
@@ -68,6 +69,10 @@ function controls(api, required) {
 }
 
 async function check(names) {
+    checkCatalog();
+    await checkBodyForms();
+    assert.throws(() => checkCatalog('\nexport const extra = new BuiltIn("extra", familyList, reading, harmless);'),
+        /Published catalog differs/);
     const cases = await calledCases();
     assert.deepEqual(names.toSorted(), cases.map(row => row.name).sort(), "The complete set of cases with calls must run");
     const { text, required } = definitions();

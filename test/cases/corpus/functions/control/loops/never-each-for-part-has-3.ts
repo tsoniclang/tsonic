@@ -1,0 +1,1 @@
+function stop():never{for(;;){}}function run():void{for(;;stop()){continue;}}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { let map = new Map<int32, int32>(); map.set(1, 2); map.set(3, 4); let sum = 0; for (const { value } of map) sum = sum * 10 + value; for (const { key } of map) sum = sum * 10 + key; return sum; }

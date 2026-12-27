@@ -1,0 +1,1 @@
+export type Flag = boolean; export function Flag(): void {}

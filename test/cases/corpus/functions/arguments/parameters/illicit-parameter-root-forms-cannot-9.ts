@@ -1,0 +1,1 @@
+function f(): never {}export function main(): void {}

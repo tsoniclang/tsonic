@@ -1,0 +1,1 @@
+export function run(limit:int32):int32{let sum:int32=0;for(let i:int32=0;i<limit;i+=1){if(i%2===0)continue;sum+=i;}return sum;}

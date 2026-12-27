@@ -1,0 +1,1 @@
+export function main():void{consume((true,false));}

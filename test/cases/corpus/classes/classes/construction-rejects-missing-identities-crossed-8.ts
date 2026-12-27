@@ -1,0 +1,1 @@
+class Point {} class Pair<T,U> {} function f():Pair<string,boolean> {return new Pair<boolean,string>();}export function main(): void {}

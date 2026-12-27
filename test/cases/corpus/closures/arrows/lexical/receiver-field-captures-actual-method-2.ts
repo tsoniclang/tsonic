@@ -1,0 +1,1 @@
+function outside():void {const task=():void=>{this;};}export function main(): void {}

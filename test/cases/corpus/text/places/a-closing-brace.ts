@@ -1,0 +1,1 @@
+export function run(b: boolean): string { if (b) return "😀"; /* é€ */ }

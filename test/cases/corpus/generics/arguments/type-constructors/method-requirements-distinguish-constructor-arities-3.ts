@@ -1,0 +1,1 @@
+function test<F extends typefn<1>>(x:F<string>):void{}function test<H extends typefn<1>>(x:H<string>):void{}export function main(): void {}

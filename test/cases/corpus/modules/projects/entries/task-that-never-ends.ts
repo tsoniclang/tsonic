@@ -1,0 +1,1 @@
+export async function main(): Task<never> { throw new Error("end"); }

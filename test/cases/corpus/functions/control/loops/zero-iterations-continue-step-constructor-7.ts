@@ -1,0 +1,1 @@
+function run(flag:boolean):int32{let value:int32;for(;;){if(flag)break;value=1;break;}return value;}export function main(): void {}

@@ -1,0 +1,1 @@
+function g(): int32 { return 2; }

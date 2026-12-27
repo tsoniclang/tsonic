@@ -1,0 +1,1 @@
+export function run(items: int32[]): void { for (const item: int32 of items) {} }

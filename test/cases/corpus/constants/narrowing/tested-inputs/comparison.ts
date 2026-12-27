@@ -1,0 +1,1 @@
+export function run(): uint32 { const n: uint32 = 1; const m: uint32 = comptime(n === 1 ? 2 : 3); return m; }

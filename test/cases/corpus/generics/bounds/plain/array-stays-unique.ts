@@ -1,0 +1,1 @@
+function need<T extends Plain & Copyable>():void{}export function main():void{need<int32[2]>();}

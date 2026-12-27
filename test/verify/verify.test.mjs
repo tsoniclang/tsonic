@@ -157,6 +157,17 @@ function writer(first, kind = "input") {
     return { slots, fresh, store, drop, when, fail: { kind: "call", instance: 2, inputs: [] } };
 }
 
+test("an owner present at the first exit and empty at the next costs one more look", () => {
+    // if (b) return; take(move(r));
+    // The temporary is empty at both exits. Only r changes from present to empty.
+    const { slots, when, drop } = writer(1);
+    const body = { slots, operations: [when([{ kind: "return" }]), ...drop(0, 1)] };
+    assert.equal(check(body, instances, 12).stopped, true);
+    const result = check(body, instances, 13);
+    assert.equal(result.stopped, false);
+    assert.deepEqual(result.finds, []);
+});
+
 // What the last operation releases if it fails: the names of the fields for each path, in this order.
 function orders(make) {
     const { slots, store, when, fail } = writer(10, "result"), [a, b, c] = [0, 1, 2].map(field => () => store([0, field], 1));
@@ -234,8 +245,13 @@ test("the receiver of a terminal method ends field by field", () => {
 
 test("an owned input starts with its flag set", () => {
     const { slots, drop, when } = writer(1), body = { slots, operations: [when(drop([0], 1))] }, { answer } = check(body, instances);
-    const { flags } = plain(answer, body);
-    assert.deepEqual(flags.map(({ start, scope, changes }) => [start, scope, changes.map(({ value, operation, way }) => [value, operation, way])]), [[true, 0, [[false, 0, "completed"]]]]);
+    const { flags, exit, action } = plain(answer, body);
+    const move = body.operations[0].yes[0], end = exit(0, body.operations.at(-1).id, "left");
+    assert.deepEqual(end, [{ flag: 0, plain: false, place: [0] }]);
+    // The move consumes the input on one path. On the other the guarded end consumes it.
+    assert.deepEqual(flags.map(({ start, scope }) => [start, scope]), [[true, 0]]);
+    assert.deepEqual(flags[0].changes.map(({ value, operation, way }) => [way, operation, value]).sort(),
+        [["completed", move.id, false], ["end", action(end[0]), false]]);
 });
 
 test("nested loops start with what the last visit has learned", () => {
@@ -388,17 +404,70 @@ test("an error that a handler catches does not leave the function", () => {
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, false, false, true, true, true, false]);
 });
 
-test("many edges into one finalizer, and many finalizers around one edge, cost little", () => {
+test("many edges into one finalizer stay within the work bound", () => {
     const most = 400_000, wide = guards(1, "input");
-    assert.equal(check({ slots: wide.slots, scopes: 5, operations: [wide.guard({ body: count(1000, () => wide.fail(1)), last: [wide.fail(0)] })] }, instances, most).stopped, false);
+    const region = wide.guard({ body: count(1000, () => wide.fail(1)), last: [wide.fail(0)] });
+    assert.equal(check({ slots: wide.slots, scopes: region.mark + 1, operations: [region] }, instances, most).stopped, false);
+});
+
+test("nested finalizers preserve each distinct transfer within the work bound", () => {
     const nest = (depth, last) => {
         const it = guards(1, "input");
         let body = [it.fail(1)];
         for (let level = 0; level < depth; level += 1) body = [it.guard({ body, last: last(it) })];
-        return it.run(...body, { kind: "return" }).stopped;
+        const program = { slots: it.slots, scopes: body[0].mark + 1, operations: [...body, { kind: "return" }] };
+        return check(program, instances, 400_000).stopped;
     };
     assert.equal(nest(60, it => [it.fail(0)]), false);
     assert.equal(nest(60, it => [it.fail(1)]), false);
+});
+
+// Three fields have hooks, as does the whole receiver. The input ends once on either path.
+function constructorPaths(make) {
+    const it = guards(4);
+    it.add("input", 1);
+    const fill = field => {
+        const [call, value] = it.make(1);
+        return [call, { kind: "write", to: [0, field], value }];
+    };
+    const region = make(it, fill), operations = [{ kind: "begin", to: 0 }, region];
+    const seen = {};
+    compare({ building: true, slots: it.slots, scopes: region.mark + 1, operations }, seen, "shared constructor exit");
+    assert.equal(seen.accepted, 1);
+}
+
+test("an inner throw ends the input once and only the fields that arrived", () => {
+    // Fail before b or fill b, then enter the same inner finalizer. End c, then b only if it arrived.
+    constructorPaths(({ guard, fail, throws }, fill) => {
+        const inner = guard({ body: [{ kind: "return" }], last: [...fill(2), ...throws()] });
+        return guard({ body: [fail(1), ...fill(1)], last: [inner] });
+    });
+});
+
+test("a shared finalizer distinguishes an occupied replacement from a first arrival", () => {
+    // On success b precedes c and the second b displaces its old value. On failure c precedes b.
+    constructorPaths(({ guard, fail, throws }, fill) => {
+        const inner = guard({ body: [{ kind: "return" }], last: [...fill(2), ...fill(1), ...throws()] });
+        return guard({ body: [fail(1), ...fill(1)], last: [inner] });
+    });
+});
+
+test("a displaced transfer still ends the whole receiver when the last field arrives", () => {
+    // Failure before a leaves c and b. Success completes the receiver when the outer finalizer fills c.
+    constructorPaths(({ guard, fail, throws }, fill) => {
+        const inner = guard({ body: [fail(1), ...fill(0)], last: throws() });
+        return guard({ body: [...fill(1), inner], last: fill(2) });
+    });
+});
+
+test("a failure resumed through an inner finalizer displaces only a pending result", () => {
+    const it = guards(1);
+    it.add("input", 1);
+    const inner = it.guard({ body: it.throws(), last: [it.fail(0)] });
+    const outer = it.guard({ body: [it.fail(1), ...it.give()], last: [inner] });
+    const seen = {};
+    compare({ slots: it.slots, scopes: outer.mark + 1, operations: [outer] }, seen, "resumed failure");
+    assert.equal(seen.accepted, 1);
 });
 
 test("a captured value is whole when the closure ends", () => {
@@ -445,4 +514,19 @@ test("one flag tells after a break whether the sequence is still there", () => {
     assert.deepEqual(flags.flatMap(({ changes }) => changes.filter(({ operation }) => operation === step.id).map(({ value, way }) => [value, way])).sort(),
         [[false, "ended"], [false, "failed"], [true, "completed"]]);
     assert.deepEqual(exit(1, body.operations[1].body[1].id, "completed").map(({ place, flag }) => [place, flag]), [[[1], 0]]);
+});
+
+test("only a completed store fills a name on the way to the handler", () => {
+    const run = filled => {
+        const slots = [local, { kind: "error", type: failure, scope: 2 }, temporary];
+        const invoke = { kind: "call", instance: 1, inputs: [] };
+        const store = { kind: "set", to: 0 };
+        const read = { kind: "copy", to: 2, from: 0 };
+        const body = { slots, scopes: 3, operations: [{ kind: "protect", error: 1,
+            body: [{ kind: "scope", mark: 1, body: filled ? [store, invoke] : [invoke, store] }],
+            handler: [{ kind: "scope", mark: 2, body: [read] }] }] };
+        return check(body, instances).finds;
+    };
+    assert.deepEqual(run(true), []);
+    assert.deepEqual(run(false), ["LOCAL01 3 s0"]);
 });

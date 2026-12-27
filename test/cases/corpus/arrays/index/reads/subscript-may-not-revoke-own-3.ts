@@ -1,0 +1,1 @@
+function edit(a:mut<int32[4]|null>):uint32{a=null;return 0;}function run(a:mut<int32[4]|null>):void{if(a===null)return;a[edit(a)]+=1;}export function main(): void {}

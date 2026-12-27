@@ -1,0 +1,1 @@
+export function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=2;item=3;item=4;return item;}export function main(): void {}

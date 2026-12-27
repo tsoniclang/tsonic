@@ -1,0 +1,1 @@
+function overwrite(values:int32[4]):void{values[1]=2;}export function main(): void {}

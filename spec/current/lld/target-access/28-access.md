@@ -60,7 +60,8 @@ right side prevents its evaluation. Keep static errors even in an instance.
 The acknowledgement belongs to the expression ID of that element in
 `TypedRows`. Discard it with speculative rows. Lower the access once.
 An already proved place needs no new operation. Otherwise its
-`ElementStep.bound` identifies `Bound(index, length, source, fails, acknowledged)`.
+`ElementStep.bound` identifies the [`Bound` operation](../program/checked-program.md#3-operations)
+in part 0. Its `OperationRow.origin` gives the source site.
 Substitution may prove the index and clear `fails`. Renumbering remaps the
 step and preserves the acknowledgement. Neither proof nor verification
 depends on the build mode. Compile-time evaluation keeps the check.
@@ -93,7 +94,7 @@ test checks. Check recovery after a fault and the order of side effects
 and cleanup. Refuse wrong forms, maps, static contradictions and invalid
 loans in both modes. Compare equal work against handwritten loops.
 
-## 5. Difference from 0.2.0
+## 5. Scope of an acknowledgement
 
 An acknowledgement can cover a single subscript. The default access
 continues to be checked.

@@ -1,0 +1,1 @@
+class Cell { static [operators.add](a:mut<Cell>,b:uint8):Cell{return new Cell();} }export function main(): void {}

@@ -101,3 +101,60 @@ export function definitions(extra = "") {
     ].join("\n");
     return { text, required };
 }
+
+// The two published tables in part 0 are exhaustive. The four typing-only
+// methods lower to Split or Find before the closed-call boundary.
+function executableBuiltins(extra) {
+    const file = "types/builtins/operations";
+    const tree = ts.createSourceFile(file + ".ts", read(file) + extra, ts.ScriptTarget.Latest);
+    assert.equal(tree.parseDiagnostics.length, 0, file);
+    const names = [], labels = new Set();
+    for (const row of tree.statements) {
+        if (!ts.isVariableStatement(row)) continue;
+        for (const { name, initializer } of row.declarationList.declarations) {
+            if (!initializer || !ts.isNewExpression(initializer) || initializer.expression.text !== "BuiltIn") continue;
+            const label = initializer.arguments[0];
+            assert.ok(ts.isStringLiteral(label) && !labels.has(label.text), name.text);
+            labels.add(label.text);
+            names.push(name.text);
+        }
+    }
+    for (const name of ["builtHalves", "builtHalvesToChange", "builtHas", "builtLook"]) {
+        const at = names.indexOf(name);
+        assert.notEqual(at, -1, name);
+        names.splice(at, 1);
+    }
+    return names;
+}
+
+export function checkCatalog(extra = "") {
+    const spec = readFileSync(new URL("../spec/current/lld/program/checked-program.md", source), "utf8");
+    function exact(header, count, actual) {
+        const start = spec.indexOf(header);
+        assert.notEqual(start, -1, header);
+        const table = spec.slice(start, spec.indexOf("\n\n", start));
+        const names = Array.from(table.matchAll(/^\| `(\w+)` \|/gm), row => row[1]);
+        assert.equal(names.length, count, header);
+        assert.equal(new Set(names).size, count, header);
+        assert.deepEqual(actual.sort(), names.sort(), "Published catalog differs from " + header);
+    }
+    const { classes, unions } = readDefinitions("");
+    assert.deepEqual(unions.get("Item")?.toSorted(), ["Element", "Entry", "Produce", "Scalar"]);
+    const fields = new Map([
+        ["Advance", ["source", "item", "end"]], ["Element", ["at"]], ["Entry", ["at"]],
+        ["Scalar", ["value"]], ["Produce", ["value", "waits"]], ["Copy", ["result", "place"]],
+        ["Bound", ["index", "length", "comparison", "fails", "acknowledged"]],
+        ["Split", ["first", "second", "source", "at", "fails"]],
+        ["Find", ["result", "map", "key", "fails", "misses"]],
+    ]);
+    for (const [name, expected] of fields) {
+        const file = classes.get(name);
+        assert.ok(file, name);
+        const tree = ts.createSourceFile(file + ".ts", read(file), ts.ScriptTarget.Latest);
+        const row = tree.statements.find(item => ts.isClassDeclaration(item) && item.name.text === name);
+        assert.deepEqual(row.members.filter(ts.isPropertyDeclaration).map(field => field.name.text), expected, name);
+    }
+    const keys = [...definitions().required].filter(key => key.startsWith("Operation/"));
+    exact("| Operation | Fields | Steps and ownership |", 36, keys.map(key => key.slice("Operation/".length)));
+    exact("| Constant | Inputs taken at call entry |", 84, executableBuiltins(extra));
+}

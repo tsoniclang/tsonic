@@ -1,0 +1,2 @@
+class A { n: int32; m: int32; constructor(b: boolean) { this.n = 1; if (b) { this.m = 2; this.add(1); } else { this.m = 3; } this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; } }
+export function f(): int32 { return new A(true).n * 10 + new A(false).n; }

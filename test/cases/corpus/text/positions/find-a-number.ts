@@ -1,0 +1,1 @@
+export function run(x: string): Position | null { return x.find(1); }

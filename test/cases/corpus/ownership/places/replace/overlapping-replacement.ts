@@ -1,0 +1,1 @@
+export function run():int32{let n:int32=3;return replace(n,replace(n,5));}

@@ -1,0 +1,1 @@
+function run(flag:boolean):void{let next=0;for(;;){break;}}export function main(): void {}

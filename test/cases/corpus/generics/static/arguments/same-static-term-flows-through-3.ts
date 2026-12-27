@@ -1,0 +1,1 @@
+class Cell<N extends comptime<int8>>{width():int8{return N;}}function read(c:Cell<-1>):int8{return c.width();}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { let before: int32 = 0; let now: int32 = 1; for (let i: int32 = 0; i < 5; i += 1) { const next = before + now; before = replace(now, next); } return now; }

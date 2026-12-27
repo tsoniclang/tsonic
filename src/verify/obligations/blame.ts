@@ -7,7 +7,7 @@ import { type Edge, wayCompleted } from "../../core/bodies/edge.js";
 import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { InputSlot, isLoop, type Slot, type SlotId } from "../../core/storage/slot.js";
-import { Borrow, Copy, Pin, Write } from "../../core/operations/transfer.js";
+import { Borrow, Copy } from "../../core/operations/transfer.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
@@ -22,18 +22,11 @@ import { Endings, Search, Window } from "../places/uses.js";
 
 const readFirst = "Get this value in a statement before, and put it into a const.";
 const ownInput = "Write owned<T> for this input. Then the function has the value itself while it waits.";
-const ownSource = "Only a loop over a value that this function owns can wait. Take the source as owned<T>.";
-const takeOut = "The source is at an index that is no constant. Take it out before the loop, with remove or replace, and put it into a const.";
+const ownSource = "Keep the backing in the frame or pass the source as owned<T>.";
 const awaitFirst = "Await it in a statement before, and put the result into a const.";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
     return ledger.evidence.place(ledger.body.rows.operations.at(operation).origin);
-}
-
-// The operation that needs a broken loan. An assignment is one as a whole, also when its destination is held. After a suspension the place counts.
-function usedAt(ledger: Ledger, operation: OperationId, code: DiagnosticCode): Span {
-    const row = ledger.body.rows.operations.at(operation);
-    return is<Write | Pin>(row.operation) && code.name === issueLOAN02.name ? ledger.evidence.span(row.origin) : ledger.evidence.place(row.origin);
 }
 
 function named(ledger: Ledger, slot: SlotId): boolean { return ledger.body.rows.slots.at(slot).name !== null; }
@@ -143,6 +136,24 @@ export class Blame {
         }
     }
 
+    // Two reborrows can encounter each other while the later operand
+    // is still being formed. A prior unrelated cut keeps its own cause.
+    private together(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, by: OperationId): boolean {
+        const support = ledger.supportOf(held, cell);
+        const cuts = ledger.supports.at(support).breaks;
+        if (ledger.supports.operations.count(cuts) === 0) return false;
+        for (let i: uint32 = 0; i < ledger.supports.operations.count(cuts); i += 1) {
+            const cut = ledger.supports.operations.at(cuts, i);
+            if (!ledger.comparisons.simultaneous(cut.position, by.position)) return false;
+        }
+        const other = ledger.supports.operations.at(cuts, 0);
+        const early = other.position < by.position;
+        const site = spanOf(ledger, early ? by : other);
+        const related = spanOf(ledger, early ? other : by);
+        this.add(Misuse.plain(issueACCESS03, site, related));
+        return true;
+    }
+
     // False if the loan in the cell cannot be used. Then there is a finding.
     use(this: mut<Blame>, ledger: mut<Ledger>, held: mut<Lending>, cell: RegionId, operation: OperationId): boolean {
         const slot = ledger.rootOf(cell);
@@ -150,10 +161,14 @@ export class Blame {
         const cause = this.search.cause(ledger, held, this.endings, cell, new Window(since, operation));
         if (cause === null) return true;
         const root = ledger.rootOf(cause);
+        // A named loan identifies the right lost on the way. A name
+        // for the owner of a loan field does not name that loan.
+        const source = ledger.body.rows.slots.at(root);
+        if ((source.name === null || source.content.owned()) && this.together(ledger, held, cause, since ?? operation)) return false;
         const place = spanOf(ledger, operation);
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);
-            const site = since === null ? usedAt(ledger, operation, code) : filledAt(ledger, slot, place);
+            const site = since === null ? place : filledAt(ledger, slot, place);
             this.add(Misuse.advised(code, site, declared(ledger, root, site), ofInput(ledger, root, code)));
             return false;
         }
@@ -221,7 +236,7 @@ export class Blame {
         for (let position: uint32 = 0; position < ledger.unlocked.count(); position += 1) {
             const holder = ledger.unlocked.at(position);
             const loop = waits && isLoop(ledger.body.rows.slots.at(holder));
-            const advice = !loop ? null : ledger.suppliers.movable(holder) ? takeOut : ownSource;
+            const advice = loop ? ownSource : null;
             this.add(Misuse.advised(code, site, declared(ledger, holder, site), advice));
         }
     }

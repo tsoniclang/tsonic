@@ -1,0 +1,2 @@
+class N { n: int32; constructor(n: int32) { this.n = n; } }
+class Crop { image: borrow<N, sorce>; constructor(source: N) { this.image = source; } constructor(one: N, other: int32) { this.image = one; } }

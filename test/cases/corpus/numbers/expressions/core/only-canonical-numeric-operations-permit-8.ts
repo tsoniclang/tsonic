@@ -1,0 +1,1 @@
+type Wrong = int32<boolean>;export function main(): void {}

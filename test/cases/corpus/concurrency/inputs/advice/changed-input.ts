@@ -1,0 +1,1 @@
+async function wait(): Task<void> {} export async function f(names: mut<string[]>): Task<void> { await wait(); names.add("a"); }

@@ -1,0 +1,2 @@
+function* numbers(): Sequence<int32> { yield 1; throw new Error("late"); }
+export function run(): int32 { let sum: int32 = 0; try { for (const item of numbers()) sum = sum + item; } catch (error) { sum = sum + 10; } finally { sum = sum + 100; } return sum; }

@@ -1,0 +1,1 @@
+export class Node<T> { call: (x: Node<T[]>) => void; constructor(call: owned<(x: Node<T[]>) => void>) { this.call = move(call); } }

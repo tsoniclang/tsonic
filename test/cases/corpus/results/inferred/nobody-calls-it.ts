@@ -1,0 +1,1 @@
+function f(n: int32) { return n; } export function run(): void {}

@@ -1,0 +1,1 @@
+class X<N extends comptime<int64>> {} export function f(x: X<-9223372036854775808>): int32 { return x; }

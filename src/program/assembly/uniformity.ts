@@ -5,7 +5,7 @@ import { Graph } from "../../base/order/graph.js";
 import type { Body, BodyRows } from "../../core/bodies/body.js";
 import { Inputs, partSlots, resultOf, type SlotInput } from "../../core/bodies/inputs.js";
 import { Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope } from "../../core/operations/control.js";
+import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope } from "../../core/operations/control.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
 import { Borrow, Write } from "../../core/operations/transfer.js";
@@ -24,7 +24,7 @@ import { uniformField } from "../../signatures/types/categories.js";
 import { compareSpans, type Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { kindNominal } from "../../types/domains/domains.js";
+import { kindNominal, kindSlice } from "../../types/domains/domains.js";
 import { argument } from "./functions.js";
 import type { Visits } from "./storage.js";
 
@@ -237,14 +237,23 @@ class Dependencies {
         }
     }
 
-    private branch(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, id: OperationId, op: Choose,
+    private branch(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, id: OperationId, op: Choose | Advance,
         pending: mut<List<Section>>): void {
         const gate = nodes.gate(id);
+        if (is<Advance>(op) && !this.visits.program.types.kind(rows.slots.at(op.source).type).same(kindSlice)) {
+            // The contents of a fixed array do not determine its extent.
+            appendRow(pending, new Section(op.end, gate, null, 0, false));
+            return;
+        }
         const test = gate + 1;
         this.tests.insert(test, 0, rowCount(this.origins));
         appendRow(this.origins, rows.operations.at(id).origin);
         this.graph.connect(gate, test);
         this.read(rows, nodes, op, test);
+        if (is<Advance>(op)) {
+            appendRow(pending, new Section(op.end, test, null, 0, false));
+            return;
+        }
         appendRow(pending, new Section(op.no, test, null, 0, false));
         appendRow(pending, new Section(op.yes, test, null, 0, false));
     }
@@ -270,7 +279,7 @@ class Dependencies {
             if (!visits.includes(index, id)) continue;
             const op = rows.operations.at(id).operation;
             if (is<Scope>(op)) appendRow(pending, new Section(op.body, gate, null, 0, false));
-            else if (is<Choose>(op)) this.branch(rows, nodes, id, op, pending);
+            else if (is<Choose | Advance>(op)) this.branch(rows, nodes, id, op, pending);
             else if (is<Loop>(op)) {
                 const head = gate + 1;
                 this.graph.connect(gate, head);

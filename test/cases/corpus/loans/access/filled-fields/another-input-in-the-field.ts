@@ -1,0 +1,1 @@
+export class Table { m: origins<Map<int32, () => int32>, m>; constructor(m: owned<Map<int32, () => int32>>, k: owned<() => int32>) { this.m = move(m); this.m.set(1, move(k)); } }

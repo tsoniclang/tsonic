@@ -1,0 +1,1 @@
+type Answer=Twice<Box,int32>;type Named=Twice<WithText,int32>;type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;export function main(): void {}

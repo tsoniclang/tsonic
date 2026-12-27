@@ -1,0 +1,2 @@
+function none<T>(a: T | null): T[] { return []; }
+export function run(): uint32 { const x: int32[] = none(7); const y: float64[] = none(1.5); const z: string[] = none("a"); const u: (int32[2])[] = none([1, 2]); return x.count + y.count + z.count + u.count; }

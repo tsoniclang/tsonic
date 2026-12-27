@@ -1,0 +1,1 @@
+function f<R>(a:int32):borrow<R,a>{while(true){}}export function run():void{f<void>(1);}

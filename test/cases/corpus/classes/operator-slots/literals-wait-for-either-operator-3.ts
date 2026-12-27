@@ -1,0 +1,1 @@
+class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} static [operators.add](a:Cell,b:boolean):void{}static [operators.add](a:int8,b:Cell):void{}}export function main():void{new Cell()+255;(-129)+new Cell();new Cell()+true;}

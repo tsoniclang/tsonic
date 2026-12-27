@@ -1,0 +1,1 @@
+export function run(a: string, b: string): uint32 { let same: uint32 = 0; for (const c of a) for (const d of b) if (c === d) same += 1; return same; }

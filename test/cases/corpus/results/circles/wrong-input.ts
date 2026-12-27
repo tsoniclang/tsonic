@@ -1,0 +1,1 @@
+function f(a: Missing) { return a; } export function run(): void { f(1); }

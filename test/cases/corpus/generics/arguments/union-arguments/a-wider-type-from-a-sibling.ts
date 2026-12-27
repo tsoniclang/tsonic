@@ -1,0 +1,2 @@
+function add<T>(all: T[], b: T | null): uint32 { return all.count; }
+export function run(a: int32): uint32 { const all: (int32 | string)[] = [a]; const b: int32 | null = a > 0 ? a : null; return add(all, b) + add(all, "a") + add(all, a); }

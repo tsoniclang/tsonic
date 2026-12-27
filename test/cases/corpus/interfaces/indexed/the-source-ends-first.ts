@@ -1,0 +1,1 @@
+export function run(): int32 { let one: borrow<int32>; { const items: int32[] = [1, 2]; const seen: borrow<Indexed<int32>> = items; one = seen.at(0); } return one; }

@@ -1,0 +1,1 @@
+export function run(): int32 { return -(2 ** 2) + (-2) ** 2 * 10; }

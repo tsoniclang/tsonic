@@ -1,0 +1,1 @@
+class A {} export function f(items: Slice<A>): borrow<A | null> { if (items.count === 0) return null; return items[0]; }

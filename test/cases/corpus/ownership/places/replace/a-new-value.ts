@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } export function f(): Box { return replace(new Box(1), new Box(2)); }

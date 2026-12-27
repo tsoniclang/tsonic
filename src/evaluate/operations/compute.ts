@@ -101,9 +101,9 @@ function compare(machine: mut<Machine>, source: Source, code: Verified, operatio
     return machine.calculation.compare(orderOf(relation), subject, left, right);
 }
 
-function bound(machine: Machine, source: Source, code: Verified, index: Operand, length: Operand): Fault | null {
-    const position = scalarAt(machine, source, code, index).bits;
-    return position.high === 0 && position.low < scalarAt(machine, source, code, length).bits.low ? null : faultBounds;
+function bound(machine: Machine, source: Source, code: Verified, bound: Bound): Fault | null {
+    const position = scalarAt(machine, source, code, bound.index).bits;
+    return position.high === 0 && bound.comparison.permits(position.low, scalarAt(machine, source, code, bound.length).bits.low) ? null : faultBounds;
 }
 
 function test(machine: Machine, source: Source, code: Verified, operation: Test): boolean {
@@ -141,7 +141,7 @@ export function compute(machine: mut<Machine>, source: Source, code: Verified, o
     if (is<Unary>(operation)) return unary(machine, source, code, operation);
     if (is<Convert>(operation)) return convert(machine, source, code, operation);
     if (is<OpenCompute>(operation)) throw new Error("Evaluation of a template");
-    if (is<Bound>(operation)) return bound(machine, source, code, operation.index, operation.length);
+    if (is<Bound>(operation)) return bound(machine, source, code, operation);
     if (is<Compare>(operation)) {
         if (positions(operation.subject)) return places(machine, source, code, operation);
         const same = compare(machine, source, code, operation);

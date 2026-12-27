@@ -1,0 +1,1 @@
+type int32 = boolean; function take(value: int32): void {}export function main(): void {}

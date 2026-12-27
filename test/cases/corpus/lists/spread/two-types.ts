@@ -1,0 +1,1 @@
+export function run(a: uint8[], b: int32[]): void { const l = [...a, ...b]; }

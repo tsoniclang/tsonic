@@ -1,0 +1,1 @@
+const first:boolean=second;const second:boolean=third;const third:boolean=first;export function main(): void {}

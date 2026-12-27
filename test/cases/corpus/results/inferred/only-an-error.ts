@@ -1,0 +1,1 @@
+function f(n: int32) { throw new Error("no"); } export function run(n: int32): int32 { if (n > 5) f(n); return n; }

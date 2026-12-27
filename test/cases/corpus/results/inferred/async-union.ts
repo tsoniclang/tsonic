@@ -1,0 +1,1 @@
+async function f(b: boolean) { if (b) return 1; return null; } export async function run(): Task<int32> { return (await f(true)) ?? 0; }

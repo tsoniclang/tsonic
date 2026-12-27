@@ -1,0 +1,1 @@
+export function main():void{const x:uint32=8;let n:uint8=1;n<<=true?0:x;n<<=x;}

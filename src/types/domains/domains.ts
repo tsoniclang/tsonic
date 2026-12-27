@@ -123,6 +123,9 @@ export function steps(kind: Kind): boolean { return kind.same(kindSequence) || k
 // It has a body that can still run, and hands out what that gives.
 export function produces(kind: Kind): boolean { return kind.same(kindTask) || steps(kind); }
 
+// A producer can fail on close. A callable or interface can hide a failing end.
+export function fallibleEnd(kind: Kind): boolean { return produces(kind) || kind.same(kindCallable) || kind.same(kindInterface); }
+
 // Which type argument is the type of what is inside: an element, the value of an entry, or the key in a set.
 export function insideAt(kind: Kind): uint32 | null {
     if (kind.same(kindMap)) return 1;

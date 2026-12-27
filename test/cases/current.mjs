@@ -12,7 +12,7 @@ export function build(api, { modules, roots, library, maps, limits, ambients = [
     for (const row of modules) {
         if (row.form) api.addForm(project, row.instance, row.module, row.bytes);
         else api.addModule(project, row.instance, row.module, row.bytes);
-        api.nameModule(project, row.logical, row.path);
+        api.nameModule(project, row.logical, row.logical, row.path);
     }
     for (const [instance, module] of roots) api.addRoot(project, instance, module);
     for (const [owner, specifier, [instance, module]] of maps) api.mapModule(project, owner, specifier, instance, module);
@@ -49,7 +49,7 @@ export function compiler(api, emit) {
         async emit(project, calls, program) {
             const [instance, module] = project.roots[0];
             const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
-            return await emit(program, root, [...new Set(calls.map(row => row.call))], project, calls);
+            return await emit(program, root, [...new Set(calls.map(row => row.call))]);
         },
         async call(project, calls, program) { return emit === null ? null : callAll(await this.emit(project, calls, program), calls); },
     };

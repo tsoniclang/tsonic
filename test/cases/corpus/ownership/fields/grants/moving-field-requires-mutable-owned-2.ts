@@ -1,0 +1,1 @@
+class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}function use(value:mut<Item>):void{move(value.left);}export function main(): void {}

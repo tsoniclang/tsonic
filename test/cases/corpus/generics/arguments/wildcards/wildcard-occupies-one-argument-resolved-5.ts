@@ -1,0 +1,1 @@
+class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<Callback<_>>(true);}export function main(): void {}

@@ -1,0 +1,2 @@
+class Log { n: uint32; constructor() { this.n = 0; } note(this: mut<Log>, k: uint32): uint32 { this.n = this.n * 10 + k; return k; } }
+export function run(): uint32 { let log = new Log(); let xs: uint32[3] = [0, 0, 0]; [xs[log.note(0)], xs[log.note(1)]] = [log.note(3), log.note(4)]; return log.n * 100 + xs[0] * 10 + xs[1]; }

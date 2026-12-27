@@ -1,0 +1,1 @@
+class Box{value:int32;constructor(value:int32){this.value=value;}}function reused(limit:int32):void{let cell=new Box(1);let rounds:int32=limit;while(rounds>0){const seen:int32=cell.value;move(cell.value);rounds-=1;}}export function main(): void {}

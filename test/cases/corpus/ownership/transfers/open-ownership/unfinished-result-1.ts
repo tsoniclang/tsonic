@@ -1,0 +1,1 @@
+export function f<T>(n: owned<Task<T>>): void { }

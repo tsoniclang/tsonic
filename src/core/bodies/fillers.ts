@@ -2,27 +2,28 @@ import { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
-import type { BodyRows } from "./body.js";
+import { type Body, bodyRows, type BodyRows } from "./body.js";
 import { type InputRun, partSlots, resultOf } from "./inputs.js";
 import type { Operation, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import { type Place, type PlaceId, type Step, TargetStep } from "../storage/place.js";
 import { CaptureSlot, InputSlot, isTemporary, type Slot, type SlotId } from "../storage/slot.js";
-import { Widen } from "../operations/build.js";
-import { Borrow, Copy, Write } from "../operations/transfer.js";
+import { Borrow, Write } from "../operations/transfer.js";
 
 const initial: uint32 = 0xffff_fffe;
 const several: uint32 = 0xffff_ffff;
 
 // The slot, if the place is the whole of it.
-export function wholeSlot(rows: BodyRows, id: PlaceId): SlotId | null {
+export function wholeSlot(body: Body | BodyRows, id: PlaceId): SlotId | null {
+    const rows = bodyRows(body);
     const place = rows.places.at(id);
     const root = place.root;
     return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
 }
 
 // The slot of the loan, if the place is what this loan refers to or a part of it.
-export function behind(rows: BodyRows, id: PlaceId): SlotId | null {
+export function behind(body: Body | BodyRows, id: PlaceId): SlotId | null {
+    const rows = bodyRows(body);
     const place = rows.places.at(id);
     const root = place.root;
     if (!is<Id<Slot>>(root) || place.steps.count === 0) return null;
@@ -34,7 +35,7 @@ export function behind(rows: BodyRows, id: PlaceId): SlotId | null {
 }
 
 // The slot that an operation writes as a whole.
-export function filled(rows: BodyRows, operation: Operation): SlotId | null {
+export function filled(rows: Body | BodyRows, operation: Operation): SlotId | null {
     const result = resultOf(operation);
     return result !== null || !is<Write>(operation) ? result : wholeSlot(rows, operation.place);
 }
@@ -42,12 +43,13 @@ export function filled(rows: BodyRows, operation: Operation): SlotId | null {
 // The operation that fills each slot, if there is only one. For a temporary with a loan it says which place was lent, and where a
 // loan for change begins: from there on somebody else can write the place.
 export class Fillers {
-    private readonly rows: borrow<BodyRows, rows>;
+    private readonly rows: borrow<BodyRows, body>;
     // One more than the only operation that fills each slot, `initial` for an unchanged input or capture, `several` for
     // a slot with another value, or zero.
     private sources: Uint32Vector;
 
-    constructor(rows: BodyRows) {
+    constructor(body: Body | BodyRows) {
+        const rows = bodyRows(body);
         this.rows = rows;
         this.sources = zeros(rows.slots.count());
         for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
@@ -91,19 +93,6 @@ export class Fillers {
     loan(slot: SlotId): Borrow | null {
         const operation = isTemporary(this.rows.slots.at(slot)) ? this.only(slot) : null;
         return is<Borrow>(operation) ? operation : null;
-    }
-
-    // The slot of the copy that a call gets a loan of, also as an arm of a union. Null if the input is something else.
-    inputCopy(input: SlotId): SlotId | null {
-        const loan = this.loan(input);
-        let slot = loan === null ? null : wholeSlot(this.rows, loan.place);
-        while (slot !== null) {
-            const operation = this.rows.slots.at(slot).name === null ? this.only(slot) : null;
-            if (is<Copy>(operation)) return operation.written ? null : slot;
-            const value = is<Widen>(operation) ? operation.value : null;
-            slot = is<Id<Slot>>(value) ? value : null;
-        }
-        return null;
     }
 
     // The only loan that ever comes into the slot, also if a temporary has brought it there. Null if there is none, or if it is

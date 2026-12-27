@@ -12,6 +12,7 @@ import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { Ways } from "../../../src/core/bodies/ways.js";
 import type { Reports } from "../../../src/diagnostics/reports.js";
+import { Code } from "../../../src/instances/part.js";
 import { active } from "../../../src/instances/active.js";
 import { Division, type Question, surelyFalse, surelyTrue, undecided } from "../../../src/instances/question.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
@@ -132,7 +133,7 @@ class Asked implements Question {
 }
 
 // What the instance contains of the template.
-function contained(question: mut<Asked>, template: Body, constants: Arena<Constant>): Body {
+function contained(question: mut<Asked>, template: Body, constants: Arena<Constant>): Code {
     let ways = new Ways();
     for (let i: uint32 = 0; i < template.rows.operations.count(); i += 1) {
         ways.add(false, !is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation), 0);
@@ -141,7 +142,9 @@ function contained(question: mut<Asked>, template: Body, constants: Arena<Consta
     const kept = active(question, template, ways, constants, reports);
     if (kept === null) throw new Error("The limit is reached");
     const uses = new Uses(template, kept);
-    return tidy(template, kept, uses);
+    let selected = new Ways();
+    kept.project(ways, selected);
+    return new Code(tidy(template, kept, uses), move(selected));
 }
 
 function relocation(builder: Builder, projection: Projection): Relocation {
@@ -164,7 +167,9 @@ export function applied(builder: mut<Builder>, draft: owned<Draft>, projection: 
     const records = new Records(builder.rows);
     let question = new Asked(map, builder.types, records);
     const left = contained(question, template, builder.rows.constants);
-    const body = substitute(new SharedFields(builder.types, records), left, map);
+    let selected = new Ways();
+    const body = substitute(new SharedFields(builder.types, records), left.body, map, left.ways, selected);
+    if (selected.count() !== body.operationCount()) throw new Error("Mismatched selected ways");
     let inputs = new IdList<Input>();
     for (let position: uint32 = 0; position < body.inputs.count; position += 1) {
         const slot: Slot = body.rows.slots.at(body.rows.pool.at(body.inputs, position));

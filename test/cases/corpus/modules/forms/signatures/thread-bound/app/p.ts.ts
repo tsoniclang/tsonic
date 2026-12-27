@@ -1,0 +1,1 @@
+export function f<T extends Sendable>(a: T): void {}

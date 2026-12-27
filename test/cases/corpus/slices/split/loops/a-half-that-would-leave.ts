@@ -1,0 +1,1 @@
+function rest(n: borrow<int32>): borrow<Slice<int32>, n> { const xs: int32[] = [n, 2]; const [low, high] = xs.split(1); return high; }

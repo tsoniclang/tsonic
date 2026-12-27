@@ -1,0 +1,1 @@
+export function* f(): int32 { yield 1; }

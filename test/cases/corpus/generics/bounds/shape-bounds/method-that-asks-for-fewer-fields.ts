@@ -1,0 +1,1 @@
+export interface P { take<T extends { a: int32, b: int32 }>(x: T): void; } export class C implements P { constructor() {} take<T extends { a: int32 }>(x: T): void {} }

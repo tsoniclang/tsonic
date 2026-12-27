@@ -10,7 +10,7 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import { DeclaredType } from "../../names/declarations/symbol.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import type { ExternalRules, RulesId } from "../../source/external.js";
+import type { ExternalRules, OperationRule, RulesId } from "../../source/external.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -18,6 +18,7 @@ import { GroupedType } from "../../syntax/nodes/type-syntax.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
+import { finishedSignature } from "../../types/relations/origin-projection.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../../types/relations/requirements.js";
 import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../../types/rows/type-rows.js";
@@ -96,7 +97,8 @@ export class Headers {
     refuseAnswer(this: mut<Headers>, node: NodeId): void { this.declarations.refuseAnswer(node); }
     unanswered(node: NodeId): boolean { return this.declarations.unanswered(node); }
 
-    annotationMark(): uint32 { return this.formation.mark(); }
+    hasAnnotationWork(): boolean { return this.formation.hasWork(); }
+    annotationMark(): uint32 { return this.hasAnnotationWork() ? this.formation.mark() : 0; }
     rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark, this.table); }
     inputs(root: NodeId): uint32 { return this.formation.inputs(root); }
     input(root: NodeId, position: uint32): NodeId { return this.formation.input(root, position); }
@@ -144,7 +146,7 @@ export class Headers {
         if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) return null;
         const count = typeParameterCount(syntax, target.site);
         const template = this.typeAt(target.site);
-        if (count === 0 || template === null || !this.formation.work().kinds.takesTypes(target.owner)) return null;
+        if (count === 0 || template === null || !this.table.bounds.takesTypes(target.owner)) return null;
         return this.table.constructorType(target.owner, count, template);
     }
 
@@ -179,6 +181,17 @@ export class Headers {
 
     loanAccess(node: NodeId): ResultMode { return this.formation.annotations.loans.access(node); }
     parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode { return this.formation.annotations.access(syntax, parameter); }
+
+    // A constructor returns its owner. An ordinary result may also name a field that has just become concrete.
+    resultContract(this: mut<Headers>, header: CallableHeader, constructed: TypeId | null, site: Span,
+        reports: mut<Reports>): CallableHeader | null {
+        const type = header.signature;
+        const result = constructed ?? this.table.resultType(type);
+        const signature = finishedSignature(this.table, type, result, site, reports);
+        if (signature === null) return null;
+        if (signature.same(type)) return header;
+        return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
+    }
 
     // An arrow with a written result. Its body is checked after the headers, so its signature forms here.
     arrow(this: mut<Headers>, bindings: Bindings, node: NodeId, parameters: ParameterList, result: TypeId,
@@ -335,7 +348,7 @@ export class Headers {
 
     // The contract of a function without a body.
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
-    refuse(this: mut<Headers>, id: RulesId, reason: string): void { this.declarations.refuse(id, reason); }
+    completeRules(this: mut<Headers>, id: RulesId, effects: OperationRule): void { this.declarations.completeRules(id, effects); }
 
     split(this: mut<Headers>, id: RulesId, places: owned<List<Place>>): void { this.declarations.split(id, move(places)); }
     placeCount(id: RulesId): uint32 { return this.declarations.placeCount(id); }

@@ -1,0 +1,1 @@
+function spin(): int32 { return 1 / 0; } const global = spin();export function main(): void {}

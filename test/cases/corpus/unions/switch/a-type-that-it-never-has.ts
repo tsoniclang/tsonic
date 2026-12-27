@@ -1,0 +1,1 @@
+export function run(x: int32 | string): int32 { switch (x) { case is<boolean>: return 1; default: return 3; } }

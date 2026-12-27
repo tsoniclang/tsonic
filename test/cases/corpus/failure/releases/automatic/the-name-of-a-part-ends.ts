@@ -1,0 +1,1 @@
+export function run(tasks: Slice<Task<void>>): int32 { try { { const part: borrow<Slice<Task<void>>> = tasks; } return 1; } catch (e) {} }

@@ -1,0 +1,1 @@
+export class Pair<A, B> { other: Shared<Pair<B, A>> | null; constructor() { this.other = null; } } export function f(x: Pair<int32, string>): void {}

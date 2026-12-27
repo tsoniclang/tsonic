@@ -1,0 +1,1 @@
+function value():uint16{return 65536;}export function main(): void {}

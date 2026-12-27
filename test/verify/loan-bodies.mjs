@@ -20,6 +20,8 @@ export const loanTypes = [
     { duty: "plain", fields: [[editor, "owned"], [editor, "owned"]] },
     // An object that keeps a part of an array.
     { duty: "plain", fields: [[numbers, "mut"]] },
+    // A closure has one opaque position containing the loans of its captures.
+    { duty: "release", array: true, trait: "conceals", fields: [[editor, "owned"]] },
 ];
 
 // What the signature of each instance says: [result, input, source, access]. Instance 0 takes everything and lends nothing.

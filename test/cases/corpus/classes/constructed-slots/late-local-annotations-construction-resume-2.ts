@@ -1,0 +1,1 @@
+function make():Dim<3>{const size=uint32(3);const local:Dim<size>=new Dim<5>();const bits=comptime(helper());return local;}class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}function helper():uint32{return uint32(4);}export function main(): void {}

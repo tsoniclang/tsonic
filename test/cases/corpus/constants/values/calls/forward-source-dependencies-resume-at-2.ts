@@ -1,0 +1,2 @@
+const out=compute();function compute():int32{if(flag)return 33;}const flag=ready();function ready():boolean{if(inner)return true;return false;}const inner=true;export function main(): void {}
+export function readOut():int32{return out;}

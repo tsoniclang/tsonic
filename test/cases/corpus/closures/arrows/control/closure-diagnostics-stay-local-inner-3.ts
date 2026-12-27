@@ -1,0 +1,1 @@
+function outer():void{for(let step:uint32=0;step<1;step+=1){const action:() => void = () => {break;};}}export function main(): void {}

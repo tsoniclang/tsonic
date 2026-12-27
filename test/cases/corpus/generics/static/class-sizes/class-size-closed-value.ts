@@ -1,0 +1,2 @@
+class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N * 2; width(): uint32 { const size = Ring.size; const x: int32[size] = new int32[Ring.size](); return x.slice(0).count; } }
+export function run(): uint32 { return new Ring<4>().width(); }

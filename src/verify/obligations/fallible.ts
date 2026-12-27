@@ -10,7 +10,7 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { FunctionEnd, FunctionEnds } from "../../core/bodies/verified.js";
 import { Write } from "../../core/operations/transfer.js";
-import { type borrow, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Course } from "../effects/course.js";
 import type { Evidence } from "../state/evidence.js";
@@ -85,6 +85,7 @@ export class Fallible {
     private lists: Uint32Vector;
     // One more than the scope that is left, or zero for what a write releases, and the operation.
     private places: PairIndex;
+    private points: PairIndex;
     // For each scope one more than the first operation that was noted for it.
     private starts: Uint32Vector;
     // Whether a slot of the body has such a release, or leads to a value that has one.
@@ -96,6 +97,7 @@ export class Fallible {
         this.suppliers = suppliers;
         this.types = new PairIndex();
         this.places = new PairIndex();
+        this.points = new PairIndex();
         this.starts = zeros(course.body.rows.scopes.count());
         this.any = false;
         const count = course.body.rows.slots.count();
@@ -127,7 +129,9 @@ export class Fallible {
     // A function that is known fails if something that it owns does.
     private examine(this: mut<Fallible>, slot: SlotId): boolean {
         const row: Slot = this.course.body.rows.slots.at(slot);
-        if (!row.content.owned() || !this.type(row.type)) return false;
+        if (!row.content.owned()) return false;
+        if (this.course.evidence.delayed(row.type)) return this.course.closeMayFail(slot);
+        if (!this.type(row.type)) return false;
         const source = this.suppliers.of(slot);
         if (source === null) return true;
         if (is<ClosureBuild>(source)) {
@@ -149,6 +153,10 @@ export class Fallible {
             if (seen.insert(id.position, 0, 0) !== null) continue;
             const row: Slot = this.course.body.rows.slots.at(id);
             if (!row.content.owned() || !this.type(row.type)) continue;
+            if (this.course.evidence.delayed(row.type)) {
+                if (this.course.closeMayFail(id)) return true;
+                continue;
+            }
             const source = this.suppliers.of(id);
             if (source === null) return true;
             if (is<ClosureBuild>(source)) captured(this.course, source, pending);
@@ -168,41 +176,45 @@ export class Fallible {
         return records.subjects.slot(root).same(step.subject) ? this.slot(root) : this.type(records.subjects.type(step.subject));
     }
 
-    // Whether one of these releases can fail.
+    // Every list references earlier lists. Process each row once, including
+    // shared rounds, without recursing through the comparison graph.
     list(this: mut<Fallible>, records: Records, list: ListId): boolean {
-        this.lists.extend(records.lists.count());
-        let open = new IdList<ListRow>();
-        let at = list;
-        while (this.lists.at(at.position) === 0) {
-            const row: ListRow = records.lists.at(at);
-            if (row.rest === null) break;
-            open.append(at);
-            at = row.rest;
+        while (this.lists.count() <= list.position) {
+            const id = new Id<ListRow>(this.lists.count());
+            const row: ListRow = records.lists.at(id);
+            const after = row.rest !== null && this.lists.at(row.rest.position) === 2;
+            const fails = after || (row.step !== null && this.step(records, records.lists.step(row.step)));
+            this.lists.append(fails ? 2 : 1);
         }
-        let result = this.lists.at(at.position) === 2;
-        while (open.count() !== 0) {
-            const id = open.pop();
-            const step = records.lists.at(id).step;
-            if (!result && step !== null && this.step(records, records.lists.step(step))) result = true;
-            this.lists.replace(id.position, result ? 2 : 1);
-        }
-        return result;
+        return this.lists.at(list.position) === 2;
     }
 
     private step(this: mut<Fallible>, records: Records, step: ListStep): boolean {
-        if (is<ForkStep>(step)) return this.list(records, step.first) || this.list(records, step.second);
+        if (is<ForkStep>(step)) return this.lists.at(step.first.position) === 2 || this.lists.at(step.second.position) === 2;
         if (is<OwnerStep>(step)) return this.owner(records, step);
         return this.type(records.body.rows.places.at(step.place).type);
     }
 
-    note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId): void {
-        this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, 0);
-        if (scope === null) return;
+    atPoint(scope: ScopeId | null, operation: OperationId, point: uint32 | null): boolean {
+        if (point === null) throw new Error("Missing departure point");
+        const place = this.places.lookup(scope === null ? 0 : scope.position + 1, operation.position);
+        return place !== null && this.points.lookup(place, point) !== null;
+    }
+
+    note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId, point: uint32 | null): void {
+        if (point === null) throw new Error("Missing departure point");
+        const index = this.places.count();
+        const knownPlace = this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, index);
+        this.points.insert(knownPlace === null ? index : knownPlace, point, 0);
+    }
+
+    // The template includes cleanup during failure even though that path already carries an error.
+    departure(this: mut<Fallible>, scope: ScopeId, operation: OperationId): void {
         const known = this.starts.at(scope.position);
         if (known === 0 || operation.position + 1 < known) this.starts.replace(scope.position, operation.position + 1);
     }
 
-    // One more than the first operation that was noted for the scope, or zero.
+    // One more than the first departure with a fallible end, or zero.
     first(scope: ScopeId): uint32 { return this.starts.at(scope.position); }
 
     // Whether that was noted.

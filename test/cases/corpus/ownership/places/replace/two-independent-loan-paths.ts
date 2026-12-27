@@ -1,0 +1,2 @@
+class View{n:borrow<int32,v>;constructor(v:int32){this.n=v;}}
+export function run():int32{const a:int32=3;const b:int32=8;let held=new View(a);const old=replace(held,new View(b));return old.n*10+held.n;}

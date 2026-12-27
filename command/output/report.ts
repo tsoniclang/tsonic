@@ -331,11 +331,11 @@ function applicationLines(lines: mut<string[]>, rows: List<ApplicationRow>, libr
 function hintFor(site: SiteRow, spelling: string, libraries: Libraries): string | null {
     const owner = libraries.position(site.instance);
     if (owner === null) return null;
-    let folder = site.module.split("/");
+    const named: borrow<Package> = libraries.packages[owner];
+    let folder = named.physical(site.path).split("/");
     folder.pop();
     const local = resolved(folder, spelling);
     if (local === null) return null;
-    const named: borrow<Package> = libraries.packages[owner];
     const inside = `${withoutEnding(local)}/index.ts`;
     if (isFile(join(named.sources(), inside))) return `A folder is no module. Write ${leading(folder, inside)}.`;
     const stand = original(named.settings, local);

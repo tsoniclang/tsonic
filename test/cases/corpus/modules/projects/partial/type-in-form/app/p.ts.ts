@@ -1,0 +1,1 @@
+import * as types from "./model"; export function read(n: types.Missing): void {}

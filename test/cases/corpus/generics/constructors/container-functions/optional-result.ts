@@ -1,0 +1,2 @@
+class Box<T> { items: T | null; constructor() { this.items = null; } }
+export function run(): Box<() => int32> { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items = () => n.value; return move(a); }

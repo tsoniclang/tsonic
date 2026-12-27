@@ -1,0 +1,1 @@
+export function run(): int32 { const holder = { callback: 3 }; return holder.callback(); }

@@ -1,0 +1,1 @@
+export function* run(items: owned<int32[]>): Sequence<int32> { for (const item of items) yield item; }

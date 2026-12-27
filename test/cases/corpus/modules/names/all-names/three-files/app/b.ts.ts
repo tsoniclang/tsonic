@@ -1,0 +1,1 @@
+export * from "./c.ts"; export const y: int32 = 2;

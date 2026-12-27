@@ -1,0 +1,1 @@
+function apply<T>(op:(item:T)=>T,item:T):origins<T,item>{return op(item);}function read(item:uint32):uint32{return item;}function test():uint32{return apply(read,1);}export function main(): void {}

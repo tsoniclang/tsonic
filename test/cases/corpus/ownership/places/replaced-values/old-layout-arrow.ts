@@ -1,0 +1,1 @@
+function f<T extends ImplicitlyCopyable>(y:T):int32{const g=(all:mut<T[]>,z:T):int32=>{const k=copy(all[0]??z);all[0]=z;return 5;};let p:T[]=[y];return g(p,y);}export function run():int32{return f<int32>(4);}

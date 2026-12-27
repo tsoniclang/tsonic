@@ -1,0 +1,1 @@
+function test(a:mut<int32>,b:mut<int32>):boolean{return true;}function run():boolean{let x=1;return comptime(true||test(x,x));}export function main(): void {}

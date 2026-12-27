@@ -1,0 +1,1 @@
+const out=width<slot>();const slot=side();function side():uint32{const result=width<out>();return uint32(3);}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

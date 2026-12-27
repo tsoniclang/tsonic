@@ -1,0 +1,1 @@
+export function run(): string { return "\uD800\u0041"; }

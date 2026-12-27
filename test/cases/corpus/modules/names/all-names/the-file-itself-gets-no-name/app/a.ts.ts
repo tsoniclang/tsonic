@@ -1,0 +1,1 @@
+export * from "./b.ts"; export function run(): int32 { return new C(3).n; }

@@ -1,0 +1,1 @@
+export function f(a: int32): int32 { return a; } export const n: int32 = 2;

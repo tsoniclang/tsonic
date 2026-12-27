@@ -1,0 +1,1 @@
+export function f<T extends Shareable>(a: T): void {}

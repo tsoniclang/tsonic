@@ -1,0 +1,1 @@
+import { each, Memory, read, write, cells } from "./native"; export function run(both: { left: Memory, right: Memory }): void { each(i => { read(both.left); write(both.left); }); }

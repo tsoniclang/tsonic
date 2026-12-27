@@ -1,0 +1,1 @@
+import { tick } from ".\/tail";export function main(): void {}

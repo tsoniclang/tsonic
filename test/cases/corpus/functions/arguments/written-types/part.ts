@@ -1,0 +1,1 @@
+class A {} export function f(a: A): void { const { size } = a; }

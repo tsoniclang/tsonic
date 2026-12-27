@@ -1,0 +1,2 @@
+class Point { private readonly z: int32; readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.z = 5; this.x = x; this.y = y; } sum(): int32 { return this.x + this.z; } }
+export function run(): int32 { const { x, ...rest } = new Point(1, 2); const only: { y: int32 } = rest; return x * 10 + only.y; }

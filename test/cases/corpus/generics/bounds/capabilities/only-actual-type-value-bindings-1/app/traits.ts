@@ -1,0 +1,1 @@
+export type { Copyable as Duplicate };export { copy as duplicate };

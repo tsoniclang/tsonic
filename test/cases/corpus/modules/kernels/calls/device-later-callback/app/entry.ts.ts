@@ -1,0 +1,1 @@
+import { each, repeat } from "./native"; export function run(): void { each(i => { repeat(() => {}); }); }

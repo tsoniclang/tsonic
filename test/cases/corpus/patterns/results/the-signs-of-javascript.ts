@@ -1,0 +1,1 @@
+export function run(t: string): string { return t.replace(/(b)/, "$&$1") + "|" + t.replaceAll(/(b)/, "$&$1"); }

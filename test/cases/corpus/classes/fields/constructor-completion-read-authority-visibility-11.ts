@@ -1,0 +1,1 @@
+class A {constructor(){} constructor(){} }export function main(): void {}

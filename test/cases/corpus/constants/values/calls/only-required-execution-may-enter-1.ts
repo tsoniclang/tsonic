@@ -1,0 +1,1 @@
+function runtime():int32{return 7/0;}function ordinary():int32{return runtime();}export function main(): void {}

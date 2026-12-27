@@ -1,0 +1,1 @@
+export class Node<T> { value: T; next: Shared<Node<T>> | null; constructor(value: owned<T>, next: owned<Shared<Node<T>> | null>) { this.value = move(value); this.next = move(next); } } export function f(x: Node<int32>): void {}

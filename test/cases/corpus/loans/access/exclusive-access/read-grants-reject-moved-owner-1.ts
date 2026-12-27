@@ -1,0 +1,1 @@
+function pair(left:int32,right:int32):void{}export function main(): void {}

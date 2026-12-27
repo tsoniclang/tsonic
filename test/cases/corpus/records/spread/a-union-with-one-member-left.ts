@@ -1,0 +1,1 @@
+export function run(): int32 { const f = (a: { x: int32 } | null): int32 => { if (a === null) return 0; const q = { ...a, y: 1 }; return q.x * 10 + q.y; }; return f({ x: 2 }); }

@@ -1,0 +1,2 @@
+class A { n: int32; constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 100; } constructor(b: boolean) { this.n = b ? 1000 : 2000; } }
+export function run(): int32 { return new A(1).n + new A("x").n + new A(true).n; }

@@ -1,0 +1,1 @@
+class Common { static readonly size: uint32 = 2; }

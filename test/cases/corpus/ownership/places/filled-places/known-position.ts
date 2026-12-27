@@ -1,0 +1,1 @@
+export function run(): int32 { let a: (int32 | null)[] = [null, 5]; a[0] ??= 7; return a[0]; }

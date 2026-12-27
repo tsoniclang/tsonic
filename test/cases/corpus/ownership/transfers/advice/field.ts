@@ -1,0 +1,1 @@
+class C { all: int32[]; constructor() { this.all = []; } } export function f(c: C): int32[] { return c.all; }

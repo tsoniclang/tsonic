@@ -1,0 +1,1 @@
+function invalid(x:mut<int32,int32>):void{}export function main(): void {}

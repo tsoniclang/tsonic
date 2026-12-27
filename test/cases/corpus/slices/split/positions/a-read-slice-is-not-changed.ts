@@ -1,0 +1,1 @@
+export function run(xs: Slice<int32>): int32 { let [low, high]: mut<Slice<int32>> = xs.split(1); return low[0]; }

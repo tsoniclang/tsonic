@@ -21,7 +21,6 @@ import type { Handover } from "./handover.js";
 import { Misuse } from "../places/journal.js";
 import type { Records } from "../places/records.js";
 import type { Lending, SupportId } from "../state/supports.js";
-import type { Survivors } from "./suspension.js";
 import { declaration } from "../obligations/threads.js";
 
 // Everything that the loans inside of a value refer to, directly or through other loans. Each region is there once.
@@ -175,12 +174,12 @@ export function started(handover: mut<Handover>, ledger: mut<Ledger>, operation:
 }
 
 // A body that waits keeps each input whose loans it still needs after a suspension. A sequence has kept all of them already.
-export function crossed(handover: mut<Handover>, records: Records, survivors: Survivors): void {
+export function crossed(handover: mut<Handover>, records: Records): void {
     if (records.evidence.form().yields) return;
     for (let row: uint32 = 0; row < handover.crossings.count(); row += 1) {
-        const cut = handover.crossings.cut(row);
-        if (!survivors.has(cut, handover.crossings.slot(row))) continue;
-        const input = handover.crossings.input(row);
+        const crossing = handover.crossings.at(row);
+        const cut = crossing.cut;
+        const input = crossing.input;
         const slot = records.body.rows.pool.at(records.body.inputs, input);
         const type = records.body.rows.slots.at(slot).type;
         if (handover.keepsInput(records.evidence, input, type)) continue;

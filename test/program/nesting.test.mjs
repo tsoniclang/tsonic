@@ -45,7 +45,7 @@ function analyse(body, late = false) {
     };
     const root = block(body.operations);
     for (const { slot, path, plain } of body.releases ?? []) client.release(writer, place(path ?? at(slot)), plain);
-    const nesting = late ? client.analyseLate(writer, root) : client.analyse(writer, root);
+    const nesting = client.analyse(writer, root, late);
     return new Set(body.slots.flatMap((slot, i) => client.nests(nesting, i) ? [i] : []));
 }
 
@@ -503,4 +503,21 @@ test("ElementStep uses one bound on its own normal edge", () => {
     assert.equal(following({ acknowledged: true, test: true }), 1);
     assert.equal(following({ proved: true, test: true }), null);
     assert.equal(following({ absent: true }), null);
+});
+
+test("a sole observation may read the original until its source changes", () => {
+    for (const borrow of [false, true]) {
+        assert.equal(client.observation(false, false, borrow), true);
+        assert.equal(client.observation(true, false, borrow), false);
+        assert.equal(client.observation(false, true, borrow), false);
+    }
+});
+
+test("silently unused results are removed through the last not", () => {
+    for (const reversed of [false, true]) assert.equal(client.deadTest(reversed), true);
+    assert.equal(client.remainingSite(), true);
+});
+
+test("a returning Leave keeps its own row at the result handoff", () => {
+    assert.equal(client.returnHandoff(), true);
 });

@@ -1,0 +1,1 @@
+function example():void{2147483648;}export function main(): void {}

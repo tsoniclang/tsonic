@@ -1,0 +1,1 @@
+function f(item:uint64|null):void{item ?? (9007199254740993 + 1);}export function main(): void {}

@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } export function run(): int32 { let x = new Box(1); const old = replace(x, new Box(2)); return old.n * 10 + x.n; }

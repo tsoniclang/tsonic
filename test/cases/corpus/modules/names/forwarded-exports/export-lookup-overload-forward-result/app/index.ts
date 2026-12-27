@@ -1,0 +1,1 @@
+import { pick } from "./barrel"; function select(): () => boolean { return pick; } export function run(): boolean { return select()(); }

@@ -1,0 +1,1 @@
+export function run(): void { for (const [a] of "abc") { } }

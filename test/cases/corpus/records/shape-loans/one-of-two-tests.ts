@@ -1,0 +1,1 @@
+export function run<T>(x: T): int32 { if (has<{ a: int32 }>(x) || has<{ b: int32 }>(x)) return x.a; return 0; }

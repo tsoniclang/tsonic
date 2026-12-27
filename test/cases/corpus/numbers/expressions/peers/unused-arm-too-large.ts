@@ -1,0 +1,1 @@
+export function run(x: uint8): uint8 { const n = true ? x : 256; return n; }

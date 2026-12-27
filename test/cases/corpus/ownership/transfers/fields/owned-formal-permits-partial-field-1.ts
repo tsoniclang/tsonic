@@ -1,0 +1,1 @@
+class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function drain(packet: owned<Packet>):Packet {const taken=move(packet.value);const sibling=packet.sibling;packet.value=taken;return move(packet);}export function main(): void {}

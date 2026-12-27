@@ -9,7 +9,7 @@ import type { Span } from "../../source/span.js";
 import { kindNever } from "../../types/domains/domains.js";
 import type { Environment } from "../../types/rows/environments.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
-import { refusedInput, refusedRest, Value } from "../descriptions/callbacks.js";
+import { carriesWork, refusedInput, refusedRest, Value } from "../descriptions/callbacks.js";
 import type { Headers } from "../contracts/completed.js";
 import { Given, refusedType } from "../relations/crossing.js";
 import { Place } from "../types/publication.js";
@@ -112,6 +112,8 @@ export function appliedRules(bindings: Bindings, headers: mut<Headers>, operatio
     if (reason === null && effects.ends !== null && ends !== null && effects.ends !== ends) {
         reason = ends ? "it is stated that it never ends, but it has a result here" : "it is stated that it can end, but it has no result here";
     }
-    const closed = rules.applied(effects.applied(ends, reason));
+    const work = carriesWork(bindings, headers, result, site, reports);
+    if (reports.stopped()) return null;
+    const closed = rules.applied(effects.applied(ends, reason, work));
     return headers.apply(operation.rules, owner, domain, move(closed));
 }

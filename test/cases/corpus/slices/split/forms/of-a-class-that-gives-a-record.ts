@@ -1,0 +1,2 @@
+class Pair { n: int32; constructor(n: int32) { this.n = n; } split(at: int32): { a: int32, b: int32 } { return { a: this.n / at, b: this.n % at }; } }
+export function run(): int32 { const p = new Pair(47); const { a, b } = p.split(10); return b * 10 + a; }

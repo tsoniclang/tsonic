@@ -1,0 +1,1 @@
+function get(a:int32[2]):int32{return unsafe(()=>a[2]);}export function main(): void {}

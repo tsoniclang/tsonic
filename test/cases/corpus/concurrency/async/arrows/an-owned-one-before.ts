@@ -1,0 +1,2 @@
+async function pause(): Task<int32> { return 1; }
+export async function run(): Task<string> { const name = "a"; const f = move(async (): Task<string> => { const own = name; await pause(); return own; }); return await f(); }

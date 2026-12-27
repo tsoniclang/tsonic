@@ -1,0 +1,1 @@
+export function run(b: boolean): int32 { return f(b); } function f(b: boolean) { if (b) return later1(); return later2(); } function later1() { return 1; } function later2() { return 2; }

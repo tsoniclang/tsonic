@@ -1,0 +1,1 @@
+const above=bfloat16(3.5e38);export function main(): void {}

@@ -1,0 +1,1 @@
+function peek(value:int32):int32{return value;}function touch(value:mut<int32>):int32{value+=1;return value;}function run(flag:boolean,value:mut<int32>):int32{return peek(flag?value:touch(value));}export function main(): void {}

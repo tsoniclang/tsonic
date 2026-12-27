@@ -1,0 +1,1 @@
+class Point {} @reference class Link<T> {} function point():Point {return new Point();}function link<T>():Link<T> {return new Link<T>();}export function match():boolean {return new Link<Point>() !== new Link<Point>();}export function main(): void {}

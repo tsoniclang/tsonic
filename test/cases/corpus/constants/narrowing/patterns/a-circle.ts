@@ -1,0 +1,1 @@
+const { a, b } = f(a); function f(x: int32): { a: int32, b: int32 } { return { a: x, b: x }; } export function run(): int32 { return a; }

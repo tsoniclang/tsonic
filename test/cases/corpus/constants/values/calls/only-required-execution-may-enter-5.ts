@@ -1,0 +1,1 @@
+function amount():uint32{return 32;}function shift(n:int32):int32{return n<<comptime(amount());}export function main(): void {}

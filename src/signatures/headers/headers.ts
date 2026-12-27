@@ -479,8 +479,8 @@ export class HeaderTasks {
         if (this.claims !== null || !this.members.storage.complete || reports.hasErrors() || reports.stopped()) {
             throw new Error("Cannot publish unfinished headers");
         }
-        this.signatures.requireClosed();
         this.members.conformance.finished();
+        this.signatures.publish();
         return new Headers(this.table, this.rows, this.signatures, this.members, this.claimed);
     }
 

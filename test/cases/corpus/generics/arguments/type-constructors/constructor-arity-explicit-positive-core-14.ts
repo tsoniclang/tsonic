@@ -1,0 +1,1 @@
+type Use<F extends typefn<1>>=F;export function main(): void {}

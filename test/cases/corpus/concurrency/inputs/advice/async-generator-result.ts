@@ -1,0 +1,1 @@
+export async function* f(): Task<int32> { yield 1; }

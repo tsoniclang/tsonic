@@ -1,8 +1,21 @@
+import type { OperationId } from "../../core/operations/operation.js";
 import { noMembers, type SetId } from "../../base/identity/sets.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+
+// A loan from this input was present at this wait. Its grant is the
+// entry with which the observation was interned.
+export class Crossing implements ImplicitlyCopyable {
+    readonly cut: OperationId;
+    readonly input: uint32;
+
+    constructor(cut: OperationId, input: uint32) {
+        this.cut = cut;
+        this.input = input;
+    }
+}
 
 export class Access implements ImplicitlyCopyable {
     readonly changes: boolean;
@@ -105,15 +118,49 @@ export function addEnd(ends: mut<List<Reached>>, row: Reached): void {
     appendRow(ends, row);
 }
 
-// One thing that a loan depends on.
+// An incoming grant has its cell as origin. A local grant has an operation.
+// A transfer retains that identity while changing the holder.
+export class Status implements ImplicitlyCopyable {
+    readonly grant: OperationId | null;
+    readonly cut: OperationId | null;
+    readonly suspended: boolean;
+
+    constructor(grant: OperationId | null, cut: OperationId | null, suspended: boolean) {
+        this.grant = grant;
+        this.cut = cut;
+        this.suspended = suspended;
+    }
+
+    broken(by: OperationId): Status {
+        return this.cut === null ? new Status(this.grant, by, false) : this;
+    }
+
+    waiting(suspended: boolean): Status {
+        return this.cut === null ? new Status(this.grant, null, suspended) : this;
+    }
+}
+
+export function supplied(): Status { return new Status(null, null, false); }
+export function granted(by: OperationId): Status { return new Status(by, null, false); }
+
+// One simultaneous observation of a right, including its parent demand.
 export class Entry implements ImplicitlyCopyable {
     readonly region: RegionId;
     readonly access: Access;
     readonly way: Way;
+    readonly status: Status;
 
-    constructor(region: RegionId, access: Access, way: Way) {
+    constructor(region: RegionId, access: Access, way: Way, status: Status) {
         this.region = region;
         this.access = access;
         this.way = way;
+        this.status = status;
+    }
+
+    changed(status: Status): Entry { return new Entry(this.region, this.access, this.way, status); }
+
+    cleaning(): Entry {
+        const access = new Access(this.access.changes, this.access.pins, true);
+        return new Entry(this.region, access, this.way, this.status);
     }
 }

@@ -1,0 +1,1 @@
+const [, b, ,] = [1, 2, 3]; const { a: [, c] } = { a: [4, 5] }; export function run(): int32 { return b * 10 + c; }

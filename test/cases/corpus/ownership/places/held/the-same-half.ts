@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high]: mut<Slice<int32>> = xs.split(1); let more = (): uint32 => { high[0] = 5; return 0; }; return high[more()]; }

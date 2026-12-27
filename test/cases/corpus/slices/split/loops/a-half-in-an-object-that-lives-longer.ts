@@ -1,0 +1,2 @@
+class Rest { part: borrow<Slice<int32>>; constructor(part: Slice<int32>) { this.part = part; } }
+export function run(): int32 { const ys: int32[] = [0]; let kept = new Rest(ys); { const xs: int32[] = [1, 2]; const [low, high] = xs.split(1); kept = new Rest(high); } return kept.part[0]; }

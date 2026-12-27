@@ -1,0 +1,1 @@
+const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: int32[4], n: int32): int32 {const first: uint32 = limit; const count = first; return n << count; }export function main(): void {}

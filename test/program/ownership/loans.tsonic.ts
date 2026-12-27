@@ -82,6 +82,15 @@ export function edgesTo(flow: LoanFlow, node: uint32): Uint32Vector {
     for (let edge = flow.firstTo(node); edge !== 0; edge = flow.nextTo(edge)) found.append(edge - 1);
     return move(found);
 }
+export function lentSteps(flow: LoanFlow, node: uint32): Uint32Vector {
+    let found = new Uint32Vector(0xffff_ffff);
+    for (let edge = flow.firstFrom(node); edge !== 0; edge = flow.nextFrom(edge)) {
+        const place = flow.edge(edge - 1).place;
+        if (place !== null) found.append(place.steps);
+    }
+    return move(found);
+}
+
 export function beginning(flow: LoanFlow, edge: uint32): uint32 { return flow.edge(edge).from; }
 // `lends` for an edge with a place, else `same`, `part`, or `crossing part`.
 export function kindOf(flow: LoanFlow, edge: uint32): string {
@@ -126,7 +135,7 @@ export function reached(flow: LoanFlow, node: uint32, origins: boolean, crossing
 }
 export function marked(marks: Uint32Vector, node: uint32): boolean { return marks.at(node) !== 0; }
 
-// The edges point to nodes and to steps that exist, and every borrow has its edge.
+// The edges point to nodes and to steps that exist, and every reached borrow has its edge.
 export function sound(program: Program, flow: LoanFlow): boolean {
     const bodies = new BodyList(program);
     for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
@@ -140,11 +149,11 @@ export function sound(program: Program, flow: LoanFlow): boolean {
         if (place.steps > code.rows.places.at(place.place).steps.count) return false;
     }
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
-        const code: borrow<Body> = bodies.code(program, body).body;
-        for (let position: uint32 = 0; position < code.rows.operations.count(); position += 1) {
-            const operation = code.rows.operations.at(new Id<OperationRow>(position)).operation;
+        const code = bodies.code(program, body);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const operation = code.body.row(id).operation;
             if (is<Borrow>(operation) && !lends(flow, body, operation)) return false;
-            if (is<InterfaceBuild>(operation) && !shows(flow, code, body, operation)) return false;
+            if (is<InterfaceBuild>(operation) && !shows(flow, code.body, body, operation)) return false;
         }
     }
     return true;
@@ -221,4 +230,8 @@ export function blockSize(program: Program, body: uint32, slot: uint32): uint32 
     const code: borrow<Body> = new BodyList(program).code(program, body).body;
     const outline = new Outline(code);
     return outline.size(outline.scope(code.rows.slots.at(new Id<Slot>(slot)).scope));
+}
+
+export function onlyAlias(program: Program): string | null {
+    return program.aliases() === 1 ? program.alias(0).name : null;
 }

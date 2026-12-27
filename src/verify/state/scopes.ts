@@ -6,7 +6,7 @@ import { Begin } from "../../core/operations/build.js";
 import { Scope } from "../../core/operations/control.js";
 import { filled } from "../../core/bodies/fillers.js";
 import { partSlots } from "../../core/bodies/inputs.js";
-import type { ScopeId } from "../../core/storage/marks.js";
+import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import { Origin, roleClosing } from "../../core/storage/origin.js";
 import type { Parts } from "../../core/operations/parts.js";
@@ -57,6 +57,7 @@ export class Scopes {
         }
         this.temporaries(body, subjects);
         this.named(body, subjects);
+        this.checkBoundaries(body);
         for (let scope: uint32 = 0; scope < scopes; scope += 1) {
             const start = before(this.ends, scope);
             for (let at = start; at < this.ends.at(scope); at += 1) {
@@ -69,11 +70,27 @@ export class Scopes {
         }
     }
 
+    // The root and an empty block each have a rank run. Only the root
+    // lacks an operation. A missing boundary must not impersonate it.
+    private checkBoundaries(body: Body): void {
+        for (let scope: uint32 = 0; scope < body.rows.scopes.count(); scope += 1) {
+            if ((this.operations.at(scope) === 0) !== (scope === rootScope().position)) {
+                throw new Error("Scope has no unique boundary");
+            }
+        }
+        if (this.ends.count() === 0 || this.ends.at(this.ends.count() - 1) !== this.slots.count()) {
+            throw new Error("Incomplete scope rank runs");
+        }
+    }
+
     // The last fill of a slot is the first one seen here. Its operation also gives the release order of temporaries.
     private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects): void {
         for (let row = body.rows.operations.count(); row > 0; row -= 1) {
             const operation = body.rows.operations.at(new Id<OperationRow>(row - 1)).operation;
-            if (is<Scope>(operation)) this.operations.replace(operation.mark.position, row);
+            if (is<Scope>(operation)) {
+                if (this.operations.at(operation.mark.position) !== 0) throw new Error("Repeated scope boundary");
+                this.operations.replace(operation.mark.position, row);
+            }
             if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) this.builds = true;
             if (is<Parts>(operation)) {
                 const slots = partSlots(body.rows, operation);

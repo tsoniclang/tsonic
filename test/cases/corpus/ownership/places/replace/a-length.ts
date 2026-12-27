@@ -1,0 +1,1 @@
+export function f(a: mut<int32[]>): uint32 { return replace(a.count, 1); }

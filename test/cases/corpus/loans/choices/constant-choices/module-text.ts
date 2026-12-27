@@ -1,0 +1,1 @@
+const fallback="alternative"; function back(s:string): borrow<string | null,s> { return fallback; } export function run(): string { const s="a"; const q:borrow<string|null>=back(s); return q??"no"; }

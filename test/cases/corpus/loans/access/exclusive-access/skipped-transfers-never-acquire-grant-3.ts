@@ -1,0 +1,1 @@
+function pair(left:int32,right:int32):void{}function spin():never{return spin();}function run():void{const value=1;move(value);pair(spin(),value);}export function main(): void {}

@@ -1,0 +1,1 @@
+class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}export function main():void{let original=new Point(1);let other=original;other.x=2;}

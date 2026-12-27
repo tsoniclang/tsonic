@@ -1,0 +1,2 @@
+function f<T extends int32 | float64>(x: T, y: T): float64 { try { return float64(x / y); } catch (e) { return 9; } }
+export function run(): float64[] { return [f(1.0, 0.0), f(-1.0, 0.0), f(0.0, 0.0), f(int32(1), 0)]; }

@@ -1,0 +1,1 @@
+function inspect():void{{const size=1;const size=2;}const size=3;}export function main(): void {}

@@ -1,0 +1,1 @@
+function recur<T>():T{return recur();}export function main(): void {}

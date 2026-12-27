@@ -1,0 +1,1 @@
+class Cell{static [operators.add](part:uint8,value:Cell):uint8{return part;}}function run(value:Cell):uint8{return (1+2)+value;}export function main(): void {}

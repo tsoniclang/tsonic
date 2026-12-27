@@ -1,0 +1,1 @@
+export function run(t: string): string { let r = ""; for (const part of t.split(/b*/)) r += "<" + part + ">"; return r; }

@@ -1,0 +1,1 @@
+class C { constructor(n: int32) { if (n === 0) return new C(5); } }

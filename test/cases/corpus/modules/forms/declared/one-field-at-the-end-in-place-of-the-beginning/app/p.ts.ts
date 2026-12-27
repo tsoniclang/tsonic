@@ -1,0 +1,1 @@
+export class A { x: int32; y: int32; w: int32; constructor() { this.x = 0; this.y = 0; this.w = 0; } }

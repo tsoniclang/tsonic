@@ -1,0 +1,1 @@
+export function run(flag: boolean): int32 { try { throw flag ? new Error("a") : new Error("b"); } catch (e) { return e.message === "a" ? 1 : e.message === "b" ? 2 : 0; } }

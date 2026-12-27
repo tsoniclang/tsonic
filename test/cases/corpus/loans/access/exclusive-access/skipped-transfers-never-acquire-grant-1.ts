@@ -1,0 +1,1 @@
+function write(left:mut<int32>,right:int32):void{}function read():void{let value=1;write(value,false?move(value):0);value+=1;}export function main(): void {}

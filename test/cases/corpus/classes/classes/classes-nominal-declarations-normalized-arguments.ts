@@ -1,0 +1,1 @@
+type Flip<L,R> = Pair<R,L>; type First = Flip<Pair<string,boolean>,string>;class Pair<A,B> {} class Other<A,B> {} type Second = Pair<string,Pair<string,boolean>>;type Third = Other<string,Pair<string,boolean>>; type Fourth = Pair<Pair<string,boolean>,string>;export function main(): void {}

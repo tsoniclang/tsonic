@@ -1,0 +1,1 @@
+function convert(input:uint8): uint8 {return (uint8)(input);}export function main(): void {}

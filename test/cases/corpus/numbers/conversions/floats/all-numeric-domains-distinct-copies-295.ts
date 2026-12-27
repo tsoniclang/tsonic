@@ -1,0 +1,1 @@
+function cmp(first:float64,second:uint64):boolean {return first === second;}export function main(): void {}

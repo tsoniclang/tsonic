@@ -1,6 +1,7 @@
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { AggregateConstant, type Constant, FilledConstant, storedType } from "../../core/storage/constant.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../../diagnostics/codes.js";
 import { chargeSelection } from "../../diagnostics/dimensions.js";
@@ -17,12 +18,16 @@ import type { ModuleKey } from "../../source/project.js";
 import { Span } from "../../source/span.js";
 import { Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
-import { kindTask, kindVoid } from "../../types/domains/domains.js";
+import { kindInterface, kindTask, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { Entry, ExportedAlias } from "../rows/boundary.js";
+import { Layouts } from "../types/layouts.js";
+import { Promises } from "../loans/promises.js";
+import type { ProgramRows } from "../rows/program.js";
+import { InterfaceUse, publishInterface } from "./requirements.js";
 import type { Demand } from "./demand.js";
 
 export class Roots {
@@ -109,7 +114,8 @@ function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): 
 }
 
 // Word ids follow first mention, which can precede the export. Sort by the actual export site.
-export function publishAliases(bindings: Bindings, headers: Headers, roots: Roots, aliases: mut<Arena<ExportedAlias>>): void {
+export function aliasesOf(bindings: Bindings, headers: mut<Headers>, roots: Roots): Arena<ExportedAlias> {
+    let aliases = new Arena<ExportedAlias>();
     const syntax = bindings.syntax();
     for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
         const file = syntax.file(roots.positions.at(i));
@@ -123,7 +129,7 @@ export function publishAliases(bindings: Bindings, headers: Headers, roots: Root
             const data = syntax.production(bindings.definition(target.owner));
             if (!is<TypeAlias>(data) || data.parameters !== null) continue;
             const header = headers.at(target.owner);
-            if (!is<AliasHeader>(header) || headers.types().open(header.target)) continue;
+            if (!is<AliasHeader>(header) || headers.types().open(header.target) || headers.leadsToAst(bindings, header.target)) continue;
             const site = bindings.exportSite(name) ?? target.site;
             const origin = new Origin(bindings.nameNode(target.owner), roleWritten);
             items.add(new ExportedAlias(root, file.parsed.rows.words.key(j), header.target, origin));
@@ -134,8 +140,46 @@ export function publishAliases(bindings: Bindings, headers: Headers, roots: Root
             const second = positions.at(b);
             return first === second ? 0 : first < second ? -1 : 1;
         });
-        for (let j: uint32 = 0; j < items.count(); j += 1) aliases.add(items.at(new Id<ExportedAlias>(order.at(j))));
+        for (let j: uint32 = 0; j < items.count(); j += 1) {
+            aliases.add(items.at(new Id<ExportedAlias>(order.at(j))));
+        }
     }
+    return move(aliases);
+}
+
+// Aliases and materialized values can outlive the private check that needed their layouts.
+// Publish the missing fields without making an initializer or a cleanup hook reachable.
+export function publishLayouts(bindings: Bindings, headers: mut<Headers>, rows: mut<ProgramRows>, roots: Roots, reports: mut<Reports>): boolean {
+    let layouts = new Layouts(bindings);
+    for (let i: uint32 = 0; i < rows.constants.count(); i += 1) {
+        const value = rows.constants.at(new Id<Constant>(i));
+        if (!is<AggregateConstant | FilledConstant>(value)) continue;
+        const type = storedType(value);
+        if (type !== null && !rows.hasEvidence(type)) layouts.include(headers, type);
+    }
+    for (let i: uint32 = 0; i < rows.aliases.count(); i += 1) {
+        const type = rows.aliases.at(new Id<ExportedAlias>(i)).type;
+        if (!rows.hasEvidence(type)) layouts.include(headers, type);
+    }
+    if (layouts.count() === 0) return true;
+    const first = rows.aliases.count() === 0 ? bindings.syntax().file(roots.positions.at(0)).root()
+        : rows.aliases.at(new Id<ExportedAlias>(0)).origin.node;
+    const site = bindings.syntax().span(first);
+    let promises = new Promises();
+    for (let i: uint32 = 0; i < layouts.count(); i += 1) {
+        if (!layouts.components(headers, site, rows, reports)) return false;
+        const type = layouts.at(i);
+        if (rows.hasEvidence(type) || !headers.types().kind(type).same(kindInterface)) continue;
+        const use = new InterfaceUse(bindings, site, type);
+        if (!use.members(headers, layouts, promises, rows, reports)) return false;
+    }
+    for (let i: uint32 = 0; i < layouts.count(); i += 1) {
+        const type = layouts.at(i);
+        if (rows.hasEvidence(type)) continue;
+        if (headers.types().kind(type).same(kindInterface)) publishInterface(bindings, promises, headers, type, rows);
+        layouts.publish(headers, type, null, false, rows);
+    }
+    return true;
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.

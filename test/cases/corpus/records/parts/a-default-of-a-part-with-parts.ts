@@ -1,0 +1,2 @@
+function make(x: int32): { p: { a: int32 } | null } { if (x === 0) return { p: null }; return { p: { a: x } }; }
+export function run(x: int32): int32 { const { p: { a } = { a: 9 } } = make(x); return a; }

@@ -1,0 +1,1 @@
+export function run(): int32 { let f = (x: int32) => x + 1; let g = (x: int32) => x * 10; [f, g] = [move(g), move(f)]; return f(3) + g(1); }

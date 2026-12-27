@@ -1,0 +1,1 @@
+export function run(): int32 { const rows = [{ a: 1 }, { a: 2 }]; let sum = 0; for (const { a } of rows) { const f = (x: int32) => a * x; sum = sum * 10 + f(3); } return sum; }

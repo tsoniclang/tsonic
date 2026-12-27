@@ -1,0 +1,1 @@
+export function f(left:boolean,right:boolean):string{if(left) if(right) return 'a'; else return 'b'; else {return 'c';} return 'dead';}export function main(): void {}

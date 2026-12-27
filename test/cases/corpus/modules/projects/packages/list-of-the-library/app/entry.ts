@@ -1,0 +1,1 @@
+import { h } from "g"; export function f(): int32 { return h(); }

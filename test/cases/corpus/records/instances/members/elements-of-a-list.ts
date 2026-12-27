@@ -1,0 +1,3 @@
+type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };
+function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T, i: uint32): int32 { if (!has<A>(all[0])) return 1; if (!has<A>(all[1])) return 2; all[1] = y; let r: int32 = 0; if (has<A>(all[0])) r += 10; if (has<A>(all[1])) r += 100; all[i] = y; if (has<A>(all[0])) r += 1000; return r; }
+export function run(): string { let p: (A | B | C)[] = [{ a: 1 }, { a: 2 }]; let q: (A | B | C)[] = [{ a: 1 }, { a: 2 }]; return `${f<A | B | C>(p, { b: 1 }, 0)} ${f<A | B | C>(q, { a: 1 }, 1)}`; }

@@ -1,0 +1,1 @@
+function f<R>(n:int32,op:(n:int32)=>R,x:R):origins<R,op>{return op(n);}function g(n:int32):void{}export function run():void{f<void>(1,g,g(2));}

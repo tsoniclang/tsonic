@@ -1,0 +1,2 @@
+function pick(n: int32): int32 | string | null { if (n === 0) return null; if (n === 1) return "a"; return n; }
+export function run(k: int32): int32 { const x = pick(k); let n: int32 = 0; for (let i = 0; i < 3; i += 1) { switch (x) { case null: case is<string>: continue; default: n += x; } } return n; }

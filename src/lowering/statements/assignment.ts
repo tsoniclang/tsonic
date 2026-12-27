@@ -40,7 +40,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     if (place === null) return;
     const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
     const source = rows.expressions.at(action.value);
-    const hold = pinParent(frame, rows, origin.node, place, action.value);
+    const hold = pinParent(frame, rows, destinationRow.node, place, action.value);
     const input = granted(frame, rows, action.value, mode);
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
@@ -56,7 +56,7 @@ function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Sett
     const answer = is<Tested>(asked) ? test(frame, rows.expressions.at(asked.subject), asked, place) : read(frame, target.node, place, ownedPassing);
     const decided = predicate(frame, rows, action.test, answer);
     frame.arm();
-    const hold = pinParent(frame, rows, origin.node, place, action.store.value);
+    const hold = pinParent(frame, rows, target.node, place, action.store.value);
     const input = granted(frame, rows, action.store.value, ownedPassing);
     if (frame.stopped()) return;
     const source = rows.expressions.at(action.store.value);

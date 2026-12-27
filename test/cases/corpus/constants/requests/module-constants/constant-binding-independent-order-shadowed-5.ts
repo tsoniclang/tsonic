@@ -1,0 +1,1 @@
+const x=1;function take(v:int8):void{}function change():void{take(x);}export function main(): void {}

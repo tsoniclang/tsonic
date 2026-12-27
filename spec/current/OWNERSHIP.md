@@ -35,8 +35,7 @@ single ownership of a distinct object, **not** implicit aliasing, shared
 mutation, address pinning or a copy capability. Construction uses `new` in
 either case. A reference owner cannot be implicitly duplicated or copied;
 place the owner in `Shared<T>` when several owners of one object are intended.
-Self-borrows into relocated storage and self-referential values are outside
-this model. External address stability needs an actual binding guarantee.
+A movable owner cannot store a loan whose backing is within that owner, even in a different field. A loan obtained through a field may refer to independent storage outside the owner. Check actual backing, including indirect stores. External address stability requires an explicit binding guarantee.
 
 ### Capabilities
 
@@ -125,6 +124,8 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   and a borrow of that owner are different. A value return copies or moves
   according to its result type. A loan return checks the exact provenance
   of every returning expression including each conditional arm.
+
+- An unannotated local initialized by a call returning a loan keeps the declared loan. A plain written local type requests a value, as does an ordinary element used to initialize a local. When a place supplies that value, copy it if an implicit copy is allowed. Otherwise the caller must supply an owner. The same applies to a plain value result. The right of a read input is separate from whether the caller supplies a snapshot.
 - Assigning to a place requiring cleanup first evaluates the replacement,
   then relinquishes any still-owned old value and installs the new one, also
   if the release of the old value fails.
@@ -185,7 +186,7 @@ Every other input is lent.
 5. The same holds for a call of a function value or of a method of an interface,
    by the type that is called. The declaration behind it need not agree. In its
    body nothing shows whether an input is a copy or a loan.
-6. A receiver is always lent.
+6. A read receiver is always lent. A changing receiver requires exclusive access. An owning receiver takes the supplied owner.
 7. An async function can use such an input also after an `await`, if its
    declared type is copied implicitly.
 
@@ -447,14 +448,11 @@ moving the input into a local. Wrapping the pair adds an outer field
 without changing which loan supports each side. Where a result cannot
 identify a corresponding input path, keep all possible supports.
 
-A value containing a loan is lifetime-bound transitively through fields,
-union arms, fixed arrays, lists, slices, the values of maps, generic storage and closure environments. It can
-be moved and returned by value while its supporting origins live. It cannot
-enter unrestricted storage (including a `Shared` payload, a reference
-object's persistent fields or suspended frame). `Slot<ImageView>` cannot
-extend `ImageView`'s lifetime; `Slot<ImageEditor>` cannot copy its exclusive
-loan. Moving the view consumes only the view binding and transfers its
-obligations. A shared-only view may opt into copy when all stored parts permit.
+A value containing a loan depends on its backing through fields, alternatives, arrays, lists, slices, map values, generic storage and closure environments. Check that backing and the required access rights survive the transfer itself and every later use. Distinct fields do not grant independent rights over a common referent. Transferring a view consumes the binding and carries its obligations. A read-only view may support copying if all stored parts permit it. Wrapping a view cannot extend the life of its backing or duplicate an exclusive right.
+
+Do not put a local dependency into unrestricted shared or persistent reference storage. A frame can keep only the supported dependencies defined by the suspension rules. An independent read can outlive a wrapper used to find its backing if it no longer relies on the wrapper or the right it gives.
+
+A live loan may cross `await` or `yield` exactly when the checker proves [four conditions](lld/09-concurrency.md#5-what-lives-across-a-suspension) for every possible grant. Its backing and required parent rights survive. Conflicting access is excluded. The same place and authority remain available after movement without repeating source effects. Each exit preserves these requirements through the last use, including cleanup. Naming a temporary or assigning a local again does not by itself affect permission. An ordinary caller loan has no retention guarantee. Synchronous guards cannot cross.
 
 A public result containing `T` forwarded from an owned parameter must
 transport its actual loans **even if T was abstract** at definition.

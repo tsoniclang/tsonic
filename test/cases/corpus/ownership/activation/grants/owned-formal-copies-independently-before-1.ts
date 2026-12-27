@@ -1,0 +1,1 @@
+function pair(first:owned<int32>,second:mut<int32>):void{}export function main():void{let value:int32=2;pair(value,value);}

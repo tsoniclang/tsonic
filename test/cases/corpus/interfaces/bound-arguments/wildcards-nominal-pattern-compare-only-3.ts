@@ -1,0 +1,1 @@
+interface I<X>{}class Good implements I<string>{}class Bad{}class Box<T extends I<U>,U>{}class Inner<X>{}class Nested implements I<Inner<int32>>{}function matches(x:Box<Good,string>):boolean{return is<Box<Bad,_>>(x);}export function main(): void {}

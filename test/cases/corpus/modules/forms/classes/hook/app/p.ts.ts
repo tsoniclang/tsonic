@@ -1,0 +1,1 @@
+export class A { constructor() {} @drop private d(this: mut<A>): void {} }

@@ -1,0 +1,1 @@
+export function width():uint64{return (comptime)(18446744073709551615);}export function main(): void {}

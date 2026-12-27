@@ -1,0 +1,1 @@
+interface Drawable { draw(): int32; }interface Resizable { resize(this: mut<this>, size:uint32):void; }class Pixel implements Drawable, Resizable { draw():int32{return 1;}resize(this:mut<Pixel>, amount:uint32):void{} }class Coincidence{draw():int32{return 0;}}export function main(): void {}

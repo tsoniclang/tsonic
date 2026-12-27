@@ -1,0 +1,1 @@
+export type A<T = int32> = T | null;

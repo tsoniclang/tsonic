@@ -1,0 +1,1 @@
+class Box<T>{} function test<T>(x:Box<T>):void{if(is<Box<int32>>(x))return;}export function main(): void {}

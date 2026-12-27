@@ -1,0 +1,1 @@
+function take(value:owned<int32>):void{}function take(value:int32):void{}export function main(): void {}

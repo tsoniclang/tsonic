@@ -1,5 +1,6 @@
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -18,6 +19,8 @@ import { check, generic, type Source } from "../applications/translation.js";
 export class Sources {
     private positions: PairIndex;
     private checked: Arena<Source>;
+    // Completed translations that no longer need their typed rows.
+    private translated: Uint32Vector;
     private marked: IdList<Declaration>;
     // Those whose check gave a finding.
     private refused: IdList<Declaration>;
@@ -29,6 +32,7 @@ export class Sources {
     constructor() {
         this.positions = new PairIndex();
         this.checked = new Arena<Source>();
+        this.translated = new Uint32Vector(0xffff_ffff);
         this.marked = new IdList<Declaration>();
         this.refused = new IdList<Declaration>();
         this.saving = false;
@@ -55,6 +59,11 @@ export class Sources {
     mark(this: mut<Sources>, id: DeclarationId): void { this.marked.append(id); }
 
     has(id: DeclarationId): boolean { return this.positions.lookup(id.position, 0) !== null; }
+
+    finished(id: DeclarationId): boolean {
+        if (this.has(id)) return !this.at(id).rows().awaiting;
+        return id.position < this.translated.count() && this.translated.at(id.position) !== 0;
+    }
 
     // A body is checked once, for its result or for what it can run.
     keep(this: mut<Sources>, id: DeclarationId, source: owned<Source>): void {
@@ -117,6 +126,10 @@ export class Sources {
         if (source === null) return null;
         const result = source.define(headers, demand, output, reports);
         if (this.saving) this.keep(id, move(source));
+        else if (result !== null && this.settled && !reports.trying() && !source.rows().awaiting) {
+            this.translated.extend(id.position + 1);
+            this.translated.replace(id.position, 1);
+        }
         return move(result);
     }
 }

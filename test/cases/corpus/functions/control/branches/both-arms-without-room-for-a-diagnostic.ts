@@ -1,0 +1,1 @@
+function test():boolean {return true ? first : second;}export function main():void{}

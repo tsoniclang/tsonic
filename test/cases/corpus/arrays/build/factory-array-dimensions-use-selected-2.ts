@@ -1,0 +1,1 @@
+function run(width:uint32):void{new boolean[width]();}export function main(): void {}

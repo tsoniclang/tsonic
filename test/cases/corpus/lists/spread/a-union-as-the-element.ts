@@ -1,0 +1,1 @@
+export function run(): int32 { const a: (int32 | null)[] = [1, null]; const l: (int32 | null)[] = [null, ...a, 5]; return (l[0] ?? 9) * 1000 + (l[1] ?? 9) * 100 + (l[2] ?? 9) * 10 + (l[3] ?? 9); }

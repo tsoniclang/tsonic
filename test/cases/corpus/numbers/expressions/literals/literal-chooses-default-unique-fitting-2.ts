@@ -1,0 +1,1 @@
+function pick(input:int32):int32{return input;}function pick(input:int16):int16{return input;}function value():int16{return pick(10);}export function main(): void {}

@@ -1,0 +1,1 @@
+class View{p\u0075blic read():int32{return 1;}}export function main(): void {}

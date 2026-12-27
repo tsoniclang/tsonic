@@ -1,0 +1,1 @@
+function pass<T>(value:owned<T>):T{return value;}function run():boolean{return pass(true);}export function main(): void {}

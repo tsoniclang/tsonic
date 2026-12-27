@@ -1,0 +1,2 @@
+class V implements ImplicitlyCopyable { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }
+export function run(): int32 { const z: int32 = 0; let l: V[] = [new V(z)]; { const a: int32[] = [1]; const s: V[] = [new V(a[0])]; l = [...s]; } return l[0].n; }

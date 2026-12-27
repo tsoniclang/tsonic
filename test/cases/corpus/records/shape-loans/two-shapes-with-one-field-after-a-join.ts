@@ -1,0 +1,2 @@
+function f<T>(x: T): int32 { if (has<{ a: int32, b: int32 }>(x) || has<{ a: int32, c: int32 }>(x)) return x.a; return 0; }
+export function run(): int32 { return f<{ a: int32, b: int32 }>({ a: 1, b: 2 }) * 100 + f<{ a: int32, c: int32 }>({ a: 3, c: 2 }) * 10 + f<{ a: int32 }>({ a: 1 }); }

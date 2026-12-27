@@ -1,0 +1,1 @@
+import type {visible as v} from "./owner.js";export function main(): void {}

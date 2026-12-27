@@ -1,0 +1,1 @@
+export function f(): void { const v: Unknown = null; }

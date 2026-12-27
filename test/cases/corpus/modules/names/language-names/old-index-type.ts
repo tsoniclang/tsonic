@@ -1,0 +1,1 @@
+export function run(a: Fin<3>): void {}

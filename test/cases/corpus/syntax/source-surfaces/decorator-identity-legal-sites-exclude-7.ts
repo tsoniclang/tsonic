@@ -1,0 +1,1 @@
+function f(): void { 1 as int32; }export function main(): void {}

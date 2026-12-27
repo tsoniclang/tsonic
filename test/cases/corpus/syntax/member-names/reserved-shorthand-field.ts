@@ -1,0 +1,1 @@
+export function main(): void { const x = { default }; }

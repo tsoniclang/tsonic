@@ -1,0 +1,1 @@
+export function f(stop: () => never): boolean { stop(); }

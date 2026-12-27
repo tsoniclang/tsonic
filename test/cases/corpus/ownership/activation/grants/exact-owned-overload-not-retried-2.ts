@@ -1,0 +1,1 @@
+class Token{}function finish(value:owned<Token>):void{}function finish(value:Token|null):void{}export function main():void{let item=new Token();finish(item);}

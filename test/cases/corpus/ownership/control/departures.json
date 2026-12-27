@@ -1,0 +1,184 @@
+{
+  "rules": [
+    {
+      "rule": "Hooks enter once in reverse order, including partially acquired and undelivered values",
+      "cases": [
+        {
+          "name": "trace-69a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [9, 2, 3], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-69b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [1, -1], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-70a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [1, 2, 3], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-70b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [2, 1], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-72a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [7, 1, -1], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-72b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [7, 1, -1], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-73a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [10, 1], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-73b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [1, -1], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-75a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [1, -1], "evaluation": "CONST03" }],
+          "boundary": true
+        },
+        {
+          "name": "trace-75b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": [5, 1, -1], "evaluation": "CONST03" }],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A named frame owner and its temporary form both support a read across delivery",
+      "cases": [
+        { "name": "frame-temporary", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 2, "evaluation": "CONST03" }] },
+        { "name": "frame-named", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 2, "evaluation": "CONST03" }] },
+        {
+          "name": "frame-caller", "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "p", "start": 247, "end": 248, "related": [{ "at": "p: P", "start": 191, "end": 195 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "The observed value distinguishes a snapshot, an independent part and an installed replacement",
+      "cases": [
+        { "name": "unclaimed-tail", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": "xa", "with": ["x"] }] },
+        {
+          "name": "failed-suffix", "library": true, "accepted": true,
+          "calls": [{ "call": "run", "gives": "old", "with": [true] }, { "call": "run", "gives": "old!", "with": [false] }]
+        },
+        { "name": "widen-after-substitution", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 47 }] },
+        { "name": "capture-snapshot", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 19 }] },
+        { "name": "annotated-snapshot", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": "a" }] },
+        { "name": "completed-reads", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": "1, 2" }] },
+        { "name": "caller-array", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 4 }] },
+        { "name": "caller-field", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 4 }] },
+        { "name": "caller-local", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 4 }] }
+      ]
+    },
+    {
+      "rule": "Evaluation, replacement, ownership transfer and early close preserve the observed answer",
+      "cases": [
+        { "name": "rule-04a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": true }] },
+        { "name": "rule-04b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": false }] },
+        { "name": "rule-08a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "rule-08b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 22 }] },
+        { "name": "rule-12a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 4 }] },
+        { "name": "rule-12b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 4 }] },
+        { "name": "rule-29a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 1217 }] },
+        { "name": "rule-29b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 1217 }] },
+        { "name": "rule-31a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 21 }] },
+        { "name": "rule-31b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 21 }] },
+        { "name": "rule-43a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 3 }] },
+        { "name": "rule-43b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 3 }] },
+        { "name": "rule-54a", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 2 }] },
+        { "name": "rule-54b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 2 }] },
+        { "name": "rule-69a", "library": true, "accepted": true, "calls": [{ "call": "run" }] },
+        { "name": "rule-69b", "library": true, "accepted": true, "calls": [{ "call": "run", "throws": "no" }] },
+        { "name": "rule-70a-l19", "library": true, "accepted": true, "calls": [{ "call": "run" }] },
+        { "name": "rule-70b", "library": true, "accepted": true, "calls": [{ "call": "run" }] },
+        { "name": "rule-72a", "library": true, "accepted": true, "calls": [{ "call": "run", "throws": "end", "evaluation": "CONST03" }] },
+        { "name": "rule-72b", "library": true, "accepted": true, "calls": [{ "call": "run", "throws": "end", "evaluation": "CONST03" }] },
+        { "name": "rule-73a", "library": true, "accepted": true },
+        { "name": "rule-73b-l15", "library": true, "accepted": true, "calls": [{ "call": "run", "throws": "x" }] },
+        { "name": "rule-74a-l09", "library": true, "accepted": true, "calls": [{ "call": "run", "with": [1], "gives": "a1" }] },
+        { "name": "rule-74b", "library": true, "accepted": true, "calls": [{ "call": "run", "with": [1], "gives": "a1" }] },
+        { "name": "rule-75a", "library": true, "accepted": true, "calls": [{ "call": "run", "throws": "parse" }] },
+        { "name": "rule-75b", "library": true, "accepted": true, "calls": [{ "call": "run", "throws": "save" }] },
+        { "name": "rule-76a-l10", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 2, "evaluation": "CONST03" }] },
+        { "name": "rule-76b", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }] },
+        { "name": "rule-77a-l11", "library": true, "accepted": true, "calls": [{ "call": "run", "evaluation": "CONST03" }] },
+        { "name": "rule-77b-l11loan", "library": true, "accepted": true, "calls": [{ "call": "run", "evaluation": "CONST03" }] }
+      ]
+    },
+    {
+      "rule": "An exit preserves precisely the grants and obligations that its continuation requires",
+      "cases": [
+        {
+          "name": "l01", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "o.e", "start": 840, "end": 843, "related": [{ "at": "o.k", "start": 857, "end": 860 }] }]
+        },
+        {
+          "name": "l02", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 1182, "end": 1189, "related": [{ "at": "o.a.n", "start": 1163, "end": 1168 }] }]
+        },
+        {
+          "name": "l02loan", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "o", "start": 1180, "end": 1181, "related": [{ "at": "o.a.n", "start": 1161, "end": 1166 }] }]
+        },
+        {
+          "name": "l03", "library": true,
+          "refused": [{ "code": "BODY02", "at": "x.v", "start": 263, "end": 266, "related": [{ "at": "int32", "start": 177, "end": 182 }] }]
+        },
+        {
+          "name": "l03control", "library": true,
+          "refused": [{ "code": "BODY02", "at": "x.v", "start": 242, "end": 245, "related": [{ "at": "int32", "start": 177, "end": 182 }] }]
+        },
+        { "name": "l04", "library": true, "accepted": true },
+        { "name": "l04control", "library": true, "accepted": true },
+        { "name": "l05", "library": true, "accepted": true },
+        { "name": "l05control", "library": true, "accepted": true },
+        { "name": "l06", "library": true, "accepted": true },
+        { "name": "l06control", "library": true, "accepted": true },
+        { "name": "l07", "library": true, "accepted": true },
+        { "name": "l07loan", "library": true, "accepted": true },
+        { "name": "l08", "library": true, "accepted": true },
+        { "name": "l08control", "library": true, "accepted": true },
+        { "name": "l08read", "library": true, "accepted": true },
+        {
+          "name": "l12", "library": true,
+          "refused": [{ "code": "LOCK02", "at": "using b=m.value.lock();", "start": 75, "end": 98, "related": [{ "at": "using a=m.value.lock();", "start": 52, "end": 75 }] }]
+        },
+        {
+          "name": "l12control", "library": true,
+          "refused": [{ "code": "LOCK02", "at": "using b=m.lock();", "start": 61, "end": 78, "related": [{ "at": "using a=m.lock();", "start": 44, "end": 61 }] }]
+        },
+        { "name": "l13", "library": true, "accepted": true },
+        { "name": "l17", "library": true, "accepted": true },
+        {
+          "name": "l20", "library": true, "accepted": true,
+          "calls": [{ "call": "run", "with": [true], "gives": 0 }, { "call": "run", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "copied-lock", "library": true,
+          "refused": [{ "code": "LOCK02", "at": "using b = q.value.lock();", "start": 96, "end": 121, "related": [{ "at": "using a = m.value.lock();", "start": 70, "end": 95 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "A copied shared handle keeps the mutex field, with runtime checking when identity is uncertain",
+      "noRuntime": "The inputs are shared handles. These cases check which identities can be established before execution.",
+      "cases": [
+        { "name": "copied-lock-distinct-input", "library": true, "accepted": true },
+        { "name": "copied-lock-unknown-input", "library": true, "accepted": true },
+        {
+          "name": "copied-lock-field-a", "library": true,
+          "refused": [{ "code": "LOCK02", "at": "using second = q.value.a.lock();", "start": 233, "end": 265, "related": [{ "at": "using first = m.value.a.lock();", "start": 197, "end": 228 }] }]
+        },
+        { "name": "copied-lock-field-b", "library": true, "accepted": true }
+      ]
+    },
+    {
+      "rule": "Breaking a waiting loop closes the generator and delivers the cleanup failure",
+      "noRuntime": "Application main checks the error and cannot be selected as a library call.",
+      "cases": [{ "name": "async-close", "accepted": true }]
+    }
+  ]
+}

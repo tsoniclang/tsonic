@@ -1,0 +1,1 @@
+export class A<T> { v: T; constructor(v: owned<T>) { this.v = move(v); } }

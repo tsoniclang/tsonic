@@ -265,6 +265,7 @@ The package of the command is the instance `project`. One round answers every op
 | a name that several of them cover for this target | | `answerSeveral` with their names, so the frontend reports LINK02. No module is looked for. |
 | another name | | none in this round |
 
+- **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
 - **A library for several targets** uses shared Tsonic modules and rules (P6). A target-specific Tsonic file gives FILE02. Each backend checks the corresponding native implementation during emission.
 - **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
@@ -321,6 +322,8 @@ What a native file loads when the program runs is not known to the command.
 Each of these ends with exit code 3, also the last. After a step that failed, the message says `is unchanged` only if that is so. If the computer stops the program between 3 and 5, the older output is complete in `<output>.old`.
 
 ## 8. `new`
+
+Before creating a library, require a nonempty `plainName` for the command argument and apply the same name check as `settings/package` in section 4. A reserved or path-like name fails before any write. Report the reason and return 2 for a bad argument. An invalid name read from existing settings still gives SET03 and exit 1.
 
 | Folder | Result |
 | --- | --- |
@@ -441,7 +444,7 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 
 | Choice | Instead of |
 | --- | --- |
-| A target has settings and no options. `--worker` of `tsonic-js` becomes `"js": { "worker": true }`, and exports for callers in JavaScript a field of `js` too. | the form `tsonic-js --out DIR --app FILE`, `--library FILE --export NAME`, which is removed. There is one way to build. |
+| Target settings belong to the project. For example, `"js": { "worker": true }` requests a worker. The `js` settings also specify the exports for JavaScript callers. | target-specific command options that would give the same build two sources of settings |
 | `check` makes the output and drops it | a `check` that finds less than `build` |
 | `build` for a library of Tsonic is refused | a `build` that writes nothing |
 | the file `.tsonic` marks an output and names its target | a manifest that only one target has |

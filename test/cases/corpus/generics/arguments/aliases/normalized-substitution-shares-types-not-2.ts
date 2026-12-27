@@ -1,0 +1,1 @@
+type Id<T> = T; function f(x: Id<string>):void {}function f(y: string):void {}export function main(): void {}

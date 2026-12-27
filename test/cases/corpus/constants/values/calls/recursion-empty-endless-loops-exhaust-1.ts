@@ -1,0 +1,1 @@
+const out=again();function again():int32{return again();}export function main(): void {}

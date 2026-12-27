@@ -1,0 +1,1 @@
+class Dim<N extends comptime<uint32>>{}function make<N extends comptime<uint32>>():Dim<N>{const extent=N;return new Dim<extent>();}function test():Dim<5>{return make<5>();}export function main(): void {}

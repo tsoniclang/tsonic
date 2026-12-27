@@ -1,0 +1,2 @@
+async function* rows(): AsyncSequence<int32> { yield 1; }
+export async function run(): Task<void> { const f = (): void => { for await (const n of rows()) {} }; const g = async (): Task<void> => { for await (const n of rows()) {} }; await g(); }

@@ -1,3 +1,5 @@
+import { part } from "../places/conflicts.js";
+import { endUses } from "../places/uses.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { noMembers, type SetId } from "../../base/identity/sets.js";
@@ -74,7 +76,7 @@ export class Closing {
         const result = givenBy(this.body, edge);
         if (this.guarded && result !== null && scope.same(rootScope())) blame.waited(ledger, held, result, edge.operation);
         if (this.hooks.count() === 0) return false;
-        blame.endings.leave(scope, edge);
+        blame.endings.leave(scope, edge, this.scopes.end(scope));
         const first: uint32 = scope.position === 0 ? 0 : this.ends.at(scope.position - 1);
         const end = this.ends.at(scope.position);
         ledger.work += end - first;
@@ -84,6 +86,7 @@ export class Closing {
             blame.endings.until(this.scopes.rank(slot));
             const region = ledger.storage.slot(slot);
             const cells = ledger.cleaned(held, region, this.body.rows.slots.at(slot).type);
+            endUses(ledger, held, slot, cells);
             blame.release(ledger, held, slot, cells, edge);
         }
         blame.endings.done();
@@ -99,6 +102,7 @@ export class Closing {
         if (returned === null || this.scopes.builds) return false;
         blame.waited(ledger, held, slot, returned);
         const cells = ledger.storage.ofSlot(slot);
+        endUses(ledger, held, slot, cells);
         ledger.clear(held, cells);
         return true;
     }
@@ -109,6 +113,7 @@ export class Closing {
         const type = this.body.rows.slots.at(slot).type;
         const region = ledger.storage.slot(slot);
         const cells = ledger.cleaned(held, region, type);
+        endUses(ledger, held, slot, cells);
         blame.release(ledger, held, slot, cells, edge);
         const all = ledger.storage.ofSlot(slot);
         ledger.clear(held, all);
@@ -131,7 +136,7 @@ export class Closing {
     // What is still lent from the scope is broken.
     quit(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId, operation: OperationId): void {
         const kept = this.outliving(ledger, operation);
-        ledger.part(held, scope, kept);
+        part(ledger, held, scope, kept);
     }
 
     // The slots of the scope hold nothing any more.

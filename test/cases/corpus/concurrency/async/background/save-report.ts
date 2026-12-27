@@ -1,0 +1,21 @@
+import { later } from "./turn";
+import { record, notes } from "./boundary";
+class Done { released: Atomic<boolean>; constructor() { this.released = new Atomic<boolean>(false); } }
+class Report {
+    done: Shared<Done>;
+    constructor(done: owned<Shared<Done>>) { this.done = move(done); }
+    @drop end(this: mut<Report>): void { record(4); this.done.value.released.store(true); }
+}
+async function save(n: owned<int32>, done: owned<Shared<Done>>): Task<Report> {
+    record(1); await later(); record(n); return new Report(move(done));
+}
+function start(yes: boolean, done: Shared<Done>): void {
+    yes ? (save(3, copy(done))) : save(5, copy(done));
+    record(2);
+}
+export async function run(yes: boolean): Task<int32[]> {
+    const done = new Shared<Done>(new Done());
+    start(yes, done);
+    while (!done.value.released.load()) await later();
+    return notes();
+}

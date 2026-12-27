@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 0; let b = 0; let c = 0; ({ p: [a, b], q: { c } } = { p: [1, 2], q: { c: 3 } }); return a * 100 + b * 10 + c; }

@@ -1,0 +1,1 @@
+function f(é: int32): void {} /* € */ function f(é: int32): void {} // 😀

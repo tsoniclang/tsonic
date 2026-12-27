@@ -1,0 +1,1 @@
+interface A<U>{f():boolean;}function test<T extends A<int32>&A<boolean>>(v:T):boolean{return v.f();}export function main(): void {}

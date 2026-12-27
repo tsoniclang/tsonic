@@ -1,0 +1,1 @@
+function wrong(value:uint8):boolean{return value === (256+1);}export function main(): void {}

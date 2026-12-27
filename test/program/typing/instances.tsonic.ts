@@ -84,11 +84,11 @@ export function open(): uint32 {
     const asked = new EvaluationTarget(node, false);
     const body = new Id<InstanceKey>(0);
     let digits: uint32 = both(body);
-    digits = digits * 10 + both(new ValueTarget(value, null));
-    digits = digits * 10 + both(new ValueTarget(value, body));
+    digits = digits * 10 + both(new ValueTarget(value, null, false));
+    digits = digits * 10 + both(new ValueTarget(value, body, false));
     digits = digits * 10 + both(made);
-    digits = digits * 10 + both(new ValueTarget(value, made));
+    digits = digits * 10 + both(new ValueTarget(value, made, false));
     digits = digits * 10 + both(asked);
-    digits = digits * 10 + both(new ValueTarget(value, asked));
+    digits = digits * 10 + both(new ValueTarget(value, asked, false));
     return digits * 10 + both(new RequirementTarget(integer, new Id<Declaration>(0), noArguments, node, integer));
 }

@@ -4,7 +4,7 @@ import { Table } from "../../base/identity/table.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import type { ExternalRules, RulesId } from "../../source/external.js";
+import type { ExternalRules, OperationRule, RulesId } from "../../source/external.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { ResultMode } from "../../types/rows/origins.js";
@@ -174,11 +174,10 @@ export class Declarations {
 
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.contracts.at(id); }
 
-    // No program can use the operation, for this reason.
-    refuse(this: mut<Declarations>, id: RulesId, reason: string): void {
-        const rules = this.contracts.at(id);
-        const refused = rules.applied(rules.effects.refused(reason));
-        this.contracts.exchange(id, move(refused));
+    // Complete the contract once the fields of every result type are known.
+    completeRules(this: mut<Declarations>, id: RulesId, effects: OperationRule): void {
+        const completed = this.contracts.at(id).applied(effects);
+        this.contracts.exchange(id, move(completed));
     }
 
     split(this: mut<Declarations>, id: RulesId, places: owned<List<Place>>): void {

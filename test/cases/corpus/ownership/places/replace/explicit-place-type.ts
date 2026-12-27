@@ -1,0 +1,1 @@
+export function run():int32{let x:int32=4;const old=replace<int32>(x,3);return old*10+x;}

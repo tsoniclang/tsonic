@@ -1,0 +1,1 @@
+type Left<T> = Right<T>;type Right<T> = Left<T>;export function main(): void {}

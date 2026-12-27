@@ -1,6 +1,12 @@
 import { Arena } from "../../../src/base/identity/arena.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
+import { Counter } from "../../../src/diagnostics/counter.js";
+import { budgetWork } from "../../../src/diagnostics/dimensions.js";
+import { Asked, TypeSearch } from "../../../src/signatures/descriptions/described.js";
+import { AliasHeader } from "../../../src/signatures/types/publication.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
+import { Descriptions } from "../../../src/types/rows/described.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
 import { addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource } from "../../../src/index.js";
 import { arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
@@ -139,4 +145,27 @@ export function expression(bytes: owned<InputBytes>): string {
     let source = readSource(move(bytes));
     if (source.reports.hasErrors()) return source.reports.latestCode().name;
     return check(source.bindings, source.reports);
+}
+
+// Only the search through the closed type spends this budget.
+export function descriptionFits(bytes: owned<InputBytes>, work: uint32): boolean {
+    let source = readSource(move(bytes));
+    const bindings: borrow<Bindings> = source.bindings;
+    let tasks = resolveHeaders(bindings, source.reports);
+    if (tasks === null || source.reports.hasErrors()) throw new Error("Bad test alias");
+    if (!tasks.finishDomains(bindings, source.reports) || !tasks.finishStorage(bindings, source.reports)) {
+        throw new Error("Header publication failed");
+    }
+    let headers = tasks.publish(source.reports);
+    const id = bindings.declarationAt(0);
+    const header = headers.at(id);
+    if (!is<AliasHeader>(header)) throw new Error("Expected a type alias");
+    const subject = header.target;
+    const site = bindings.syntax().span(bindings.nameNode(id));
+    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 10), new AnalysisLimits(128, work, 100),
+        new EvaluationLimits(1000, 100, 1000));
+    let reports = new Reports(limits, new Counter(budgetWork, work));
+    let search = new TypeSearch(bindings, new Asked(site, null));
+    let descriptions = new Descriptions();
+    return search.follow(headers, subject, descriptions, reports);
 }

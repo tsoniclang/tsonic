@@ -1,0 +1,1 @@
+function f():string{if(stop())return 'a';else return 'b';}function stop():never{return stop();}export function main(): void {}

@@ -1,0 +1,2 @@
+class A { private static readonly a: int32 = 4; static read(): int32 { return A.a; } own(): int32 { const f = (): int32 => A.a; return f(); } }
+export function run(): int32 { return A.read() + new A().own(); }

@@ -1,0 +1,2 @@
+class Item { constructor() {} @drop close(this: mut<Item>): void {} }
+export function run(): uint32 { let all: Item[] = [new Item()]; all.add(new Item()); all[0] = new Item(); const last = all.pop(); all.remove(0); all.clear(); return all.count; }

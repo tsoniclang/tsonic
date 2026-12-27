@@ -1,0 +1,1 @@
+export function run(): uint32 { return "".code; }

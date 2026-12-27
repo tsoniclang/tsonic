@@ -1,0 +1,1 @@
+const out:boolean=f();function f():boolean{if(out)return true;return false;}export function main(): void {}

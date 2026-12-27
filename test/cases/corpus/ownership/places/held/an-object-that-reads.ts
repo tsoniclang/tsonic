@@ -1,0 +1,2 @@
+class Reader { list: borrow<int32[]>; constructor(list: int32[]) { this.list = list; } last(this: Reader): uint32 { return this.list.count - 1; } }
+export function run(): int32 { let xs: int32[] = [1, 2]; const reader = new Reader(xs); return xs[reader.last()]; }

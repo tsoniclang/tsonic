@@ -1,0 +1,1 @@
+export const [low, high] = [1, 9]; export function run(): int32 { return high - low; }

@@ -1,0 +1,1 @@
+export function run(): int32 { const e: uint32 = 4000000000; const n: int32 = 0; return checked(n ** e); }

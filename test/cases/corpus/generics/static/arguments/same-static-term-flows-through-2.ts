@@ -1,0 +1,1 @@
+class Dim<N extends comptime<uint32>>{}type Shape<N extends comptime<uint32>>=Dim<N>;function merge<N extends comptime<uint32>>(left:Shape<N>,right:Dim<N>):uint32{return width<N>();}function width<N extends comptime<uint32>>():uint32{return N;}function run():uint32{return merge(new Dim<2>(),new Dim<3>());}export function main(): void {}

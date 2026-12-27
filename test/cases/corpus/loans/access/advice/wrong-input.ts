@@ -1,0 +1,1 @@
+export function f(a: string, b: owned<string>): borrow<string, b> { return a; }

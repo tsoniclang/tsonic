@@ -1,0 +1,1 @@
+type Optional<T> = T | undefined; type Reverse<T> = null | T; type Ignore<T> = string;type A = Optional<Optional<string>>; type B = Reverse<string>;type C = Ignore<boolean>; type D = Ignore<null>; type E = Optional<boolean>;export function main(): void {}

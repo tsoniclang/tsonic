@@ -1,0 +1,2 @@
+function none<T>(a: T | null): T[] { return []; }
+export function run(a: int32): uint32 { const b: int32 | null = a > 0 ? a : null; const c: string | int32 | null = a > 0 ? a : null; const x: int32[] = none(b); const y: (int32 | string)[] = none(c); const z: int32[] = none(a); return x.count + y.count + z.count; }

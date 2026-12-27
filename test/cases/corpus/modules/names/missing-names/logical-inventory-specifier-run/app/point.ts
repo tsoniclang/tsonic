@@ -1,0 +1,1 @@
+export function evaluate(x: int32): int32 { return x + 2; }

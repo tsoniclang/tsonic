@@ -1,0 +1,1 @@
+class Packet { value:int32; constructor(value:int32){this.value=value;} }export function both(flag:boolean):int32{let item:Packet=new Packet(1);if(flag){const first=move(item.value);}else{const second=move(item.value);}item.value=2;return item.value;}export function main(): void {}

@@ -1,0 +1,1 @@
+function value():uint64{return +9_007_199_254_740_993;}export function main(): void {}

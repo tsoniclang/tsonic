@@ -1,0 +1,1 @@
+function broken(): boolean | void {} function other(): string {}export function main(): void {}

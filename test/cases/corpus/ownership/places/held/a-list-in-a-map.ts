@@ -1,0 +1,1 @@
+export function run(): int32 { let m = new Map<int32, int32[]>(); m[1] = [1, 2]; let more = (): uint32 => { m.clear(); return 1; }; return m.has(1) ? m[1][more()] : 0; }

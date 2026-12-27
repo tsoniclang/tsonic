@@ -1,0 +1,1 @@
+function scalar():int32{const value:int32=1;const taken=move(value);return value;}export function main(): void {}

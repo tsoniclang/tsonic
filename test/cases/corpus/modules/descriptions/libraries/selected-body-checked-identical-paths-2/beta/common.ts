@@ -1,0 +1,1 @@
+function broken(): Answer {} function other(): boolean { return helper; }

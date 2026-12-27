@@ -1,0 +1,1 @@
+function stop():never{stop()}function f(){comptime(null??stop())}export function main():void{}

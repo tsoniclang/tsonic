@@ -1,0 +1,1 @@
+export function restore(flag:boolean):int32{let value:int32=1;if(flag){const took=move(value);}value=2;return value;}export function main(): void {}

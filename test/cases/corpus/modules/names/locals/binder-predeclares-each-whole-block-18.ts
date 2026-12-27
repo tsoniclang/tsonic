@@ -1,0 +1,1 @@
+class Item{}export function main():void{const int32=1;int32(2);}

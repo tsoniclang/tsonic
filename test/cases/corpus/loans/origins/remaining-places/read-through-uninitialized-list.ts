@@ -1,0 +1,1 @@
+class Box { all: int32[]; constructor() { this.all[1]; } }

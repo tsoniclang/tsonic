@@ -1,0 +1,1 @@
+export function \uD800(): void {}

@@ -1,0 +1,2 @@
+function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): int32 { if (n === 0) return is<string>(x) ? 1 : 2; return two(y, x, n - 1); }
+export function run(n: int32): int32 { return two("a", true, n); }

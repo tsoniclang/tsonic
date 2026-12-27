@@ -1,0 +1,1 @@
+function f(a: int32): void { for (const k in a) {} }

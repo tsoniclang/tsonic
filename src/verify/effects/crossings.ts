@@ -1,39 +1,35 @@
-import { IdList } from "../../base/identity/list.js";
+import { Arena } from "../../base/identity/arena.js";
+import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import type { Slot, SlotId } from "../../core/storage/slot.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import { type mut, type uint32 } from "../../platform/core.js";
+import { Crossing, type Entry } from "../state/entries.js";
 
-// The loans inside of an owned input that some slot holds when the body is suspended. Whether the slot is needed after
-// that is known only later.
+// The grant identifies its input in this body. Demand a particular
+// input at a particular wait only once, however many uses witness it.
 export class Crossings {
-    private slots: IdList<Slot>;
-    private cuts: IdList<OperationRow>;
-    private inputs: Uint32Vector;
-    // Each slot with a suspension once, and each of these pairs with an input.
-    private pairs: PairIndex;
-    private known: PairIndex;
+    private grants: PairIndex;
+    private pending: Arena<Crossing>;
+    private needed: PairIndex;
 
     constructor() {
-        this.slots = new IdList<Slot>();
-        this.cuts = new IdList<OperationRow>();
-        this.inputs = new Uint32Vector(0xffff_ffff);
-        this.pairs = new PairIndex();
-        this.known = new PairIndex();
+        this.grants = new PairIndex();
+        this.pending = new Arena<Crossing>();
+        this.needed = new PairIndex();
     }
 
-    add(this: mut<Crossings>, slot: SlotId, cut: OperationId, input: uint32): void {
-        const next = this.inputs.count();
-        const pair = this.pairs.insert(slot.position, cut.position, next) ?? next;
-        if (this.known.insert(pair, input, 0) !== null) return;
-        this.slots.append(slot);
-        this.cuts.append(cut);
-        this.inputs.append(input);
+    any(): boolean { return this.pending.count() !== 0; }
+
+    note(this: mut<Crossings>, grant: Id<Entry>, cut: OperationId, input: uint32): Id<Crossing> {
+        const known = this.grants.insert(grant.position, cut.position, this.pending.count());
+        return known === null ? this.pending.add(new Crossing(cut, input)) : new Id<Crossing>(known);
     }
 
-    count(): uint32 { return this.inputs.count(); }
-    slot(row: uint32): SlotId { return this.slots.at(row); }
-    cut(row: uint32): OperationId { return this.cuts.at(row); }
-    input(row: uint32): uint32 { return this.inputs.at(row); }
+    require(this: mut<Crossings>, id: Id<Crossing>): void {
+        const row = this.pending.at(id);
+        this.needed.insert(row.input, row.cut.position, id.position);
+    }
+
+    count(): uint32 { return this.needed.count(); }
+    at(row: uint32): Crossing { return this.pending.at(new Id<Crossing>(this.needed.valueAt(row))); }
 }

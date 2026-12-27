@@ -1,0 +1,1 @@
+import { each } from "./native"; export function run(): void { let total: uint32 = 0; each(i => { total += 1; }); }

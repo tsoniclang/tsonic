@@ -1,0 +1,1 @@
+export function run(): int32 { const a = [[1, 2], [3, 4], [5, 6]]; const b: int32[3][2] = move(a); return b[2][1]; }

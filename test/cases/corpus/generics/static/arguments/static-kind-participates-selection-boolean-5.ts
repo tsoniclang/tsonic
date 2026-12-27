@@ -1,0 +1,1 @@
+const out=pick<3>();function pick<N extends comptime<uint32>>():uint32{return N;}function pick<N extends comptime<uint64>>():uint64{return N;}export function main(): void {}

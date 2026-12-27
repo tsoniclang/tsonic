@@ -1,0 +1,1 @@
+type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}type Inner=Self<Ref>;type Outer=Self<Ignore>;export function main(): void {}

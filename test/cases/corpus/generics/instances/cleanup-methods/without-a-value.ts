@@ -1,0 +1,1 @@
+class Box<T> { @drop end(this: mut<Box<T>>): void { throw new Error("x"); } }

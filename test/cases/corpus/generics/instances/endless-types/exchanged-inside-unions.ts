@@ -1,0 +1,1 @@
+export interface Pair<A, B> { other(): Pair<B | null, A | string>; } export function f(x: Pair<int32, boolean>): void {}

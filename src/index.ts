@@ -46,9 +46,9 @@ export function addForm(project: mut<SourceProject>, instance: string, module: s
     project.input.module(new ModuleKey(instance, module, 0), move(bytes), true);
 }
 
-export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void {
+export function nameModule(project: mut<SourceProject>, logical: string, physical: string, diagnostic: string): void {
     let input = project.input.lastModule();
-    input.paths = new SourcePaths(logical, diagnostic);
+    input.paths = new SourcePaths(logical, physical, diagnostic);
 }
 
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {

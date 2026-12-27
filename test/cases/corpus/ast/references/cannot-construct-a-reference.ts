@@ -1,0 +1,1 @@
+function fake():TypeReference{return new TypeReference();}

@@ -1,0 +1,1 @@
+import { size } from "./root.ts"; export function run(): int32 { return size; }

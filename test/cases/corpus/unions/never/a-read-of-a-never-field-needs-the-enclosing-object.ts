@@ -1,0 +1,1 @@
+class N{n:never;constructor(){}} class P{a:N;constructor(){}} class C{p:P;constructor(){const k=((this.p).a).n;new P()}}

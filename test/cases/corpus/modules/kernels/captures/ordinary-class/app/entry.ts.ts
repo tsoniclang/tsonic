@@ -1,0 +1,1 @@
+import { each } from "./native"; class Point { value: int32; constructor() { this.value = 3; } } function touch<T>(x: T): void {} export function run(point: Point): void { each(i => { touch(point); }); }

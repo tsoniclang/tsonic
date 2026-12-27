@@ -5,7 +5,7 @@ import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";
-import { type AllowedValue, fits, MarkerFact, Requires, Residual, subjectWhole, sameKind, type Statement } from "./facts.js";
+import { type AllowedValue, fits, MarkerFact, Requires, Residual, subjectReceiver, subjectWhole, sameKind, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
 // How a declaration stands in the text of its module.
@@ -58,13 +58,14 @@ export class Item {
         if (this.count() !== 1) return null;
         const row = this.at(0);
         const rule = row.fact;
-        if (!row.subject.same(subjectWhole) || row.position !== 0 || !is<Requires>(rule)) return null;
+        if (!row.subject.same(subjectWhole) || !is<Requires>(rule)) return null;
         const condition = rule.condition;
         return is<Residual>(condition) ? condition.text : null;
     }
 
     // False if the same was stated before, or if it cannot be stated about this subject.
     state(this: mut<Item>, row: Statement): boolean {
+        if (row.position !== 0 && (row.subject.same(subjectWhole) || row.subject.same(subjectReceiver))) return false;
         if (!fits(row.subject, row.fact)) return false;
         for (let position: uint32 = 0; position < this.count(); position += 1) {
             const prior = this.at(position);

@@ -1,0 +1,1 @@
+import { Time } from "./b.ts"; export function f(a: Time): int32 { return a.at(); }

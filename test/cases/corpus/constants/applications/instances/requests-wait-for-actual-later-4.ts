@@ -1,0 +1,1 @@
+const out=f<int32>();function f<T>():int32{return comptime(f<T>());}export function main(): void {}

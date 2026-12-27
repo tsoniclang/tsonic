@@ -1,0 +1,1 @@
+export function run(): float64 { const n: int32 = 2; const x: float64 = 2; return x ** n; }

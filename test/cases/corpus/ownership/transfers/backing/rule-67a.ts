@@ -1,0 +1,1 @@
+export function run(): void { let xs: string[] = ["one"]; for (const x of xs) { const y = x; } xs.clear(); }

@@ -1,0 +1,1 @@
+export function run(a: mut<(string | null)[]>): (string | null) { a.pop(); return a.remove(0); }

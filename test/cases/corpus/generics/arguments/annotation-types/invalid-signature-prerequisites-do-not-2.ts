@@ -1,0 +1,1 @@
+function f(value: (item: void) => boolean): void {}export function main(): void {}

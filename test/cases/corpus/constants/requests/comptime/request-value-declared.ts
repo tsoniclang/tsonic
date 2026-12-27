@@ -1,0 +1,1 @@
+function h(n: int32): int32 { return n; } export function run(): int32 { return (() => comptime(h(3)))(); }

@@ -1,0 +1,1 @@
+function read(flag:boolean):void{{if(flag)return;} {return;} {false;}}export function main(): void {}

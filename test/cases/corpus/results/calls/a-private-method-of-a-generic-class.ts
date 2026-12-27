@@ -1,0 +1,2 @@
+class Box<T extends ImplicitlyCopyable> { v: T; constructor(v: T) { this.v = v; } private get() { if (is<string>(this.v)) return 5; return this.v; } use(o: Box<string>): int32 { return o.get(); } }
+export function run(): int32 { return 1; }

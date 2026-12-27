@@ -2,11 +2,12 @@ import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { type BuiltIn, builtError, builtErrorText } from "../../types/builtins/operations.js";
 import { CallableConstant, type ConstantId } from "../../core/storage/constant.js";
-import { ordinaryForm } from "../../core/bodies/function.js";
+import type { BodyForm } from "../../core/bodies/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { rootScope } from "../../core/storage/marks.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
+import { EnterBody } from "../../core/bodies/release.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { faultThrow } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -69,10 +70,15 @@ export function neededByCall(machine: Machine, source: Source, code: Verified, c
     return is<Id<InstanceKey>>(target) && !source.ready(target) ? new NeededInstance(target) : null;
 }
 
-// Only ordinary functions of the program and the creation of an error may run.
+// A constructor has a receiver but, like an ordinary function, it
+// completes in this machine. A task or a sequence needs a runtime.
+function immediate(form: BodyForm): boolean {
+    return !form.waits && !form.yields;
+}
+
 function permitted(source: Source, target: InstanceId | ClosureId | BuiltIn): boolean {
-    if (is<Id<InstanceKey>>(target)) return source.instance(target).form.same(ordinaryForm);
-    if (is<Id<ClosureKey>>(target)) return source.closure(target).form.same(ordinaryForm);
+    if (is<Id<InstanceKey>>(target)) return immediate(source.instance(target).form);
+    if (is<Id<ClosureKey>>(target)) return immediate(source.closure(target).form);
     return target.same(builtError) || target.same(builtErrorText);
 }
 
@@ -87,6 +93,7 @@ function begin(machine: mut<Machine>, source: Source, id: CodeId, slots: ObjectI
     machine.enter(source, id, slots, environment);
     const root = codeOf(source, id).body.root;
     machine.open(rootScope(), root);
+    machine.depart(codeOf(source, id), new EnterBody(), null, null);
 }
 
 export function request(machine: mut<Machine>, source: Source, account: mut<Account>): void {
@@ -129,7 +136,11 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
         const content = codeOf(source, id).body.rows.slots.at(into).content;
         // Taking an owned constant with parts can exhaust the allocation allowance.
         const cell = lentConstant(taken, content) ?? take(machine, source, account, from, taken);
-        if (cell === null) return;
+        if (cell === null) {
+            // The reservation is not yet on the machine's stack.
+            account.leave();
+            return;
+        }
         if (seen === null || position !== 0) machine.memory.write(slots, into.position, cell);
         else {
             const first = receiver(machine, seen, content.owned());

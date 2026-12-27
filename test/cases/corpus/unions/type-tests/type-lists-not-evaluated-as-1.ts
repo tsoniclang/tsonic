@@ -1,0 +1,1 @@
+function change(value:mut<boolean>):boolean{return value;}function f():boolean{let state=true;return is<boolean>(change(state));}export function main(): void {}

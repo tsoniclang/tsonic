@@ -1,0 +1,1 @@
+export function run(tag: (text: string) => string): string { return tag`a`; }

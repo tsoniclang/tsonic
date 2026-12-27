@@ -1,0 +1,1 @@
+export function run(error: owned<Error>): void { error.message = "b"; }

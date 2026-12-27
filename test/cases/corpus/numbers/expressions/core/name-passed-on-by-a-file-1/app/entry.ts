@@ -1,0 +1,1 @@
+import { count as Size } from "./bridge.js"; function convert(input:uint32): Size {return Size(input);}export function main(): void {}

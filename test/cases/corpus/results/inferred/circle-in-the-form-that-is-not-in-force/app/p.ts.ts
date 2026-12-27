@@ -1,0 +1,1 @@
+function a() { return a(); } export function f(): int32 { return 2; }

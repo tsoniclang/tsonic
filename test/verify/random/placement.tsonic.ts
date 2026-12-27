@@ -1,0 +1,559 @@
+import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
+import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
+import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
+import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
+import { Arm, Facts, neverFails, type Verified, None, OperationFacts, Outcome, Use, UseDetails,
+    useEnd } from "../../../src/core/bodies/verified.js";
+import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
+import type { Program } from "../../../src/program/rows/program.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { OperationRow } from "../../../src/core/operations/operation.js";
+import { is, move, type borrow, type mut, type uint32 } from "../../../src/platform/core.js";
+import { nesting, ordered, late, Site } from "../../../src/program/reads/nesting.js";
+import { fillPrefixes } from "../../../src/verify/places/prefixes.js";
+import { ticketProgram } from "../../program/ownership/ticket.tsonic.js";
+import { failingTicketProgram } from "../../program/ownership/ending.tsonic.js";
+
+export function placedTicket(failure: boolean, delayed: boolean): boolean {
+    const program = failure ? failingTicketProgram() : ticketProgram();
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    const choices = nesting(code, delayed ? late : ordered);
+    const guard = choices.at(new Site(new Id<OperationRow>(5), 0));
+    if (guard === null || guard.producer.position !== 4 || !guard.here || guard.original !== null) return false;
+    const awaitInput = choices.at(new Site(new Id<OperationRow>(11), 0));
+    return (awaitInput === null || !awaitInput.here) && !choices.spares(new Id<OperationRow>(10))
+        && choices.at(new Site(new Id<OperationRow>(5), 1)) === null;
+}
+
+export function ticketPrefixes(failure: boolean): boolean {
+    const program = failure ? failingTicketProgram() : ticketProgram();
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let facts = new Facts(neverFails);
+    fillPrefixes(code.body, facts);
+    return facts.prefix.count() === 14 && facts.prefixes.count() === 0 && facts.sources.count() === 0;
+}
+
+function part(code: Verified, id: Id<OperationRow>): string {
+    const op = code.body.row(id).operation;
+    if (is<ArrayBuild>(op)) return "build";
+    if (is<Join>(op)) return "join";
+    if (is<Copy>(op)) return "copy";
+    if (is<Borrow>(op)) return "borrow";
+    if (is<Move>(op)) return "move";
+    if (is<Widen>(op)) return "widen";
+    if (is<Choose>(op)) return "choose";
+    if (is<Write>(op)) return "write";
+    if (!is<Call>(op) || !is<BuiltInTarget>(op.target)) return "other";
+    return op.target.operation.label;
+}
+
+export function constructionTrace(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let result = createText();
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (!is<Write>(code.body.row(id).operation)) continue;
+        const steps = code.prefix(id);
+        if (steps.count === 0) continue;
+        appendText(result, "[");
+        for (let j: uint32 = 0; j < steps.count; j += 1) {
+            const row = code.prefixRow(code.at(steps, j));
+            appendText(result, part(code, row.step));
+            if (row.canGive) appendText(result, "+");
+            for (let k: uint32 = 0; k < row.sources.count; k += 1) {
+                const source = code.source(code.at(row.sources, k));
+                if (is<Arm>(source)) appendText(result, source.yes ? ":yes" : ":no");
+                else {
+                    appendText(result, ":");
+                    appendText(result, part(code, source.step));
+                }
+            }
+            appendText(result, " ");
+        }
+        appendText(result, "]");
+    }
+    return finishText(result);
+}
+
+import { InputSlot, localSlot, resultSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
+import { Normal, ResolvedEffect } from "../../../src/core/bodies/ways.js";
+import { Possible, Replace, FirstStore, Occupied, Action, type ActionId, Flag, type FlagChange, type LivePlace, Release,
+    RemainingParts, RunEnd, Select, Whole, always, reverseDeclaration, Completed, Impossible, Next, Route, Start, type Waiting,
+    Support, SupportDetails } from "../../../src/core/bodies/release.js";
+
+// Only source writes to x. A synthetic copy, pending result or temporary is
+// independent of the occupancy of the storage under test.
+export function stores(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let result = createText();
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = code.body.row(id).operation;
+        if (!is<Write>(op)) continue;
+        const root = code.body.place(op.place).root;
+        if (!is<Id<Slot>>(root)) continue;
+        const name = code.body.slot(root).name;
+        if (name === null || name.text === null || name.text !== "x") continue;
+        const starts = code.starts(id);
+        for (let j: uint32 = 0; j < starts.count; j += 1) {
+            const start = code.at(starts, j);
+            if (!is<Replace>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+            const prior = code.replaced(start);
+            appendText(result, is<FirstStore>(prior) ? "F" : is<Occupied>(prior) ? "O" : "C");
+        }
+    }
+    return finishText(result);
+}
+
+import { IdList } from "../../../src/base/identity/list.js";
+import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
+import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
+import { Place, type PlaceId, type Step } from "../../../src/core/storage/place.js";
+import { Run } from "../../../src/core/storage/run.js";
+import { mutablePassing, ownedPassing } from "../../../src/types/rows/type-rows.js";
+import { askRight, Course } from "../../../src/verify/effects/course.js";
+import { Effects } from "../../../src/verify/effects/effects.js";
+import { compareAccess, compareParent, compareRetained, compareTransfer, Comparisons } from "../../../src/verify/places/demands.js";
+import { solveComparisons } from "../../../src/verify/places/overlap.js";
+import { Records } from "../../../src/verify/places/records.js";
+import { verifyComparisons } from "../../../src/verify/state/evidence.js";
+import { afterOperation, beforeOperation, completedRoute, enteringBody, Points } from "../../../src/verify/state/recording.js";
+import { addField, addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
+
+function copiedInputs(size: uint32): Body {
+    let rows = new BodyRows();
+    rows.scopes.add(new ScopeMark());
+    let slots = new IdList<Slot>();
+    let ids = new IdList<OperationRow>();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const slot = rows.slots.add(new Slot(new InputSlot(i), typeAt(0), ownedPassing, null, rootScope()));
+        slots.append(slot);
+        rows.places.add(new Place(slot, new Run<Step>(0, 0), typeAt(0)));
+    }
+    for (let i: uint32 = 0; i < size; i += 1) {
+        const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, rootScope()));
+        ids.append(rows.operations.add(new OperationRow(at(i), new Copy(result, new Id<Place>(i % 2)))));
+    }
+    const block = rows.block(ids);
+    const inputs = rows.pool.run(slots);
+    return new Body(move(rows), inputs, new Run<Slot>(0, 0), null, block);
+}
+
+// At the last point each even copy came from input zero, each odd copy
+// from one. No other copy in the intervening suffix can change the pair.
+export function copyComparisons(size: uint32): uint32 {
+    const body = copiedInputs(size);
+    let types = new Types();
+    addType(types, "nothing", false, "");
+    const evidence = new Answers("", types, "");
+    const effects = new Effects(0);
+    const course = new Course(body, effects, evidence, askRight);
+    let records = new Records(body, evidence, true);
+    let point = records.points.point(0, enteringBody, 0);
+    for (let i: uint32 = 0; i < size; i += 1) {
+        const before = records.points.point(i, beforeOperation, 0);
+        records.points.edge(point, before, completedRoute, null);
+        point = records.points.point(i, afterOperation, 0);
+        records.points.edge(before, point, completedRoute, null);
+    }
+    for (let i: uint32 = 0; i < size; i += 1) records.comparisons.ask(point, i + 2, 1, compareParent);
+    solveComparisons(course, records);
+    verifyComparisons(records.points, records.comparisons);
+    for (let i: uint32 = 0; i < size; i += 1) {
+        const id = records.comparisons.request(point, i + 2, 1, compareParent);
+        if (!records.comparisons.paired(id, i % 2, 1) || records.comparisons.paired(id, 1 - i % 2, 1)) return 0;
+    }
+    return records.comparisons.count();
+}
+
+// Every request must account for its immediate edge, even after its
+// supplier changes. Register the entire chain before the seed.
+export function comparisonChain(count: uint32): boolean {
+    let table = new Comparisons();
+    const first = table.ask(0, 3, 4, compareParent);
+    let last = first;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const next = table.ask(i + 1, 3, 4, compareParent);
+        table.require(last, i + 7, next);
+        last = next;
+    }
+    table.seed(last, 1);
+    table.offer(last, 3, 4);
+    if (!table.solve() || !table.paired(first, 3, 4) || table.paired(first, 4, 3)) return false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (!table.accounts(i, i + 7) || table.accounts(i, i + 8)) return false;
+    }
+    table.reopen(last);
+    if (table.settledAt(0) || table.solve()) return false;
+    table.exclude(last, 1, 0);
+    if (!table.solve() || table.paired(first, 3, 4)) return false;
+    const proof = table.exclusion(last, 1);
+    if (proof === null || proof !== 0) return false;
+    if (table.exclusion(first, 7) !== null) return false;
+    table.reopen(first);
+    table.seed(first, 6);
+    table.offer(first, 4, 3);
+    if (table.solve()) return false;
+    table.require(first, 7, last);
+    return table.solve() && table.paired(first, 4, 3) && !table.paired(last, 4, 3);
+}
+
+export function comparisonCycle(sameEdge: boolean): boolean {
+    let table = new Comparisons();
+    const a = table.ask(0, 3, 4, compareParent);
+    const b = table.ask(1, 3, 4, compareParent);
+    const c = table.ask(2, 3, 4, compareParent);
+    table.require(a, 0, b);
+    table.require(b, 1, a);
+    if (table.solve()) return false;
+    table.seed(c, 2);
+    table.offer(c, 4, 5);
+    if (table.solve()) return false;
+    table.rename(b, sameEdge ? 1 : 3, c, 9, null);
+    if (!table.solve() || !table.paired(a, 9, 5) || table.paired(a, 4, 5)) return false;
+    if (!table.accounts(1, 1) || table.accounts(1, 3) === sameEdge) return false;
+    table.require(c, 4, a);
+    return table.solve() && table.paired(c, 4, 5) && table.paired(c, 9, 5) && !table.paired(a, 4, 5);
+}
+
+import { Continuations } from "../../../src/verify/checks/continuations.js";
+
+export function sameVisits(): boolean {
+    const body = copiedInputs(8);
+    let full = new Continuations(body, true);
+    let local = new Continuations(body, false);
+    for (let i: uint32 = 0; i < 8; i += 1) {
+        const op = new Id<OperationRow>(i);
+        full.before(op);
+        local.before(op);
+        if (full.here !== local.here || full.points.incoming(full.here) !== 1) return false;
+        full.finished(op);
+        local.finished(op);
+        if (full.here !== local.here || full.points.incoming(full.here) !== 1) return false;
+    }
+    if (full.points.count() !== 17 || local.points.count() !== 17) return false;
+    for (let i: uint32 = 0; i < 17; i += 1) {
+        if (full.points.phase(i) !== local.points.phase(i) || full.points.site(i) !== local.points.site(i)) return false;
+        if (full.points.frame(i) !== local.points.frame(i)) return false;
+    }
+    const nested = local.points.point(7, beforeOperation, 1);
+    return nested === 17 && local.points.point(7, beforeOperation, 0) === 15
+        && local.points.point(7, afterOperation, 0) === 16 && local.points.point(7, beforeOperation, 1) === nested;
+}
+
+export function unrecordedPredecessors(): uint32 {
+    let points = new Points(false);
+    const entry = points.point(0, enteringBody, 0);
+    return points.incoming(entry);
+}
+
+import { Edge, wayCompleted, wayFailed } from "../../../src/core/bodies/edge.js";
+import { Origin, roleImplicitCopy } from "../../../src/core/storage/origin.js";
+
+// The suffix ends an owner that carries a mutable grant to the tested
+// backing. Its own place is disjoint from the supplying read.
+function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
+    const scope = rootScope();
+    const flags = new Run<FlagChange>(0, 0);
+    const flag = facts.flags.add(new Flag(scope, true, flags));
+    const none = new Impossible(facts.proofs.add(new ResolvedEffect()));
+    const finish = facts.releases.add(new Release(owner, typeAt(0), always, false));
+    const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
+    const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
+    const details = new SupportDetails(null, new Run<Step>(0, 0), false);
+    const support = facts.supports.add(new Support(owner, backing, mutablePassing, details));
+    const access = new UseDetails(new None(), ownedPassing, facts.pool.single(support), new Run<Start>(0, 0));
+    const use = facts.uses.add(new Use(end, 0, useEnd, owner, access));
+    facts.actionUses.append(facts.pool.single(use));
+    facts.actionUses.append(new Run<Use>(0, 0));
+    return choice;
+}
+
+// A Select on the completed edge has a common suffix after either arm.
+// Only its last end touches the prefix when the stored place is selected.
+export function prefixAfterSelect(same: boolean): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const value = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, scope));
+    const other = rows.slots.add(new Slot(new InputSlot(1), typeAt(0), ownedPassing, null, scope));
+    const copy = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, scope));
+    const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, scope));
+    const place = rows.places.add(new Place(value, new Run<Step>(0, 0), typeAt(0)));
+    const sibling = rows.places.add(new Place(other, new Run<Step>(0, 0), typeAt(0)));
+    const changed = same ? place : sibling;
+    const read = rows.operations.add(new OperationRow(new Origin(at(0).node, roleImplicitCopy), new Copy(copy, place)));
+    const item = rows.taken.add(copy);
+    const parts = rows.pool.single(item);
+    const join = rows.operations.add(new OperationRow(at(1), new Join(result, parts)));
+    const write = rows.operations.add(new OperationRow(at(2), new Write(place, result, null)));
+    let ids = new IdList<OperationRow>();
+    ids.append(read);
+    ids.append(join);
+    ids.append(write);
+    const block = rows.block(ids);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    let facts = new Facts(neverFails);
+    const choice = suffix(facts, sibling, changed);
+    const first = facts.starts.add(new Start(new Edge(read, wayCompleted), null, null));
+    const last = facts.starts.add(new Start(new Replace(write), null, null));
+    facts.answers.append(new Possible(facts.routes.add(new Route(new Normal(), choice, new Next(join)))));
+    facts.answers.append(new Possible(facts.routes.add(new Route(new Normal(), null, new Completed(write)))));
+    const occupied = facts.parts.add(new RemainingParts(value, new Whole(), reverseDeclaration));
+    facts.replaced.append(null);
+    facts.replaced.append(facts.replacements.add(new Occupied(occupied)));
+    const reached = new Outcome(true, false, true);
+    const live = new Run<LivePlace>(0, 0);
+    const waits = new Run<Waiting>(0, 0);
+    const empty = new Run<Use>(0, 0);
+    facts.operations.append(new OperationFacts(reached, facts.pool.single(first), live, waits, empty));
+    facts.operations.append(new OperationFacts(reached, new Run<Start>(0, 0), live, waits, empty));
+    facts.operations.append(new OperationFacts(reached, facts.pool.single(last), live, waits, empty));
+    fillPrefixes(body, facts);
+    return facts.prefixes.at(facts.pool.at(facts.prefix.at(write), 1)).canGive;
+}
+
+// Exactly the same point and ordered positions participate in four different
+// checks. A result registered for one check cannot settle another.
+export function distinctQuestions(): boolean {
+    let table = new Comparisons();
+    const transfer = table.ask(7, 1, 1, compareTransfer);
+    const parent = table.ask(7, 1, 1, compareParent);
+    const access = table.ask(7, 1, 1, compareAccess);
+    const retained = table.ask(7, 1, 1, compareRetained);
+    if (table.count() !== 4 || !table.ask(7, 1, 1, compareParent).same(parent)) return false;
+    table.exclude(transfer, 3, 1);
+    table.exclude(parent, 3, 2);
+    if (table.solve()) return false;
+    table.seed(access, 3);
+    table.offer(access, 1, 1);
+    if (table.solve()) return false;
+    table.exclude(retained, 3, 4);
+    if (!table.solve()) return false;
+    return table.request(7, 1, 1, compareTransfer).same(transfer) && table.request(7, 1, 1, compareParent).same(parent)
+        && table.request(7, 1, 1, compareAccess).same(access) && table.request(7, 1, 1, compareRetained).same(retained)
+        && table.paired(access, 1, 1) && !table.paired(transfer, 1, 1) && !table.paired(parent, 1, 1) && !table.paired(retained, 1, 1);
+}
+
+import { Counter } from "../../../src/diagnostics/counter.js";
+import { budgetWork } from "../../../src/diagnostics/dimensions.js";
+import { Reports } from "../../../src/diagnostics/reports.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
+import { Forward } from "../../../src/verify/checks/forward.js";
+import { Ownership } from "../../../src/verify/checks/ownership.js";
+import { Suppliers } from "../../../src/verify/effects/suppliers.js";
+import { Fallible } from "../../../src/verify/obligations/fallible.js";
+import { conditionsOf } from "../../../src/verify/places/conditions.js";
+import { empty, full, type State } from "../../../src/verify/state/state.js";
+import type { Subject } from "../../../src/verify/state/subjects.js";
+
+// Two live locals, one with a known field. A failed result loses only
+// its slot and field. A normal scope end also clears the other local.
+export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes: uint32): boolean {
+    let rows = new BodyRows();
+    rows.scopes.add(new ScopeMark());
+    const scope = rows.scopes.add(new ScopeMark());
+    const first = rows.slots.add(new Slot(localSlot, typeAt(0), ownedPassing, null, scope));
+    const second = rows.slots.add(new Slot(localSlot, typeAt(1), ownedPassing, null, scope));
+    let ids = new IdList<OperationRow>();
+    const inner = rows.block(ids);
+    const end = rows.operations.add(new OperationRow(at(3), new Scope(scope, inner)));
+    ids.append(end);
+    const block = rows.block(ids);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    let types = new Types();
+    addType(types, "nothing", false, "");
+    addField(types, 1, "owned");
+    addType(types, "nothing", false, "");
+    const evidence = new Answers("", types, "");
+    const effects = new Effects(0);
+    const course = new Course(body, effects, evidence, askRight);
+    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 100), new AnalysisLimits(128, 10000, 100),
+        new EvaluationLimits(100, 100, 1000));
+    let setup = new Reports(limits, new Counter(budgetWork, 10000));
+    const conditions = conditionsOf(course, course.fillers, setup);
+    if (conditions === null) return false;
+    const suppliers = new Suppliers(course.body.rows, course.fillers);
+    let fallible = new Fallible(course, suppliers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let walk = new Forward<Subject, State>(body, conditions, true);
+    const slot = rule.records.subjects.slot(first);
+    walk.facts.set(slot, full());
+    walk.facts.set(rule.records.subjects.slot(second), full());
+    if (part) walk.facts.set(rule.records.subjects.field(slot, 0), empty());
+    const before = walk.facts.mark();
+    let reports = new Reports(limits, new Counter(budgetWork, budget));
+    const ok = loss ? rule.lose(walk.facts, scope, new Edge(end, wayFailed), first, reports)
+        : rule.forget(walk.facts, scope, end, reports);
+    if (ok !== (changes !== 0) || ok === reports.stopped()) return false;
+    if (rule.records.returns.loses(end) !== (loss && ok)) return false;
+    if (ok && reports.spend(1)) return false;
+    return walk.facts.logged() === before + changes && walk.facts.mark() === before + changes;
+}
+
+import { OwnerStep } from "../../../src/verify/places/lists.js";
+import { Departure } from "../../../src/verify/places/journal.js";
+
+// A constructor with a whole receiver (no fields) and one owned input.
+// If input cleanup fails, the receiver has not reached the caller.
+export function receiverOnFailure(fails: boolean): boolean {
+    let rows = new BodyRows();
+    const root = rows.scopes.add(new ScopeMark());
+    const input = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, root));
+    const result = rows.slots.add(new Slot(resultSlot, typeAt(1), ownedPassing, null, root));
+    let ids = new IdList<OperationRow>();
+    ids.append(rows.operations.add(new OperationRow(at(0), new Begin(result, typeAt(1)))));
+    const leave = rows.operations.add(new OperationRow(at(1), new Leave(new ReturnExit(result))));
+    ids.append(leave);
+    const block = rows.block(ids);
+    const inputs = rows.pool.single(input);
+    const body = new Body(move(rows), inputs, new Run<Slot>(0, 0), new Result(typeAt(1), ownedPassing), block);
+    let types = new Types();
+    addType(types, "release", false, fails ? "unreliable" : "");
+    addType(types, "release", false, "");
+    const evidence = new Answers("", types, "");
+    const effects = new Effects(0);
+    const course = new Course(body, effects, evidence, askRight);
+    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 100), new AnalysisLimits(128, 10000, 100),
+        new EvaluationLimits(100, 100, 1000));
+    let reports = new Reports(limits, new Counter(budgetWork, 10000));
+    const conditions = conditionsOf(course, course.fillers, reports);
+    if (conditions === null) return false;
+    const suppliers = new Suppliers(course.body.rows, course.fillers);
+    let fallible = new Fallible(course, suppliers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let walk = new Forward<Subject, State>(body, conditions, true);
+    rule.begin(walk.facts);
+    if (!walk.run(course, rule, reports) || reports.stopped() || rule.records.returns.loses(leave)) return false;
+    let ended = false;
+    let delivered = false;
+    for (let i: uint32 = 0; i < rule.records.journal.count(); i += 1) {
+        const row = rule.records.journal.at(i);
+        if (!is<Departure>(row) || !row.edge.operation.same(leave)) continue;
+        const list = rule.records.lists.at(row.releases);
+        const id = list.step;
+        if (id === null || list.rest === null || list.rest.position !== 0 || !row.scope.same(root)) return false;
+        const step = rule.records.lists.step(id);
+        if (!is<OwnerStep>(step) || step.flagged) return false;
+        if (row.edge.way.same(wayFailed)) {
+            if (ended || !step.subject.same(rule.records.subjects.slot(result))) return false;
+            ended = true;
+        } else {
+            if (delivered || !step.subject.same(rule.records.subjects.slot(input))) return false;
+            delivered = true;
+        }
+    }
+    return delivered && ended === fails;
+}
+
+import { Caller, CallerError, descendingIndex, EndRemaining, Install, Lose, Range, Shorten } from "../../../src/core/bodies/release.js";
+import { Value } from "../../../src/core/bodies/ways.js";
+import { Await } from "../../../src/core/operations/control.js";
+
+// If the loss is conditional, the store must set its flag and the loss
+// must clear it, including when ending the held result fails.
+function selectedLoss(code: Verified, first: ActionId, result: Value): ActionId | null {
+    const action = code.action(first);
+    const select = action.work;
+    if (!is<Select>(select)) return first;
+    if (action.then !== null || select.no !== null || select.yes === null) return null;
+    const flag = code.flag(select.flag);
+    if (flag.start || flag.changes.count !== 2) return null;
+    let set = false;
+    let clear = false;
+    for (let i: uint32 = 0; i < flag.changes.count; i += 1) {
+        const change = code.change(code.at(flag.changes, i));
+        const at = change.at;
+        if (!is<Id<Action>>(at) || change.unless !== null) return null;
+        if (!change.value) clear = at.same(select.yes);
+        else {
+            const work = code.action(at).work;
+            if (!is<Install>(work)) return null;
+            const place = code.body.place(work.place);
+            set = is<Id<Slot>>(place.root) && place.root.same(result.slot) && place.steps.count === 0;
+        }
+    }
+    return set && clear ? select.yes : null;
+}
+
+// The return is owned by the caller if ending a succeeds. Only the failure
+// route may consume b, and neither outcome of that loss can consume it again.
+export function lossAfterEnd(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let seen = false;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<Start>(i);
+        const answer = code.answer(start);
+        if (!is<Possible>(answer)) continue;
+        const route = code.route(answer.route);
+        const delivered = route.to;
+        if (!is<Caller>(delivered)) continue;
+        if (seen || !is<Value>(delivered.result) || route.first === null) return false;
+        const end = code.action(route.first);
+        if (!is<RunEnd>(end.work) || end.then !== null || !is<Possible>(end.failure)) return false;
+        const failed = code.route(end.failure.route);
+        if (!is<CallerError>(failed.to) || failed.first === null) return false;
+        const selected = selectedLoss(code, failed.first, delivered.result);
+        if (selected === null) return false;
+        const loss = code.action(selected);
+        const work = loss.work;
+        if (!is<Lose>(work) || !is<Value>(work.result) || !work.result.slot.same(delivered.result.slot)) return false;
+        if (loss.then !== null || (is<Possible>(loss.failure) && code.route(loss.failure.route).first !== null)) return false;
+        seen = true;
+    }
+    return seen;
+}
+
+// The range records the actual shortening call and its saved receiver.
+// After the range reports failure there is no second traversal of it.
+export function oneRange(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let seen = false;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const site = code.start(id).site;
+        if (!is<Shorten>(site)) continue;
+        const answer = code.answer(id);
+        if (seen || !is<Possible>(answer)) return false;
+        const first = code.route(answer.route).first;
+        if (first === null) return false;
+        const end = code.action(first);
+        const work = end.work;
+        if (!is<EndRemaining>(work) || end.then !== null || !is<Possible>(end.failure)) return false;
+        const parts = code.remaining(work.parts);
+        const call = code.body.row(site.call).operation;
+        if (!is<Call>(call) || !is<Range>(parts.live) || !parts.live.bounds.same(site.call)) return false;
+        const receiver = code.body.taken(code.body.at(call.inputs, 0));
+        if (!is<Id<Slot>>(receiver) || !parts.source.same(receiver) || !parts.order.same(descendingIndex)) return false;
+        const failed = code.route(end.failure.route);
+        if (failed.first !== null || !is<CallerError>(failed.to)) return false;
+        seen = true;
+    }
+    return seen;
+}
+
+export function awaits(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let result = createText();
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (is<Await>(code.body.row(id).operation)) appendText(result, code.fails(id) ? "F" : "N");
+    }
+    return finishText(result);
+}
+
+export function widenedField(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    const choices = nesting(code, late);
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (!is<Call>(code.body.row(id).operation)) continue;
+        const answer = choices.at(new Site(id, 0));
+        if (answer === null || answer.original === null) return false;
+        const original = answer.original;
+        const copy = code.body.row(original.copy).operation;
+        if (!is<Copy>(copy) || !original.place.same(copy.place) || original.via.count !== 2) return false;
+        return is<Widen>(code.body.row(choices.via(original.via, 0)).operation)
+            && is<Borrow>(code.body.row(choices.via(original.via, 1)).operation);
+    }
+    return false;
+}

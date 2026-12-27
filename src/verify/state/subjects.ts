@@ -1,8 +1,9 @@
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
+import type { ScopeId } from "../../core/storage/marks.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
@@ -90,6 +91,8 @@ export class Subjects {
     private rest: Uint32Vector;
     // How many parts below each subject are known. A question about all of them costs this much.
     private sizes: Uint32Vector;
+    // Only the additional parts. Scopes already counts the slots.
+    private scopeSizes: Uint32Vector;
 
     constructor(body: Body, evidence: Evidence, judges: boolean) {
         let rows = new Arena<Subject>();
@@ -113,12 +116,15 @@ export class Subjects {
         this.below = move(below);
         this.rest = move(rest);
         this.sizes = move(sizes);
+        this.scopeSizes = zeros(body.rows.scopes.count());
     }
 
     at(id: SubjectId): borrow<Subject, this> { return this.rows.at(id); }
     count(): uint32 { return this.rows.count(); }
 
     parts(id: SubjectId): uint32 { return this.sizes.at(id.position); }
+
+    scopeParts(scope: ScopeId): uint32 { return this.scopeSizes.at(scope.position); }
 
     slot(id: SlotId): SubjectId { return new Id<Subject>(id.position); }
 
@@ -142,9 +148,14 @@ export class Subjects {
         while (true) {
             const size = this.sizes.at(at.position);
             this.sizes.replace(at.position, size + 1);
-            const object = this.object(at);
-            if (object.same(at)) return;
-            at = object;
+            const row = this.at(at);
+            if (is<SlotSubject>(row)) {
+                const scope = this.body.rows.slots.at(row.slot).scope.position;
+                const parts = this.scopeSizes.at(scope);
+                this.scopeSizes.replace(scope, parts + 1);
+                return;
+            }
+            at = is<FieldSubject>(row) ? row.object : row.first;
         }
     }
 

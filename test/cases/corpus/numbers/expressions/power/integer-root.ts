@@ -1,0 +1,1 @@
+export function run(): float64 { const r = 2 ** 0.5; return r; }

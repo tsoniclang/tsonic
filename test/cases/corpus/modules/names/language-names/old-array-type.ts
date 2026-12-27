@@ -1,0 +1,1 @@
+export function run(a: FixedArray<int32, 3>): void {}

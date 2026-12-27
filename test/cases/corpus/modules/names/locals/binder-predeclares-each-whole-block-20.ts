@@ -1,0 +1,1 @@
+class Item{}export function main():void{let Item=1;new Item();}

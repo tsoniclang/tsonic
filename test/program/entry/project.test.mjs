@@ -15,10 +15,10 @@ before(async () => {
     api = await compileClient("test/program/entry/project.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100, steps = 10000 } = {}) {
+function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100, steps = 10000, work = 100000000 } = {}) {
     const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, diagnostics);
-    api.limitAnalysis(project, 128, 100000000, instances);
+    api.limitAnalysis(project, 128, work, instances);
     api.limitEvaluation(project, steps, 128, 100000);
     for (const [path, text] of Object.entries(files)) api.addModule(project, "app", path, Buffer.from(text));
     for (const path of roots) api.addRoot(project, "app", path);
@@ -288,6 +288,42 @@ test("a transfer blames the rejected input or the escaping expression", () => {
         const result = check({ "entry.ts": text });
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, site]]);
     }
+});
+
+test("each spread reserves room for only the following individual elements", () => {
+    const prefix = "export function main(): void { const xs: int32[] = [4]; const ys: int32[] = [5]; ";
+    for (const [literal, counts] of [
+        ["[0, ...xs, 1, 2, ...move(ys), ...xs, 3]", [3, 1, 1]],
+        ["[...xs, 1, ...ys, ...xs]", [1, 0, 0]],
+    ]) {
+        const program = accepted(application(prefix + "const all: int32[] = " + literal + "; }"));
+        assert.deepEqual([...api.appendCounts(program)], counts, literal);
+    }
+});
+
+test("hold sites on both ends cover the destination or subscript", () => {
+    const prefix = "class P { x: int32 | null; constructor() { this.x = null; } } " +
+        "function v(): int32 { return 1; } function i(): uint32 { return 0; } export function main(): void { ";
+    for (const [statement, site, pairs] of [
+        ["let p = new P(); p.x = v();", "p.x", 1],
+        ["let p = new P(); p.x ??= v();", "p.x", 1],
+        ["let a: int32[2] = [1, 2]; a[i()] = v();", "a[i()]", 2],
+    ]) {
+        const text = prefix + statement + " }";
+        const start = text.indexOf(site);
+        const expected = Array.from({ length: pairs * 2 }, () => [start, start + site.length]).flat();
+        assert.deepEqual([...api.holdSites(accepted(application(text)))], expected, statement);
+    }
+});
+
+test("hold sites for a choice identify each receiver and resume at the subscript", () => {
+    const subscript = "(flag() ? x : y)[i()]";
+    const text = "function i(): uint32 { return 0; } function flag(): boolean { return true; } " +
+        "export function main(): void { let x: int32[1] = [1]; let y: int32[1] = [2]; const n = " + subscript + "; }";
+    const start = text.indexOf(subscript);
+    const x = start + subscript.indexOf("x"), y = start + subscript.indexOf("y");
+    const end = start + subscript.length;
+    assert.deepEqual([...api.holdSites(accepted(application(text)))], [x, x + 1, start, end, y, y + 1, start, end]);
 });
 
 checkCollections(check, accepted);

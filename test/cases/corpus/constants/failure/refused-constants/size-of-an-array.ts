@@ -1,0 +1,1 @@
+export function run(): uint32 { const m: uint32 = "x"; const a: uint8[m] = [1]; return uint32(a[0]); }

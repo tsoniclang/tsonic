@@ -14,7 +14,7 @@ import { categoryHandle } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { kindApplication, kindCallable, kindInterface, kindMutex, kindNominal, kindRecord, kindSelf, kindUnion, kindVariable,
-    kindWildcard } from "../../types/domains/domains.js";
+    kindWildcard, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -131,12 +131,15 @@ class Search {
     private owners: List<Owner>;
     private pending: List<Part>;
     answer: Callbacks;
+    // The work query follows only the contents of a result. A callable signature is not a contained value.
+    private work: boolean | null;
 
     constructor() {
         this.known = new PairIndex();
         this.owners = createList<Owner>();
         this.pending = createList<Part>();
         this.answer = new Callbacks();
+        this.work = null;
     }
 
     private add(this: mut<Search>, owner: uint32, type: TypeId, way: Way): void {
@@ -218,6 +221,10 @@ class Search {
         const types = headers.types();
         const type = part.type;
         const kind = types.kind(type);
+        if (this.work !== null) {
+            if (produces(kind)) this.work = true;
+            if (this.work || kind.same(kindCallable) || kind.same(kindInterface)) return;
+        }
         if (kind.same(kindCallable)) this.callable(types, part);
         else if (kind.same(kindInterface)) this.answer.hide();
         else if (kind.same(kindNominal)) this.nominal(headers, bindings, part);
@@ -242,6 +249,14 @@ class Search {
         }
     }
 
+    resultWork(this: mut<Search>, headers: Headers, bindings: Bindings, result: TypeId, site: Span, reports: mut<Reports>): boolean {
+        this.work = false;
+        appendRow(this.owners, new Owner(null));
+        this.add(0, result, new Way(false, false));
+        if (!this.run(headers, bindings, site, reports)) return false;
+        return (this.work ?? false) || this.answer.open;
+    }
+
     // Starts at a value that goes to the operation. False if the work is refused.
     input(this: mut<Search>, headers: Headers, bindings: Bindings, value: Value, reports: mut<Reports>): boolean {
         appendRow(this.owners, new Owner(null));
@@ -257,13 +272,19 @@ class Search {
     }
 
     private run(this: mut<Search>, headers: Headers, bindings: Bindings, site: Span, reports: mut<Reports>): boolean {
-        while (rowCount(this.pending) !== 0) {
+        while (rowCount(this.pending) !== 0 && !(this.work ?? false)) {
             const part = popRow(this.pending);
             if (!reports.admitWork(chargeHeaders, 1, site)) return false;
             this.visit(headers, bindings, part);
         }
         return true;
     }
+}
+
+// A still open field may supply work when the operation is applied.
+export function carriesWork(bindings: Bindings, headers: Headers, result: TypeId, site: Span, reports: mut<Reports>): boolean {
+    let search = new Search();
+    return search.resultWork(headers, bindings, result, site, reports);
 }
 
 // Why the operation cannot get the functions that it can get through an input with this type, or null.
@@ -292,7 +313,7 @@ function direct(types: Types, type: TypeId): boolean {
 function fits(types: Types, value: Value, rule: CallRule, answer: Callbacks): boolean {
     if (!rule.stated) return true;
     if (!answer.found && !answer.open) return false;
-    if (!rule.overlapping || rule.refusal !== null || !value.access.mutable()) return true;
+    if (!rule.overlapping || !value.access.mutable()) return true;
     return !direct(types, value.type);
 }
 
@@ -377,8 +398,15 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
         let check = new Check(syntax.span(node), contract);
         if (!check.inputs(bindings, headers, id, header.signature, reports)
             || !check.result(bindings, headers, syntax.span(result), reports)) return false;
-        const reason = check.reason;
-        if (reason !== null && headers.rules(contract).effects.unsupported === null) headers.refuse(contract, reason);
+        const site = syntax.span(result);
+        const work = carriesWork(bindings, headers, headers.types().resultType(header.signature), site, reports);
+        if (reports.stopped()) return false;
+        const effects = headers.rules(contract).effects;
+        if (!work && effects.statedWork && !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))) return false;
+        const reason = effects.unsupported ?? check.reason;
+        if ((effects.unsupported === null && reason !== null) || (!work && (effects.executionMayFail || effects.closeMayFail))) {
+            headers.completeRules(contract, effects.applied(effects.ends, reason, work));
+        }
     }
     return true;
 }

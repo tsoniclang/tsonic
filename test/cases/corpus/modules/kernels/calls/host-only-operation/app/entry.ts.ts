@@ -1,0 +1,1 @@
+import { each, host } from "./native"; export function run(): void { each(i => { host(); }); }

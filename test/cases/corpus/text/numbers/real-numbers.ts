@@ -1,0 +1,1 @@
+export function run(text: string): string { return `${float64.parse(text) ?? -1.0} ${float32.parse(text) ?? -1.0}`; }

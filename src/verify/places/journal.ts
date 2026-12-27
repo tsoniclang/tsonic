@@ -1,14 +1,29 @@
+import type { Step } from "../../core/storage/place.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { ListId } from "./lists.js";
 import type { StateId } from "../state/state.js";
 import type { SubjectId } from "../state/subjects.js";
+
+// A checked projection awaiting allocation after the body walk.
+export class NewPlace {
+    readonly slot: SlotId;
+    readonly steps: List<Step>;
+    readonly type: TypeId;
+
+    constructor(slot: SlotId, steps: owned<List<Step>>, type: TypeId) {
+        this.slot = slot;
+        this.steps = move(steps);
+        this.type = type;
+    }
+}
 
 export class Misuse implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
@@ -17,17 +32,25 @@ export class Misuse implements ImplicitlyCopyable {
     // What to write instead, if the code alone does not say it.
     readonly advice: string | null;
 
-    private constructor(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null) {
+    // Different saved returns can lose the one result on the same way out.
+    readonly displaced: Edge | null;
+
+    private constructor(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null, displaced: Edge | null) {
+        this.displaced = displaced;
         this.code = code;
         this.site = site;
         this.related = related;
         this.advice = advice;
     }
 
-    static plain(code: DiagnosticCode, site: Span, related: Span | null): Misuse { return new Misuse(code, site, related, null); }
+    static plain(code: DiagnosticCode, site: Span, related: Span | null): Misuse { return new Misuse(code, site, related, null, null); }
 
     static advised(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null): Misuse {
-        return new Misuse(code, site, related, advice);
+        return new Misuse(code, site, related, advice, null);
+    }
+
+    static lostResult(code: DiagnosticCode, site: Span, related: Span, advice: string | null, edge: Edge): Misuse {
+        return new Misuse(code, site, related, advice, edge);
     }
 }
 
@@ -37,21 +60,33 @@ export class Departure implements ImplicitlyCopyable {
     readonly edge: Edge;
     readonly releases: ListId;
 
-    constructor(scope: ScopeId, edge: Edge, releases: ListId) {
+    // A regular crossing observes the holdings at this log position. A
+    // separate loss after a failing end has no ordinary crossing of its own.
+    readonly log: uint32 | null;
+    readonly waited: ListId;
+
+    constructor(scope: ScopeId, edge: Edge, releases: ListId, log: uint32 | null, waited: ListId) {
+        this.log = log;
+        this.waited = waited;
         this.scope = scope;
         this.edge = edge;
         this.releases = releases;
     }
 }
 
-// What a write releases before it stores.
+// Settled presence before replacement is independent of the work of
+// ending the old value. An indirect destination has no tracked subject.
 export class Replacement implements ImplicitlyCopyable {
     readonly operation: OperationId;
     readonly releases: ListId;
+    readonly before: StateId;
+    readonly subject: SubjectId | null;
 
-    constructor(operation: OperationId, releases: ListId) {
+    constructor(operation: OperationId, releases: ListId, before: StateId, subject: SubjectId | null) {
         this.operation = operation;
         this.releases = releases;
+        this.before = before;
+        this.subject = subject;
     }
 }
 
@@ -94,14 +129,38 @@ export class Pause implements ImplicitlyCopyable {
 
 export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause;
 
-// What the walk finds out. A round of a loop cuts it back to its start, so each entry comes from the last round.
-export class Journal {
-    private entries: List<Entry>;
+// A diagnostic can be produced outside the walk. Each piece of evidence
+// belongs to one concrete point, including its matched finalizer frame.
+class Noted implements ImplicitlyCopyable {
+    readonly entry: Entry;
+    readonly point: uint32 | null;
 
-    constructor() { this.entries = createList<Entry>(); }
+    constructor(entry: Entry, point: uint32 | null) {
+        this.entry = entry;
+        this.point = point;
+    }
+}
+
+export class Journal {
+    private entries: List<Noted>;
+
+    constructor() { this.entries = createList<Noted>(); }
 
     count(): uint32 { return rowCount(this.entries); }
-    at(position: uint32): Entry { return rowAt(this.entries, position); }
-    add(this: mut<Journal>, entry: Entry): void { appendRow(this.entries, entry); }
-    rewind(this: mut<Journal>, count: uint32): void { while (rowCount(this.entries) > count) popRow(this.entries); }
+    at(position: uint32): Entry { return rowAt(this.entries, position).entry; }
+
+    pointAt(position: uint32): uint32 {
+        const point = rowAt(this.entries, position).point;
+        if (point === null) throw new Error("A finding has no flow point");
+        return point;
+    }
+
+    add(this: mut<Journal>, finding: Misuse): void { appendRow(this.entries, new Noted(finding, null)); }
+
+    note(this: mut<Journal>, point: uint32, entry: Entry): void { appendRow(this.entries, new Noted(entry, point)); }
+
+    rewind(this: mut<Journal>, count: uint32): void {
+        if (count > this.count()) throw new Error("Invalid journal mark");
+        while (this.count() > count) popRow(this.entries);
+    }
 }

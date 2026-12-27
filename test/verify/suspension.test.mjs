@@ -101,17 +101,17 @@ test("a store ends what was there before", () => {
     assert.deepEqual(live(accepted(body), 2), []);
 });
 
-test("a suspension breaks a loan of the caller, and a loan in the frame", () => {
+test("a suspension breaks a caller loan but keeps the local and its pending loan", () => {
     const lent = { slots: [input(int, "read"), temporary(task), temporary(int)], operations: [call([], 1), wait(1), copy(2, [0, "*"]), call([2])] };
     assert.deepEqual(check(lent), ["SUSPEND03 2 s0"]);
     const held = { slots: [local(int), loan(int), temporary(task)], operations: [set(0), { kind: "lend", to: 1, from: 0, access: "read" }, call([], 2), wait(2), call([1])] };
-    assert.deepEqual(check(held), ["SUSPEND03 3 1"]);
+    assert.deepEqual(live(accepted(held), 3), ["0", "1"]);
     // The loan came inside of an owned input. So the body keeps the input, and its type shows the loan.
     const inside = { slots: [input(view), temporary(task), temporary(int)], operations: [call([], 1), wait(1), copy(2, [0, 0, "*"]), call([2])] };
     assert.deepEqual(check(inside, "wait"), ["ORIGIN02 s0 1"]);
 });
 
-test("a loan of a temporary that is prepared for a call can wait, if nothing is lent in the temporary", () => {
+test("a pending argument can wait while its whole backing stays in the frame", () => {
     const lend = (to, from) => ({ kind: "lend", to, from, access: "read" });
     // use(made(), await step());
     const made = type => ({ slots: [temporary(type), loan(type), temporary(task)], operations: [call([], 0), lend(1, 0), call([], 2), wait(2), call([1])] });
@@ -122,12 +122,19 @@ test("a loan of a temporary that is prepared for a call can wait, if nothing is 
     accepted(field);
     // A name, by itself and through a loan that is passed on.
     const named = { slots: [local(int), loan(int), loan(int), temporary(task)], operations: [set(0), lend(1, 0), lend(2, [1, "*"]), call([], 3), wait(3), call([2])] };
-    assert.deepEqual(check(named), ["SUSPEND03 4 2"]);
+    accepted(named);
+    const fromCaller = { slots: [input(int, "read"), loan(int), loan(int), temporary(task)],
+        operations: [lend(1, [0, "*"]), lend(2, [1, "*"]), call([], 3), wait(3), call([2])] };
+    assert.deepEqual(check(fromCaller), ["SUSPEND03 3 1"]);
     // use((): int32 => 1, await step()); and with a function that borrows a name.
     const arrow = captures => ({ slots: [local(int), loan(int), temporary(borrower), loan(borrower), temporary(task)],
         operations: [set(0), ...captures.length ? [lend(1, 0)] : [], { kind: "close", to: 2, captures, closure: 0 }, lend(3, 2), call([], 4), wait(4), call([3])] });
     accepted(arrow([]));
-    assert.deepEqual(check(arrow([[1, 0]])), ["SUSPEND03 5 2", "SUSPEND03 5 3"]);
+    accepted(arrow([[1, 0]]));
+    const captured = { slots: [input(int, "read"), loan(int), temporary(borrower), loan(borrower), temporary(task)],
+        operations: [lend(1, [0, "*"]), { kind: "close", to: 2, captures: [[1, [0, "*"]]], closure: 0 },
+            lend(3, 2), call([], 4), wait(4), call([3])] };
+    assert.deepEqual(check(captured), ["SUSPEND03 4 1", "SUSPEND03 4 2"]);
 });
 
 // using g = m.lock(); and what comes then.
@@ -155,7 +162,8 @@ test("closing loses a value that has to be finished", () => {
 
 test("the body has an exit for closing beside the one for an error", () => {
     const body = { slots: [local(resource), temporary(resource), temporary(task)], operations: [call([], 1), write(0, 1), call([], 2), wait(2)] };
-    assert.deepEqual(exits(accepted(body), 0), ["3 closed 1", "3 failed 1", "4 left 1"]);
+    // Closing owns the outstanding task. Its failed end still owes the resource.
+    assert.deepEqual(exits(accepted(body), 0), ["3 closed 1", "3 failed 1", "3 released 1", "4 left 1"]);
 });
 
 // try { yield 1; } finally { … }, with more after it. The yield is operation 2.
@@ -215,7 +223,9 @@ test("only the scope of the result releases it if a release fails after a return
     const body = { slots: [{ kind: "result", type: resource }, local(task, 2), temporary(task, 2), temporary(resource, 2)], scopes: 3,
         operations: [scope(1, scope(2, call([], 2), write(1, 2), call([], 3), write(0, 3), { kind: "return" }))] };
     const answer = accepted(body, "");
-    assert.deepEqual([2, 1, 0].map(at => exits(answer, at)), [["4 left 1"], ["4 left 0"], ["4 left 0", "4 released 1"]]);
+    // Both departures cross all three scopes. The failed end is spent.
+    assert.deepEqual([2, 1, 0].map(at => exits(answer, at)),
+        [["4 left 1", "4 released 0"], ["4 left 0", "4 released 0"], ["4 left 0", "4 released 1"]]);
 });
 
 test("the error of a release waits for the finalizer around it", () => {
@@ -223,7 +233,9 @@ test("the error of a release waits for the finalizer around it", () => {
     const body = { slots: [local(task, 2), temporary(task, 2), pending(1)], scopes: 4,
         operations: [scope(1, { kind: "protect", body: [scope(2, call([], 1), write(0, 1))], pending: 2, finalizer: [scope(3)] })] };
     const answer = accepted(body, ""), at = body.operations[0].body[0].id;
-    assert.deepEqual(count(client.waitCount(answer, at), i => client.waitOperation(answer, at, i) + " " + client.waitWay(answer, at, i)), ["1 released"]);
+    // Success and failure both enter the finalizer, each with its own reason.
+    const waits = count(client.waitCount(answer, at), i => client.waitOperation(answer, at, i) + " " + client.waitWay(answer, at, i));
+    assert.deepEqual(waits.sort(), ["1 released", "2 completed"]);
 });
 
 test("shared storage cannot have a value that has to be finished", () => {
@@ -280,4 +292,21 @@ test("a thousand suspensions with a thousand locals keep only what is used later
     // Each suspension looks at every slot that holds something.
     const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, client.answersFor(text, types, "suspend"), work));
     assert.deepEqual([enough(250, 135_000), enough(1000, 2_100_000), enough(1000, 1_000_000)], [true, true, false]);
+});
+
+test("a never requested producer releases owned inputs but cannot abandon a finish duty", () => {
+    const producer = type => ({ slots: [input(type), temporary(type)], operations: [start, move(1, 0), call([1])] });
+    const answer = accepted(producer(resource));
+    assert.ok(exits(answer, 0).includes("0 closed 1"));
+    assert.deepEqual(check(producer(ticket)), ["FINISH02 0 s0"]);
+});
+
+test("the owning frame alone can preserve an argument across delivery", () => {
+    const body = from => ({
+        slots: [input(int, "read"), temporary(int), loan(int), temporary(task)],
+        operations: [set(1), { kind: "lend", to: 2, from, access: "read" }, call([], 3), wait(3), call([2])],
+    });
+    assert.deepEqual(live(accepted(body(1)), 3), ["1", "2"]);
+    // The read at operation 1 reborrows input s0. It would keep that input past delivery.
+    assert.deepEqual(check(body([0, "*"])), ["SUSPEND03 3 1"]);
 });

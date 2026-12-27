@@ -1,0 +1,1 @@
+function read(values:int32[4],index:uint32,slot:Index<4>):void{values[3];values[index];values[slot];}export function main(): void {}

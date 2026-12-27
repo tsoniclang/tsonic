@@ -68,7 +68,7 @@ export class SignatureFormation {
     // Instance formation needs the same value requirements and substitution cache after the requests are closed.
     substitutions: Substitutions;
     annotations: Annotations;
-    private pending: SignatureWork;
+    private pending: SignatureWork | null;
 
     constructor(nodes: uint32) {
         this.sealed = false;
@@ -113,16 +113,24 @@ export class SignatureFormation {
         return true;
     }
 
-    work(): borrow<SignatureWork> { return this.pending; }
+    work(): borrow<SignatureWork> {
+        if (this.pending === null) throw new Error("Missing annotation work");
+        return this.pending;
+    }
 
-    editWork(this: mut<SignatureFormation>): mut<SignatureWork> { return this.pending; }
+    editWork(this: mut<SignatureFormation>): mut<SignatureWork> {
+        if (this.pending === null) throw new Error("Missing annotation work");
+        return this.pending;
+    }
 
     requireOpen(): void {
         if (this.sealed) throw new Error("Signature formation already closed");
     }
 
-    requireClosed(): void {
+    // Texts can still add declarations after close. Only publication ends that work.
+    publish(this: mut<SignatureFormation>): void {
         if (!this.sealed) throw new Error("Unfinished declaration types");
+        if (this.work().requests.inputs.count() === 0) this.pending = null;
     }
 
     close(this: mut<SignatureFormation>): void {
@@ -130,14 +138,19 @@ export class SignatureFormation {
         this.sealed = true;
     }
 
-    mark(): uint32 { return this.pending.requests.mark(); }
+    hasWork(): boolean { return this.pending !== null; }
+    mark(): uint32 { return this.work().requests.mark(); }
 
     rewind(this: mut<SignatureFormation>, mark: uint32, types: mut<Types>): void {
+        if (this.pending === null) {
+            if (mark !== 0) throw new Error("Missing annotation mark");
+            return;
+        }
         this.pending.requests.rewind(mark, this.annotations, types);
     }
 
     inputs(root: NodeId): uint32 {
-        if (this.annotations.get(root) !== null) return 0;
+        if (this.pending === null || this.annotations.get(root) !== null) return 0;
         const range = this.pending.requests.deferred(root);
         return range === null ? 0 : range.count;
     }
@@ -150,6 +163,7 @@ export class SignatureFormation {
 
     resolve(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, root: NodeId, terms: TypeList,
         reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Missing delayed annotation");
         const range = this.pending.requests.deferred(root);
         if (range === null || range.count !== terms.count()) throw new Error("Wrong delayed input count");
         let fitted = new IdList<TypeRow>();
@@ -266,10 +280,11 @@ export class SignatureFormation {
                 }
             }
         }
-        this.pending.items.clear();
+        let items: mut<TypeList> = this.editWork().items;
+        items.clear();
         const arity = typeParameterCount(syntax, definition);
-        for (let slot: uint32 = 0; slot < arity; slot += 1) this.pending.items.append(types.parameter(id, slot));
-        const template = types.nominal(id, this.pending.items, contract ? kindInterface : kindNominal);
+        for (let slot: uint32 = 0; slot < arity; slot += 1) items.append(types.parameter(id, slot));
+        const template = types.nominal(id, items, contract ? kindInterface : kindNominal);
         if (contract) this.annotations.declareInterface(id, template);
         else this.annotations.assign(definition, template);
         return true;
@@ -277,6 +292,7 @@ export class SignatureFormation {
 
     private resolveRange(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
         written: WrittenRange, reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Missing annotation work");
         const first = this.pending.requests.inputs.count();
         let preparation = new Preparation(bindings, this.annotations, this.pending.kinds);
         if (!preparation.prepare(written, types, this.pending.requests.inputs, reports)) return false;
@@ -293,6 +309,7 @@ export class SignatureFormation {
 
     private formRange(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
         written: WrittenRange, reports: mut<Reports>): boolean {
+        if (this.pending === null) throw new Error("Missing annotation work");
         let reader = new Ranges(this.annotations, this.substitutions, this.pending.kinds, this.pending.items);
         return reader.form(bindings, types, written, reports);
     }
@@ -341,7 +358,7 @@ export class SignatureFormation {
         if (!is<TypeApplication>(syntax.production(claim))) {
             return this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim)) ? move(argumentsList) : null;
         }
-        if (!this.pending.kinds.expect(syntax, types, claim, owner, reports)) return null;
+        if (!this.editWork().kinds.expect(syntax, types, claim, owner, reports)) return null;
         const first = syntax.child(claim, 1);
         if (!this.resolveRange(bindings, types,
             new WrittenRange(first.position, syntax.subtreeEnd(claim), self, null, null), reports)) return null;

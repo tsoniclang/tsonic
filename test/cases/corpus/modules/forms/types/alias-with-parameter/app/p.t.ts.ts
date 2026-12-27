@@ -1,0 +1,1 @@
+export type A<U> = (b: U) => U | null;

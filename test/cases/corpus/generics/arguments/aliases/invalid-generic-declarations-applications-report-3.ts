@@ -1,0 +1,1 @@
+type Text = string;type Bad = Text<boolean>;export function main(): void {}

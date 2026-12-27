@@ -1,0 +1,27 @@
+function kind(r: TypeReference): string {
+    const type = ast(r);
+    if (is<BasicType>(type)) return type.name;
+    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? "?" : "");
+    return "other";
+}
+function term(e: ExpressionAst): string {
+    if (is<InputRead>(e)) return e.position === 0 ? "a" : "b";
+    if (is<FieldRead>(e)) return term(e.object) + "." + e.name + ":" + kind(e.type);
+    if (is<WrittenValue>(e)) return e.text + ":" + kind(e.type);
+    if (!is<OperationAst>(e)) throw new Error("no form");
+    let inputs: string[] = [];
+    for (const input of e.inputs) inputs.add(term(input));
+    return e.name + "(" + inputs.join(",") + "):" + kind(e.type);
+}
+function shown(test: FunctionAst): string { return term(test.result); }
+type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };
+function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }
+export function run(): string {
+    let all: string[] = [];
+    all.add(w<int32>(u => u.n + u.m * 2));
+    all.add(w<int32>(u => (u.n - u.m) / 3));
+    all.add(w<int32>(u => u.n % 4));
+    all.add(w<int32>(u => -u.n));
+    all.add(w<int64>(u => int64(u.n)));
+    return all.join(" ");
+}

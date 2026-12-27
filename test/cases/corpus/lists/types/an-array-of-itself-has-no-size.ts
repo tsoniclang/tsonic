@@ -1,0 +1,1 @@
+class Node { children: Node[2]; constructor(a: owned<Node[2]>) { this.children = move(a); } }

@@ -1,0 +1,1 @@
+export function run():int32{const n:int32=2;return replace(n,4);}

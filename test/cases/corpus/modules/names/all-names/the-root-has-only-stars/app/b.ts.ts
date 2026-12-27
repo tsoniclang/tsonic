@@ -1,0 +1,1 @@
+export function run(): int32 { return 1; } function own(): void {}

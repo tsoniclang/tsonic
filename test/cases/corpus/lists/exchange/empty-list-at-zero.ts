@@ -1,0 +1,1 @@
+export function run():int32{let a:int32[]=[];try{a.exchange(0,0);}catch(e){return 1;}return 0;}

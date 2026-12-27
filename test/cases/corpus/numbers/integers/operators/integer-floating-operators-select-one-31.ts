@@ -1,0 +1,1 @@
+function pair(value:int16):int16{return 2 | value;}export function main(): void {}

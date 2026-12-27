@@ -1,0 +1,16 @@
+function* digits(stop: owned<int32>): Sequence<int32> {
+    for (let i: int32 = 1; i < 5; i += 1) {
+        const digit = i;
+        if (digit === 2) continue;
+        if (stop === 0) break;
+        yield digit;
+        if (digit === stop) break;
+        if (digit === 3) continue;
+        yield 7;
+    }
+}
+export function run(stop: int32): int32 {
+    let n: int32 = 0;
+    for (const digit of digits(stop)) n = n * 10 + digit;
+    return n;
+}

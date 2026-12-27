@@ -1,0 +1,1 @@
+class A {x:string;x:string; constructor(){this.x='a';}}export function main(): void {}

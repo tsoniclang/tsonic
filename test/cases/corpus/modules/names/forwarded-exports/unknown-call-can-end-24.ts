@@ -1,0 +1,1 @@
+import { exit } from "absent"; function f(xs: int32[]): int32 { try { exit(xs[0]); } catch {} } export function main(): void {}

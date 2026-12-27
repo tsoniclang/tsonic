@@ -1,0 +1,1 @@
+export function f(): void { (int32)(3); }

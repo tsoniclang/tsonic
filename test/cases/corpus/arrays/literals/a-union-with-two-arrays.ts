@@ -1,0 +1,1 @@
+export function run(): void { const a: int32[2] | boolean[2] = [1, 2]; }

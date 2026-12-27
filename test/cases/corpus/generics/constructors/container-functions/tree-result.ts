@@ -1,0 +1,2 @@
+class Box<T> { own: T[]; items: Box<T>[]; constructor() { this.own = []; this.items = []; } }
+export function run(): Box<() => int32> { const n = new Shared<int32>(1); let a = new Box<() => int32>(); let ab = new Box<() => int32>(); ab.own.add(() => n.value); a.items.add(move(ab)); return move(a); }

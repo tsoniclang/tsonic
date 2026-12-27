@@ -1,0 +1,1 @@
+class Cell { static [operators.remainder](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)%=4;}

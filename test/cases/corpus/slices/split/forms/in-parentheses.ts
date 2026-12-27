@@ -1,0 +1,1 @@
+export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [low, high] = (xs.split(1)); return low[0] * 10 + high[0]; }

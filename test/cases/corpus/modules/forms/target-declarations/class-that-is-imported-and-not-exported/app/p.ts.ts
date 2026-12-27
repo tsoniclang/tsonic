@@ -1,0 +1,1 @@
+class S { constructor() {} } export function f(s: S): void {}

@@ -1,0 +1,1 @@
+export declare function invoke<T>(f: owned<T>): int32;

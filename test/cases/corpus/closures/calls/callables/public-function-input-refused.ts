@@ -1,0 +1,1 @@
+export function apply(cb: (x: int32) => int32): int32 { return cb(); }

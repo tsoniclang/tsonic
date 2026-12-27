@@ -1,0 +1,1 @@
+export function run():int32{const ok=code<()=>int32>({text:"()=>7",types:[]});const unused=code<()=>int32>({text:"()=>{throw new Error('never');}",types:[]});return ok();}

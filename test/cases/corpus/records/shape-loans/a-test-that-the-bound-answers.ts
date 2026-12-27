@@ -1,0 +1,1 @@
+export function run<T extends { name: int32 }>(x: T): boolean { return has<{ name: int32 }>(x); }

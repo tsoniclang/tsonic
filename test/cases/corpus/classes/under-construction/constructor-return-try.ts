@@ -1,0 +1,1 @@
+class C { constructor() { try { return new C(); } finally {} } }

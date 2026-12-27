@@ -1,0 +1,1 @@
+function f<T extends uint8 | uint64>(x: T): T { return 256; }

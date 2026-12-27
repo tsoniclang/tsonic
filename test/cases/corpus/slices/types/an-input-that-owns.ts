@@ -1,0 +1,1 @@
+export function run(data: owned<Slice<int32>>): void {}

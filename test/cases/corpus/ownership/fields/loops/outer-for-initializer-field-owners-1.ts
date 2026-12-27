@@ -1,0 +1,1 @@
+class Box{value:int32;constructor(value:int32){this.value=value;}}function restored(flag:boolean):void{let cell=new Box(1);while(flag){move(cell.value);break;}cell.value=1;const seen:int32=cell.value;}export function main(): void {}

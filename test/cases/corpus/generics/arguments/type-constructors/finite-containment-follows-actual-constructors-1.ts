@@ -1,0 +1,1 @@
+type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Hold<F extends typefn<1>,T>{v:F<T>|null;constructor(){this.v=null;}}class Loop{part:Hold<Id,Loop>|null;constructor(){this.part=null;}}export function main(): void {}

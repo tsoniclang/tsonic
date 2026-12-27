@@ -1,0 +1,1 @@
+const out=run();function run():int32{main();return 4;}export function main(): void {}

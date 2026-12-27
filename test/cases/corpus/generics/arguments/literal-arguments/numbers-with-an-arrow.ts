@@ -1,0 +1,2 @@
+function each<T>(xs: T[], use: (value: T, index: uint32) => int32): int32 { let sum: int32 = 0; let i: uint32 = 0; for (const x of xs) { sum += use(x, i); i += 1; } return sum; }
+export function run(): int32 { return each([1, 2, 3], (x, i) => x * 2) + each([1, 2, 3], (x, i) => int32(i)); }

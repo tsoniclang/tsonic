@@ -1,0 +1,1 @@
+export function run(): string { let s = "a"; const f = move(() => s); s = "b"; return f() + s; }

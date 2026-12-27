@@ -1,0 +1,1 @@
+export function run(): int32 { let f: () => int32 = () => 1; const old = replace(f, () => 2); return old() * 10 + f(); }

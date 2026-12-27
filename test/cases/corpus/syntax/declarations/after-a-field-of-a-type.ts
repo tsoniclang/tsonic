@@ -1,0 +1,1 @@
+function run(): void { let item: { name == 1 }; }

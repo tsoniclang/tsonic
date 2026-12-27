@@ -1,0 +1,1 @@
+type Alias = void;function f(x: Alias):void {}export function main(): void {}

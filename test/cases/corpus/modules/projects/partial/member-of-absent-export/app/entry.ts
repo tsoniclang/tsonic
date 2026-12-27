@@ -1,0 +1,1 @@
+import * as m from "./m"; function run(): void { m.M.size; }

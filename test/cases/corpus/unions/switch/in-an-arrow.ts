@@ -1,0 +1,1 @@
+export function run(x: int32 | null): int32 { const f = (y: int32 | null): int32 => { switch (y) { case null: return 0; case is<int32>: return y; } }; return f(x); }

@@ -1,8 +1,8 @@
 // The files of the modules of a package.
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
-import { between, joined, replaced } from "../settings/paths";
+import { between, forward, joined, replaced } from "../settings/paths";
 import { Settings } from "../settings/package";
 import { isFile, isFolder, shown } from "./sources";
 
@@ -28,6 +28,8 @@ export class Package {
     // A library for several targets is written in Tsonic alone.
     isCommon(): boolean { return this.library && this.settings.targets.names.count > 1; }
     sources(): string { return join(this.folder, this.settings.layout.source); }
+
+    physical(path: string): string { return forward(relative(this.sources(), path)); }
 }
 
 // The path of the file for a target, or of a native file, for a module without its ending.

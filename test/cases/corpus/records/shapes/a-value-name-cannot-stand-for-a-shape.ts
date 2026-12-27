@@ -1,0 +1,1 @@
+function f(x: int32): boolean { return has<x>(x); }

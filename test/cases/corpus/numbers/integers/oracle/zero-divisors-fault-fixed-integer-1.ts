@@ -1,0 +1,1 @@
+const zeroInt8:int8=int8(1)/int8(0);const zeroUInt8:uint8=uint8(1)/uint8(0);const zeroInt16:int16=int16(1)/int16(0);const zeroUInt16:uint16=uint16(1)/uint16(0);const zeroInt32:int32=int32(1)/int32(0);const zeroUInt32:uint32=uint32(1)/uint32(0);const zeroInt64:int64=int64(1)/int64(0);const zeroUInt64:uint64=uint64(1)/uint64(0);export function main(): void {}

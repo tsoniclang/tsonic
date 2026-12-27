@@ -1,0 +1,2 @@
+interface I{n():int32[k]}class A implements I {n():int32[k]{return [3];}} function g<T extends I>(x:T):int32{return x.n()[0];} function made():uint32{return uint32(g(new A()));} const m:uint32=made(); const k:uint32=1;
+export function run():uint32{return m;}

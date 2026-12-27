@@ -1,0 +1,2 @@
+function* numbers(): Sequence<int32> { yield 1; yield 2; }
+export function run(): int32 { let sum: int32 = 0; for (const left of numbers()) for (const right of numbers()) { if (right === 2) break; sum = sum + left; } return sum; }

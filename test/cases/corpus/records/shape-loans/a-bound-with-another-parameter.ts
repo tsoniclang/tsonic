@@ -1,0 +1,2 @@
+function item<T extends { item: U }, U extends ImplicitlyCopyable>(x: T, other: U, first: boolean): boolean { const y: U = x.item; return first; }
+export function run(): boolean { return item<{ item: int32 }, int32>({ item: 3 }, 1, true); }

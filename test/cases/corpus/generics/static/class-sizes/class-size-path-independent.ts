@@ -1,0 +1,2 @@
+class Ring<N extends comptime<uint32>> { static readonly shape = { a: { b: 8 } }; make(): int32[Ring.shape.a.b] {return new int32[Ring.shape.a.b]();} }
+export function run(): uint32 { const a = new Ring<2>().make(); return a.slice(0).count; }

@@ -1,0 +1,1 @@
+export function run(): int32 { let x: int32 = 1; const all = x * 100 + replace(x, 2) * 10 + x; return all; }

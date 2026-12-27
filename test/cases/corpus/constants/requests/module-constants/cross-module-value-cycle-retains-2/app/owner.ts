@@ -1,0 +1,1 @@
+import { local } from "./entry.js"; export const other:boolean = local;

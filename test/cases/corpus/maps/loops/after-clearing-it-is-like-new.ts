@@ -1,0 +1,1 @@
+export function run(): int32 { let seen = new Set<int32>(); seen.add(1); seen.add(2); seen.clear(); seen.add(2); seen.add(1); let all: int32 = 0; for (const n of seen) all = all * 10 + n; return all; }

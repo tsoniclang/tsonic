@@ -275,8 +275,10 @@ export class Known {
         }
         if (is<ShortCircuit>(meaning)) {
             const value = this.test(rows, meaning.left);
-            // `flag || true` is true for both values of the flag.
             if (value === null) {
+                // A missing constant can be a fault on the left. Only a runtime
+                // flag can use the weaker control-flow fact in `flag || true`.
+                if (this.settled(meaning.left)) return null;
                 const other = this.test(rows, meaning.right);
                 return other !== null && other === meaning.decisive ? truth(other) : null;
             }

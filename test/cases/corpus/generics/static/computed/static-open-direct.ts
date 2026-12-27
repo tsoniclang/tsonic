@@ -1,0 +1,2 @@
+function f<N extends comptime<uint32>>(): uint32 { const a = new int32[N * 2](); let total: uint32 = 0; for (const x of a) total += 1; return total; }
+export function run(): uint32 { return f<3>() + f<0>(); }

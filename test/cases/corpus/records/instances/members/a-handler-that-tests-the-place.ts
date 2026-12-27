@@ -1,0 +1,4 @@
+type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };
+function risk(n: int32): void { if (n > 0) throw new Error("n"); }
+function f<T extends ImplicitlyCopyable>(given: T, y: T, n: int32): int32 { let x = given; let r: int32 = 0; if (!has<A>(x)) return 70; try { x = y; risk(n); r = 1; } catch (e) { if (has<A>(x)) r = 2; else if (has<B>(x)) r = 3 + x.b; else r = 4; } finally { if (has<A>(x)) r += 10; else r += 20; } if (has<A>(x)) return r; return r + 1; }
+export function run(): string { let out = ""; out = `${out} ${f<A | B | C>({ a: 1 }, { b: 2 }, 1) * 10000 + f<A | B | C>({ b: 1 }, { a: 2 }, 1) * 100 + f<A | B | C>({ c: 1 }, { a: 2 }, 1)}`; out = `${out} ${f<A | B | C | D>({ a: 1 }, { b: 2 }, 1) * 10000 + f<A | B | C | D>({ b: 1 }, { a: 2 }, 1) * 100 + f<A | B | C | D>({ c: 1 }, { a: 2 }, 1)}`; return out; }

@@ -1,0 +1,1 @@
+export declare class S implements ImplicitlyCopyable { get<T>(): T; }

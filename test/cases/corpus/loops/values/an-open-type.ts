@@ -1,0 +1,1 @@
+export function run<T>(items: T): void { for (const item of items) {} }

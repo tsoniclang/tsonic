@@ -84,13 +84,17 @@ export class Targets {
     }
 }
 
+export function libraryNameIssue(name: string): string | null {
+    const first = name.split("/")[0];
+    if (first.isEmpty || first === "." || first === "..") return "The name of a library cannot begin like a path.";
+    return reservedLibraryReason(name);
+}
+
 function nameOf(fields: mut<Fields>): string | null {
     const name = fields.text("name");
     if (name === null) return null;
-    const reason = reservedLibraryReason(name.text);
+    const reason = libraryNameIssue(name.text);
     if (reason !== null) fields.refuse(name.at, reason);
-    const first = name.text.split("/")[0];
-    if (first.isEmpty || first === "." || first === "..") fields.refuse(name.at, "The name of a library cannot begin like a path.");
     return name.text;
 }
 

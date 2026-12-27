@@ -1,0 +1,1 @@
+export function run(): void { let n: int32 = 0; let f = () => { n++; }; f(); }

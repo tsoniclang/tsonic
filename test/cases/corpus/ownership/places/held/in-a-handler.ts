@@ -1,0 +1,2 @@
+function no(): uint32 { throw new Error("no"); }
+export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): void => { xs.add(3); }; try { return xs[no()]; } catch { more(); } return xs[2]; }

@@ -1,0 +1,1 @@
+class Row { size: int32; constructor(size: int32) { this.size = size; } } function sum(row: Row, more: int32): () => int32 { return () => row.size; } export function run(): int32 { const row = new Row(4); return sum(row, 1)(); }

@@ -1,0 +1,2 @@
+function make(): { a: { c: string, d: int32 }, b: int32 } { return { a: { c: "q", d: 4 }, b: 2 }; }
+export function run(): int32 { const { a: { c, d: e }, b: z } = make(); return c === "q" ? e * 10 + z : 0; }

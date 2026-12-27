@@ -1,0 +1,1 @@
+function visit(): void { new missing.Widget(); }

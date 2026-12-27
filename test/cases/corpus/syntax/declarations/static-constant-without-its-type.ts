@@ -1,0 +1,1 @@
+class Box { static readonly size: = 3; }

@@ -1,0 +1,1 @@
+function replace(a: int32, b: int32): int32 { return a - b; } export function run(): int32 { return replace(7, 3); }

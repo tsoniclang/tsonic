@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let m = new Map<string, View>(); m.set("a", new View(one)); const old = m.replace("a", new View(two)); one.n = 5; return old === null ? 0 : old.box.n; }

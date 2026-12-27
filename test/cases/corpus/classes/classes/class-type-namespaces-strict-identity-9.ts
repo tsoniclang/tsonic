@@ -1,0 +1,1 @@
+class A {} function test(x:A):boolean {return x === x;}export function main(): void {}

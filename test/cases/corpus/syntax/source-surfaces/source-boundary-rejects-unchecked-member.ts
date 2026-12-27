@@ -1,0 +1,1 @@
+class A {} function f(x: A): int32 { return x.value; }export function main(): void {}

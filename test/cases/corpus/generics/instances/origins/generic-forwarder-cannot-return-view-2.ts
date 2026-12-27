@@ -1,0 +1,1 @@
+class View{value:borrow<int8,x>;constructor(x:int8){this.value=x;}}function pass<T>(x:owned<T>):T{return move(x);}function leak(x:int8):()=>int8{let local:int8=2;const held=():int8=>local;return pass(move(held));}export function main(): void {}

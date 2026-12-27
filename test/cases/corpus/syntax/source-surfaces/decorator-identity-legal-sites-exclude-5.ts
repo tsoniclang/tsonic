@@ -1,0 +1,1 @@
+class Child extends Parent {}export function main(): void {}

@@ -1,0 +1,1 @@
+export function now(): int32 { return 1; }

@@ -1,6 +1,6 @@
 # 3. Classes, ownership and borrows
 
-[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Functions and scalar values](02-functions.md)
+[Design index](README.md) · [Core and Program](program/checked-program.md) · [Functions and scalar values](02-functions.md)
 
 A project with classes can run: construction, fields, methods, moves, copies, borrows, results with origins, and cleanup with `@drop` and `@finish`. Sections 1–6 describe verification. Sections 7–9 describe the source, lowering and publication.
 
@@ -10,6 +10,15 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | --- | --- | --- |
 | verify/state/subjects | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
 | verify/state/state | `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Loose`, `Spent`, `Left`, and how two of them are joined | Subjects |
+| verify/checks/continuations | Intern suspended transfers and recover their reason while checking protected regions | Choosing releases |
+| verify/checks/occupants | Intern sparse replay states and join differing occupancies by the slot’s own flag | Traversing control flow or publishing flags |
+| verify/checks/occupancy | Replay the occupancy of owners, flag cuts and exit intervals over the published rows of part 0 | Deciding which cleanup to generate |
+| verify/checks/departures | Validate control destinations, pending transfers, installations and cleanup outcomes in context | Constructing routes |
+| verify/checks/evidence | Check ordered uses, backing, access and lifetime evidence against the actual operations and actions | Solving loan constraints |
+| verify/checks/handoffs | Check simultaneous transfers for loans into the moved owner and conflicting rights | Choosing the caller's storage |
+| verify/checks/replacements | Vacate and acquire places and maintain field arrival order across replacement | Choosing cleanup destinations |
+| verify/places/overlap | Resolve comparisons of place paths, backing storage and lock identity | Deciding which observations to request |
+| verify/checks/coverage | Check the well-formedness and evidence of a candidate body, including each departure and crossing | Production of the evidence |
 | verify/checks/ownership | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. | Releases |
 | verify/obligations/arrival | The release order of the fields of an unfinished object | Named owners |
 | verify/releases/release | What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
@@ -20,22 +29,28 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/obligations/holdings | Reading and changing the state of a subject and its parts, and the first hole | Findings |
 | verify/places/records | What the rule and the releases of one body share | The walk |
 | verify/places/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
+| verify/releases/changes | Publish occupancy and field order changes at each start or action | Establishing order and deciding ownership |
+| verify/releases/routes | Project the matched flow points to starts, pending transfers and destinations | Ownership and action order |
+| verify/releases/sections | Index journal entries by point and scope. Share action suffixes by the remaining list, ordinary continuation and failure continuation within a scope. Keep the intervals crossed by each transfer. | Choosing owners or destinations |
 | verify/releases/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
 | verify/state/storage | The regions and cells of one body: types, shared cells below arrays and unions, where a path stops | Loans |
 | verify/state/inside | The places that a loan from a call can refer to, and the cells in them | Which types fit |
 | verify/state/entries | One thing that a loan depends on: a region, the access and the way to it. The set of places reached by these ways and how to add a distinct end | How they are stored |
 | verify/state/supports | Cells, entries and supports, each stored once | What an operation does |
-| verify/places/access | The regions that a place reaches, and the loans that an access breaks | Findings |
+| verify/places/access | The ledger of loans, reverse dependencies and the regions a place reaches | Deciding conflicts or making findings |
+| verify/places/conflicts | Invalidate grants for an access, a scope end or a suspension. Charge matching input crossings when a holder is needed | Path construction and findings |
 | verify/places/pins | What a pin ends, and how it holds its place | Accesses, findings |
 | verify/state/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
-| verify/places/uses | Whether a loan can be used, and which loan is the cause | Findings |
+| verify/places/uses | Trace the grants used by an operand, whether a loan can be used, and which loan is the cause | Findings |
+| verify/places/limits | Inclusive last uses of a reaching grant on each matched path, in terms of published starts | Deciding whether a loan is usable |
+| verify/places/chains | Store observed uses and materialize their supplying supports, projections and required parents | Changing loan state |
+| verify/places/prefixes | Construction links and proof of an unchanged exclusive destination up to Replace (part 0) | native storage uniqueness |
 | verify/obligations/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
 | verify/obligations/installing | Puts the loans of a value into the cells of the place that gets it | What an operation does |
 | verify/places/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/places/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/obligations/closing | What the end of a scope, and a return that waits, do to the loans | Operations |
 | verify/checks/loans | The rule: what each operation does to the loans | The state of owners |
-| verify/places/spares | The copies that calls get for their inputs, and which of them nothing needs | Whether an access is allowed |
 | verify/state/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
 | verify/places/conditions | For each choice: whether an arm can be reached, and what the tests before it leave there of the value in a place | How long that lasts |
 | verify/obligations/known | What is known about a value that an operation puts into another place, also about the fields of an object, and what stays known of a place that somebody else can write | The state of the walk |
@@ -46,21 +61,21 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | flow/regions | Places as paths from a root, whether two of them overlap, and which ones a change reaches. Also used by `typing/rows/paths` and `instances/members` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions, and `openLoans(type)`, whether only an instance knows which loans a caller has put into such a value; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions, and `openLoans(type)`, whether only an instance knows which loans a caller has put into such a value; `promiseCount(target, callee)` and `promise(target, callee, position)` for the origins that a call target declares, `ownPromiseCount()` and `ownPromise(position)` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `roleClosing`.
 
 **Inputs of operations.** Each `Course` reads the slots of each operation once with `core/bodies/inputs`. Each operation has a run in one list, in evaluation order, including repeated slots and the same indications of a taken value and of an address as in a single read. Conditions, ownership, loans, suspension and their findings read these runs by operation id. They last only for that walk. A rule gets the count and each input as values before changing its own state. A reader of individual operations reuses its working list.
 
-**The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
+**The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope, operation, reports)` and `forget(facts, scope, operation, reports)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
 **Work of the rule for owners.** The walk charges one unit for each visit of an operation, and one for each scope that an edge leaves. The rule charges the rest, one unit for each subject that it looks at or changes:
 
 - an operation that takes, fills or tests a whole subject: the known parts below this subject, and not those beside it. A field without parts costs nothing more than the operation.
 - `Begin`: the fields of the object. An arrival in an unfinished object: its fields, because each one can have arrived before.
-- an edge out of a scope: each owner that is looked at, for one that is there also its parts, and each list that is made again (section 3).
+- an edge out of a scope: each owner that is looked at, its parts if present, and each list that is made again (section 3). An owner empty at both the previous and current departure costs nothing, as specified in [the checker](details/03-checker.md#2-scope-ends-and-field-order).
 - `forget`, at the normal end of a scope: its slots and their parts. An edge that leaves the scope does not touch them.
 - the order of arrival: see below.
 
-`Subjects` keeps the number of known parts below each subject, so a charge is made before the work and costs no walk itself.
+`Subjects` keeps the number of known parts below each subject, so a charge is made before the work and costs no walk itself. `Subjects` counts the known parts of a scope with the same additions, so `forget` can charge its slots and all their parts at once.
 
 A refused local declaration still binds the name. Locals records that declaration without a slot. A later read propagates the failed expression. A read before the declaration still gives LOCAL01.
 
@@ -68,7 +83,7 @@ A local loan has to outlive its initializer. Typing follows owned projections an
 
 **A written `null` can be lent for reading**, as a constant of the program can: it has no parts, and nobody owns it. So `return null;` is right for a result `borrow<V | null>`, also as one side of a choice, and `null` can be the value of a local `borrow<V | null>`. Only `null` itself is lent like this. An owned value, another temporary, or a map that is a temporary does not live longer by this rule, and `null` is never lent for change. The origin of such a result is that of its declaration, whether it is `null` or not. So the caller cannot change `m` while it uses the result of `find(m: Map<string, V>, k: string): borrow<V | null, m>`. A loan is not a part of a union: `borrow<V> | null` and `mut<V> | null` are SIG08, and for the first one the finding says to write `borrow<V | null>`.
 
-**Who decides what.** Typing decides what follows from declarations: MOVE01 (the place is not owned here, `const`, `readonly`), ACCESS01, ACCESS02, FIELD02, FIELD04, FIELD06, LOAN01, DROP02, FINISH03. Verify decides what depends on the path: the codes in the table above, and DROP03 with the effects of part 8. A body with a finding of typing does not reach verify, except for a constructor whose only findings are refused stores of readonly fields: the rest of it is still checked (section 2, construction).
+**Who decides what.** Typing decides what follows from declarations: MOVE01 (a place not owned here, a field of a `const` owner or a `readonly` field), ACCESS01, ACCESS02, FIELD02, FIELD04, FIELD06, LOAN01, DROP02, FINISH03. A whole owned `const` binding can be moved once. Verify decides what depends on the path: the codes in the table above, and DROP03 with the effects of part 8. A body with a finding of typing does not reach verify, except for a constructor whose only findings are refused stores of readonly fields: the rest of it is still checked (section 2, construction).
 
 ## 2. What a place holds
 
@@ -84,7 +99,7 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 | `Spent` | there is no value, or one as in `Idle` | finding |
 | `Left` | there is no value, or one as in `Loose` | finding |
 
-Two questions make a state: whether there can be no value, and what a value that is there can need at most: nothing, a release, or somebody who finishes it. A join is the union of the possible cases, so it takes the larger answer to each question. What somebody has to finish on one path is still owed after the join. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
+Two questions make a state: whether there can be no value, and what a value that is there can need at most: nothing, a release, or somebody who finishes it. A join is the union of the possible cases, so it takes the larger answer to each question. What somebody has to finish on one path is still owed after the join. For the scalar case in [part 2](02-functions.md), a slot is ready when it is `Full`.
 
 **An object and its fields are independent.** The state of a slot says whether the object is there. The state of a field says whether this part is there, *if* the object is there. So these two are different, also for a class with one field:
 
@@ -130,6 +145,8 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 
 **What a condition says.** The rule is in [RESOURCES](../RESOURCES.md#a-union-with-a-mandatory-member): the duty has the same knowledge as the type. Typing keeps the true and the false way of a condition apart until the branch that asks for it (`Fork` in `typing/context/narrowing`). In core a condition is a tree of choices that write a temporary, and after such a choice the state of the walk is that of both ways together. So `verify/places/conditions` keeps for the answer of a condition what typing keeps: for each of the two ways, whether control can get there, and a list of places with what the value in them can need at most.
 
+Use the same condition rules with two inputs. Verification reads the course of the routine being checked. [Validation](program/checked-program.md#evidence-for-a-branch) runs the search afresh on the finished body. Neither its incoming ownership states nor its earlier search results are inputs to validation.
+
     t1 = Test(w, null)                    // t1: yes { w: nothing }, no { }
     Choose(t1) { t2 = b } { t2 = false }  // t2: yes { w: nothing }, no { }
     Choose(t2) { return } { }             // the return owes nothing for w, the other arm does
@@ -146,7 +163,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 
 - Typing and verify each compute this. Typing claims which type a place has on a way, and verify proves the duty from core without asking typing. The made conditions of [part 12](details/12-case-format.md#programs-that-are-made) compare the two.
 - Both entries hold if a way goes through two tests. A join keeps a place only if both sides have it, with the larger need.
-- An arm changes a place if it moves it, writes it, or if a loan for change of it [begins](details/03-loans.md#a-loan-that-waits) there, or the same for an object around it or a part of it.
+- A move, store or activation for change ends any conclusion that depended on the changed part. Whole replacement covers all dependent descendants. Keep what is known about other direct fields. If the paths might meet, check both.
 - An answer is followed only until the next operation. A slot with a name is no answer. Both are as in typing: `const q = w === null; if (q) …` narrows nothing.
 - `Forward` asks at each `Choose` which arms can be reached, for every rule. A constant is one case of that. `fail` has the result `never`: in `if (a || fail()) { return; }` nothing follows, and typing sees that as well.
 - `Ownership.enter` gives each place of the list its state in the arm.
@@ -178,7 +195,7 @@ Here `w` is a `Tx | K | null`, `b` and `c` are truth values, and `d` is a `boole
 - An operation is **refused** if it misses an input or a part. Then each place that it would fill gets the join of what it would get and what it had, and its parts stay as they are. A result is `Maybe`. So a name that was never set is reported at each read, and a slot without a name is refused without another finding. A refused move takes nothing: after `move(pair)` with a hole in `pair` the hole can still be filled, without another finding. A move with this rule is not monotone where it is refused. That can only change what else is reported in a body that is refused already.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
-**Construction.** An unfinished object cannot be used as a whole (FIELD03). One use is allowed: after the last field was written on every path, a method can be called, `this.data = 2; this.read(); this.add(1);`. It can change its receiver, because the object has everything that a method can rely on. The operation is a `Borrow` with the role of a receiver. Before the last field, or if only one of two joined paths has written it, the call is FIELD03. As an argument the object is FIELD03 at any time. The related site of a refused receiver is the name of the method. `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark of a temporary. The result of a constructor keeps it until the body is left. `Complete`, and an edge of a return out of the root scope, need all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. For the return the finding is at the `Leave`, also if a finalizer runs in between: `try { return; } finally { this.x = 1; }` is a complete object. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object while it has the mark is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
+**Construction.** An unfinished object cannot be used as a whole (FIELD03). One use is allowed: after the last field was written on every path, a method can be called, `this.data = 2; this.read(); this.add(1);`. It can change its receiver, because the object has everything that a method can rely on. The operation is a `Borrow` with the role of a receiver. Before the last field, or if only one of two joined paths has written it, the call is FIELD03. As an argument the object is FIELD03 at any time. The related site of a refused receiver is the name of the method. `Begin` starts an unfinished object: its slot has state `unfinished()`, which provides storage for initialization, and each field starts `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark of a temporary. The result of a constructor keeps it until the body is left. `Complete`, and an edge of a return out of the root scope, need all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. For the return the finding is at the `Leave`, also if a finalizer runs in between: `try { return; } finally { this.x = 1; }` is a complete object. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object while it has the mark is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
 
 A refused readonly installation gives FIELD06. Leave that store out of the body passed to verification. For example, in `if (b) this.x = 1; this.x = 2;` the second store can overwrite a readonly field. Without it, the path with `b` false reaches the closing brace without a value for `x`, so it also gives FIELD01. This body cannot be published.
 
@@ -188,9 +205,9 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | --- | --- |
 | all `Full`, or no fields at all | the object: hook, then fields in reverse order of declaration |
 | one is `Empty` | the fields that can be there, in reverse order of arrival. No hook. |
-| all can be there, some are `Maybe` | `Either` with the flag of the first such field in order of declaration; each side is decided again with this field `Full` or `Empty` |
+| all can be there, some are `Maybe` | Select on the first uncertain field in declaration order. Take the alternatives where it is present on one side and absent on the other. Continue only with possibilities consistent with that choice. |
 
-**Terminal methods.** The body of a `@finish` method has its receiver as an ordinary owned object. It cannot be moved as a whole (FINISH03, typing). On an edge out of the root scope the hook does not run and the object itself owes nothing: its fields are released one by one, in reverse order of declaration. A field that must be finished has to be `Empty` there, otherwise it is FINISH02. Both the effect walk and the ownership check use the declared finish duty of an owned field, so moving a finish arm of a union leaves the other arms subject to release and any error from that release reaches the caller. Every other field that can be missing is a hole as usual, so it is MOVE02. This is the behaviour of 0.2.0.
+**Terminal methods.** The body of a `@finish` method has its receiver as an ordinary owned object. It cannot be moved as a whole (FINISH03, typing). On an edge out of the root scope the hook does not run and the object itself owes nothing: its fields are released one by one, in reverse order of declaration. A field that must be finished has to be `Empty` there, otherwise it is FINISH02. Both the effect walk and the ownership check use the declared finish duty of an owned field, so moving a finish arm of a union leaves the other arms subject to release and any error from that release reaches the caller. Every other field that can be missing is a hole as usual, so it is MOVE02.
 
 **Where a finding is.**
 
@@ -200,62 +217,41 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | `failed` | the operation that can fail |
 | `completed`, the normal end of a scope | the closing brace of the block of this `Scope` |
 
-Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A return whose value was refused has no findings on its `left` edges: control does not leave with a value that is not there. Its result slot is not `Full`, which shows this. So `return move(sheet);` with a hole in `sheet` is one MOVE02, at `sheet`. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
+Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. When the same finalizer exit displaces the result from several returns, report that owner once and relate the first of those returns in source order. An owner with a hole is reported only for the hole. A return whose value was refused has no findings on its `left` edges: control does not leave with a value that is not there. Its result slot is not `Full`, which shows this. So `return move(sheet);` with a hole in `sheet` is one MOVE02, at `sheet`. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
 
 An assignment has two positions. `Evidence.span` is the whole assignment without the semicolon, for a value that is lost by it (FINISH02). `Evidence.place` is its destination, for everything that is wrong with the way to it (MOVE02, LOAN02, ACCESS03). For any other operation both are the same.
 
-Three differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported. And if two owners are not finished at one edge, it reports only the first one.
+At ordinary block end put FINISH02, FIELD01 and MOVE02 on the closing brace where ownership ends. Report a hole on a `failed` edge even if another finding exists. Report each owner that still owes finish on that edge.
 
 ## 3. Releases
 
-A slot has a release if its type is not implicitly copyable and it is not a loan. The order inside a scope:
+For an owned part read the checked [end kind](program/checked-program.md#7-declarations-values-and-entry-points). NoEnd has no release. Storage has a plain release. Cleanup follows its ordered plan. A loan relinquishes its right. Ordinary storage within a scope is ordered as follows.
 
 1. Named owners in reverse order of declaration. A write or a move does not change this order. It is the order of the slots in the body.
 2. Temporaries of a scope are released before its named owners. A temporary belongs to the scope of its full expression. Temporaries are released in reverse order of acquisition. This is the order of the last operation that fills each, in the order of the walk. A temporary that both arms of a choice fill comes after the ones inside the arms.
 3. Only the fields of an open object can arrive in an order that depends on the path. See below.
 
-The result slot that a `ReturnExit` names has no release on this edge: the caller owns it. On other edges a result slot is released in the order of its slot. A slot that a closure captured has none: the closure owns it. Inputs that are owned belong to the root scope and are declared before all locals.
+A result is held for delivery until cleanup permits the caller to receive it. Exclude it from ordinary end work on that route. At a loss boundary end the displaced result exactly once before entering the next handler or finalizer. A captured owner moves to its environment. Owned inputs precede locals in the root declaration order. A constructor receiver stays live in its own handlers. Only an escaping loss ends it.
 
 | State at the edge | Step |
 | --- | --- |
-| `Full`, `Loose` | `Release` with `always` |
+| `Full`, `Loose` | `Release` with `Always` |
 | `Maybe`, `Left` | `Release` with `ByFlag` |
 | `Empty`, `Idle`, `Spent` | none |
 
 A value that must be finished has no release. If a slot of such a type is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot.
 
-**Lists by scope.** Count the slots of each scope and lay their runs side by side. Fill each run in release order and record each slot’s rank in it. Filter these runs in order for the owners and for the slots whose release uses loans. Each of those lists also has one run per scope, possibly empty. A scope needs a chain of contributions only from its first pending owner.
+**Lists by scope.** At each departure account for exactly the parts still owned. Preserve the prescribed order and each failure destination, including on an empty list. For `const a=open(); const b=open();` a failure of the second call ends only a. The [checker method](details/03-checker.md#2-scope-ends-and-field-order) describes how to share work.
 
-**Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/releases/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
+**Before a write.** Use Replacement from part 0. An occupied place can have an empty list of language ends. A failure of the old end leaves the new value installed.
 
-1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those that have a value and contribute nothing, as a result that is given to the caller, and those whose contribution depends on the edge or is a finding: a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
-2. They are looked at in the order of release, so the findings are the same as if all owners were looked at.
-3. The lists are made again from the last owner in the order of release whose contribution is another one, up to the first owner. The lists behind it stay.
-
-Only an owner that is looked at, and a list that is made again, charge work. An owner that is `Empty` and was so before costs nothing. A `released` edge of a return releases only the result. It does not use what is kept, and does not change it.
-
-    const a = open(1);      // edge of open(1): nothing
-    const b = open(2);      // looks at a, and makes the list a
-    const c = open(3);      // looks at b, and makes the list b, a. `a` is not looked at.
-
-**Before a write.** For a `Write`, `OperationFacts.previous` gives the list of releases for the old value. The release can be unconditional, depend on a flag or be absent. The value is ready before; then the old one is released, then the new one is stored. If the state is `Maybe`, the write is a first store on some paths.
-
-**Flags.** A place gets a flag only if some edge or some write asks for it. `set` lists the `completed` edges of all operations that fill the place, `clear` those that empty it. A fill of the whole object also sets the flags of its fields. An operation that finds the place `Full` changes nothing. A flag has its start value whenever control enters the scope of its slot. So `Flag` has the field `scope`, and a backend resets the flag there. An owned input is there without any operation that fills it, so its flag starts as set. Without the reset an owner of the previous round of a loop would be released again:
+**Flags.** Use a flag only where paths differ and the difference can affect an action. Update it at the checked start or action, including a conditional part of a whole store. Initialize it on every scope entry, also in a loop. The held item at Yield has its own occupancy. IfReady tests it directly. It is never a separate scope flag.
 
     while (more()) { let r: R; if (test()) r = new R(); }
 
-**Order of arrival.** This is about fields that can be released, also as `Loose`. For an unfinished object the fact is a set of pairs `before(x, y)`: on some path `x` and `y` are there and `x` arrived first. A write that fills `y` adds `before(x, y)` for each `x` that can be there, if `y` can be empty. A write to a field that is certainly there adds nothing: the field keeps its place, as in 0.2.0. A join is the union. The release order comes from the pairs when an edge needs it.
+**Order of arrival.** On failure of an incomplete object release only the present fields that have a release, including Loose fields, in reverse order of arrival. A successful fill of an absent field is an arrival, including refill after a real take. Replacing an occupied field preserves its rank. Use occupancy before detaching the old value, even when its end fails and installation follows on that failure route. A failed incoming computation creates no arrival.
 
-`order(fields, pairs)` gives a list for the fields that can be there:
-
-1. If a field `x` is not before any other field of the rest, it is released next: always if it is `Full`, by its flag if it is `Maybe`. Of several such fields the last one in order of declaration is taken; two such fields are never there together. Continue with the rest.
-2. Otherwise, if both `before(x, y)` and `before(y, x)` are in the rest: `Either` with the flag of this pair. Each side continues without the pair that is excluded there. If one of the two is not there, both sides are right.
-3. Otherwise the pairs form a cycle in which each pair has one direction. On a real path the fields that are there have an order, so not all fields of the cycle are there. `Either` with the flag of the first `Maybe` field of the cycle: one side continues with this field `Full`, the other one without it.
-4. A cycle of fields that are all `Full` cannot happen on a real path. It only appears on a side of step 3. The rest is released in reverse order of declaration, so that the list stays complete.
-
-Each step removes a pair, a field or a `Maybe`, so this ends. Each step that is made charges a unit of work, because many conflicts give a large tree. Fields with a `plain` duty have no observable order, so their pairs are ignored. If the whole object is `plain`, no test for "all there" is made.
-
-The flag of a pair says that `y` came after `x`. The operations that fill `y` set it, those that fill `x` clear it. If the field can be there already, the change has `unless` with the flag of the field. A flag exists only if a list asks for it.
+When that order differs between paths, preserve the distinguishing conditions in the checked actions. A fixed field order is legal only if every path agrees. The [checker method](details/03-checker.md#2-scope-ends-and-field-order) gives the ordering algorithm.
 
 In these examples `d` is still missing at the check, so the hook does not run:
 
@@ -282,51 +278,13 @@ In the third one the pairs are `a, b`, `b, c` and `c, a`, and all fields are `Ma
 
 ## 4. Loops
 
-The state can now get worse in a loop: a move in the body makes a slot `Maybe` at its start. The walk repeats the body until a round changes nothing.
-
-**The order of the states.** All facts are sets of possible cases, compared by inclusion: the states of section 2, the pairs of section 3, the support and `broken` of section 5. A point that no path reaches has no facts at all and is below everything. Every transfer that is not refused is monotone, and each fact can grow only a finite number of times. The successors of an operation do not depend on the facts. So the rounds end, and the result does not depend on the order of the rounds. In a body that is refused, only what else is reported can depend on it (section 2).
-
-**Results of a round.** Findings, lists of releases, exits and flags are recorded in a list. Each round of a loop first cuts the list back to its length at the start of the loop, so only the last round of each visit remains. After the walk the list is published. Nothing is filtered by operation or code: two missing fields at one return are two findings.
-
-- On the way out of a scope its slots become `Empty` again. In part 2 this was not necessary, because an empty slot joined with a full one was not ready in any case. Here it would give `Maybe` and a flag that nothing needs. A scope can have many exits and many slots, so an edge does not empty them one by one. `end(key)` gives the `Scope` operation of the slot that the key belongs to, and `flow/facts` keeps its position. A `Scope` comes after everything in it. So at a join behind an operation `p` all keys whose scope ends before `p` are gone, and the join leaves them out:
-
-      while (more()) {                  // the loop is p
-          const a = open(1);            // the scope of `a` ends before p
-          if (test()) continue;         // the join at the step has no row for `a`
-      }
-
-  The handler of a `Protect` has a scope of its own, with the error in it. For the join at the handler only the keys of the protected body are gone.
-- `quit(facts, scope)` is called where an edge goes on outside the scope. The rule for loans breaks there what still refers into the scope. `forget(facts, scope)` is called at the normal end, where the same facts go on. It does the same and also removes the rows of the scope.
-
-**Loops in loops.** Each round of an outer loop walks the inner loop again. If the inner loop began from its entry each time, `n` loops that each need two rounds would take `2^n` walks. It begins instead with what the previous visit has learned.
-
-A **visit** is one walk of a loop at one static position, including the continuation if it is inside a finalizer. Only visits with the same position share a seed. For each position the walk keeps the **changes**: the rows whose value at the start of the body, after the last round, was different from the entry of that visit, with that last value. The next visit starts with
-
-    start(key) = join(entry(key), changes(key))    if the key is in the changes
-    start(key) = entry(key)                        otherwise
-
-A key without a row in the entry has the value that section 2 gives for a missing row: `Empty` for a slot, `Full` for a field. If the entry of a visit is not reachable, the loop is not walked and the changes stay as they are. This is not the same as an entry with no rows, which is reachable and has only empty slots.
-
-*Claim.* The rounds end with the same facts as from `entry` alone.
-
-Let `F` be the effect of one round on the facts at the start of the body, `L(E)` the least `S` with `S = join(E, F(S))`, and `E1`, `E2` the entries of two visits at the same position, one after the other.
-
-1. `F` is monotone. This holds for each join and for each transfer that is not refused. A body with a refused transfer has a finding, and only the choice of its further findings depends on the order. For an inner loop it holds by induction over the depth: its result is `L` of its entry, and `L` is monotone.
-2. `E1 ≤ E2`, by induction over the rounds of the enclosing loop. The start of its first round is below the start of its second one, because a round starts with a join of the start before. If the start of a round is below that of the next, so are all points inside, because the transfers are monotone and the successors are fixed. An unreachable entry is below every other. If the enclosing loop itself is visited again, its new start is above the last one by the same claim one level further out. The outermost loop has one visit.
-3. `L(E1) ≤ L(E2)`, because `L` is monotone.
-4. `start ≤ L(E2)`: for a key in the changes both parts are below it, by 3 and because `E2 ≤ L(E2)`. For another key `start = entry`.
-5. `start ≥ L(E1)`: a key that is not in the changes has `L(E1)(key) = E1(key) ≤ E2(key)`. So nothing that was learned is lost.
-6. Rounds that begin between `E2` and `L(E2)` stay below `L(E2)` and end in a `S` with `S = join(start, F(S)) ≥ join(E2, F(S))`. `L(E2)` is the least such state, so `S = L(E2)`.
-
-Findings and lists come from the last round, and this round has the same facts at every point. So they are the same as well, with their order.
-
-The changes belong to `Paths` in `flow`: `seed(changes, entry, rule)` and `changes(entry, start)`. Narrowing in typing does not use them, because a selection there can change with the state, and then `F` is not monotone.
+At every loop header accept the initial state and each reachable back edge, including continue through cleanup. Check the body and step for every admitted state. Each break must satisfy the state after the loop. A use before the first write of the next round must be legal on that round. For `while (more()) { take(move(xs)); }` the second take needs a refill. The [checker method](details/03-checker.md#3-repeated-visits) gives a fixed point and conditions for reuse.
 
 ## [5. Loans](details/03-loans.md#5-loans)
 
 ## 6. Tests
 
-- Each row of the tables above, and each code with its position and related position from 0.2.0.
+- Each row above and each expected code, position and related position in the [comparison inventory](12-cases.md#6-whole-projects).
 - Random bodies against a second implementation that follows every path: it executes the body with all choices up to a bound, with real owners and real loans. Every owner is released exactly once on each path, in the order that the text of the language gives. A finding exists exactly if some path reads an empty place, leaves a hole or uses a broken loan.
 - The release order against the same reference with up to four fields and all orders of arrival, including the cycle of section 3 and a field that is written again.
 - Nested loops with and without the changes of the previous visit give the same facts, findings and lists: a changed entry with a key that the previous visit did not have, an object with a hole on one path only, an inner loop that is not reached in one round, a loop in a finalizer (part 8). The number of walks for 20 nested loops.
@@ -360,7 +318,7 @@ These extend the [scalar stages](02-functions.md). The same body checker, expres
 
 A place identifies storage before an operation acts on it. A local, a receiver, an object under construction or a computed value can be its root. A field projection records its base, selected field declaration, field position, referent type and content mode. Each step points back to the previous one. Construct a path in constant work per step. Walk it iteratively from the root when needed. Keep the source node of each projection. A use of a place selects an action. Selecting a field does not read the receiver as a whole.
 
-`Bindings` supplies the declaration and field position. `Headers.component` supplies the field type. The field header supplies its content mode. A read-only or inaccessible projection cannot gain rights by grouping it or passing through another name. For direct readonly and loan fields of a constructor, typing tracks whether no path, some paths or every path has filled the field. A first store installs the cell. After a join or loop, writing a possibly filled readonly field is FIELD06 and ambiguous loan installation is LOAN01. A definitely filled mutable loan is written through. Verification checks the selected operation independently. A constructor cannot take a field out. A terminal method can.
+`Bindings` supplies the declaration and field position. `Headers.resolveComponent` reads the field type from `Headers.component` and resolves a missing substitution for the receiver type. The field header supplies its content mode. A read-only or inaccessible projection cannot gain rights by grouping it or passing through another name. For direct readonly and loan fields of a constructor, typing tracks whether no path, some paths or every path has filled the field. A first store installs the cell. After a join or loop, writing a possibly filled readonly field is FIELD06 and ambiguous loan installation is LOAN01. A definitely filled mutable loan is written through. Verification checks the selected operation independently. A constructor cannot take a field out. A terminal method can.
 
 For a loan, distinguish the cell holding the loan from the place it denotes. Installing a parameter, a local loan or a loan field writes the cell. Reading or assigning through that loan uses a `TargetStep`. A store through a mutable view can change the referent. Replacing an object that contains a loan also has to satisfy the lifetime of its destination, including the origins of a returned mutable place. Section 5 gives the two independent checks.
 
@@ -368,15 +326,25 @@ For a loan, distinguish the cell holding the loan from the place it denotes. Ins
 
 Resolve the callee before deciding the input modes. Each argument, including an instance receiver, carries its selected use. `supportsCopy` checks implicit and explicit copies separately. The core declarations for `move` and `copy` determine their meaning, including through imports. Neither a method name nor a spelling in the backend makes that choice.
 
+An `@reference` object has one owner. A claim of `Copyable` or `ImplicitlyCopyable` gives CAP02 at the claim, related to `@reference`. The object cannot be copied implicitly. An explicit `copy` gives CAP04 at the operand, related to the callee.
+
+```ts
+@reference class File {}
+function duplicate(x: File): File {
+    return copy(x);  // CAP04 at x, related to copy
+}
+```
+
 | Use | Action |
 | --- | --- |
 | Value of a named place in arithmetic, a return by value, an owned argument or an ordinary initializer | Copy when implicitly copyable. Require an explicit transfer otherwise |
-| Written `copy(p)` | Check explicit copy permission and preserve `Copy.written` |
-| Written `move(p)` | Check that this place can be taken and use `Move`, even for a scalar |
+| Written `copy(p)` | Check explicit copy permission and emit `Copy` with the explicit transfer origin, distinct from an implicit copy |
+| Written `move(p)` | Check that this place can be taken and use `Move` with the explicit transfer origin, even for a scalar |
 | Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |
-| Read input whose type is copied implicitly, if no origin of the result names it | Copy the place when the argument has its turn, and lend the copy. Pass a constant directly or lend the temporary of a computed value |
-| Other read input | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
+| Read receiver | Always lend the receiver, even when its type is implicitly copyable |
+| Read argument whose type is copied implicitly, if no origin of the result names it | Copy the place when the argument has its turn, and lend the copy. Pass a constant directly or lend the temporary of a computed value |
+| Other read argument | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
 | Mutable input | Lend a writable place for change |
 | Result by loan | Install the selected loan in the result slot and check its support before return |
 
@@ -386,7 +354,7 @@ The value of an arithmetic operand is captured before later operands run. In `x 
 
 A prepared place has a root and a run of steps in the body pool. Evaluate a computed root once. Map fields to `FieldStep(position, type)`. Follow a stored loan with a `TargetStep(type)` exactly when the source use goes through it. A read or transfer uses the origin of that use. A `Borrow` into a named loan uses the declaration as the related site for later diagnostics.
 
-- A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](00-core-and-program.md) what is around the last field or element.
+- A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](program/checked-program.md) what is around the last field or element.
 - A compound assignment borrows the destination for change in the scope of the full expression. Read the old value once through that temporary, as the selected operator takes its first input: a copy for a number or a text, a loan for an operator of a class that borrows. Evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it, so it [waits](details/03-loans.md#a-loan-that-waits) until the write. The loan ends on leaving the scope. `x += x` is accepted. `x += change(x)` is not, although `x = x + change(x)` is, because a simple assignment does not hold the whole destination.
 - `replace(p, v)` borrows the place for change into a temporary, evaluates the value, and then calls the built-in operation `replace value` with both. The loan [waits](details/03-loans.md#a-loan-that-waits) until this call, as every loan for change that is an input. For verify the call is one step with a row of its own: exactly the loans of the old value go to the result, and exactly those of the new one into the place, by the rules of a `Write`. Nothing is released, and no hook runs. What the result owes is what the declared type says, or what `view` says if that is less. An ignored result is released, or refused if it has to be finished, as for every call.
 - For a method, evaluate the receiver before the written arguments. An input for change is lent at its turn, also if later ones read the place: the loan waits for the call. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
@@ -394,13 +362,21 @@ A prepared place has a root and a run of steps in the body pool. Evaluate a comp
 
 ### Construction
 
-The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Of [several](../OVERLOADS.md#several-constructors) each is a declaration with a header, a body and instances of its own, so typing, lowering and verify see one at a time. `signatures/inputs/origins` reads the names on the fields once for each of them. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. Each return names this slot, and a normal one is only the `Leave`: a finalizer can still write fields. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
+The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01) unless the platform supplies the fields under a platform rule or [an external declaration](14-descriptions.md). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Of [several](../OVERLOADS.md#several-constructors) each is a declaration with a header, a body and instances of its own, so typing, lowering and verify see one at a time. `signatures/inputs/origins` reads the names on the fields once for each of them. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. Each return names this slot, and a normal one is only the `Leave`: a finalizer can still write fields. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
 
 The last field can arrive long before the return. The verifier decides when the object has a whole-object release. A failing edge out of construction never transfers the result to the caller.
 
 ### Publication and evidence
 
+At each possible Replace, take occupancy from the settled definite assignment state before detaching the previous value. Keep that state and the tracked subject with the operation and its releases in the existing replacement entry. An indirect or indexed write through an untracked projection requires the referent to be occupied. Record full occupancy and no subject for it. An empty release list does not prove vacancy.
+
+Publish FirstStore only if every path reaching this start has a vacant place. Otherwise publish Occupied for a definite occupant. If occupied and vacant paths meet, use Conditional with the existing presence flag when the language requires a guarded end. Without a language end publish Occupied, meaning an old value may be there but requires no language work. The target retains responsibility for its storage lifetime. Do not allocate a flag or extra fill and drain records for a scalar to answer this question. Keep the existing ownership changes for tracked duties at their actual transfer points. Check the first and later assignments, one-sided initialization, loop revisits, refill after a move and the installed state seen after a failed old end.
+
 For each reachable class publish one layout by closed type. Use the declared order, field names, types and content modes. Reserve a drop hook in the same queue as other calls. A cleanup contains the hook and the owned parts in release order. A finish obligation stays distinct from a release. A borrowed field does not own its referent. The layout description used by verification and the one published to the backend share the same field decisions. Private checking can read the same declarations without adding layouts or hooks to the public program.
+
+A use records each surviving chain separately. At a reborrow follow the direct supplying cell, then its supplier, to the backing place. Cells that are already ancestors of a direct supplier are not independent alternatives. A link that requires its parent keeps that parent in use. Continue this rule at the parent. Keep the projection of each link, including when a wrapper is no longer needed. A repeated cell in the same chain closes that dependency. Use an explicit work list.
+
+For each reaching grant, record observations at the settled points, including reads by cleanup and the uses implied by required parents. A use can be last on a path if the path can leave without another use of this grant. Stop at a new execution of the grant. A branch on which the grant is used again gets the later limit. Publish only limits reachable from the use in question, with one entry per relevant start. A last read during an operation includes its outgoing starts. A read by cleanup names the start whose actions read it. An observation with no later use needs no additional limit for its own operation. Use the matched point edges, including their waiting continuations, without joining unrelated callers.
 
 ### Single-use request roots
 
@@ -409,3 +385,22 @@ A reusable closure must leave each capture ready for the next invocation. Ask th
 ## 9. Source and target checks
 
 Use the public project entry and real emitted modules for construction, reads and writes through methods, direct and nested projections, copied and moved arguments and returned loans. Check the source positions of access errors, a moved only field, a move repaired on both branches, a failed operation with an open hole, a temporary passed to a read input, a field backed by a shorter-lived local and a replacement through a returned view. Compare release order and counts on early returns, normal exit and failure. Retain the independent checks of section 6.
+
+## Required results
+
+- A written `null` can be lent for reading, as in `const p: borrow<Item | null> = null;` or `return null;` for such a result.
+- At the normal end of a block, FIELD01, FINISH02 and LOAN02 from cleanup point to the closing brace. A temporary that still needs finishing at the end of its expression points to the operation that filled it. For example, in `new Task();` the site is `new Task()`, and in `move(t);` it is `move(t)`. A named local has its entire declaration as the related site.
+- A temporary whose hook can read a loan holds that loan until cleanup. For example, if `gg(x)` holds a mutable loan of `x` and has such a hook, `see(gg(x).v) + x` gives ACCESS03 at the last `x`.
+- An owner declared in the header of a `for` ends once, after the loop. A hole in it is reported there, and not also at a `break` before it.
+- If the value of an assignment moves the owner of its destination, as in `s.n = take(move(s))`, there is a MOVE02 at the destination in addition to the ACCESS03.
+- If one call has two independent access conflicts, each gets its own finding.
+- A part of a condition that never returns is a way out of its own: with `if (a || fail()) { return; }` an owner that nobody finishes is FINISH02 at `fail()` and at `return;`.
+- FINISH02 for a value in shared storage relates to the class that has to be finished.
+- FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. If the final step names a declared field, relate the finding to that field, also after a loan or an index. Otherwise use the declaration of the root.
+- DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
+- A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
+- A changeable loan of only a part of a union is ACCESS02 at the value, as for an argument: `const w: mut<A | string> = v` where a test left `A | string` of `A | B | string`. A type parameter counts as a union here, because it can become one.
+- An object with loans that is made from a temporary, as in `const v = new View(n + 1);`, is LOAN02 where `v` uses the loan. Typing reports LOAN01 only for a loan that is itself the value of a local.
+- A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
+- A value that has to be finished and is overwritten with `null` on some paths is one FINISH02, at the assignment.
+- A loan that is made from the payload of a place does not depend on a place that is known to have no such arm. After `if (x === null)` the statements `const p: borrow<int32> = (flag ? x : other) ?? other; x = 1; use(p);` are accepted, because `p` cannot refer to `x`.

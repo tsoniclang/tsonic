@@ -1,0 +1,1 @@
+class A { static readonly a: int32 = 1 static readonly b: int32 = 2; }

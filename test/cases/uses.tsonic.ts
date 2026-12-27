@@ -5,20 +5,20 @@ import type { BodyRows } from "../../src/core/bodies/body.js";
 import { bodyOfTarget, Call, externalOfTarget, SlotTarget } from "../../src/core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../../src/core/operations/compute.js";
 import { Choose } from "../../src/core/operations/control.js";
-import type { InstanceKey } from "../../src/core/storage/key.js";
+import { ClosureKey, InstanceKey } from "../../src/core/storage/key.js";
 import type { Operation } from "../../src/core/operations/operation.js";
 import type { Origin } from "../../src/core/storage/origin.js";
 import { FieldStep, type Operand, type Place, type PlaceId, SharedStep, stepType } from "../../src/core/storage/place.js";
-import { Release, type ReleaseStep } from "../../src/core/bodies/release.js";
+import type { Action } from "../../src/core/bodies/release.js";
+import { endType } from "../../src/core/bodies/uses.js";
 import type { Slot } from "../../src/core/storage/slot.js";
 import { Split } from "../../src/core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../src/core/operations/transfer.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
-import { appendRow, createList, type List } from "../../src/platform/list.js";
-import { BodyList } from "../../src/program/rows/body-list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { Entry } from "../../src/program/rows/boundary.js";
 import { written } from "../../src/program/rows/order.js";
-import { Reach } from "../../src/program/targets/reach.js";
+import { Selection } from "../../src/program/targets/selection/selection.js";
 import type { Program } from "../../src/program/rows/program.js";
 import type { TypeId } from "../../src/types/rows/type-rows.js";
 
@@ -128,23 +128,28 @@ export function clientUses(program: Program, client: string): List<Use> {
     if (main === null) return move(result);
     let entries = createList<Entry>();
     appendRow(entries, new Entry(program.rows.instances.at(main).module, "main", main));
-    const reach = new Reach(program, entries);
-    const bodies = new BodyList(program);
-    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
-        const direct = program.rows.modules.at(reach.homes.at(i)).packageInstance === client;
-        const code = bodies.code(program, reach.bodies.at(i));
+    const selection = new Selection(program, move(entries));
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const use = rowAt(selection.demand, i);
+        if (use.reason !== "Code") continue;
+        const subject = use.subject;
+        if (!is<Id<InstanceKey> | Id<ClosureKey>>(subject)) continue;
+        const number = is<Id<InstanceKey>>(subject) ? selection.bodies.instance(subject) : selection.bodies.closure(subject);
+        const direct = program.module(use.home).packageInstance === client;
+        const code = selection.bodies.code(program, number);
         const rows: borrow<BodyRows> = code.body.rows;
         const order = written(rows, code.body.root);
         for (let j: uint32 = 0; j < order.count(); j += 1) {
+            if (!code.reached(order.at(j))) continue;
             const op = rows.operations.at(order.at(j)).operation;
             if (is<Call>(op)) call(result, program, rows, op, !direct);
             else if (direct) visit(result, program, rows, op);
         }
         if (!direct) continue;
-        for (let j: uint32 = 0; j < code.facts.releases.count(); j += 1) {
-            const step = code.facts.releases.at(new Id<ReleaseStep>(j));
-            if (!is<Release>(step) || step.plain) continue;
-            const cleanup = program.rows.cleanup(step.type);
+        for (let j: uint32 = 0; j < code.actionCount(); j += 1) {
+            const type = endType(code.body, code.facts, code.action(new Id<Action>(j)).work);
+            if (type === null) continue;
+            const cleanup = program.rows.cleanup(type);
             if (cleanup === null) continue;
             const hook = cleanup.hook;
             if (hook !== null) add(result, program, program.rows.instances.at(hook).origin, null, false);

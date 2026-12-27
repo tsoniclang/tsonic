@@ -49,15 +49,19 @@ export function check(body, instances = [], work = most) {
     }
     const result = { answer, stopped: client.stopped(answer), finds: finds.sort(), exits: null };
     if (!client.accepted(answer)) return result;
-    result.exits = [...exitsOf(answer, body).keys()].sort();
+    // Compare structural edges first. The execution pass checks every local context.
+    const sites = [...exitsOf(answer, body).keys()].map(key => key.split(" ", 3).join(" "));
+    result.exits = [...new Set(sites)].sort();
     return result;
 }
+
+const contextKey = context => context === null ? null : [client.waitingKey(context), client.closingKey(context)].join(" ");
 
 export function exitsOf(answer, body) {
     const result = new Map();
     for (let scope = 0; scope < (body.scopes ?? 1); scope += 1) {
         for (let i = 0; i < client.exits(answer, scope); i += 1) {
-            const key = [scope, client.exitOperation(answer, scope, i), client.exitWay(answer, scope, i)].join(" ");
+            const key = [scope, client.exitOperation(answer, scope, i), client.exitWay(answer, scope, i), contextKey(client.exitContext(answer, scope, i))].join(" ");
             assert.ok(!result.has(key), "exit twice: " + key);
             result.set(key, client.exitSteps(answer, scope, i));
         }
@@ -70,27 +74,61 @@ export const waits = (answer, { id }) => count(client.waitCount(answer, id), i =
     client.waitSlot(answer, id, i) - 1].join(" ")).sort();
 export const count = (length, make) => Array.from({ length }, (_, i) => make(i));
 
-export function steps(answer, list) {
+// A Select can reach the same action through both arms. Decode its work once
+// per body. The caller still chooses the arm separately on each execution.
+export function steps(answer, list, actions = new Map(), decoded = new Map()) {
     return count(client.stepCount(list), i => {
-        const flag = client.stepFlag(answer, list, i);
-        if (client.isEither(answer, list, i)) {
-            return { flag, first: steps(answer, client.firstSteps(answer, list, i)), second: steps(answer, client.secondSteps(answer, list, i)) };
+        const id = client.stepAction(list, i);
+        if (decoded.has(id)) {
+            const saved = decoded.get(id);
+            assert.ok(saved, "cycle through cleanup action " + id);
+            return saved;
         }
-        const fields = count(client.releasedDepth(answer, list, i), depth => client.releasedField(answer, list, i, depth));
-        return { flag, plain: client.isPlain(answer, list, i), place: [client.releasedSlot(answer, list, i), ...fields] };
+        decoded.set(id, null);
+        const flag = client.stepFlag(answer, list, i);
+        let step;
+        if (client.isEither(answer, list, i)) {
+            const first = steps(answer, client.firstSteps(answer, list, i), actions, decoded);
+            const second = steps(answer, client.secondSteps(answer, list, i), actions, decoded);
+            step = { flag, first, second };
+        } else {
+            const fields = count(client.releasedDepth(answer, list, i), depth => client.releasedField(answer, list, i, depth));
+            step = { flag, plain: client.isPlain(answer, list, i), place: [client.releasedSlot(answer, list, i), ...fields] };
+        }
+        actions.set(step, id);
+        decoded.set(id, step);
+        return step;
     });
 }
 
 // The facts as the reference reads them.
 export function plain(answer, body) {
-    const exits = exitsOf(answer, body);
+    const exits = exitsOf(answer, body), actions = new Map(), decoded = new Map();
+    const unvisited = new Set(exits.keys());
+    const read = list => steps(answer, list, actions, decoded);
+    // A hand example can omit the context only if the interval is unique.
+    function exit(scope, operation, way, context) {
+        const prefix = [scope, operation, way].join(" ") + " ";
+        let key;
+        if (context === undefined) {
+            const matches = [...exits.keys()].filter(name => name.startsWith(prefix));
+            assert.equal(matches.length, 1, "missing or ambiguous exit " + prefix);
+            key = matches[0];
+        } else key = prefix + contextKey(context);
+        assert.ok(exits.has(key), "missing exit " + key);
+        unvisited.delete(key);
+        return read(exits.get(key));
+    }
     const changes = (flag, value) => count(client.changeCount(answer, flag, value), i => ({
         value, operation: client.changeOperation(answer, flag, value, i), way: client.changeWay(answer, flag, value, i),
-        unless: client.changeUnless(answer, flag, value, i),
+        context: contextKey(client.changeContext(answer, flag, value, i)), unless: client.changeUnless(answer, flag, value, i),
     }));
     return {
-        exit: (...key) => steps(answer, exits.get(key.join(" "))),
-        previous: operation => steps(answer, client.previousSteps(answer, operation)),
+        action: step => actions.get(step),
+        exit, unvisited, contextKey, root: client.rootContext(),
+        enter: (guard, source) => client.finalizerContext(answer, source.operation, source.way, source.context, guard),
+        install: (operation, context) => client.installation(client.previousSteps(answer, operation, context)),
+        previous: (operation, context = null) => read(client.previousSteps(answer, operation, context)),
         flags: count(client.flags(answer), flag => ({
             scope: client.flagScope(answer, flag), start: client.flagStart(answer, flag), changes: [...changes(flag, true), ...changes(flag, false)],
         })),

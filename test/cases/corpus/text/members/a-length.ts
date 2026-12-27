@@ -1,0 +1,1 @@
+export function run(text: string): uint32 { return text.length; }

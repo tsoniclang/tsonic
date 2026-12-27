@@ -43,8 +43,8 @@ test("closures share what they lend and own what they moved", () => {
             code.writeConstant([start], program.number(10));
             const values = [[code.loan(place, log.type), place], [code.copy(code.temporary(int32), [start]), [start]], [code.move(code.temporary(log.owner), [own]), [own]]];
             code.write([it], code.close(code.temporary(call), closure, values));
-            code.callValue(it, [{ constant: program.number(1) }]);
-            code.callValue(code.lend(code.temporary(call, "read"), [it], "read"), [{ constant: program.number(2) }]);
+            code.callValue(it, [{ constant: program.number(1) }], true);
+            code.callValue(code.lend(code.temporary(call, "change"), [it], "change"), [{ constant: program.number(2) }], true);
             log.note(code, place, [start]);
         });
         code.facts({ exits: Array.from({ length: inside + 1 }, (_, mark) => mark === inside ? [[code.last() - 1, "completed", [{ place: [it], type: call }]]] : []) });
@@ -61,8 +61,8 @@ test("a function without captures and a constant that names a function are value
     const closure = arrow.doneClosure(next), code = program.code(), sum = code.output(int32), held = code.local(unary);
     code.writeConstant([held], program.functionValue(unary, instance));
     const first = code.callConstant(program.functionValue(unary, instance), [{ constant: program.number(3) }], code.temporary(int32));
-    const second = code.callValue(held, [first], code.temporary(int32));
-    code.leave(sum, code.callValue(code.close(code.temporary(unary), closure, []), [second], code.temporary(int32)));
+    const second = code.callValue(held, [first], false, code.temporary(int32));
+    code.leave(sum, code.callValue(code.close(code.temporary(unary), closure, []), [second], false, code.temporary(int32)));
     assert.equal(program.value(code.done("start", sum)), 13);
 });
 
@@ -229,7 +229,7 @@ test("a function with one capture has it", () => {
     const closure = body.doneClosure(out), code = program.code(), result = code.output(int32), number = code.local(int32), held = code.local(program.callable([], int32));
     code.writeConstant([number], program.number(8));
     code.write([held], code.close(code.temporary(program.callable([], int32)), closure, [[code.copy(code.temporary(int32), [number]), [number]]]));
-    code.leave(result, code.callValue(held, [], code.temporary(int32)));
+    code.leave(result, code.callValue(held, [], false, code.temporary(int32)));
     assert.equal(program.value(code.done("start", result)), 8);
 });
 

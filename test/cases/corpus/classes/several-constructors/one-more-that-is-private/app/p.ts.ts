@@ -1,0 +1,1 @@
+export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }

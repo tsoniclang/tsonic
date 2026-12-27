@@ -1,0 +1,1 @@
+export type int32 = string; export function int32(v:string):string {return v;}

@@ -1,10 +1,13 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { closedRoute, type Points, resuming, suspended } from "../state/recording.js";
 import type { Body } from "../../core/bodies/body.js";
 import { bodyOfTarget, Call, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
 import { Leave, ThrowExit } from "../../core/operations/control.js";
-import { type Edge, wayFailed, wayReleased } from "../../core/bodies/edge.js";
-import { type borrow, is, type mut } from "../../platform/core.js";
+import { type Edge, wayFailed } from "../../core/bodies/edge.js";
+import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "./course.js";
 import { type Effects, Escaped } from "./effects.js";
 
@@ -22,32 +25,67 @@ export class Escapes {
     private readonly always: boolean;
     private readonly body: borrow<Body, course>;
     private readonly effects: borrow<Effects, course>;
-    found: Escaped;
+    private found: Escaped;
+    private exits: Uint32Vector;
 
     constructor(course: Course) {
         this.body = course.body;
         this.effects = course.effects;
         this.always = course.always();
         this.found = new Escaped(false, false);
+        this.exits = new Uint32Vector(0xffff_ffff);
     }
 
-    leave(this: mut<Escapes>, edge: Edge): void {
-        if (this.found.written) return;
-        if (edge.way.same(wayReleased)) {
-            this.found = new Escaped(false, true);
-            return;
+    // A failed action can have the same operation as the departure it
+    // displaces. It is never a second failure of that source operation.
+    leave(this: mut<Escapes>, edge: Edge, failedEnd: boolean, closing: boolean, point: uint32 | null): void {
+        const escaped = failedEnd ? new Escaped(false, true) : this.failure(edge);
+        if (!escaped.fails) return;
+        if (closing) this.found.onClose();
+        else {
+            this.found = this.found.union(escaped);
+            if (point !== null) this.exits.append(point);
         }
+    }
+
+    // A jump can restore ordinary handlers while the caller is still
+    // closing the producer. Trace only failures that actually escaped.
+    finish(points: Points): Escaped {
+        let result = this.found;
+        if (result.closes() || this.exits.count() === 0 || !points.hasClosing()) return result;
+        let work = new PairIndex();
+        for (let i: uint32 = 0; i < this.exits.count(); i += 1) work.insert(this.exits.at(i), 0, 0);
+        for (let i: uint32 = 0; i < work.count(); i += 1) {
+            const point = work.leftAt(i);
+            const limit = work.rightAt(i);
+            for (let p: uint32 = 0; p < points.incoming(point); p += 1) {
+                const edge = points.predecessor(point, p);
+                const from = points.from(edge);
+                if (points.phase(from) === suspended && points.route(edge) === closedRoute) {
+                    result.onClose();
+                    return result;
+                }
+                const mate = points.mate(edge);
+                if (mate === null) work.insert(from, limit, 0);
+                else if (points.phase(point) === resuming) {
+                    // Look for a close inside the finalizer, but cross its
+                    // entry only through this return's matching caller.
+                    work.insert(mate, limit, 0);
+                    work.insert(from, points.frame(from), 0);
+                } else if (points.frame(point) !== limit) work.insert(from, limit, 0);
+            }
+        }
+        return result;
+    }
+
+    private failure(edge: Edge): Escaped {
         const row = this.body.rows.operations.at(edge.operation).operation;
-        if (is<Leave>(row)) {
-            if (is<ThrowExit>(row.exit)) this.found = new Escaped(true, true);
-            return;
-        }
-        // Nobody inside of the program gets the error of an edge that closes the body.
-        if (!edge.way.same(wayFailed)) return;
-        // A type can bring a function here that does not fail.
-        if (this.always && is<Call>(row) && given(row.target)) return;
-        const called = is<Call>(row) ? bodyOfTarget(row.target) : null;
-        if (called === null) this.found = new Escaped(!(is<Call>(row) && computed(row.target)), true);
-        else if (this.effects.fails(called)) this.found = new Escaped(this.effects.written(called), true);
+        if (is<Leave>(row)) return new Escaped(is<ThrowExit>(row.exit), is<ThrowExit>(row.exit));
+        if (!edge.way.same(wayFailed)) return new Escaped(false, false);
+        if (!is<Call>(row)) return new Escaped(true, true);
+        if (this.always && given(row.target)) return new Escaped(false, false);
+        const body = bodyOfTarget(row.target);
+        if (body === null) return new Escaped(!computed(row.target), true);
+        return new Escaped(this.effects.written(body), this.effects.fails(body));
     }
 }

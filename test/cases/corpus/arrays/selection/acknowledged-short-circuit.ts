@@ -1,0 +1,2 @@
+function set(a:mut<boolean[]>,i:uint32):void{unsafe(()=>a[i]&&=false);}
+export function run(): boolean { let flags: boolean[] = [true, false]; set(flags, 0); set(flags, 1); return flags[0] || flags[1]; }

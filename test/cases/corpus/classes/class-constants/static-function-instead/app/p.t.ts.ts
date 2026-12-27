@@ -1,0 +1,1 @@
+export class A { static a(): int32 { return 2; } }

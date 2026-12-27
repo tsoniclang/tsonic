@@ -1,0 +1,2 @@
+const answer=bump(2);function bump(input:owned<int32>):int32{const initial=move(input);input=initial+1;increment(input);return move(input);}function increment(input:mut<int32>):void{input+=1;}export function main(): void {}
+export function readAnswer():int32{return answer;}

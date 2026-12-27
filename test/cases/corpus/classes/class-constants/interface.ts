@@ -1,0 +1,1 @@
+interface A { static readonly size: int32 = 1; }

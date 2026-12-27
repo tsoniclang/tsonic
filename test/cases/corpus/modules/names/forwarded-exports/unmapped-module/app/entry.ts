@@ -1,0 +1,1 @@
+import{hidden}from "library/hidden";export function main():void{hidden();}

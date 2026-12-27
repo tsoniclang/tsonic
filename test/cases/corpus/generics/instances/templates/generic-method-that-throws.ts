@@ -1,0 +1,1 @@
+class Box<T> {value:int32;constructor(value:int32){this.value=value;}take():Box<T>|null {throw new Error("empty");}}export function f(run:boolean):int32 {const box=new Box<boolean>(3);if(run){const next=box.take();return next===null?1:next.value;}return box.value;}

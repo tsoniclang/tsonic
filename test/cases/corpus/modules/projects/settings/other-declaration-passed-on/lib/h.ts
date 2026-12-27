@@ -1,0 +1,1 @@
+import { pi } from "./g.ts"; export { pi as now };

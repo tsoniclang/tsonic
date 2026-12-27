@@ -1,0 +1,1 @@
+type Apply<F extends typefn<1>,T>=F<T>;interface Drawable{draw():int32;}class Pixel implements ImplicitlyCopyable,Drawable{draw():int32{return 0;}}class Restricted<T extends Copyable>{}type Invalid=Apply<Restricted,Pixel>;export function main(): void {}

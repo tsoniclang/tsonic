@@ -285,7 +285,7 @@ test("the first function, the first closure, the request and another function ha
     const inner = program.code(), place = [inner.input(log.type, "change"), target(log.type)], finish = write(log, inner, place, "start");
     inner.call(log.first, [inner.loan(place, log.type)]);
     log.note(inner, place, 8);
-    inner.callValue(inner.close(inner.temporary(call), closure, [[inner.loan(place, log.type), place]]), []);
+    inner.callValue(inner.close(inner.temporary(call), closure, [[inner.loan(place, log.type), place]]), [], true);
     log.note(inner, place, 9);
     finish();
     const body = inner.done("start");
@@ -386,7 +386,7 @@ test("facts that do not fit the body are found when it runs", () => {
     const wrong = {
         "released twice": (code, it, type, note) => released(code, note, () => [1, 2].map(() => ({ place: [it], type }))),
         "moved twice": (code, it, type) => { for (const _ of [1, 2]) code.move(code.temporary(type), [it]); },
-        "taken twice": (code, it, type) => { const once = code.move(code.temporary(type), [it]); for (const _ of [1, 2]) code.write([code.local(type)], once); },
+        "taken twice": (code, it, type) => { const once = code.move(code.temporary(type), [it]); for (const _ of [1, 2]) code.write([code.local(type)], once); code.facts({}); },
         "lent after a move": (code, it, type) => { code.move(code.temporary(type), [it]); code.loan([it], type); },
         "released after a move": (code, it, type) => released(code, () => code.move(code.temporary(type), [it]), () => [{ place: [it], type }]),
     };

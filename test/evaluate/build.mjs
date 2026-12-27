@@ -15,7 +15,7 @@ const mode = { read: 0, change: 1, value: 2 };
 
 // One function while it is written. A place is [slot, ...steps], a step is made by `field`, `element`, `arm` or `target`.
 class Code {
-    constructor(program) { this.program = program; this.first = program.origins; program.origins += 1000; this.draft = client.createDraft(this.first); this.types = []; this.steps = new Map(); this.known = new Map(); this.lists = new Map(); }
+    constructor(program) { this.program = program; this.first = program.origins; program.origins += 1000; this.draft = client.createDraft(this.first); this.types = []; this.known = new Map(); }
 
     slot(kind, type, content) {
         const position = client[kind](this.draft, type, mode[content]);
@@ -156,45 +156,40 @@ class Code {
     yield(value) { client.yields(this.draft, value); return this.last(); }
     raise(error) { client.raises(this.draft, error); return this.last(); }
 
-    // What verify finds out. A release is { place, type, flag } or { flag, first, second }; an edge is [operation, way].
-    // Equal releases and equal lists have the same number.
-    release(step) {
-        const list = step.first ? [step.first, step.second].map(steps => this.list(steps)) : [this.places(step.place), step.type, (step.flag ?? -1) + 1];
-        if (step.plain) return client.plainRelease(this.draft, this.places(step.place), step.type);
-        const key = (step.first ? "either " + step.flag + " " : "") + list;
-        if (this.steps.has(key)) return this.steps.get(key);
-        this.steps.set(key, step.first ? client.either(this.draft, step.flag, ...list) : client.release(this.draft, ...list));
-        return this.steps.get(key);
+    // Hand-specified actions. Finish each alternative before its parent.
+    actions(steps) {
+        if (!steps.length) return 0;
+        const work = steps.map(step => step.first
+            ? [step.flag, this.actions(step.first), this.actions(step.second)]
+            : [this.places(step.place), step.type, (step.flag ?? -1) + 1, step.plain ?? false]);
+        const first = client.pieceCount(this.draft);
+        for (const args of work) {
+            if (args.length === 3) client.selectEnds(this.draft, ...args);
+            else client.release(this.draft, ...args);
+        }
+        return client.batch(this.draft, first);
     }
     places(place) {
         const key = JSON.stringify(place);
         if (!this.known.has(key)) this.known.set(key, this.place(place));
         return this.known.get(key);
     }
-    list(steps) {
-        return steps.map(step => this.release(step)).reduceRight((rest, step) => {
-            const key = step + " " + rest;
-            if (!this.lists.has(key)) this.lists.set(key, client.list(this.draft, step, rest));
-            return this.lists.get(key);
-        }, 0);
-    }
     // `exits` has a list of [operation, way, steps] for each scope, the root scope first.
     // A flag is { scope, start, set, clear } with lists of [operation, way, unless]. Without a scope it belongs to the root.
     facts({ exits = [], flags = [], previous = new Map(), open = new Set() }) {
         for (const [mark, list] of exits.entries()) {
-            for (const [operation, way, steps] of list) client.exit(this.draft, mark, operation, way, this.list(steps));
-            client.exits(this.draft);
+            for (const [operation, way, steps] of list) client.exit(this.draft, mark, operation, way, this.actions(steps));
         }
         for (const { scope = 0, start = false, set, clear } of flags) {
-            const change = ([operation, way, unless = -1]) => client.change(this.draft, operation, way, unless + 1);
-            set.forEach(change);
-            client.flagSet(this.draft);
-            clear.forEach(change);
-            client.flagClear(this.draft, scope, start);
+            const first = client.changeCount(this.draft);
+            for (const [value, events] of [[true, set], [false, clear]]) {
+                for (const [operation, event, unless = -1] of events) client.change(this.draft, operation, event, unless + 1, value);
+            }
+            client.bit(this.draft, scope, start, first);
         }
         const last = this.last();
         for (let position = 0; position <= last; position += 1) {
-            client.operationFacts(this.draft, this.list(previous.get(position) ?? []), !open.has(position));
+            client.operationFacts(this.draft, this.actions(previous.get(position) ?? []), !open.has(position));
         }
     }
 
@@ -209,7 +204,7 @@ class Code {
     writeConstant(place, constant) { client.writesConstant(this.draft, this.place(place), constant); }
     // The value of a constant of the module.
     call(target, inputs, result = -1) { this.take(inputs); client.callsInstance(this.draft, result + 1, target); return result; }
-    callValue(callee, inputs, result = -1) { this.take(inputs); client.callsValue(this.draft, result + 1, callee); return result; }
+    callValue(callee, inputs, exclusive, result = -1) { this.take(inputs); client.callsValue(this.draft, result + 1, callee, exclusive); return result; }
     callMember(member, inputs, result = -1) { this.take(inputs); client.callsMember(this.draft, result + 1, member); return result; }
     // `captures` is a list of [value, place].
     close(result, body, captures) {

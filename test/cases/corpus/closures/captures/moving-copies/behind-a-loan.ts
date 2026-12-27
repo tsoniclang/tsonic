@@ -1,0 +1,1 @@
+export function f(n: mut<int32>): int32 { let g = move((): int32 => { n += 1; return n; }); return g(); }

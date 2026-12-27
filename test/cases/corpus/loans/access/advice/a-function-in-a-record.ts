@@ -1,0 +1,1 @@
+export function f(a: int32, b: int32): { run: () => int32 } { return { run: move(() => a + b) }; }

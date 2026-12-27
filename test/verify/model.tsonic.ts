@@ -159,7 +159,7 @@ export class Answers implements Evidence, SourceIndex {
         this.ending = role === "finish";
         this.releasing = role === "drop";
         this.bodyForm = role === "suspend" ? sequenceForm : role === "wait" ? taskForm : ordinaryForm;
-        const paths = new SourcePaths("a.ts", "a.ts");
+        const paths = new SourcePaths("a.ts", "a.ts", "a.ts");
         this.unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "a", 0), paths, new SourceText(text, 2 * names), null);
     }
 
@@ -193,9 +193,12 @@ export class Answers implements Evidence, SourceIndex {
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return this.bodyForm; }
     isNever(type: TypeId): boolean { return false; }
+    isAbsence(type: TypeId): boolean { return false; }
     settles(type: TypeId): boolean { return true; }
     // Even external operations can fail, and those from ten on are tied to their thread.
     mayFail(external: ExternalId): boolean { return external.position % 2 === 0; }
+    executionMayFail(external: ExternalId): boolean { return (external.position & 2) !== 0; }
+    closeMayFail(external: ExternalId): boolean { return (external.position & 4) !== 0; }
     independent(external: ExternalId): boolean { return external.position < 10; }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     // The class of a ticket that is `kept` has to be finished, but the storage around it does not.
@@ -205,7 +208,10 @@ export class Answers implements Evidence, SourceIndex {
     }
     stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.effect.stores; }
     doubtful(_type: TypeId): boolean { return false; }
-    unreliable(type: TypeId): boolean { return this.shape(type).trait === "unreliable" || this.conceals(type); }
+    errorType(): TypeId { return typeAt(0); }
+    constantType(id: ConstantId): TypeId { return typeAt(0); }
+    delayed(type: TypeId): boolean { return this.shape(type).trait === "delayed"; }
+    unreliable(type: TypeId): boolean { return this.delayed(type) || this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     guard(type: TypeId): boolean { return this.shape(type).trait === "guard"; }

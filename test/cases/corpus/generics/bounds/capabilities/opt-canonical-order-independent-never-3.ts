@@ -1,0 +1,1 @@
+class First implements Copyable,Copyable{}export function main(): void {}

@@ -1,6 +1,78 @@
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import type { mut, uint32 } from "../../platform/core.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { OperationId } from "../operations/operation.js";
+
+import type { Id } from "../../base/identity/id.js";
+import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import type { Block } from "../storage/block.js";
+import type { LoopId } from "../storage/marks.js";
+import type { SlotId } from "../storage/slot.js";
+
+// A block occurrence has its own identity even when two empty blocks have equal ranges.
+export type BlockId = Id<Block>;
+export type ProofId = Id<Proof>;
+
+export class Void implements ImplicitlyCopyable { constructor() {} }
+
+export class Value implements ImplicitlyCopyable {
+    readonly slot: SlotId;
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+
+    constructor(slot: SlotId, type: TypeId, mode: PassingMode) {
+        this.slot = slot;
+        this.type = type;
+        this.mode = mode;
+    }
+}
+
+export type Result = Void | Value;
+
+export class Normal implements ImplicitlyCopyable { constructor() {} }
+
+export class Returning implements ImplicitlyCopyable {
+    readonly result: Result;
+
+    constructor(result: Result) { this.result = result; }
+}
+
+export class Raising implements ImplicitlyCopyable {
+    readonly error: SlotId;
+
+    constructor(error: SlotId) { this.error = error; }
+}
+
+export class Breaking implements ImplicitlyCopyable {
+    readonly loop: LoopId;
+
+    constructor(loop: LoopId) { this.loop = loop; }
+}
+
+export class Continuing implements ImplicitlyCopyable {
+    readonly loop: LoopId;
+
+    constructor(loop: LoopId) { this.loop = loop; }
+}
+
+export class ClosingBody implements ImplicitlyCopyable {
+    readonly error: SlotId | null;
+
+    constructor(error: SlotId | null) { this.error = error; }
+}
+
+export type Reason = Normal | Returning | Raising | Breaking | Continuing | ClosingBody;
+
+export class Unreachable implements ImplicitlyCopyable { constructor() {} }
+
+export class ExcludedArm implements ImplicitlyCopyable { constructor() {} }
+
+export class ResolvedEffect implements ImplicitlyCopyable { constructor() {} }
+
+export class ProvedCheck implements ImplicitlyCopyable { constructor() {} }
+
+export class NoSuchOutcome implements ImplicitlyCopyable { constructor() {} }
+
+export type Proof = Unreachable | ExcludedArm | ResolvedEffect | ProvedCheck | NoSuchOutcome;
 
 const nothing: uint32 = 0;
 const failing: uint32 = 1;

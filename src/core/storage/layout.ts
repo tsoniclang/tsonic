@@ -182,6 +182,11 @@ export function partType(part: CleanupPart): TypeId {
     return is<ElementsPart>(part) ? part.type : part.type;
 }
 
+// Only storage and language ends get a Release. An explicit copy can still need either.
+export class NoEnd implements ImplicitlyCopyable { constructor() {} }
+export class Storage implements ImplicitlyCopyable { constructor() {} }
+export type EndKind = NoEnd | Storage | Cleanup;
+
 // How a value of this type is released: first the hook on the whole value, then the parts in this order.
 // A type whose release is plain has no row. A resource without parts still has one.
 export class Cleanup implements ImplicitlyCopyable {

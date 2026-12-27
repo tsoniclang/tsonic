@@ -1,16 +1,6 @@
 {
-  "rules": [
-    {
-      "rule": "An arrow stored in a local can be called without a named declaration.",
-      "cases": [
-        {
-          "name": "closure-checked-body-no-named-entry",
-          "library": true,
-          "source": ["export function run():int32{const invoke:()=>int32=()=>1;return invoke();}"],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
-        }
-      ]
-    }
-  ]
+  "rules": [{
+    "rule": "An arrow stored in a local can be called without a named declaration.",
+    "cases": [{ "name": "closure-checked-body-no-named-entry", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }]
+  }]
 }

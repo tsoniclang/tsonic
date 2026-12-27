@@ -1,3 +1,36 @@
+import assert from "node:assert/strict";
+import { compileClient } from "./build.mjs";
+
+// Exercise the closed forms without compiling a source program into the expected rows.
+export async function checkBodyForms() {
+    const api = await compileClient("test/program/ownership/ticket.tsonic.ts");
+    assert.equal(api.traversalForms(), true);
+    assert.equal(api.boundaryForms(), true);
+    assert.equal(api.cleanupForms(), true);
+    assert.equal(api.tableForms(), true);
+    assert.equal(api.constructorReceiver(), true);
+    assert.equal(api.emptyEntries(), true);
+    assert.equal(api.blockOrder(), true);
+    assert.equal(api.ticketTrace(), true);
+    const rows = await compileClient("test/program/ownership/forms.tsonic.ts");
+    assert.equal(rows.bodyReaders(), true);
+    assert.equal(rows.exactUses(), true);
+    assert.equal(rows.indexedUses(), true);
+    assert.equal(rows.returnUses(), true);
+    assert.equal(rows.operationForms(), true);
+    assert.equal(rows.pathInputs(), true);
+    assert.equal(rows.builtInForms(), true);
+    const selection = await compileClient("test/program/ownership/selection.tsonic.ts");
+    assert.equal(selection.selectionIssues(), true);
+    assert.equal(selection.chosenTicket(), true);
+    assert.equal(selection.selectedHook(), true);
+    assert.equal(selection.implicitEnds(), true);
+    assert.equal(selection.patternSite(), true);
+    assert.equal(selection.callDependencies(), true);
+    assert.equal(selection.selectedLoans(), true);
+    assert.equal(selection.externalEffects(), true);
+}
+
 // Random bodies as plain objects. A seed always gives the same body.
 function randomBits(seed) {
     let state = seed >>> 0;

@@ -1,0 +1,1 @@
+type Word<N extends comptime<Word<1>>>=uint32;export function main(): void {}

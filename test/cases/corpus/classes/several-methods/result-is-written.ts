@@ -1,0 +1,1 @@
+class A { private f(n: int32) { return n; } private f(s: string): int32 { return 1; } g(): int32 { return this.f(1); } }

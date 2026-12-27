@@ -1,0 +1,1 @@
+function direct<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function call<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>), seed:T):void{}function reverse<T,U>(seed:T, fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function run():void{direct<boolean>((x:boolean,y):int32=>y);}export function main(): void {}

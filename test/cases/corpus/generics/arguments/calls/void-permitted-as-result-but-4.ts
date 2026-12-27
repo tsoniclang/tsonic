@@ -1,0 +1,1 @@
+function inspect<T>():void{is<T>(1);}function run():void{inspect<void>();}export function main(): void {}

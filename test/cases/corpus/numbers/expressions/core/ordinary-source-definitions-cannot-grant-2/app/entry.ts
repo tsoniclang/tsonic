@@ -1,0 +1,1 @@
+import { int32 } from "foreign";function probe(v:int32):int32 {return int32(v);}export function main(): void {}

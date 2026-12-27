@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 7; a++; const b = 8 / 2 / 2; return a / b; }

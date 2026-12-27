@@ -1,0 +1,1 @@
+import { exit } from "absent"; function give(): int32 { try { exit(1); } finally {} } export function main(): void {}

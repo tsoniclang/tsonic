@@ -1,0 +1,1 @@
+export class A { x: int32; y: int32; private constructor(u: int32) { this.x = u; this.y = u; } static make(): A { return new A(1); } }

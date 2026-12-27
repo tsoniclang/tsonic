@@ -1,0 +1,1 @@
+function same<T extends ImplicitlyCopyable>(x: T) { return x; } export function run(n: int32): int32 { return same(n) + same<int32>(1); }

@@ -1,0 +1,2 @@
+function f<T>(list: T[], i: uint32): string { try { const h = has<{ v: int32 }>(list[i]); return `${h}`; } catch (e) { return "out"; } }
+export function run(): string { const a: int32[] = [7]; const b: { v: int32 }[] = [{ v: 7 }]; return `${f(a, 0)} ${f(a, 1)} ${f(b, 0)} ${f(b, 1)}`; }

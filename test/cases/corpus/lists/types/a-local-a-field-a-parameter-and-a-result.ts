@@ -1,0 +1,2 @@
+class Row { cells: float64[]; constructor() { this.cells = [1, 2]; } }
+export function run(a: int32[], i: uint32): string[] { const row = new Row(); return row.cells[0] > 0.0 && a[i] === 1 ? ["x"] : []; }

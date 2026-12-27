@@ -1,0 +1,1 @@
+type Record = { value: int32.Missing };

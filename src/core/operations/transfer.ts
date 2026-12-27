@@ -14,16 +14,14 @@ export class Move implements ImplicitlyCopyable {
     }
 }
 
-// `written` is true for `copy(x)`. It needs less of the type than an implicit copy.
+// The origin distinguishes explicit copy from an implicit value transfer.
 export class Copy implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
-    readonly written: boolean;
 
-    constructor(result: SlotId, place: PlaceId, written: boolean) {
+    constructor(result: SlotId, place: PlaceId) {
         this.result = result;
         this.place = place;
-        this.written = written;
     }
 }
 
@@ -56,7 +54,7 @@ export class Write implements ImplicitlyCopyable {
 }
 
 // Holds a place until the `Unpin`. Nothing may change, move or end the place or something around it. A change inside is
-// allowed. This is no access, and a target does nothing for it.
+// allowed. Resolve path dependencies without reading the value of the referent.
 export class Pin implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;

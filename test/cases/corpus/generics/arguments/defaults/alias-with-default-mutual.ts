@@ -1,0 +1,1 @@
+type X<T,U=T>=Y<T>;type Y<T>=X<T>;

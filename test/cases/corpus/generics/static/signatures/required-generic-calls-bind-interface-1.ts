@@ -1,0 +1,2 @@
+interface Sized{size():uint32;}class Four implements Sized{size():uint32{return 4;}}function make<T>():T{return make<T>();}function extent<T extends Sized>():uint32{if(false){const item=make<T>();return item.size();}return 4;}const count:uint32=comptime(extent<Four>());export function main(): void {}
+export function readCount():uint32{return count;}

@@ -14,6 +14,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { Keys } from "../../instances/keys.js";
@@ -24,8 +25,9 @@ import { Bonds } from "../templates/bonds.js";
 import { Demand } from "../applications/demand.js";
 import { contained, Groups } from "../templates/groups.js";
 import { ProgramRows } from "../rows/program.js";
-import { Facts, Pending } from "../applications/pending.js";
+import { direct, Facts, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
+import { checkRefused } from "../templates/remaining.js";
 import { Templates } from "../templates/templates.js";
 
 // The function, then its arrows in the order of their numbers.
@@ -105,7 +107,7 @@ export class Bodies {
         const arrows = demand.arrows.count();
         const body = source.translate(headers, demand, rows.constants, reports);
         if (body === null) return false;
-        this.pending.add(arrows, move(body));
+        this.pending.add(arrows, direct(move(body)));
         return true;
     }
 
@@ -188,11 +190,15 @@ export class Bodies {
 
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
 
+    refused(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): void {
+        checkRefused(bindings, tasks, this.templates.sources, reports);
+    }
+
     has(id: DeclarationId): boolean { return this.templates.sources.has(id); }
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 
     operand(this: mut<Bodies>, first: uint32, group: owned<List<Body>>): void {
-        this.pending.add(first, move(group));
+        this.pending.add(first, direct(move(group)));
     }
 
     // Failure aborts compilation. Only a successful group may pass this queue to another request.
@@ -214,6 +220,7 @@ export class Bodies {
 
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
+        demand.includeError(headers);
         if (!this.drain(headers, demand, rows.constants, reports)) return false;
         this.pending.published = demand.close();
         demand.publish(headers, rows);

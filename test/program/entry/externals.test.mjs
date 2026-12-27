@@ -149,3 +149,48 @@ class Item {}
 export function run(item: Item): void { choose<Item>(item, 1); }`, { native, named });
     assert.deepEqual(proofs(program, "Item"), [false, true]);
 });
+
+test("selection reads an empty body and a scalar return without requiring unused layouts", () => {
+    for (const source of ["export function read(): void {}", "export function add(a: int32, b: int32): int32 { return a + b; }"]) {
+        assert.equal(api.selectedBody(compile(source, { native: "", named: [] })), true);
+    }
+});
+
+test("type contents keep field positions and method requirement identities", () => {
+    const method = "interface Calc { apply(n: int32): int32; } export function run(x: Calc): void {}";
+    const field = "class Box { fn: (n: int32) => int32; constructor(fn: owned<(n: int32) => int32>) { this.fn = move(fn); } }"
+        + " export function run(x: Box): void {}";
+    assert.equal(api.signaturePath(compile(method, { native: "", named: [] }), true), true);
+    assert.equal(api.signaturePath(compile(field, { native: "", named: [] }), false), true);
+});
+
+test("an unknown callable or interface can fail on end even inside an owned part", () => {
+    const cases = [
+        "export function run(x: owned<() => void>): void {}",
+        "interface Shape { area(): int32; } export function run(x: owned<Shape>): void {}",
+        "class Box { fn: () => void; constructor(fn: owned<() => void>) { this.fn = move(fn); } } export function run(x: owned<Box>): void {}",
+    ];
+    for (const source of cases) assert.equal(api.fallibleInput(compile(source, { native: "", named: [] })), true, source);
+    assert.equal(api.fallibleInput(compile("export function run(x: owned<int32>): void {}", { native: "", named: [] })), false);
+});
+
+test("active constant type selects the text component of a union", () => {
+    const program = compile('const c: string | int32 = "x"; export function read(): string | int32 { return c; }', { native: "", named: [] });
+    assert.equal(api.activeText(program), true);
+});
+
+test("optional binding paths follow payloads and arguments without indexing union arms", () => {
+    for (const type of ["string[] | null", "null | string[]"]) {
+        const program = compile(`export function f(xs: ${type}): void {}`, { native: "", named: [] });
+        assert.equal(api.optionalPath(program), true);
+    }
+});
+
+test("external failure facts distinguish entry, execution and closing", () => {
+    const native = "export declare function tick(): Task<void>;";
+    for (const [facts, expected] of [[{ failsclose: false }, [false, true, false]], [{ failslater: false }, [false, false, true]]]) {
+        const named = [{ id: "tick", name: "tick", facts: { ...whole, ...facts } }];
+        const program = compile('import { tick } from "./native"; export function start(): Task<void> { return tick(); }', { native, named });
+        assert.deepEqual([api.entryFailure(program), api.executionFailure(program), api.closeFailure(program)], expected);
+    }
+});

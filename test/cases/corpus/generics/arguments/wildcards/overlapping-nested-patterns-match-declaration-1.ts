@@ -1,0 +1,1 @@
+class Pair<A,B>{} class Other<A,B>{}type AnyLeft<T>=Pair<T,boolean>;function label(value:Pair<Pair<int32,string>,boolean>|Pair<Pair<int32|boolean,string>,boolean>|Other<Pair<int32,string>,boolean>):boolean{return is<AnyLeft<Pair<int32,_>>>(value);}export function main(): void {}

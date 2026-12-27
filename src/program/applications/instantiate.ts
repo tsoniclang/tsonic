@@ -1,3 +1,5 @@
+import { Ways } from "../../core/bodies/ways.js";
+import { Projected } from "./pending.js";
 import { answerKey } from "../projection/answers.js";
 import type { IdList } from "../../base/identity/list.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -290,10 +292,11 @@ class Filling {
     }
 
     // Null after a finding or if the work is refused.
-    bodies(headers: mut<Headers>, demand: Demand, map: mut<Relocation>, reports: mut<Reports>): List<Body> | null {
+    bodies(headers: mut<Headers>, demand: Demand, map: mut<Relocation>, reports: mut<Reports>): Projected | null {
         const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
+        let ways = createList<Ways>();
         let valid = true;
         for (let i: uint32 = 0; i < this.part.count(); i += 1) {
             const body = this.part.body(i);
@@ -302,11 +305,14 @@ class Filling {
             this.read(headers, body.rows, map);
             if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
                 const shapes = new ClosedShapes(demand.bindings, headers);
-                appendRow(bodies, substitute(new SharedFields(headers.types(), shapes), body, map));
+                let selected = new Ways();
+                const fields = new SharedFields(headers.types(), shapes);
+                appendRow(bodies, substitute(fields, body, map, this.part.ways(i), selected));
+                appendRow(ways, move(selected));
             } else valid = false;
             if (reports.stopped()) return null;
         }
-        return valid ? move(bodies) : null;
+        return valid ? new Projected(move(bodies), move(ways)) : null;
     }
 }
 
@@ -320,7 +326,6 @@ class Application implements ImplicitlyCopyable {
     }
 }
 
-// The function and its arrows for one application.
 export class Expansion {
     private readonly template: borrow<Template, template>;
     private readonly shared: borrow<Shared, shared>;
@@ -352,13 +357,14 @@ export class Expansion {
         this.own = this.template.part(decisions, this.shared.constants, reports);
         if (reports.stopped() || reports.findingCount() !== before) return null;
         const start = demand.layouts.count();
+        demand.layouts.application(headers, key);
         const filling = new Filling(this.part(), this.shared, this.site);
         let map = filling.relocate(headers, key, context, demand, reports);
         return map !== null && demand.expand(headers, key.declaration, start, reports) ? move(map) : null;
     }
 
     build(this: mut<Expansion>, headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
-        reports: mut<Reports>): List<Body> | null {
+        reports: mut<Reports>): Projected | null {
         let map = this.reach(headers, key, demand, reports);
         if (map === null) return null;
         const filling = new Filling(this.part(), this.shared, this.site);

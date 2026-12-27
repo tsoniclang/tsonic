@@ -1,0 +1,2 @@
+class Name { text: string; constructor(text: string) { this.text = text; } }
+export function run(names: Name[], other: Name): borrow<Name, names | other> { for (const name of names) { if (name.text === "a") return name; } return other; }

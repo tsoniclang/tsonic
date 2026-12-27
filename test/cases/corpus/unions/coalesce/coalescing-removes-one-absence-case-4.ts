@@ -1,0 +1,1 @@
+export function read(item: int32|string|null):string|int32|boolean{return item ?? false;}export function main(): void {}

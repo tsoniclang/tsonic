@@ -1,0 +1,1 @@
+export function run(): uint32 { const y: uint32 | null = null; if (y !== null) { return comptime(y + 1); } return 1; }

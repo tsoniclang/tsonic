@@ -1,0 +1,2 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } }
+export function run(): int32 { let xs: Box[] = [new Box(1), new Box(2)]; let [low, high]: mut<Slice<Box>> = xs.split(1); low[0].n = 3; high[0].n = 4; low[0] = new Box(high[0].n + low[0].n); return xs[0].n * 10 + xs[1].n; }

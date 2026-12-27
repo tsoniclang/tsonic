@@ -1,47 +1,34 @@
 import { Id } from "../../base/identity/id.js";
-import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { Test } from "../../core/operations/compute.js";
 import { Choose } from "../../core/operations/control.js";
-import { wholeSlot } from "../../core/bodies/fillers.js";
-import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import { type Fillers, wholeSlot } from "../../core/bodies/fillers.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { Place } from "../../core/storage/place.js";
 import { isLoop, type Slot, type SlotId, SlotUse, temporarySlot } from "../../core/storage/slot.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import { is, type uint32 } from "../../platform/core.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Evidence } from "./evidence.js";
 
-// Which temporaries hold no loan in one arm of a choice, because the test leaves only arms of the union without loans.
-export class Arms {
-    // For the result of a test one more than the operation.
-    private tests: Uint32Vector;
-
-    constructor(body: Body) { this.tests = zeros(body.rows.slots.count()); }
-
-    tested(this: mut<Arms>, result: SlotId, operation: OperationId): void { this.tests.replace(result.position, operation.position + 1); }
-
-    // The temporary that holds none in the arm of the choice that `taken` names. Null if there is none.
-    without(body: Body, evidence: Evidence, choice: OperationId, taken: boolean): SlotId | null {
-        const form = body.rows.operations.at(choice).operation;
-        if (!is<Choose>(form)) return null;
-        const operand = form.test;
-        const result = is<Id<Place>>(operand) ? wholeSlot(body.rows, operand) : null;
-        if (result === null) return null;
-        const position = this.tests.at(result.position);
-        if (position === 0) return null;
-        const test = body.rows.operations.at(new Id<OperationRow>(position - 1)).operation;
-        // Only the instance knows which arms have a shape.
-        if (!is<Test>(test) || test.shape !== null) return null;
-        const slot = wholeSlot(body.rows, test.place);
-        if (slot === null || !holds(body.rows.slots.at(slot))) return null;
-        const type: TypeId = body.rows.slots.at(slot).type;
-        const count = evidence.armCount(type);
-        for (let next: uint32 = 0; next < count; next += 1) {
-            const arm = evidence.arm(type, next);
-            if (named(body, test, arm) === taken && evidence.loanCount(arm) !== 0) return null;
-        }
-        return count === 0 ? null : slot;
+// A choice can use a test only if that occurrence still supplies the
+// Boolean. A second writer cannot reuse the basis of a preceding test.
+export function without(body: Body, evidence: Evidence, fillers: Fillers, choice: OperationId, taken: boolean): SlotId | null {
+    const form = body.rows.operations.at(choice).operation;
+    if (!is<Choose>(form)) return null;
+    const operand = form.test;
+    const result = is<Id<Place>>(operand) ? wholeSlot(body.rows, operand) : null;
+    if (result === null) return null;
+    const test = fillers.only(result);
+    if (!is<Test>(test) || test.shape !== null) return null;
+    const slot = wholeSlot(body.rows, test.place);
+    if (slot === null || !holds(body.rows.slots.at(slot))) return null;
+    const type: TypeId = body.rows.slots.at(slot).type;
+    const count = evidence.armCount(type);
+    for (let next: uint32 = 0; next < count; next += 1) {
+        const arm = evidence.arm(type, next);
+        if (named(body, test, arm) === taken && evidence.loanCount(arm) !== 0) return null;
     }
+    return count === 0 ? null : slot;
 }
 
 // Whether two views of one place have an arm in common.

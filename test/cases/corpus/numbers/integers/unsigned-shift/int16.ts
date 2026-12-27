@@ -1,0 +1,1 @@
+export function run(): int16 { const m: int16 = -2; return m >>> 1; }

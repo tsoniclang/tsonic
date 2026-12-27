@@ -1,0 +1,2 @@
+class Cell{value:int32;constructor(value:int32){this.value=value;}static [operators.add](a:Cell,b:int32):Cell{return new Cell(a.value+b);}static [operators.subtract](a:Cell,b:int32):Cell{return new Cell(a.value-b);}static [operators.multiply](a:Cell,b:int32):Cell{return new Cell(a.value*b);}static [operators.divide](a:Cell,b:int32):Cell{return new Cell(a.value/b);}static [operators.remainder](a:Cell,b:int32):Cell{return new Cell(a.value%b);}}
+export function run():int32{let cell=new Cell(5);cell+=4;cell*=6;cell-=3;cell/=2;cell%=7;return cell.value;}

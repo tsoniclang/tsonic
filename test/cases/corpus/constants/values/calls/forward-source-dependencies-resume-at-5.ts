@@ -1,0 +1,1 @@
+const flag=true||comptime(later());function later():boolean{return false;}export function main(): void {}

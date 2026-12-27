@@ -1,0 +1,1 @@
+class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function early(packet: owned<Packet>, flag:boolean):int32 {const taken=move(packet.value);if(flag){return 0;}packet.value=taken;return packet.sibling;}export function main(): void {}

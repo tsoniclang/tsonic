@@ -1,0 +1,1 @@
+function f():int32{missing;return comptime(g());}function g():int32{return 1;}export function main(): void {}

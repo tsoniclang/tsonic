@@ -1,0 +1,1 @@
+export declare function turn<T, U>(x: owned<T>): U;

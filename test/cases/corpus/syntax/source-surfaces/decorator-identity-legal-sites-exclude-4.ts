@@ -1,0 +1,1 @@
+function f(@reference x: int32): void {}export function main(): void {}

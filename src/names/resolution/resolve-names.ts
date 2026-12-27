@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueBIND01, issueBIND02, issueOP01, issueSIG10 } from "../../diagnostics/codes.js";
+import { issueBIND01, issueOP01, issueSIG10 } from "../../diagnostics/codes.js";
 import { chargeBinding } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -233,7 +233,7 @@ export class Resolver {
     }
 
     private unknown(this: mut<Resolver>, site: NodeId): boolean {
-        const finding = unknownName(this.syntax, this.links, this.declared.heads, site, issueBIND02);
+        const finding = unknownName(this.syntax, this.links, this.declared.heads, site, true);
         return finding === null || this.reports.report(move(finding));
     }
 

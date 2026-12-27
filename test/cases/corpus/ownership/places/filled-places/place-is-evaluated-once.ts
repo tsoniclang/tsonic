@@ -1,0 +1,2 @@
+function next(count: mut<int32[]>): uint32 { count.add(1); return 0; }
+export function run(): int32 { let count: int32[] = []; let a: (int32 | null)[] = [null, 5]; a[next(count)] ??= 7; a[next(count)] ??= 8; return (a[0] ?? 0) * 10 + int32(count.count); }

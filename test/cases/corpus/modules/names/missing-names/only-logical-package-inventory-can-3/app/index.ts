@@ -1,0 +1,1 @@
+import { evaluate } from "./point.ts"; export function main(): void {}

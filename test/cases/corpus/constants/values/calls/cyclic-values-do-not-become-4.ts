@@ -1,0 +1,1 @@
+const a=b;const b=f();function f():boolean{if(c)return true;return false;}const c=b;export function main(): void {}

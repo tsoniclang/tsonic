@@ -1,0 +1,2 @@
+function read(input: boolean | null | string | int32): boolean | string | int32 { return input ?? false; }
+export function run(): boolean { return is<int32>(read(3)) && is<string>(read("x")) && is<boolean>(read(null)); }

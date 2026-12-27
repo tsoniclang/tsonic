@@ -1,0 +1,1 @@
+function convert(value: float64): float16 { return value; } export function main(): void {}

@@ -1,0 +1,1 @@
+type Box<T> = T;export function shift(input:Box<Box<int8>>):int8{return input>>1;}export function main(): void {}

@@ -1,0 +1,2 @@
+async function* rows(): AsyncSequence<int32[]> { yield [1, 2]; }
+export async function run(): Task<int32> { let sum: int32 = 0; for await (const row of rows()) for (const n of row) sum += n; return sum; }

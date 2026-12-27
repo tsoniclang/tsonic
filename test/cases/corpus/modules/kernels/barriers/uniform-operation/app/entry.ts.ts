@@ -1,0 +1,1 @@
+import { each, sync, same } from "./native"; export function run(value: uint32): void { each(i => { if (same(value)) sync(); }); }

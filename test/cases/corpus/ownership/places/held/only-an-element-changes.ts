@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs[0] = 3; return 1; }; return xs[more()]; }

@@ -3,176 +3,53 @@
     {
       "rule": "a function with a star gives a sequence, and one with async a task",
       "cases": [
-        {
-          "name": "generator-star-belongs-ordinary-named-1",
-          "source": [
-            " function* f(): Sequence<int32> { yield 1; }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
+        { "name": "generator-star-belongs-ordinary-named-1", "accepted": true },
         {
           "name": "generator-star-belongs-ordinary-named-2",
-          "source": [
-            "async function* f(): void { yield 1; }",
-            "export function main(): void {}"
-          ],
           "refused": [{ "code": "SUSPEND01", "at": "void", "start": 21, "end": 25, "related": [{ "at": "*", "start": 14, "end": 15 }] }]
         },
-        {
-          "name": "generator-star-belongs-ordinary-named-3",
-          "source": [
-            "export declare function* f(): void;",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN03", "at": "*", "start": 23, "end": 24 }]
-        },
+        { "name": "generator-star-belongs-ordinary-named-3", "refused": [{ "code": "SYN03", "at": "*", "start": 23, "end": 24 }] },
         {
           "name": "generator-star-belongs-ordinary-named-4",
-          "source": [
-            "class A { static *f(): void {} }",
-            "export function main(): void {}"
-          ],
           "refused": [{ "code": "SUSPEND01", "at": "void", "start": 23, "end": 27, "related": [{ "at": "*", "start": 17, "end": 18 }] }]
         },
         {
           "name": "generator-star-belongs-ordinary-named-5",
-          "source": [
-            "class A { *f(): void {} }",
-            "export function main(): void {}"
-          ],
           "refused": [{ "code": "SUSPEND01", "at": "void", "start": 16, "end": 20, "related": [{ "at": "*", "start": 10, "end": 11 }] }]
         },
         {
           "name": "generator-star-belongs-ordinary-named-6",
-          "source": [
-            "class A { async f(): void {} }",
-            "export function main(): void {}"
-          ],
           "refused": [{ "code": "SUSPEND01", "at": "void", "start": 21, "end": 25, "related": [{ "at": "async", "start": 10, "end": 15 }] }]
         },
         {
-          "name": "await-a-value-from-a-generator",
-          "library": true,
-          "source": [
-            "function* items(): Sequence<int32> { yield 3; yield 4; }",
-            "async function read(n: int32): Task<int32> { return n; }",
-            "export async function run(): Task<int32> {",
-            "    let total: int32 = 0;",
-            "    for (const n of items()) { const value = await read(n); total += value; }",
-            "    return total;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
+          "name": "await-a-value-from-a-generator", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7, "evaluation": "CONST03" }]
         }
       ]
     },
     {
       "rule": "throw and yield need an expression on the same line",
       "cases": [
-        {
-          "name": "throw-yield-need-expression-on-1",
-          "source": [
-            "function f(): void { throw; }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN03", "at": ";", "start": 26, "end": 27 }]
-        },
-        {
-          "name": "throw-yield-need-expression-on-2",
-          "source": [
-            "function f(): void { throw }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN03", "at": "}", "start": 27, "end": 28 }]
-        },
-        {
-          "name": "throw-yield-need-expression-on-3",
-          "source": [
-            "function f(): void { throw",
-            "1; }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN03", "at": "1", "start": 27, "end": 28 }]
-        },
-        {
-          "name": "throw-yield-need-expression-on-4",
-          "source": [
-            "function* f(): void { yield; }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN03", "at": ";", "start": 27, "end": 28 }]
-        },
-        {
-          "name": "throw-yield-need-expression-on-5",
-          "source": [
-            "function* f(): void { yield }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN03", "at": "}", "start": 28, "end": 29 }]
-        },
-        {
-          "name": "throw-yield-need-expression-on-6",
-          "source": [
-            "function* f(): void { yield",
-            "1; }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN03", "at": "1", "start": 28, "end": 29 }]
-        }
+        { "name": "throw-yield-need-expression-on-1", "refused": [{ "code": "SYN03", "at": ";", "start": 26, "end": 27 }] },
+        { "name": "throw-yield-need-expression-on-2", "refused": [{ "code": "SYN03", "at": "}", "start": 27, "end": 28 }] },
+        { "name": "throw-yield-need-expression-on-3", "refused": [{ "code": "SYN03", "at": "1", "start": 27, "end": 28 }] },
+        { "name": "throw-yield-need-expression-on-4", "refused": [{ "code": "SYN03", "at": ";", "start": 27, "end": 28 }] },
+        { "name": "throw-yield-need-expression-on-5", "refused": [{ "code": "SYN03", "at": "}", "start": 28, "end": 29 }] },
+        { "name": "throw-yield-need-expression-on-6", "refused": [{ "code": "SYN03", "at": "1", "start": 28, "end": 29 }] }
       ]
     },
     {
       "rule": "yield is a statement and has no value",
       "cases": [
-        {
-          "name": "yield-statement-has-no-value-1",
-          "source": [
-            "function* f(): void { const x = yield 1; }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN06", "at": "yield", "start": 32, "end": 37 }]
-        },
-        {
-          "name": "yield-statement-has-no-value-2",
-          "source": [
-            "function* f(): void { (yield 1); }",
-            "export function main(): void {}"
-          ],
-          "refused": [{ "code": "SYN06", "at": "yield", "start": 23, "end": 28 }]
-        }
+        { "name": "yield-statement-has-no-value-1", "refused": [{ "code": "SYN06", "at": "yield", "start": 32, "end": 37 }] },
+        { "name": "yield-statement-has-no-value-2", "refused": [{ "code": "SYN06", "at": "yield", "start": 23, "end": 28 }] }
       ]
     },
     {
       "rule": "a loop body without a block can be a call",
       "cases": [
-        {
-          "name": "loop-body-without-block-can",
-          "source": [
-            "function work(): void {} function f(): void { for (;;) work(); }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "loop-body-call-observable",
-          "library": true,
-          "source": [
-            "class Counter {",
-            "    n: int32;",
-            "    constructor() { this.n = 0; }",
-            "    inc(this: mut<Counter>): void { this.n += 1; }",
-            "}",
-            "export function run(): int32 {",
-            "    let c = new Counter();",
-            "    for (let i: int32 = 0; i < 4; i += 1) c.inc();",
-            "    return c.n;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 4}]
-        }
+        { "name": "loop-body-without-block-can", "accepted": true },
+        { "name": "loop-body-call-observable", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
     }
   ]

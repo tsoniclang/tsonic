@@ -1,0 +1,3 @@
+class Box<T extends ImplicitlyCopyable & Sendable> { item: T; constructor(item: T) { this.item = item; } async get(): Task<T> { const own = this.item; await pause(); return own; } async or<U extends Copyable & Sendable>(other: owned<U>): Task<U> { await pause(); return move(other); } }
+async function pause(): Task<void> {}
+export async function run(): Task<int32> { const box = new Box<int32>(3); return await box.get() + await box.or<int32>(4); }

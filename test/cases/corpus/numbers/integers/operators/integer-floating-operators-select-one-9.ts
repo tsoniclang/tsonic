@@ -1,0 +1,1 @@
+function pair(value:int8):boolean{return 2 < value;}export function main(): void {}

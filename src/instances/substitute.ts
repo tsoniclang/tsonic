@@ -1,4 +1,5 @@
 import { Id } from "../base/identity/id.js";
+import type { Ways } from "../core/bodies/ways.js";
 import { Body, BodyRows, Result } from "../core/bodies/body.js";
 import { wholeSlot } from "../core/bodies/fillers.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
@@ -13,7 +14,7 @@ import { Run } from "../core/storage/run.js";
 import { ModuleConstantKey } from "../core/storage/key.js";
 import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
-import { Borrow, Copy, Write } from "../core/operations/transfer.js";
+import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { kindNever, kindTask, kindVoid } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
@@ -60,7 +61,7 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
     if (result === null) throw new Error("A required expression must have a value");
     const type = rows.slots.at(result).type;
     const steps = new Run<Step>(0, 0);
-    if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)), false);
+    if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)));
     return new Write(rows.places.add(new Place(result, steps, type)), value, null);
 }
 
@@ -84,7 +85,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
         return new Convert(op.result, conversion, map.operand(op.operand), map.fails(position, op.fails));
     }
     if (is<Bound>(op)) {
-        return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails), op.acknowledged);
+        return new Bound(map.operand(op.index), map.operand(op.length), op.comparison, map.fails(position, op.fails), op.acknowledged);
     }
     if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails, op.misses);
     if (is<Test>(op)) return test(fields, map, op, rows);
@@ -108,7 +109,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
 }
 
 // Keep local ids through substitution. Tidy numbers the remaining rows before verification.
-export function substitute(fields: SharedFields, body: Body, map: Relocation): Body {
+export function substitute(fields: SharedFields, body: Body, map: Relocation, ways: Ways, selected: mut<Ways>): Body {
     const rows: borrow<BodyRows> = body.rows;
     let result = new BodyRows();
     result.pool = rows.pool.copy();
@@ -136,6 +137,11 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
         const id = new Id<OperationRow>(i);
         const row = rows.operations.at(id);
         const own = operation(fields, map, row.operation, result, i);
+        // A generic payload read can close to a view of several arms.
+        // Its place now names the actual storage, its result the view.
+        const read = is<Borrow>(own) ? own.place : is<Copy>(own) ? own.place : is<Move>(own) ? own.place : null;
+        const output = is<Borrow>(own) ? own.result : is<Copy>(own) ? own.result : is<Move>(own) ? own.result : null;
+        if (read !== null && output !== null && !result.places.at(read).type.same(result.slots.at(output).type)) kept.convert(id);
         if (is<Write>(own) && idle(fields, result, own)) kept.drop(id);
         if (is<Background>(own) && !fields.types.kind(result.slots.at(own.value).type).same(kindTask)) kept.drop(id);
         result.operations.add(new OperationRow(row.origin, own));
@@ -145,5 +151,6 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
     const given = body.result;
     const type = given === null ? null : map.type(given.type);
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
+    kept.project(ways, selected);
     return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept);
 }

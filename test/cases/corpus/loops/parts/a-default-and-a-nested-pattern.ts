@@ -1,0 +1,1 @@
+export function run(): int32 { const rows: { p: { x: int32 }, y: int32 | null }[] = [{ p: { x: 1 }, y: null }, { p: { x: 2 }, y: 7 }]; let sum = 0; for (const { p: { x }, y = x + 1 } of rows) sum = sum * 100 + x * 10 + y; return sum; }

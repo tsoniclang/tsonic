@@ -37,6 +37,21 @@ function prepare(text = chain) {
     return { ...state, key, request, answer, term, publish };
 }
 
+test("only delayed body inputs keep annotation work after publication", () => {
+    const box = "class Box<T extends Copyable> { x: T; }";
+    for (const delayed of [false, true]) {
+        const length = delayed ? "n" : "4";
+        const uses = "type B = Box<int32>; type D = Dim<4>;";
+        const body = "function f(): void { const n: uint32 = 4; const xs = new int32[" + length + "](); }";
+        const { publish, syntax, bindings } = prepare(box + dim + uses + body);
+        const head = (index: number) => syntax.child(syntax.child(syntax.definition(index), 1), 0);
+        const headers = publish();
+        assert.equal(headers.hasAnnotationWork(), delayed);
+        assert.ok(headers.constructorNamed(bindings, head(3)));
+        assert.equal(headers.constructorNamed(bindings, head(4)), null);
+    }
+});
+
 test("a forward alias waits for its actual dependency and rejects early or replayed answers", () => {
     const { headers, bindings, reports, key, request, answer, term, publish } = prepare();
     assert.equal(headers.taskCount(), 2);
@@ -62,6 +77,21 @@ test("a forward alias waits for its actual dependency and rejects early or repla
     assert.equal(aliasType.position, result.at(bindings.declarationAt(1))?.alias()?.position);
     assert.equal(result.types().argument(aliasType, 0).position, size.position);
     assert.equal(result.typeAt(extent.site())?.position, size.position);
+});
+
+test("the same task, position and site cannot identify a different header prerequisite", () => {
+    const { bindings, key, request, answer, term } = prepare();
+    const outer = key(0), inner = key(1);
+    const alias = request(outer), extent = request(inner);
+    const size = bindings.declarationAt(2), value = term(4);
+    for (const wrong of [extent.withConstant(bindings.declarationAt(3)), extent.withDependency(outer)]) {
+        assert.throws(() => answer(inner, PrerequisiteAnswer.constant(wrong, size, value)), /Stale/);
+    }
+    assert.equal(answer(inner, PrerequisiteAnswer.constant(extent, size, value)).finished()?.position, 1);
+    for (const wrong of [alias.withDependency(outer), alias.withConstant(size)]) {
+        assert.throws(() => answer(outer, PrerequisiteAnswer.dependency(wrong, inner)), /Stale/);
+    }
+    assert.equal(answer(outer, PrerequisiteAnswer.dependency(alias, inner)).finished()?.position, 0);
 });
 
 test("a known int32 fits the uint32 input by its value", () => {

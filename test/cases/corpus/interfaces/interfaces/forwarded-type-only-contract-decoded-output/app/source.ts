@@ -1,0 +1,1 @@
+export interface Text { r\u0065nder(): int32 }

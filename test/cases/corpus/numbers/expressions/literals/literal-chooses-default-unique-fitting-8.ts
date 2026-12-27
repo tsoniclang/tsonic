@@ -1,0 +1,1 @@
+function tag(a:int32,b:int16):void{} function tag(a:int16,b:int32):void{}function test():void{tag(1,2);}export function main(): void {}

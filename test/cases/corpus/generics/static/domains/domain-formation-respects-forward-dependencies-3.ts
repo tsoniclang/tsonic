@@ -1,0 +1,1 @@
+function bad<N extends comptime<T>,T>():void{}export function main(): void {}

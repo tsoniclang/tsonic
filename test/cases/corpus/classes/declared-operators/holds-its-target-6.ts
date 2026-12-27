@@ -1,0 +1,2 @@
+class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { if (b === 0) throw new Error("zero"); return new C(a.n + b); } }
+export function f(): int32 { let c = new C(4); try { c += 0; } catch (e) { return c.n; } return 0; }

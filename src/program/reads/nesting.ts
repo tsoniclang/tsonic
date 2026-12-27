@@ -1,22 +1,55 @@
 import { Id } from "../../base/identity/id.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Call } from "../../core/operations/call.js";
-import { Advance, Await, Choose, Loop, Protect, Scope, Yield } from "../../core/operations/control.js";
-import { Inputs, resultOf } from "../../core/bodies/inputs.js";
+import { Advance, Await, Choose, Leave, ReturnExit, Loop, Protect, Scope, Yield } from "../../core/operations/control.js";
+import { Inputs, SlotInput, resultOf } from "../../core/bodies/inputs.js";
 import type { ScopeId } from "../../core/storage/marks.js";
-import type { Operation, OperationId } from "../../core/operations/operation.js";
-import { Release, type ReleaseList } from "../../core/bodies/release.js";
-import { type Slot, type SlotId, SlotUse, temporarySlot } from "../../core/storage/slot.js";
+import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
+import { type Action, FirstStore, RunEnd, Possible, Replace } from "../../core/bodies/release.js";
+import { type Slot, type SlotId, SlotUse, temporarySlot, resultSlot } from "../../core/storage/slot.js";
 import { Pin, Unpin, Write } from "../../core/operations/transfer.js";
-import type { Facts, Verified } from "../../core/bodies/verified.js";
-import { type borrow, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, popRow, rowCount, type List } from "../../platform/list.js";
+import { type Verified, usePut } from "../../core/bodies/verified.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, popRow, rowAt, rowCount, exchangeRow, type List } from "../../platform/list.js";
 import { LateReads } from "./late-reads.js";
-import { Moment, type ReadRule } from "./read-rule.js";
+import { Moment, type Original, Sources, type ReadRule } from "./read-rule.js";
 import { lentSlots, SlotAccess, SlotNumbers } from "./slot-access.js";
-import type { TypeContents } from "../types/type-contents.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Pool } from "../../core/storage/pool.js";
+export { Original } from "./read-rule.js";
+import type { Run } from "../../core/storage/run.js";
+import { Begin } from "../../core/operations/build.js";
+import { suspends } from "../../core/bodies/walk.js";
+
+class Reads implements ImplicitlyCopyable {
+    readonly delayed: boolean;
+    constructor(delayed: boolean) { this.delayed = delayed; }
+}
+export type { Reads };
+export const ordered = new Reads(false);
+export const late = new Reads(true);
+
+export class Site implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+    readonly order: uint32;
+    constructor(operation: OperationId, order: uint32) {
+        this.operation = operation;
+        this.order = order;
+    }
+}
+
+export class At implements ImplicitlyCopyable {
+    readonly producer: OperationId;
+    readonly here: boolean;
+    readonly original: Original | null;
+    constructor(producer: OperationId, here: boolean, original: Original | null) {
+        this.producer = producer;
+        this.here = here;
+        this.original = original;
+    }
+}
 
 class Cursor implements ImplicitlyCopyable {
     readonly block: Block;
@@ -31,20 +64,24 @@ class Cursor implements ImplicitlyCopyable {
 }
 
 class Otherwise implements ImplicitlyCopyable {
+    readonly id: OperationId;
     readonly start: uint32;
     readonly block: Block;
 
-    constructor(start: uint32, block: Block) {
+    constructor(id: OperationId, start: uint32, block: Block) {
+        this.id = id;
         this.start = start;
         this.block = block;
     }
 }
 
 class Join implements ImplicitlyCopyable {
+    readonly id: OperationId;
     readonly start: uint32;
     readonly yes: SlotId | null;
 
-    constructor(start: uint32, yes: SlotId | null) {
+    constructor(id: OperationId, start: uint32, yes: SlotId | null) {
+        this.id = id;
         this.start = start;
         this.yes = yes;
     }
@@ -66,39 +103,78 @@ class EndScope implements ImplicitlyCopyable {
 class EndRegion implements ImplicitlyCopyable {}
 type Visit = Block | Cursor | Otherwise | Join | EndScope | EndRegion;
 
-// For each list one if it has a release that does something. The rest of a list comes before it.
-function working(facts: Facts): Uint32Vector {
-    let result = new Uint32Vector(facts.lists.count());
-    for (let row: uint32 = 0; row < facts.lists.count(); row += 1) {
-        const list = facts.lists.at(new Id<ReleaseList>(row));
-        const step = facts.releases.at(list.step);
-        const rest = list.rest;
-        if (!is<Release>(step) || !step.plain) result.append(1);
-        else if (rest === null) result.append(0);
-        else {
-            const later = result.at(rest.position);
-            result.append(later);
-        }
+function working(code: Verified): Uint32Vector {
+    let result = zeros(code.body.rows.scopes.count());
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const action = code.action(new Id<Action>(i));
+        const work = action.work;
+        if (!is<RunEnd>(work) || !code.release(work.step).plain) result.replace(action.scope.position, 1);
     }
     return move(result);
 }
 
-// Whether nothing happens on the ways out of the scope.
-function quiet(facts: Facts, working: Uint32Vector, scope: ScopeId): boolean {
-    const exits = facts.scopes.at(scope);
-    for (let position: uint32 = 0; position < exits.count; position += 1) {
-        const releases = facts.exits.at(facts.pool.at(exits, position)).releases;
-        if (releases !== null && working.at(releases.position) !== 0) return false;
+function replaces(code: Verified, id: OperationId): boolean {
+    const starts = code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        if (!is<Replace>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+        if (!is<FirstStore>(code.replaced(start))) return true;
     }
-    return true;
+    return false;
+}
+
+class Results {
+    private links: PairIndex;
+    private answers: List<At>;
+    pool: Pool;
+
+    constructor() {
+        this.links = new PairIndex();
+        this.answers = createList<At>();
+        this.pool = new Pool();
+    }
+
+    set(this: mut<Results>, id: OperationId, order: uint32, answer: At): void {
+        this.links.insert(id.position, order, rowCount(this.answers));
+        appendRow(this.answers, answer);
+    }
+
+    // Source substitution is independent of timing. Preserve a grant
+    // even when the input cannot move into its parent's expression.
+    observe(this: mut<Results>, code: Verified, access: SlotAccess): void {
+        let sources = new Sources(code, access);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const uses = code.uses(id);
+            if (access.spares(id)) continue;
+            for (let j: uint32 = 0; j < uses.count; j += 1) {
+                const use = code.use(code.at(uses, j));
+                if (use.action.same(usePut)) continue;
+                const original = sources.observe(id, use, this.pool);
+                if (original === null) continue;
+                const previous = this.at(new Site(id, use.order));
+                const producer = original.producer;
+                const answer = new At(producer, previous !== null && previous.here, original.source);
+                const pos = rowCount(this.answers);
+                const prior = this.links.insert(id.position, use.order, pos);
+                if (prior === null) appendRow(this.answers, answer);
+                else exchangeRow(this.answers, prior, answer);
+            }
+        }
+    }
+
+    at(site: Site): At | null {
+        const index = this.links.lookup(site.operation.position, site.order);
+        return index === null ? null : rowAt(this.answers, index);
+    }
 }
 
 // Counts operations in execution order. An operation with blocks counts once before them and once after them.
 class NestingWalk {
-    private access: SlotAccess;
+    private readonly access: borrow<SlotAccess, access>;
     private readonly lent: Uint32Vector;
     private rule: mut<ReadRule, rule>;
     private readonly working: Uint32Vector;
+    private producers: SlotNumbers;
     private inputs: Inputs;
     private time: uint32;
     // The last operation that can run code with loans of this body.
@@ -109,17 +185,15 @@ class NestingWalk {
     private ends: SlotNumbers;
     // The temporary that was written last.
     private last: SlotId | null;
-    private nested: mut<SlotNumbers, output>;
+    private nested: mut<Results, output>;
 
-    constructor(code: Verified, rule: mut<ReadRule>, output: mut<SlotNumbers>) {
-        this.working = working(code.facts);
+    constructor(code: Verified, rule: mut<ReadRule>, output: mut<Results>, access: SlotAccess) {
+        this.working = working(code);
         const count = code.body.rows.slots.count();
-        this.access = new SlotAccess(count);
+        this.access = access;
         this.lent = lentSlots(code.body.rows);
         this.rule = rule;
-        this.access.operations(code.body.rows);
-        this.access.facts(code.body.rows, code.facts);
-        this.access.spare(code.body.rows);
+        this.producers = new SlotNumbers(count);
         this.inputs = new Inputs();
         this.time = 1;
         this.outside = 0;
@@ -135,31 +209,44 @@ class NestingWalk {
         return this.lent.at(slot.position) !== 0 && this.outside > written ? this.outside : written;
     }
 
-    private candidate(body: BodyRows, slot: SlotId): boolean {
+    private candidate(body: BodyRows, slot: SlotId, use: Moment): boolean {
         const role = body.slots.at(slot).role;
-        return is<SlotUse>(role) && role.same(temporarySlot) && this.access.reads.at(slot) === 1 && this.access.kept.at(slot) === 0;
+        if (!is<SlotUse>(role) || !this.access.sole(slot)) return false;
+        if (role.same(temporarySlot)) return true;
+        const op = use.operation;
+        return role.same(resultSlot) && is<Leave>(op) && is<ReturnExit>(op.exit);
     }
 
-    // Nests as many of the last inputs as possible. The result is the time at which the expression of the operation starts.
-    private nest(this: mut<NestingWalk>, body: BodyRows, begin: uint32, use: Moment): uint32 {
+    // The prefix limit accounts for earlier operands that would otherwise
+    // observe a change made by an expression grouped on their right.
+    private nest(this: mut<NestingWalk>, code: Verified, id: OperationId, begin: uint32, use: Moment): uint32 {
+        const body: borrow<BodyRows> = code.body.rows;
+        // Save the base address before evaluating its selectors. Its final
+        // use is numbered after those selectors in the published uses.
+        this.inputs.read(body, use.operation);
+        const op = use.operation;
+        if (is<Leave>(op) && is<ReturnExit>(op.exit) && this.inputs.count() === 0) {
+            const value = op.exit.value;
+            if (value !== null) this.inputs.input(new SlotInput(value, false, true, null));
+        }
         const count = this.inputs.count();
-        // The last change of an input that the operation reads by itself, for the inputs before each position.
         let limits = new Uint32Vector(count);
         let limit = begin - 1;
         for (let position: uint32 = 0; position < count; position += 1) {
             limits.append(limit);
             const input = this.inputs.at(position);
-            if (input.fixed || this.candidate(body, input.slot)) continue;
+            if (input.fixed || this.candidate(body, input.slot, use)) continue;
             const change = this.lastChange(input.slot);
             if (change > limit) limit = change;
         }
         let start = this.time;
         for (let position = count; position > 0; position -= 1) {
             const slot = this.inputs.at(position - 1).slot;
-            if (!this.candidate(body, slot)) continue;
-            if (this.ends.at(slot) !== start || this.starts.at(slot) <= limits.at(position - 1)) return start;
-            if (!this.rule.settled(body, slot, use)) return start;
-            this.nested.set(slot, 1);
+            if (!this.candidate(body, slot, use)) continue;
+            if (this.ends.at(slot) !== start || this.starts.at(slot) <= limits.at(position - 1)) break;
+            if (!this.rule.settled(body, slot, use)) break;
+            const source = new Id<OperationRow>(this.producers.at(slot));
+            this.nested.set(id, this.access.order.at(slot), new At(source, true, null));
             this.rule.nest(slot);
             start = this.starts.at(slot);
         }
@@ -173,18 +260,19 @@ class NestingWalk {
         const root = code.body.rows.places.at(operation.place).root;
         if (is<Id<Slot>>(root)) this.changed.set(root, this.time);
         // The release of the previous value can run a hook.
-        if (code.facts.operations.at(id).previous !== null) this.outside = this.time;
+        if (replaces(code, id)) this.outside = this.time;
     }
 
     private join(this: mut<NestingWalk>, visit: Join, no: SlotId | null): void {
         this.time += 1;
         const yes = visit.yes;
         if (yes === null || no === null || !yes.same(no) || this.access.writes.at(yes) !== 2) return;
-        this.write(yes, visit.start);
+        this.write(yes, visit.start, visit.id);
     }
 
     // The expression that ends here gives the temporary its value.
-    private write(this: mut<NestingWalk>, slot: SlotId, start: uint32): void {
+    private write(this: mut<NestingWalk>, slot: SlotId, start: uint32, id: OperationId): void {
+        this.producers.set(slot, id.position);
         this.starts.set(slot, start);
         this.ends.set(slot, this.time);
         this.last = slot;
@@ -195,11 +283,12 @@ class NestingWalk {
         const slot = this.last;
         const end = this.time;
         this.time += 1;
-        if (!quiet(code.facts, this.working, visit.scope)) return null;
+        if (this.working.at(visit.scope.position) !== 0) return null;
         if (slot !== null && this.ends.at(slot) === end) {
             const start = this.starts.at(slot);
             this.rule.leave(code.body.rows, slot, visit.scope);
-            this.write(slot, start === visit.start + 1 ? visit.start : start);
+            const producer = new Id<OperationRow>(this.producers.at(slot));
+            this.write(slot, start === visit.start + 1 ? visit.start : start, producer);
         }
         return visit.whole ? value : null;
     }
@@ -212,9 +301,9 @@ class NestingWalk {
         return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
     }
 
-    private schedule(stack: mut<List<Visit>>, operation: Operation, start: uint32, whole: boolean): void {
+    private schedule(stack: mut<List<Visit>>, id: OperationId, operation: Operation, start: uint32, whole: boolean): void {
         if (is<Choose>(operation)) {
-            appendRow<Visit>(stack, new Otherwise(start, operation.no));
+            appendRow<Visit>(stack, new Otherwise(id, start, operation.no));
             appendRow<Visit>(stack, operation.yes);
         } else if (is<Scope>(operation)) {
             appendRow<Visit>(stack, new EndScope(start, operation.mark, whole));
@@ -243,20 +332,19 @@ class NestingWalk {
         const next = cursor.next + 1;
         if (next < cursor.block.count) appendRow<Visit>(stack, new Cursor(cursor.block, next, cursor.begin));
         if (is<Pin>(operation) || is<Unpin>(operation) || this.access.spares(id)) return null;
-        this.inputs.read(rows, operation);
-        const moment = new Moment(operation, this.time, code.facts.operations.at(id).previous !== null);
-        const start = this.nest(rows, cursor.begin, moment);
+        const moment = new Moment(operation, this.time, replaces(code, id));
+        const start = this.nest(code, id, cursor.begin, moment);
         this.effect(code, id, operation);
         this.rule.run(rows, moment);
         this.time += 1;
         const whole = start === cursor.begin;
-        this.schedule(stack, operation, start, whole && next === cursor.block.count);
+        this.schedule(stack, id, operation, start, whole && next === cursor.block.count);
         const filled = this.result(rows, operation);
-        const result = filled !== null && code.facts.operations.at(id).previous === null ? filled : resultOf(operation);
+        const result = filled !== null && !moment.releases ? filled : resultOf(operation);
         // The step of a sequence is no expression.
-        if (result !== null && !is<Advance>(operation)) {
+        if (result !== null && !is<Advance | Begin>(operation) && !suspends(operation)) {
             this.rule.fill(rows, result, moment);
-            if (this.access.writes.at(result) === 1) this.write(result, start);
+            if (this.access.writes.at(result) === 1) this.write(result, start, id);
         }
         return whole ? filled : null;
     }
@@ -274,7 +362,7 @@ class NestingWalk {
             if (is<Block>(visit)) {
                 if (visit.count !== 0) appendRow<Visit>(stack, new Cursor(visit, 0, this.time));
             } else if (is<Otherwise>(visit)) {
-                appendRow<Visit>(stack, new Join(visit.start, value));
+                appendRow<Visit>(stack, new Join(visit.id, visit.start, value));
                 appendRow<Visit>(stack, visit.block);
             } else if (is<EndScope>(visit)) {
                 value = this.close(code, visit, value);
@@ -285,13 +373,6 @@ class NestingWalk {
         }
     }
 
-    // Takes the answers about the slots out of the walk.
-    finish(this: owned<NestingWalk>): SlotAccess {
-        const none = new SlotAccess(0);
-        const access = move(this.access);
-        this.access = move(none);
-        return move(access);
-    }
 }
 
 // A target that reads each input before it evaluates the next one. What the operations between them can change is known then.
@@ -304,38 +385,23 @@ class EarlyReads implements ReadRule {
     leave(this: mut<EarlyReads>, _body: BodyRows, _slot: SlotId, _scope: ScopeId): void {}
 }
 
-function decide(code: Verified, rule: mut<ReadRule>): Nesting {
-    let decisions = new SlotNumbers(code.body.rows.slots.count());
-    let walk = new NestingWalk(code, rule, decisions);
-    walk.run(code);
-    const access = move(walk).finish();
-    return new Nesting(move(decisions), move(access));
-}
-
 export class Nesting {
-    private readonly decisions: SlotNumbers;
+    private readonly answers: Results;
     private readonly access: SlotAccess;
 
-    constructor(decisions: owned<SlotNumbers>, access: owned<SlotAccess>) {
-        this.decisions = move(decisions);
-        this.access = move(access);
+    constructor(code: Verified, reads: Reads) {
+        let rule: ReadRule = reads.delayed ? new LateReads(code) : new EarlyReads();
+        let output = new Results();
+        this.access = new SlotAccess(code);
+        let walk = new NestingWalk(code, rule, output, this.access);
+        walk.run(code);
+        output.observe(code, this.access);
+        this.answers = move(output);
     }
 
-    // Can the operation that writes this temporary be written at the use of it?
-    nests(slot: SlotId): boolean { return this.decisions.at(slot) !== 0; }
-    // Does nobody use what this operation computes? Then a target has nothing for it.
+    at(site: Site): At | null { return this.answers.at(site); }
+    via(run: Run<OperationRow>, index: uint32): OperationId { return this.answers.pool.at(run, index); }
     spares(id: OperationId): boolean { return this.access.spares(id); }
 }
 
-// For a target that evaluates and reads the inputs of an operation from left to right.
-export function nesting(code: Verified): Nesting {
-    let rule: ReadRule = new EarlyReads();
-    return decide(code, rule);
-}
-
-// For a target that passes places and reads them when the operation runs. The answer is right in both orders, so it also
-// holds for a target that does so for some types only.
-export function lateNesting(contents: TypeContents, code: Verified): Nesting {
-    let rule: ReadRule = new LateReads(contents, code.body.rows);
-    return decide(code, rule);
-}
+export function nesting(code: Verified, reads: Reads): Nesting { return new Nesting(code, reads); }

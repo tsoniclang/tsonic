@@ -1,0 +1,1 @@
+export function run(): float64 { let x: float64 = 0.5; x++; return x; }

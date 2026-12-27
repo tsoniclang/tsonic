@@ -6,12 +6,13 @@ import { Advance, Await } from "../../core/operations/control.js";
 import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import type { Region } from "../../flow/regions.js";
+import type { Region, RegionId } from "../../flow/regions.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import type { Ledger } from "./access.js";
+import { independent, type Ledger } from "./access.js";
+
 import { calleeOf, inputOf } from "../effects/course.js";
-import { Access, by, Entry, type Reached, Way } from "../state/entries.js";
+import { Access, by, Entry, granted, type Reached, Way } from "../state/entries.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 import { landings, positionCells } from "../state/inside.js";
 
@@ -63,7 +64,7 @@ export function promised(ledger: mut<Ledger>, held: Lending, row: Call, loans: m
         if (!is<Id<Slot>>(value)) continue;
         // An operation of the language lends the place itself, or a part of a list.
         const exact = is<BuiltInTarget>(row.target);
-        const support = provided(ledger, held, value, promise.source, new Handed(promise.access.read(), exact));
+        const support = provided(ledger, held, value, promise.source, new Handed(promise.access.read(), exact, null));
         join(ledger, loans, promise.result, support);
     }
 }
@@ -90,9 +91,8 @@ function provided(ledger: mut<Ledger>, held: Lending, input: SlotId, source: uin
             const cells = positionCells(ledger.storage, place.region, slot.type, source);
             for (let at: uint32 = 0; at < cells.count(); at += 1) {
                 const support = ledger.supportOf(held, cells.at(at));
-                const used = ledger.supports.cells.add(place.way.through, cells.at(at));
-                const needs = ledger.supports.cells.add(place.way.needs, cells.at(at));
-                result = lent(ledger, result, support, new Way(used, needs, null), handed);
+                const part = new Handed(handed.reads, handed.exact, cells.at(at));
+                result = lent(ledger, result, support, place.way, part);
             }
         }
     }
@@ -105,7 +105,10 @@ class Handed implements ImplicitlyCopyable {
     // The result refers to the place that the input refers to, and not to any place inside of it or behind it.
     readonly exact: boolean;
 
-    constructor(reads: boolean, exact: boolean) {
+    readonly parent: RegionId | null;
+
+    constructor(reads: boolean, exact: boolean, parent: RegionId | null) {
+        this.parent = parent;
         this.reads = reads;
         this.exact = exact;
     }
@@ -117,11 +120,16 @@ function lent(ledger: mut<Ledger>, to: SupportId, from: SupportId, way: Way, han
     const count = ledger.supports.entryCount(from);
     for (let position: uint32 = 0; position < count; position += 1) {
         const entry = ledger.supports.entryAt(from, position);
-        const through = ledger.supports.cells.union(entry.way.through, way.through);
-        const needs = ledger.supports.cells.union(entry.way.needs, way.needs);
+        let through = ledger.supports.cells.union(entry.way.through, way.through);
+        let needs = ledger.supports.cells.union(entry.way.needs, way.needs);
+        if (handed.parent !== null && !independent(entry)) {
+            through = ledger.supports.cells.add(through, handed.parent);
+            needs = ledger.supports.cells.add(needs, handed.parent);
+        }
         const access = new Access(entry.access.changes && !handed.reads, entry.access.pins, entry.access.cleans);
         const region = handed.exact ? entry.region : ledger.storage.inner(entry.region, null);
-        result = ledger.supports.withEntry(result, new Entry(region, access, new Way(through, needs, null)));
+        const status = granted(ledger.operation());
+        result = ledger.supports.withEntry(result, new Entry(region, access, new Way(through, needs, null), status));
     }
     ledger.work += count;
     return result;

@@ -1,0 +1,1 @@
+function value():uint64{return 0xFFFF_FFFF_FFFF_FFFF;}export function main(): void {}

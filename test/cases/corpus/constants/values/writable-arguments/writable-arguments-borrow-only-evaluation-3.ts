@@ -1,0 +1,2 @@
+const out=f();export function f():int32{let x=3;let y=0;sum(x,y);return x*10+y;}function sum(a:mut<int32>,b:mut<int32>):void{a+=2;b=a;}export function main(): void {}
+export function readOut():int32{return out;}

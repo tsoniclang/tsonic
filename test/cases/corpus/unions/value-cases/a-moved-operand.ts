@@ -1,0 +1,1 @@
+export function run(): int32 { const s: string = `a${1}`; switch (move(s)) { case "a1": return 1; default: return 0; } }

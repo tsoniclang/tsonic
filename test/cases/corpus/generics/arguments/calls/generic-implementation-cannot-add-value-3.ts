@@ -1,0 +1,1 @@
+interface Service{apply<T extends Movable>():void;}class Concrete implements Service{apply<U>():void{sink<U>();}}function sink<X>():void{let item:X;}export function main(): void {}

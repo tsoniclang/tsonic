@@ -1,0 +1,1 @@
+const out=pick<1>();function pick<B extends comptime<boolean>>():boolean{return comptime(!B);}export function main(): void {}

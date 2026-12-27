@@ -1,0 +1,1 @@
+import { each } from "./native"; function touch<T>(x: T): void {} export function run(pair: { ready: boolean, n: float32 }, numbers: int32[4]): void { each(i => { touch(pair); touch(numbers); }); }

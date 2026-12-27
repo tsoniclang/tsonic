@@ -1,0 +1,1 @@
+export function run(a: uint64, b: string): int32 { let r = 0; switch (a) { case 18446744073709551615: r = 1; default: r = 2; } for (const c of b) { switch (c) { case "x".code: r += 10; case "y".code: r += 20; default: ; } } return r; }

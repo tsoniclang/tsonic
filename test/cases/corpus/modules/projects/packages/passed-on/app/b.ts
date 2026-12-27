@@ -1,0 +1,1 @@
+export { now, Clock as Time };

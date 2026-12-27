@@ -1,0 +1,1 @@
+export function run(): int32 { let n: int32 = 0; a: while (true) { do { while (true) { n += 1; if (n > 5) break a; continue a; } } while (true); } return n; }

@@ -1,0 +1,2 @@
+@reference class Node<T> { value: T; next: Node<T> | null; constructor(value: owned<T>, next: owned<Node<T> | null>) { this.value = move(value); this.next = move(next); } }
+export function f(n: int32): int32 { const a = new Node<int32>(n, new Node<int32>(n + 1, null)); const next: borrow<Node<int32> | null> = a.next; return next === null ? 0 : a.value + next.value; }

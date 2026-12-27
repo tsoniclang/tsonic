@@ -1,0 +1,1 @@
+class Cell{field:int32|null;constructor(){this.field=1;}}function run():void{let cell=new Cell();if(cell.field!==null){const n:int32=move(cell.field);cell.field=n;}}export function main(): void {}

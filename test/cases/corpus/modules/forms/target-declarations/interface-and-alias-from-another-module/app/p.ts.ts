@@ -1,0 +1,1 @@
+export interface I { f(): void; } export type R = { a: int32 };

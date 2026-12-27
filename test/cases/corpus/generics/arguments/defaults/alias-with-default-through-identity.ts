@@ -1,0 +1,1 @@
+type Identity<T>=T;type Item<A,B=Identity<A>>=Item<int32>;export function run():int32{const x:Item<int32>=11;return x;}

@@ -1,0 +1,1 @@
+export function main\u0021(): void {}

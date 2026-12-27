@@ -1,0 +1,2 @@
+function each(xs: mut<int32[]>, call: (n: int32, list: mut<int32[]>) => int32): int32 { const n = call(1, xs); xs.add(n); return n; }
+export function run(): int32 { let xs: int32[] = [1]; const n = each(xs, n => n + 1); return n * 10 + xs[0]; }

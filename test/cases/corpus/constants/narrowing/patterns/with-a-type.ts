@@ -1,0 +1,1 @@
+const { x, y }: { x: int64, y: string } = { x: 3, y: "ab" }; export function run(): int32 { return y === "ab" ? int32(x) : 0; }

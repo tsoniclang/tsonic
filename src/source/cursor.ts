@@ -15,6 +15,10 @@ export class CursorMark implements ImplicitlyCopyable {
     }
 }
 
+export function isLineBreak(scalar: uint32): boolean {
+    return scalar === 10 || scalar === 13 || scalar === 0x2028 || scalar === 0x2029;
+}
+
 export class SourceCursor {
     private units: uint32;
     private bytes: uint32;
@@ -46,8 +50,7 @@ export class SourceCursor {
         this.units += unitWidth(scalar);
         this.bytes += width8(scalar);
         // Record CRLF once, after the LF.
-        if (scalar === 10 || scalar === 0x2028 || scalar === 0x2029
-            || (scalar === 13 && !this.source.hasScalar(this.units, 10))) {
+        if (isLineBreak(scalar) && (scalar !== 13 || !this.source.hasScalar(this.units, 10))) {
             this.lines.begin(this.units);
         }
         return scalar;

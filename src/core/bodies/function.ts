@@ -1,3 +1,4 @@
+import type { SlotId } from "../storage/slot.js";
 import type { InstanceId } from "../storage/key.js";
 import type { Origin } from "../storage/origin.js";
 import type { Verified } from "./verified.js";
@@ -15,7 +16,11 @@ class BodyForm implements ImplicitlyCopyable {
     // It gives a sequence.
     readonly yields: boolean;
 
-    constructor(label: string, waits: boolean, yields: boolean) {
+    // Constructor alone starts an owned result in this slot.
+    readonly receiver: SlotId | null;
+
+    constructor(label: string, waits: boolean, yields: boolean, receiver: SlotId | null) {
+        this.receiver = receiver;
         this.label = label;
         this.waits = waits;
         this.yields = yields;
@@ -26,10 +31,15 @@ class BodyForm implements ImplicitlyCopyable {
 
 export type { BodyForm };
 
-export const ordinaryForm = new BodyForm("ordinary", false, false);
-export const taskForm = new BodyForm("task", true, false);
-export const sequenceForm = new BodyForm("sequence", false, true);
-export const asyncSequenceForm = new BodyForm("async sequence", true, true);
+export const ordinaryForm = new BodyForm("ordinary", false, false, null);
+export const terminalForm = new BodyForm("terminal", false, false, null);
+export const taskForm = new BodyForm("task", true, false, null);
+export const sequenceForm = new BodyForm("sequence", false, true, null);
+export const asyncSequenceForm = new BodyForm("async sequence", true, true, null);
+
+export function constructorForm(receiver: SlotId): BodyForm {
+    return new BodyForm("constructor", false, false, receiver);
+}
 
 // The class of a method or a constructor, and the type arguments of the function itself.
 export class Application implements ImplicitlyCopyable {

@@ -1,0 +1,1 @@
+export const extent:uint32 = 8;

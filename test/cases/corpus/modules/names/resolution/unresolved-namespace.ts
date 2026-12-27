@@ -1,0 +1,1 @@
+import * as Limits from "./sizes"; type Line = uint8[Limits.width];

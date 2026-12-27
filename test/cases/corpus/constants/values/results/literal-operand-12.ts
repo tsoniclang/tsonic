@@ -1,0 +1,1 @@
+export function f(): int8 { return -comptime(2); }

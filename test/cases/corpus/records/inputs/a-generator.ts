@@ -1,0 +1,2 @@
+function* repeat({ value, times }: owned<{ value: int32, times: int32 }>): Sequence<int32> { for (let i = 0; i < times; i += 1) yield value + i; }
+export function run(): int32 { let sum = 0; for (const x of repeat({ value: 5, times: 3 })) sum = sum * 10 + x; return sum; }

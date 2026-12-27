@@ -1,0 +1,1 @@
+export function* f(k: owned<() => void>): Sequence<int32> { }

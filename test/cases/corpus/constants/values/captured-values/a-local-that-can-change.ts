@@ -1,0 +1,2 @@
+function f<N extends comptime<uint32>>(x: int32): int32 { let a: uint32 = N; const h: (v: int32) => int32 = v => v << a; try { return h(x); } catch { return 7; } }
+export function run(): int32 { return f<32>(1); }

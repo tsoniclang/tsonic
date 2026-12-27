@@ -1,0 +1,2 @@
+class A implements Copyable { n: int32; constructor(c: mut<int32>) { c += 1; this.n = c; } }
+export function run(): int32 { let c: int32 = 0; const a = new A(c); const b = copy(a); return c * 10 + b.n; }

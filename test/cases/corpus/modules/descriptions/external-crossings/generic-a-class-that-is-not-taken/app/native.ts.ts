@@ -1,0 +1,1 @@
+export declare function size<T>(): int32;

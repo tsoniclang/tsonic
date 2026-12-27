@@ -1,0 +1,1 @@
+function f():int32{const x=2;return comptime(next(x));}function next(n:mut<int32>):int32{n+=1;return n;}export function main(): void {}

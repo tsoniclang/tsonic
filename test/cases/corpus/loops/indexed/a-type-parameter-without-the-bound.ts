@@ -1,0 +1,1 @@
+export function run<S extends Sendable>(items: S): void { for (const item of items) {} }

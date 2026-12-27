@@ -1,0 +1,1 @@
+class Pair<A,B>{} function bad():void{const is=main;is<Pair<_,string>>();}export function main(): void {}

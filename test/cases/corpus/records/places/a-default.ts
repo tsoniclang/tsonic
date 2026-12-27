@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 0; let b = 0; let xs: int32[] = [4]; [a, b = 7] = xs; return a * 10 + b; }

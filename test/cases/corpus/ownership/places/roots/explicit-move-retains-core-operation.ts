@@ -1,0 +1,1 @@
+@reference class File{}function consume():File{const owner=new File();return (move)(owner);}export function main(): void {}

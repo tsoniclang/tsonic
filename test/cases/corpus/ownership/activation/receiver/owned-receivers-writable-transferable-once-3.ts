@@ -1,0 +1,1 @@
+class Token { borrow(this: Token): void { move(this); } }export function main(): void {}

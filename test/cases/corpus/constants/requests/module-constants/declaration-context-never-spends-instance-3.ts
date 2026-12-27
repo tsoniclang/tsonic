@@ -1,0 +1,1 @@
+const value:boolean=value;export function main(): void {}

@@ -4,12 +4,14 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import * as host from "@tsonic/host";
 import { build, current } from "../cases/current.mjs";
+import { limits } from "../cases/read.mjs";
 import { caseProject, cases } from "./cases.mjs";
 import { closureText } from "./closures.mjs";
 import { chosen, read } from "./catalog.mjs";
 import { projectOfCommand } from "./command.mjs";
 import { entryFor } from "./intended.mjs";
 import { judge } from "./judge.mjs";
+import { observed } from "./observations.mjs";
 import { runAll } from "./execution/output.mjs";
 import { divided, owners } from "./execution/profile.mjs";
 import { counts, growthTable } from "./execution/report.mjs";
@@ -78,6 +80,36 @@ test("a result is one of five, and the first difference is named", () => {
     assert.equal(judge(one, { outcome: { refused: one.outcome.refused.map(row => ({ ...row, expected: "Int32" })) } }, undefined).result, "agree");
 });
 
+test("a changed limit, invalid field, output code or client outcome is a difference", () => {
+    const reason = (left, right) => {
+        const result = judge(left, right, undefined);
+        assert.equal(result.result, "differ");
+        return result.text;
+    };
+    const limited = dimension => ({ outcome: { limited: { dimension } } });
+    const invalid = field => ({ outcome: { invalid: { code: "IN01", field } } });
+    assert.match(reason(limited("bytes"), limited("nodes")), /^limit:/);
+    assert.match(reason(invalid("module"), invalid("path")), /^issue:/);
+    const refused = { outcome: made.outcome, refused: "A_LINK" };
+    assert.match(reason(made, refused), /^output:/);
+    assert.match(reason(refused, { ...refused, refused: "A_UNSUPPORTED" }), /^output:/);
+    for (const change of [{ status: 1 }, { error: "failed" }]) {
+        assert.match(reason(made, { ...made, runs: [{ ...made.runs[0], ...change }] }), /^run 1:/);
+    }
+});
+
+test("an independent observation checks calls and every additional client even when both compilers agree", () => {
+    const content = { source: "export function f(): int32 { return 1; }", library: true, accepted: true,
+        calls: [{ call: "f", gives: 1 }] };
+    const project = observed(content, { "another.mjs": "" });
+    const first = { status: 0, output: '{"gives":1}\n' }, last = { status: 0, output: "" };
+    const observe = runs => project.observe({ outcome: made.outcome, runs });
+    assert.equal(observe([first, last]), null);
+    assert.match(observe([first]), /did not run/);
+    assert.match(observe([first, { ...last, status: 1 }]), /client 2 failed/);
+    assert.match(observe([{ ...first, output: '{"gives":2}\n' }, last]), /call 1 f/);
+});
+
 test("the words of a command become a project, and a missing file is no project", () => {
     const words = ["--diagnostics", "3", "--out", "out", "--library", "a.ts", "--export", "f", "--export", "g", "b.ts"];
     const project = projectOfCommand(words, { "a.ts": "1", "b.ts": { base64: "/w==" } });
@@ -101,10 +133,14 @@ test("every case and the example program are projects, and names choose groups a
 });
 
 test("the text in front of a source moves the places of the applications, and none in a text of code", async () => {
-    const projects = await variants(["variants"]);
+    const projects = await variants(["variants", "budgets"]);
     for (const name of ["code/text-positions:two-wrappers-behind-astral-text", "code/findings:a-related-place-in-the-text"]) {
         const project = projects.get("variants/" + name)();
+        assert.equal(project.limits.bytes, limits.bytes);
         assert.equal(project.observe({ outcome: current.check(project) }), null, name);
+        const short = projects.get("budgets/" + name)();
+        assert.equal(short.limits.bytes, project.modules[0].bytes.length - 1);
+        assert.equal(short.observe({ outcome: current.check(short) }), null, name);
     }
 });
 
@@ -152,8 +188,7 @@ test("a project observes each result in call order, including tasks and failures
     await mkdir(".temp", { recursive: true });
     const folder = await mkdtemp(resolve(".temp/client-"));
     await mkdir(join(folder, "out"));
-    const entries = ["value", "task", "fail", "nothing"].map(name => ({ name, module: "module0.mjs" }));
-    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ exports: entries }));
+    const entries = ["value", "task", "fail", "other", "nothing"].map(name => ({ name, module: "module0.mjs" }));
     await writeFile(join(folder, "out/module0.mjs"), `
         let state = 0;
         export function value(n) { return state + n; }
@@ -161,18 +196,40 @@ test("a project observes each result in call order, including tasks and failures
             return { take(receive) { queueMicrotask(() => receive({ ok: true, value: ++state })); } };
         }
         export function fail() { throw new Error("ZeroDivisor"); }
+        export function other() { throw new Error("constructor"); }
         export function nothing() {}
     `);
-    const calls = [{ call: "task" }, { call: "value", with: [41] }, { call: "fail" }, { call: "nothing" }];
-    const [run] = await runAll(folder, caseProject({ library: true, source: "", calls }));
-    assert.equal(run.status, 0, run.error);
-    assert.deepEqual(run.output.trimEnd().split("\n").map(line => JSON.parse(line)), [
-        { gives: 1 }, { gives: 42 }, { throws: "Division by zero" }, {},
-    ]);
+    const calls = [{ call: "task", gives: 1 }, { call: "value", with: [41] }, { call: "fail" }, { call: "other" }, { call: "nothing" }];
+    const project = caseProject({ library: true, source: "", calls });
+    for (const kind of ["current", "released"]) {
+        const manifest = kind === "current" ? { exports: entries } : { entries };
+        await writeFile(join(folder, "out/manifest.json"), JSON.stringify(manifest));
+        const [run] = await runAll(folder, project, kind);
+        assert.equal(run.status, 0, run.error);
+        const message = kind === "current" ? "ZeroDivisor" : "Division by zero";
+        assert.deepEqual(run.output.trimEnd().split("\n").map(line => JSON.parse(line)), [
+            { gives: 1 }, { gives: 42 }, { throws: message }, { throws: "constructor" }, {},
+        ]);
+    }
+    const other = caseProject({ library: true, source: "", calls: [{ call: "task", gives: 2 }, ...calls.slice(1)] });
+    assert.deepEqual(project.files, other.files);
 });
 
 test("a number always selects the same program with closures", () => {
     const texts = Array.from({ length: 200 }, (_, seed) => closureText(seed + 1));
     assert.deepEqual(texts, texts.map((_, seed) => closureText(seed + 1)));
     for (const part of ["move((): void", "twice(", "with2(", "for (let", "s += eat(move("]) assert.ok(texts.filter(text => text.split("\n").at(-2).includes(part)).length > 20, part);
+});
+
+test("a recorded worker keeps each provider's source, calling convention and evidence", () => {
+    const input = { source: "main.ts", start: 4, revision: "r1", specifier: "./one", symbol: "f", evidence: { inert: true } };
+    const other = { ...input, start: 32, specifier: "./two", symbol: "g" };
+    const bindings = [{ ...input, convention: "Locations" }, { ...other, convention: "Values" }];
+    const files = { "main.ts": "", "links.json": JSON.stringify({ bindings }) };
+    const recorded = projectOfCommand(["--worker", "--providers", "links.json", "main.ts"], files);
+    assert.equal(recorded.worker, true);
+    assert.deepEqual(recorded.providers, [{ ...input, locations: true }, { ...other, locations: false }]);
+    const ordinary = projectOfCommand(["main.ts"], files);
+    assert.equal(ordinary.worker, false);
+    assert.deepEqual(ordinary.providers, []);
 });

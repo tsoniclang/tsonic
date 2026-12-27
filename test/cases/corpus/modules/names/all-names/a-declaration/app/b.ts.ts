@@ -1,0 +1,1 @@
+export * from "./c.ts"; export class C { k: int32; constructor() { this.k = 1; } }

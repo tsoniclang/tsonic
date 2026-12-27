@@ -1,0 +1,1 @@
+type Twice<F extends typefn<0x1>, T> = F<F<T>>;type Id<T> = T;type Ok=Twice<Id,boolean>;export function main(): void {}

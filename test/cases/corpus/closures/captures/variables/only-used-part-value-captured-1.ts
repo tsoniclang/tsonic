@@ -1,0 +1,3 @@
+class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }
+function f(): void { let p = new P(1); let k = (): void => { p.n = 2; }; p.m = 3; k(); }
+export function main(): void {}

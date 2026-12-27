@@ -1,0 +1,1 @@
+class A { static f(a: int32): void { } static f(b: int32): void { } }

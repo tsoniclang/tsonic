@@ -1,0 +1,1 @@
+function main<T>():void {}export function main(): void {}

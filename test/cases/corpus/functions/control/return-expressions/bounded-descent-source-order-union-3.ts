@@ -1,0 +1,1 @@
+export function widen(value:boolean|string):null|boolean|string {return value;}export function main(): void {}

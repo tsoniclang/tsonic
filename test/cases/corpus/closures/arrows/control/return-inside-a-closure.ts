@@ -1,0 +1,1 @@
+export function run(limit:uint32):uint32{let total:uint32=0;const count=(step:uint32):uint32=>{for(let i:uint32=0;;i+=1){if(i===step)return i*2;}};for(let i:uint32=0;i<limit;i+=1){if(i===3)continue;total+=count(i);}return total;}

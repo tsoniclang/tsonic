@@ -1,0 +1,1 @@
+function twice(n: int32) { return n * 2; } export function run(n: int32): int32 { const g = twice; return g(n); }

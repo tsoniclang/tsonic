@@ -1,0 +1,1 @@
+export class A { constructor() {} g(this: mut<A>): void {} }

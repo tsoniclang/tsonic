@@ -3,7 +3,6 @@ import { IdList } from "../../base/identity/list.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
-import { wayReleased } from "../../core/bodies/edge.js";
 import type { ScopeId, ScopeMark } from "../../core/storage/marks.js";
 import { type Slot, type SlotId } from "../../core/storage/slot.js";
 import { move, type mut, type uint32 } from "../../platform/core.js";
@@ -15,7 +14,7 @@ import type { Holdings, Records } from "../places/records.js";
 import { admitted, contribution, given, type Request, terminal } from "./release.js";
 import { returnOf } from "../state/returns.js";
 import type { Scopes } from "../state/scopes.js";
-import { present, unfinished } from "../state/state.js";
+import { incomplete, present } from "../state/state.js";
 import type { SubjectId } from "../state/subjects.js";
 
 // The owners of one scope that contribute to its list, from the last one in the order of release to the first one.
@@ -64,13 +63,17 @@ function sorted(ranks: Uint32Vector): Uint32Vector {
     return move(result);
 }
 
+const pending: uint32 = 1;
+const wasPresent: uint32 = 2;
+
 // What each scope releases now. Only the owners whose state has changed are looked at again.
 export class Standing {
     // One more than the position of each slot in the order of release of its scope, or zero if it has no release.
     private ranks: Uint32Vector;
-    // What each slot contributed the last time, and one if it is pending.
+    // A present owner can contribute nothing. Keep its previous presence
+    // independently of the list, alongside the pending bit.
     private pieces: IdList<ListRow>;
-    private asked: Uint32Vector;
+    private status: Uint32Vector;
     // One more than the chain for each scope, or zero until its first pending owner.
     private numbers: Uint32Vector;
     private chains: List<Chain>;
@@ -81,7 +84,7 @@ export class Standing {
         const slots = body.rows.slots.count();
         this.ranks = zeros(slots);
         this.pieces = new IdList<ListRow>();
-        this.asked = zeros(slots);
+        this.status = zeros(slots);
         this.numbers = zeros(body.rows.scopes.count());
         this.chains = createList<Chain>();
         this.seen = 0;
@@ -96,8 +99,9 @@ export class Standing {
 
     private ask(this: mut<Standing>, slot: SlotId, scope: ScopeId): void {
         const rank = this.ranks.at(slot.position);
-        if (rank === 0 || this.asked.at(slot.position) !== 0) return;
-        this.asked.replace(slot.position, 1);
+        const status = this.status.at(slot.position);
+        if (rank === 0 || (status & pending) !== 0) return;
+        this.status.replace(slot.position, status | pending);
         if (this.numbers.at(scope.position) === 0) {
             appendRow(this.chains, new Chain());
             this.numbers.replace(scope.position, rowCount(this.chains));
@@ -119,12 +123,23 @@ export class Standing {
     private look(this: mut<Standing>, records: mut<Records>, held: Holdings, subject: SubjectId, call: mut<Request>): ListId | null {
         const slot = new Id<Slot>(subject.position);
         const state = stateOf(records.subjects, held, subject);
-        this.asked.replace(slot.position, 0);
-        if (!present(state)) return noReleases();
+        if (!present(state)) {
+            if ((this.status.at(slot.position) & wasPresent) !== 0 && !admitted(records, 1, call)) return null;
+            this.status.replace(slot.position, 0);
+            return noReleases();
+        }
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
-        const own = given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
+        this.status.replace(slot.position, wasPresent);
+        // A failed inner end displaces only the pending return. Other
+        // owners of this outer scope still contribute their ordinary ends.
+        const exit = call.failedEnd ? returnOf(records.body, call.edge.operation) : null;
+        const lost = exit !== null && exit.value !== null && exit.value.same(slot);
+        const need = needOf(records.subjects, held, subject);
+        const guarded = lost && records.returns.loses(call.edge.operation) && !need.same(dutyNothing) && !need.same(dutyFinish);
+        const own = given(records, subject, call.edge) ? noReleases()
+            : guarded ? records.lists.owner(subject, true) : contribution(records, held, subject, call);
         if (own === null) return null;
-        const varies = own.same(noReleases()) || state.same(unfinished()) || terminal(records, subject);
+        const varies = lost || own.same(noReleases()) || incomplete(state) || terminal(records, subject);
         if (varies) this.ask(slot, call.scope);
         return own;
     }
@@ -132,9 +147,6 @@ export class Standing {
     // What the scope releases if control goes out of it by the edge. Null if the work is refused.
     departing(this: mut<Standing>, records: mut<Records>, held: Holdings, call: mut<Request>): ListId | null {
         this.follow(records, held);
-        const edge = call.edge;
-        const exit = edge.way.same(wayReleased) ? returnOf(records.body, edge.operation) : null;
-        if (exit !== null) return this.undelivered(records, held, call, exit.value);
         const scope = call.scope;
         const number = this.numbers.at(scope.position);
         if (number === 0) return noReleases();
@@ -180,18 +192,5 @@ export class Standing {
             work += 1;
         }
         return admitted(records, work, call);
-    }
-
-    // A release has failed after a return. The list of the return itself has everything except the result.
-    private undelivered(records: mut<Records>, held: Holdings, call: mut<Request>, result: SlotId | null): ListId | null {
-        if (result === null || !records.body.rows.slots.at(result).scope.same(call.scope)) return noReleases();
-        const subject = records.subjects.slot(result);
-        const there = present(stateOf(records.subjects, held, subject));
-        if (!there || this.ranks.at(result.position) === 0) return noReleases();
-        if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
-        // An error that comes from a region further inside has released it there.
-        const need = needOf(records.subjects, held, subject);
-        const lost = records.returns.loses(call.edge.operation) && !need.same(dutyNothing) && !need.same(dutyFinish);
-        return lost ? records.lists.owner(subject, true) : contribution(records, held, subject, call);
     }
 }

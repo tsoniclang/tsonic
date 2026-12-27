@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import type { Target } from "../../../src/core/operations/call.js";
-import { type Constant, type ConstantId, ScalarConstant } from "../../../src/core/storage/constant.js";
+import { type Constant, type ConstantId, ScalarConstant, storedType } from "../../../src/core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../../src/core/bodies/function.js";
 import type { BodyId, ClosureKey, ExternalId, InstanceId, InstanceKey } from "../../../src/core/storage/key.js";
 import type { Field } from "../../../src/core/storage/layout.js";
@@ -17,8 +17,9 @@ import type { ProgramRows } from "../../../src/program/rows/program.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
 import { ModuleKey } from "../../../src/source/project.js";
 import { Span } from "../../../src/source/span.js";
+import { kindString } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
-import type { Input, TypeId } from "../../../src/types/rows/type-rows.js";
+import type { Input, TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { Effects, Escaped } from "../../../src/verify/effects/effects.js";
 import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
     type OriginPromise, Placing } from "../../../src/verify/state/evidence.js";
@@ -40,6 +41,13 @@ class Answers implements Evidence {
 
     span(origin: Origin): Span { return new Span(new ModuleKey("app", "a", 0), origin.node.position, origin.node.position); }
     singleUseRoot(): boolean { return false; }
+
+    constantType(id: ConstantId): TypeId {
+        const type = storedType(this.rows.constants.at(id));
+        if (type !== null) return type;
+        if (this.types === null) throw new Error("A text constant needs the string type");
+        return this.types.existingPrimitive(kindString);
+    }
 
     truth(constant: ConstantId): boolean | null {
         const row: Constant = this.rows.constants.at(constant);
@@ -64,12 +72,17 @@ class Answers implements Evidence {
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return ordinaryForm; }
     isNever(type: TypeId): boolean { return false; }
+    isAbsence(type: TypeId): boolean { return false; }
     settles(type: TypeId): boolean { return true; }
     mayFail(external: ExternalId): boolean { return true; }
+    executionMayFail(external: ExternalId): boolean { return false; }
+    closeMayFail(external: ExternalId): boolean { return false; }
     independent(external: ExternalId): boolean { return true; }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     obliged(type: TypeId): Span | null { return null; }
     stores(target: Target): boolean { return false; }
+    errorType(): TypeId { return new Id<TypeRow>(0); }
+    delayed(type: TypeId): boolean { return false; }
     unreliable(type: TypeId): boolean { return false; }
     doubtful(type: TypeId): boolean { return false; }
     conceals(type: TypeId): boolean { return false; }
@@ -125,7 +138,7 @@ class Answers implements Evidence {
 // Whether something in the body can fail.
 function failing(code: Verified): boolean {
     for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
-        if (code.facts.operations.at(new Id<OperationRow>(position)).fails) return true;
+        if (code.fails(new Id<OperationRow>(position))) return true;
     }
     return false;
 }

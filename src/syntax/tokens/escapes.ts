@@ -1,5 +1,5 @@
 import { digit } from "../../base/text/digits.js";
-import type { SourceCursor } from "../../source/cursor.js";
+import { isLineBreak, type SourceCursor } from "../../source/cursor.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { SourceText } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
@@ -119,14 +119,15 @@ class Stop implements ImplicitlyCopyable {
     }
 }
 
-// Null if the text does not end. In a template only a carriage return stops, because it is not kept.
+// Null if the text does not end. A line feed already has its final spelling in a template.
 function delimiter(source: SourceText, cursor: mut<SourceCursor>, quote: uint32): Stop | null {
     while (true) {
         const end = cursor.position();
         const current = source.scalarAt(end);
         if (current === null || (quote !== backquote && (current === 10 || current === 13))) return null;
         cursor.read();
-        if (current === quote || current === 0x5c || current === 13) return new Stop(current, end);
+        if (current === quote || current === 0x5c) return new Stop(current, end);
+        if (quote === backquote && current !== 10 && isLineBreak(current)) return new Stop(current, end);
         if (quote === backquote && current === dollar && source.hasScalar(cursor.position(), 0x7b)) {
             cursor.read();
             return new Stop(dollar, end);
@@ -178,7 +179,7 @@ class Decoding {
     escape(this: mut<Decoding>, source: SourceText, cursor: mut<SourceCursor>, slash: uint32, quote: uint32): boolean {
         const escape = cursor.read();
         if (escape === null) return false;
-        if (escape === 10 || escape === 13 || escape === 0x2028 || escape === 0x2029) {
+        if (isLineBreak(escape)) {
             lineFeed(source, cursor, escape);
             return true;
         }
@@ -205,7 +206,7 @@ export function passedText(source: SourceText, cursor: mut<SourceCursor>): boole
         const stop = delimiter(source, cursor, backquote);
         if (stop === null) return false;
         if (stop.scalar === 0x5c) cursor.read();
-        else if (stop.scalar !== 13) return stop.scalar === dollar;
+        else if (stop.scalar === backquote || stop.scalar === dollar) return stop.scalar === dollar;
     }
 }
 
@@ -218,7 +219,7 @@ export function quotedText(source: SourceText, cursor: mut<SourceCursor>, quote:
         if (stop === null) return null;
         decoding.plain(source, begin, stop.end);
         if (stop.scalar === quote || stop.scalar === dollar) return decoding.finish(stop.scalar === dollar);
-        if (stop.scalar === 13) {
+        if (stop.scalar !== 0x5c) {
             lineFeed(source, cursor, stop.scalar);
             decoding.newLine();
         } else if (!decoding.escape(source, cursor, stop.end, quote)) return null;

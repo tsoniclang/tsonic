@@ -1,0 +1,1 @@
+class Left{readonly field:int32;constructor(){this.field=1;}}class Right{field:boolean;constructor(){this.field=false;}}function choose(op:(x:Left)=>void):void{}function choose(op:(x:Right)=>void):void{}export function main():void{choose(obj=>{obj.field=int32(2);});}

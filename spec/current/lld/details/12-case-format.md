@@ -2,19 +2,18 @@
 
 ## 2. Format of a file
 
-A file is a list of rules. A rule is a sentence of the language and the cases that show it.
+A file is a list of rules. A rule is a sentence of the language and the cases that show it. This example is one case from `loans/access/permission.json`. The reader gets its program from `loans/access/permission/writable-grant-never-widens-storage-10.ts`.
 
 ```json
 {
   "rules": [
     {
-      "rule": "a writable grant does not widen storage",
+      "rule": "a writable grant never widens storage, silently creates a temporary or retries a losing overload",
       "cases": [
         {
-          "name": "narrow-field-into-nullable-parameter",
-          "source": "function clear(x:mut<int32|null>):void{x=null;}...",
+          "name": "writable-grant-never-widens-storage-10",
           "refused": [
-            { "code": "ACCESS02", "at": "x", "start": 98, "end": 99, "related": [{ "at": "x", "start": 84, "end": 85 }] }
+            { "code": "ACCESS02", "at": "x", "start": 95, "end": 96, "related": [{ "at": "x:mut<int32|null>", "start": 15, "end": 32 }] }
           ]
         }
       ]
@@ -23,14 +22,14 @@ A file is a list of rules. A rule is a sentence of the language and the cases th
 }
 ```
 
-The name of a case is unique in its file. Its full name is the path below `test/cases/corpus` without `.json`, followed by `:` and its name, for example `constants/failure/cleanup/inputs:pass-or-keep`. The path includes every subject folder between the group and the file.
+The reader rejects unknown fields of a case or diagnostic and unknown dimensions in `limits` or `cuts`. The name of a case is unique in its file. Its full name is the path below `test/cases/corpus` without `.json`, followed by `:` and its name, for example `constants/failure/cleanup/inputs:pass-or-keep`. The path includes every subject folder between the group and the file.
 
 ### Input
 
 | Field | Meaning | If absent |
 | --- | --- | --- |
-| `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts` | `modules` is present |
-| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present |
+| `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts`. Written only for a text with repeated parts | `modules` is present, or the program is in its file |
+| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
 | `ambient` | names of ambient modules by package instance, as a list for each instance | none |
@@ -41,11 +40,15 @@ The name of a case is unique in its file. Its full name is the path below `test/
 
 Keep each subject together within the file limit in section 10 of the high-level design. Write short calls, places and lists together on a line. Source lines in a list remain separate strings so that their line breaks and offsets are exact.
 
-A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
+A program is in files of its own. The case `name` of `loans/origins/kept-inputs.json` has its text in `loans/origins/kept-inputs/name.ts`. If it has `modules`, a row without `text`, `bytes` and `repeat` has its text in `loans/origins/kept-inputs/name/<instance>/<module>.ts`. The file has exactly the characters of the program, so offsets count from its first one. A case stays complete in the JSON file if it has a text with repeated parts, bytes that are not UTF-8, no module, or two modules with the same name. The reader refuses any other program in the JSON file, a missing file and a file that no case names.
 
-`named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. `refers` and `passes` are lists of `[name, id]`. `omitted` is a list of `{ id, name, count, reason, inputs }`, where an input is `{ at, type or kinds, values }`.
+A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Apply the substitution to text, preserving non-text fields such as the `form` flag. Large programs are written with parts.
 
-`facts` is `{ fails, ends, reenters, thread, requires, inputs }`, and each input `{ keeps, escapes, accepts, writes, calls, requires, values }`. The words are those of [the interface](../11-interface.md); `true` and `false` stand for `yes` and `no`, `{ "text": … }` for a condition with a text, `{ "input": n }` for the thread of an input, and `calls` lists what is possible. A field that is absent is not stated. `bootstrap/statements.mjs` turns this form into calls, also for the functions of the platform.
+`named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. A type also has `members`, a list of `{ id, native, text, facts }`, even when empty. An absent `native` means the item name or the member id. Absent facts are empty. `refers` and `passes` are lists of `[name, id]`.
+
+`omitted` lists `{ id, owner, name, count, reason, inputs }`. A member names its owner. Absent `owner` and `count` mean null. Each input is `{ at, type or kinds, values }`. The input list defaults to empty.
+
+`facts` uses the fields of [part 11](../11-interface.md), including `fails`, `failslater`, `failsclose`, `ends`, `reenters`, `thread`, `requires`, `receiver`, `inputs` and `result`. Each input has `{ keeps, escapes, accepts, writes, calls, requires, values }`. The words are those of [the interface](../11-interface.md); `true` and `false` stand for `yes` and `no`, `{ "text": … }` for a condition with a text, `{ "input": n }` for the thread of an input, and `calls` lists what is possible. A field that is absent is not stated. `bootstrap/statements.mjs` turns this form into calls, also for the functions of the platform.
 
 ### Expectation
 
@@ -58,7 +61,7 @@ A case has exactly one of these:
 | `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
 | `invalid` | `{ code, field, instance, module, path, item }` of the issue; absent fields are null |
 
-A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module`, `related`, `text` and `applications`.
+A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. The reader also accepts `expectedSource` and `actualSource` for written types. A requested detail missing from the result is a difference. A field absent from the expectation is not compared, except `module`, `related`, `text` and `applications`.
 
 For a place in a text of `code`, the place is that of the `code`, and `text` has `at`, `start` and `end` in the text. `applications` has the `name` and the place of each application that leads to the text, the innermost first.
 
@@ -87,11 +90,11 @@ The test of every backend runs all the calls and checks their results or errors,
 
 A call with a mutable input needs a place. The interpreter test initializes a separate mutable local of the underlying type with the supplied value, then passes that local. Check both a correct result and a wrong one after mutation. Keep the calls that require native recording or an arrow made by `code` in the cases that run on each target. A generic function can reach `code` through one or more nested arrows. The target runs the result in both cases. The evaluator reports CODE03 at the added constant ([part 23](../23-code.md)). Include a read of the matching exported arrays in both forms.
 
-For each constant check the added text belongs to the first root. Use the same extended text for its bytes and for naming its native declarations. A description whose text already differs is still invalid ([part 11](../11-interface.md)). Look for the declaration of a call in the root before the other files. Compare the number of elements of an array or list through a slice of the whole value, then compare each element in order, also when an element is itself a collection ([part 17](../17-arrays.md)).
+For each constant check the added text belongs to the first root. Use the same extended text for its bytes and for naming its native declarations. A description whose text already differs is still invalid ([part 11](../11-interface.md)). Find the declaration by the exported name in the root. Follow any renaming and forwarding to read the input and result types. Call the public export even if a private function has the same spelling. Compare the number of elements of an array or list through a slice of the whole value, then compare each element in order, also when an element is itself a collection ([part 17](../17-arrays.md)).
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](../20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace`, `ast` or an attribute directive in [part 27](../target-access/27-attributes.md), needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. If it is LINK01 at an import, 0.2.0 may have stopped at a module that it cannot read. Then the first new form of the syntax in another module of the case is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](../20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace`, `ast` or an attribute directive in [part 27](../target-access/27-attributes.md), needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. Compare both texts of a module key as in [part 11](../11-interface.md). If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. If it is LINK01 at an import, 0.2.0 may have stopped at a module that it cannot read. Then the first new form of the syntax in another module of the case is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. Only the comparison with 0.2.0 omits `expectedSource`, `actualSource` and `reason`, which that interface lacks. A case with named native operations, a target form, a described library, an ambient module or a form such as an array or `Index` that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 
@@ -109,7 +112,7 @@ A name selects a case, a file or a group. Both print each difference and a table
 A made function comes after the checks of the project, so each check has to be right for rows that are added later ([part 23](../23-code.md#10-checks-that-run-once)). To find a check that is not, a case is checked once more with a [`code`](../23-code.md) added. `addedTo(compiler)` of `added.mjs` makes a compiler from a compiler, with the same two functions, so `judge.mjs` compares as always.
 
 - The project gets one more module beside the first root. It has a class with a bound and a function that calls a `code`. The text writes a record type and applies the class to it.
-- The first root gets one more line at its end, which imports this function. So the search comes to the text, and no place in the case moves. A finding at the end of the root, such as a missing `main`, is compared with the end as it was.
+- The first root gets one more line at its end, which imports this function. So the search comes to the text, and no place in the case moves. A finding at the end of the root, such as a missing `main`, is compared with the end as it was. Leave positions in every other module unchanged.
 - The outcome, all findings with their places, and the results of the calls have to be those of the case.
 - An accepted case has to have the finding of a wrong text, if the added text is wrong. So it is known that the text was read.
 
@@ -158,7 +161,7 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 | `test/escapes/unions/model.mjs` | what these programs do by the rules of the language |
 | `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
 
-**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/emit/releases/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them. The right programs of `known-arms.mjs` count in the same way, for every answer of their conditions: each object has ended once.
+**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/emit/releases/given-away.test.mjs`. The ordinary tests take a stride of eight. Include the first legal example of each pair missing from that sample. Cover every place and transfer, place and subsequent use, and transfer and subsequent use that can occur together. Include the four uses of the enclosing object where there is one. Check the pairs against the full set. `EVERY=1` takes all of them. The right programs of `known-arms.mjs` count in the same way, for every answer of their conditions: each object has ended once.
 
 **Two ways to the same place.** The programs of `led.mjs`, `open/ways.mjs` and `open/shapes.mjs` come in pairs of another kind: both are right, or both have findings of the same codes. So nothing has to be written down about what is right. Each has values with a cleanup method that cannot fail beside those that can, because an error that is taken for possible is a mistake too.
 
@@ -213,16 +216,18 @@ Use one object with the number of the occurrence. The drop method records that n
 | try | leave normally, or throw to a handler. Both go through the finalizer |
 | await | resume after a turn of the target and use the saved value, or use two scopes as below |
 | yield | take the first item and stop, or advance to the last item and the end |
-| task | finish after a real wait, or abandon the pending task before that wait completes |
+| task | await completion after a real wait |
 | thread | run the body on another thread. Test the capability of what it receives separately |
 
 The two arms have different numbers. An occurrence in the first round or the try has number 1, the next round or handler has number 2, the finalizer has number 3. Every path sums the numbers it actually reads. The program calls an external recorder and returns the sum or the yielded items. The test then asks for the ordered log, which empties it before another call. No source inspects a counter to choose the next branch.
 
 #### What can cross
 
-A closure that owns its object, the owner itself and the interface that owns it live across the wait or the yield. They must be used on resumption. Closing at the yield must release them without another use. Borrowing the local object in the closure, keeping a named loan of it or keeping a guard across that point is SUSPEND03 ([part 9](../09-concurrency.md)). In the accepted program for each of these three holders one scope has already ended at the suspension. A second scope starts after the body resumes. In the refused program the first holder stays across that same suspension and the program needs it afterwards or its release needs it at the suspension. A guard that the body reads on resumption is needed twice. Its release on closing gives one SUSPEND03 at the suspension and the read of its payload gives a second at the use. The loan and the borrowing function each have only the use. There is no loop source or unnamed temporary that would allow the crossing.
+Keep the frame-owned object, its named read, the borrowing and owning closures and the owning interface across the wait or yield. Apply the [four crossing conditions](../09-concurrency.md#5-what-lives-across-a-suspension) to the named read and borrowed capture. Read each holder on resumption. Closing at the yield must retire the loan and end its owner once without resuming the body. Retain the separate-scope controls. At await test unsupported caller storage both directly and through a borrowed capture. Check possible conflicting replacement separately in the crossing cases of part 12.
 
-The task column has a different question. The task starts on this thread, suspends and then makes the holder in its own frame. Even a holder that cannot cross a suspension is allowed there. A caller that gives up the pending task must never see an acquisition, a use or a release of something that was not made. A separate call waits for the result and checks all three. The task stays on the thread where it began ([part 9](../09-concurrency.md#a-task-stays-on-its-thread)).
+A synchronous guard cannot cross. In its accepted case end the first scope before suspension and start the second on resumption. Keeping the guard live for cleanup gives SUSPEND03 at the suspension. Reading its payload after resumption gives another SUSPEND03 at that use.
+
+The task column has a different question. The task starts on this thread, suspends and then makes the holder in its own frame. Even a holder that cannot cross a suspension is allowed there. The shared caller awaits the result and checks acquisition, use and release. Targets with immediate close also test each holder with a caller that gives up the pending task before resumption. No holder has been made at that point. See [ending ownership of a task](../09-concurrency.md#ending-ownership-of-a-task). The task stays on the thread where it began ([part 9](../09-concurrency.md#a-task-stays-on-its-thread)).
 
 The language has no operation to start a thread. For this column the target runs the emitted body on another thread. The runner sends the inputs to the target's adapter. Never send an active task, a closure, an interface, a guard or a loan to that thread. The positive program demands a `Sendable` argument. It uses a concrete owner where one is transferable and otherwise a number from which it makes the holder locally. A second program for each forbidden transfer demands the capability of the holder itself. A function value, even with an owning capture, an interface value and an object containing a loan do not satisfy the bound (BOUND01). A guard cannot be passed as a value (LOCK01). A naked loan used as an ordinary input would just lend its referent to the call. Use a field holding the loan to test sending the loan itself. An adapter that cannot start a thread has no evidence for running this column. A call on the program thread alone cannot supply it.
 
@@ -235,7 +240,7 @@ The calculation has no input from the compiler or a target. For occurrence `i`, 
 - 1 and 3, or 1, 2 and 3, for the try.
 - The first acquisition, marker 8 on resumption, then use and both closing records for a holder that can stay. For a holder that cannot stay, occurrence 1 in full, marker 8, then occurrence 2 in full.
 - At an early close of the sequence, the first item is 8. For a holder that can stay, keep just the acquisition and the two closing records. Otherwise keep the complete first occurrence. There is no resumption marker. A full iteration also gives the sum as the last item.
-- In a completed task the resumption marker precedes the complete occurrence. Only the caller's marker 7 is recorded if it gives up the pending task.
+- In a completed task the resumption marker precedes the complete occurrence. Only the immediate-close target suites require the exact log `[7]` when the caller records 7 and leaves before resumption. On JavaScript the pending task can still resume.
 - In the thread, one complete occurrence with the received number.
 
 The runner compares the returned values, any failure, and every record in order. It checks six holders at each place, both sides of each choice and the specified refusals. No leg of the product depends on a random sample. Each program names its holder and place so a missing pair and a wrong comparison identify the same small source.

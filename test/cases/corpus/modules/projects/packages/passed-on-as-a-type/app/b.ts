@@ -1,0 +1,1 @@
+export type { Clock as Time };

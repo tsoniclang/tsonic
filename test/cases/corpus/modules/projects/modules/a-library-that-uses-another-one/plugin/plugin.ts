@@ -1,0 +1,1 @@
+import { factor, Rule } from "data"; export function scaled(value: int32): int32 { return new Rule(value).apply() + factor(); }

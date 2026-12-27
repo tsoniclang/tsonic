@@ -1,0 +1,1 @@
+const extent=uint32(9);const out=read();function read():uint32{let extent=uint32(1);const total=extent+2;return width<total>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

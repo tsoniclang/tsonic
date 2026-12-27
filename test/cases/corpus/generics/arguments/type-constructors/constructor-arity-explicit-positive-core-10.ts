@@ -1,0 +1,1 @@
+type Bad<F extends typefn<4294967296>>=boolean;export function main(): void {}

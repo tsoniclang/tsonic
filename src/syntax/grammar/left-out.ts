@@ -11,7 +11,6 @@ const noInheritance = "There is no inheritance. Use an interface, or a field tha
 const noDefault = "There is no export or import without a name. Write the name in braces, as in export { name } and import { name } from.";
 const noClaim = "The type of a value is never claimed. Test it with is<T>(value) or === null, or convert a number as in int64(value).";
 const askType = "Test the type of a value with is<T>(value).";
-const onlyConstants = "An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;";
 const noValue = "An assignment has no value. Write it as a statement of its own.";
 const inModule = "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function.";
 
@@ -113,9 +112,13 @@ export function otherForm(scanner: Scanner, expected: Expectation, production: P
     if (expected === "LBrace" && scanner.wordIs("extends")) {
         return production === "Interface" ? "An interface has no other one inside. A class names all its interfaces after implements." : noInheritance;
     }
-    if (expected === "LParen" && production === "Parameters") {
-        if (scanner.kind().same(tokenColon) || scanner.kind().same(tokenAssign)) return onlyConstants;
-        return ofName(scanner, production);
+    if (expected === "LParen" && (production === "Parameters" || production === "Interface" || production === "Class")) {
+        if (scanner.kind().same(tokenColon) || scanner.kind().same(tokenAssign)) {
+            if (production === "Interface") return "An interface declares methods. Write a parameter list, even for a method with no inputs.";
+            if (production === "Class") return "A static method needs a parameter list. For a class constant, write static readonly limit: uint32 = 16;";
+            return "Write a parameter list. Use () for no inputs.";
+        }
+        return ofName(scanner, "Parameters");
     }
     if (expected !== "BindingName") return null;
     if (scanner.kind().same(tokenLBracket)) return "Only a written name can stand here. Use Map<K, V> for names that the program computes.";

@@ -1,0 +1,1 @@
+function bad<T>(x:T):T {return (x);}export function main(): void {}

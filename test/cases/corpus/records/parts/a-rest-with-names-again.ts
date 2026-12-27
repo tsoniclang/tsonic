@@ -1,0 +1,2 @@
+function make(): { a: int32, b: int32, c: int32 } { return { a: 1, b: 2, c: 3 }; }
+export function run(): int32 { const { a, ...rest } = make(); const { b, ...last } = move(rest); const { c } = last; return a * 100 + b * 10 + c; }

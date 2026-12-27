@@ -1,0 +1,1 @@
+type uint32=boolean;function width<N extends comptime<uint32>>():uint32{return N;}const number=width<1>();export function main(): void {}

@@ -57,8 +57,13 @@ export function subjectNamed(name: string): Subject | null {
 }
 
 export class Fails implements ImplicitlyCopyable {
+    readonly name: string;
     readonly possible: boolean;
-    constructor(possible: boolean) { this.possible = possible; }
+
+    constructor(name: string, possible: boolean) {
+        this.name = name;
+        this.possible = possible;
+    }
 }
 
 export class Ends implements ImplicitlyCopyable {
@@ -221,7 +226,10 @@ export class AllowedNumber implements ImplicitlyCopyable {
         const begin: uint32 = text.hasScalar(0, 0x2d) ? 1 : 0;
         const end = numberEnd(text, begin, true);
         if (end === null || end !== text.length) return null;
-        if (text.hasScalar(begin, 0x30) && begin + 1 < text.length && !text.hasScalar(begin + 1, 0x2e)) return null;
+        if (text.hasScalar(begin, 0x30)) {
+            const next = text.scalarAt(begin + 1);
+            if (next !== null && next >= 0x30 && next <= 0x39) return null;
+        }
         return new AllowedNumber(value);
     }
 }
@@ -368,7 +376,7 @@ export function factNamed(name: string, value: string): Fact | null {
     }
     if (possible === null) return null;
     if (name === "identity") return new Identity(possible);
-    if (name === "fails") return new Fails(possible);
+    if (name === "fails" || name === "failslater" || name === "failsclose") return new Fails(name, possible);
     if (name === "ends") return new Ends(possible);
     if (name === "reenters") return new Reenters(possible);
     return name === "keeps" ? new Keeps(possible) : null;
@@ -401,7 +409,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
         return first.key === "markerSite" ? first.value === second.value : first.field === second.field;
     }
     if (is<DeviceFact>(first)) return is<DeviceFact>(second) && first.name === second.name;
-    if (is<Fails>(first)) return is<Fails>(second);
+    if (is<Fails>(first)) return is<Fails>(second) && first.name === second.name;
     if (is<Ends>(first)) return is<Ends>(second);
     if (is<Reenters>(first)) return is<Reenters>(second);
     if (is<Keeps>(first)) return is<Keeps>(second);

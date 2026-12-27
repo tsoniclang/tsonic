@@ -1,0 +1,1 @@
+export { g as x } from "./e.ts";

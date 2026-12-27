@@ -3,8 +3,11 @@ import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.js";
 import { ClosureKey, type InstanceKey } from "../../core/storage/key.js";
 import type { OperationRow } from "../../core/operations/operation.js";
+import { Begin } from "../../core/operations/build.js";
+import { isResult } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
-import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../core/bodies/function.js";
+import { Application, asyncSequenceForm, type BodyForm, Closure, constructorForm, Instance,
+    ordinaryForm, sequenceForm, taskForm, terminalForm } from "../../core/bodies/function.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { CallSignature, Definition, Input } from "../../core/storage/signature.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -18,10 +21,9 @@ import type { ModuleKey } from "../../source/project.js";
 import type { Arrows } from "../../lowering/expressions/closures.js";
 import { ComputedFunction } from "../../syntax/nodes/declaration.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
-import { kindTask } from "../../types/domains/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
-import { selectedKey } from "../projection/applications.js";
+import { constructedType, selectedKey } from "../projection/applications.js";
 import { External, Overload } from "../rows/boundary.js";
 import type { ProgramRows } from "../rows/program.js";
 
@@ -43,6 +45,19 @@ export function settled(body: Body, early: boolean): void {
     }
 }
 
+// The construction slot is fixed by the first Begin, including when
+// other expressions in the constructor also build temporary objects.
+export function construction(body: Body, owner: TypeId): BodyForm {
+    if (body.root.count === 0) throw new Error("Missing constructor entry");
+    const row = body.row(body.operation(body.root, 0)).operation;
+    if (!is<Begin>(row)) throw new Error("Constructor must begin its receiver");
+    const slot = body.slot(row.result);
+    if (!isResult(slot) || !row.type.same(owner) || !slot.type.same(owner) || !slot.content.owned()) {
+        throw new Error("Constructor receiver disagrees with the applied owner");
+    }
+    return constructorForm(row.result);
+}
+
 // The body has the receiver before the written inputs and gives the constructed value.
 function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
@@ -52,11 +67,13 @@ function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, r
         const input = body.rows.slots.at(body.rows.pool.at(body.inputs, i));
         inputs.append(rows.inputs.add(new Input(input.type, input.content)));
     }
-    // The body of a task gives its value. A caller gets the task.
-    const given = types.kind(types.resultType(type)).same(kindTask) && !form.same(ordinaryForm) ? null : body.result;
+    // A delayed body produces a payload. Its call returns the producer.
+    const given = form.waits || form.yields ? null : body.result;
     const result = given === null ? types.resultType(type) : given.type;
     const mode = given === null ? new PassingMode(types.resultBinding(type).access) : given.content;
-    const receiver = count !== types.parameterCount(type);
+    const parameters = types.parameterCount(type);
+    if (count !== parameters && count !== parameters + 1) throw new Error("Signature disagrees with lowered input count");
+    const receiver = count !== parameters;
     return new CallSignature(rows.pool.run(inputs), receiver, result, mode, types.resultBindingId(type));
 }
 
@@ -78,7 +95,9 @@ function applicationOf(headers: Headers, key: InstanceKey, rows: mut<ProgramRows
 export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
     rows: mut<ProgramRows>): void {
     const source = definition(bindings, target.declaration);
-    const form = formOf(target.header.suspension);
+    const owner = constructedType(target);
+    const form = owner !== null ? construction(code.body, owner)
+        : bindings.hasFinishDecorator(target.declaration) ? terminalForm : formOf(target.header.suspension);
     const contract = signature(headers, target.header.signature, code.body, form, rows);
     const application = applicationOf(headers, selectedKey(target, null), rows);
     rows.instances.append(new Instance(source, application, form, contract, move(code)));

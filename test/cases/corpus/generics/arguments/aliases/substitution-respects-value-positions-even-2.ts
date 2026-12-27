@@ -1,0 +1,1 @@
+type Inner<T> = T | T;type Erase<T> = boolean;type Outer<T> = Erase<Inner<T>>;type Bad = Outer<void>;export function main(): void {}

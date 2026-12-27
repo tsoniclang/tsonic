@@ -52,6 +52,8 @@ element type and extent.
 
 ## 3. Raw addresses
 
+A target that takes a raw address into movable storage must protect the entire interval of use, including intervening allocations and calls. Retaining an owner without stabilizing its address is insufficient. Do not widen an acknowledgement to bypass this rule.
+
 ```ts
 import { pointer } from "@tsonic/pointers";
 

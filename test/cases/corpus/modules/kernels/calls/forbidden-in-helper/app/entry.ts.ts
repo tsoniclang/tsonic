@@ -1,0 +1,1 @@
+import { each, host } from "./native"; function step(x: uint32): void { host(); } export function run(): void { each(i => step(i)); }

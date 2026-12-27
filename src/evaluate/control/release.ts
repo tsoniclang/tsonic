@@ -1,39 +1,23 @@
+import type { Verified } from "../../core/bodies/verified.js";
+import { Value } from "../../core/bodies/ways.js";
+import { Write } from "../../core/operations/transfer.js";
+import { shrink } from "../operations/lists.js";
 import { codeOf, ownedCapture } from "../state/frame.js";
 import type { ClosureKey, InstanceId } from "../../core/storage/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../../core/storage/layout.js";
-import { ByFlag, Either, type ReleaseListId, type ReleaseStep } from "../../core/bodies/release.js";
+import { FailedEnd, Possible, Replace, ByFlag, type ActionId, EndRemaining, IfReady, Install, Lose, Range, type Release, RunEnd,
+    Select } from "../../core/bodies/release.js";
 import { Id } from "../../base/identity/id.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { InterfaceType, Signature } from "../../types/rows/type-rows.js";
 import type { Account } from "../state/account.js";
-import { Captures, Departure, Discarding, Draining, Elements, Selected } from "../state/activity.js";
+import { Captures, Discarding, Draining, Elements, Held, Installing, Selected, Shrinking } from "../state/activity.js";
 import { hook } from "./call.js";
-import { owned, resolve } from "../state/location.js";
+import { owned, put, resolve, slotCell, slotPlace } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import { NeededInstance } from "../state/outcome.js";
 import type { Source } from "../state/source.js";
 import { type Cell, CellPlace, emptied, FunctionValue, ObjectMark, ShownValue } from "../state/value.js";
-
-// The next step of a list. A value that it releases goes on top of the list.
-export function release(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining,
-    list: ReleaseListId): void {
-    if (!account.takeSteps(1)) return;
-    const code = codeOf(source, machine.frame().code);
-    const row = code.facts.lists.at(list);
-    const step: ReleaseStep = code.facts.releases.at(row.step);
-    machine.replace(new Draining(row.rest, draining.then, draining.error));
-    if (is<Either>(step)) {
-        const own = machine.isSet(step.flag) ? step.first : step.second;
-        machine.push(new Draining(own, new Selected(), null));
-        return;
-    }
-    const when = step.when;
-    if (step.plain || (is<ByFlag>(when) && !machine.isSet(when.flag))) return;
-    // The scope of the flag can still be open, and then the flag is read again.
-    if (is<ByFlag>(when) && is<Departure>(draining.then)) machine.clear(when.flag);
-    const place = owned(resolve(machine, source, code, step.place));
-    machine.push(new Discarding(place, step.type, 0));
-}
 
 function cellOf(machine: Machine, discarding: Discarding): Cell {
     return machine.memory.read(discarding.location.object, discarding.location.position);
@@ -94,14 +78,17 @@ function begin(machine: mut<Machine>, source: Source, account: mut<Account>,
     return null;
 }
 
-function part(machine: mut<Machine>, discarding: Discarding, row: CleanupPart): void {
+function part(machine: mut<Machine>, account: mut<Account>, discarding: Discarding, row: CleanupPart): void {
     const cell = cellOf(machine, discarding);
     if (is<ArmPart>(row)) {
         const arm = cell.arm;
         // An arm before this one may have been the active one, and then the cell is empty.
-        if (arm !== null && arm.same(row.type)) machine.push(new Discarding(discarding.location, row.type, 0));
+        if (arm !== null && arm.same(row.type) && account.takeSteps(1)) {
+            machine.push(new Discarding(discarding.location, row.type, 0));
+        }
         return;
     }
+    if (!account.takeSteps(1)) return;
     const object = cell.value;
     if (!is<Id<ObjectMark>>(object)) throw new Error("Expected an object");
     if (is<FieldPart>(row)) machine.push(new Discarding(new CellPlace(object, row.position), row.type, 0));
@@ -121,9 +108,8 @@ export function discard(machine: mut<Machine>, source: Source, account: mut<Acco
         finish(machine, discarding);
         return null;
     }
-    if (!account.takeSteps(1)) return null;
     next(machine, discarding);
-    part(machine, discarding, source.part(cleanup.parts, discarding.position - 1));
+    part(machine, account, discarding, source.part(cleanup.parts, discarding.position - 1));
     return null;
 }
 
@@ -145,11 +131,123 @@ export function capture(machine: mut<Machine>, source: Source, account: mut<Acco
     while (left !== 0) {
         left -= 1;
         const type = ownedCapture(source.closure(captures.closure).code.body, left);
-        if (type === null || source.cleanup(type) === null) continue;
+        if (type === null) continue;
         if (!account.takeSteps(1)) return;
+        if (source.cleanup(type) === null) continue;
         machine.replace(new Captures(captures.environment, captures.closure, left));
         machine.push(new Discarding(new CellPlace(captures.environment, left), type, 0));
         return;
     }
     machine.pop();
+}
+
+// Only published changes write flags. A replacement keeps the arrival rank through Install.
+function end(machine: mut<Machine>, source: Source, code: Verified, id: ActionId, step: Release): void {
+    const when = step.when;
+    if (is<IfReady>(when)) throw new Error("Suspension during evaluation");
+    if (is<ByFlag>(when) && !machine.isSet(when.flag)) return;
+    machine.pass(id);
+    if (step.plain) return;
+    const place = owned(resolve(machine, source, code, step.place));
+    machine.push(new Discarding(place, step.type, 0));
+}
+
+function lose(machine: mut<Machine>, code: Verified, work: Lose): void {
+    const result = work.result;
+    if (!is<Value>(result)) return;
+    const cell = slotCell(machine, code, result.slot);
+    if (cell.value === null) return;
+    const place = slotPlace(machine, code, result.slot);
+    if (result.mode.owned()) machine.push(new Discarding(place, result.type, 0));
+    else machine.memory.write(place.object, place.position, emptied(cell));
+}
+
+function range(machine: mut<Machine>, account: mut<Account>, draining: Draining, live: Range): boolean {
+    const parts = draining.detached;
+    if (is<Shrinking>(parts)) {
+        if (!parts.operation.same(live.bounds)) throw new Error("Different shortened list");
+        return shrink(machine, account, parts);
+    }
+    if (!is<Installing>(parts) || !parts.operation.same(live.bounds)) throw new Error("Missing detached interval");
+    if (draining.cursor === 0) {
+        machine.push(new Discarding(parts.place, parts.type, 0));
+        return true;
+    }
+    machine.memory.write(parts.place.object, parts.place.position, parts.value);
+    return false;
+}
+
+function remaining(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining, work: EndRemaining): boolean {
+    const code = codeOf(source, machine.frame().code);
+    const parts = code.remaining(work.parts);
+    const live = parts.live;
+    if (is<Range>(live)) return range(machine, account, draining, live);
+    if (draining.cursor !== 0) return false;
+    const held = draining.detached;
+    const site = code.start(draining.departure.start).site;
+    if (is<Held>(held) && is<Replace>(site)) {
+        const occupied = held.occupied;
+        if (occupied === null || !occupied.same(work.parts)) throw new Error("Unselected replacement parts");
+        const write = code.body.rows.operations.at(site.write).operation;
+        if (!is<Write>(write)) throw new Error("Replacement without a write");
+        const type = write.view ?? code.body.rows.places.at(write.place).type;
+        machine.push(new Discarding(held.place, type, 0));
+    } else {
+        const place = slotPlace(machine, code, parts.source);
+        const type = code.body.rows.slots.at(parts.source).type;
+        machine.push(new Discarding(place, type, 0));
+    }
+    return true;
+}
+
+function finishAction(machine: mut<Machine>, code: Verified, draining: Draining, id: ActionId): void {
+    const action = code.action(id);
+    const error = draining.error;
+    if (error === null) {
+        machine.replace(new Draining(draining.departure, action.then, 0, draining.detached, null));
+        return;
+    }
+    const failed = action.failure;
+    if (!is<Possible>(failed)) throw new Error("Impossible end failure");
+    machine.pop();
+    // The failure answer already includes all the remaining common suffixes.
+    while (is<Selected>(machine.top())) machine.pop();
+    const site = new FailedEnd(id);
+    machine.depart(code, site, draining.detached, error);
+    const current = machine.top();
+    if (!is<Draining>(current) || !current.departure.route.same(failed.route)) throw new Error("Different end failure");
+}
+
+export function release(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining,
+    id: ActionId): void {
+    const code = codeOf(source, machine.frame().code);
+    const action = code.action(id);
+    const work = action.work;
+    // An Install is the store of the Write already charged by the machine.
+    if (draining.cursor === 0 && !is<Install>(work) && !account.takeSteps(1)) return;
+    if (is<Select>(work)) {
+        const arm = machine.isSet(work.flag) ? work.yes : work.no;
+        machine.pass(id);
+        machine.replace(new Selected(action.then));
+        machine.push(new Draining(draining.departure, arm, 0, draining.detached, null));
+        return;
+    }
+    if (is<EndRemaining>(work)) {
+        if (draining.cursor === 0) machine.pass(id);
+        machine.replace(draining.advance());
+        if (remaining(machine, source, account, draining, work)) return;
+    } else if (draining.cursor === 0) {
+        machine.replace(draining.advance());
+        if (is<RunEnd>(work)) end(machine, source, code, id, code.release(work.step));
+        else {
+            machine.pass(id);
+            if (is<Install>(work)) {
+                const held = draining.detached;
+                if (!is<Held>(held)) throw new Error("Missing prepared value");
+                put(machine, account, held.place, held.value);
+            } else lose(machine, code, work);
+        }
+        return;
+    }
+    finishAction(machine, code, draining, id);
 }

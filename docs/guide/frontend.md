@@ -35,7 +35,7 @@ The other functions add to the project from top to bottom:
 | Function | Adds |
 | --- | --- |
 | `addModule(project, instance, module, bytes)` | A module: its package, its name in the package, and its text in UTF-8. Do not change the bytes before `checkSource` returns. |
-| `nameModule(project, logical, diagnostic)` | Other paths for the last module. Imports are resolved from the logical path. Diagnostics show the other one. Without this call both are the name of the module. |
+| `nameModule(project, logical, physical, diagnostic)` | Paths for the last module. The logical path identifies the module across targets. Relative imports start from the physical path. Diagnostics show the diagnostic path. All three default to the module name. |
 | `addRoot(project, instance, module)` | A root |
 | `reservedLibraryReason(name)` | Why `tsonic`, `tsonic/…` and `tsonic:…` cannot name a library, or `null` for other names. The compiler reports LINK07 for these imports without asking for them. A mapping for a reserved name is IN10. |
 | `mapModule(project, owner, specifier, instance, module)` | What an import without a relative path means in the package `owner` |
@@ -53,7 +53,7 @@ api.limitEvaluation(project, 100000, 64, 1000000);
 const text = new TextEncoder();
 api.addModule(project, "shapes", "src/square.ts", text.encode("export function area(side: int32): int32 { return side * side; }"));
 api.addModule(project, "app", "main.ts", text.encode('import { area } from "shapes"; export function floor(): int32 { return area(4); }'));
-api.nameModule(project, "main.ts", "app/main.ts");
+api.nameModule(project, "main.ts", "main.ts", "app/main.ts");
 api.mapModule(project, "app", "shapes", "shapes", "src/square.ts");
 api.addRoot(project, "app", "main.ts");
 
@@ -134,6 +134,18 @@ IN10 text native.ts
 | `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. For `stateNumber`, pass decimal text such as `"-9223372036854775808"` or `"0.125"`. Write a JSON number without spaces. A point or exponent such as `"1.5e+2"` needs a floating type. Without such a row the input can have every value. |
 
 `subject` is `"whole"`, `"receiver"`, `"input"` or `"type"`, and `position` is the number of the input or of the type parameter, or 0. What a class contains stands in its text as private fields. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
+
+### Answer requests for modules
+
+Call `wantedModules(project)` after adding the roots and after each batch of answers. While the state is `open`, the rows identify the missing paths and library names. Supply files with `addModule` and resolve library names with `mapModule`. If the state is `stopped`, call `checkSource` for the failure. Only `complete` means every request has an answer and no failure has been reported so far.
+
+| Function | Answer |
+| --- | --- |
+| `answerMissing(project, instance, path)` | The file is missing (`LINK01`). |
+| `answerUnknown(project, instance, specifier, reason)` | No library supplies the name (`LINK07`). |
+| `answerSeveral(project, instance, specifier, reason)` | More than one library supplies the name (`LINK02`). |
+
+Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the names written after a dot in the sources, to the target together. Give the resulting [descriptions in one batch](../../spec/current/lld/11-interface.md#with-parts-13-and-14).
 
 ### Libraries without a source
 
@@ -300,13 +312,13 @@ A backend takes the program and the names of the functions that it has to transl
 
 ## Read a program in Tsonic
 
-A backend is written in Tsonic and is compiled together with the frontend. It reads the classes of `src/program` and `src/core` directly. The [design of core and Program](../../spec/current/lld/00-core-and-program.md) describes them.
+A backend is written in Tsonic and is compiled together with the frontend. [Part 0](../../spec/current/lld/program/checked-program.md) defines the checked program. [Part 24](../../spec/current/lld/24-native-targets.md) defines what a backend may read. The backend requests a selection for its entries and uses the shared answers for reachable code, loans and cleanup.
 
-[inspect.ts](../examples/inspect.ts) is a small reader. It goes through the functions of a program and finds the arguments that a call can change:
+The [inspection example](../examples/inspect.ts) lists direct calls that receive a mutable loan in a slot. It scans the stored operations of all function instances, including operations that execution may never reach.
 
 | It reads | To find |
 | --- | --- |
-| `program.rows.instances` | Every function of the program, generic ones once for each choice of types |
+| `program.rows.instances` | Each function instance, including the instances of a generic function |
 | `code.body.rows.operations` | The operations of a function |
 | `Call` | Which function is called, and the slots that hold its inputs |
 | `Borrow` | The place that was lent, and whether for reading or for change |

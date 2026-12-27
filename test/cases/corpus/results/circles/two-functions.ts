@@ -1,0 +1,1 @@
+function a() { return b(); } function b() { return a(); }

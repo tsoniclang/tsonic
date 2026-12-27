@@ -2,152 +2,55 @@
   "rules": [
     {
       "rule": "module constants evaluate Index.from bounds and Index<0> as boolean type tests",
-      "cases": [
-        {
-          "name": "module-constants-evaluate-index-from",
-          "source": [
-            "const zero:boolean=is<Index<4>>(Index.from<4>(0));",
-            "const three:boolean=is<Index<4>>(Index.from<4>(3));",
-            "const four:boolean=is<Index<4>>(Index.from<4>(4));",
-            "const empty:boolean=is<Index<0>>(Index.from<0>(0));",
-            "export function main(): void {}",
-            "export function readZero():boolean{return zero;}",
-            "export function readThree():boolean{return three;}",
-            "export function readFour():boolean{return four;}",
-            "export function readEmpty():boolean{return empty;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readZero", "readThree", "readFour", "readEmpty"],
-          "calls": [
-            { "call": "readZero", "gives": true },
-            { "call": "readThree", "gives": true },
-            { "call": "readFour", "gives": false },
-            { "call": "readEmpty", "gives": false }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "module-constants-evaluate-index-from", "library": true,
+        "accepted": ["main", "readZero", "readThree", "readFour", "readEmpty"],
+        "calls": [{ "call": "readZero", "gives": true }, { "call": "readThree", "gives": true }, { "call": "readFour", "gives": false }, { "call": "readEmpty", "gives": false }]
+      }]
     },
     {
       "rule": "a type test uses the Index arm rather than an equal uint32 payload in a union",
-      "cases": [
-        {
-          "name": "type-test-uses-index-arm",
-          "source": [
-            "const arm:Index<3>|Index<4>|null=Index.from<4>(0);",
-            "const lower:boolean=is<Index<3>>(arm);",
-            "const exact:boolean=is<Index<4>>(arm);",
-            "export function main(): void {}",
-            "export function readLower():boolean{return lower;}",
-            "export function readExact():boolean{return exact;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readLower", "readExact"],
-          "calls": [{ "call": "readLower", "gives": false }, { "call": "readExact", "gives": true }]
-        }
-      ]
+      "cases": [{
+        "name": "type-test-uses-index-arm", "library": true, "accepted": ["main", "readLower", "readExact"],
+        "calls": [{ "call": "readLower", "gives": false }, { "call": "readExact", "gives": true }]
+      }]
     },
     {
       "rule": "module width and a closed generic extent require evaluation of Index values",
-      "cases": [
-        {
-          "name": "module-width-closed-generic-extent",
-          "source": [
-            "const width:uint32=4;",
-            "const wide:boolean=is<Index<width>>(Index.from<width>(3));",
-            "function bounded<N extends comptime<uint32>>():boolean{return comptime(is<Index<N>>(Index.from<N>(0)));}",
-            "const generic:boolean=bounded<4>();",
-            "const empty:boolean=bounded<0>();",
-            "export function main(): void {}",
-            "export function readWide():boolean{return wide;}",
-            "export function readGeneric():boolean{return generic;}",
-            "export function readEmpty():boolean{return empty;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readWide", "readGeneric", "readEmpty"],
-          "calls": [
-            { "call": "readWide", "gives": true },
-            { "call": "readGeneric", "gives": true },
-            { "call": "readEmpty", "gives": false }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "module-width-closed-generic-extent", "library": true, "accepted": ["main", "readWide", "readGeneric", "readEmpty"],
+        "calls": [{ "call": "readWide", "gives": true }, { "call": "readGeneric", "gives": true }, { "call": "readEmpty", "gives": false }]
+      }]
     },
     {
       "rule": "a runtime parameter inside an explicit comptime request is rejected with CONST03",
-      "cases": [
-        {
-          "name": "runtime-parameter-inside-explicit-comptime",
-          "source": "function run(value:uint32):boolean{return comptime(is<Index<4>>(Index.from<4>(value)));}export function main(): void {}",
-          "refused": [
-            { "code": "CONST03", "at": "comptime(is<Index<4>>(Index.from<4>(valu…", "start": 42, "end": 86, "related": [{ "at": "value", "start": 78, "end": 83 }] }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "runtime-parameter-inside-explicit-comptime",
+        "refused": [{ "code": "CONST03", "at": "comptime(is<Index<4>>(Index.from<4>(valu…", "start": 42, "end": 86, "related": [{ "at": "value", "start": 78, "end": 83 }] }]
+      }]
     },
     {
       "rule": "module constants classify arrays by element and extent",
-      "cases": [
-        {
-          "name": "module-constants-classify-arrays",
-          "source": [
-            "function classify(value:int32[1]|boolean[1]):boolean{return is<int32[1]>(value);}function classifyExtent(value:int32[1]|int32[2]):boolean{return is<int32[1]>(value);}const flagged:boolean=classify([false]);const numbered:boolean=classify([7]);const pair:boolean=classifyExtent([2,3]);const single:boolean=classifyExtent([4]);export function main(): void {}",
-            "export function readFlagged():boolean{return flagged;}",
-            "export function readNumbered():boolean{return numbered;}",
-            "export function readPair():boolean{return pair;}",
-            "export function readSingle():boolean{return single;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readFlagged", "readNumbered", "readPair", "readSingle"],
-          "calls": [
-            { "call": "readFlagged", "gives": false },
-            { "call": "readNumbered", "gives": true },
-            { "call": "readPair", "gives": false },
-            { "call": "readSingle", "gives": true }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "module-constants-classify-arrays", "library": true,
+        "accepted": ["main", "readFlagged", "readNumbered", "readPair", "readSingle"],
+        "calls": [{ "call": "readFlagged", "gives": false }, { "call": "readNumbered", "gives": true }, { "call": "readPair", "gives": false }, { "call": "readSingle", "gives": true }]
+      }]
     },
     {
       "rule": "module constants classify through a static extent parameter and delayed definition",
-      "cases": [
-        {
-          "name": "module-constants-classify-through-static",
-          "source": [
-            "function classifyWidth<N extends comptime<uint32>>(value:int32[N]|boolean[N]):boolean{return is<int32[N]>(value);}const flagged:boolean=classifyWidth<extent>([true,false]);const numbered:boolean=classifyWidth<1>([9]);const extent:uint32=2;export function main(): void {}",
-            "export function readFlagged():boolean{return flagged;}",
-            "export function readNumbered():boolean{return numbered;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readFlagged", "readNumbered"],
-          "calls": [{ "call": "readFlagged", "gives": false }, { "call": "readNumbered", "gives": true }]
-        }
-      ]
+      "cases": [{
+        "name": "module-constants-classify-through-static", "library": true, "accepted": ["main", "readFlagged", "readNumbered"],
+        "calls": [{ "call": "readFlagged", "gives": false }, { "call": "readNumbered", "gives": true }]
+      }]
     },
     {
       "rule": "only initialized active payloads leave a required evaluation",
       "cases": [
+        { "name": "only-initialized-active-payloads-leave", "accepted": true },
         {
-          "name": "only-initialized-active-payloads-leave",
-          "source": [
-            "const large = new uint64[4294967295]();",
-            "const empty: Index<0>[0] = [];",
-            "const nested: (Index<4>|null)[3] = [Index.from<4>(3), Index.from<4>(4), null];",
-            "const numbers: uint64[2] = comptime([0,9007199254740993]);export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "elements-of-a-constant-array",
-          "source": [
-            "const numbers:uint64[2]=comptime([0,9007199254740993]);",
-            "export function read(i:uint32):uint64{return numbers[i];}"
-          ],
-          "library": true,
-          "accepted": ["read"],
-          "calls": [
-            { "call": "read", "with": [0], "gives": { "integer": "0" } },
-            { "call": "read", "with": [1], "gives": { "integer": "9007199254740993" } }
-          ]
+          "name": "elements-of-a-constant-array", "library": true, "accepted": ["read"],
+          "calls": [{ "call": "read", "with": [0], "gives": { "integer": "0" } }, { "call": "read", "with": [1], "gives": { "integer": "9007199254740993" } }]
         }
       ]
     }

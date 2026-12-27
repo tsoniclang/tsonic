@@ -90,7 +90,8 @@ export class AmbientRestriction implements ImplicitlyCopyable {
 // The export, or an entry of the settings, has a finding at another place.
 export class AmbientFailure implements ImplicitlyCopyable {}
 
-export type AmbientMatch = Targets | AmbientConflict | AmbientOmission | AmbientRestriction | AmbientFailure;
+export type AmbientProblem = AmbientConflict | AmbientOmission | AmbientRestriction | AmbientFailure;
+export type AmbientMatch = Targets | AmbientProblem;
 
 // Null if another place has the finding.
 export function ambientFinding(match: AmbientMatch, span: Span, name: string): Finding | null {

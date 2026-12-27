@@ -1,0 +1,1 @@
+function f(input:boolean):boolean{const x=true||input;return comptime(x);}export function main(): void {}

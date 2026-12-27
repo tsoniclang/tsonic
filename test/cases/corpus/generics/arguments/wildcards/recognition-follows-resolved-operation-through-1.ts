@@ -1,0 +1,1 @@
+class Pair<A,B>{} type _=string;function check(value:Pair<boolean,string>):boolean{return (is)<Pair<_,_>>(value);}function ordinary(value:_):string{return value;}export function main(): void {}

@@ -74,6 +74,13 @@ export class Problems {
         return null;
     }
 
+    takeBytes(this: owned<Problems>): Counter {
+        const counter = move(this.bytes);
+        this.bytes = null;
+        if (counter === null) throw new Error("The byte limit has not been set");
+        return move(counter);
+    }
+
     issue(this: owned<Problems>): Failure {
         const issue = move(this.failure);
         this.failure = null;

@@ -1,0 +1,3 @@
+class Node<T> { next: Shared<Node<T>>[]; item: T; constructor(item: owned<T>) { this.item = move(item); this.next = []; } }
+export function part(items: mut<Shared<Node<Task<void>>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }
+export function whole(items: mut<Node<Task<void>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }

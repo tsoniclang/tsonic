@@ -1,0 +1,1 @@
+import { Item } from "data"; import { type Value } from "plugin"; function convert(input: Item): Value { return true; } export function main(): void {}

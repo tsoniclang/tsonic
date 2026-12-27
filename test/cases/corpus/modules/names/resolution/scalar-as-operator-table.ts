@@ -1,0 +1,1 @@
+class Money { static [int32.add](x: Money): Money { return x; } }

@@ -1,0 +1,1 @@
+interface Take<T>{use(v:mut<T>,w:T):void;}function f<T extends Take<uint32>>(o:T,x:mut<uint32>):void{o.use(x,2);}export function main(): void {}

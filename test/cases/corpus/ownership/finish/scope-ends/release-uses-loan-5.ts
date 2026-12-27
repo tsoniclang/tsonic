@@ -1,0 +1,3 @@
+class C { n: int32; constructor() { this.n = 0; } }
+class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }
+export function f(c: C): () => int32 { const r = new R(c); return move((): int32 => r.go()); }

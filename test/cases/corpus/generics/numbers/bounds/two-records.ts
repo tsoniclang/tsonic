@@ -1,0 +1,1 @@
+export function f<T extends { a: int32 } | { b: int32 }>(x: T): void {}

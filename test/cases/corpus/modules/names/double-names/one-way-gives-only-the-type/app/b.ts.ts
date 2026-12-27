@@ -1,0 +1,1 @@
+export type * from "./c.ts"; export * from "./c.ts";

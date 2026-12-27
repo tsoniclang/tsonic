@@ -1,0 +1,2 @@
+@reference class D { all: (() => int32)[]; constructor() { this.all = []; } }
+export function run(): D | null { let c: D | null = new D(); const n = new Shared<int32>(1); if (c !== null) c.all.add(() => n.value); return move(c); }

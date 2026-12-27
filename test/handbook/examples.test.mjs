@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
+import { application } from "../../scripts/handbook-native.mjs";
 
 const root = join(import.meta.dirname, "../../docs/handbook");
 
@@ -45,4 +46,20 @@ test("handbook examples fit the desktop page and use braced statements", () => {
         }
     }
     assert.deepEqual(failures, []);
+});
+
+test("the native caller and entry preserve the printed filenames of a standalone project", () => {
+    const sources = new Map([
+        ["src/main.ts", "export function one(): int32 { return 1; }"],
+        ["src/verify0.ts", "export function two(): int32 { return 2; }"],
+        ["src/main_1.rs", "pub fn three() -> i32 { 3 }"],
+    ]);
+    const outcome = { file: "src/main.ts" };
+    const calls = [{ name: "one", inputs: [], gives: 1 }];
+    const { files, entry } = application([{ sources, outcome, calls }]);
+    for (const [name, source] of sources) assert.equal(files.get(name), source);
+    assert.equal(files.size, sources.size + 2);
+    assert.equal(entry, "src/main_2.ts");
+    assert.match(files.get(entry), /from "\.\/verify0_1\.ts"/);
+    assert.match(files.get("src/verify0_1.ts"), /one as given0 .*from "\.\/main\.ts"/);
 });

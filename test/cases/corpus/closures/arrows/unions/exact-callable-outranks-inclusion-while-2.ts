@@ -1,0 +1,1 @@
+function select(f:((n:int32)=>int32)):void{}function select(f:((n:int32)=>int32)|undefined):void{}function run():void{select(x=>x);}export function main(): void {}

@@ -1,0 +1,1 @@
+class A { get x(): int32 { return 1; } }

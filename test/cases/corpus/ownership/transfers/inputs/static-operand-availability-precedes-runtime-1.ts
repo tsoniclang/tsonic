@@ -1,0 +1,2 @@
+const out=run();function length<N extends comptime<uint32>>(value:uint32):uint32{return N;}function run():uint32{const size=uint32(7);return length<size>(length<size>(move(size)));}export function main(): void {}
+export function readOut():uint32{return out;}

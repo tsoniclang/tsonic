@@ -1,0 +1,1 @@
+class Box<T,N extends comptime<uint32>>{items:T[N]|null;constructor(){this.items=null;}}class Cycle{field:Box<Cycle,65536>|null;constructor(){this.field=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}export function main(): void {}

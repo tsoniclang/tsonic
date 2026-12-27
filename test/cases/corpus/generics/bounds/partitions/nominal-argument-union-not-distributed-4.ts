@@ -1,0 +1,1 @@
+function next():int32|null{return 1;}function f():int32{if(next()!==null)return next();return 0;}export function main(): void {}

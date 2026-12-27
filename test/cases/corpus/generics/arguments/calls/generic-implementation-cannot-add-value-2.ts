@@ -1,0 +1,1 @@
+function sink<X>():void{let item:X;}class Concrete implements Service{apply<U>():void{sink<U>();}}interface Service{apply<T>():void;}function call<A extends Service>(a:A):void{a.apply<void>();}function run(c:Concrete):void{call(c);}export function main(): void {}

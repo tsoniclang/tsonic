@@ -1,0 +1,4 @@
+class Log { n: int32; constructor() { this.n = 0; } }
+class Mark { log: mut<Log, log>; k: int32; constructor(log: mut<Log>, k: int32) { this.log = log; this.k = k; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.k; } }
+function each(log: mut<Log>, fails: boolean): int32 { const call: (a: int32, mark: owned<Mark>) => int32 = a => { if (fails) throw new Error("no"); return a; }; let result = 0; try { result = call(1, new Mark(log, 4)); } catch { result = 9; } return log.n * 10 + result; }
+export function run(): int32 { let one = new Log(); let other = new Log(); return each(one, false) * 100 + each(other, true); }

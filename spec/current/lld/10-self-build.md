@@ -22,7 +22,7 @@ for the installation and host checks.
 
 ## 1. Files
 
-The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. For releases on Apple silicon, prepare `dist` for the frontend and each backend and assemble the portable command sources on Linux x64, then compile and package the native commands on the Mac. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.
+The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. For releases on Apple silicon, prepare `dist` for the frontend and each backend and assemble the portable command sources on Linux x64, then compile and package the native commands on the Mac. The tests of letters and Unicode data run unconditionally. They compare the generated tables and the compiler’s results with the platform. Case mappings and pattern properties use Unicode 17.0. Source names follow the pinned TypeScript tables for Unicode 15.1 (part 24 §11).
 
 The recovery guide uses the scripts of each pinned checkout. The historical target has its scripts directly under `scripts`. Only the metadata for repacking is read from the current sibling `tsonic-js`.
 
@@ -56,15 +56,15 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
 | `scripts/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |
 | `scripts/handbook-native.mjs` | shared Tsonic caller for native targets, local C# and Rust projects, builds and execution | selecting examples or expected outcomes |
-| `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
+| `test/comparisons/compilers.mjs`, registered by `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
 
-A test client imports frontend files by paths relative to the client. The platform declarations in memory have paths under `src/platform` just like files on disk. The structure test in each repository resolves each relative import, re-export and literal dynamic import in the test files against its own folder. Tsonic files can be named without the ending or with `.js`. A declaration file resolves such an import to another declaration file. Other explicit endings, including `.mjs` in the test driver, are used as written. The imported file must be on disk, a declaration of the platform or a source supplied under that path by the application runner. The reader gets the exact paths from the runner. The test client in `test/owners/views.mjs` loads the generated index from the build folder and stays beside `test/owners/client.mjs`. The same reader in `test/architecture/rules.ts` checks both repositories.
+A test client imports frontend files by paths relative to the client. Test clients compiled by the pinned seed spell relative source imports with the `.js` ending. The platform declarations in memory have paths under `src/platform` just like files on disk. The structure test in each repository resolves each relative import, re-export and literal dynamic import in the test files against its own folder. Tsonic files can be named without the ending or with `.js`. A declaration file resolves such an import to another declaration file. Other explicit endings, including `.mjs` in the test driver, are used as written. The imported file must be on disk, a declaration of the platform or a source supplied under that path by the application runner. The reader gets the exact paths from the runner. The test client in `test/owners/views.mjs` loads the generated index from the build folder and stays beside `test/owners/client.mjs`. The same reader in `test/architecture/rules.ts` checks both repositories.
 
 `test/architecture/modules.ts` reads the map and the file owners in the parts. The structure tests compare them with all source files, including the entry and the platform catalog. They check the module imports, the public boundary, and the order of layers, including type imports and re-exports. A cycle of permitted imports is a defect even if no pair of files forms a cycle. The checks cover an unlisted file, a private file used from another module, a forbidden import within a layer and a cycle. Section 10 of the high-level design governs folder names, direct units and repeated first words.
 
-The shared inspector in `test/architecture/rules.ts` checks the readers of verified bodies in `program/targets` and the backends. It refuses a direct read of the entry fact and a raw operation count as a loop bound, including a count saved in a local variable. A structural walk over every row names the bound `allOperations`. Allocation of a dense table still uses the full row count. These checks apply after verification, when the fact is available.
+The shared inspector in `test/architecture/rules.ts` checks verified-body readers in `program/targets`, `program/rows`, `program/loans`, `program/reads` and the backends. Use `Verified.reached` and `Verified.nextReached`. Never read the entry fact directly. Neither `body.operationCount()` nor `rows.operations.count()` may bound an ordinary walk, even through a local. A structural walk explicitly binds the full count as `allOperations`. A dense table can pass the count straight to `zeros`. These checks apply after verification.
 
 ## 2. Generations
 
@@ -84,7 +84,10 @@ Equal generations do not prove that the output is right. A fault that both the c
 The build entry exports `targetSources`, `formats` and `targetInputs`. Each
 backend supplies its own root. The helper lists its `src` files and the
 in-memory format declarations in path order and maps each distinct
-`@folder/name` once. The rules and the operation offsets used at bootstrap
+`@folder/name` once. This helper goes away with the seed and reads only
+our compiler sources, whose frontend imports end with ` from "@folder/name";`
+at the end of a line, with no such ending in comments or text.
+The rules and the operation offsets used at bootstrap
 come from the same declarations. Only the released compiler needs a
 `uint32` import. Compute offsets after selecting that header. Preserve
 the contract bytes and the digest of each existing generation.
@@ -97,7 +100,7 @@ the contract bytes and the digest of each existing generation.
 
 The commands of `test/comparisons/run.mjs` measure ([part 12](12-cases.md)): `compare` gives the time of check and emission for the released and the current compiler, each in a process of its own, `time` gives the time by stage for the current one, and `scale` shows how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
 
-A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md), section 12).
+A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md#11-proof), section 11, point 5).
 
 ## 5. Handbook
 
@@ -121,7 +124,7 @@ The checker uses these forms:
 | `{file="main.ts" entry="main" refused="ENTRY02"}` | Select this file as the application entry for a refusal or a `result="compiles"` check. Without an explicit entry these checks use a library. |
 | `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
 
-In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
+For a native example call an exported function by name. Use literal arguments and answers (text, numbers including big integers, `Infinity` and `NaN`, booleans, `null`, or arrays of these). Give one answer per call in a nonempty list, or spread a single result as in `[...items()]`. Use `throws` with a single call. In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
 
 For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js`, `mojo`, `csharp`, `rust` and `json` blocks with the same project have paths relative to the package folder. Mark a JavaScript file or `package.json` for JavaScript, a Mojo file for Mojo, a C# file for C# and a Rust file for Rust. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
 
@@ -139,8 +142,12 @@ JavaScript checks kernels and discovers no devices. Mojo executes them on suppor
 the import. Check the diagnostic codes in order and the named GPU modules.
 The expected refusals belong to the example data in the runner.
 
-Each JavaScript call runs in a new process. For native targets, put the calls of a page in one application, with a folder per project. Run native files with path-dependent names in separate applications so their names stay unchanged. A generated caller checks the same values and failures in the order written. If a group fails, run each of its projects separately to locate the error. Entries, refusal checks and command projects stay separate.
+Each JavaScript call runs in a new process. For native targets, put the calls of a page in one application, with a folder per project. Run native files with path-dependent names in separate applications so their names stay unchanged. Choose unused paths for the generated caller and entry, including when the example already supplies `src/main.ts` or `src/verify0.ts`. A generated caller checks the same values and failures in the order written. If a group fails, run each of its projects separately to locate the error. Entries, refusal checks and command projects stay separate.
 
 ### Coverage
 
 Every name of the closed list in [Language](../LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `test/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.
+
+## Regression checks
+
+- Keep the behavior of generated JavaScript. Its size and speed must be no worse on the cost tests and Tsumo.

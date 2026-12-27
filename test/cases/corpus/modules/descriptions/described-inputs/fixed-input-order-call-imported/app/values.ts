@@ -1,0 +1,1 @@
+function get():int32{return 2;}export const value:int32=get();

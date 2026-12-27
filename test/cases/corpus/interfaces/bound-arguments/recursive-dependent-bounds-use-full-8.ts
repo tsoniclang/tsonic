@@ -1,0 +1,1 @@
+interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface Owner{take<X extends I<this>>(v:X):void;}class Live implements Owner{take<Y extends I<Live>>(w:Y):void{}}export function main(): void {}

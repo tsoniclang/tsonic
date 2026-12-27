@@ -1,0 +1,1 @@
+function take(value:uint32[2]):void {}function forward():void { take([1, 4294967295]); }export function main(): void {}

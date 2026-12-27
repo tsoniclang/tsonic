@@ -1,0 +1,1 @@
+export function run(text: string): uint32 { let count: uint32 = 0; for (const c of text) { if (c === " ".code) continue; if (c === ".".code) break; count += 1; } return count; }

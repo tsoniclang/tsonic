@@ -1,0 +1,2 @@
+class A { n: int32; constructor() { this.n = 1; } private constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 3; } static of(n: int32): A { return new A(n); } }
+export function run(): int32 { return new A().n * 100 + new A("").n * 10 + A.of(5).n; }

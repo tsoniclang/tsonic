@@ -1,0 +1,1 @@
+export function main():void{let item:uint8=1;item <<= (null ?? 8);}

@@ -1,0 +1,2 @@
+function f<T>(x: T): int32 { switch (x) { case has<{ v: int32 }>: return x.v + f<T[]>([]); case is<string>: return 5; default: return 9; } }
+export function run(): int32 { return f({ v: 2 }) * 100 + f("a") * 10 + f(1); }

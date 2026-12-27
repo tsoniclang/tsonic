@@ -1,0 +1,2 @@
+function change(p: mut<{ x: int32, y: int32 }>): int32 { p.x = 8; return 5; }
+export function run(): int32 { let p = { x: 1, y: 2 }; const q = { ...p, z: change(p) }; return q.x * 100 + q.y * 10 + q.z; }

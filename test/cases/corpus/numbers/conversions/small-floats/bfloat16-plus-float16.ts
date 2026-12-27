@@ -1,0 +1,1 @@
+function wrong(input:bfloat16):bfloat16{return input + float16(1);}export function main(): void {}

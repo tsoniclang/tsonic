@@ -1,0 +1,1 @@
+type size=Dim<size>;const size:uint32=4;class Dim<T>{}export function main(): void {}

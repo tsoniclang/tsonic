@@ -1,0 +1,1 @@
+export function run(x: int32 | string): boolean { return has<int32>(x); }

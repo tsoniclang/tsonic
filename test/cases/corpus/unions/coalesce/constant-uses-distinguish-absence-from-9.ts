@@ -1,0 +1,1 @@
+function f():void{if((null ?? 2) === 2)return;}export function main(): void {}

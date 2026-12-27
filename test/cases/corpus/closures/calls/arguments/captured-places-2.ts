@@ -1,0 +1,2 @@
+class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }
+export function f(a: int32): int32 { let p = new P(a, 1); let k = (b: int32): int32 => { p = new P(b, p.n); return p.m; }; const x = k(8); return x * 100 + p.n * 10 + p.m; }

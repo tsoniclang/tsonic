@@ -1,0 +1,1 @@
+export function f(big: boolean): void { const a = [1, 2]; const b = [1]; const c = big ? a : b; }

@@ -1,0 +1,1 @@
+const out=f<int32>();function f<T>():int32{return 1/0;}export function main(): void {}

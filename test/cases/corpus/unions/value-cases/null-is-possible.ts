@@ -1,0 +1,1 @@
+export function run(a: string | null): int32 { switch (a) { case "a": return 1; case "b": return 3; default: return 2; } }

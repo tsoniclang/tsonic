@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; export function run(count: uint32): void { each(i => { for (let n: uint32 = 0; n < count; n += 1) sync(); }); }

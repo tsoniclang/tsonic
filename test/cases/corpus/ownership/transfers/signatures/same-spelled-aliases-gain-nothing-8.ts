@@ -1,0 +1,1 @@
+class Cell{static [operators.add](left:owned<Cell>,right:Cell):void{}}export function main(): void {}

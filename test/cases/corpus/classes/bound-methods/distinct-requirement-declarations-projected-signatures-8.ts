@@ -1,0 +1,1 @@
+type Input<T>=int32;interface Mapper<T>{apply<F extends typefn<1>>(value:F<T>):void;}function use<X extends Mapper<string>&Mapper<int32>>(item:X):void{item.apply<Input>(1);}export function main(): void {}

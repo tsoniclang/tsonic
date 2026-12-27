@@ -15,6 +15,25 @@ test("a call is read from the declaration, and an error without a text is still 
     assert.throws(() => of({ call: "missing", gives: 1 }), /no function missing/);
 });
 
+test("the interpreter checks the public alias even through another file", () => {
+    const body = "function add(ns: mut<int32[]>): uint32 { ns.add(7); return ns.count; }";
+    const direct = { source: body + " export { add as run };" };
+    const forwarded = { modules: [
+        { instance: "app", module: "entry", logical: "entry.ts", text: 'export { bump as run } from "./lib";' },
+        { instance: "app", module: "other", logical: "other.ts", text: "export function run(): void {}" },
+        { instance: "app", module: "lib", logical: "lib.ts", text: body + " export { add as bump };" },
+    ] };
+    const imported = { modules: [
+        { instance: "app", module: "entry", logical: "entry.ts", text: 'import { bump as f } from "p"; export { f as run };' },
+        { instance: "pkg", module: "lib", logical: "lib.ts", text: body + " export { add as bump };" },
+    ], maps: [["app", "p", ["pkg", "lib"]]] };
+    for (const content of [direct, forwarded, imported]) {
+        const check = gives => evaluated({ ...content, library: true, calls: [{ call: "run", with: [[]], gives }] });
+        assert.deepEqual(check(1), []);
+        assert.deepEqual(check(0), [{ code: "CONST04", at: "checked0" }]);
+    }
+});
+
 test("a mutable input gets a new place for each call", () => {
     const source = "export function add(ns: mut<int32[]>): uint32 { ns.add(7); return ns.count; }";
     const compare = gives => evaluated({ library: true, source, calls: [{ call: "add", with: [[]], gives }] });

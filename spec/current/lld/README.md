@@ -4,23 +4,36 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 
 See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for supported features and provider requirements.
 
+## Reading order
+
+| Part | What it owns | Start here |
+|---|---|---|
+| A. Contract | Review the eight promises, ordered steps, lifetime rules, ways out, checked facts and boundary together. A missing required answer stops delivery. | [Promises](../HLD.md), [operations](program/checked-program.md), [lifetime rules](details/03-loans.md), [ways out](program/checked-program.md#5-control-releases-and-failure), [program](program/checked-program.md#7-declarations-values-and-entry-points), [target queries](24-native-targets.md) |
+| B. Language | Explain each feature in terms of A. A loan in a feature follows the same numbered rule as any other loan. | 2–6, 8–9, 15, 17–20, 22–23, 25 and 27–30. Numeric bounds belong to 5. |
+| C. Inside | Choose how to obtain and check the answers. Preserve all behavior, including diagnostics and limits. | 1, [checker](details/03-checker.md), 7. The implementation sections of a feature stay beside their rule. |
+| D. Surroundings | Supply modules and descriptions, run builds and test the contracts. | 10–14, 16 and 21, including the case format and description examples. |
+
+A promise or an answer read by another stage belongs to the contract even when it is used in a feature chapter. The search, cache and layout of an index do not. A change to how the checker works must still pass the same examples. Use the chapter numbers below for references.
+
+## Chapter index
+
 | Part | Contents | File |
 | ---: | --- | --- |
-| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) |
+| 0 | core and `Program` | [The checked program](program/checked-program.md) · [Implementation and views](program/construction-and-queries.md) · [Verifying cleanup](program/releases.md) |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) |
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) |
-| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) |
+| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) · [checker method](details/03-checker.md) · [loans](details/03-loans.md) |
 | 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) |
-| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) |
+| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) · [numeric bounds](details/05-numeric-bounds.md) |
 | 6 | closures, retention | [06-closures.md](06-closures.md) |
 | 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) |
 | 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) |
 | 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) |
 | 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) |
 | 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) |
-| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) |
+| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) · [case format](details/12-case-format.md) |
 | 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) |
-| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) |
+| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) · [description examples](details/14-examples.md) |
 | 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) |
 | 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) |
 | 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) |
@@ -97,10 +110,10 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | typing/expressions | Schedules the checking of a complete expression and its subexpressions | branches calls choices closures collections context inference inputs places resources rows values | computed spine | calling records stack tasks | 02 04 20 23 | program/typing |
 | typing/patterns | Projects pattern steps into elements, fields, split values and bindings | branches choices closures collections context expressions inputs places resources rows values | bindings steps | elements records splits | 17 20 | program/typing |
 | typing/statements | Applies the rules of a statement and determines its effects on the next one | branches calls choices closures collections context expressions inference inputs patterns places resources rows values | assignment failure iteration pattern-assignments switches | updates value-cases | 02 05 08 20 | program/typing |
-| typing/bodies | Drives checking of a whole body and publishes its result | branches choices closures context expressions inference inputs patterns places resources rows statements | check forwarding fragment | compiling settling | 02 07 14 22 | program/typing |
+| typing/bodies | Drives checking of a whole body and publishes its result | branches choices closures context expressions inference inputs patterns places resources rows statements | check forwarding fragment | compiling handlers settling | 02 07 08 14 22 | program/typing |
 | core/storage | Defines the storage and identities referenced by core operations | — | block constant delivery key layout marks origin place pool run signature slot | — | 00 | program |
 | core/operations | Defines the closed union of operations, including control exits and transfers | storage | build call compute control operation parts split transfer | — | 00 17 20 | program |
-| core/bodies | Builds and traverses the control structure of a verified body | operations storage | body builder edge element-uses fillers function inputs release verified walk ways | — | 00 | program |
+| core/bodies | Builds and traverses the control structure of a verified body | operations storage | body builder edge element-uses fillers function inputs release uses verified walk ways | — | 00 | program |
 | lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | — | construction errors frame required | — | 02 03 07 08 | program |
 | lowering/values | Produces the operand or result of a built-in expression | frame | conditions operators values | — | 02 | program/typing |
 | lowering/places | Identifies storage and transfers ownership or access to it | frame values | pins places transfers unions | — | 03 04 | program/ownership |
@@ -109,25 +122,27 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | lowering/statements | Turns a typed statement into control edges and storage effects | calls expressions frame places values | lower | assignment failure iteration loops patterns splits | 02 08 17 20 | program/typing |
 | verify/state | Defines the facts that a verification step receives and leaves behind | — | arms entries evidence inside makers recording remainder returns scopes state storage subjects supports | — | 02 03 08 | verify |
 | verify/effects | Computes the ways a body can finish, escape or wait | state | callers course crossings effects escapes frames outcome rule suppliers waiting | — | 02 06 08 09 | verify |
-| verify/places | Determines the storage an access reaches and the loans it can affect | effects state | access conditions demands journal lists origins pins records spares splits supply uses | — | 03 06 17 | verify |
+| verify/places | Determines the storage an access reaches and the loans it can affect | effects state | access chains conditions conflicts demands journal lists origins overlap pins prefixes records splits supply uses | limits | 03 06 17 | verify |
 | verify/obligations | Determines which values must remain available or be discharged on a path | effects places state | arrival blame closing fallible holdings installing known parts quiet threads unfinished | — | 03 09 20 | verify |
-| verify/releases | Determines how control edges discharge the obligations of a scope | effects obligations places state | handover publish release retention standing suspension | — | 03 06 09 | verify |
-| verify/checks | Runs the verification rules over a body and commits the resulting facts | effects obligations places releases state | scan verify ways | forward loans ownership | 02 03 | verify |
+| verify/releases | Determines how control edges discharge the obligations of a scope | effects obligations places state | handover publish release retention routes standing suspension | changes sections | 03 06 09 | verify |
+| verify/checks | Runs the verification rules over a body and commits the resulting facts | effects obligations places releases state | coverage occupancy scan verify ways | continuations departures evidence forward handoffs loans occupants ownership replacements | 02 03 | verify |
 | instances | Specializes a verified template and normalizes its closed operations | — | checks keys part question relocate shared-fields substitute template tidy witnesses | active answers kept members normalize numbers renumber uses | 05 20 | program |
 | evaluate/state | Maintains the state and resource consumption of a running evaluation | — | account activity constants frame location machine memory outcome source value | entries flags | 07 | evaluate/client |
 | evaluate/operations | Computes an operation result from the values held by the interpreter | state | build compute computed describe lists maps parts texts transfer | digits letter-rows letters | 07 20 22 23 | evaluate |
 | evaluate/control | Determines the next operation and unwinds a completed or failing call | operations state | result run | call control release | 07 | evaluate |
-| program/rows | Defines the data of a closed program and how its bodies are addressed | — | attributes body-list boundary externals intact kernel-checks kernels made operands order outline program | — | 00 02 09 23 25 27 | program/entry |
+| program/rows | Defines the data of a closed program and how its bodies are addressed | — | attributes body-list boundary demand externals intact kernel-checks kernels made operands order outline program | — | 00 02 09 23 24 25 27 | program/entry |
 | program/projection | Interprets a choice in a template under a particular application | rows | answers applications decisions deliveries | — | 05 07 | program |
-| program/types | Calculates layouts and type contents used by the closed program | projection rows | contents declarations layouts placement type-contents type-text | — | 00 02 03 09 | program |
-| program/targets | Determines which operations and storage a target must retain | rows types | cases exits flags outside reach refusal regions releases releasing reliances shared-owners supply type-names | callers frames stays | 00 09 24 | program/ownership |
-| program/reads | Counts reads and writes of each slot and decides whether a target can defer a read | types | nesting | late-reads read-rule slot-access | 00 | program |
-| program/loans | Projects loan positions, referents and dependencies through the closed bodies | rows targets types | flow nodes promises table | place positions scan sources | 00 03 | program/ownership |
-| program/applications | Reserves each needed instance and resolves its concrete call targets | loans projection rows types | demand entries instantiate pending sites targets translation | — | 02 04 05 | program/entry |
+| program/types | Calculates layouts and type contents used by the closed program | projection rows | contents declarations layouts outside placement public-names type-contents type-text | — | 00 02 03 09 24 | program |
+| program/targets | Determines which operations and storage a target must retain | rows targets/selection types | refusal releasing reliances shared-owners supply | callers | 09 24 | program/ownership |
+| program/targets/selection | Select entries and close their demands over checked rows | loans rows types | demand selection | — | 24 | program/ownership |
+| program/targets/control | Projects required work and destinations and proves where frames may live | rows | cases exits flags frames regions releases stays | — | 24 | program/ownership |
+| program/reads | Projects slot access, deferred reads, construction runs and list intervals | rows types | construction nesting pattern | late-reads read-rule slot-access | 00 24 | program |
+| program/loans | Projects loan positions, referents and dependencies through the closed bodies | projection reads rows types | flow nodes promises sources table | place positions scan | 00 03 | program/ownership |
+| program/applications | Reserves each needed instance and resolves its concrete call targets | loans projection rows types | demand entries instantiate pending requirements sites targets translation | — | 02 04 05 | program/entry |
 | program/templates | Determines which bodies and inputs have to be ready to check a template | applications projection rows targets | bonds dependencies groups initializers needs remaining requests templates | sources | 02 05 06 07 09 | program |
 | program/search | Discovers the bodies and generated functions required by each entry | applications projection rows templates types | activations bodies waiting walk | search | 02 05 07 23 | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | applications projection rows search templates types | constants outcomes prerequisites | evaluation fixed-values fragments private values | 07 13 | program |
-| program/assembly | Produces the closed program after all required bodies have been checked | applications evaluation projection rows search templates | compile | arguments attributes device features functions kernels rounds storage subjects uniformity | 02 23 25 27 | program/entry |
+| program/assembly | Produces the closed program after all required bodies have been checked | applications evaluation projection rows search templates types | compile | arguments attributes bounds device features functions kernels references rounds storage subjects uniformity validation | 02 23 25 27 | program/entry |
 | project | Collects project inputs, descriptions and source requests before checking | — | check input-data project wanted | collection descriptions input places | 01 02 13 14 | project |
 | public | Projects internal results into public interface rows | — | check diagnostic issue limit program wanted | — | 11 | public |
 | . | Exposes the entry functions of the compiler to its host | — | index | — | 11 | public |
@@ -139,7 +154,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 3. Main functions with inputs and outputs.
 4. The language rules that the part decides, with their codes.
 5. Tests.
-6. Differences from version 0.2.0, if there are any.
+6. Record any intended difference in acceptance, code or position in the comparison tests of part 12, with a link to the rule.
 
 A file does not repeat the high-level design. It stays short enough to be read before a review.
 

@@ -1,0 +1,1 @@
+type boolean = string;export function main(): void {}

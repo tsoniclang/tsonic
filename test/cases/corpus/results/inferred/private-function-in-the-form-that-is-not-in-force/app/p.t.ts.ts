@@ -1,0 +1,1 @@
+function own() { return 1; } export function f(): int32 { return own(); }

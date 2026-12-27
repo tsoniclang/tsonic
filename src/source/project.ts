@@ -52,10 +52,12 @@ export class ModuleKey implements ImplicitlyCopyable {
 
 export class SourcePaths implements ImplicitlyCopyable {
     readonly logical: string;
+    readonly physical: string;
     readonly diagnostic: string;
 
-    constructor(logical: string, diagnostic: string) {
+    constructor(logical: string, physical: string, diagnostic: string) {
         this.logical = logical;
+        this.physical = physical;
         this.diagnostic = diagnostic;
     }
 }
@@ -104,6 +106,10 @@ export class UnitSource {
 
     logicalPath(): string {
         return this.paths.logical;
+    }
+
+    physicalPath(): string {
+        return this.paths.physical;
     }
 
     diagnosticPath(): string {

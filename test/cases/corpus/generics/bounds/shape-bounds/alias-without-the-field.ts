@@ -1,0 +1,1 @@
+type Named = { name: string }; export function label<T extends Named>(x: T): void {} export function f(a: { age: int32 }): void { label(a); }

@@ -1,0 +1,1 @@
+function drain(count:int32,item:owned<int32>):int32{let index:int32=0;while(index<count){move(item);index+=1;}return 1;}export function main(): void {}

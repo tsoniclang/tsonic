@@ -1,0 +1,2 @@
+function f<T extends { name: int32 }>(x: T): int32 { if (has<{ age: int32 }>(x)) return x.age + x.name; return x.name; }
+export function run(): int32 { return f({ name: 1 }) * 10 + f({ name: 1, age: 2 }); }

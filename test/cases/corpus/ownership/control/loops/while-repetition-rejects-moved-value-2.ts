@@ -1,0 +1,1 @@
+function restored(flag:boolean):void{let value:int32=1;while(true){move(value);if(flag){value=1;continue;}break;}}export function main(): void {}

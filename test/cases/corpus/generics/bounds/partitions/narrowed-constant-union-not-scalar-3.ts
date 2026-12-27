@@ -1,0 +1,1 @@
+function f():void{const x:int32|null=null;if(x!==null){1<<uint32(x);}}export function main(): void {}

@@ -1,0 +1,2 @@
+class P { static readonly size: uint32 = 4; data: uint8[P.size]; constructor() { this.data = new uint8[P.size](); } }
+export function run(): uint32 { let sum: uint32 = 0; for (const b of new P().data) sum += 1; return sum; }

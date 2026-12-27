@@ -1,0 +1,1 @@
+export function run<T extends ImplicitlyCopyable>(x: T | null): int32 { switch (x) { case null: return 0; case is<int32>: return 1; } }

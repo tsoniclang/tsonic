@@ -78,6 +78,7 @@ function flowOf(text, native = null) {
     const edges = node => { const found = api.edgesTo(flow, node); return range(api.size(found)).map(i => api.value(found, i)).map(edge => ({ kind: api.kindOf(flow, edge), from: api.beginning(flow, edge) })); };
     return {
         origins: (name, crossing = true) => list(name, true, crossing), uses: (name, crossing = true) => list(name, false, crossing),
+        steps: name => { const v = api.lentSteps(flow, at(name)); return range(api.size(v)).map(i => api.value(v, i)); },
         facts: name => ["replaced", "changed"].filter(key => api[key](flow, at(name))),
         into: name => edges(at(name)).filter(row => row.kind !== "lends").map(row => `${row.kind} ${[...nodes].find(([, node]) => node === row.from)?.[0] ?? "a temporary"}`).sort(),
         // How an element or a part is reached: through temporaries, up to the first node with a name.
@@ -112,6 +113,7 @@ export function run(): int32 {
     return look(one) + look(two);
 }
 `);
+    assert.deepEqual(flow.steps("part.b"), [1]);
     assert.deepEqual(flow.origins("set.n"), ["part", "part.b", "pick", "pick.a", "run.one"]);
     assert.deepEqual(flow.origins("put.p"), ["run.two"]);
     assert.deepEqual(flow.origins("look.q"), ["run.one", "run.two"]);
@@ -228,6 +230,7 @@ export function run(m: Mutex<int32>): void { using a = m.lock(); add(a.value); }
 `);
     assert.deepEqual(flow.origins("add.n").filter(name => name.startsWith("run.")), ["run.m"]);
     assert.deepEqual(flow.origins("add.n", false), []);
+    assert.deepEqual(flow.steps("guard Guard<int32>"), [1]);
     assert.ok(flow.uses("run.m").some(name => name.startsWith("guard ")));
 });
 
@@ -322,6 +325,9 @@ const edges = [
     ["an operation that releases elements",
         file + "export function run(files: mut<File[]>): void { files.clear(); }",
         { "released File[]": ["same a temporary"], "released File": ["crossing part released File[]"] }],
+    ["a map clearing a range",
+        file + "export function run(files: mut<Map<string, File>>): void { files.clear(); }",
+        { "released Map<string, File>": ["same a temporary"], "released File": ["crossing part released Map<string, File>"] }],
     ["the hook of a type",
         file + "export function run(): void { const f = new File(); }",
         { "File.drop.this": ["same released File"] }],

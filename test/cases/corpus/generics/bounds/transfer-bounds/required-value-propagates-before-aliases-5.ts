@@ -1,0 +1,1 @@
+type Next<U>=Bound<U>;type Leak=Next<void>;class Bound<T extends Movable>{}export function main(): void {}

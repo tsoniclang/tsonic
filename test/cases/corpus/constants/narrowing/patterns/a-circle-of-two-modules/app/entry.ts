@@ -1,0 +1,1 @@
+import { c } from "./other.js"; export const [a, b] = [c, 1]; export function run(): int32 { return a; }

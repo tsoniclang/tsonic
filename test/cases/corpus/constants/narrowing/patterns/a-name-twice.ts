@@ -1,0 +1,1 @@
+const [a, a] = [1, 2]; export function run(): int32 { return a; }

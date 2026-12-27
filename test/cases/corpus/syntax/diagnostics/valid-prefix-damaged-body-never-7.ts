@@ -1,0 +1,1 @@
+function a(): void; function b(): void; export function main(): void {}

@@ -1,0 +1,1 @@
+\u0065xport function main(): void {}

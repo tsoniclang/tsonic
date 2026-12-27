@@ -1,0 +1,1 @@
+function f(input:boolean):boolean{return comptime(input);}export function main(): void {}

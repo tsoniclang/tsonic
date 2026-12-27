@@ -1,0 +1,2 @@
+const result=run();export function run():int32{let input:int32=4;const changed=bump(input);return changed*10+input;}function bump(value:owned<int32>):int32{inc(value);return value;}function inc(value:mut<int32>):void{value+=1;}export function main(): void {}
+export function readResult():int32{return result;}

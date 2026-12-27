@@ -1,0 +1,1 @@
+export function f(n: int32): int32 { return 1; } export function f(s: string): int32 { return 2; }

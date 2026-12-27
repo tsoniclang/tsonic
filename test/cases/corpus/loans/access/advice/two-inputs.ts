@@ -1,0 +1,1 @@
+function g(a: mut<int32[]>, b: Slice<int32>): void { a.add(b[0]); } export function f(list: mut<int32[]>): void { g(list, list); }

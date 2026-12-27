@@ -1,0 +1,1 @@
+function f(x: string, y: boolean): void {}function f(y: boolean, x: string): void {}function g(first: string, last: (boolean)): void {}function h(z: null): void {}function k(z: undefined): void {}export function main(): void {}

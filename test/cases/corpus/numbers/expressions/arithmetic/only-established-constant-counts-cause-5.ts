@@ -1,0 +1,1 @@
+function sample(input:int32):int32{return input << uint32(32.9);}export function main(): void {}

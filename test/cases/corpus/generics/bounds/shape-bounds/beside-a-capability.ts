@@ -1,0 +1,1 @@
+export function l<T extends { a: int32 } & ImplicitlyCopyable>(x: T): void {} export function f(u: { a: int32 }): void { l(u); }

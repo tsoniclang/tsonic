@@ -1,0 +1,1 @@
+export function run<K>(items: Map<K, int32>): void {}

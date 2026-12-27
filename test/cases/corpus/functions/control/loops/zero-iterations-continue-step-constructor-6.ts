@@ -1,0 +1,1 @@
+function run(flag:boolean):int32{let value:int32;while(flag){value=2;break;}return value;}export function main(): void {}

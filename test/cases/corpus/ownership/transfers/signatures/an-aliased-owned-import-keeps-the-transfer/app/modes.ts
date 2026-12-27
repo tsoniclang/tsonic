@@ -1,0 +1,1 @@
+export type { owned as Take };

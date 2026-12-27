@@ -1,0 +1,1 @@
+export function run(a: mut<string[]>, i: int32): void { a.add(1); a.remove(i); a.reserve("x"); a.resize(1, null); }

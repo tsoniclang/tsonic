@@ -1,0 +1,1 @@
+const { f } = { f: (x: int32) => x + 1 }; export function run(): int32 { return f(1); }

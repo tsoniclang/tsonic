@@ -15,7 +15,7 @@ import { run } from "../../evaluate/control/run.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, popRow, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
@@ -194,8 +194,7 @@ export class Execution {
         if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) return false;
         const prior = this.active.insert(position, 0, rowCount(this.work));
         if (prior !== null) {
-            const outer = rowAt(this.work, 0).position;
-            const origin = this.requests.at(outer < this.requests.count() ? outer : position);
+            const origin = this.requests.at(position);
             const application = this.requests.application(position);
             const primary = application === null ? this.bindings.syntax().span(this.bindings.nameNode(origin)) : this.name(position);
             let trail = new Trail();

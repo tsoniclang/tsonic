@@ -1,0 +1,1 @@
+class Pixel { red: int32; constructor(red: int32) { this.red = red; } }function channel(p:Pixel):int32 { return p.red; }export function main():void {channel(new Pixel(32));}

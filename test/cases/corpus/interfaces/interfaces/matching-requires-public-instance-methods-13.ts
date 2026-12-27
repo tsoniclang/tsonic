@@ -1,0 +1,1 @@
+function bad():this{}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(n: int32): boolean { return even(n); } function even(n: int32) { return n === 0 ? true : odd(n - 1); } function odd(n: int32): boolean { return n === 0 ? false : even(n - 1); }

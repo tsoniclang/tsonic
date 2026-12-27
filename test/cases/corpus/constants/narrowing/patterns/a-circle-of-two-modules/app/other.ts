@@ -1,0 +1,1 @@
+import { a } from "./entry.js"; export const { c } = { c: a };

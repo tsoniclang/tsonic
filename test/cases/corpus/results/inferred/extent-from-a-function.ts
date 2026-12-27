@@ -1,0 +1,1 @@
+const size: uint32 = width(); function width() { return uint32(2); } export function run(n: int32): int32 { const a: int32[size] = [n, 5]; return a[1]; }
