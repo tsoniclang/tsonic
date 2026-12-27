@@ -312,3 +312,28 @@ test("an interface requirement permits only an explicit text condition", () => {
         assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "g"]);
     }
 });
+
+test("explicit overlap contradicts mut callbacks even when another fact would refuse use", () => {
+    for (const subject of ["input", "result"]) {
+        const input = subject === "input";
+        const declaration = input ? "export declare function f(c: mut<() => void>): void;"
+            : "export declare function f(): (c: mut<() => void>) => void;";
+        const row = (words, accepts) => described("export function run():void {}", p => {
+            api.describeModule(p, "lib", "m", "m", "v");
+            api.declareItem(p, "f", "f", "f", declaration);
+            api.stateThread(p, "f", "any", 0);
+            api.stateRequires(p, "f", "whole", 0, "nothing", null);
+            if (input) api.stateFact(p, "f", subject, 0, "escapes", "no");
+            if (accepts !== null) api.stateFact(p, "f", subject, 0, "accepts", accepts);
+            for (const word of words) api.stateCalls(p, "f", subject, 0, word);
+        });
+        for (const accepts of ["native", "no", null]) {
+            assert.ok(row([], accepts).program);
+            for (const words of [["during"], ["during", "foreign"]]) {
+                assert.ok(row(words, accepts).program);
+                const issue = row([...words, "overlapping"], accepts).issue;
+                assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "f"]);
+            }
+        }
+    }
+});

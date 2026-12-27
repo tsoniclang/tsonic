@@ -153,8 +153,8 @@ class Stated {
         const accepts = this.accepts;
         if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null, false);
         const stated = calls !== null || accepts !== null;
-        if (calls === null) return new CallRule(stated, false, true, "nothing says when and where it calls a function that it gets: calls is missing", false);
-        if (calls.foreign) return new CallRule(true, calls.later, true, "a function that is called on another thread is not supported yet", false);
+        if (calls === null) return new CallRule(stated, false, false, "nothing says when and where it calls a function that it gets: calls is missing", false);
+        if (calls.foreign) return new CallRule(true, calls.later, calls.overlapping, "a function that is called on another thread is not supported yet", false);
         if (accepts !== null && accepts.kernel) return new CallRule(true, false, false, null, true);
         const errors = accepts !== null && accepts.errors;
         return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet", false);

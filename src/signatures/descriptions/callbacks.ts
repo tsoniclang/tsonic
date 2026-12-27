@@ -313,7 +313,7 @@ function direct(types: Types, type: TypeId): boolean {
 function fits(types: Types, value: Value, rule: CallRule, answer: Callbacks): boolean {
     if (!rule.stated) return true;
     if (!answer.found && !answer.open) return false;
-    if (!rule.overlapping || rule.refusal !== null || !value.access.mutable()) return true;
+    if (!rule.overlapping || !value.access.mutable()) return true;
     return !direct(types, value.type);
 }
 

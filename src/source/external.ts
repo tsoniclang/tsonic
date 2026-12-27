@@ -21,6 +21,7 @@ export class CallRule implements ImplicitlyCopyable {
     readonly stated: boolean;
     // The operation can call them after it has returned.
     readonly later: boolean;
+    // Explicit overlap contradicts a mutable callback at admission. Missing times instead refuse use.
     readonly overlapping: boolean;
     // Why no function can be given, or null.
     readonly refusal: string | null;
