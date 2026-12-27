@@ -25,8 +25,8 @@ Package suppliers stay in their packages as in part 10.
    each requesting package from package.json and node_modules. Keep its
    package-instance identity through reach, even when two copies have the
    same import name. Read tsonic.json at the package root. Select that
-   package’s own .csproj for native work, use its restored NuGet assets
-   for .NET bindings and check the project reference in restored assets. Never infer Tsonic imports from NuGet names or assets.
+   package’s own .csproj for native work. Generated calls compile in the application. Resolve their CLR imports
+   in its restored graph and name the requesting package on failure. Never infer Tsonic imports from NuGet names or assets.
    The shared command resolves relative names, library names, ambient names
    and visibility. For example an absent `node:fs` gives LINK07. A bare
    namespace is passed to the platform after shared lookup.
@@ -124,9 +124,9 @@ boundary and overload collisions before fixing that expansion limit. Include inh
 to read and write overloads, indexers to `get` and `set`, extensions to
 functions with receiver first, operators to supported operators or named
 methods. A constant without a known value or a changing static property is
-a read method. Use closed generic substitutions and enforce every native
-constraint. Never conflate two native types because they have the same
-Tsonic spelling.
+a read method. Use closed substitutions and enforce every native constraint. Never equate CLR types by projected spelling.
+For a type parameter result name possible origins per shared part 14 and set escapes to result for exactly those slots.
+For example, Single<T>.Echo(n: T) gives origins<T, this | n>. Its getter gives T from this alone.
 
 **Native arrays.** Use the declared retention of each input. Borrow stable, compatible live ranges only for synchronous nonretaining span calls. Part 2 covers stored slices.
 Keep identity for mutation, retention and alias observations regardless of spare capacity. Require permission to copy or consume. Follow checked failure actions for partial imports and held claims.
