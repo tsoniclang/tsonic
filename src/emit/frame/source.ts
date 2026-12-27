@@ -8,7 +8,7 @@ import { Widen } from "@core/operations/build";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { frameBody, makerOf } from "@program/targets/control/frames";
-import { Await, Protect } from "@core/operations/control";
+import { Advance, Await, Element, Entry, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId } from "@core/operations/operation";
@@ -133,6 +133,12 @@ export class Source {
                 if (this.placements.original(id)) this.name(code.body, operation.place, operation.result, true);
             }
             if (is<Widen>(operation) && is<Id<Slot>>(operation.value)) this.widen(operation, operation.value);
+            if (is<Advance>(operation)) {
+                this.kept.replace(operation.source.position, 1);
+                const item = operation.item;
+                if (is<Element>(item)) this.kept.replace(item.at.position, 1);
+                if (is<Entry>(item)) this.kept.replace(item.at.position, 1);
+            }
             // A sequence comes back into its slot.
             const back = returnedTo(operation);
             if (back !== null) this.kept.replace(back.position, 1);

@@ -21,7 +21,7 @@ import { runtimeUnreached } from "../runtime/catalog.js";
 import { Binding } from "../tree/binding.js";
 import { intrinsicBool } from "../tree/intrinsic.js";
 import { absent } from "../tree/literal.js";
-import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../tree/operator.js";
+import { operatorEqual, operatorIsNot, operatorOr } from "../tree/operator.js";
 import { Assign, Evaluate, Handler, If, jumpBreak, jumpContinue, Protect as Guarded, Raise, Return, type Statement, Variable,
     While } from "../tree/statement.js";
 import { build, complete, extend, fieldValue } from "./operations/build.js";
@@ -47,7 +47,7 @@ import { Resume } from "./control/resume.js";
 import { Scopes } from "./control/scope.js";
 import type { Source } from "./frame/source.js";
 import { caught, finishObject, Declarations, house } from "./slots/store.js";
-import { answer, ask, background, conclude, headPart, item, leaveClosed, receive, wait } from "./control/suspend.js";
+import { answer, ask, background, conclude, headPart, item, leaveClosed, type Progress, progress, receive, wait } from "./control/suspend.js";
 import { replace, transfer } from "./operations/transfer.js";
 import type { Variables } from "./slots/variable.js";
 
@@ -60,8 +60,10 @@ export class Writer {
     private scopes: origins<Scopes, source | plan>;
     private jumps: Jumps;
     private resume: Resume;
+    private progress: Progress | null;
 
     constructor(frame: mut<Frame>, source: Source, plan: Plan) {
+        this.progress = null;
         this.resume = new Resume(frame, plan.points.count !== 0);
         this.frame = frame;
         this.source = source;
@@ -266,7 +268,10 @@ export class Writer {
     }
 
     private loop(this: mut<Writer>, id: OperationId, loop: Loop): void {
-        // A step with points is written once, behind a round of its own for the body.
+        const outer = this.progress;
+        const waits = this.plan.points.within(id).any();
+        this.progress = progress(this.frame, this.source, id, waits);
+        if (waits) this.group(id, null);
         const later = this.points(loop.step);
         const round = later.any() ? roundOf(id) : null;
         this.jumps.enter(new OpenLoop(loop.mark, loop.step, round, id));
@@ -281,6 +286,7 @@ export class Writer {
         const body = this.frame.leave();
         this.jumps.leave();
         const whole = this.jumps.declared(this.frame, loop.mark, body);
+        this.progress = outer;
         repeat(this.frame, whole);
         this.further();
     }
@@ -485,10 +491,8 @@ export class Writer {
         if (is<Start | Await | Yield | Advance>(operation)) return this.point(id, operation);
         this.take(operation);
         if (is<Choose>(operation)) this.chooseAgain(id, operation);
-        else if (is<Loop>(operation)) {
-            this.group(id, null);
-            this.loop(id, operation);
-        } else if (is<Protect>(operation)) this.protect(id, operation);
+        else if (is<Loop>(operation)) this.loop(id, operation);
+        else if (is<Protect>(operation)) this.protect(id, operation);
         this.scopes.flags.completed(this.frame, id);
         this.resume.behind(this.frame, this.plan.points.follows(id) ? this.plan.points.within(id).last : null);
     }
@@ -548,7 +552,7 @@ export class Writer {
         this.scopes.before(this.frame, id);
         if (!this.plan.points.within(id).any()) this.take(operation);
         const source: borrow<Source> = this.source;
-        const found = answer(this.frame, source, operation);
+        const found = answer(this.frame, source, operation, this.progress);
         this.scopes.close(this.frame);
         this.frame.enter();
         this.scopes.flags.on(this.frame, id, wayEnded);
@@ -556,10 +560,8 @@ export class Writer {
         this.scopes.close(this.frame);
         const end = this.frame.leave();
         this.frame.current = id;
-        const none = this.frame.link.tree.expressions.add(absent);
-        const binaryRow = binary(this.frame.link.tree, operatorIs, found, none);
-        this.when(binaryRow, end);
-        item(this.frame, this.source, this.plan.variables, operation, found);
+        this.when(found.ended, end);
+        item(this.frame, this.source, this.plan.variables, operation, found.value);
         this.scopes.flags.completed(this.frame, id);
     }
 

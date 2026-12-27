@@ -145,7 +145,7 @@ def countcharacters(text: String) -> UInt32:
     return count
 
 
-def characterat(text: String, at: UInt32) -> UInt32:
+def characterat(text: String, at: Int) -> UInt32:
     """The character whose first byte is there."""
     var bytes = text.as_bytes()
     # Valid UTF-8 supplies every continuation byte after the leading byte.
@@ -208,13 +208,13 @@ def trimtext(text: String) -> String:
     var start: UInt32 = 0
     var end = countbytes(text)
     while start < end:
-        var code = characterat(text, start)
+        var code = characterat(text, Int(start))
         if not whitespace(code):
             break
         start += characterwidth(code)
     while end > start:
         var last = characterbefore(text, end)
-        if not whitespace(characterat(text, last)):
+        if not whitespace(characterat(text, Int(last))):
             break
         end = last
     # Trimming stops at character boundaries within the original text.
@@ -227,7 +227,7 @@ def uppertext(text: String) -> String:
     var codes = List[UInt32]()
     var at: UInt32 = 0
     while at < countbytes(text):
-        var code = characterat(text, at)
+        var code = characterat(text, Int(at))
         at += characterwidth(code)
         if code < 0x80:
             written.append(UInt8(code - 0x20 if code >= 0x61 and code <= 0x7A else code))
@@ -245,7 +245,7 @@ def lowertext(text: String) -> String:
     var codes = List[UInt32]()
     var at: UInt32 = 0
     while at < countbytes(text):
-        var code = characterat(text, at)
+        var code = characterat(text, Int(at))
         var start = at
         at += characterwidth(code)
         if code < 0x80:
@@ -267,7 +267,7 @@ def finalsigma(text: String, start: UInt32, end: UInt32) -> Bool:
     var at = start
     while at > 0 and not before:
         at = characterbefore(text, at)
-        var code = characterat(text, at)
+        var code = characterat(text, Int(at))
         if not ignorablecode(code):
             if not casedcode(code):
                 return False
@@ -276,7 +276,7 @@ def finalsigma(text: String, start: UInt32, end: UInt32) -> Bool:
         return False
     at = end
     while at < countbytes(text):
-        var code = characterat(text, at)
+        var code = characterat(text, Int(at))
         if not ignorablecode(code):
             return not casedcode(code)
         at += characterwidth(code)
