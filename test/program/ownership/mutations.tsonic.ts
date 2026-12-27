@@ -1,4 +1,6 @@
 import { Id } from "../../../src/base/identity/id.js";
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
+import { replay } from "../../../src/verify/checks/occupancy.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Edge, wayLeft } from "../../../src/core/bodies/edge.js";
 import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, Flag, FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
@@ -353,6 +355,20 @@ function twistRoute(facts: mut<Facts>, change: string): void {
         const end = facts.operations.at(new Id<OperationRow>(12)).starts;
         facts.answers.exchange(facts.pool.at(end, 1), new Possible(route));
     }
+    if (change === "forget ticket" || change === "end ticket twice") {
+        const starts = facts.operations.at(new Id<OperationRow>(0)).starts;
+        const start = facts.pool.at(starts, 0);
+        const answer = facts.answers.at(start);
+        if (!is<Possible>(answer)) return;
+        const old: Route = facts.routes.at(answer.route);
+        const arrival: Context = facts.arrivals.at(answer.route);
+        const end: Action = facts.actions.at(new Id<Action>(1));
+        const first = change === "forget ticket" ? null :
+            facts.actions.add(new Action(end.scope, end.work, old.first, end.failure, end.changes));
+        const route = facts.routes.add(new Route(old.reason, first, old.to));
+        facts.arrivals.append(arrival);
+        facts.answers.exchange(start, new Possible(route));
+    }
     if (change === "cut cleanup") {
         const frame = facts.frames.at(new Id<Frame>(0));
         const start = frame.close;
@@ -364,6 +380,18 @@ function twistRoute(facts: mut<Facts>, change: string): void {
         facts.arrivals.append(arrival);
         facts.answers.exchange(start, new Possible(route));
     }
+}
+
+// Both the ticket and the task start with a duty on acquisition. A failed
+// check still owns the ticket, and a close also owes the outstanding task.
+export function ticketOwners(change: string): boolean {
+    let facts = ticketFacts();
+    twistRoute(facts, change);
+    const code = new Verified(ticketBody(), move(facts));
+    let duties = zeros(code.body.slotCount());
+    duties.replace(0, 1);
+    duties.replace(4, 1);
+    return replay(code, duties);
 }
 
 export function ticketMutation(change: string): boolean {

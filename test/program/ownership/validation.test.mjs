@@ -73,6 +73,11 @@ test("P5 and P6 number occurrences in written preorder and distinguish identical
     assert.equal(client.occurrences("loop"), true);
 });
 
+test("P2 and P6 replay the outstanding task and the root ticket exactly once", () => {
+    assert.equal(client.ticketOwners("valid"), true);
+    for (const bad of ["forget ticket", "end ticket twice", "cut cleanup"]) refused(() => client.ticketOwners(bad), bad);
+});
+
 test("Ticket crosses the production publication boundary including its failed and closed waits", () => {
     assert.equal(client.ticketValid(), true);
     for (const bad of ["false exclusion", "exchange jump", "cut cleanup", "wrong use", "swapped uses",
