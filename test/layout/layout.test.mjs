@@ -320,3 +320,14 @@ test("the sum of two fixed fields can exceed shared storage even when each fits"
         export function run(one: Mutex<One>, both: Mutex<Both>): void {}`, locks, true);
     assert.deepEqual(rows.map(row => row.way), ["across", "local"]);
 });
+
+test("the height of a cached mutex payload includes the remaining outer path in either discovery order", async () => {
+    const records = Array.from({ length: 128 }, (_, i) =>
+        "type Cell" + (i + 1) + " = { next: " + (i === 0 ? "int32" : "Cell" + i) + " };").join("\n");
+    const allowed = "Mutex<Cell127>", deep = "Mutex<Cell128>";
+    for (const types of [[allowed, deep], [deep, allowed]]) {
+        const source = records + "\nexport function run(" + parameters(types) + "): void {}";
+        const rows = await inspect(source, types, true);
+        assert.deepEqual(rows.map(row => row.way), types.map(type => type === allowed ? "across" : "local"));
+    }
+});

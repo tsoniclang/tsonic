@@ -1,9 +1,9 @@
 import { Id } from "@base/identity/id";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { appendRow, createList, exchangeRow, type List, rowAt } from "@platform/list";
 import { type Library, libraryMutex } from "@names/declarations/standard";
 import type { Program } from "@program/rows/program";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { ArrayShape, ObjectShape, formNull, formNumber, formObject, formString, NumberShape, PlainShape, ResourceShape, type Shape, type Shapes,
     UnionShape, width } from "./shape.js";
 
@@ -21,13 +21,22 @@ function joined(left: uint32, right: uint32): uint32 | null {
     return left > largest - right ? null : left + right;
 }
 
+class Extent implements ImplicitlyCopyable {
+    readonly bytes: uint32;
+    readonly height: uint32;
+    constructor(bytes: uint32, height: uint32) {
+        this.bytes = bytes;
+        this.height = height;
+    }
+}
+
 // The types that a `Mutex` contains, as bytes without gaps.
 export class SharedMemory {
-    // One more than the size, or zero.
-    private sizes: Uint32Vector;
+    private sizes: List<Extent | null>;
 
     constructor(program: Program, shapes: Shapes) {
-        this.sizes = zeros(program.types.count());
+        this.sizes = createList<Extent | null>();
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) appendRow<Extent | null>(this.sizes, null);
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             const payload = shapes.closed(type) ? locked(shapes.at(type), libraryMutex) : null;
@@ -36,63 +45,75 @@ export class SharedMemory {
     }
 
     // Whether the value of a `Mutex` with this type inside can be in shared memory.
-    fits(payload: TypeId): boolean { return this.sizes.at(payload.position) !== 0; }
+    fits(payload: TypeId): boolean { return rowAt(this.sizes, payload.position) !== null; }
 
     // The size of a type that fits.
-    size(type: TypeId): uint32 { return this.sizes.at(type.position) - 1; }
+    size(type: TypeId): uint32 {
+        const known = rowAt(this.sizes, type.position);
+        if (known === null) throw new Error("Expected a shared memory layout");
+        return known.bytes;
+    }
 
     // Null for a type without a fixed size, and for one that is too large.
-    private measure(this: mut<SharedMemory>, program: Program, shapes: Shapes, type: TypeId, depth: uint32): uint32 | null {
-        const known = this.sizes.at(type.position);
-        if (known !== 0) return known - 1;
+    private measure(this: mut<SharedMemory>, program: Program, shapes: Shapes, type: TypeId, depth: uint32): Extent | null {
         if (depth === deepest) return null;
+        const known = rowAt(this.sizes, type.position);
+        if (known !== null) return known.height > deepest - depth ? null : known;
         // A class that no function of the program uses.
         if (!shapes.closed(type)) return null;
         const shape = shapes.at(type);
-        let size: uint32 | null = 0;
-        if (is<NumberShape>(shape)) size = width(shape.domain) / 8;
+        let size: Extent | null = null;
+        if (is<NumberShape>(shape)) size = new Extent(width(shape.domain) / 8, 1);
         else if (is<ObjectShape>(shape)) size = this.fields(program, shapes, shape, depth);
         else if (is<ArrayShape>(shape)) size = this.elements(program, shapes, shape, depth);
         else if (is<UnionShape>(shape)) size = this.arms(program, shapes, type, depth);
-        else size = plain(shape);
-        if (size !== null) this.sizes.replace(type.position, size + 1);
+        else {
+            const bytes = plain(shape);
+            if (bytes !== null) size = new Extent(bytes, 1);
+        }
+        if (size !== null) exchangeRow<Extent | null>(this.sizes, type.position, size);
         return size;
     }
 
-    private fields(this: mut<SharedMemory>, program: Program, shapes: Shapes, shape: ObjectShape, depth: uint32): uint32 | null {
+    private fields(this: mut<SharedMemory>, program: Program, shapes: Shapes, shape: ObjectShape, depth: uint32): Extent | null {
         // The object that comes out again is another one.
         const form = shape.form;
         if (form !== null && form.reference) return null;
         let total: uint32 = 0;
+        let height: uint32 = 1;
         for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
             const field = program.field(program.at(shape.fields, position));
             if (!field.content.owned()) return null;
             const size = this.measure(program, shapes, field.type, depth + 1);
             if (size === null) return null;
-            const next = joined(total, size);
+            if (size.height >= height) height = size.height + 1;
+            const next = joined(total, size.bytes);
             if (next === null) return null;
             total = next;
         }
-        return total;
+        return new Extent(total, height);
     }
 
-    private elements(this: mut<SharedMemory>, program: Program, shapes: Shapes, shape: ArrayShape, depth: uint32): uint32 | null {
+    private elements(this: mut<SharedMemory>, program: Program, shapes: Shapes, shape: ArrayShape, depth: uint32): Extent | null {
         const count = shape.length;
-        if (count === 0) return 0;
+        if (count === 0) return new Extent(0, 1);
         const size = this.measure(program, shapes, shape.element, depth + 1);
         if (size === null) return null;
-        return size > largest / count ? null : size * count;
+        return size.bytes > largest / count ? null : new Extent(size.bytes * count, size.height + 1);
     }
 
-    private arms(this: mut<SharedMemory>, program: Program, shapes: Shapes, type: TypeId, depth: uint32): uint32 | null {
+    private arms(this: mut<SharedMemory>, program: Program, shapes: Shapes, type: TypeId, depth: uint32): Extent | null {
         const count = program.types.alternativeCount(type);
         let widest: uint32 = 0;
+        let height: uint32 = 1;
         for (let position: uint32 = 0; position < count; position += 1) {
             const size = this.measure(program, shapes, program.types.alternative(type, position), depth + 1);
             if (size === null) return null;
-            if (size > widest) widest = size;
+            if (size.bytes > widest) widest = size.bytes;
+            if (size.height >= height) height = size.height + 1;
         }
-        return joined(widest, armBytes(count));
+        const bytes = joined(widest, armBytes(count));
+        return bytes === null ? null : new Extent(bytes, height);
     }
 }
 
