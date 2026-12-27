@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -63,26 +63,53 @@ export function scratch(name) {
     return mkdtempSync(join(root, name + "-"));
 }
 
+// A normal child may choose every status the supervisor uses. Only the guard
+// knows whether the group finished, even when both diagnostics are identical.
+let receipts, serial = 0;
+export function supervised(command, args, runner = launch, prefix = guard) {
+    let file;
+    const words = [...prefix];
+    if (runner === "timeout" || runner === process.execPath) {
+        receipts ??= scratch("completion");
+        file = join(receipts, String(++serial));
+        if (runner === "timeout") {
+            words.push("/bin/sh", "-c", '"$@"; status=$?; printf "%s" "$status" >"$0"; exit "$status"', file);
+        } else words.push("--completed", file);
+    }
+    words.push(command, ...args);
+    function completed(result) {
+        if (file && (!existsSync(file) || readFileSync(file, "utf8") !== String(result.code))) {
+            throw new Error("Supervisor did not confirm completion (status " + result.code + ")\n" + result.out + result.errors);
+        }
+        return result;
+    }
+    return { words, completed };
+}
+
 const capture = { encoding: "utf8", maxBuffer: 1 << 28 };
 
 // Keep the event loop free for a server which the program under test calls.
 export async function limitedAsync(command, args, cwd, check) {
+    const { words, completed } = supervised(command, args);
     const result = await new Promise((resolve, reject) => {
-        execFile(launch, [...guard, command, ...args], { ...capture, cwd }, (error, out, errors) => {
+        execFile(launch, words, { ...capture, cwd }, (error, out, errors) => {
             if (error && (typeof error.code !== "number" || error.signal || error.killed)) return reject(error);
             resolve({ code: error?.code ?? 0, out, errors });
         }).stdin.end();
     });
+    completed(result);
     if (check?.leaks && result.code === 0) requireClean(await limitedAsync("--leaks", [command, ...args], cwd));
     return result;
 }
 
 export function limited(command, args, options = {}, check) {
     const env = check?.env ? { ...(options.env ?? process.env), ...check.env } : options.env;
-    const child = spawnSync(launch, [...guard, command, ...args], { ...capture, ...options, env });
+    const { words, completed } = supervised(command, args);
+    const child = spawnSync(launch, words, { ...capture, ...options, env });
     if (child.error) throw child.error;
+    const result = completed({ code: child.status, out: child.stdout, errors: child.stderr });
     if (check?.leaks && child.status === 0) requireClean(limited("--leaks", [command, ...args], options));
-    return { code: child.status, out: child.stdout, errors: child.stderr };
+    return result;
 }
 
 // What the source itself can say: a value that is stored and never read, a constant condition, and an operand behind one.

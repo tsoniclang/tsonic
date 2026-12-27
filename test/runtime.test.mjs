@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, readdirSync, writeFileSync } from "node:fs";
 import test from "node:test";
-import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "./support/build.mjs";
+import { buildMojo, join, limited, scratch, supervised, memoryCheck, threadCheck } from "./support/build.mjs";
 import { writePatterns } from "./support/patterns.mjs";
 
 const folder = scratch("runtime"), options = ["-I", folder];
@@ -18,6 +18,24 @@ test("an ordinary scalar cannot acquire interior write access", () => {
         "    _ = lendstate(n)",
     ].join("\n") + "\n");
     assert.throws(() => buildMojo(path, options), /no matching function in call to 'lendstate'/);
+});
+
+test("a real exit 124 and expiry with identical output are distinct", () => {
+    const mac = process.platform === "darwin";
+    const runner = mac ? process.execPath : "timeout";
+    const prefix = mac ? [join(import.meta.dirname, "support/darwin.mjs"), "1", "160"] : ["--kill-after=2s", "1"];
+    function run(command, expired) {
+        const { words, completed } = supervised("/bin/sh", ["-c", command], runner, prefix);
+        const child = spawnSync(runner, words, { encoding: "utf8" });
+        assert.ifError(child.error);
+        const result = { code: child.status, out: child.stdout, errors: child.stderr };
+        assert.equal(result.code, 124, result.errors);
+        if (expired) assert.throws(() => completed(result), /did not confirm completion/);
+        else assert.equal(completed(result), result);
+        return result;
+    }
+    const printed = mac ? "echo 'Time exceeded 1 s' >&2; " : "";
+    assert.deepEqual(run(printed + "exit 124", false), run("sleep 8", true));
 });
 
 if (process.platform === "darwin") test("the Darwin supervisor preserves a timeout when the command forks", () => {

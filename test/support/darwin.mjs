@@ -1,11 +1,12 @@
 // Run one command and its descendants as a group. All checkouts on this Mac share the slots.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { closeSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { constants, homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const [seconds, mib, ...words] = process.argv.slice(2);
+const completed = words[0] === "--completed" ? words.splice(0, 2)[1] : null;
 const leaks = words[0] === "--leaks";
 const build = words[0] === "--build" || words[1] === "build";
 const [command, ...args] = leaks || words[0] === "--build" ? words.slice(1) : words;
@@ -112,5 +113,8 @@ child.on("close", async (code, signal) => {
     if (!failed && leaks && code === 0 && !clean) {
         console.error("Missing zero-leak report from /usr/bin/leaks");
         process.exitCode = 1;
-    } else if (!failed) process.exitCode = code ?? 128 + constants.signals[signal];
+    } else if (!failed) {
+        process.exitCode = code ?? 128 + constants.signals[signal];
+        if (completed && code !== null) writeFileSync(completed, String(code), { flag: "wx" });
+    }
 });
