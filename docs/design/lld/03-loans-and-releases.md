@@ -164,18 +164,23 @@ Declare a single binding as `ref` or `ref readonly` at its definition when it do
   requires exactly that installation. An early incoming failure leaves x
   intact. A failing old end still exposes the new x to the handler.
 
-In a synchronous body give the destination to the adjacent producer
-for an owned union result or a local copy of a Shared descriptor.
-Only FirstStore has no old occupant to lose.
-Require the same closed type, a whole temporary taken once, the placement
-grant at that take and no intervening work. Install at the producer's
-success and omit the temporary and its storage end. The result still
-belongs to the callee until the checked return. Failure before installation
-creates no result. Failure during cleanup follows the loss route once.
-For `const part = copy(items[i]);` write the bounds check then
-`part = items.Element(i).Copy();` at the checked copy. Keep its count.
-Omit an empty storage guard after removing its last temporary. Keep
-the temporary without the placement grant or on a different transfer.
+In a synchronous body give the adjacent producer a whole owned local
+or result at FirstStore. Require the same closed type, a whole temporary
+taken once, the placement grant at that take and no intervening work.
+Install only on success. Keep a result protected through its return and
+loss routes. Failure before installation creates no result. Do not move
+a store across an old end, a selector change or another effect.
+
+With the same grant at a consuming input, put an adjacent physical Copy
+or Take directly there. Keep its checked access, count and source clear.
+For `const part=copy(items[i]);` keep the bounds check, then write
+`part = items.Element(i).Copy();`. For `save(copy(item))` write
+`Save(item.Copy())` only when preceding inputs are already settled and no
+later input can fail before handoff. A tagged arm can take the copy
+directly. A borrow, conversion requiring a home, replacement, delayed
+handoff or missing grant keeps the temporary. Never substitute a borrow
+for an owned argument. Omit the eliminated temporary's storage end and
+a storage guard left empty. All checked actions remain at their sites.
 
 ## 7. Releases
 
