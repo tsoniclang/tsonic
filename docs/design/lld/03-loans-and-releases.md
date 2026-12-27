@@ -60,6 +60,8 @@ Load a scalar by value only for an equivalent read. A result or provider needing
 
 **A slot that names a place.** Keep the place of an immediate operation. A temporary that only names that place during the operation has no address variable. Evaluate the base, indices, arguments and right side once in the order and failure regions of Program. A field update on a local writes the field itself. For a call that takes a reference during the call only, pass a reference to the selected place with the requested access. Never reborrow the whole owner to access a field beside a live sibling.
 
+For `n += 1` through an unchanged `mut<int32>` input, a temporary loan used only to access that same referent can share the input binding. The borrow has no saved index, conversion or other evaluation. Each load and store stays at its checked step. If the temporary itself must be passed, stored or returned, keep its own representation unless part 0 grants placement at that use.
+
 A checked simultaneous use supplies the access for each operand. Keep the two values actually produced at the branch. For `if(c){p=a; q=b}else{p=b; q=a} edit(p,q)` with mutable loans from disjoint inputs, Rust can use the following form when there are no intervening effects.
 
     let (p, q) = if c { (&mut a, &mut b) } else { (&mut b, &mut a) };

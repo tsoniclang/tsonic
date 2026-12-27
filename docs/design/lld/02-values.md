@@ -194,6 +194,8 @@ In `s=s+(p?part():".")` failure or close before Replace leaves s intact. End the
 
 For the granted initial list append, keep suffix elements with their actual duties until Replace. Extend the destination Vec with `push` or `append`, preserving capacity and growing geometrically. Handle a failure before transfer with its supplied cleanup. For both types require linear total work only for the granted chain under part 0, Capacity and cost.
 
+For a fixed suffix of individual scalar additions in the same block, each addition can keep its value in a Rust local. Follow the granted Direct links. Evaluate each operand at its own step. At Replace push the saved values in that order and transfer the buffer. This avoids allocating a second Vec per iteration of `xs = [...xs, n]`. Keep the Vec for a dynamic suffix, an arm, or elements with release duties. Check both the allocation count over repeated growth and the old contents when a later operand fails.
+
 ### Scalar text
 
 Read UTF-8 by scalar boundary. Use part 24, Tables of Unicode, for case and trim. Convert UTF-16 offsets by counting encoded units. Use strict decoding and `char::from_u32`. Apply part 0, Results, for all position and conversion cases.
