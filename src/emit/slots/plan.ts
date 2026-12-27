@@ -1,4 +1,5 @@
 import { Id } from "@base/identity/id";
+import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, ReturnExit } from "@core/operations/control";
 import { Edge, wayLeft } from "@core/bodies/edge";
 import type { OperationId, OperationRow } from "@core/operations/operation";
@@ -6,6 +7,7 @@ import type { ScopeExit } from "@core/bodies/release";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { Outline } from "@program/rows/outline";
+import { frameBody } from "@program/targets/control/frames";
 import { project, type Projection } from "@program/targets/control/releases";
 import { Appends } from "./append.js";
 import { Homes } from "./home.js";
@@ -37,6 +39,37 @@ function keepResults(source: mut<Source>, projection: Projection): void {
     }
 }
 
+// A step lends its frame by address. A native closure over a stack cell
+// instead sees all its origins and cannot capture a wildcard.
+function wildcardCell(source: Source, id: OperationId, call: Call): boolean {
+    if (source.suspends() || !(source.holdsInputs(id) || source.layout.frames.inside(source.body, id))) return false;
+    const body = frameBody(source.program, source.layout.bodies, call);
+    return body !== null && (source.layout.frameReads(body) || source.layout.frameChanges(body));
+}
+
+// A visitor cannot take an uninitialized outer return variable or capture
+// a wildcard cell. Keep the affected loops in the caller's native scope.
+function captures(source: mut<Source>, outline: Outline, levels: Levels, variables: Variables, homes: Homes): void {
+    if (!source.visits) return;
+    for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
+        const operation = source.code.body.row(id).operation;
+        let first: OperationId | null = null;
+        if (is<Leave>(operation)) {
+            const result = resultAt(source, id);
+            if (result === null || variables.returned(result) || homes.stored(result)) continue;
+            const spot = variables.at(result);
+            if (spot === null) continue;
+            first = levels.at(spot);
+        } else if (!is<Call>(operation) || !wildcardCell(source, id, operation)) continue;
+        let block = outline.spot(id).block;
+        while (block !== 0 && (first === null || !outline.within(block, first))) {
+            const owner = new Id<OperationRow>(outline.owner(block) - 1);
+            if (is<Loop>(source.code.body.row(owner).operation)) source.requireRequests(owner);
+            block = outline.spot(owner).block;
+        }
+    }
+}
+
 // What is known about a body before it is written.
 export class Plan {
     readonly appends: Appends;
@@ -62,6 +95,7 @@ export class Plan {
         let homes = new Homes(source, outline, levels, variables, points);
         homes.groups(source, levels, variables, points);
         homes.join(source, spaces);
+        captures(source, outline, levels, variables, homes);
         for (let position: uint32 = 0; position < source.code.body.slotCount(); position += 1) {
             const slot = new Id<Slot>(position);
             if (homes.field(slot)) source.hold(slot);

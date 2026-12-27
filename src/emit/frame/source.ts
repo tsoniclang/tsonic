@@ -77,6 +77,7 @@ export class Source {
     readonly body: uint32;
     readonly looped: boolean;
     visits: boolean;
+    private requests: Uint32Vector;
     // The consuming entry of a synchronous producer has no resume points.
     running: boolean;
     readonly form: BodyForm;
@@ -117,6 +118,7 @@ export class Source {
         this.localRecords = zeros(0);
         const fillers = new Fillers(code.body);
         this.visits = false;
+        this.requests = zeros(0);
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
@@ -148,6 +150,13 @@ export class Source {
     holdsInputs(call: OperationId): boolean {
         return this.localRecords.count() !== 0 && this.localRecords.at(call.position) !== 0;
     }
+
+    requireRequests(this: mut<Source>, loop: OperationId): void {
+        if (this.requests.count() === 0) this.requests = zeros(this.code.body.operationCount());
+        this.requests.replace(loop.position, 1);
+    }
+
+    needsRequests(loop: OperationId): boolean { return this.requests.count() !== 0 && this.requests.at(loop.position) !== 0; }
 
     private widen(this: mut<Source>, id: OperationId, value: SlotId): void {
         this.arms.replace(value.position, 1);

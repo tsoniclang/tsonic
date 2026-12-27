@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { Action } from "@core/bodies/release";
+import type { ActionId } from "@core/bodies/release";
 import type { ConstantId } from "@core/storage/constant";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import type { LoopId } from "@core/storage/marks";
@@ -118,6 +118,17 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
     return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);
 }
 
+// An action tail can be shared by normal and failing routes.
+export class Stop implements ImplicitlyCopyable {
+    readonly action: ActionId;
+    readonly failing: boolean;
+
+    constructor(action: ActionId, failing: boolean) {
+        this.action = action;
+        this.failing = failing;
+    }
+}
+
 // Compiler state for a nested visitor. An exit from the body can leave
 // several enclosing visitors, one checked RunEnd at a time.
 export class Delivery implements ImplicitlyCopyable {
@@ -150,7 +161,7 @@ export class Frame {
     visitor: ExpressionId | null;
     stop: ExpressionId | null;
     delivery: Delivery | null;
-    stops: IdList<Action>;
+    stops: List<Stop>;
     reads: IdList<Binding>;
     private ends: Uint32Vector;
     // The fields of the frame of a body that waits.
@@ -191,7 +202,7 @@ export class Frame {
         this.visitor = null;
         this.stop = null;
         this.delivery = null;
-        this.stops = new IdList<Action>();
+        this.stops = createList<Stop>();
         this.reads = new IdList<Binding>();
         this.ends = new Uint32Vector(slots);
         this.fields = new FrameFields(slots);

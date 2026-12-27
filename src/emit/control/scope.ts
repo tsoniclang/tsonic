@@ -155,7 +155,7 @@ export class Scopes {
         const code: borrow<Verified> = this.source.code;
         const route = code.waiting(row.waiting).resume;
         const first = code.route(route).first;
-        this.actions(frame, first, null, null);
+        this.actions(frame, first, null, null, row.fails);
         return this.defer(frame, route, row.edge);
     }
 
@@ -371,7 +371,7 @@ export class Scopes {
             this.flags.apply(frame, id);
             this.flags.apply(frame, action);
             const first = this.source.code.route(failure.route).first;
-            this.actions(frame, first, null, null);
+            this.actions(frame, first, null, null, true);
             this.defer(frame, failure.route, null);
             if (rows.count() > 1) rest = this.branch(frame, id, rest, i === rows.count());
         }
@@ -442,7 +442,8 @@ export class Scopes {
             if (first !== null && (completed || (way !== null && way.same(wayLeft)))) frame.settled();
             if (rows.count() > 1) frame.enter();
             if (!completed) this.flags.apply(frame, id);
-            this.actions(frame, first, saved === null ? null : saved.outstanding, store);
+            const failed = failing(this.source.code.route(route).reason);
+            this.actions(frame, first, saved === null ? null : saved.outstanding, store, failed);
             if (way !== null && !completed && is<Edge>(site)) {
                 guard = this.defer(frame, route, way.same(wayFailed) ? null : site);
             }
@@ -452,7 +453,7 @@ export class Scopes {
         return guard;
     }
 
-    actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null, store: Id<Statement> | null): void {
+    actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null, store: Id<Statement> | null, failed: boolean): void {
         let current = first;
         let pending = child;
         while (current !== null) {
@@ -467,7 +468,7 @@ export class Scopes {
             if (is<RunEnd>(work) && this.plan.projection.work(id)) {
                 const step = this.source.code.release(work.step);
                 if (outstanding(this.source, step, pending) || this.plan.variables.unusedEnd(this.source, step)) this.flags.apply(frame, id);
-                else if (crosses(frame, this.source, step, id)) return;
+                else if (crosses(frame, this.source, step, id, failed)) return;
                 else this.run(frame, id, step, store);
                 pending = null;
             } else if (is<Lose>(work) && this.plan.projection.work(id)) {
@@ -479,11 +480,11 @@ export class Scopes {
                 const test = this.flags.value(work.flag);
                 frame.enter();
                 this.flags.apply(frame, id);
-                this.actions(frame, work.yes, pending, store);
+                this.actions(frame, work.yes, pending, store, failed);
                 const yes = frame.leave();
                 frame.enter();
                 this.flags.apply(frame, id);
-                this.actions(frame, work.no, pending, store);
+                this.actions(frame, work.no, pending, store, failed);
                 const no = frame.leave();
                 const firstBlock = frame.link.tree.block(yes);
                 const secondBlock = frame.link.tree.block(no);
@@ -565,7 +566,7 @@ export class Scopes {
         const body = frame.leave();
         const binding = frame.link.tree.bindings.add(new Binding("failure"));
         frame.enter();
-        this.actions(frame, route.first, null, store);
+        this.actions(frame, route.first, null, store, true);
         this.pass(frame, route.to);
         if (is<Possible>(failure)) this.defer(frame, failure.route, null);
         const error = reference(frame.link.tree, binding);

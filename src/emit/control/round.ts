@@ -1,11 +1,11 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Action } from "@core/bodies/release";
 import { Advance, type Loop, Produce, type Yield } from "@core/operations/control";
 import type { LoopId } from "@core/storage/marks";
 import type { OperationId } from "@core/operations/operation";
 import type { SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { appendRow, createList, popRow, rowCount } from "@platform/list";
 import { raises } from "../../layout/raising.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
@@ -18,7 +18,7 @@ import { Routine } from "../../tree/routine.js";
 import { Assign, Capturing, Evaluate, Handler, If, jumpContinue, Protect, Raise, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, member, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
-import { Delivery, type Frame, heldAs, Result } from "../frame/frame.js";
+import { Delivery, type Frame, heldAs, Result, type Stop } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { infallible } from "../releases/handler.js";
 import { movedOut } from "../slots/moved.js";
@@ -78,7 +78,7 @@ export class Walk {
 }
 
 export function walkOf(frame: Frame, source: Source, id: OperationId): Walk | null {
-    if (!source.layout.frames.walk(source.body, id, source.running)) return null;
+    if (!source.layout.frames.walk(source.body, id, source.running) || source.needsRequests(id)) return null;
     const request = source.code.request(id);
     if (request === null) throw new Error("Missing traversal request");
     const op = source.code.body.row(request).operation;
@@ -272,7 +272,7 @@ export class Round {
     constructor(frame: mut<Frame>, source: Source, walk: Walk, loop: Loop) {
         this.outer = frame.delivery;
         this.loop = frame.loop;
-        this.actions = frame.stops.count();
+        this.actions = rowCount(frame.stops);
         this.boundary = new Boundary(frame, walk);
         this.error = pending(frame, "body_error");
         const route = number(frame, "route");
@@ -312,20 +312,21 @@ export class Round {
         scopes.before(frame, walk.id);
         invokeProducer(frame, source, walk, this.boundary, visit);
         scopes.close(frame);
-        const count = frame.stops.count();
-        let pending = new IdList<Action>();
-        for (let i = this.actions; i < count; i += 1) pending.append(frame.stops.at(i));
-        frame.stops.truncate(this.actions);
-        for (let i: uint32 = 0; i < pending.count(); i += 1) {
-            const id = pending.at(i);
+        let pending = createList<Stop>();
+        while (rowCount(frame.stops) > this.actions) appendRow(pending, popRow(frame.stops));
+        let fails = false;
+        while (rowCount(pending) !== 0) {
+            const stop = popRow(pending);
+            if (stop.failing) fails = true;
+            const id = stop.action;
             const at = condition(frame, delivery.route, id.position + 1);
             frame.enter();
-            scopes.actions(frame, id, null, null);
+            scopes.actions(frame, id, null, null, stop.failing);
             const path = frame.leave();
             const after = frame.link.tree.block(path);
             frame.statement(new If(at, after, null));
         }
-        propagate(frame, source, scopes, this.error);
+        if (fails) propagate(frame, source, scopes, this.error);
         return delivery;
     }
 }
