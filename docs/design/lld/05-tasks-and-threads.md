@@ -49,8 +49,8 @@ execution. A take empties the source. Detaching converts the root to a
 managed reference and frees the handle before handing the execution to
 the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
 Choose backing per slot. Keep addressable records, retained descriptors,
-stored loans and local environments in one stable block. Captures use
-their existing context. Keep CLR locals and fields for independent
+stored loans and the caller cells of part 4 §6 in one stable block.
+Captures use their existing context. Keep CLR locals and fields for independent
 scalars, jobs, ErrorValue and plain owned records even in a body needing
 that block. A plain record needs neither a checked end nor physical
 storage cleanup. In `const box=new Box(7)` the copied constructor result

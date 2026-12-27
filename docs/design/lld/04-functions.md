@@ -189,11 +189,16 @@ Caller storage needs no corresponding free. The first eight frames use
 stack storage and growth transfers frames to a native block. No individual
 closure or box requires a separate work stack for recursive children.
 
-Use one stable caller cell for a closure or owned interface object only
-with `inside` from part 24 and stable placement for its lifetime. Otherwise
-use independent storage, including `for(const n of ns) last=()=>n`.
-Run the capture ends and their failure paths before freeing storage.
-Apply this to bound methods and external callbacks too.
+For a captured environment or an owned interface payload use one typed
+caller cell per construction site when part 24 proves `inside`. Store the
+cell on the stack or in part 5's stable block. For `const x:Sized=new Box(7)`
+read locally, pass the cell by ref to `Binding.Local<Box,SBox>`. Two such
+sites use two cells even with the same type. A loop reuses a site only
+after its previous ends. Without proof use independent storage, including
+`return new Box(7)` as Sized and `for(const n of ns) last=()=>n`.
+Use the same concrete end operation in both cases. Complete all ends
+including failure paths before freeing storage. Apply this to bound
+methods and external callbacks too.
 
 ## 7. Interface values
 
