@@ -501,9 +501,9 @@ The shared command owns `.tsonic` and replacement. The manifest contains
 `target`, `program` with version, `profile` (net11.0), evaluated framework,
 SDK and reference pack, qualified `host` or null, `start` (null for a library),
 `files`, `exports` in request order, `types`, `packages` and reference identities
-and content digests per part 7. Record each export’s root, exported spelling,
-CLR owner, method, signature, wait and failure flags. Use stable relative paths.
-Omit timestamps, installation prefixes and SDK products.
+and content digests per part 7. Record each export’s root, name, CLR owner,
+method, wait and failure flags. Use the public C# declaration from return type
+through parameter list as `signature`. Use stable relative paths without timestamps or installation prefixes.
 
 This is the whole output. A project in memory represents these files.
 The user's [SDK project](07-command.md) includes generated and runtime
@@ -545,8 +545,8 @@ collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.
 Under `types` list each generated public type transitively with kind, parts,
-origin, aliases with roots, qualified CLR name and `collided`. Keep private
-implementation types out. CLR aliases share one public definition.
+origin, other `aliases` as {module,name}, qualified CLR `type` and `collided`.
+Omit private types. For Weight also exported as Mass, list Mass on the one Weight definition.
 
 ### Reference ownership
 
