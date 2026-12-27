@@ -96,7 +96,7 @@ export function stateLanguage(syntax: mut<Syntax>): void {
         if (!is<Routine>(data) || !externalOperation(data)) continue;
         if (!stated) {
             let item = new Item("", new ModuleKey("", "", 0), "ast", "ast", new ItemPlace(null, itemWhole));
-            item.state(new Statement(subjectWhole, 0, new Fails(false)));
+            item.state(new Statement(subjectWhole, 0, new Fails("fails", false)));
             item.state(new Statement(subjectWhole, 0, new Requires(null)));
             item.state(new Statement(subjectWhole, 0, new AnyThread()));
             syntax.items.add(move(item));

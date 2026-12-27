@@ -109,8 +109,24 @@ export class OperationSupport implements ImplicitlyCopyable {
     }
 }
 
+// A missing fact on delayed work must remain distinguishable until the result fields are known.
+export class Failures implements ImplicitlyCopyable {
+    readonly entry: boolean;
+    readonly execution: boolean | null;
+    readonly close: boolean | null;
+
+    constructor(entry: boolean, execution: boolean | null, close: boolean | null) {
+        this.entry = entry;
+        this.execution = execution;
+        this.close = close;
+    }
+}
+
 export class OperationRule implements ImplicitlyCopyable {
     readonly mayFail: boolean;
+    readonly executionMayFail: boolean;
+    readonly closeMayFail: boolean;
+    readonly statedWork: boolean;
     // Whether it can return. Null if its result is a type parameter and nobody has said it.
     readonly ends: boolean | null;
     // Every thread can call it.
@@ -122,20 +138,22 @@ export class OperationRule implements ImplicitlyCopyable {
 
     readonly device: DeviceOperation | null;
 
-    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, support: OperationSupport, device: DeviceOperation | null) {
+    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport, device: DeviceOperation | null) {
         this.device = device;
-        this.mayFail = mayFail;
+        this.mayFail = failures.entry;
+        this.executionMayFail = failures.execution ?? true;
+        this.closeMayFail = failures.close ?? true;
+        this.statedWork = failures.execution !== null || failures.close !== null;
         this.ends = ends;
         this.independent = independent;
         this.condition = support.condition;
         this.unsupported = support.unsupported;
     }
 
-    applied(ends: boolean | null, reason: string | null): OperationRule {
-        return new OperationRule(this.mayFail, ends, this.independent, new OperationSupport(this.condition, reason), this.device);
+    applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
+        const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
+        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason), this.device);
     }
-
-    refused(reason: string): OperationRule { return this.applied(this.ends, reason); }
 }
 
 // The calls of the functions that come to one place of the result.

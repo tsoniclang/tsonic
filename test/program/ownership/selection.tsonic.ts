@@ -168,3 +168,14 @@ export function selectedLoans(): boolean {
     if (release === null || selected.loans.firstTo(release) === 0) return false;
     return local.of(new Id<Slot>(0)).count() === 0;
 }
+
+// The same program has failures in three different phases, each independent of the other two.
+export function externalEffects(): boolean {
+    const program = failingTicketProgram();
+    const check = program.external(new Id<ExternalKey>(1)).rules.effects;
+    const tick = program.external(new Id<ExternalKey>(2)).rules.effects;
+    const end = program.external(new Id<ExternalKey>(4)).rules.effects;
+    return check.mayFail && !check.executionMayFail && !check.closeMayFail
+        && !tick.mayFail && tick.executionMayFail && !tick.closeMayFail
+        && !end.mayFail && !end.executionMayFail && end.closeMayFail;
+}

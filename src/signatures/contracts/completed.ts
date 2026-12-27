@@ -10,7 +10,7 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import { DeclaredType } from "../../names/declarations/symbol.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import type { ExternalRules, RulesId } from "../../source/external.js";
+import type { ExternalRules, OperationRule, RulesId } from "../../source/external.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -335,7 +335,7 @@ export class Headers {
 
     // The contract of a function without a body.
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
-    refuse(this: mut<Headers>, id: RulesId, reason: string): void { this.declarations.refuse(id, reason); }
+    completeRules(this: mut<Headers>, id: RulesId, effects: OperationRule): void { this.declarations.completeRules(id, effects); }
 
     split(this: mut<Headers>, id: RulesId, places: owned<List<Place>>): void { this.declarations.split(id, move(places)); }
     placeCount(id: RulesId): uint32 { return this.declarations.placeCount(id); }

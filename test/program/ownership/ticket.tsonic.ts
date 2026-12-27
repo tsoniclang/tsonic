@@ -40,7 +40,7 @@ import { Call } from "../../../src/core/operations/call.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { CallSignature, Definition, Input } from "../../../src/core/storage/signature.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
-import { ExternalRules, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
+import { ExternalRules, Failures, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import { categoryOwner } from "../../../src/source/facts.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 
@@ -281,7 +281,7 @@ function makeBody(t: TicketTypes): Body {
 
 function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: string, result: TypeId): void {
     const source = new Definition(originAt(index + 2), new Id<ModuleKey>(0), name);
-    const effects = new OperationRule(index === 1, true, false, new OperationSupport(null, null), null);
+    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null), null);
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());

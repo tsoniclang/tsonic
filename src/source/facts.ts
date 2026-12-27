@@ -57,8 +57,13 @@ export function subjectNamed(name: string): Subject | null {
 }
 
 export class Fails implements ImplicitlyCopyable {
+    readonly name: string;
     readonly possible: boolean;
-    constructor(possible: boolean) { this.possible = possible; }
+
+    constructor(name: string, possible: boolean) {
+        this.name = name;
+        this.possible = possible;
+    }
 }
 
 export class Ends implements ImplicitlyCopyable {
@@ -368,7 +373,7 @@ export function factNamed(name: string, value: string): Fact | null {
     }
     if (possible === null) return null;
     if (name === "identity") return new Identity(possible);
-    if (name === "fails") return new Fails(possible);
+    if (name === "fails" || name === "failslater" || name === "failsclose") return new Fails(name, possible);
     if (name === "ends") return new Ends(possible);
     if (name === "reenters") return new Reenters(possible);
     return name === "keeps" ? new Keeps(possible) : null;
@@ -401,7 +406,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
         return first.key === "markerSite" ? first.value === second.value : first.field === second.field;
     }
     if (is<DeviceFact>(first)) return is<DeviceFact>(second) && first.name === second.name;
-    if (is<Fails>(first)) return is<Fails>(second);
+    if (is<Fails>(first)) return is<Fails>(second) && first.name === second.name;
     if (is<Ends>(first)) return is<Ends>(second);
     if (is<Reenters>(first)) return is<Reenters>(second);
     if (is<Keeps>(first)) return is<Keeps>(second);

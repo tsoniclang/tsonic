@@ -103,7 +103,8 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 | --- | --- | --- |
 | `fails` | `no` or `yes` at entry | yes |
 | `ends` | `yes`: it may end normally, `no` | yes |
-| Later execution and close of returned work | separate possible failures, executionMayFail and closeMayFail | yes for each applicable unknown, false when inapplicable |
+| `failslater` | `no` or `yes` for execution of returned work | yes when applicable |
+| `failsclose` | `no` or `yes` for closing returned work | yes when applicable |
 | `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
 | `keeps` | `no`, `yes`, for an input that is owned or copied | yes |
 | `calls` | during the call; later; how often; same or any thread; overlapping, also with itself | all of them: at once and later, often, on any thread, overlapping |
@@ -112,6 +113,8 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 | `sendable`, `shareable` | `no`, `yes`, `if`: its fields and type arguments decide, as for a class of the program | no |
 | `identity` of a handle | `yes`: every copy of the handle names the same object, so `===` compares objects; `no` | no |
 | `takes` of a type parameter | `plain`: numbers, truth values, texts, handles, functions and values made of these; `any`: every type whose values nobody has to finish. The library moves each value and releases it once, as its owner. | `plain` |
+
+`fails` concerns entry alone. `failslater` and `failsclose` apply separately when the result is or carries a task, sequence or asynchronous sequence. Stating either for a declaration whose result cannot carry work is IN10. When a type argument decides this, keep the possible effects until substitution. A result without work has both effects false. In a rules file the three facts take booleans. For `tick` in part 0, `{ "fails": false, "failsclose": false }` leaves later failure possible.
 
 **Facts that only a target uses.** The rules of the check hold whatever `reenters` and `repeated` of `calls` say. The frontend checks their form and does not hand them on. A target can keep the facts that it states itself by the id of the operation, like a link.
 
