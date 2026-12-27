@@ -25,6 +25,15 @@ export class Attributes {
 
     index(parent: uint32, name: string): uint32 { return this.records.get(`${parent}:${name}`) ?? 0; }
     has(parent: uint32, name: string): boolean { return this.records.has(`${parent}:${name}`); }
+    memorySafetyV2(doc: Document): boolean {
+        // HasCustomAttribute encodes Module row 1 as (1 << 5) | 7.
+        const index = this.index(39, "System.Runtime.CompilerServices.MemorySafetyRulesAttribute");
+        if (index === 0) return false;
+        const blob = doc.blob(index);
+        return blob.end - blob.at === 8 && blob.bytes.word(blob.at) === 1
+            && blob.bytes.long(blob.at + 2) === 2 && blob.bytes.word(blob.at + 6) === 0;
+    }
+
     context(doc: Document, parent: uint32): uint32 {
         const index = this.records.get(`${parent}:System.Runtime.CompilerServices.NullableContextAttribute`);
         if (index === null) { return 3; }

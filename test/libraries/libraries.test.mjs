@@ -126,8 +126,6 @@ test("read reference images without starting an SDK process", () => {
     const paths = pack(join(process.env.DOTNET_ROOT || join(process.env.HOME,".dotnet"),"packs"), "11.0.0", "net11.0");
     const {folder, file} = project();
     writeFileSync(file, "MZ");
-    const source = join(folder, "src");
-    cpSync(fileURLToPath(new URL("../../libraries",import.meta.url)), source, {recursive:true});
     const selected = ["System.Runtime.dll","System.ComponentModel.Annotations.dll"].map(name => {
         const path = paths.find(p => p.endsWith("/" + name));
         assert.ok(path, name);
@@ -140,11 +138,103 @@ test("read reference images without starting an SDK process", () => {
     const linq = paths.find(p => p.endsWith("/System.Linq.dll"));
     assert.ok(linq);
     selected.push(linq);
+    runReader(folder, selected, client);
+});
+
+function runReader(folder, selected, program) {
+    const source = join(folder, "src");
+    cpSync(fileURLToPath(new URL("../../libraries",import.meta.url)), source, {recursive:true});
     writeFileSync(join(source,"paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
-    writeFileSync(join(source,"main.ts"), client);
+    writeFileSync(join(source,"main.ts"), program);
     writeFileSync(join(folder,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["js"]}));
     writeFileSync(join(folder,"package.json"), '{"type":"module","private":true}');
     const start = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
     execFileSync(process.execPath,[start,"build"],{cwd:folder});
     execFileSync(process.execPath,["out/js/start.mjs"],{cwd:folder});
+}
+
+function sample(features) {
+    const {folder, file} = project();
+    writeFileSync(file, `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+<TargetFramework>net11.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+<Features>${features}</Features></PropertyGroup></Project>`);
+    writeFileSync(join(folder,"Sample.cs"), `using System;
+namespace Sample;
+public class MemorySizes {
+    public static int Count() => 2;
+}
+public class Values {
+    public static int Read(in int x) => x;
+    public static int Change(ref int x) => ++x;
+    public static int Bytes(Span<byte> xs) => xs.Length;
+    public static int Length(ReadOnlySpan<byte> xs) => xs.Length;
+    public static int Count() => 2;
+    public unsafe static int Flag;
+    public unsafe static int Fetch() => 2;
+}
+public class Items {
+    public Cursor GetEnumerator() => new Cursor();
+}
+public class Cursor : IDisposable {
+    public unsafe bool MoveNext() => false;
+    public int Current => 1;
+    public void Dispose() {}
+}
+public class SafeItems {
+    public SafeCursor GetEnumerator() => new SafeCursor();
+}
+public class SafeCursor : IDisposable {
+    public bool MoveNext() => false;
+    public int Current => 1;
+    void IDisposable.Dispose() {}
+}`);
+    execFileSync("dotnet", ["build", file, "-m:1", "-p:UseSharedCompilation=false"], { cwd:folder, timeout:60000 });
+    return join(folder,"bin/Debug/net11.0/app.dll");
+}
+
+test("the reader checks module rules, method and field markers and implicit iterator steps", () => {
+    const {folder} = project();
+    runReader(folder, [sample(""), sample("updated-memory-safety-rules")], `
+import { Reader } from "./describe";
+import { files } from "./paths";
+
+function expect(reader: mut<Reader>, owner: string, member: string, value: string): void {
+    const rows = reader.read("Sample", [owner], [member]);
+    for (const item of rows.items) {
+        if (item.name !== member) continue;
+        for (const fact of item.facts) {
+            if (fact.name !== "requires") continue;
+            if (fact.value !== value || (value === "text" && !fact.other.contains(item.id))) {
+                throw new Error(owner + "." + member + " requires " + fact.value);
+            }
+            return;
+        }
+    }
+    throw new Error("No evidence for " + member + " " + rows.error);
+}
+
+export function main(): void {
+    let pinned = new Reader(5000000, 200000);
+    pinned.assemblies.add(files[0], true);
+    let legacy = new Reader(5000000, 200000);
+    legacy.assemblies.add(files[0], false);
+    let modern = new Reader(5000000, 200000);
+    modern.assemblies.add(files[1], false);
+    for (const member of ["Read", "Change", "Bytes", "Length"]) {
+        expect(pinned, "Values", member, "text");
+        expect(modern, "Values", member, "nothing");
+    }
+    expect(pinned, "MemorySizes", "Count", "nothing");
+    expect(legacy, "Values", "Count", "text");
+    expect(modern, "Values", "Fetch", "text");
+    expect(modern, "Values", "Flag", "text");
+    expect(modern, "SafeItems", "GetEnumerator", "nothing");
+    const rows = modern.read("Sample", ["Items"], ["GetEnumerator"]);
+    for (const item of rows.items) if (item.name === "GetEnumerator") throw new Error("Implicit unsafe step");
+    for (const omitted of rows.omissions) {
+        if (omitted.name === "GetEnumerator" && omitted.reason.contains("MoveNext")) return;
+    }
+    throw new Error("No reason for the omitted step");
+}
+`);
 });

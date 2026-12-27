@@ -10,6 +10,7 @@ export class Assembly {
     readonly id: string;
     readonly path: string;
     readonly framework: boolean;
+    readonly memorySafetyV2: boolean;
     readonly content: string;
     readonly doc: Document;
     readonly members: Members;
@@ -22,7 +23,9 @@ export class Assembly {
         let doc = new Document(move(data));
         this.id = assembly(doc, 0);
         let members = new Members(doc);
-        this.attrs = new Attributes(doc, members);
+        const attrs = new Attributes(doc, members);
+        this.memorySafetyV2 = attrs.memorySafetyV2(doc);
+        this.attrs = move(attrs);
         this.aliases = forwards(doc);
         this.members = move(members);
         this.doc = move(doc);

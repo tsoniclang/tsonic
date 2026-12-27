@@ -43,12 +43,10 @@ class Parameters {
     text: string[];
     forms: string[];
     outputs: string[];
-    risky: boolean;
     constructor() {
         this.text = [];
         this.forms = [];
         this.outputs = [];
-        this.risky = false;
     }
 
     add(this: mut<Parameters>, item: mut<Item>, source: Assembly, type: Type, index: uint32): void {
@@ -68,7 +66,6 @@ class Parameters {
         }
         references(item.link, type);
         const form = annotated(type, output, flagsOfType, false);
-        if (type.name.endsWith("Ptr")) { this.risky = true; }
         if (output) {
             if (name.isEmpty || name === "returned") { throw new Error("Ambiguous out name"); }
             this.outputs.add(name + ": " + form.text);
@@ -137,7 +134,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         text = "{ " + params.outputs.join("; ") + " }";
     }
     if (name === "GetEnumerator" && sig.inputs.count === 0 && sig.result.definition !== 0 && (sig.result.definition & 3) === 0) {
-        text = iteration(source.doc, sig.result.definition >> 2);
+        text = iteration(source, sig.result.definition >> 2);
         item.link.result = "sequence:MoveNext:Current:Dispose";
     }
     const prefix = item.link.instance ? "" : "static ";
@@ -160,7 +157,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     item.key = prefix + item.name + generic + "(" + params.forms.join(",") + ")";
     item.text = name === ".ctor" ? "constructor" + args + ";" : prefix + item.name + args + ": " + text + ";";
     if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute")) { item.whole("ends", "no"); item.text = prefix + item.name + args + ": never;"; }
-    operation(item, source, params.risky || sig.result.reference || sig.result.name.endsWith("Ptr"));
+    operation(item, source, sig.result, sig.inputs);
     return move(item);
 }
 
@@ -244,6 +241,6 @@ export function fieldItem(source: Assembly, owner: string, row: uint32): Item {
     references(item.link, type);
     item.key = (item.link.instance ? "" : "static ") + name + "()";
     item.text = item.key + ": " + form.text + ";";
-    operation(item, source, type.name.endsWith("Ptr"));
+    operation(item, source, type, []);
     return move(item);
 }

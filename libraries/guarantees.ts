@@ -1,14 +1,37 @@
 import { Assembly } from "./packages/assemblies";
+import { Type } from "./packages/signatures";
 import { Fact, Item } from "./links";
 
-export function operation(item: mut<Item>, source: Assembly, risky: boolean): void {
+function ordinary(type: Type): boolean {
+    const name = type.name;
+    if (type.reference || name === "*" || name === "System.IntPtr" || name === "System.UIntPtr" ||
+        name === "System.Span\u00601" || name === "System.ReadOnlySpan\u00601") return false;
+    for (const arg of type.args) if (!ordinary(arg)) return false;
+    return true;
+}
+
+function uncheckedOwner(owner: string): boolean {
+    return owner === "System.Runtime.CompilerServices.Unsafe" || owner === "System.Reflection.Pointer" ||
+        owner === "System.Runtime.InteropServices.Marshal" || owner === "System.Runtime.InteropServices.MemoryMarshal" ||
+        owner === "System.Runtime.InteropServices.NativeMemory" || owner === "System.Runtime.InteropServices.CollectionsMarshal" ||
+        owner === "System.Runtime.InteropServices.ImmutableCollectionsMarshal";
+}
+
+// The CLR signature includes hidden out parameters and omitted defaults.
+export function noCondition(source: Assembly, owner: string, parent: uint32, result: Type, inputs: Type[]): boolean {
+    if (source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) return false;
+    if (source.memorySafetyV2) return true;
+    if (!source.framework || uncheckedOwner(owner) || !ordinary(result)) return false;
+    for (const type of inputs) if (!ordinary(type)) return false;
+    return true;
+}
+
+export function operation(item: mut<Item>, source: Assembly, result: Type, inputs: Type[]): void {
     item.whole("thread", "program");
     item.whole("fails", "yes");
     item.whole("reenters", "yes");
-    const owner = item.link.owner;
-    const unsafe = source.attrs.has(item.link.method * 32, "System.Runtime.CompilerServices.RequiresUnsafeAttribute");
-    if (source.framework && !unsafe && !risky && !owner.contains("Unsafe") && !owner.contains("Marshal") &&
-        !owner.contains("Memory") && !owner.contains("Pointer") && !owner.contains("InteropServices")) {
+    const parent = item.link.field === 0 ? item.link.method * 32 : item.link.field * 32 + 1;
+    if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");
     } else {
         const message = item.id + " requires safe memory access during the call, for retained inputs and on later uses of returned objects.";
