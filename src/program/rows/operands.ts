@@ -1,5 +1,5 @@
 import { IdList } from "../../base/identity/list.js";
-import type { BodyRows } from "../../core/bodies/body.js";
+import { type Body, bodyRows, type BodyRows } from "../../core/bodies/body.js";
 import { type InputSink, type SlotInput, visitInputs } from "../../core/bodies/inputs.js";
 import type { Operation } from "../../core/operations/operation.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
@@ -16,10 +16,10 @@ export class Operands implements InputSink {
         this.globals = new IdList<ModuleConstantKey>();
     }
 
-    read(this: mut<Operands>, rows: BodyRows, operation: Operation): void {
+    read(this: mut<Operands>, body: Body | BodyRows, operation: Operation): void {
         this.values.clear();
         this.globals.clear();
-        visitInputs(this, rows, operation);
+        visitInputs(this, bodyRows(body), operation);
     }
 
     input(this: mut<Operands>, _value: SlotInput): void {}

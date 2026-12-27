@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../operations/build.js";
-import type { BodyRows } from "./body.js";
+import { type Body, bodyRows, type BodyRows } from "./body.js";
 import { Call, ValueTarget } from "../operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "../operations/compute.js";
 import type { ModuleConstantId } from "../storage/key.js";
@@ -282,7 +282,8 @@ export function returnedTo(operation: Operation): SlotId | null {
 }
 
 // The slots that the operation fills. What is still in them is released from the last one to the first one.
-export function partSlots(rows: BodyRows, operation: Parts): IdList<Slot> {
+export function partSlots(body: Body | BodyRows, operation: Parts): IdList<Slot> {
+    const rows = bodyRows(body);
     let result = new IdList<Slot>();
     if (is<Unpack>(operation)) {
         for (let position: uint32 = 0; position < operation.parts.count; position += 1) result.append(rows.pool.at(operation.parts, position));

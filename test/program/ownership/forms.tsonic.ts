@@ -1,6 +1,10 @@
+import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
+import { written } from "../../../src/program/rows/order.js";
+import { Outline } from "../../../src/program/rows/outline.js";
+import { ticketProgram } from "./ticket.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { BodyRows } from "../../../src/core/bodies/body.js";
+import { type Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Inputs, partSlots, resultOf } from "../../../src/core/bodies/inputs.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call, ValueTarget } from "../../../src/core/operations/call.js";
@@ -12,14 +16,14 @@ import { Split } from "../../../src/core/operations/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/operations/transfer.js";
 import { Block } from "../../../src/core/storage/block.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
-import type { ClosureKey, DeliveryKey, ModuleConstantKey } from "../../../src/core/storage/key.js";
+import type { ClosureKey, InstanceKey, DeliveryKey, ModuleConstantKey } from "../../../src/core/storage/key.js";
 import type { LoopMark, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { domainInt32, domainInt64 } from "../../../src/names/declarations/standard.js";
-import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { Operands } from "../../../src/program/rows/operands.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
@@ -294,4 +298,23 @@ function group5(): boolean {
 
 export function builtInForms(): boolean {
     return group1() && group2() && group3() && group4() && group5();
+}
+
+export function bodyReaders(): boolean {
+    const program = ticketProgram();
+    const body: borrow<Body> = program.instance(new Id<InstanceKey>(0)).code.body;
+    const blocks = new Outline(body);
+    const order = written(body, body.root);
+    const makers = new Fillers(body);
+    if (order.count() !== 14 || !makers.original(new Id<Slot>(0))) return false;
+    let operands = new Operands();
+    for (let i: uint32 = 0; i < order.count(); i += 1) {
+        const id = order.at(i);
+        if (id.position !== i || !blocks.operation(body, blocks.spot(id)).same(id)) return false;
+        operands.read(body, body.row(id).operation);
+        if (operands.values.count() !== 0 || operands.globals.count() !== 0) return false;
+    }
+    const ticket = wholeSlot(body, new Id<Place>(0));
+    const maker = makers.source(new Id<Slot>(4));
+    return ticket !== null && ticket.position === 0 && maker !== null && maker.position === 10;
 }

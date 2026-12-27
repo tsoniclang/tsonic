@@ -194,13 +194,13 @@ function copied(program: Program, body: Body): boolean {
 }
 
 function agree(body: Body): boolean {
-    const order = written(body.rows, body.root);
+    const order = written(body, body.root);
     const outline = new Outline(body);
     let block: uint32 = 0;
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = order.at(position);
         const spot = outline.spot(id);
-        if (!outline.operation(body.rows, spot).same(id) || !outline.within(0, id)) return false;
+        if (!outline.operation(body, spot).same(id) || !outline.within(0, id)) return false;
         if (spot.block > block) block = spot.block;
         if (spot.block === 0) continue;
         const owner = new Id<OperationRow>(outline.owner(spot.block) - 1);

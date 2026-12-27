@@ -1,7 +1,7 @@
 import type { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { IdList } from "../../base/identity/list.js";
-import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Block } from "../storage/block.js";
 import type { Capture } from "../operations/build.js";
 import { type LoopMark, rootScope, type ScopeId, type ScopeMark } from "../storage/marks.js";
@@ -98,4 +98,10 @@ export class Body {
     scopeCount(): uint32 { return this.rows.scopes.count(); }
     loopCount(): uint32 { return this.rows.loops.count(); }
     placeCount(): uint32 { return this.rows.places.count(); }
+}
+
+// Internal row access for readers shared with the builder before it has completed a Body.
+export function bodyRows(body: Body | BodyRows): borrow<BodyRows, body> {
+    if (is<Body>(body)) return body.rows;
+    return body;
 }

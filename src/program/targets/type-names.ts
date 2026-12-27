@@ -199,7 +199,8 @@ export class TypeNames {
         for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
             const row = program.rows.aliases.at(new Id<ExportedAlias>(i));
             if (!this.selected(row.root)) continue;
-            if (this.primary.insert(row.type.position, 0, rowCount(this.aliases)) === null) appendRow(this.aliases, row);
+            this.primary.insert(row.type.position, 0, rowCount(this.aliases));
+            appendRow(this.aliases, row);
         }
     }
 

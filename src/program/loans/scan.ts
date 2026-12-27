@@ -12,7 +12,7 @@ import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType, Payl
 import type { Operation, OperationRow } from "../../core/operations/operation.js";
 import type { Parts, Unpack, UnpackList } from "../../core/operations/parts.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
-import { Release, type ReleaseStep } from "../../core/bodies/release.js";
+import type { Release } from "../../core/bodies/release.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Pin, type Unpin, Write } from "../../core/operations/transfer.js";
@@ -229,8 +229,8 @@ function checkResults(table: LoanTable, at: LoanBody, first: uint32, operation: 
 // A release lends the value to the hook of its type.
 function scanReleases(table: mut<LoanTable>, at: LoanBody): void {
     for (let position: uint32 = 0; position < at.facts.releases.count(); position += 1) {
-        const step = at.facts.releases.at(new Id<ReleaseStep>(position));
-        if (!is<Release>(step) || step.plain) continue;
+        const step = at.facts.releases.at(new Id<Release>(position));
+        if (step.plain) continue;
         const released = at.nodes.released(step.type);
         if (released !== null) table.lend(at.places.start(step.place), released, at.number, step.place);
     }

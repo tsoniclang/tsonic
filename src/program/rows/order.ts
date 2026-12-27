@@ -1,7 +1,7 @@
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Block } from "../../core/storage/block.js";
-import type { BodyRows } from "../../core/bodies/body.js";
+import { type Body, bodyRows, type BodyRows } from "../../core/bodies/body.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { blocksOf } from "../../core/bodies/walk.js";
 import { rowAt, rowCount } from "../../platform/list.js";
@@ -47,7 +47,8 @@ function open(blocks: mut<OpenBlocks>, rows: BodyRows, id: OperationId): void {
 }
 
 // All operations of a body as they are written, an operation before those in its blocks.
-export function written(rows: BodyRows, root: Block): IdList<OperationRow> {
+export function written(body: Body | BodyRows, root: Block): IdList<OperationRow> {
+    const rows = bodyRows(body);
     let result = new IdList<OperationRow>();
     let blocks = new OpenBlocks();
     blocks.push(root);

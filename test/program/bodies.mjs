@@ -13,6 +13,7 @@ export async function checkBodyForms() {
     assert.equal(api.blockOrder(), true);
     assert.equal(api.ticketTrace(), true);
     const rows = await compileClient("test/program/ownership/forms.tsonic.ts");
+    assert.equal(rows.bodyReaders(), true);
     assert.equal(rows.operationForms(), true);
     assert.equal(rows.pathInputs(), true);
     assert.equal(rows.builtInForms(), true);
