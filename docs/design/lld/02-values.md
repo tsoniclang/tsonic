@@ -111,15 +111,19 @@ Use pattern binding to project the chosen payload whenever possible. For an eras
 
     type Item = Circle | string | int32;
 
-    pub enum Union_1 { Circle(Circle), Text(Text), Int32(i32) }
+    pub enum Union_1 {
+        Nominal_c26b02cc(Circle), Int32_1adaaabc(i32), String_1027a409(Text)
+    }
     #[derive(Clone, Copy)]
-    enum Union_1_Loan<'a> { Circle(&'a Circle), Text(&'a Text), Int32(i32) }
+    pub enum Union_1_Loan {
+        Nominal_c26b02cc(NonNull<Circle>), Int32_1adaaabc(i32), String_1027a409(NonNull<Text>)
+    }
 
 - `A | B | null` uses `Option<Union_1>`. A niche is an optimization. ABI and correctness do not depend on its presence.
-- The name of an arm is that of its type, with a number if it is taken. The order of the arms is that of the program.
-- **A test** is `matches!(x, Union_1::Circle(_))`, or `is_some`. A test of several arms names all of them, `Union_1::Circle(_) | Union_1::Text(_)`, and Rust makes the shortest comparison of tags.
+- Name each arm by its part in the manifest. Use the type kind, an underscore and part 24’s closed code, including any extension. Use this spelling for the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
+- **A test** is `matches!(x, Union_1::Int32_1adaaabc(_))` or `is_some`. A test of several arms joins their patterns with `|`.
 - Use a pattern at the place. Combine a proved conversion into a Rust match only if the order and access stay identical. Missing alternatives in the native match must be excluded by the checked proof. Use a safe invariant failure for an impossible arm. Do not introduce unsafe unreachable code to satisfy exhaustiveness.
-- `Widen` from a payload can be `Union_2::Circle(x)`. A conversion between enums remaps each checked arm. Share one conversion only for identical source and target representation, access and admitted alternatives.
+- `Widen` from a payload can be `Union_2::Int32_1adaaabc(x)`. A conversion between enums remaps each checked arm. Share one conversion only for identical source and target representation, access and admitted alternatives.
 - **From a value that is only `null`** a union needs nothing. What gave it still runs: it is a statement of its own at its place, and the union is `None`.
 
 | Other form | Why it is not used |
