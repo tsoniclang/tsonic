@@ -4,8 +4,10 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select } from "@core/bodies/release";
 import { type Verified, neverFails } from "@core/bodies/verified";
 import { AfterLoop, Caller, CallerError, Closer, Completed, type Context, Finalizer, First, Handler,
-    LoopBody, LoopStep, Next, Possible, ResumeWaiting, type RouteId, Shorten, type Start,
+    LoopBody, LoopStep, Next, Paused, Possible, ResumeWaiting, type RouteId, Shorten, Start,
     type StartId, Stop, Value } from "@core/bodies/ways";
+import { Yield } from "@core/operations/control";
+import { Edge } from "@core/bodies/edge";
 import type { OperationId } from "@core/operations/operation";
 import { Write } from "@core/operations/transfer";
 import type { Slot } from "@core/storage/slot";
@@ -109,7 +111,7 @@ export class Ending {
         const route = this.code.route(id);
         const to = route.to;
         this.actions(tree, route.first, at, out);
-        if (is<First | Next | Completed>(to)) return;
+        if (is<First | Next | Completed | Paused>(to)) return;
         if (is<ResumeWaiting>(to)) {
             const resume = this.code.waiting(to.waiting).resume;
             return this.route(tree, resume, new Position(this.code.arrival(id), false), out);
@@ -132,7 +134,7 @@ export class Ending {
             const args = tree.expressions.run(new IdList<Expression>());
             const stop = tree.expressions.add(new Builtin("unreachable!", args, false));
             out.append(tree.addStatement(new Evaluate(stop)));
-        } else throw new Error("Paused must be emitted at a suspension");
+        } else throw new Error("Unknown destination");
     }
 
     private result(tree: mut<Tree>, value: Value): Id<Expression> {
@@ -178,7 +180,7 @@ export class Ending {
             } else if (is<RunEnd>(work) && this.plan.work(id)) {
                 const release = this.code.release(work.step);
                 const when = release.when;
-                const consume = first !== null && first.same(id) && at.closed;
+                const consume = at.closed && first !== null && first.same(id) && this.claim(at.context, release);
                 const step = new Position(at.context, consume);
                 if (is<ByFlag>(when)) {
                     let guarded = new IdList<Statement>();
@@ -207,6 +209,16 @@ export class Ending {
         }
     }
 
+    // A Yield without an item duty starts directly with an unrelated end.
+    // A pending wait always disposes its own outstanding work first.
+    private claim(context: Start | Context, release: Release): boolean {
+        if (!is<Start>(context)) return false;
+        const edge = context.site;
+        if (!is<Edge>(edge)) return false;
+        const op = this.code.body.row(edge.operation).operation;
+        return !is<Yield>(op) || is<IfReady>(release.when);
+    }
+
     private run(tree: mut<Tree>, id: ActionId, at: Position, out: mut<IdList<Statement>>): void {
         const work = this.code.action(id).work;
         if (!is<RunEnd>(work)) throw new Error("Expected checked end");
@@ -226,7 +238,12 @@ export class Ending {
         if (value === null) throw new Error("Missing checked end place");
         const path = code.body.place(release.place);
         const root = path.root;
-        if (!is<Id<Slot>>(root) || (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual)) return value;
+        if (!is<Id<Slot>>(root)) return value;
+        if (this.frame.uses.producer(root)) {
+            const held = tree.expressions.add(new Method(value, "take"));
+            return tree.expressions.add(new Method(held, "unwrap"));
+        }
+        if (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual) return value;
         const address = tree.expressions.add(new Address(value, false, false));
         const read = tree.verified(new Method(address, "read"));
         return detached(tree, this.frame, code, release.place, read);

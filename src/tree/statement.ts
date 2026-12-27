@@ -194,6 +194,42 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
+// Start has no value. A Yield offers one owner and its disposal function.
+export class Offer implements ImplicitlyCopyable {
+    readonly value: Id<Expression> | null;
+    readonly release: uint32;
+    readonly closed: Block | null;
+    constructor(value: Id<Expression> | null, release: uint32, closed: Block | null) {
+        this.value = value;
+        this.release = release;
+        this.closed = closed;
+    }
+}
+
+export class RequestExits implements ImplicitlyCopyable {
+    readonly exhausted: Block;
+    readonly failed: Block | null;
+    readonly closed: Block | null;
+    constructor(exhausted: Block, failed: Block | null, closed: Block | null) {
+        this.exhausted = exhausted;
+        this.failed = failed;
+        this.closed = closed;
+    }
+}
+
+export class Request implements ImplicitlyCopyable {
+    readonly source: Id<Binding>;
+    readonly target: Id<Binding>;
+    readonly waits: boolean;
+    readonly exits: RequestExits;
+    constructor(source: Id<Binding>, target: Id<Binding>, waits: boolean, exits: RequestExits) {
+        this.source = source;
+        this.target = target;
+        this.waits = waits;
+        this.exits = exits;
+    }
+}
+
 export class Delivery implements ImplicitlyCopyable {
     readonly task: Id<Expression>;
     readonly target: Id<Binding> | null;
@@ -275,7 +311,7 @@ export class Group implements ImplicitlyCopyable {
     constructor(body: Block) { this.body = body; }
 }
 
-export type Statement = CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

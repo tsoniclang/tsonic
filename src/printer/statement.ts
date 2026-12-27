@@ -4,7 +4,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
 import { quote } from "./words.js";
-import { Group, CatchError, Selection, Installed, FilledObject, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -36,7 +36,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<ReadNext>(row)) return readNext(out, tree, row);
     if (is<Group>(row)) return sequence(out, tree, row.body);
     if (is<CatchError>(row)) return caught(out, row);
-    if (is<Delivery>(row)) return delivery(out, tree, row);
+    if (is<Offer | Request | Delivery>(row)) return suspension(out, tree, row);
     if (is<End>(row)) return end(out, tree, row);
     if (is<Finish>(row)) return finish(out, tree, row);
     if (is<Finalized>(row)) return finalized(out, tree, row);
@@ -348,6 +348,74 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
         out.text(" ");
         block(out, tree, failed);
     }
+}
+
+function suspension(out: mut<Writer>, tree: Tree, row: Offer | Request | Delivery): void {
+    if (is<Offer>(row)) return offer(out, tree, row);
+    if (is<Request>(row)) return request(out, tree, row);
+    delivery(out, tree, row);
+}
+
+function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
+    const value = row.value;
+    if (value === null) out.text("match items.start()");
+    else {
+        out.text("match items.give(");
+        expression(out, tree, value);
+        if (row.release === 2) out.text(", tsonic_runtime::TryRelease::try_release)");
+        else if (row.release === 1) out.text(", |item| { tsonic_runtime::Release::release(item); Ok(()) })");
+        else out.text(", |_| Ok(()))");
+    }
+    out.text(".await {");
+    out.depth += 1;
+    out.line();
+    out.text("tsonic_runtime::task::Delivery::Delivered(()) => (),");
+    out.line();
+    out.text("tsonic_runtime::task::Delivery::Failed(_) => unreachable!(),");
+    out.line();
+    out.text("tsonic_runtime::task::Delivery::Closed(closed) => ");
+    failureExit(out, tree, row.closed);
+    out.depth -= 1;
+    out.line();
+    out.text("};");
+}
+
+function request(out: mut<Writer>, tree: Tree, row: Request): void {
+    const name = binding(tree, row.source);
+    const target = binding(tree, row.target);
+    out.text("match ");
+    out.text(name);
+    out.text(".take().unwrap()");
+    out.text(row.waits ? ".next().await {" : ".next() {");
+    out.depth += 1;
+    out.line();
+    out.text("tsonic_runtime::sequence::Advance::Item(rest, value) => {");
+    out.depth += 1;
+    out.line();
+    out.text(name);
+    out.text(" = Some(rest);");
+    out.line();
+    const held = tree.bindings.at(row.target).manual;
+    if (held) out.text("unsafe { ");
+    out.text(target);
+    out.text(held ? ".write(value) };" : " = value;");
+    out.depth -= 1;
+    out.line();
+    out.text("},");
+    out.line();
+    out.text("tsonic_runtime::sequence::Advance::Exhausted => ");
+    block(out, tree, row.exits.exhausted);
+    out.text(",");
+    out.line();
+    out.text("tsonic_runtime::sequence::Advance::Failed(error) => ");
+    failureExit(out, tree, row.exits.failed);
+    out.text(",");
+    out.line();
+    out.text("tsonic_runtime::sequence::Advance::Closed(closed) => ");
+    failureExit(out, tree, row.exits.closed);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }
 
 function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {

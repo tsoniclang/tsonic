@@ -43,6 +43,9 @@ export class Frame implements ImplicitlyCopyable {
     // A finalizer can replace an ordinary result without a language
     // release. Keep Rust ownership until the selected return takes it.
     pending(code: Verified, slot: SlotId): boolean {
+        // The traversal source is absent during a request, after exhaustion
+        // and on failure. Only an Item restores it before executing the body.
+        if (this.uses.producer(slot)) return true;
         if (code.waitingCount() === 0 || this.building(slot)) return false;
         const row = code.body.slot(slot);
         return isResult(row) && !this.layout.releasing.has(row.type);

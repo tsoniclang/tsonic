@@ -2,7 +2,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { late, nesting, Site, type Nesting } from "@program/reads/nesting";
 import type { OperationId, Operation } from "@core/operations/operation";
 import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compute";
-import { Choose } from "@core/operations/control";
+import { Advance, Choose, Produce } from "@core/operations/control";
 import { Write } from "@core/operations/transfer";
 import { Call } from "@core/operations/call";
 import { Id } from "@base/identity/id";
@@ -13,7 +13,7 @@ import { InputSlot, type Slot } from "@core/storage/slot";
 import { FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
-import { is, move, type borrow, type uint32 } from "@platform/core";
+import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 
 // A grant is per operand. The Rust tree records its inverse only for a
 // single-use result whose storage is a scalar expression. Other values
@@ -22,10 +22,11 @@ function scalar(operation: Operation): boolean {
     return is<Arithmetic | Unary | Convert | Not | Compare>(operation);
 }
 
-function inputs(code: Verified, answers: Nesting): Uint32Vector {
+function inputs(code: Verified, answers: Nesting, producers: mut<Uint32Vector>): Uint32Vector {
     let sites = zeros(code.body.operationCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
+        if (is<Advance>(operation) && is<Produce>(operation.item)) producers.replace(operation.source.position, 1);
         let suffix = scalar(operation) || is<Choose | Write | Call>(operation);
         const reads = code.uses(id);
         for (let j = reads.count; j > 0; j -= 1) {
@@ -48,13 +49,18 @@ export class Uses {
 
     private readonly placement: Nesting;
     private readonly consumers: Uint32Vector;
+    private readonly producers: Uint32Vector;
 
     constructor(fillers: Fillers, code: Verified) {
         this.fillers = fillers;
         const placement = nesting(code, late);
-        this.consumers = inputs(code, placement);
+        let producers = zeros(code.body.slotCount());
+        this.consumers = inputs(code, placement, producers);
+        this.producers = move(producers);
         this.placement = move(placement);
     }
+
+    producer(slot: Id<Slot>): boolean { return this.producers.at(slot.position) !== 0; }
 
     spares(id: OperationId): boolean { return this.placement.spares(id); }
 

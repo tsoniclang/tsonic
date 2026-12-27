@@ -441,3 +441,20 @@ test("the checked request creates one iterator and retains each round's index", 
     assert.match(body, /let mut iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?match iter\1\.next\(\)/);
     assert.match(body, /Some\(\(at, _\)\) => at as u32/);
 });
+
+test("a producer restores its owner only when the request delivers an item", () => {
+    const { project, diagnostic } = emit(`
+        function* rows(): Sequence<int32> { yield 7; yield 9; }
+        export function run(): int32 {
+            let total: int32 = 0;
+            for (const item of rows()) { total += item; if (total > 0) break; }
+            return total;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /items\.start\(\)\.await/);
+    assert.equal(body.match(/items\.give\(/g)?.length, 2);
+    assert.match(body, /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, value\) => \{\s*\1 = Some\(rest\);/);
+    assert.match(body, /Advance::Exhausted =>/);
+});

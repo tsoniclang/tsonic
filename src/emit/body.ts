@@ -8,11 +8,11 @@ import type { Outline } from "@program/rows/outline";
 import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
-import { detach, launch, wait } from "./control/suspend.js";
+import { detach, launch, Outcomes, request, wait } from "./control/suspend.js";
 import { starts, boundary, replacements, traversal } from "./control/control.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
-import { Advance, Element, Entry, Scalar, Background, Await, Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
+import { Advance, Element, Entry, Produce, Scalar, Start, Yield, Background, Await, Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
@@ -90,7 +90,14 @@ export class Writer {
                 this.ending.paths(tree, starts(code, id, wayLeft), false, out);
                 continue;
             }
-            if (is<Await>(op)) {
+            if (is<Advance>(op)) {
+                const read = this.advance(tree, program, code, id, op);
+                if (is<Refusal>(read)) return read;
+                out.append(tree.addStatement(read));
+                if (!is<Produce>(op.item)) this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
+                continue;
+            }
+            if (is<Await | Start | Yield>(op)) {
                 const delivery = wait(tree, this.ending, program, id);
                 out.append(tree.addStatement(delivery));
                 continue;
@@ -136,7 +143,6 @@ export class Writer {
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
         const op = code.body.row(id).operation;
-        if (is<Advance>(op)) return this.advance(tree, program, code, id, op);
         if (is<Background>(op)) return detach(tree, this.ending, program, id);
         if (is<Begin>(op)) {
             const fields = program.fieldsOf(op.type);
@@ -177,17 +183,20 @@ export class Writer {
         return new Branch(condition, a, b);
     }
 
-    private advance(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, op: Advance): Statement | Refusal | null {
+    private advance(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, op: Advance): Statement | Refusal {
         let ended = new IdList<Statement>();
-        this.ending.paths(tree, starts(code, id, wayEnded), false, ended);
+        const paths = is<Produce>(op.item) ? new Outcomes(code, id) : null;
+        if (paths === null) this.ending.paths(tree, starts(code, id, wayEnded), false, ended);
+        else this.ending.paths(tree, paths.ended, false, ended);
         const reason = this.write(tree, program, op.end, this.outline.inside(id), ended);
         if (reason !== null) return reason;
         const exhausted = tree.block(ended);
+        if (paths !== null) return request(tree, this.ending, op, paths, exhausted);
         const item = op.item;
         if (is<Element>(item)) return new ReadNext(id.position, this.frame.name(item.at), "element", exhausted);
         if (is<Entry>(item)) return new ReadNext(id.position, this.frame.name(item.at), "entry", exhausted);
         if (is<Scalar>(item)) return new ReadNext(id.position, this.frame.name(item.value), "scalar", exhausted);
-        return null;
+        return internal("traversal item", siteOf(program, code.body.row(id).origin));
     }
 
     private sibling(block: uint32): uint32 {
