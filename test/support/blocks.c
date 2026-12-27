@@ -41,6 +41,11 @@ void KGEN_CompilerRT_AlignedFree(void *block) {
     next(block);
 }
 
+// The waiting comparisons run on one loop. Count only proven pending returns.
+static long pending_turns;
+void tsonic_pending_turn(void) { pending_turns++; }
+long tsonic_pending_turns(void) { return pending_turns; }
+
 long tsonic_blocks_made(void) { return made; }
 long tsonic_blocks_open(void) { return open_blocks; }
 
