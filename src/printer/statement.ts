@@ -122,33 +122,26 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
 }
 
 function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
-    const current = tree.element(row.target);
-    if (current !== null) {
-        out.text("let ");
-        out.text(binding(tree, current));
-        out.text(";");
-        out.line();
-    }
-    out.text(binding(tree, row.target));
-    out.text(" = match iter");
-    out.text(decimal(row.request));
-    out.text(".next() {");
-    out.depth += 1;
-    out.line();
+    out.text("let Some(");
     if (row.item === "element") {
+        const current = tree.element(row.target);
         if (current === null) throw new Error("Missing iterator element");
-        out.text("Some((at, item)) => { ");
+        out.text("(at, ");
         out.text(binding(tree, current));
-        out.text(" = item; at as u32 },");
-    } else if (row.item === "entry") out.text("Some((at, _, _)) => at,");
-    else if (row.item === "scalar") out.text("Some(ch) => u32::from(ch),");
+        out.text(")");
+    } else if (row.item === "entry") out.text("(at, _, _)");
+    else if (row.item === "scalar") out.text("ch");
     else throw new Error("Unknown iterator item");
-    out.line();
-    out.text("None => ");
+    out.text(") = iter");
+    out.text(decimal(row.request));
+    out.text(".next() else ");
     block(out, tree, row.exhausted);
-    out.depth -= 1;
+    out.text(";");
     out.line();
-    out.text("};");
+    out.text(binding(tree, row.target));
+    if (row.item === "element") out.text(" = at as u32;");
+    else if (row.item === "entry") out.text(" = at;");
+    else out.text(" = u32::from(ch);");
 }
 
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {

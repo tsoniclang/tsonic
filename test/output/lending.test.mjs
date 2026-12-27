@@ -461,8 +461,8 @@ test("the checked request creates one iterator and retains each round's index", 
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.equal(body.match(/\.enumerate\(\)/g)?.length, 1);
-    assert.match(body, /let mut iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?match iter\1\.next\(\)/);
-    assert.match(body, /Some\(\(at, item\)\) => \{ (_v\d+) = item; at as u32 \}[\s\S]*?= \(\*\1\);/);
+    assert.match(body, /let mut iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?let Some\(\(at, _v\d+\)\) = iter\1\.next\(\) else \{/);
+    assert.match(body, /let Some\(\(at, (_v\d+)\)\)[\s\S]*?= at as u32;[\s\S]*?= \(\*\1\);/);
     assert.doesNotMatch(body, /\.as_ptr\(\)\.add\(/);
 });
 

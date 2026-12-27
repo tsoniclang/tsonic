@@ -39,6 +39,8 @@ const checked = new Set(["divisions", "sieve", "matrix", "sorted", "points", "mi
 const repeats = { spread: 512, transfer: 512, middle: 512, copyWords: 32, floatText: 4096 };
 const limits = {
     passed: 2.50, stored: 2.50, // Part 8 §6. The producer is erased across the parameter or field.
+    records: 1.5, // Part 8 §6. Conditional addition versus Rust's vectorized filter and sum.
+    countedWords: 1.5, // Map insertion receives an owned key even on a hit.
     joined: 1.5, // Each list element claims and releases a Text. The Rust client borrows.
     cuts: 3.0, // Part 8. Positions keep their sources and check both against the receiver before the order check.
 };
