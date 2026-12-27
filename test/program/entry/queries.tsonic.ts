@@ -9,6 +9,7 @@ import { type Route, type Action, RunEnd } from "../../../src/core/bodies/releas
 import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
+import { ClosureBuild } from "../../../src/core/operations/build.js";
 import { Copy } from "../../../src/core/operations/transfer.js";
 import { allOf } from "../../../src/instances/kept.js";
 import { tidy } from "../../../src/instances/tidy.js";
@@ -330,4 +331,25 @@ export function publicResults(program: Program): List<string> {
 
 export function aliasCleanup(program: Program): boolean {
     return program.rows.cleanup(program.alias(0).type) !== null;
+}
+
+// Each row names the building body, the arrow, its instance and its only capture type.
+export function nestedArrows(program: Program): List<uint32> {
+    let result = createList<uint32>();
+    const bodies = new BodyList(program);
+    appendRow(result, program.rows.closures.count());
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+            const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+            if (!is<ClosureBuild>(operation)) continue;
+            if (operation.captures.count !== 1) throw new Error("Expected one capture");
+            const capture = body.rows.captures.at(body.rows.pool.at(operation.captures, 0));
+            appendRow(result, number);
+            appendRow(result, bodies.closure(operation.body));
+            appendRow(result, program.rows.closures.at(operation.body).owner.position);
+            appendRow(result, body.rows.slots.at(capture.value).type.position);
+        }
+    }
+    return move(result);
 }

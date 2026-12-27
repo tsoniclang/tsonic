@@ -566,3 +566,32 @@ test("comparing public field order cannot extend the codes of the class or its u
     assert.equal(before.length, 6);
     assert.deepEqual(api.publicResults(compile(files, ["p.t.ts"], forms)), before);
 });
+
+test("each generic instance owns its outer arrow and a distinct arrow inside it", () => {
+    const program = compile({ "entry.ts": `
+function observe<T>(v: T): void {}
+function nest<T>(v: T): void {
+    const outer = (): void => { const inner = (): void => observe<T>(v); inner(); };
+    outer();
+}
+export function run(): void { nest<int32>(1); nest<boolean>(true); }
+` });
+    const [count, ...rows] = api.nestedArrows(program);
+    assert.equal(count, 4);
+    assert.equal(rows.length, 16);
+    const edges = new Map(), targets = new Set();
+    for (let i = 0; i < rows.length; i += 4) {
+        const [parent, child, owner, type] = rows.slice(i, i + 4);
+        edges.set(parent, { child, owner, type: api.typeText(program, type) });
+        targets.add(child);
+    }
+    assert.equal(targets.size, 4);
+    const instances = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
+    for (const name of ["int32", "boolean"]) {
+        const owner = instances.indexOf(`nest<${name}>`);
+        assert.ok(owner >= 0);
+        const outer = edges.get(owner), inner = edges.get(outer.child);
+        assert.deepEqual([outer.owner, inner.owner], [owner, owner]);
+        assert.deepEqual([outer.type, inner.type], [name, name]);
+    }
+});

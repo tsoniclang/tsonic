@@ -152,6 +152,26 @@
       "rule": "the body of an arrow decides between overloads",
       "cases": [
         {
+          "name": "a-longer-arrow-in-every-overload",
+          "source": [
+            "function g(step: (x: int32) => int32): int32 { return step(4); }",
+            "function g(step: (x: boolean) => boolean): int32 { return step(true) ? 1 : 2; }",
+            "export function f(): int32 { return g((x, extra) => x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ARROW01", "at": "x", "start": 184, "end": 185, "related": [] }]
+        },
+        {
+          "name": "the-first-untyped-input-after-a-written-one",
+          "source": [
+            "function g(step: (x: int32) => int32): int32 { return step(4); }",
+            "function g(step: (x: boolean) => boolean): int32 { return step(true) ? 1 : 2; }",
+            "export function f(): int32 { return g((x: int32, extra) => x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ARROW01", "at": "extra", "start": 194, "end": 199, "related": [] }]
+        },
+        {
           "name": "body-decides-1",
           "source": [
             "function g(step: (x: int32) => int32): int32 { return step(4); }",
