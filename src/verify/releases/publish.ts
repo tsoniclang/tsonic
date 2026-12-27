@@ -27,7 +27,8 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { Fallible } from "../obligations/fallible.js";
 import { NewPlace, type Replacement } from "../places/journal.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, noReleases, OwnerStep, PartStep } from "../places/lists.js";
-import type { Records } from "../places/records.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Holdings, Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/chains.js";
 import { dutyNothing, dutyPlain } from "../state/evidence.js";
 import { present, unsure } from "../state/state.js";
@@ -95,6 +96,13 @@ function conversion(records: Records, facts: mut<Facts>, id: OperationId): Id<Co
     const details = new ConversionDetails(count === 1 ? payload : null, absent, records.body.slot(op.result).content);
     const possible = facts.pool.run(arms);
     return facts.conversions.add(new Conversion(op.from, op.to, possible, details));
+}
+
+// Collect the duties of shared departures before publication borrows the records.
+export function planPublication(records: mut<Records>, held: mut<Holdings>, reports: mut<Reports>): WorkAt | null {
+    let work = new WorkAt(records.points);
+    if (!work.collect(records, held, reports)) return null;
+    return move(work);
 }
 
 export class Publication {
