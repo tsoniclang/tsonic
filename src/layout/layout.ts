@@ -77,7 +77,7 @@ export class Layout {
         this.slices = move(slices);
         const places = placesOf(program, selection.contents);
         this.boxes = new Boxes(places);
-        this.clones = needsClone(program, places, this.boxes);
+        this.clones = needsClone(program, selection, places, this.boxes);
         this.test = context.test;
         this.lazyConstants = zeros(program.constants());
         this.unsafeCalls = zeros(program.externals());

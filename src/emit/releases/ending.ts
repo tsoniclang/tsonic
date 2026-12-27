@@ -13,7 +13,8 @@ import { Error, type ImplicitlyCopyable, type borrow, is, move, type mut, type o
 import type { Program } from "@program/rows/program";
 import type { Projection } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
-import { Address, Builtin, type Expression, Method } from "../../tree/expression.js";
+import { fieldName, identity, structPath } from "../../layout/class.js";
+import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
 import { Branch, CatchError, Destroy, End, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { failedEnd } from "../control/control.js";
@@ -135,8 +136,24 @@ export class Ending {
     }
 
     private result(tree: mut<Tree>, value: Value): Id<Expression> {
+        const receiver = this.frame.building(value.slot);
+        if (receiver && this.frame.assembled) {
+            const type = this.code.body.slot(value.slot).type;
+            let fields = new IdList<Initializer>();
+            for (let i: uint32 = 0; i < this.frame.fields; i += 1) {
+                const part = tree.read(this.frame.field(i));
+                const name = fieldName(this.program, this.frame.layout.fields, type, i);
+                fields.append(tree.initializers.add(new Initializer(name, part)));
+            }
+            const parts = tree.initializers.run(fields);
+            return tree.expressions.add(new ObjectValue(structPath(type), parts, identity(this.program, type)));
+        }
         const answer = taken(tree, this.frame, this.program, value.slot);
         if (answer === null) throw new Error("Missing checked result");
+        const binding = this.frame.name(value.slot);
+        if (receiver && tree.bindings.at(binding).guarded !== 0) {
+            return tree.expressions.add(new Detached(binding, null, answer));
+        }
         if (!this.frame.pending(this.code, value.slot)) return answer;
         const held = tree.expressions.add(new Method(answer, "take"));
         return tree.expressions.add(new Method(held, "unwrap"));

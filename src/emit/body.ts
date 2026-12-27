@@ -99,6 +99,8 @@ export class Writer {
                 this.ending.flags.declare(tree, this.ending.plan, op.mark, out);
                 const reason = this.write(tree, program, op.body, this.outline.inside(id), out);
                 if (reason !== null) return reason;
+            } else if (is<Begin>(op) && this.frame.assembled && this.frame.building(op.result)) {
+                // The constructor transfers its field locals at the selected Caller.
             } else if (is<Complete>(op)) {
                 const name = this.frame.name(op.object);
                 if (tree.bindings.at(name).guarded !== 0) out.append(tree.addStatement(new FilledObject(name)));

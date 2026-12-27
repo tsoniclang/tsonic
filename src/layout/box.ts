@@ -1,10 +1,12 @@
+import type { Selection } from "@program/targets/selection/selection";
+import { rowAt, rowCount } from "@platform/list";
 import type { TypeContents } from "@program/types/type-contents";
 import { Circles } from "@base/order/circles";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, move, type uint32 } from "@platform/core";
+import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindNominal, kindBoolean, kindIndex, kindEntry, kindAbsence, kindArray, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -41,10 +43,12 @@ export class Boxes {
 // The verified Copy operation grants permission. This walk only decides
 // whether Rust can duplicate the representation without calling Clone.
 // Use the same in-place edges as boxing. A loan field is already a pointer.
-export function needsClone(program: Program, places: Graph, boxes: Boxes): Uint32Vector {
+export function needsClone(program: Program, selection: Selection, places: Graph, boxes: Boxes): Uint32Vector {
     let marks = zeros(program.types.count());
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const row = rowAt(selection.demand, i);
+        const type = row.subject;
+        if (!is<Id<TypeRow>>(type) || row.reason !== "Type") continue;
         const kind = program.types.kind(type);
         if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) continue;
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
@@ -52,7 +56,7 @@ export function needsClone(program: Program, places: Graph, boxes: Boxes): Uint3
             const external = row !== null && row.form.external !== null;
             if (!external && !boxes.has(type) && program.copies(type)) continue;
         }
-        marks.replace(i, 1);
+        marks.replace(type.position, 1);
     }
     places.spread(marks);
     return move(marks);
