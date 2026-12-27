@@ -58,7 +58,7 @@ An ambient module is one whose exports can be used in every file of a package wi
 | M4 | Two ambient modules with the same exported name: LINK02 where the name is used, and not before. An import in the file settles it. |
 | M5 | An ambient module that exports a name of the language is an error in `tsonic.json` (LINK02), one for each name. |
 | M6 | A module that is not found is LINK07 at its place in `tsonic.json`. So is a path such as `"./own"`: the list has names of libraries. In either case keep the package on the list of those missing a module. Suppress unknown names in that package because this module could supply them. |
-| M7 | The list holds for this package only, not for the libraries that it uses. |
+| M7 | The list holds for this package only. A library it uses has its own list. A file never asks itself for an ambient name. |
 | M8 | It gives names and nothing more: no members for types that exist, and no code that runs. A name that is not used is not in the output. |
 | M9 | A module for one target can be in the list. A file for all targets that uses one of its names has LINK09 at the name. A file for this target can use it. First compare declarations for M4, then check availability. For the same declaration one unrestricted route to the requested type or value is enough, in either order. A type-only export supplies no value. |
 | M10 | A file can pass on an ambient name with `export { Math };`, as it can with an imported one. |

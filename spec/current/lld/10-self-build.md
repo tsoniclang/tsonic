@@ -124,7 +124,7 @@ The checker uses these forms:
 | `{file="main.ts" entry="main" refused="ENTRY02"}` | Select this file as the application entry for a refusal or a `result="compiles"` check. Without an explicit entry these checks use a library. |
 | `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
 
-In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
+For a native example call an exported function by name. Use literal arguments and answers (text, numbers including big integers, `Infinity` and `NaN`, booleans, `null`, or arrays of these). Give one answer per call in a nonempty list, or spread a single result as in `[...items()]`. Use `throws` with a single call. In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
 
 For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js`, `mojo`, `csharp`, `rust` and `json` blocks with the same project have paths relative to the package folder. Mark a JavaScript file or `package.json` for JavaScript, a Mojo file for Mojo, a C# file for C# and a Rust file for Rust. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
 
