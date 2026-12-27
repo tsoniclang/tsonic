@@ -35,7 +35,7 @@ The other functions add to the project from top to bottom:
 | Function | Adds |
 | --- | --- |
 | `addModule(project, instance, module, bytes)` | A module: its package, its name in the package, and its text in UTF-8. Do not change the bytes before `checkSource` returns. |
-| `nameModule(project, logical, diagnostic)` | Other paths for the last module. Imports are resolved from the logical path. Diagnostics show the other one. Without this call both are the name of the module. |
+| `nameModule(project, logical, physical, diagnostic)` | Paths for the last module. The logical path identifies the module across targets. Relative imports start from the physical path. Diagnostics show the diagnostic path. All three default to the module name. |
 | `addRoot(project, instance, module)` | A root |
 | `reservedLibraryReason(name)` | Why `tsonic`, `tsonic/…` and `tsonic:…` cannot name a library, or `null` for other names. The compiler reports LINK07 for these imports without asking for them. A mapping for a reserved name is IN10. |
 | `mapModule(project, owner, specifier, instance, module)` | What an import without a relative path means in the package `owner` |
@@ -53,7 +53,7 @@ api.limitEvaluation(project, 100000, 64, 1000000);
 const text = new TextEncoder();
 api.addModule(project, "shapes", "src/square.ts", text.encode("export function area(side: int32): int32 { return side * side; }"));
 api.addModule(project, "app", "main.ts", text.encode('import { area } from "shapes"; export function floor(): int32 { return area(4); }'));
-api.nameModule(project, "main.ts", "app/main.ts");
+api.nameModule(project, "main.ts", "main.ts", "app/main.ts");
 api.mapModule(project, "app", "shapes", "shapes", "src/square.ts");
 api.addRoot(project, "app", "main.ts");
 
