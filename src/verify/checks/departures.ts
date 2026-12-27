@@ -12,7 +12,7 @@ import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
 import { Breaking, Continuing, Returning, Unreachable, Value, ClosingBody,
     Normal, NoSuchOutcome, Raising, type Reason, Void } from "../../core/bodies/ways.js";
-import { validOldPart, validProof, validShortening } from "./evidence.js";
+import { validIntervals, validOldPart, validProof, validShortening } from "./evidence.js";
 import { Call } from "../../core/operations/call.js";
 import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -160,14 +160,16 @@ export function validInstall(checked: Verified, write: OperationId, route: Route
 export class Blocks {
     loops: Uint32Vector;
     scope: Uint32Vector;
+    outer: Uint32Vector;
     parent: Uint32Vector;
     arm: Uint32Vector;
     enclosing: Uint32Vector;
     sibling: Uint32Vector;
 
-    constructor(blocks: uint32, operations: uint32, loops: uint32) {
+    constructor(blocks: uint32, operations: uint32, loops: uint32, scopes: uint32) {
         this.loops = zeros(loops);
         this.scope = zeros(blocks);
+        this.outer = zeros(scopes);
         this.parent = zeros(blocks);
         this.arm = zeros(blocks);
         this.enclosing = zeros(operations);
@@ -191,7 +193,9 @@ export class Blocks {
                 if (is<Loop>(parent)) this.loops.replace(parent.mark.position, this.enclosing.at(owner));
                 const side: uint32 = child.first ? 0 : is<Protect>(parent) && parent.handler !== null && child.last && parent.finalizer !== null ? 2 : 1;
                 this.arm.replace(next, side);
-                scope = is<Scope>(parent) ? parent.mark.position : this.scope.at(this.enclosing.at(owner));
+                const outside = this.scope.at(this.enclosing.at(owner));
+                scope = is<Scope>(parent) ? parent.mark.position : outside;
+                if (is<Scope>(parent)) this.outer.replace(scope, outside);
             }
             this.scope.replace(next, scope);
             for (let j: uint32 = 0; j < block.count; j += 1) {
@@ -580,7 +584,7 @@ export function validDepartures(checked: Verified): boolean {
     const n = facts.starts.count();
     if (facts.answers.count() !== n || facts.spans.count() !== n || facts.replaced.count() !== n) return false;
     if (facts.arrivals.count() !== facts.routes.count() || facts.boundaries.count() !== checked.body.rows.scopes.count()) return false;
-    let blocks = new Blocks(facts.blocks.count(), checked.body.rows.operations.count(), checked.body.rows.loops.count());
+    let blocks = new Blocks(facts.blocks.count(), checked.body.rows.operations.count(), checked.body.rows.loops.count(), checked.body.scopeCount());
     if (!blocks.check(checked)) return false;
     let starts = new Starts(n);
     for (let i: uint32 = 0; i < facts.routes.count(); i += 1) {
@@ -592,5 +596,5 @@ export function validDepartures(checked: Verified): boolean {
         const id = new Id<Start>(i);
         if (!validSite(checked, blocks, id) || !starts.insert(facts.starts.at(id), i)) return false;
     }
-    return listed(checked, starts, blocks);
+    return listed(checked, starts, blocks) && validIntervals(checked, blocks);
 }

@@ -1,6 +1,7 @@
+import { Edge, wayClosed } from "../../../src/core/bodies/edge.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { Action, always, Flag, FlagChange, Impossible, LivePath, LivePlace, Release, RunEnd, type Start,
+import { Action, always, Flag, FlagChange, Impossible, LivePath, LivePlace, Release, RunEnd, ScopeExit, type Start,
     Support, SupportDetails } from "../../../src/core/bodies/release.js";
 import { type Facts, None, type Subject, Use, type UseAction, UseDetails, useEnd, usePut, useRead, useTake } from "../../../src/core/bodies/verified.js";
 import { ResolvedEffect } from "../../../src/core/bodies/ways.js";
@@ -9,7 +10,7 @@ import type { ScopeMark } from "../../../src/core/storage/marks.js";
 import type { Place, Step } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
-import type { mut, uint32 } from "../../../src/platform/core.js";
+import { is, type mut, type uint32 } from "../../../src/platform/core.js";
 import { ownedPassing, readPassing, type TypeId } from "../../../src/types/rows/type-rows.js";
 
 function oneUse(f: mut<Facts>, at: Id<OperationRow> | Id<Action>, action: UseAction, source: Subject): Run<Use> {
@@ -62,4 +63,49 @@ export function saved(f: mut<Facts>, change: string): Run<LivePlace> {
     const path = new LivePath(f.pool.run(rights), new Run<Slot>(0, 0), new Run<Start>(0, 0), false);
     const owner = f.live.add(new LivePlace(place, change !== "duty", null, path));
     return f.pool.single(owner);
+}
+
+export function twistIntervals(facts: mut<Facts>, change: string): void {
+    if (change === "duplicate scope") {
+        const last = new Id<ScopeExit>(facts.exits.count() - 1);
+        const row: ScopeExit = facts.exits.at(last);
+        const empty = facts.exits.add(new ScopeExit(row.scope, row.start, row.first, row.first));
+        let exits = new IdList<ScopeExit>();
+        exits.append(empty);
+        exits.append(last);
+        facts.spans.exchange(row.start, facts.pool.run(exits));
+    }
+    if (change === "wrong interval") {
+        const exit = facts.exits.pop();
+        const rootEnd = new Id<Action>(1);
+        facts.exits.add(new ScopeExit(new Id<ScopeMark>(1), exit.start, rootEnd, null));
+    }
+    // Ticket's first root exit is 0+. Its other two belong to the
+    // resumptions of an error and a close. The first G exit is empty.
+    let root = false;
+    for (let i: uint32 = 0; i < facts.exits.count(); i += 1) {
+        const row: ScopeExit = facts.exits.at(new Id<ScopeExit>(i));
+        const empty = new Run<ScopeExit>(0, 0);
+        if (row.scope.position === 2 && change === "missing empty") facts.spans.exchange(row.start, empty);
+        const site = facts.starts.at(row.start).site;
+        if (row.scope.position === 4 && change === "include holding" && is<Edge>(site) && site.way.same(wayClosed)) {
+            const spans = facts.spans.at(row.start);
+            let changed = new IdList<ScopeExit>();
+            changed.append(facts.exits.add(new ScopeExit(row.scope, row.start, new Id<Action>(0), null)));
+            for (let j: uint32 = 1; j < spans.count; j += 1) changed.append(facts.pool.at(spans, j));
+            facts.spans.exchange(row.start, facts.pool.run(changed));
+            return;
+        }
+        if (row.scope.position !== 0) continue;
+        if (change === "missing root" && !root || change === "missing resumed" && root) {
+            facts.spans.exchange(row.start, empty);
+            return;
+        }
+        if (change === "truncated interval") {
+            const replacement = facts.exits.add(new ScopeExit(row.scope, row.start, null, null));
+            facts.spans.exchange(row.start, facts.pool.single(replacement));
+            return;
+        }
+        root = true;
+    }
 }

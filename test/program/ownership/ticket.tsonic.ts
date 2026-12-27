@@ -341,7 +341,8 @@ function cross(f: mut<Facts>, ids: mut<IdList<ScopeExit>>, s: Id<Start>, sc: uin
 function leaving(f: mut<Facts>, s: Id<Start>, index: uint32, way: EdgeWay, w: WaitingId | null): void {
     let exits = new IdList<ScopeExit>();
     if (index === 5 || index === 6) cross(f, exits, s, 2, null);
-    if (index === 11) cross(f, exits, s, 4, way.same(wayClosed) ? new Id<Action>(0) : null);
+    // On close X ends the frame's holding before leaving A. A has no owner left.
+    if (index === 11) cross(f, exits, s, 4, null);
     const abrupt = way.same(wayFailed) || way.same(wayClosed);
     if (index === 9 || abrupt) cross(f, exits, s, 3, null);
     if (index === 2 || abrupt) cross(f, exits, s, 1, null);

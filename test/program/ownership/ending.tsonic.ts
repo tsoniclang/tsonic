@@ -74,7 +74,8 @@ function boundary(f: mut<Facts>, row: Start, answer: Answer, work: ActionId | nu
     const id = f.starts.add(row);
     f.answers.append(answer);
     f.replaced.append(null);
-    if (work === null) f.spans.append(new Run<ScopeExit>(0, 0));
+    // The failed end has consumed the last owner but still crosses the root.
+    if (work === null && !is<FailedEnd>(row.site)) f.spans.append(new Run<ScopeExit>(0, 0));
     else f.spans.append(f.pool.single(f.exits.add(new ScopeExit(rootScope(), id, work, null))));
     return id;
 }
@@ -158,6 +159,8 @@ function splitEnd(f: mut<Facts>): ActionId {
             const action = row.closing === null ? ordinary : close;
             starts.add(new Start(new FailedEnd(action), row.waiting, row.closing));
             f.answers.exchange(id, row.closing === null ? fail : duringClose);
+            const rest = f.exits.add(new ScopeExit(rootScope(), id, null, null));
+            f.spans.exchange(id, f.pool.single(rest));
         } else starts.add(row);
     }
     f.starts = move(starts);
@@ -177,7 +180,7 @@ function failingFacts(): Facts {
     let exits = new Arena<ScopeExit>();
     for (let i: uint32 = 0; i < f.exits.count(); i += 1) {
         const exit: ScopeExit = f.exits.at(new Id<ScopeExit>(i));
-        if (exit.scope.same(rootScope()) && f.starts.at(exit.start).closing !== null) {
+        if (exit.first !== null && exit.scope.same(rootScope()) && f.starts.at(exit.start).closing !== null) {
             exits.add(new ScopeExit(rootScope(), exit.start, close, exit.after));
         } else exits.add(exit);
     }

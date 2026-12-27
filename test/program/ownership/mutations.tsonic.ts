@@ -37,6 +37,7 @@ import type { ResultBinding } from "../../../src/types/rows/origins.js";
 import { mutablePassing, ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { validateBody, validOperands, validTree } from "../../../src/verify/checks/coverage.js";
 
+import { twistIntervals } from "./ticket-uses.tsonic.js";
 import { ticketBody, ticketCandidate, ticketFacts } from "./ticket.tsonic.js";
 
 function add(rows: mut<BodyRows>, op: Operation): OperationId {
@@ -217,6 +218,10 @@ export function emptyBody(change: string): boolean {
     const empty = new Empty(change === "foreign block" ? new Id<Block>(1) : block);
     if (change !== "no empty") {
         const id = boundary(facts, empty, answer, change);
+        if (change !== "missing spans" && change !== "no root interval") {
+            const exit = facts.exits.add(new ScopeExit(rootScope(), id, null, null));
+            facts.spans.exchange(id, facts.pool.single(exit));
+        }
         if (change !== "omitted boundary") ids.append(id);
         if (change === "duplicate") ids.append(boundary(facts, empty, answer, "valid"));
     }
@@ -416,20 +421,7 @@ export function ticketMutation(change: string): boolean {
     let facts = ticketFacts();
     let body = ticketBody();
     if (change === "missing error") body.error = null;
-    if (change === "duplicate scope") {
-        const last = new Id<ScopeExit>(facts.exits.count() - 1);
-        const row: ScopeExit = facts.exits.at(last);
-        const empty = facts.exits.add(new ScopeExit(row.scope, row.start, row.first, row.first));
-        let exits = new IdList<ScopeExit>();
-        exits.append(empty);
-        exits.append(last);
-        facts.spans.exchange(row.start, facts.pool.run(exits));
-    }
-    if (change === "wrong interval") {
-        const exit = facts.exits.pop();
-        const rootEnd = new Id<Action>(1);
-        facts.exits.add(new ScopeExit(new Id<ScopeMark>(1), exit.start, rootEnd, null));
-    }
+    twistIntervals(facts, change);
     if (change === "missing action use") facts.actionUses.exchange(new Id<Action>(1), new Run<Use>(0, 0));
     if (change === "lost backing" || change === "lost index") twistLive(facts, change);
     if (change === "wrong use" || change === "swapped uses") twistUse(facts, change);
@@ -524,7 +516,7 @@ export function nestedTransfer(change: string): boolean {
         f.arrivals.append(new Context(w, null));
     }
     const checked = new Verified(move(body), move(f));
-    let blocks = new Blocks(checked.facts.blocks.count(), checked.body.rows.operations.count(), 1);
+    let blocks = new Blocks(checked.facts.blocks.count(), checked.body.rows.operations.count(), 1, checked.body.scopeCount());
     return blocks.check(checked) && validContext(checked, blocks, cut, answer);
 }
 

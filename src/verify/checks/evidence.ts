@@ -1,3 +1,4 @@
+import type { Blocks } from "./departures.js";
 import type { Conditions } from "../places/conditions.js";
 import { fits } from "../../base/order/range.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
@@ -11,14 +12,15 @@ import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd, type Frame,
     frameError, frameExhausted, frameRequest, frameValue, Caller, Paused, Possible, ResumeWaiting, type Route, Start,
-    type StartId, type Site, Suspend, type WaitingId } from "../../core/bodies/release.js";
+    type StartId, type Site, Suspend, type WaitingId, type Destination, Completed, Empty, FailedEnd, Finalizer, Handler, Install,
+    LoopBody, LoopStep, AfterLoop, Next } from "../../core/bodies/release.js";
 import { type Facts, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
 import { ExcludedArm, Normal, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
 import { Call, elementUse } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
 import { Advance, Await, Choose, Leave, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { FieldStep, type Place } from "../../core/storage/place.js";
+import { FieldStep, type Place, type Taken } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 
@@ -267,27 +269,158 @@ function delivers(checked: Verified, route: Route, to: Caller): boolean {
     const value = reason.result;
     return is<Value>(value) && value.type.same(result.type) && value.slot.same(result.slot) && value.mode.same(result.mode);
 }
-function validIntervals(checked: Verified, id: StartId, crossed: mut<Uint32Vector>): boolean {
-    const facts: borrow<Facts> = checked.facts;
-    const spans = checked.exits(id);
-    if (!fits(spans.first, spans.count, facts.pool.count())) return false;
-    for (let j: uint32 = 0; j < spans.count; j += 1) {
-        const exit = facts.pool.at(spans, j);
-        if (exit.position >= facts.exits.count()) return false;
-        const row = facts.exits.at(exit);
-        if (!row.start.same(id) || row.scope.position >= checked.body.rows.scopes.count()) return false;
-        if (crossed.at(row.scope.position) === id.position + 1) return false;
-        crossed.replace(row.scope.position, id.position + 1);
-        let at = row.first;
-        let limit = facts.actions.count();
-        while (at !== null && (row.after === null || !at.same(row.after))) {
-            if (limit === 0 || at.position >= facts.actions.count()) return false;
-            const action = facts.actions.at(at);
-            if (!action.scope.same(row.scope)) return false;
-            at = action.then;
+
+function scopeOf(blocks: Blocks, op: OperationId): uint32 {
+    return blocks.scope.at(blocks.enclosing.at(op.position));
+}
+
+// Zero denotes delivery beyond the root. Every other number is one
+// plus the scope still active on arrival, before a child is entered.
+function retainedScope(code: Verified, blocks: Blocks, to: Destination): uint32 {
+    if (is<Completed>(to)) return scopeOf(blocks, to.operation) + 1;
+    if (is<Next>(to)) return scopeOf(blocks, to.operation) + 1;
+    if (is<Finalizer>(to)) return scopeOf(blocks, code.waiting(to.waiting).protect) + 1;
+    if (is<ResumeWaiting>(to)) return scopeOf(blocks, code.waiting(to.waiting).protect) + 1;
+    if (is<Handler>(to)) return scopeOf(blocks, to.protect) + 1;
+    if (is<AfterLoop>(to)) return blocks.scope.at(blocks.loops.at(to.loop.position)) + 1;
+    if (is<LoopBody>(to)) return blocks.scope.at(blocks.loops.at(to.loop.position)) + 1;
+    if (is<LoopStep>(to)) return blocks.scope.at(blocks.loops.at(to.loop.position)) + 1;
+    return 0;
+}
+
+function sameAction(a: ActionId | null, b: ActionId | null): boolean {
+    return a === null ? b === null : b !== null && a.same(b);
+}
+
+function holding(code: Verified, site: Edge, first: ActionId): boolean {
+    const op = code.body.row(site.operation).operation;
+    const work = code.action(first).work;
+    if (!is<RunEnd>(work)) return false;
+    const release = code.release(work.step);
+    if (is<Yield>(op)) return is<IfReady>(release.when);
+    const slot: Taken | null = is<Await>(op) ? op.task : is<Advance>(op) ? op.source : null;
+    return is<Id<Slot>>(slot) && sameSlot(wholeSlot(code.body.rows, release.place), slot);
+}
+
+class Intervals {
+    private readonly code: borrow<Verified, code>;
+    private readonly blocks: borrow<Blocks, blocks>;
+    private readonly closings: borrow<Uint32Vector, closings>;
+    private scope: uint32;
+    private cursor: uint32;
+    private next: ActionId | null;
+
+    constructor(code: Verified, blocks: Blocks, closings: Uint32Vector) {
+        this.code = code;
+        this.blocks = blocks;
+        this.closings = closings;
+        this.scope = 0;
+        this.cursor = 0;
+        this.next = null;
+    }
+
+    // A failed old end still owes Install. Its suffix before that store
+    // belongs to the write, which may name a place in an enclosing scope.
+    private failed(this: mut<Intervals>, action: ActionId): boolean {
+        const work = this.code.action(action).work;
+        if (is<EndRemaining>(work)) {
+            const live = this.code.remaining(work.parts).live;
+            if (!is<Range>(live)) return false;
+            this.scope = scopeOf(this.blocks, live.bounds) + 1;
+            return true;
+        }
+        this.scope = this.closings.at(action.position);
+        if (this.scope !== 0) return true;
+        this.scope = this.code.action(action).scope.position + 1;
+        let at = this.next;
+        let left = this.code.actionCount();
+        while (at !== null) {
+            if (left === 0) return false;
+            left -= 1;
+            const row = this.code.action(at);
+            const step = row.work;
+            if (is<Install>(step)) {
+                this.scope = scopeOf(this.blocks, step.write) + 1;
+                this.next = row.then;
+                return true;
+            }
+            at = row.then;
+        }
+        return true;
+    }
+
+    private cross(this: mut<Intervals>, id: StartId, stop: uint32): boolean {
+        const rows = this.code.exits(id);
+        let left = this.code.actionCount();
+        while (this.scope !== stop) {
+            if (this.scope === 0 || this.cursor >= rows.count) return false;
+            const exit = this.code.at(rows, this.cursor);
+            if (exit.position >= this.code.facts.exits.count()) return false;
+            const row = this.code.exit(exit);
+            if (!row.start.same(id) || row.scope.position + 1 !== this.scope || !sameAction(row.first, this.next)) return false;
+            let next = this.next;
+            while (next !== null) {
+                if (left === 0 || next.position >= this.code.actionCount()) return false;
+                const action = this.code.action(next);
+                if (!action.scope.same(row.scope)) break;
+                left -= 1;
+                next = action.then;
+            }
+            if (!sameAction(row.after, next)) return false;
+            this.next = next;
+            this.scope = this.scope === 1 ? 0 : this.blocks.outer.at(this.scope - 1) + 1;
+            this.cursor += 1;
+        }
+        return this.next === null;
+    }
+
+    check(this: mut<Intervals>, id: StartId): boolean {
+        const rows = this.code.exits(id);
+        if (!fits(rows.first, rows.count, this.code.facts.pool.count())) return false;
+        const answer = this.code.answer(id);
+        if (!is<Possible>(answer)) return rows.count === 0;
+        const site = this.code.start(id).site;
+        let route = answer.route;
+        const first = this.code.route(route).first;
+        this.next = first;
+        this.cursor = 0;
+        if (is<Edge>(site)) {
+            const way = site.way;
+            if (way.same(wayYes) || way.same(wayNo) || way.same(wayEnded)) return rows.count === 0 && first === null;
+            this.scope = scopeOf(this.blocks, site.operation) + 1;
+            if (way.same(wayClosed) && first !== null && holding(this.code, site, first)) this.next = this.code.action(first).then;
+        } else if (is<Empty>(site)) this.scope = this.blocks.scope.at(site.block.position) + 1;
+        else if (is<FailedEnd>(site)) {
+            if (!this.failed(site.action)) return false;
+        } else return rows.count === 0;
+        let limit = this.code.facts.routes.count();
+        while (limit !== 0) {
+            const to = this.code.route(route).to;
+            const stop = retainedScope(this.code, this.blocks, to);
+            if (!this.cross(id, stop)) return false;
+            if (!is<ResumeWaiting>(to)) return this.cursor === rows.count;
+            route = this.code.waiting(to.waiting).resume;
+            this.next = this.code.route(route).first;
             limit -= 1;
         }
-        if (at === null && row.after !== null) return false;
+        return false;
+    }
+}
+
+export function validIntervals(code: Verified, blocks: Blocks): boolean {
+    let closings = zeros(code.actionCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const site = code.start(id).site;
+        if (!is<Edge>(site) || !site.way.same(wayClosed)) continue;
+        const answer = code.answer(id);
+        if (!is<Possible>(answer)) continue;
+        const first = code.route(answer.route).first;
+        if (first !== null && holding(code, site, first)) closings.replace(first.position, scopeOf(blocks, site.operation) + 1);
+    }
+    let check = new Intervals(code, blocks, closings);
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        if (!check.check(new Id<Start>(i))) return false;
     }
     return true;
 }
@@ -303,10 +436,8 @@ export function validEvidence(checked: Verified): boolean {
     for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
         if (!ordered(checked, new Id<Action>(i))) return false;
     }
-    let crossed = zeros(checked.body.scopeCount());
     for (let i: uint32 = 0; i < facts.starts.count(); i += 1) {
         const id = new Id<Start>(i);
-        if (!validIntervals(checked, id, crossed)) return false;
         const answer = checked.answer(id);
         if (!is<Possible>(answer)) continue;
         const start = facts.starts.at(id);

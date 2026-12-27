@@ -53,7 +53,7 @@ test("P5 accepts constants twice but consumes a taken temporary only once per op
 
 test("P6 covers entry and each empty occurrence exactly once, even without any work", () => {
     assert.equal(client.emptyBody("valid"), true);
-    for (const bad of ["no entry", "no empty", "duplicate", "duplicate answer", "missing answer",
+    for (const bad of ["no entry", "no empty", "duplicate", "duplicate answer", "missing answer", "no root interval",
         "invented proof", "absent proof", "foreign block", "cycle", "no arrival", "bad boundary", "omitted boundary",
         "other scope", "foreign route", "missing spans", "missing replaced"]) {
         refused(() => client.emptyBody(bad), bad);
@@ -88,7 +88,8 @@ test("Ticket crosses the production publication boundary including its failed an
     }
     for (const bad of ["false exclusion", "exchange jump", "cut cleanup", "wrong use", "swapped uses",
         "lost close", "ready and outstanding", "duplicate delivery", "wrong point", "wrong owner", "no deliveries",
-        "lost index", "lost backing", "missing action use", "missing error", "wrong interval", "duplicate scope", "stale reply"]) {
+        "lost index", "lost backing", "missing action use", "missing error", "wrong interval", "duplicate scope", "stale reply",
+        "missing root", "missing empty", "missing resumed", "truncated interval", "include holding"]) {
         refused(() => client.ticketMutation(bad), bad);
     }
 });
