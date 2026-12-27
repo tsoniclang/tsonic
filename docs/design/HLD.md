@@ -148,6 +148,7 @@ A refusal has a code, a message and, where a source caused it, a site. The comma
 | MOJO_LINK | A reached link is absent or duplicated, a native declaration or callback does not match, or a required trait is absent. | `command/links`, `libraries/native`, `selection/links`, `selection/arguments` |
 | MOJO_ATTRIBUTE | A requested attribute has no Mojo implementation, no distinct layout, insufficient alignment or an incompatible C entry. Deprecation remains information even where Mojo has no decorator. | `selection/attributes` |
 | `MOJO_EXPORT` | Shared `SelectionIssue` at the request or an incompatible native export. | command/target, selection/exports |
+| MOJO_DEPENDENCY | A reached package needs a missing or incompatible native dependency. Report it at the package settings. | `command/describe`, part 6 |
 | MOJO_VERSION | the installed Mojo is not the pinned one, or there is none | `command/describe` |
 
 **Limits of the platform**
