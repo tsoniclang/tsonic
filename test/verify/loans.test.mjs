@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { build } from "./bodies.mjs";
+import { loanTypes } from "./loan-bodies.mjs";
 import { check, client, effects, findings, start, text, types } from "./check-loans.mjs";
 
 const int = 0, pair = 1, editor = 2, view = 3, guard = 4, outer = 5, plain = 6, loans = 7, numbers = 8;
-before(start);
+// A closure has one opaque position, containing the loans of its captures.
+const arrow = loanTypes.length;
+before(async () => {
+    await start();
+    client.addType(types, "release", true, "conceals");
+    client.addField(types, editor, "owned");
+});
 
 const local = (type, content = "owned", scope = 0) => ({ kind: "local", type, content, scope });
 const temporary = (type, scope = 0) => ({ kind: "temporary", type, scope }), loan = (type, content, scope = 0) => ({ kind: "loan", type, content, scope });
@@ -255,4 +262,29 @@ test("an edit breaks a stored read on the arm that actually acquired it", () => 
     });
     assert.deepEqual(check(arm(false)), []);
     assert.deepEqual(check(arm(true)), ["LOAN02 7 s4"]);
+});
+
+test("a result promise cannot expose the hidden cleanup of a captured owner", () => {
+    // Both constructors return a value holding input 0. Only the guard has a hook.
+    const result = (type, make) => ({
+        slots: [input(int, "mut"), loan(int, "mut"), temporary(type), temporary(arrow), { kind: "result", type: arrow }],
+        operations: [lend(1, [0, "*"], "mut"), call(make, [1], 2),
+            { kind: "close", to: 3, closure: 0, captures: [[2, 2]] }, write(4, 3), { kind: "return" }],
+    });
+    assert.deepEqual(check(result(editor, 1)), []);
+    assert.deepEqual(check(result(guard, 3)), ["ORIGIN02 2 s0"]);
+});
+
+test("a known closure retaining its input reaches the caller in either body order", () => {
+    const caller = {
+        slots: [input(numbers, "read"), local(int), loan(int, "read"), temporary(arrow)],
+        operations: [set(1), lend(2, 1, "read"), { kind: "close", to: 3, closure: 1, captures: [[2, 1]] },
+            { kind: "value", callee: 0, known: 0, inputs: [3] }],
+    };
+    const keeps = { closure: 0, role: "suspend", slots: [input(arrow)], operations: [{ kind: "start" }] };
+    const drops = { closure: 0, slots: [input(arrow)], operations: [] };
+    assert.deepEqual(group(caller, keeps), ["ORIGIN02 2 s1"]);
+    assert.deepEqual(group(keeps, caller), ["ORIGIN02 2 s1"]);
+    assert.deepEqual(group(caller, drops), []);
+    assert.deepEqual(group(drops, caller), []);
 });
