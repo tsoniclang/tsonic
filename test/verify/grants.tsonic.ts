@@ -1,13 +1,13 @@
 import { IdList } from "../../src/base/identity/list.js";
 import { PairIndex } from "../../src/base/identity/pair-index.js";
 import { Edge, wayCompleted } from "../../src/core/bodies/edge.js";
-import { Start } from "../../src/core/bodies/ways.js";
 import { Limits } from "../../src/verify/places/limits.js";
 import { beforeOperation, completedRoute, noRoute, Points, resuming, yesRoute } from "../../src/verify/state/recording.js";
 import { Id } from "../../src/base/identity/id.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import type { InstanceKey } from "../../src/core/storage/key.js";
 import { Facts, neverFails, type Verified } from "../../src/core/bodies/verified.js";
+import { Start } from "../../src/core/bodies/release.js";
 import { type borrow, Error, type uint32 } from "../../src/platform/core.js";
 import type { Program } from "../../src/program/rows/program.js";
 

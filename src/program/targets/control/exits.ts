@@ -3,9 +3,9 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Action, type ActionId, ByFlag, EndRemaining, Install, Lose, Range, RemainingParts, type RemainingPartsId, RunEnd, Select,
-    type Work, FlagChange } from "../../../core/bodies/release.js";
+    type Work, FlagChange, Possible } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { Possible, Value } from "../../../core/bodies/ways.js";
+import { Value } from "../../../core/bodies/ways.js";
 import { Call, BuiltInTarget } from "../../../core/operations/call.js";
 import { builtPut } from "../../../types/builtins/operations.js";
 import { Cleanup } from "../../../core/storage/layout.js";

@@ -1,6 +1,6 @@
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import type { Possible, Start, StartId } from "../../../core/bodies/ways.js";
+import type { Possible, Start, StartId } from "../../../core/bodies/release.js";
 import { type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, editRow, type List, rowCount } from "../../../platform/list.js";
 

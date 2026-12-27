@@ -1,5 +1,4 @@
 import { Edge, wayEnded } from "../../core/bodies/edge.js";
-import { Replace } from "../../core/bodies/ways.js";
 import { CaptureSlot } from "../../core/storage/slot.js";
 import type { Id } from "../../base/identity/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
@@ -13,6 +12,7 @@ import { Split } from "../../core/operations/split.js";
 import type { Operand, Place } from "../../core/storage/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/transfer.js";
 import type { Verified } from "../../core/bodies/verified.js";
+import { Replace } from "../../core/bodies/release.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { familyList, familyMap, familyText } from "../../types/builtins/operations.js";
 import { hasEntries } from "../../types/domains/domains.js";

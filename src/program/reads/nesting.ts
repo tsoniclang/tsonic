@@ -7,7 +7,7 @@ import { Advance, Await, Choose, Leave, ReturnExit, Loop, Protect, Scope, Yield 
 import { Inputs, SlotInput, resultOf } from "../../core/bodies/inputs.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
-import { type Action, FirstStore, RunEnd } from "../../core/bodies/release.js";
+import { type Action, FirstStore, RunEnd, Possible, Replace } from "../../core/bodies/release.js";
 import { type Slot, type SlotId, SlotUse, temporarySlot, resultSlot } from "../../core/storage/slot.js";
 import { Pin, Unpin, Write } from "../../core/operations/transfer.js";
 import { type Verified, usePut } from "../../core/bodies/verified.js";
@@ -20,7 +20,6 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Pool } from "../../core/storage/pool.js";
 export { Original } from "./read-rule.js";
 import type { Run } from "../../core/storage/run.js";
-import { Possible, Replace } from "../../core/bodies/ways.js";
 import { Begin } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 
@@ -144,8 +143,7 @@ class Results {
     // even when the input cannot move into its parent's expression.
     observe(this: mut<Results>, code: Verified, access: SlotAccess): void {
         let sources = new Sources(code, access);
-        for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
-            const id = new Id<OperationRow>(i);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const uses = code.uses(id);
             if (access.spares(id)) continue;
             for (let j: uint32 = 0; j < uses.count; j += 1) {

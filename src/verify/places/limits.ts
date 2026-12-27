@@ -4,7 +4,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Edge, wayEnded, wayNo, wayYes } from "../../core/bodies/edge.js";
 import type { Facts } from "../../core/bodies/verified.js";
-import type { Start, StartId } from "../../core/bodies/ways.js";
+import type { Start, StartId } from "../../core/bodies/release.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, type List, rowAt, rowCount } from "../../platform/list.js";

@@ -5,9 +5,9 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { neverFails } from "../../core/bodies/verified.js";
 import { type Call, elementUse } from "../../core/operations/call.js";
 import { ClosureBuild } from "../../core/operations/build.js";
-import type { DeliveryKey } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, DeliveryKey } from "../../core/storage/key.js";
 import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
-import { type ClassLayout, type InterfaceLayout } from "../../core/storage/layout.js";
+import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -18,19 +18,70 @@ import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow 
 import { BodyList } from "../rows/body-list.js";
 import type { Program } from "../rows/program.js";
 
-// Position is local to the indicated field list, argument list, capture list or requirement.
-// For a capture, owner names the closure. For a slot signature it names the requirement.
-export class PartPath implements ImplicitlyCopyable {
-    readonly kind: string;
+export class FieldPart implements ImplicitlyCopyable {
     readonly position: uint32;
-    readonly owner: uint32 | null;
 
-    constructor(kind: string, position: uint32, owner: uint32 | null) {
-        this.kind = kind;
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class ArmPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class ArgumentPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class WeakPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class DeliveryPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
+export class InputPart implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly requirement: Id<Requirement> | null;
+
+    constructor(position: uint32, requirement: Id<Requirement> | null) {
         this.position = position;
-        this.owner = owner;
+        this.requirement = requirement;
     }
 }
+
+export class ResultPart implements ImplicitlyCopyable {
+    readonly requirement: Id<Requirement> | null;
+
+    constructor(requirement: Id<Requirement> | null) { this.requirement = requirement; }
+}
+
+export class ImplementationPart implements ImplicitlyCopyable {
+    readonly delivery: DeliveryId;
+
+    constructor(delivery: DeliveryId) { this.delivery = delivery; }
+}
+
+export class CapturePart implements ImplicitlyCopyable {
+    readonly closure: ClosureId;
+    readonly position: uint32;
+
+    constructor(closure: ClosureId, position: uint32) {
+        this.closure = closure;
+        this.position = position;
+    }
+}
+
+export type PartPath = FieldPart | ArmPart | ArgumentPart | WeakPart | DeliveryPart | InputPart | ResultPart
+    | ImplementationPart | CapturePart;
 
 export class TypeEdge implements ImplicitlyCopyable {
     readonly path: PartPath;
@@ -48,7 +99,7 @@ export class TypeEdge implements ImplicitlyCopyable {
         this.access = access;
         this.owned = access !== null && access.owned() && !signature;
         this.inline = inline && this.owned;
-        this.support = !signature && ((access !== null && !access.owned()) || path.kind === "Weak");
+        this.support = !signature && ((access !== null && !access.owned()) || is<WeakPart>(path));
         this.signature = signature;
         this.exposure = true;
     }
@@ -101,12 +152,12 @@ class Parts {
         else this.reads.replace(at, 1);
     }
 
-    private signature(this: mut<Parts>, program: Program, type: TypeId, owner: uint32, signature: CallSignature): void {
+    private signature(this: mut<Parts>, program: Program, type: TypeId, owner: Id<Requirement>, signature: CallSignature): void {
         for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
             const input = program.input(program.at(signature.inputs, i));
-            this.add(type, new TypeEdge(new PartPath("Input", i, owner), input.type, input.content, false, true));
+            this.add(type, new TypeEdge(new InputPart(i, owner), input.type, input.content, false, true));
         }
-        this.add(type, new TypeEdge(new PartPath("Result", 0, owner), signature.result, signature.content, false, true));
+        this.add(type, new TypeEdge(new ResultPart(owner), signature.result, signature.content, false, true));
     }
 
     private layout(this: mut<Parts>, program: Program, type: TypeId): void {
@@ -114,14 +165,14 @@ class Parts {
         if (fields !== null) {
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field = program.field(program.at(fields, i));
-                this.add(type, new TypeEdge(new PartPath("Field", i, null), field.type, field.content, true, false));
+                this.add(type, new TypeEdge(new FieldPart(i), field.type, field.content, true, false));
             }
         }
         const face: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
         if (face === null) return;
         for (let i: uint32 = 0; i < face.requirements.count; i += 1) {
             const id = program.at(face.requirements, i);
-            this.signature(program, type, id.position, program.requirement(id).signature);
+            this.signature(program, type, id, program.requirement(id).signature);
         }
     }
 
@@ -131,16 +182,16 @@ class Parts {
             this.functions.replace(type.position, 1);
             for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
                 const input = program.types.input(type, i);
-                this.add(type, new TypeEdge(new PartPath("Input", i, null), input.type, input.access, false, true));
+                this.add(type, new TypeEdge(new InputPart(i, null), input.type, input.access, false, true));
             }
-            this.add(type, new TypeEdge(new PartPath("Result", 0, null), program.types.resultType(type), null, false, true));
+            this.add(type, new TypeEdge(new ResultPart(null), program.types.resultType(type), null, false, true));
             return;
         }
         if (kind.same(kindInterface)) this.interfaces.replace(type.position, 1);
         if (kind.same(kindUnion) || kind.same(kindRecord)) {
-            const label = kind.same(kindUnion) ? "Arm" : "Field";
             for (let i: uint32 = 0; i < program.types.partCount(type); i += 1) {
-                this.add(type, new TypeEdge(new PartPath(label, i, null), program.types.part(type, i), ownedPassing, true, false));
+                const path: PartPath = kind.same(kindUnion) ? new ArmPart(i) : new FieldPart(i);
+                this.add(type, new TypeEdge(path, program.types.part(type, i), ownedPassing, true, false));
             }
             return;
         }
@@ -151,16 +202,17 @@ class Parts {
             const inline = i === 0 && (kind.same(kindArray) || kind.same(kindAtomic) || kind.same(kindMutex));
             const owns = inline || grows(kind) || (i === 0 && kind.same(kindShared));
             const borrows = i === 0 && (kind.same(kindSlice) || kind.same(kindGuard));
-            const label = kind.same(kindWeak) ? "Weak" : produces(kind) ? "Delivery" : "Argument";
+            const path: PartPath = kind.same(kindWeak) ? new WeakPart(i) : produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
             const mode = owns ? ownedPassing : borrows ? readPassing : null;
-            this.add(type, new TypeEdge(new PartPath(label, i, null), part, mode, inline, produces(kind)));
+            this.add(type, new TypeEdge(path, part, mode, inline, produces(kind)));
         }
     }
 
     hidden(this: mut<Parts>, program: Program): void {
         for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-            const row = program.delivery(new Id<DeliveryKey>(i));
-            this.add(row.seen, new TypeEdge(new PartPath("Implementation", i, null), row.concrete, ownedPassing, false, false));
+            const id = new Id<DeliveryKey>(i);
+            const row = program.delivery(id);
+            this.add(row.seen, new TypeEdge(new ImplementationPart(id), row.concrete, ownedPassing, false, false));
         }
         const bodies = new BodyList(program);
         for (let i: uint32 = 0; i < bodies.count; i += 1) {
@@ -172,7 +224,7 @@ class Parts {
                 for (let j: uint32 = 0; j < build.captures.count; j += 1) {
                     const capture = code.body.capture(code.body.at(build.captures, j));
                     const slot = code.body.slot(capture.value);
-                    const path = new PartPath("Capture", j, build.body.position);
+                    const path = new CapturePart(build.body, j);
                     this.add(type, new TypeEdge(path, slot.type, slot.content, false, false));
                 }
             }

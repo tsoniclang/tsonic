@@ -3,11 +3,11 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
-import { Action, always, type FlagChange, Install, type LivePlace, Occupied, Release, RemainingParts,
-    reverseDeclaration, RunEnd, Whole } from "../../../src/core/bodies/release.js";
+import { Action, always, type FlagChange, Install, type LivePlace, Occupied, Release, RemainingParts, reverseDeclaration, RunEnd,
+    Whole, CallerError, Completed, type Destination, EnterBody, FailedEnd, First, Impossible, Possible, Replace, Route, type Site,
+    Start, type Waiting } from "../../../src/core/bodies/release.js";
 import { Facts, OperationFacts, Outcome, type Use, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
-import { CallerError, Completed, type Destination, EnterBody, FailedEnd, First, Impossible, Normal, NoSuchOutcome,
-    Possible, Raising, type Reason, Replace, Route, type Site, Start, type Waiting } from "../../../src/core/bodies/ways.js";
+import { Normal, NoSuchOutcome, Raising, type Reason } from "../../../src/core/bodies/ways.js";
 import { loopBody } from "../../../src/core/bodies/walk.js";
 import { below, Bound, through } from "../../../src/core/operations/compute.js";
 import { Advance, Entry, Loop, Scalar as Character } from "../../../src/core/operations/control.js";

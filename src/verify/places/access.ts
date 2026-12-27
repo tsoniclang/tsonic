@@ -12,7 +12,7 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
 import { CaptureSlot, InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
-import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
+import { type borrow, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { meet, relays } from "../state/arms.js";

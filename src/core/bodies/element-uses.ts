@@ -2,13 +2,12 @@ import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../operations/compute.js";
-import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
+import type { Operation, OperationId } from "../operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../operations/transfer.js";
 import type { Block } from "../storage/block.js";
 import { ElementStep, type Place, type PlaceId } from "../storage/place.js";
 import type { Body } from "./body.js";
-import { FirstStore } from "./release.js";
-import { Possible, Replace } from "./ways.js";
+import { FirstStore, Possible, Replace } from "./release.js";
 import type { Verified } from "./verified.js";
 
 // Index by the Bound identity, never by index spelling or slot alone.

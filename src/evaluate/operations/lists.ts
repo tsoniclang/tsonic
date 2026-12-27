@@ -1,10 +1,10 @@
-import { Shorten } from "../../core/bodies/ways.js";
 import { Id } from "../../base/identity/id.js";
 import type { BuiltInTarget, Call } from "../../core/operations/call.js";
 import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize } from "../../types/builtins/operations.js";
 import { AggregateConstant, FilledConstant } from "../../core/storage/constant.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
+import { Shorten } from "../../core/bodies/release.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";

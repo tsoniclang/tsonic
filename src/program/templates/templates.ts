@@ -13,7 +13,7 @@ import { type Conversion, Range, Template, varies } from "../../instances/templa
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Effects } from "../../verify/effects/effects.js";
 import { Demands } from "../../verify/places/demands.js";

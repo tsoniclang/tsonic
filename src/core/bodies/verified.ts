@@ -7,7 +7,7 @@ import { type ImplicitlyCopyable, is, move, Error, type mut, type owned, type ui
 import type { Body } from "./body.js";
 import { wholeSlot } from "./fillers.js";
 import type { ClosureId, ClosureKey } from "../storage/key.js";
-import type { PlaceId, Step } from "../storage/place.js";
+import type { PlaceId } from "../storage/place.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { Block } from "../storage/block.js";
@@ -16,114 +16,11 @@ import type { OperationId, OperationRow } from "../operations/operation.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { Advance, Loop, Scope } from "../operations/control.js";
 import { Pool } from "../storage/pool.js";
-import type { Action, ActionId, Flag, FlagChange, LivePlace, Release, RemainingParts, Replacement,
-    ReplacementId, ScopeExit } from "./release.js";
+import { type Action, type ActionId, type Flag, type FlagChange, type LivePlace, type Release, type RemainingParts,
+    type Replacement, type ReplacementId, type ScopeExit, type Frame, type FrameDelivery, type Support, type Answer, type Closing,
+    type Context, Paused, Possible, type Route, type RouteId, type Start, type StartId, type Waiting } from "./release.js";
 import type { Run } from "../storage/run.js";
-import { type Answer, type Closing, type Context, Paused, Possible, type Proof, type Route, type RouteId,
-    type Start, type StartId, type Waiting, type WaitingId } from "./ways.js";
-
-export type SupportId = Id<Support>;
-export type FrameId = Id<Frame>;
-
-export class SupportDetails implements ImplicitlyCopyable {
-    readonly parent: SupportId | null;
-    readonly through: Run<Step>;
-    readonly needsParent: boolean;
-
-    constructor(parent: SupportId | null, through: Run<Step>, needsParent: boolean) {
-        this.parent = parent;
-        this.through = through;
-        this.needsParent = needsParent;
-    }
-}
-
-export class Support implements ImplicitlyCopyable {
-    readonly at: PlaceId;
-    readonly backing: PlaceId;
-    readonly access: PassingMode;
-    readonly parent: SupportId | null;
-    readonly through: Run<Step>;
-    readonly needsParent: boolean;
-
-    constructor(at: PlaceId, backing: PlaceId, access: PassingMode, details: SupportDetails) {
-        this.at = at;
-        this.backing = backing;
-        this.access = access;
-        this.parent = details.parent;
-        this.through = details.through;
-        this.needsParent = details.needsParent;
-    }
-}
-
-class DeliveredValue implements ImplicitlyCopyable {}
-class DeliveredError implements ImplicitlyCopyable {}
-class NextRequest implements ImplicitlyCopyable {}
-class Exhausted implements ImplicitlyCopyable {}
-
-type Delivery = DeliveredValue | DeliveredError | NextRequest | Exhausted;
-
-class DeliveryKind implements ImplicitlyCopyable {
-    private readonly form: Delivery;
-
-    constructor(form: Delivery) { this.form = form; }
-
-    same(other: DeliveryKind): boolean {
-        if (is<DeliveredValue>(this.form)) return is<DeliveredValue>(other.form);
-        if (is<DeliveredError>(this.form)) return is<DeliveredError>(other.form);
-        if (is<NextRequest>(this.form)) return is<NextRequest>(other.form);
-        return is<Exhausted>(other.form);
-    }
-}
-
-export type { DeliveryKind };
-export const frameValue = new DeliveryKind(new DeliveredValue());
-export const frameError = new DeliveryKind(new DeliveredError());
-export const frameRequest = new DeliveryKind(new NextRequest());
-export const frameExhausted = new DeliveryKind(new Exhausted());
-
-export class FrameDelivery implements ImplicitlyCopyable {
-    readonly kind: DeliveryKind;
-    readonly start: StartId;
-
-    constructor(kind: DeliveryKind, start: StartId) {
-        this.kind = kind;
-        this.start = start;
-    }
-}
-
-export class FrameDetails implements ImplicitlyCopyable {
-    readonly outstanding: SlotId | null;
-    readonly ready: SlotId | null;
-    readonly deliveries: Run<FrameDelivery>;
-    readonly close: StartId;
-
-    constructor(outstanding: SlotId | null, ready: SlotId | null, deliveries: Run<FrameDelivery>, close: StartId) {
-        this.outstanding = outstanding;
-        this.ready = ready;
-        this.deliveries = deliveries;
-        this.close = close;
-    }
-}
-
-export class Frame implements ImplicitlyCopyable {
-    readonly point: OperationId;
-    readonly live: Run<LivePlace>;
-    readonly waiting: WaitingId | null;
-    readonly outstanding: SlotId | null;
-    readonly ready: SlotId | null;
-    readonly deliveries: Run<FrameDelivery>;
-    readonly close: StartId;
-
-    constructor(point: OperationId, live: Run<LivePlace>, waiting: WaitingId | null, details: FrameDetails) {
-        this.point = point;
-        this.live = live;
-        this.waiting = waiting;
-        this.outstanding = details.outstanding;
-        this.ready = details.ready;
-        this.deliveries = details.deliveries;
-        this.close = details.close;
-    }
-}
+import type { Proof } from "./ways.js";
 
 export class ConversionDetails implements ImplicitlyCopyable {
     readonly payload: TypeId | null;

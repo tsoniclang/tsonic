@@ -555,7 +555,7 @@ export class Demand {
             const type = this.layouts.at(i);
             const hook = this.layouts.hook(headers, type);
             const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments, null));
-            if (headers.types().kind(type).same(kindInterface)) publishInterface(this, headers, type, rows);
+            if (headers.types().kind(type).same(kindInterface)) publishInterface(this.bindings, this.promises, headers, type, rows);
             this.layouts.publish(headers, type, instance, rows);
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {

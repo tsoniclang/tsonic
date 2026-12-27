@@ -3,7 +3,7 @@ import { type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { type TypeRow, type TypeId } from "../../src/types/rows/type-rows.js";
 import { Uint32Vector, zeros } from "../../src/base/identity/uint32-vector.js";
 import { orderedUses, orderedActionUses, type OperandUse } from "../../src/core/bodies/uses.js";
-import { Start, Replace, Route, Normal, Completed, Possible, type Waiting, Impossible, ResolvedEffect } from "../../src/core/bodies/ways.js";
+import { Normal, ResolvedEffect } from "../../src/core/bodies/ways.js";
 import { base } from "../../src/program/reads/slot-access.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Arena } from "../../src/base/identity/arena.js";
@@ -19,11 +19,13 @@ import { ScopeMark } from "../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleImplicitCopy, roleWritten } from "../../src/core/storage/origin.js";
 import { ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../../src/core/storage/place.js";
-import { Action, always, Occupied, RemainingParts, reverseDeclaration, Whole, type FlagChange, type LivePlace, Release, RunEnd } from "../../src/core/bodies/release.js";
+import { Start, Replace, Route, Completed, Possible, type Waiting, Impossible, Action, always, Occupied, RemainingParts,
+    reverseDeclaration, Whole, type FlagChange, type LivePlace, Release, RunEnd,
+    type Support } from "../../src/core/bodies/release.js";
 import { Run } from "../../src/core/storage/run.js";
 import { localSlot, resultSlot, Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
-import { Facts, neverFails, OperationFacts, Outcome, type Support, Use, UseDetails, Verified } from "../../src/core/bodies/verified.js";
+import { Facts, neverFails, OperationFacts, Outcome, Use, UseDetails, Verified } from "../../src/core/bodies/verified.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { late, nesting, ordered, Site } from "../../src/program/reads/nesting.js";
 import type { Node } from "../../src/syntax/nodes/node.js";

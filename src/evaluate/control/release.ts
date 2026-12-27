@@ -1,11 +1,12 @@
 import type { Verified } from "../../core/bodies/verified.js";
-import { FailedEnd, Possible, Replace, Value } from "../../core/bodies/ways.js";
+import { Value } from "../../core/bodies/ways.js";
 import { Write } from "../../core/operations/transfer.js";
 import { shrink } from "../operations/lists.js";
 import { codeOf, ownedCapture } from "../state/frame.js";
 import type { ClosureKey, InstanceId } from "../../core/storage/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../../core/storage/layout.js";
-import { ByFlag, type ActionId, EndRemaining, IfReady, Install, Lose, Range, type Release, RunEnd, Select } from "../../core/bodies/release.js";
+import { FailedEnd, Possible, Replace, ByFlag, type ActionId, EndRemaining, IfReady, Install, Lose, Range, type Release, RunEnd,
+    Select } from "../../core/bodies/release.js";
 import { Id } from "../../base/identity/id.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { InterfaceType, Signature } from "../../types/rows/type-rows.js";

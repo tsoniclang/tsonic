@@ -4,10 +4,10 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { filled, wholeSlot } from "../../core/bodies/fillers.js";
 import { Inputs } from "../../core/bodies/inputs.js";
-import { type Action, Occupied, Select } from "../../core/bodies/release.js";
-import { Arm, Direct, type Facts, Prefix, type PrefixSource, type Subject, type Use, useRead, useLend, usePut } from "../../core/bodies/verified.js";
+import { type Action, Occupied, Select, Possible, Replace, Shorten } from "../../core/bodies/release.js";
+import { Arm, Direct, type Facts, Prefix, type PrefixSource, type Subject, type Use, useRead, useLend,
+    usePut } from "../../core/bodies/verified.js";
 import { BlockWalk, blocksOf, last } from "../../core/bodies/walk.js";
-import { Possible, Replace, Shorten } from "../../core/bodies/ways.js";
 import { ArrayBuild, Join, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
 import { Advance, Choose, Leave, Loop, Protect, Scope } from "../../core/operations/control.js";

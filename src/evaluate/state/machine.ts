@@ -4,10 +4,11 @@ import type { Block } from "../../core/storage/block.js";
 import { Edge, wayCompleted } from "../../core/bodies/edge.js";
 import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { type ActionId, type FlagId, Conditional, Occupied } from "../../core/bodies/release.js";
+import { type ActionId, type FlagId, Conditional, Occupied, type Start, type Site, EnterBody, Empty, Replace, Shorten, FailedEnd,
+    type WaitingId, type StartId, Possible } from "../../core/bodies/release.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { type Start, type Site, EnterBody, Empty, Replace, Shorten, FailedEnd, type WaitingId, type StartId, Possible, Raising } from "../../core/bodies/ways.js";
+import { Raising } from "../../core/bodies/ways.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, replaceRow, rowAt, rowCount } from "../../platform/list.js";
 import { Calculation } from "../../types/domains/arithmetic.js";

@@ -1,18 +1,18 @@
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { Edge, wayClosed, wayCompleted, wayFailed } from "../../core/bodies/edge.js";
+import { Edge, wayClosed, wayCompleted } from "../../core/bodies/edge.js";
 import { Begin, Complete } from "../../core/operations/build.js";
 import type { BodyForm } from "../../core/bodies/function.js";
 import { Call, elementUse } from "../../core/operations/call.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { Action, type ActionId, ByFlag, Install, Lose, RunEnd, Select } from "../../core/bodies/release.js";
+import { type ActionId, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
+    Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start, Shorten,
+    type StartId, Suspend, type Waiting } from "../../core/bodies/release.js";
 import { type Subject, usePut, useTake, type Verified } from "../../core/bodies/verified.js";
 import { BlockWalk } from "../../core/bodies/walk.js";
-import { AfterLoop, Caller, Completed, Context, Empty, EnterBody, Finalizer, First, Handler, LoopBody,
-    LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start,
-    Shorten, type StartId, Suspend, Value, type Waiting } from "../../core/bodies/ways.js";
+import { Value } from "../../core/bodies/ways.js";
 import { Choose, Leave, Loop, Protect, Scope, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";

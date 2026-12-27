@@ -6,8 +6,9 @@ import type { OperationId } from "../../core/operations/operation.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, Cursor, loopBody, loopStep } from "../../core/bodies/walk.js";
-import { AfterLoop, type BlockId, Caller, CallerError, Completed, Empty, Finalizer, First, Handler, LoopBody, LoopStep,
-    Next, Raising, ResumeWaiting, Value, type WaitingId } from "../../core/bodies/ways.js";
+import { type BlockId, Raising, Value } from "../../core/bodies/ways.js";
+import { AfterLoop, Caller, CallerError, Completed, Empty, Finalizer, First, Handler, LoopBody, LoopStep, Next, ResumeWaiting,
+    type WaitingId } from "../../core/bodies/release.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Fault } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";

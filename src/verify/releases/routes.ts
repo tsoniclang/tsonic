@@ -4,12 +4,13 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, wayYes } from "../../core/bodies/edge.js";
-import type { Facts, Frame, Outcome } from "../../core/bodies/verified.js";
+import type { Facts, Outcome } from "../../core/bodies/verified.js";
 import { afterLoop, BlockWalk, enterStep, loopBody, loopStep, suspends } from "../../core/bodies/walk.js";
-import { AfterLoop, Breaking, Caller, CallerError, Closer, Closing, ClosingBody, Completed, Context, Continuing,
-    type Destination, Empty, EnterBody, ExcludedArm, Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next, Normal,
-    NoSuchOutcome, Paused, Possible, ResolvedEffect, type Proof, type Reason, Raising, Replace, ResumeWaiting, Returning, type Route,
-    type RouteId, Shorten, type Site, Start, type StartId, Suspend, Unreachable, Value, Void, Waiting, type WaitingId } from "../../core/bodies/ways.js";
+import { Breaking, ClosingBody, Continuing, ExcludedArm, Normal, NoSuchOutcome, ResolvedEffect, type Proof, type Reason, Raising,
+    Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
+import { type Frame, AfterLoop, Caller, CallerError, Closer, Closing, Completed, Context, type Destination, Empty, EnterBody,
+    Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type Route,
+    type RouteId, Shorten, type Site, Start, type StartId, Suspend, Waiting, type WaitingId } from "../../core/bodies/release.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";

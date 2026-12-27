@@ -9,7 +9,7 @@ function check(text, dependencies = []) {
 test("part 24 permits reading the shared answers and writing target-owned data", () => {
     check(`
         import { Id } from "@base/identity/id";
-        import type { Verified as Checked } from "@core/bodies/verified";
+        import type { Verified as Checked, Verified } from "@core/bodies/verified";
         import type { OperationRow } from "@core/operations/operation";
         import type { TypeId } from "@types/rows/type-rows";
         import type { Program } from "@program/rows/program";
@@ -88,13 +88,12 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
 
 test("part 24 exposes the variants of departures and deliveries without their constructors", () => {
     const reads = `
-        import { First, Next, Completed, LoopBody, LoopStep, AfterLoop, Handler, Finalizer, Paused, ResumeWaiting,
-            Caller, CallerError, Closer, Stop, Normal, Returning, Raising, Breaking, Continuing, ClosingBody,
-            Void, Value, type BlockId, type Site } from "@core/bodies/ways";
-        import { frameValue, frameError, frameRequest, frameExhausted } from "@core/bodies/verified";
-        import { FirstStore, Conditional, Occupied, ifReady } from "@core/bodies/release";
+        import { Normal, Returning, Raising, Breaking, Continuing, ClosingBody, Void, Value,
+            type BlockId } from "@core/bodies/ways";
+        import { First, Next, Completed, LoopBody, LoopStep, AfterLoop, Handler, Finalizer, Paused, ResumeWaiting, Caller,
+            CallerError, Closer, Stop, type Site, frameValue, frameError, frameRequest, frameExhausted, FirstStore, Conditional,
+            Occupied, ifReady } from "@core/bodies/release";
         import type { Program } from "@program/rows/program";
-        import type { Verified } from "@core/bodies/verified";
         function first(p: Program, v: Verified) {
             const body = v.body;
             const op = body.row(body.operation(body.root, 0));

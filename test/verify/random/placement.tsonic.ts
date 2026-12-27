@@ -2,12 +2,12 @@ import { ArrayBuild, Join, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
 import { Choose } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
-import { Arm } from "../../../src/core/bodies/verified.js";
+import { Arm, Facts, neverFails, type Verified, None, OperationFacts, Outcome, Use, UseDetails,
+    useEnd } from "../../../src/core/bodies/verified.js";
 import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
-import { Facts, neverFails, type Verified } from "../../../src/core/bodies/verified.js";
 import { is, move, type borrow, type mut, type uint32 } from "../../../src/platform/core.js";
 import { nesting, ordered, late, Site } from "../../../src/program/reads/nesting.js";
 import { fillPrefixes } from "../../../src/verify/places/prefixes.js";
@@ -76,8 +76,10 @@ export function constructionTrace(program: Program): string {
 }
 
 import { InputSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
-import { Possible, Replace } from "../../../src/core/bodies/ways.js";
-import { FirstStore, Occupied } from "../../../src/core/bodies/release.js";
+import { Normal, ResolvedEffect } from "../../../src/core/bodies/ways.js";
+import { Possible, Replace, FirstStore, Occupied, Action, type ActionId, Flag, type FlagChange, type LivePlace, Release,
+    RemainingParts, RunEnd, Select, Whole, always, reverseDeclaration, Completed, Impossible, Next, Route, Start, type Waiting,
+    Support, SupportDetails } from "../../../src/core/bodies/release.js";
 
 // Only source writes to x. A synthetic copy, pending result or temporary is
 // independent of the occupancy of the storage under test.
@@ -245,10 +247,7 @@ export function unrecordedPredecessors(): uint32 {
     return points.incoming(entry);
 }
 
-import { Action, type ActionId, Flag, type FlagChange, type LivePlace, Release, RemainingParts, RunEnd, Select, Whole, always, reverseDeclaration } from "../../../src/core/bodies/release.js";
 import { Edge, wayCompleted } from "../../../src/core/bodies/edge.js";
-import { Completed, Impossible, Next, Normal, ResolvedEffect, Route, Start, type Waiting } from "../../../src/core/bodies/ways.js";
-import { None, OperationFacts, Outcome, Support, SupportDetails, Use, UseDetails, useEnd } from "../../../src/core/bodies/verified.js";
 import { Origin, roleImplicitCopy } from "../../../src/core/storage/origin.js";
 
 // The suffix ends an owner that carries a mutable grant to the tested

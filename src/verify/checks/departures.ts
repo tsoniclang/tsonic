@@ -4,12 +4,14 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { fits } from "../../base/order/range.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, wayYes } from "../../core/bodies/edge.js";
-import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, RunEnd, Select } from "../../core/bodies/release.js";
+import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, RunEnd, Select, AfterLoop, type Answer, Closer, Stop,
+    Caller, CallerError, Completed, Empty, EnterBody, FailedEnd, Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next,
+    Paused, Possible, Replace, ResumeWaiting, type Route, Context, type ClosingId, type WaitingId, type Waiting, type Closing,
+    Shorten, type Start, type StartId, Suspend, type Site } from "../../core/bodies/release.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
-import { AfterLoop, type Answer, Breaking, Closer, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Stop, Unreachable, Value, Caller, CallerError, ClosingBody, Completed, Empty, EnterBody, FailedEnd, Finalizer, First, Handler,
-    Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route, type Reason, Context, type ClosingId, type WaitingId, type Waiting, type Closing,
-    Shorten, type Start, type StartId, Suspend, type Site, Void } from "../../core/bodies/ways.js";
+import { Breaking, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, ClosingBody,
+    Normal, NoSuchOutcome, Raising, type Reason, Void } from "../../core/bodies/ways.js";
 import { validOldPart, validShortening } from "./evidence.js";
 import { Call } from "../../core/operations/call.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";

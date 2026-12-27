@@ -8,21 +8,24 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { requirements } from "../projection/deliveries.js";
 import type { ProgramRows } from "../rows/program.js";
 import { declaredSignature } from "../types/declarations.js";
-import type { Demand } from "./demand.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import type { Promises } from "../loans/promises.js";
+import { externalId } from "../types/layouts.js";
 
-export function publishInterface(demand: Demand, headers: Headers, type: TypeId, rows: mut<ProgramRows>): void {
+export function publishInterface(bindings: Bindings, promises: Promises, headers: Headers, type: TypeId,
+    rows: mut<ProgramRows>): void {
     const owner = headers.types().nominalOwner(type);
-    const name = demand.bindings.nameNode(owner);
-    const text = spelling(demand.bindings.syntax(), name);
-    const members = requirements(demand.bindings, owner);
+    const name = bindings.nameNode(owner);
+    const text = spelling(bindings.syntax(), name);
+    const members = requirements(bindings, owner);
     let functions = new IdList<Requirement>();
     for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
         const member = members.at(slot);
         const access = headers.receiverAccess(member);
         if (access === null) throw new Error("Missing interface receiver");
-        const contract = declaredSignature(headers, demand.promises.signatureOfSlot(type, slot), type, access, rows);
-        functions.append(rows.requirements.add(new Requirement(demand.layouts.external(member), contract)));
+        const contract = declaredSignature(headers, promises.signatureOfSlot(type, slot), type, access, rows);
+        functions.append(rows.requirements.add(new Requirement(externalId(bindings, member), contract)));
     }
     const run = rows.pool.run(functions);
-    rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, demand.layouts.external(owner), run));
+    rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, externalId(bindings, owner), run));
 }

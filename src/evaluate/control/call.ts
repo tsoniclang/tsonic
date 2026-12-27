@@ -1,4 +1,3 @@
-import { EnterBody } from "../../core/bodies/ways.js";
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { type BuiltIn, builtError, builtErrorText } from "../../types/builtins/operations.js";
@@ -8,6 +7,7 @@ import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, Instan
 import { rootScope } from "../../core/storage/marks.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
+import { EnterBody } from "../../core/bodies/release.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { faultThrow } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";

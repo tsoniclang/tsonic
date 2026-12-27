@@ -1,13 +1,14 @@
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { type Facts, Support, SupportDetails } from "../../core/bodies/verified.js";
+import type { Facts } from "../../core/bodies/verified.js";
+import { Support, SupportDetails } from "../../core/bodies/release.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { Borrow, Pin } from "../../core/operations/transfer.js";
 import { Place, type PlaceId, type Step, TargetStep } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { RegionId } from "../../flow/regions.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { mutablePassing, type PassingMode, readPassing } from "../../types/rows/type-rows.js";
 import type { Entry } from "../state/entries.js";

@@ -26,7 +26,7 @@ import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import { Operands } from "../../rows/operands.js";
 import { written } from "../../rows/order.js";
 import type { Program } from "../../rows/program.js";
-import { releasedElement, type TypeContents } from "../../types/type-contents.js";
+import { CapturePart, ImplementationPart, releasedElement, type TypeContents } from "../../types/type-contents.js";
 
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
@@ -266,7 +266,7 @@ class Discovery {
         if (!ending) {
             for (let cursor = context.contents.first(id); cursor !== 0; cursor = context.contents.next(cursor)) {
                 const edge = context.contents.edge(cursor);
-                if (edge.path.kind !== "Implementation" && edge.path.kind !== "Capture") this.put(edge.type, layout, at);
+                if (!is<ImplementationPart>(edge.path) && !is<CapturePart>(edge.path)) this.put(edge.type, layout, at);
             }
             return;
         }

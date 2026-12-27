@@ -1,13 +1,221 @@
 import type { Id } from "../../base/identity/id.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
-import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { OperationId } from "../operations/operation.js";
-import type { ScopeId } from "../storage/marks.js";
-import type { PlaceId, Taken } from "../storage/place.js";
+import type { LoopId, ScopeId } from "../storage/marks.js";
+import type { PlaceId, Step, Taken } from "../storage/place.js";
 import type { Run } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
-import type { Answer, Result, Start, StartId } from "./ways.js";
-import type { Support } from "./verified.js";
+import type { Edge } from "./edge.js";
+import type { BlockId, ProofId, Reason, Result } from "./ways.js";
+
+// A failed end starts another departure. A suspended route points to a frame
+// whose deliveries and close have starts of their own.
+export type StartId = Id<Start>;
+export type WaitingId = Id<Waiting>;
+export type ClosingId = Id<Closing>;
+export type RouteId = Id<Route>;
+
+export class EnterBody implements ImplicitlyCopyable { constructor() {} }
+
+export class Empty implements ImplicitlyCopyable {
+    readonly block: BlockId;
+
+    constructor(block: BlockId) { this.block = block; }
+}
+
+export class Replace implements ImplicitlyCopyable {
+    readonly write: OperationId;
+
+    constructor(write: OperationId) { this.write = write; }
+}
+
+export class Shorten implements ImplicitlyCopyable {
+    readonly call: OperationId;
+
+    constructor(call: OperationId) { this.call = call; }
+}
+
+export class Suspend implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+
+    constructor(operation: OperationId) { this.operation = operation; }
+}
+
+export class FailedEnd implements ImplicitlyCopyable {
+    readonly action: ActionId;
+
+    constructor(action: ActionId) { this.action = action; }
+}
+
+export type Site = EnterBody | Edge | Empty | Replace | Shorten | Suspend | FailedEnd;
+
+export class Start implements ImplicitlyCopyable {
+    readonly site: Site;
+    readonly waiting: WaitingId | null;
+    readonly closing: ClosingId | null;
+
+    constructor(site: Site, waiting: WaitingId | null, closing: ClosingId | null) {
+        this.site = site;
+        this.waiting = waiting;
+        this.closing = closing;
+    }
+}
+
+export class Context implements ImplicitlyCopyable {
+    readonly waiting: WaitingId | null;
+    readonly closing: ClosingId | null;
+
+    constructor(waiting: WaitingId | null, closing: ClosingId | null) {
+        this.waiting = waiting;
+        this.closing = closing;
+    }
+}
+
+export class Closing implements ImplicitlyCopyable {
+    readonly point: OperationId;
+    readonly outer: ClosingId | null;
+
+    constructor(point: OperationId, outer: ClosingId | null) {
+        this.point = point;
+        this.outer = outer;
+    }
+}
+
+export class Waiting implements ImplicitlyCopyable {
+    readonly protect: OperationId;
+    readonly reason: Reason;
+    readonly resume: RouteId;
+    readonly parent: WaitingId | null;
+    readonly closing: ClosingId | null;
+
+    constructor(protect: OperationId, reason: Reason, resume: RouteId, parent: WaitingId | null, closing: ClosingId | null) {
+        this.protect = protect;
+        this.reason = reason;
+        this.resume = resume;
+        this.parent = parent;
+        this.closing = closing;
+    }
+}
+
+export class Impossible implements ImplicitlyCopyable {
+    readonly proof: ProofId;
+
+    constructor(proof: ProofId) { this.proof = proof; }
+}
+
+export class Possible implements ImplicitlyCopyable {
+    readonly route: RouteId;
+
+    constructor(route: RouteId) { this.route = route; }
+}
+
+export type Answer = Impossible | Possible;
+
+// A route with no remaining work still has a destination.
+
+export class Route implements ImplicitlyCopyable {
+    readonly reason: Reason;
+    readonly first: ActionId | null;
+    readonly to: Destination;
+
+    constructor(reason: Reason, first: ActionId | null, to: Destination) {
+        this.reason = reason;
+        this.first = first;
+        this.to = to;
+    }
+}
+
+export class First implements ImplicitlyCopyable {
+    readonly block: BlockId;
+
+    constructor(block: BlockId) { this.block = block; }
+}
+
+export class Next implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+
+    constructor(operation: OperationId) { this.operation = operation; }
+}
+
+export class Completed implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+
+    constructor(operation: OperationId) { this.operation = operation; }
+}
+
+export class LoopBody implements ImplicitlyCopyable {
+    readonly loop: LoopId;
+
+    constructor(loop: LoopId) { this.loop = loop; }
+}
+
+export class LoopStep implements ImplicitlyCopyable {
+    readonly loop: LoopId;
+
+    constructor(loop: LoopId) { this.loop = loop; }
+}
+
+export class AfterLoop implements ImplicitlyCopyable {
+    readonly loop: LoopId;
+
+    constructor(loop: LoopId) { this.loop = loop; }
+}
+
+export class Handler implements ImplicitlyCopyable {
+    readonly protect: OperationId;
+    readonly error: SlotId;
+
+    constructor(protect: OperationId, error: SlotId) {
+        this.protect = protect;
+        this.error = error;
+    }
+}
+
+export class Finalizer implements ImplicitlyCopyable {
+    readonly waiting: WaitingId;
+
+    constructor(waiting: WaitingId) { this.waiting = waiting; }
+}
+
+export class Paused implements ImplicitlyCopyable {
+    readonly point: OperationId;
+    readonly frame: FrameId;
+
+    constructor(point: OperationId, frame: FrameId) {
+        this.point = point;
+        this.frame = frame;
+    }
+}
+
+export class ResumeWaiting implements ImplicitlyCopyable {
+    readonly waiting: WaitingId;
+
+    constructor(waiting: WaitingId) { this.waiting = waiting; }
+}
+
+export class Caller implements ImplicitlyCopyable {
+    readonly result: Result;
+
+    constructor(result: Result) { this.result = result; }
+}
+
+export class CallerError implements ImplicitlyCopyable {
+    readonly error: SlotId;
+
+    constructor(error: SlotId) { this.error = error; }
+}
+
+export class Closer implements ImplicitlyCopyable {
+    readonly error: SlotId | null;
+
+    constructor(error: SlotId | null) { this.error = error; }
+}
+
+export class Stop implements ImplicitlyCopyable { constructor() {} }
+
+export type Destination = First | Next | Completed | LoopBody | LoopStep | AfterLoop | Handler | Finalizer
+    | Paused | ResumeWaiting | Caller | CallerError | Closer | Stop;
 
 export type FlagId = Id<Flag>;
 export type ActionId = Id<Action>;
@@ -230,5 +438,95 @@ export class LivePlace implements ImplicitlyCopyable {
         this.indices = path.indices;
         this.last = path.last;
         this.stableAddress = path.stableAddress;
+    }
+}
+
+export type SupportId = Id<Support>;
+export type FrameId = Id<Frame>;
+
+export class SupportDetails implements ImplicitlyCopyable {
+    readonly parent: SupportId | null;
+    readonly through: Run<Step>;
+    readonly needsParent: boolean;
+
+    constructor(parent: SupportId | null, through: Run<Step>, needsParent: boolean) {
+        this.parent = parent;
+        this.through = through;
+        this.needsParent = needsParent;
+    }
+}
+
+export class Support implements ImplicitlyCopyable {
+    readonly at: PlaceId;
+    readonly backing: PlaceId;
+    readonly access: PassingMode;
+    readonly parent: SupportId | null;
+    readonly through: Run<Step>;
+    readonly needsParent: boolean;
+
+    constructor(at: PlaceId, backing: PlaceId, access: PassingMode, details: SupportDetails) {
+        this.at = at;
+        this.backing = backing;
+        this.access = access;
+        this.parent = details.parent;
+        this.through = details.through;
+        this.needsParent = details.needsParent;
+    }
+}
+
+class FrameSignal implements ImplicitlyCopyable {
+    private readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: FrameSignal): boolean { return this.label === other.label; }
+}
+
+export type { FrameSignal };
+export const frameValue = new FrameSignal("Value");
+export const frameError = new FrameSignal("Error");
+export const frameRequest = new FrameSignal("Request");
+export const frameExhausted = new FrameSignal("Exhausted");
+
+export class FrameDelivery implements ImplicitlyCopyable {
+    readonly kind: FrameSignal;
+    readonly start: StartId;
+
+    constructor(kind: FrameSignal, start: StartId) {
+        this.kind = kind;
+        this.start = start;
+    }
+}
+
+export class FrameDetails implements ImplicitlyCopyable {
+    readonly outstanding: SlotId | null;
+    readonly ready: SlotId | null;
+    readonly deliveries: Run<FrameDelivery>;
+    readonly close: StartId;
+
+    constructor(outstanding: SlotId | null, ready: SlotId | null, deliveries: Run<FrameDelivery>, close: StartId) {
+        this.outstanding = outstanding;
+        this.ready = ready;
+        this.deliveries = deliveries;
+        this.close = close;
+    }
+}
+
+export class Frame implements ImplicitlyCopyable {
+    readonly point: OperationId;
+    readonly live: Run<LivePlace>;
+    readonly waiting: WaitingId | null;
+    readonly outstanding: SlotId | null;
+    readonly ready: SlotId | null;
+    readonly deliveries: Run<FrameDelivery>;
+    readonly close: StartId;
+
+    constructor(point: OperationId, live: Run<LivePlace>, waiting: WaitingId | null, details: FrameDetails) {
+        this.point = point;
+        this.live = live;
+        this.waiting = waiting;
+        this.outstanding = details.outstanding;
+        this.ready = details.ready;
+        this.deliveries = details.deliveries;
+        this.close = details.close;
     }
 }

@@ -62,6 +62,13 @@ function releasable(headers: Headers, type: TypeId): boolean {
 }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
+// The id that a target gave to the declaration, or null.
+export function externalId(bindings: Bindings, declaration: DeclarationId): string | null {
+    const items: borrow<Items> = bindings.syntax().items;
+    const position = items.placed(bindings.definition(declaration).position);
+    return position === null ? null : items.at(position).id;
+}
+
 export class Layouts {
     private readonly bindings: borrow<Bindings, bindings>;
     private positions: PairIndex;
@@ -142,13 +149,6 @@ export class Layouts {
         if (this.owes(headers, type) || undecided(headers, type) || this.unknown.has(type)) return dutyFinish;
         if (this.releasesValue(type) || releasable(headers, type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
-    }
-
-    // The id that a target gave to the declaration, or null.
-    external(declaration: DeclarationId): string | null {
-        const items: borrow<Items> = this.bindings.syntax().items;
-        const position = items.placed(this.bindings.definition(declaration).position);
-        return position === null ? null : items.at(position).id;
     }
 
     fieldCount(headers: Headers, type: TypeId): uint32 {
@@ -396,7 +396,7 @@ export class Layouts {
         let parts = new IdList<CleanupPart>();
         const fields = this.fields(headers, type, parts, rows);
         const category = header.rule === null ? null : header.rule.category;
-        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner),
+        const form = new ClassForm(header.reference, category, header.compares(), externalId(this.bindings, owner),
             header.rule === null ? null : header.rule.device);
         if (header.rule !== null) rows.nativeArguments(types, owner, types.actuals(type));
         let layout = new ClassLayout(origin, type, text, form, fields);

@@ -5,13 +5,13 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
 import { Action, type ActionId, type Always, always, ByFlag, Conditional, EndRemaining, FirstStore, Lose, ifReady, Install,
-    LivePath, LivePlace, Occupied, Range, Release, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd,
-    ScopeExit, Select, Whole, type Work, descendingIndex } from "../../core/bodies/release.js";
-import { type Facts, Frame, FrameDelivery, FrameDetails, frameError, frameExhausted, frameRequest, frameValue, OperationFacts,
-    type Outcome, Use, UseDetails } from "../../core/bodies/verified.js";
+    LivePath, LivePlace, Occupied, Range, Release, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd, ScopeExit,
+    Select, Whole, type Work, descendingIndex, Frame, FrameDelivery, FrameDetails, frameError, frameExhausted, frameRequest,
+    frameValue, type Answer, FailedEnd, Impossible, Paused, Possible, Replace, Route, Shorten, Start,
+    type StartId } from "../../core/bodies/release.js";
+import { type Facts, OperationFacts, type Outcome, Use, UseDetails } from "../../core/bodies/verified.js";
 import { endUses, type OperandUse, orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
-import { type Answer, ClosingBody, Raising, Value, FailedEnd, Impossible, NoSuchOutcome, Paused, Possible, Replace, ResolvedEffect, Route,
-    Shorten, Start, type StartId } from "../../core/bodies/ways.js";
+import { ClosingBody, Raising, Value, NoSuchOutcome, ResolvedEffect } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Call, elementUse } from "../../core/operations/call.js";

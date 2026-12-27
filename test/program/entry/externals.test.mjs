@@ -156,6 +156,14 @@ test("selection reads an empty body and a scalar return without requiring unused
     }
 });
 
+test("type contents keep field positions and method requirement identities", () => {
+    const method = "interface Calc { apply(n: int32): int32; } export function run(x: Calc): void {}";
+    const field = "class Box { fn: (n: int32) => int32; constructor(fn: owned<(n: int32) => int32>) { this.fn = move(fn); } }"
+        + " export function run(x: Box): void {}";
+    assert.equal(api.signaturePath(compile(method, { native: "", named: [] }), true), true);
+    assert.equal(api.signaturePath(compile(field, { native: "", named: [] }), false), true);
+});
+
 test("an unknown callable or interface can fail on end even inside an owned part", () => {
     const cases = [
         "export function run(x: owned<() => void>): void {}",

@@ -2,9 +2,10 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { FirstStore, type LivePlace, Occupied, type RemainingParts } from "../../../src/core/bodies/release.js";
+import { FirstStore, type LivePlace, Occupied, type RemainingParts, Impossible, Possible, Replace, type Route, Start,
+    type Waiting } from "../../../src/core/bodies/release.js";
 import { Facts, neverFails, OperationFacts, Outcome, type Use, Verified } from "../../../src/core/bodies/verified.js";
-import { Impossible, Possible, type Proof, Replace, type Route, Start, type Waiting } from "../../../src/core/bodies/ways.js";
+import type { Proof } from "../../../src/core/bodies/ways.js";
 import { Begin, Complete } from "../../../src/core/operations/build.js";
 import { type OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import { Write } from "../../../src/core/operations/transfer.js";

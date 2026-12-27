@@ -1,7 +1,7 @@
 import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
 import { Id } from "../../../src/base/identity/id.js";
-import { Action, ByFlag, Flag, FlagChange, Release, RunEnd, Select, always } from "../../../src/core/bodies/release.js";
-import { Start, Possible, type Answer, FailedEnd, CallerError, Closer } from "../../../src/core/bodies/ways.js";
+import { Action, ByFlag, Flag, FlagChange, Release, RunEnd, Select, always, Start, Possible, type Answer, FailedEnd, CallerError,
+    Closer } from "../../../src/core/bodies/release.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { ScopeMark } from "../../../src/core/storage/marks.js";
 import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";

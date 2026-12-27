@@ -1,8 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { zeros } from "../../base/identity/uint32-vector.js";
-import { FirstStore } from "../../core/bodies/release.js";
+import { FirstStore, Possible, Replace } from "../../core/bodies/release.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { Possible, Replace } from "../../core/bodies/ways.js";
 import { Begin, Complete } from "../../core/operations/build.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";

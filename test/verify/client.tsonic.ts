@@ -5,10 +5,11 @@ import type { Body } from "../../src/core/bodies/body.js";
 import { type BodyId, ClosureKey, InstanceKey } from "../../src/core/storage/key.js";
 import { OperationRow } from "../../src/core/operations/operation.js";
 import { FieldStep, Place } from "../../src/core/storage/place.js";
-import { type Action, type ActionId, ByFlag, type Flag, type FlagChange, Install, type LivePlace, Lose, type Release,
-    RunEnd, type ScopeExit, Select, type Work } from "../../src/core/bodies/release.js";
+import { type Action, type ActionId, ByFlag, type Flag, type FlagChange, Install, type LivePlace, Lose, type Release, RunEnd,
+    type ScopeExit, Select, type Work, Finalizer, Possible, Replace, type Start,
+    type Waiting } from "../../src/core/bodies/release.js";
 import { Edge } from "../../src/core/bodies/edge.js";
-import { ClosingBody, Finalizer, Possible, Raising, Replace, Returning, type Start, Value, type Waiting } from "../../src/core/bodies/ways.js";
+import { ClosingBody, Raising, Returning, Value } from "../../src/core/bodies/ways.js";
 import { Groups } from "../../src/verify/releases/routes.js";
 import { dutyPlain } from "../../src/verify/state/evidence.js";
 import type { Step } from "../../src/core/storage/place.js";

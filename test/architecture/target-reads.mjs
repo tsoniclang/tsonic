@@ -153,16 +153,18 @@ allow("core/bodies/edge", "Edge EdgeWay wayCompleted wayFailed wayClosed wayLeft
 allow("core/bodies/fillers", "Fillers wholeSlot behind filled");
 allow("core/bodies/inputs", "resultOf returnedTo partSlots");
 allow("core/bodies/walk", "blocksOf Cursor last suspends");
-allow("core/bodies/verified", `Verified FunctionEnd Effect Frame FrameId FrameDelivery DeliveryKind Support SupportId Use UseAction Subject
-    Recipient Callee Thread None Conversion Prefix PrefixSource Direct Arm neverFails releaseFailureOnly writtenFailurePossible
-    frameValue frameError frameRequest frameExhausted useRead useChange useTake usePut useLend useEnd`);
-allow("core/bodies/release", `Release Flag FlagId FlagChange always Always ByFlag IfReady ifReady ScopeExit
-    Action ActionId RunEnd Select Install EndRemaining Lose Work RemainingParts RemainingPartsId LiveParts EndOrder
-    Whole Range LivePlace Replacement ReplacementId FirstStore Occupied Conditional reverseDeclaration descendingIndex`);
-allow("core/bodies/ways", `BlockId Site StartId Start EnterBody Empty Replace Shorten Suspend FailedEnd Context Closing ClosingId Waiting WaitingId
-    Destination Route RouteId Possible Impossible Proof ProofId Answer Reason Result Normal Returning Raising Breaking Continuing ClosingBody Void Value
-    First Next Completed LoopBody LoopStep AfterLoop Handler Finalizer Paused ResumeWaiting Caller CallerError Closer Stop
-    Unreachable ExcludedArm ResolvedEffect ProvedCheck NoSuchOutcome`);
+allow("core/bodies/verified", `Verified FunctionEnd Effect Use UseAction Subject Recipient Callee Thread None Conversion
+    Prefix PrefixSource Direct Arm neverFails releaseFailureOnly writtenFailurePossible useRead useChange useTake usePut
+    useLend useEnd`);
+allow("core/bodies/release", `Release Flag FlagId FlagChange always Always ByFlag IfReady ifReady ScopeExit Action
+    ActionId RunEnd Select Install EndRemaining Lose Work RemainingParts RemainingPartsId LiveParts EndOrder Whole Range
+    LivePlace Replacement ReplacementId FirstStore Occupied Conditional reverseDeclaration descendingIndex Site StartId
+    Start EnterBody Empty Replace Shorten Suspend FailedEnd Context Closing ClosingId Waiting WaitingId Destination
+    Route RouteId Possible Impossible Answer First Next Completed LoopBody LoopStep AfterLoop Handler Finalizer Paused
+    ResumeWaiting Caller CallerError Closer Stop Frame FrameId FrameDelivery FrameSignal Support SupportId frameValue
+    frameError frameRequest frameExhausted`);
+allow("core/bodies/ways", `BlockId Proof ProofId Reason Result Normal Returning Raising Breaking Continuing ClosingBody
+    Void Value Unreachable ExcludedArm ResolvedEffect ProvedCheck NoSuchOutcome`);
 allow("program/rows/program", "Program");
 allow("program/rows/body-list", "BodyList SlotSpace");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
@@ -174,7 +176,8 @@ allow("program/reads/read-rule", "Placement Original Moment");
 allow("program/reads/construction", "construction Construction Store");
 allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
-allow("program/types/type-contents", "TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement");
+allow("program/types/type-contents", `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement
+    FieldPart ArmPart ArgumentPart WeakPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`);
 allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");

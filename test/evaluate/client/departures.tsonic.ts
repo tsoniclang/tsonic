@@ -4,14 +4,15 @@ import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { Edge, type EdgeWay, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
-import { Action, type ActionId, descendingIndex, EndRemaining, FirstStore, Flag, FlagChange, Install, type LivePlace, Occupied, Release,
-    Range, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd, Select, Whole, type Work } from "../../../src/core/bodies/release.js";
+import { Action, type ActionId, descendingIndex, EndRemaining, FirstStore, Flag, FlagChange, Install, type LivePlace, Occupied,
+    Release, Range, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd, Select, Whole, type Work, AfterLoop,
+    type Answer, Caller, CallerError, Completed, type Destination, Empty, EnterBody, FailedEnd, Finalizer, First, Handler,
+    Impossible, LoopBody, LoopStep, Next, Possible, Replace, ResumeWaiting, Route, Shorten, type Site, Start, Waiting,
+    type WaitingId } from "../../../src/core/bodies/release.js";
 import { Facts, OperationFacts, Outcome, type Use, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
 import { BlockWalk, type Occurrence } from "../../../src/core/bodies/walk.js";
-import { AfterLoop, type Answer, Breaking, Caller, CallerError, Completed, Continuing, type Destination, Empty,
-    EnterBody, FailedEnd, Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Possible,
-    Raising, type Reason, Replace, ResumeWaiting, Returning, Route, Shorten, type Site, Start, Value, Void,
-    Waiting, type WaitingId } from "../../../src/core/bodies/ways.js";
+import { Breaking, Continuing, Normal, NoSuchOutcome, Raising, type Reason, Returning, Value,
+    Void } from "../../../src/core/bodies/ways.js";
 import { Call, elementUse } from "../../../src/core/operations/call.js";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../src/core/operations/operation.js";

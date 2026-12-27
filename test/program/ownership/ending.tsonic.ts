@@ -6,11 +6,12 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed } from "../../../src/core/bodies/edge.js";
 import { Application, Instance, ordinaryForm } from "../../../src/core/bodies/function.js";
-import { Action, type ActionId, always, type FlagChange, type LivePlace, Release, RunEnd, ScopeExit } from "../../../src/core/bodies/release.js";
-import { Facts, None, OperationFacts, Outcome, type Prefix, releaseFailureOnly, type Subject, type Support, Use, type UseAction,
-    UseDetails, useEnd, usePut, Verified } from "../../../src/core/bodies/verified.js";
-import { type Answer, Caller, CallerError, Closer, ClosingBody, Completed, Context, Finalizer, EnterBody, FailedEnd, First, Impossible, Normal, Possible,
-    Raising, ResolvedEffect, Route, Start, type StartId, Void, type Waiting } from "../../../src/core/bodies/ways.js";
+import { Action, type ActionId, always, type FlagChange, type LivePlace, Release, RunEnd, ScopeExit, type Support, type Answer,
+    Caller, CallerError, Closer, Completed, Context, Finalizer, EnterBody, FailedEnd, First, Impossible, Possible, Route, Start,
+    type StartId, type Waiting } from "../../../src/core/bodies/release.js";
+import { Facts, None, OperationFacts, Outcome, type Prefix, releaseFailureOnly, type Subject, Use, type UseAction, UseDetails,
+    useEnd, usePut, Verified } from "../../../src/core/bodies/verified.js";
+import { ClosingBody, Normal, Raising, ResolvedEffect, Void } from "../../../src/core/bodies/ways.js";
 import { blockOccurrences } from "../../../src/core/bodies/walk.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";

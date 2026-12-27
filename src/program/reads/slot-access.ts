@@ -3,8 +3,8 @@ import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../core/bodies/body.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { type Action, type LivePlace, RunEnd } from "../../core/bodies/release.js";
-import { type Frame, type Subject, type Use, usePut, type Verified } from "../../core/bodies/verified.js";
+import { type Action, type LivePlace, RunEnd, type Frame } from "../../core/bodies/release.js";
+import { type Subject, type Use, usePut, type Verified } from "../../core/bodies/verified.js";
 import { Not, Test } from "../../core/operations/compute.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Borrow } from "../../core/operations/transfer.js";
@@ -14,7 +14,9 @@ import { is, move, type mut, type uint32 } from "../../platform/core.js";
 
 export function lentSlots(body: BodyRows): Uint32Vector {
     let result = zeros(body.slots.count());
-    for (let row: uint32 = 0; row < body.operations.count(); row += 1) {
+    // Aliasing is a property of the storage chosen for the whole body.
+    const allOperations = body.operations.count();
+    for (let row: uint32 = 0; row < allOperations; row += 1) {
         const op = body.operations.at(new Id<OperationRow>(row)).operation;
         if (!is<Borrow>(op) || !op.access.mutable()) continue;
         const root = body.places.at(op.place).root;

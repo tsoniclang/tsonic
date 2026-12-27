@@ -4,10 +4,11 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Edge, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
-import { Action, always, ByFlag, Flag, FlagChange, type LivePlace, Release, RunEnd } from "../../../src/core/bodies/release.js";
+import { Action, always, ByFlag, Flag, FlagChange, type LivePlace, Release, RunEnd, Caller, CallerError, Context, EnterBody,
+    Impossible, Next, Possible, ResumeWaiting, Route, type Site, Start, Waiting, descendingIndex, EndRemaining, Range,
+    RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
 import { Facts, OperationFacts, Outcome, releaseFailureOnly, type Use, Verified } from "../../../src/core/bodies/verified.js";
-import { Caller, CallerError, Context, EnterBody, Impossible, Next, Normal, NoSuchOutcome, Possible, Raising, ResumeWaiting,
-    Route, type Site, Start, Void, Waiting } from "../../../src/core/bodies/ways.js";
+import { Normal, NoSuchOutcome, Raising, Void } from "../../../src/core/bodies/ways.js";
 import { Choose } from "../../../src/core/operations/control.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import { Block } from "../../../src/core/storage/block.js";
@@ -22,7 +23,6 @@ import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js
 import { replay } from "../../../src/verify/checks/occupancy.js";
 import { validShortening } from "../../../src/verify/checks/evidence.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
-import { descendingIndex, EndRemaining, Range, RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
 import { builtClear } from "../../../src/types/builtins/operations.js";
 
 function start(f: mut<Facts>, site: Site, route: Route): Id<Start> {

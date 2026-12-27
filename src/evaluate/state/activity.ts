@@ -1,10 +1,9 @@
 import type { Block } from "../../core/storage/block.js";
 import type { Loop, Protect } from "../../core/operations/control.js";
-import type { RouteId, StartId, WaitingId } from "../../core/bodies/ways.js";
 import type { ClosureId } from "../../core/storage/key.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import type { ActionId, RemainingPartsId } from "../../core/bodies/release.js";
+import type { RouteId, StartId, WaitingId, ActionId, RemainingPartsId } from "../../core/bodies/release.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Cursor, LoopPart } from "../../core/bodies/walk.js";
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";

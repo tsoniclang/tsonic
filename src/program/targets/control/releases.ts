@@ -1,6 +1,5 @@
 import type { IdList } from "../../../base/identity/list.js";
-import type { ActionId, Flag, FlagChange, FlagId } from "../../../core/bodies/release.js";
-import type { StartId } from "../../../core/bodies/ways.js";
+import type { ActionId, Flag, FlagChange, FlagId, StartId } from "../../../core/bodies/release.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";

@@ -4,10 +4,14 @@ import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { replay } from "../../../src/verify/checks/occupancy.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Edge, wayLeft } from "../../../src/core/bodies/edge.js";
-import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, Flag, FlagChange, ifReady, Install, Release, RunEnd, ScopeExit } from "../../../src/core/bodies/release.js";
-import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, None, Outcome, Use, UseDetails, useRead, useTake, usePut, useEnd, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
-import { AfterLoop, type Answer, Breaking, Closer, Closing, ClosingBody, Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
-    type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
+import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, Flag, FlagChange, ifReady, Install, Release,
+    RunEnd, ScopeExit, Frame, type FrameDelivery, FrameDetails, Support, SupportDetails, AfterLoop, type Answer, Closer, Closing,
+    Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody,
+    First, Impossible, Possible, Route, type Site, Start, type StartId } from "../../../src/core/bodies/release.js";
+import { Facts, OperationFacts, None, Outcome, Use, UseDetails, useRead, useTake, usePut, useEnd, neverFails, releaseFailureOnly,
+    Verified } from "../../../src/core/bodies/verified.js";
+import { Breaking, ClosingBody, Continuing, Normal, NoSuchOutcome, type Proof, Raising, Unreachable,
+    Void } from "../../../src/core/bodies/ways.js";
 import { Borrow, Write } from "../../../src/core/operations/transfer.js";
 import { validEvidence } from "../../../src/verify/checks/evidence.js";
 import { Blocks, validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
