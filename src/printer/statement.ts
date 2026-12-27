@@ -54,6 +54,7 @@ function producer(symbols: Symbols, value: Park | EndPark, row: Routine): string
     if (item === null) return iterator ? "if (Interrupted) {" : enterWait + "await Open(); " + leaveWait;
     if (iterator) {
         const offered = operand(symbols, item);
+        if (row.asyncIterator) return `try { yield return ${offered}; } finally { if (Interrupted) {`;
         const stop = value.relay ? "" : `if (!Consumer(${offered})) `;
         return `try { if (Consumer == null) yield return ${offered}; else ${stop}yield return default; } finally { if (Interrupted) {`;
     }
@@ -98,13 +99,14 @@ function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem | Roun
     }
     const cursor = `v${value.cursor}`;
     if (is<RequestItem>(value)) {
-        if (!value.waits) return synchronous(value, row.iterator);
-        return `Turn<${value.item}> ${turn}; ${enterWait}${turn} = await ${cursor}.Take().Next(this);`;
+        if (!value.waits) return synchronous(value, row.iterator && !row.asyncIterator);
+        return `Turn<${value.item}> ${turn}; var pendingMove${target} = ${cursor}.Take().Next(this, out ${turn}); ` +
+            `if (pendingMove${target} != null) ${enterWait}${turn} = await pendingMove${target};`;
     }
     const item = value.waits ? turn + ".Item" : turn;
     const take = value.install ? `v${target}.Set(${item});` : `v${target} = ${item};`;
     if (value.walk) return "";
-    if (row.iterator && value.relay) return "if (Consumer == null) " + take;
+    if (row.iterator && !row.asyncIterator && value.relay) return "if (Consumer == null) " + take;
     return value.waits ? `${cursor} = ${turn}.Rest; ${take}` : take;
 }
 
@@ -229,7 +231,7 @@ function place(symbols: Symbols, row: Routine, slot: uint32): string {
 
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
-    if (waits && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value)});`;
+    if (waits && !row.managedLocals && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value)});`;
     if (target !== null && target.address) return `${operand(symbols, target)} = Address.Of(in ${expression(symbols, value.value)});`;
     if (value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value)});`;
     if (value.install) return expression(symbols, value.value) + ".End();";

@@ -13,6 +13,8 @@ export class Routine {
     readonly result: Type;
     outcome: Type | null;
     iterator: boolean;
+    asyncIterator: boolean;
+    managedLocals: boolean;
     directIterator: boolean;
     relays: Set<uint32>;
     makers: Map<uint32, Round>;
@@ -44,6 +46,8 @@ export class Routine {
         this.result = result;
         this.outcome = null;
         this.iterator = false;
+        this.asyncIterator = false;
+        this.managedLocals = false;
         this.directIterator = false;
         this.relays = new Set<uint32>();
         this.makers = new Map<uint32, Round>();

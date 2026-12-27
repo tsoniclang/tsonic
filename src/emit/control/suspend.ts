@@ -5,7 +5,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { Plan } from "../slots/plan.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
-import { Start, Yield, Background, Produce, type Advance, type Await } from "@core/operations/control";
+import { Start, Yield, Background, Produce, Advance, Await } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { wayClosed } from "@core/bodies/edge";
 import type { Routine } from "../../tree/routine.js";
@@ -119,7 +119,8 @@ function stored(plan: Plan, row: Routine): boolean {
     const code: borrow<Verified> = plan.code;
     const sources = new LoanSources(plan.program, plan.shapes.selected.contents, code);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!is<Yield>(code.body.row(id).operation)) continue;
+        const op = code.body.row(id).operation;
+        if (!is<Yield | Await>(op) && !(is<Advance>(op) && is<Produce>(op.item) && op.item.waits)) continue;
         const live = code.live(id);
         for (let i: uint32 = 0; i < live.count; i += 1) {
             if (stable(plan, row, code.livePlace(code.at(live, i)), sources)) return true;
@@ -145,4 +146,39 @@ export function directIterator(plan: Plan, row: Routine): boolean {
         if (item.item !== null) offered = true;
     }
     return offered && (!loans || !stored(plan, row));
+}
+
+// A CLR ref can live within one segment. A suspended address or a
+// borrowed input needs the existing stable activation instead.
+export function managedLocals(plan: Plan, row: Routine): boolean {
+    if (row.captures.count !== 0 || row.environments.count !== 0) return false;
+    for (const id of row.inputs) if (row.slots[id].mode !== "") return false;
+    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+        if (row.omitted.has(i)) continue;
+        const slot = row.slots[i];
+        const type = slot.type;
+        if (type.address || type.borrowed || type.view) return false;
+        if (!type.scalar && type.runner === "" && type.keyword !== "ErrorValue") return false;
+        if (slot.mode !== "" && !row.atBinding.has(i)) return false;
+    }
+    return !stored(plan, row);
+}
+
+// A native async move has no item occupancy beyond the plain CLR value.
+// Unopened disposal will not enter the iterator, even for a finally.
+export function nativeMoves(row: mut<Routine>): void {
+    if (!row.managedLocals || !nativeIterator(row)) return;
+    for (const id of row.inputs) if (!row.slots[id].type.scalar) return;
+    let waits = false;
+    let offers = false;
+    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
+        const item: borrow<Statement> = row.statements[i];
+        if (is<Wait>(item) || (is<RequestItem>(item) && item.waits)) waits = true;
+        if (!is<Park>(item)) continue;
+        if (item.item !== null) offers = true;
+        else if (i + 1 === row.statements.count || !is<EndPark>(row.statements[i + 1])) return;
+    }
+    if (!offers) return;
+    row.iterator = true;
+    row.asyncIterator = waits;
 }

@@ -8,7 +8,8 @@ import { foldAccessors } from "./slots/accessor.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
-import { directIterator, nativeIterator } from "./control/suspend.js";
+import { plainType } from "../layout/shape.js";
+import { directIterator, managedLocals, nativeIterator, nativeMoves } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
@@ -85,9 +86,15 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     if (missing !== null) return internal(missing, at);
     const refused = scope(plan, rootScope(), body.root, routine);
     if (refused !== null) return refused;
-    routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
-    routine.directIterator = directIterator(plan, routine);
     places(plan.code, routine);
+    if (instance.form.waits) routine.managedLocals = managedLocals(plan, routine);
+    if (instance.form.yields) {
+        if (instance.form.waits) {
+            const item = plainType(program.types.kind(program.types.argument(instance.signature.result, 0)));
+            if (item !== null && item.scalar) nativeMoves(routine);
+        } else routine.iterator = nativeIterator(routine);
+        routine.directIterator = !routine.asyncIterator && directIterator(plan, routine);
+    }
     return null;
 }
 

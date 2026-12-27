@@ -213,10 +213,16 @@ internal struct Cursor<T> where T : unmanaged
 
     internal Turn<T> Next() => MoveNext(out var item) ? new(Take(), item) : default;
 
-    internal Advance<T> Next(Flow owner)
+    internal Advance<T>? Next(Flow owner, out Turn<T> reply)
     {
         var source = Begin();
-        return new(owner, Take(), source);
+        if (source.Worker is { Available: false } child)
+        {
+            reply = default;
+            return new(owner, Take(), source, child);
+        }
+        reply = Receive(source);
+        return null;
     }
 
     internal Turn<T> Receive(Source<T> source) =>

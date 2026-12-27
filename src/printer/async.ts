@@ -46,12 +46,15 @@ export function activation(lines: mut<string[]>, row: Routine, outcome: Type): v
     else if (row.result.item !== "") lines.add("        return flow.Start(flow.Execute());");
     else lines.add("        return flow.Attach(flow.Execute());");
     lines.add("    }");
-    const base = row.iterator ? `Iterator<${row.result.item}>` : row.result.runner;
+    const base = row.asyncIterator ? `AsyncIterator<${row.result.item}>` : row.iterator ? `Iterator<${row.result.item}>` : row.result.runner;
     lines.add(`    private sealed class A${row.method} : ${base}`);
     lines.add("    {");
-    fields(lines, row);
-    if (row.iterator) lines.add(`        protected override global::System.Collections.Generic.IEnumerator<${row.result.item}> Produce()`);
+    if (row.managedLocals) {
+        for (const id of row.inputs) lines.add(`        internal ${typeName(row.slots[id].type)} v${id};`);
+    } else fields(lines, row);
+    if (row.asyncIterator) lines.add(`        protected override async global::System.Collections.Generic.IAsyncEnumerator<${row.result.item}> Produce()`);
+    else if (row.iterator) lines.add(`        protected override global::System.Collections.Generic.IEnumerator<${row.result.item}> Produce()`);
     else lines.add(`        internal async global::System.Threading.Tasks.Task<${typeName(outcome)}> Execute()`);
     lines.add("        {");
-    lines.add("        try {");
+    if (!row.managedLocals) lines.add("        try {");
 }

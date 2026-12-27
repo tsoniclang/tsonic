@@ -110,10 +110,14 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         lines.add("    {");
     }
     if (outcome === null || row.immediate !== null || row.directIterator) locals(symbols, lines, row, inputs);
-    else activation(lines, row, outcome);
+    else {
+        activation(lines, row, outcome);
+        if (row.managedLocals) locals(symbols, lines, row, inputs);
+    }
     body(symbols, lines, row, tail);
     lines.add("#line default");
-    if (outcome !== null && row.immediate === null && !row.directIterator) lines.add("        } finally { slots.End(); } }");
+    if (outcome !== null && row.immediate === null && !row.directIterator)
+        lines.add(row.managedLocals ? "        }" : "        } finally { slots.End(); } }");
     lines.add("    }");
 }
 

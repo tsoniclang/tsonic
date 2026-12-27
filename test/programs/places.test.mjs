@@ -455,3 +455,41 @@ export function main(): void {
     } catch (e) { if (e.message !== "consumer") throw move(e); }
     if (log.value.load() !== 12) throw new Error("unwind");
 }`;
+
+test("async moves use direct answers, native waits and protected ownership gates", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp async moves "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `
+async function tick(): Task<int32> { return 6; }
+async function* plain(): AsyncSequence<int32> { yield 1; yield 2; }
+async function* wait(n: owned<int32>): AsyncSequence<int32> {
+    yield n;
+    yield await tick();
+}
+async function* guarded(): AsyncSequence<int32> {
+    try { yield 7; throw new Error("next"); }
+    catch (e) { yield 8; }
+}
+async function* ownedItems(): AsyncSequence<string> { yield "a"; yield "b"; }
+export async function main(): Task<void> {
+    let sum: int32 = 0;
+    for await (const n of plain()) sum = sum * 10 + n;
+    for await (const n of wait(3)) sum = sum * 10 + n;
+    for await (const n of guarded()) sum = sum * 10 + n;
+    if (sum !== 123678) throw new Error("delivery");
+    for await (const s of ownedItems()) {
+        if (s !== "a") throw new Error("owner");
+        break;
+    }
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    const code = moduleSource(cwd);
+    assert.match(code, /IEnumerator<int> Items\d+\(/);
+    assert.match(code, /IAsyncEnumerator<int> Produce\(/);
+    assert.match(code, /: Producer<int,/);
+    assert.match(code, /: Producer<Text,/);
+    assert.match(code, /\.Next\(this, out /);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});

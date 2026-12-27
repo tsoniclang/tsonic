@@ -331,3 +331,74 @@ class Probe(string failure) : IEnumerator<int>
 }`;
 
 test("a synchronous CLR request consumes its cursor exactly once on every way out", () => run(sequences, synchronous));
+
+const iterator = `using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+
+class Probe : AsyncIterator<int>
+{
+    private readonly TaskCompletionSource<int> answer = new();
+    private string trace = "";
+    private bool failWait, failEnd;
+
+    protected override async IAsyncEnumerator<int> Produce()
+    {
+        trace += "I";
+        try {
+            try { yield return 11; }
+            finally { if (Interrupted) trace += "Y"; }
+            int next = await new Native<int>(this, answer.Task, () => {
+                trace += "W";
+                if (failWait) throw new Fault("wait");
+            }, _ => {});
+            yield return next;
+        } finally {
+            trace += "E";
+            if (failEnd) throw new Fault("end");
+        }
+    }
+
+    static void Paused(bool wait, bool end)
+    {
+        var p = new Probe { failWait = wait, failEnd = end };
+        var cursor = p.Start();
+        var host = new Execution<int,PlainItems<int>>();
+        if (cursor.Take().Next(host, out var reply) != null || reply.Item != 11) throw new Exception("ready");
+        var rest = reply.Rest;
+        var pending = rest.Take().Next(host, out reply);
+        if (pending == null || pending.IsCompleted || reply.More) throw new Exception("pending");
+        var task = host.Attach(Read(pending));
+        try { task.End(); if (wait || end) throw new Exception("lost close error"); }
+        catch (Fault error) when (error.Message == (end ? "end" : "wait") && (wait || end)) {}
+        task.End();
+        p.answer.SetResult(29);
+        if (p.trace != "IWE") throw new Exception(p.trace);
+    }
+
+    static async Task<int> Read(Advance<int> pending) => (await pending).Item;
+
+    static void Between(bool request, bool take)
+    {
+        var p = new Probe();
+        var cursor = p.Start();
+        if (request) p.Request();
+        if (take && (!p.Read(out int n) || n != 11)) throw new Exception("read");
+        cursor.End();
+        cursor.End();
+        if (p.trace != (request ? "IYE" : "")) throw new Exception(p.trace);
+    }
+
+    static void Main() => Loop.Run(() => {
+        Between(false, false);
+        Between(true, false);
+        Between(true, true);
+        Paused(false, false);
+        Paused(true, false);
+        Paused(false, true);
+        Paused(true, true);
+    });
+}`;
+
+test("native async moves close unopened, unread, read and pending offers exactly once", () => run(sequences, iterator));
