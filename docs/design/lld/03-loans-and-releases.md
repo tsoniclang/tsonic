@@ -73,14 +73,15 @@ For each operation or action use `uses` in order. Read and Change access the ind
 
 Use FieldStep to index the actual layout and SharedStep to match the active member's field. ElementStep and EntryStep retain their position and backing. ArmStep matches the payload. TargetStep follows a loan. PayloadStep reaches through Shared or a guard. Pin freezes just the selected identity. Unpin does not reevaluate the destination.
 
-For `f(xs[i],xs[j])` the source rights are already checked. Evaluate i, j and bounds checks at their original points. For two disjoint mutable list projections, retain each checked address. In Rust the preparation and the call have this form, with no new comparison of i and j.
+For `f(xs[i],xs[j])` the source rights are already checked. Evaluate i, j and bounds checks at their original points. For disjoint mutable projections from a slice `xs: &mut [i32]`, use the original base for both addresses. Project with raw casts, without reborrowing the whole slice or comparing i and j again. The following names the common base for clarity.
 
-    let p = unsafe { xs.as_mut_ptr().add(i) };
+    let base = (&raw mut *xs).cast::<i32>();
+    let p = unsafe { base.add(i) };
     // Evaluate j and check its bound here.
-    let q = unsafe { xs.as_mut_ptr().add(j) };
+    let q = unsafe { base.add(j) };
     unsafe { f(&mut *p, &mut *q) }
 
-Keep the backing stable. Form narrow references only for the required interval. Two slot numbers do not prove two allocations. A shared loan never grants a mutable reborrow. Avoid reconstructing a whole owner behind live projections. A local loan `let p:mut<int32>=a; p=5` can simply write `let p=&mut *a; *p=5;`.
+A Vec may supply each address through its own as_mut_ptr. Keep the backing stable. Form narrow references only for the required interval. Test two simultaneous slice changes under both Miri models. Two slot numbers do not prove two allocations. A shared loan never grants a mutable reborrow. Avoid reconstructing a whole owner behind live projections. A local loan `let p:mut<int32>=a; p=5` can simply write `let p=&mut *a; *p=5;`.
 
 A private erased address is necessary only if no equivalent safe native reference or saved projection exists at that boundary. The table gives the obligation per expression. Failure to establish one is a target defect unless a documented native boundary precondition is unsatisfied.
 
