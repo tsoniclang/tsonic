@@ -10,6 +10,9 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 | --- | --- | --- |
 | program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
+| program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
+| program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
+| program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
 | program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
 | program/types/public-names | Stable names of selected public types and aliases | Native spelling |
@@ -46,9 +49,9 @@ Use immutable records and runs. No public constructors for program facts. The si
 
 **Selection for one output**
 
-    select(program: Program, choices: Run<ById(entry) | ByName(root, name)>)
+    select(program: Program, choices: List<ById(entry) | ByName(root, name)>)
       → Selection | SelectionIssue(position: uint32?, reason)
-    Selection { entries: Run<Entry>, demand: Run<Demand>, contents: TypeContents,
+    Selection { entries: List<Entry>, demand: List<Demand>, index: DemandIndex, contents: TypeContents,
                 bodies: BodyList, loans: LoanFlow, names: TypeNames, kernels: part 25 plan }
     Demand { subject: checked id, reason: role, origin: Origin, home: ModuleId,
              source: subject origin and position?, body: uint32?, operation: OperationId? }
@@ -240,13 +243,14 @@ Read part 0 on the selected verified body. Start names the site with its waiting
 
 On a failed end switch to its FailedEnd start with the active context. Keep the remaining suffix, installation, lost result and new destination. Classify failures of replacement, shortening and scope ends by their corresponding possible starts and actions. Separate the body error from a failing close of its active Advance iterator. A failed next has consumed that iterator. Apply the asynchronous iteration rule in [part 0](00-core-and-program.md#where-targets-may-differ) to a failing close. The close begins before the action ending an outstanding request. Its failure stays in the closing context. At ResumeWaiting continue the scope intervals of the entering start until the next start.
 
-    project(body: uint32, retained: Run<TypeId | PlaceId | RemainingPartsId | ActionId>) → Projection
+    project(program: Program, bodies: BodyList, body: uint32,
+            retained: List<TypeId | PlaceId | RemainingPartsId | ActionId>) → Projection
     Projection { work: marks by ActionId, changes: ordered by StartId or ActionId,
                  flags: by scope, regions: by scope, cases: by region }
-    Region { block: BlockId, first: uint32, after: uint32, exits: Run<StartId> }
-    Case { number: uint32, starts: Run<StartId>, answer: Answer }
+    Region { block: BlockId, first: uint32, after: uint32, exits: IdList<Start>, cases: List<Case> }
+    Case { number: uint32, starts: IdList<Start>, answer: Possible }
 
-Read per-start work, per-action retention and possible failure, per-scope flags in id order, bits read, clears needed again and the ordered changes at each point. These are exact on the projection. A guard that may be read on a later path requires the clear. Use ids of this selection and body. Union physical requirements for all values of a type or for one place, remaining set or action. Include containing storage and undelivered results. Empty requests no extra work. An action id selects that occurrence only. Never introduce a language end for an implicit copy. Physical storage remains the writer’s duty.
+Read per-start work, per-action retention and possible failure, per-scope flags in id order, bits read, clears needed again and the ordered changes at each point. These are exact on the projection. A guard that may be read on a later path requires the clear. Use ids of this selection and body. An out-of-range action or operation is a compiler error even if another table or body follows it in storage. Union physical requirements for all values of a type or for one place, remaining set or action. Include containing storage and undelivered results. Empty requests no extra work. An action id selects that occurrence only. Never introduce a language end for an implicit copy. Physical storage remains the writer’s duty.
 
 The work mark on an action says whether to emit the work of this action at its position. Follow the original Action ids, including then, the selected arm and a failing action’s own answer. RunEnd, EndRemaining and Lose retain observable ends or required storage work. A false answer for Lose still consumes the pending claim. Install always stores. Select is needed if its alternatives differ in retained work, changes or control. An action id marks the indicated occurrence, including a pending result or remaining parts. An omitted physical end does not omit its checked ownership transition. Apply the retained changes even when no end call remains. No new number or reconstructed list identifies the action.
 
@@ -321,7 +325,7 @@ Consume the residual occupancy description even when the release list is empty. 
 
 **Requirement signatures and deliveries**
 
-A class of the program can stand behind an interface that a target has described. Each row of `InterfaceLayout.requirements` gives the closed call signature of the declared member and the id under which the target has described it, or null for an interface of the program. Read the signature there even when no class stands behind the interface. The positions are those of `Delivery.methods`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
+A class of the program can stand behind an interface that a target has described. Each row of `InterfaceLayout.requirements` gives the closed call signature of the declared member and the id under which the target has described it, or null for an interface of the program. Read the signature there even when no class stands behind the interface. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
 
 ## 10. What is not answered
 
