@@ -20,6 +20,13 @@ export async function released(directory) {
     };
 }
 
+// Only these details have no counterpart in 0.2.0. Leave the original case intact for the comparison report.
+export function comparableFields(content) {
+    if (!content.refused) return content;
+    const refused = content.refused.map(({ expectedSource, actualSource, reason, ...row }) => row);
+    return { ...content, refused };
+}
+
 // A diagnostic names its module only by its path, and two modules can have the same one.
 const marked = (path, position) => path === "" ? "" : position + ":" + path;
 const unmarked = path => path === null ? null : path.replace(/^\d+:/, "");

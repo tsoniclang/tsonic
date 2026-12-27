@@ -16,7 +16,7 @@ async function judged(choices) {
     let without = 0;
     for (const { name, content } of await readCases(choices)) {
         if (old !== null && !old.comparable(projectOf(content))) without += 1;
-        else rows.push({ name, content, ...await judge(compiler, content) });
+        else rows.push({ name, content, ...await judge(compiler, old === null ? content : old.comparableFields(content)) });
     }
     if (old !== null) console.log(without + " cases without a reference: 0.2.0 does not have their syntax");
     return rows;

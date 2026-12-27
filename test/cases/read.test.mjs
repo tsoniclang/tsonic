@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addedTo } from "./added.mjs";
+import { compare } from "./comparison/compare.mjs";
 import { formOf } from "./comparison/forms.mjs";
 import { projectOf } from "./read.mjs";
+import { comparableFields } from "./released.mjs";
 import { textOf } from "./text.mjs";
 
 test("a repeated part accepts source lines and substitutes the position in each", () => {
@@ -39,4 +41,16 @@ test("a comma in a module key cannot change the source of a finding", () => {
     const project = projectOf({ modules: [{ ...modules[0], text: "export function g(): void {}" }, modules[1]], roots: [a, b] });
     const outcome = { refused: [row] };
     assert.deepEqual(addedTo({ check: () => outcome }).check(project), outcome);
+});
+
+test("a current result must give every requested diagnostic detail", () => {
+    const project = projectOf({ source: "x" });
+    const rejected = { code: "BODY04", start: 0, end: 1, related: [] };
+    const expected = { refused: [{ ...rejected, actualSource: "X<-1>", reason: "no copy", spelling: "x" }] };
+    assert.equal(compare(project, expected, { refused: [rejected] }).length, 3);
+    const old = comparableFields(expected);
+    assert.deepEqual(compare(project, old, { refused: [{ ...rejected, spelling: "x" }] }), []);
+    assert.equal(compare(project, old, { refused: [rejected] }).length, 1);
+    assert.equal(expected.refused[0].actualSource, "X<-1>");
+    assert.deepEqual(compare(project, expected, expected), []);
 });

@@ -1,4 +1,4 @@
-import { basename } from "node:path/posix";
+import { basename, dirname, join } from "node:path/posix";
 import ts from "typescript";
 import { current } from "./current.mjs";
 import { projectOf } from "./read.mjs";
@@ -39,23 +39,71 @@ function differs(place, value, type) {
     return `${missing}${place} !== ${literal(value, type)}${zero}`;
 }
 
-// The declared types of the inputs and the result of the function with this name in one of these texts. The interface of the
-// compiler has no signatures, and the syntax of a declaration is that of TypeScript.
-function declared(texts, name) {
-    for (const text of texts) {
-        const file = ts.createSourceFile("case.ts", text, ts.ScriptTarget.Latest), written = node => node === undefined ? "" : node.getText(file);
-        const found = file.statements.find(row => ts.isFunctionDeclaration(row) && row.name?.text === name && row.body !== undefined);
-        if (found === undefined) continue;
-        const result = written(found.type), alias = file.statements.find(row => ts.isTypeAliasDeclaration(row) && row.name.text === result);
-        const inputs = found.parameters.map(({ type }) => {
-            const mutable = type !== undefined && ts.isTypeReferenceNode(type) && written(type.typeName) === "mut";
-            return { mutable, type: written(mutable ? type.typeArguments[0] : type) };
-        });
-        const type = alias?.type ?? found.type;
-        const task = type && ts.isTypeReferenceNode(type) && written(type.typeName) === "Task";
-        return { inputs, local: text === texts[0], result: written(type), task };
+// Read the declaration behind the public spelling for the check added to an accepted project.
+// The call itself still goes through the root export.
+function sourceOf(project, from, specifier) {
+    if (specifier.startsWith("./") || specifier.startsWith("../")) {
+        const path = join(dirname(from.logical), specifier).replace(/\.(js|ts)$/, "") + ".ts";
+        return project.modules.find(row => !row.form && row.instance === from.instance && row.logical === path);
+    }
+    const map = project.maps.find(([owner, name]) => owner === from.instance && name === specifier);
+    return map && project.modules.find(row => !row.form && row.instance === map[2][0] && row.module === map[2][1]);
+}
+
+function declaration(project, root, name, files) {
+    const todo = [{ row: root, name }], seen = new Map();
+    for (const { row, name: requested } of todo) {
+        if (!row?.text || seen.get(row)?.has(requested)) continue;
+        if (!seen.has(row)) seen.set(row, new Set());
+        seen.get(row).add(requested);
+        if (!files.has(row)) files.set(row, ts.createSourceFile("case.ts", row.text, ts.ScriptTarget.Latest));
+        const file = files.get(row);
+        const follow = (specifier, original) => todo.push({ row: sourceOf(project, row, specifier), name: original });
+        let local = requested, listed = false;
+        for (const entry of file.statements) {
+            if (!ts.isExportDeclaration(entry) || entry.isTypeOnly) continue;
+            const list = entry.exportClause;
+            if (!list) follow(entry.moduleSpecifier.text, requested);
+            if (!list || !ts.isNamedExports(list)) continue;
+            const item = list.elements.find(part => !part.isTypeOnly && part.name.text === requested);
+            if (!item) continue;
+            const original = (item.propertyName ?? item.name).text;
+            if (entry.moduleSpecifier) follow(entry.moduleSpecifier.text, original);
+            else { local = original; listed = true; }
+        }
+        let imported = false;
+        for (const item of file.statements) {
+            if (ts.isFunctionDeclaration(item) && item.name?.text === local && item.body
+                && (listed || item.modifiers?.some(mod => mod.kind === ts.SyntaxKind.ExportKeyword))) {
+                return { file, found: item, local: row === root && local === name };
+            }
+            if (!listed || !ts.isImportDeclaration(item) || item.importClause?.isTypeOnly) continue;
+            const imports = item.importClause?.namedBindings;
+            if (!imports || !ts.isNamedImports(imports)) continue;
+            const input = imports.elements.find(part => !part.isTypeOnly && part.name.text === local);
+            if (input) {
+                imported = true;
+                follow(item.moduleSpecifier.text, (input.propertyName ?? input.name).text);
+            }
+        }
+        if (listed && !imported) {
+            for (const { instance, specifier } of project.ambients) if (instance === row.instance) follow(specifier, local);
+        }
     }
     throw new Error("no function " + name);
+}
+
+function declared(project, root, name, files) {
+    const { file, found, local } = declaration(project, root, name, files);
+    const written = node => node === undefined ? "" : node.getText(file);
+    const result = written(found.type), alias = file.statements.find(row => ts.isTypeAliasDeclaration(row) && row.name.text === result);
+    const inputs = found.parameters.map(({ type }) => {
+        const mutable = type !== undefined && ts.isTypeReferenceNode(type) && written(type.typeName) === "mut";
+        return { mutable, type: written(mutable ? type.typeArguments[0] : type) };
+    });
+    const type = alias?.type ?? found.type;
+    const task = type && ts.isTypeReferenceNode(type) && written(type.typeName) === "Task";
+    return { inputs, local, result: written(type), task };
 }
 
 // A function that calls the case and compares, and a constant that asks for it.
@@ -85,10 +133,9 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 export function evaluated(content, by = current) {
     const project = projectOf(content), [instance, module] = project.roots[0];
     const root = project.modules.find(row => row.instance === instance && row.module === module);
-    const texts = [root.text, ...project.modules.filter(row => row !== root && row.text !== null).map(row => row.text)];
-    const forwarded = new Set();
+    const forwarded = new Set(), files = new Map();
     const checks = content.calls.map((row, index) => {
-        const types = declared(texts, row.call);
+        const types = declared(project, root, row.call, files);
         if (!types.local) forwarded.add(row.call);
         return check(types, types.local ? row : { ...row, call: "forwarded_" + row.call }, index);
     });
