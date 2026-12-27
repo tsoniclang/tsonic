@@ -298,7 +298,7 @@ Each operation row has an origin. A failure in the last column is direct unless 
     NamedElement = (position: uint32, slot: SlotId)
     OtherElements = (skipped: SlotId?, tail: SlotId?)
     SlotTarget = (position: uint32)
-    ValueTarget = (callee: SlotId | ConstantId, known: KnownCallable?)
+    ValueTarget = (callee: SlotId | ConstantId, known: KnownCallable?, exclusive: boolean)
     BuiltInTarget = (operation: ExecutableBuiltin, type: TypeId)
     Handler = (error: SlotId, body: Block)
     Finalizer = (pending: SlotId, body: Block)
@@ -439,7 +439,7 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | --- | --- |
 | `InstanceId` | a selected function, method, constructor or operator in the target table of the body |
 | `SlotTarget` | position in the interface of the first input |
-| `ValueTarget` | Read the prepared slot or constant without taking the callee. Hold the call access from callee evaluation through the inputs and invocation. Calling it leaves the function owner in place. known names its instance, closure or external, or is null for a dynamic call. |
+| `ValueTarget` | Read the prepared slot or constant without taking the callee. Hold the call access from callee evaluation through the inputs and invocation. Calling it leaves the function owner in place. `exclusive` records whether invocation can change captures. Preserve it through relocation. At a mixed choice a read of the selected function retains the changing arm’s exclusive support through invocation, as in [part 6](06-closures.md#7-calls-through-a-value). It grants no right to replace a function or borrow a read-only position for change. known names its instance, closure or external, or is null for a dynamic call. |
 | `ExternalId` | the external operation |
 | `BuiltInTarget` | operation from the following table and the closed type it operates on. For replace value use the declared type of the place. |
 
