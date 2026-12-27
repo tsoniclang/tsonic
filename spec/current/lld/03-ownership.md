@@ -39,6 +39,8 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/places/pins | What a pin ends, and how it holds its place | Accesses, findings |
 | verify/state/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
 | verify/places/uses | Whether a loan can be used, and which loan is the cause | Findings |
+| verify/places/limits | Inclusive last uses of a reaching grant on each matched path, in terms of published starts | Deciding whether a loan is usable |
+| verify/places/chains | Materialize the supplying supports, projections and required parents of an observed use | Changing loan state |
 | verify/places/prefixes | Construction links and proof of an unchanged exclusive destination up to Replace (part 0) | native storage uniqueness |
 | verify/obligations/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
 | verify/obligations/installing | Puts the loans of a value into the cells of the place that gets it | What an operation does |
@@ -361,6 +363,10 @@ The last field can arrive long before the return. The verifier decides when the 
 ### Publication and evidence
 
 For each reachable class publish one layout by closed type. Use the declared order, field names, types and content modes. Reserve a drop hook in the same queue as other calls. A cleanup contains the hook and the owned parts in release order. A finish obligation stays distinct from a release. A borrowed field does not own its referent. The layout description used by verification and the one published to the backend share the same field decisions. Private checking can read the same declarations without adding layouts or hooks to the public program.
+
+A use records each surviving chain separately. At a reborrow follow the direct supplying cell, then its supplier, to the backing place. Cells that are already ancestors of a direct supplier are not independent alternatives. A link that requires its parent keeps that parent in use. Continue this rule at the parent. Keep the projection of each link, including when a wrapper is no longer needed. A repeated cell in the same chain closes that dependency. Use an explicit work list.
+
+For each reaching grant, record observations at the settled points, including reads by cleanup and the uses implied by required parents. A use can be last on a path if the path can leave without another use of this grant. Stop at a new execution of the grant. A branch on which the grant is used again gets the later limit. Publish only limits reachable from the use in question, with one entry per relevant start. A last read during an operation includes its outgoing starts. A read by cleanup names the start whose actions read it. An observation with no later use needs no additional limit for its own operation. Use the matched point edges, including their waiting continuations, without joining unrelated callers.
 
 ### Single-use request roots
 
