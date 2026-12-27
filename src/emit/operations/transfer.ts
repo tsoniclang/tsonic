@@ -38,7 +38,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const result = frame.name(is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result);
     if (loan !== null) {
         const root = path.root;
-        if (is<Id<Slot>>(root) && frame.uses.original(root.position)) return new Assign(result, variable);
+        if (is<Id<Slot>>(root) && (frame.uses.original(root.position) || frame.uses.measured(root.position))) return new Assign(result, variable);
         if (loan.read() && program.types.kind(path.type).same(kindUnion)) {
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
         }

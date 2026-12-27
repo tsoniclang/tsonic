@@ -13,7 +13,7 @@ import type { Slot } from "@core/storage/slot";
 import { sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
+import { builtByteCount, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction } from "../values/text.js";
@@ -39,6 +39,11 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
+    if (is<BuiltInTarget>(target) && target.operation.same(builtByteCount)) {
+        const text = code.body.taken(code.body.at(row.inputs, 0));
+        const slot = row.result;
+        if (slot !== null && is<Id<Slot>>(text) && frame.uses.measured(text.position)) return new Assign(frame.name(slot), tree.read(frame.name(text)));
+    }
     if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
@@ -163,7 +168,8 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         }
         const pattern = patternFunction(target.operation, row.inputs.count);
         const path = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
-        const text = path;
+        const result = row.result;
+        const text = result !== null && frame.uses.measured(result.position) ? "tsonic_runtime::position::slice_byte_count" : path;
         const policy = ending.inputs.at(id.position);
         const resource = text === null ? sharedFunction(target.operation, policy !== 0, policy === 2) : text;
         const other = resource === null ? mapFunction(program, target, policy) : resource;

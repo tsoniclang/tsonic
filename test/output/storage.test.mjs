@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
@@ -504,8 +505,24 @@ test("a single integer and the byte count of a temporary slice use direct runtim
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Text::integer\(/);
-    assert.match(code, /position::slice_byte_count\(.*"main.ts:\d+:\d+"\)\?/);
-    assert.match(code, /position::slice\(/);
+    assert.match(code, /position::slice_byte_count\(.*"main.ts:6:50"/);
+    assert.match(code, /position::slice\(.*"main.ts:12:50"/);
+    runClient(project, `${readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8")}
+fn main() {
+    use tsonic_runtime::Text;
+    let value = Text::from(format!("{{{}}}", "λ".repeat(4096)).as_str());
+    let baseline = ALLOCATIONS.load(Relaxed);
+    let count = library::cut(&value, &value).unwrap();
+    assert_eq!(baseline, ALLOCATIONS.load(Relaxed));
+    assert_eq!(count, 8193);
+    assert_eq!(library::keep(&value, &value).unwrap().as_str().len(), count as usize);
+    for (text, other) in [("{}", "{x}"), ("}{", "}{")] {
+        let (a,b) = (Text::from(text), Text::from(other));
+        let (x,y) = (library::cut(&a,&b).unwrap_err(), library::keep(&a,&b).unwrap_err());
+        assert_eq!((x.place(),y.place()), ("main.ts:6:50","main.ts:12:50"));
+        assert_eq!(x.message().as_str(), y.message().as_str());
+    }
+}`);
 });
 
 test("two stored loans tie their providers but leave a third read independent", () => {

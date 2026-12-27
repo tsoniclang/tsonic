@@ -1,3 +1,4 @@
+import { builtByteCount, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
 import { directSequence, pinTask, readyTask, pinSequence, pinAsyncSequence } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
@@ -51,11 +52,36 @@ class Operands {
     addresses: Uint32Vector;
     producers: Uint32Vector;
     loans: Uint32Vector;
+    measured: Uint32Vector;
 
     constructor(count: uint32) {
         this.addresses = zeros(count);
         this.producers = zeros(count);
         this.loans = zeros(count);
+        this.measured = zeros(count);
+    }
+
+    // Both links must have sole-use placement. The fallible operation
+    // stays at Slice, with the usual position inputs and failure route.
+    measure(this: mut<Operands>, code: Verified, answers: Nesting, id: OperationId): void {
+        const loan = code.body.row(id).operation;
+        if (!is<Borrow>(loan) || !loan.access.read()) return;
+        const path = code.body.place(loan.place);
+        const root = path.root;
+        if (!is<Id<Slot>>(root) || path.steps.count !== 0) return;
+        const reads = code.uses(id);
+        for (let i: uint32 = 0; i < reads.count; i += 1) {
+            const use = code.use(code.at(reads, i));
+            const at = answers.at(new Site(id, use.order));
+            if (at === null || !at.here) continue;
+            const slice = code.body.row(at.producer).operation;
+            if (!is<Call>(slice) || slice.inputs.count !== 3) continue;
+            const target = slice.target;
+            const value = slice.result;
+            if (!is<BuiltInTarget>(target) || !target.operation.same(builtSlice) || value === null || !value.same(root)) continue;
+            this.measured.replace(value.position, 1);
+            this.measured.replace(loan.result.position, 1);
+        }
     }
 
     // An address operand needs its own storage. A use of the referent
@@ -85,6 +111,8 @@ function inputs(code: Verified, answers: Nesting, ends: Releasing, slots: mut<Op
             slots.visit(code, read);
             const at = answers.at(new Site(id, read.order));
             if (is<Call>(operation) && at !== null) {
+                const target = operation.target;
+                if (at.here && is<BuiltInTarget>(target) && target.operation.same(builtByteCount)) slots.measure(code, answers, at.producer);
                 const original = at.original;
                 if (original !== null) lend(code, answers, ends, original, slots.loans);
             }
@@ -177,6 +205,8 @@ export class Uses {
         if (!is<InputSlot>(slot.role) || !slot.content.mutable()) return false;
         return place.steps.count === 1 && is<TargetStep>(code.body.step(code.body.at(place.steps, 0)));
     }
+
+    measured(position: uint32): boolean { return this.slots.measured.at(position) !== 0; }
 
     original(position: uint32): boolean { return this.slots.loans.at(position) !== 0; }
 
