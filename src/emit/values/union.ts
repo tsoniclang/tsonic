@@ -5,8 +5,9 @@ import type { Id } from "@base/identity/id";
 import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
 import { kindUnion, kindInterface } from "@types/domains/domains";
-import type { Verified } from "@core/bodies/verified";
-import type { Widen } from "@core/operations/build";
+import type { Conversion, Verified } from "@core/bodies/verified";
+import type { OperationId } from "@core/operations/operation";
+import { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { readPassing } from "@types/rows/type-rows";
@@ -14,37 +15,40 @@ import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
 import { absence, armPath, loanArm, nullable, tagged } from "../../layout/union.js";
-import { VerifiedAccess, Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
+import { VerifiedAccess, Adapt, Extract, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
 import { Access, place } from "./place.js";
 
-export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Widen): Assign | null {
-    const mode = code.body.slot(row.result).content;
-    if (!program.types.kind(row.to).same(kindUnion) || mode.mutable()) return null;
+export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Assign | null {
+    const row = code.body.row(id).operation;
+    if (!is<Widen>(row)) return null;
+    const change = code.conversion(id);
     const result = frame.name(row.result);
-    if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
-    if (mode.read()) return widened(tree, frame, program, row, value);
-    if (row.from.same(row.to)) return new Assign(result, value);
-    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, false));
-    const arm = optionalPayload(program, row.to);
-    if (arm !== null && !row.from.same(arm)) return null;
-    return new Assign(result, pack(tree, new Forms(program, frame.layout), row.to, row.from, value));
-}
-
-export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Widen, value: Id<Expression>): Assign | null {
-    const result = frame.name(row.result);
-    if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
-    const arm = optionalPayload(program, row.to);
-    if (row.from.same(row.to)) return new Assign(result, value);
-    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, true));
-    if (arm !== null && !row.from.same(arm)) return null;
+    if (change.from.same(change.to)) return new Assign(result, value);
+    const forms = new Forms(program, frame.layout);
+    if (program.types.kind(change.from).same(kindUnion)) {
+        const payload = change.payload;
+        if (payload !== null && payload.same(change.to)) {
+            const loan = change.access.read();
+            const source = tag(program, change.from, payload, loan);
+            const item = tree.expressions.add(new Extract(value, source, false, true, !loan && frame.layout.boxes.has(payload)));
+            if (!loan || !pointer(program, payload, readPassing, frame.layout)) return new Assign(result, item);
+            const address = tree.expressions.add(new Method(item, "as_ptr"));
+            return new Assign(result, tree.expressions.add(new Method(address, "cast_const")));
+        }
+        return new Assign(result, remap(tree, program, code, change, value));
+    }
+    if (change.absent) return new Assign(result, tree.expressions.add(new Optional(null)));
+    const arm = change.payload;
+    if (arm === null) return null;
+    if (change.access.owned()) return new Assign(result, pack(tree, forms, change.to, arm, value));
     let loan = value;
-    if (pointer(program, row.from, readPassing, frame.layout)) {
+    if (pointer(program, arm, readPassing, frame.layout)) {
         if (tree.isReference(value)) loan = invoke(tree, "core::ptr::NonNull::from", value);
         else {
             const raw = tree.expressions.add(new Method(value, "cast_mut"));
@@ -52,8 +56,8 @@ export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Wi
             loan = tree.expressions.add(new VerifiedAccess(address));
         }
     }
-    if (arm === null) loan = invoke(tree, loanArm(row.to, row.from), loan);
-    if (nullable(program, row.to)) loan = tree.expressions.add(new Optional(loan));
+    if (tagged(program, change.to)) loan = invoke(tree, loanArm(change.to, arm), loan);
+    if (nullable(program, change.to)) loan = tree.expressions.add(new Optional(loan));
     return new Assign(result, loan);
 }
 
@@ -88,15 +92,6 @@ function tag(program: Program, union: TypeId, arm: TypeId, loan: boolean): Varia
     return new VariantPath(loan ? loanArm(union, arm) : armPath(union, arm), nullable(program, union));
 }
 
-// The storage type can have more arms than the value that reaches
-// this operation. Only name variants which exist in the destination.
-function contains(program: Program, type: TypeId, member: TypeId): boolean {
-    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        if (program.types.member(type, i).same(member)) return true;
-    }
-    return false;
-}
-
 function invoke(tree: mut<Tree>, path: string, value: Id<Expression>): Id<Expression> {
     let values = new IdList<Expression>();
     values.append(value);
@@ -104,20 +99,18 @@ function invoke(tree: mut<Tree>, path: string, value: Id<Expression>): Id<Expres
     return tree.expressions.add(new Builtin(path, run, false));
 }
 
-function remap(tree: mut<Tree>, program: Program, row: Widen, value: Id<Expression>, loan: boolean): Id<Expression> {
+// Only the published alternatives can reach this conversion.
+function remap(tree: mut<Tree>, program: Program, code: Verified, change: Conversion, value: Id<Expression>): Id<Expression> {
     let pairs = new IdList<Mapping>();
-    let partial = false;
-    for (let i: uint32 = 0; i < program.types.memberCount(row.from); i += 1) {
-        const member = program.types.member(row.from, i);
-        if (!contains(program, row.to, member)) {
-            partial = true;
-            continue;
-        }
-        const from = tag(program, row.from, member, loan);
-        const to = tag(program, row.to, member, loan);
+    const loan = change.access.read();
+    for (let i: uint32 = 0; i < change.possible.count; i += 1) {
+        const member = code.at(change.possible, i);
+        const from = tag(program, change.from, member, loan);
+        const to = tag(program, change.to, member, loan);
         pairs.append(tree.mappings.add(new Mapping(from, to, "same")));
     }
     const run = tree.mappings.run(pairs);
+    const partial = change.possible.count < program.types.memberCount(change.from);
     return tree.expressions.add(new Remap(value, run, false, partial));
 }
 

@@ -157,7 +157,7 @@ export class Writer {
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);
         if (is<ArrayBuild>(op) || is<ArrayFill>(op)) return array(tree, this.frame, program, code, op);
         if (is<Test>(op)) return test(tree, this.frame, program, code, op);
-        if (is<Widen>(op)) return widen(tree, this.frame, program, code, op);
+        if (is<Widen>(op)) return widen(tree, this.frame, program, code, id);
         if (is<Join>(op)) return join(tree, this.frame, program, code, op);
         if (is<Call>(op)) return call(tree, this.ending, program, code, id);
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op)) return transfer(tree, this.frame, program, code, op);

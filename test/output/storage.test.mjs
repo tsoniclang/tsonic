@@ -72,6 +72,17 @@ export function go(flag: boolean): int32 {
     assert.match(text, /unreachable!\("excluded union arm"\)/);
 });
 
+test("a generic conversion can leave a bare payload or a tagged union", async () => {
+    const { shared } = await import("../support/adapter.mjs");
+    const { readCases } = await shared("read.mjs");
+    const [row] = await readCases(["ownership/control/departures:widen-after-substitution"]);
+    const { project, diagnostic } = emit(row.content.source);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /Some\(payload\) => payload/);
+    assert.match(text, /Some\(crate::tsonic_types::Union_\d+::Arm\d+\(payload\)\) => crate::tsonic_types::Union_/);
+});
+
 test("widening a read loan keeps the borrowed object address", () => {
     const { project, diagnostic } = emit(`
 class Item { n: int32; constructor(n: int32) { this.n = n; } }
