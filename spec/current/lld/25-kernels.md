@@ -103,8 +103,9 @@ The instance's `values` maps (slot, 0) to the same fixed identity through
 whole transfers. The device layout can therefore name the concrete data
 of a function even in a local variable or a borrowed parameter.
 An operation can take several functions. All such paths contribute checks
-and required features, including access through captured values. No native
-operation can keep a function to call later on a device.
+and required features, including access through captured values. A device operation cannot keep an input function to call later.
+An explicit `later` on that input gives EXTERNAL02 at the parameter,
+with the operation as the related place.
 A native operation can invoke a supplied function a different number of
 times on each thread. Treat entry into that function as varying and report
 the native call as the cause when it would reach a barrier. Trace each
