@@ -1,14 +1,17 @@
-import { Run } from "@core/storage/run";
+import { Run } from "../tree/run.js";
 import { has } from "@base/text/scalar-rows";
 import { unitWidth } from "@platform/text";
 import { rustParts, rustStarts } from "./identifiers.js";
-import { concat, decimal } from "../platform/format.js";
 import { kindTask } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
+import { Supply } from "@program/targets/supply";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { ExternalKey } from "@core/storage/key";
+import type { Origin } from "@core/storage/origin";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { TextIndex } from "@base/text/text-index";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
@@ -55,23 +58,54 @@ function errorMode(mode: string): boolean {
     return mode === "none" || mode === "failure" || mode === "debug" || mode === "name" || mode === "display";
 }
 
+export class Providers {
+    externals: IdList<ExternalKey>;
+    origins: List<Origin>;
+
+    constructor(selection: Selection) {
+        this.externals = new IdList<ExternalKey>();
+        this.origins = createList<Origin>();
+        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+            const row = rowAt(selection.demand, i);
+            const id = row.subject;
+            if (is<Id<ExternalKey>>(id) && row.reason === "External") {
+                this.externals.append(id);
+                appendRow(this.origins, row.origin);
+            }
+        }
+    }
+}
+
+export class Effects implements ImplicitlyCopyable {
+    readonly error: string;
+    readonly completion: string | null;
+    readonly close: string | null;
+    constructor(error: string, completion: string | null, close: string | null) {
+        this.error = error;
+        this.completion = completion;
+        this.close = close;
+    }
+}
+
 export class Link implements ImplicitlyCopyable {
     readonly path: string;
     readonly count: uint32;
     readonly error: string;
     readonly completion: string | null;
+    readonly close: string | null;
     readonly waits: boolean;
     readonly start: uint32;
     readonly safety: string;
 
     unsafe(): boolean { return this.safety === "unsafe"; }
 
-    constructor(path: string, conversions: Run<string>, error: string, completion: string | null, safety: string) {
+    constructor(path: string, conversions: Run<string>, effects: Effects, safety: string) {
         this.path = path;
         this.count = conversions.count;
-        this.error = error;
-        this.completion = completion;
-        this.waits = completion !== null;
+        this.error = effects.error;
+        this.completion = effects.completion;
+        this.close = effects.close;
+        this.waits = effects.completion !== null;
         this.start = conversions.first;
         this.safety = safety;
     }
@@ -79,18 +113,14 @@ export class Link implements ImplicitlyCopyable {
 
 // A row becomes visible only once all its conversions and effects are present.
 export class Links {
-    private ids: TextIndex;
-    private duplicates: TextIndex;
-    private duplicate: boolean;
+    ids: List<string>;
     private rows: List<Link>;
     private path: string;
     private count: uint32;
     private values: List<string>;
 
     constructor() {
-        this.duplicates = new TextIndex(0xffff_fff0);
-        this.duplicate = false;
-        this.ids = new TextIndex(0xffff_fff0);
+        this.ids = createList<string>();
         this.rows = createList<Link>();
         this.path = "";
         this.count = 0;
@@ -98,30 +128,14 @@ export class Links {
     }
 
     begin(this: mut<Links>, id: string, path: string): void {
-        if (this.ids.count() !== rowCount(this.rows)) this.finish("", null, "");
-        const index = this.ids.intern(id);
-        this.duplicate = index === null || index !== rowCount(this.rows);
-        if (this.duplicate) this.duplicates.intern(id);
+        if (rowCount(this.ids) !== rowCount(this.rows)) this.finish("", null, null, "");
+        appendRow(this.ids, id);
         this.path = path;
         this.count = 0;
     }
 
-    // Disjoint namespaces keep arbitrary external ids separate from positions.
-    functionAt(this: mut<Links>, identity: string | uint32, path: string): void {
-        this.begin(is<string>(identity) ? concat("function:", identity) : concat("instance:", decimal(identity)), path);
-    }
-
-    selected(id: string, site: uint32): Link | null {
-        const common = concat("function:", id);
-        const specific = concat("instance:", decimal(site));
-        if (this.ids.lookup(specific) === null) return this.find(common);
-        if (this.ids.lookup(common) !== null) return null;
-        return this.find(specific);
-    }
-
     value(this: mut<Links>, conversion: string): void {
-        if (this.duplicate) return;
-        if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
+        if (rowCount(this.ids) === rowCount(this.rows)) throw new Error("Missing linkFunction");
         appendRow(this.values, conversion);
         this.count += 1;
     }
@@ -132,11 +146,10 @@ export class Links {
         this.value(bound);
     }
 
-    finish(this: mut<Links>, error: string, completion: string | null, safety: string): void {
-        if (this.duplicate) return;
-        if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
+    finish(this: mut<Links>, error: string, completion: string | null, close: string | null, safety: string): void {
+        if (rowCount(this.ids) === rowCount(this.rows)) throw new Error("Missing linkFunction");
         const conversions = new Run<string>(rowCount(this.values) - this.count, this.count);
-        appendRow(this.rows, new Link(this.path, conversions, error, completion, safety));
+        appendRow(this.rows, new Link(this.path, conversions, new Effects(error, completion, close), safety));
     }
 
     conversion(link: Link, index: uint32): string {
@@ -144,17 +157,23 @@ export class Links {
         return rowAt(this.values, link.start + index);
     }
 
+    at(position: uint32): Link | null {
+        return position < rowCount(this.rows) ? rowAt(this.rows, position) : null;
+    }
+
     find(id: string): Link | null {
-        if (this.duplicates.lookup(id) !== null) return null;
-        const index = this.ids.lookup(id);
-        if (index === null || index >= rowCount(this.rows)) return null;
-        return rowAt(this.rows, index);
+        let match: Link | null = null;
+        for (let i: uint32 = 0; i < rowCount(this.ids); i += 1) {
+            if (rowAt(this.ids, i) !== id) continue;
+            if (match !== null) return null;
+            match = this.at(i);
+        }
+        return match;
     }
 }
 
-function checked(program: Program, external: External, links: Links, position: uint32): Link | Refusal {
+function checked(program: Program, external: External, links: Links, link: Link | null): Link | Refusal {
     const site = siteOf(program, external.origin);
-    const link = links.selected(external.rules.id, position);
     if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
     if (link.safety !== "safe" && !link.unsafe()) return new Refusal("RUST_LINK", "Missing Rust call safety", site);
     if (link.unsafe() && !external.rules.unsafe) return new Refusal("RUST_LINK", "Unsafe Rust function needs a source safety condition", site);
@@ -172,6 +191,10 @@ function checked(program: Program, external: External, links: Links, position: u
     if (link.waits && !program.types.kind(external.signature.result).same(kindTask)) {
         return new Refusal("RUST_LINK", "A native future requires a Task result", site);
     }
+    const close = link.close;
+    if (close !== null && (!link.waits || !functionPath(close))) {
+        return new Refusal("RUST_LINK", "Expected a close adapter for a native future", site);
+    }
     const completion = link.completion;
     if (!errorMode(link.error) || (completion !== null && !errorMode(completion))) return new Refusal("RUST_LINK", "Invalid native error conversion", site);
     if (link.error !== "none" && !external.rules.effects.mayFail) {
@@ -182,31 +205,33 @@ function checked(program: Program, external: External, links: Links, position: u
 
 // Device availability is additive. Only a selected kernel input or a
 // request for device-site data needs the provider during host emission.
-export function pendingKernel(program: Program, reach: Reach): Refusal | null {
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const external = program.external(reach.externals.at(i));
+export function pendingKernel(program: Program, providers: Providers): Refusal | null {
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const external = program.external(providers.externals.at(i));
         const device = external.rules.effects.device;
         if (device !== null && device.place) {
-            return new Refusal("RUST_LINK", "Rust does not support GPU device operations. Use Mojo for GPU execution.", siteOf(program, rowAt(reach.origins, i)));
+            return new Refusal("RUST_LINK", "Rust does not support GPU device operations. Use Mojo for GPU execution.", siteOf(program, rowAt(providers.origins, i)));
         }
         for (let j: uint32 = 0; j < rowCount(external.rules.inputs.parameters); j += 1) {
             if (rowAt(external.rules.inputs.parameters, j).calls.kernel) {
-                return new Refusal("RUST_LINK", "Rust does not support GPU kernel launches. Use Mojo for GPU execution.", siteOf(program, rowAt(reach.origins, i)));
+                return new Refusal("RUST_LINK", "Rust does not support GPU kernel launches. Use Mojo for GPU execution.", siteOf(program, rowAt(providers.origins, i)));
             }
         }
     }
     return null;
 }
 
-// Keep the exact checked rows in Reach order. An unselected declaration
+// Keep the exact checked rows in first-use order. An unselected declaration
 // has no obligation to supply a native implementation.
-export function resolveLinks(program: Program, reach: Reach, links: Links): List<Link> | Refusal {
-    const kernel = pendingKernel(program, reach);
+export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link> | Refusal {
+    const kernel = pendingKernel(program, providers);
     if (kernel !== null) return kernel;
+    const supply = new Supply(program, providers.externals, links.ids);
     let result = createList<Link>();
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const row = program.external(reach.externals.at(i));
-        const link = checked(program, row, links, reach.externals.at(i).position);
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const row = program.external(providers.externals.at(i));
+        const index = supply.at(i);
+        const link = checked(program, row, links, index === null || supply.repeated(i) ? null : links.at(index));
         if (is<Refusal>(link)) return link;
         appendRow(result, link);
     }

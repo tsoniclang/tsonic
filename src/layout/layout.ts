@@ -1,15 +1,15 @@
 import type { ClassLayout } from "@core/storage/layout";
+import type { Selection } from "@program/targets/selection/selection";
 import type { DeliveryKey } from "@core/storage/key";
-import type { IdList } from "@base/identity/list";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import type { FieldName } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { move, type borrow, type owned, type uint32 } from "@platform/core";
+import { is, move, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
-import { Frames } from "@program/targets/frames";
+import { Frames } from "@program/targets/control/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
 import { kindSlice, kindTask, steps, kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -52,7 +52,7 @@ export class Layout {
     lazyConstants: Uint32Vector;
 
     fixed(type: TypeId): boolean {
-        return this.contents.functions(type) || this.contents.interfaces(type) || this.carriesLoan(type);
+        return this.selection.contents.functions(type) || this.selection.contents.interfaces(type) || this.carriesLoan(type);
     }
     private readonly starts: Reached;
     private readonly registers: Reached | null;
@@ -60,17 +60,19 @@ export class Layout {
         const registrations: borrow<Reached | null> = this.registers;
         return this.starts.body(position) || (registrations !== null && registrations.body(position));
     }
-    readonly bodies: BodyList;
+    readonly selection: borrow<Selection, selection>;
     readonly frames: Frames;
     readonly owners: SharedOwners;
-    readonly releasing: Releasing;
-    readonly contents: TypeContents;
+    readonly releasing: origins<Releasing, selection>;
 
-    constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, deliveries: IdList<DeliveryKey>, fields: owned<List<FieldName>>) {
+    constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
         this.fields = move(fields);
         let slices = zeros(program.types.count());
-        for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
-            const row = program.delivery(deliveries.at(i));
+        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+            const demand = rowAt(selection.demand, i);
+            const key = demand.subject;
+            if (!is<Id<DeliveryKey>>(key) || demand.reason !== "Delivery") continue;
+            const row = program.delivery(key);
             if (program.types.kind(row.concrete).same(kindSlice)) slices.replace(row.seen.position, 1);
         }
         this.slices = move(slices);
@@ -81,13 +83,13 @@ export class Layout {
         this.lazyConstants = zeros(program.constants());
         this.unsafeCalls = zeros(program.externals());
         this.attributes = move(attributes);
-        const bodies = new BodyList(program);
-        const callers = new Callers(program, bodies);
+        const bodies: borrow<BodyList> = selection.bodies;
+        const callers = new Callers(program, selection);
         this.starts = callers.startsTask();
         this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
         this.frames = new Frames(program, bodies);
-        this.owners = new SharedOwners(program, bodies);
-        const contents = new TypeContents(program);
+        this.owners = new SharedOwners(program, selection);
+        const contents: borrow<TypeContents> = selection.contents;
         let local = zeros(program.types.count());
         let loans = zeros(program.types.count());
         let native = zeros(program.types.count());
@@ -106,11 +108,10 @@ export class Layout {
             if (contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         contents.named().spread(local);
-        this.contents = move(contents);
         this.local = move(local);
         this.loans = move(loans);
-        this.releasing = new Releasing(program, bodies, native);
-        this.bodies = move(bodies);
+        this.releasing = new Releasing(program, selection, native);
+        this.selection = selection;
     }
 
     // The result stays in the task until claimed or released on close.

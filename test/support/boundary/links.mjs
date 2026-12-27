@@ -26,15 +26,16 @@ function conversion(target, input) {
     return target === "map" ? "Fn" : "FnOnce";
 }
 
-// Each closed instance chooses its own native representation.
+// Each native declaration supplies one recipe for all its applications.
 export function boundary(program, options) {
     const used = new Set();
     let source = native;
-    for (const [index, site] of api.externals(program).entries()) {
+    for (const site of api.externals(program)) {
+        if (used.has(site.id)) continue;
         if (site.id === "turn#later") {
-            api.linkInstance(options, index, "crate::boundary::later");
+            api.linkFunction(options, site.id, "crate::boundary::later");
             api.linkValue(options, "direct");
-            api.linkNeeds(options, "none", "failure", "safe");
+            api.linkNeeds(options, "none", "failure", null, "safe");
             used.add(site.id);
             continue;
         }
@@ -46,11 +47,11 @@ export function boundary(program, options) {
         if (target === undefined) continue;
         if (target === "cell" && !site.inputs.length) target = "blank";
         if (target === "consumer" && site.name === "get") target = "generic_consumer";
-        api.linkInstance(options, index, "crate::boundary::" + target);
+        api.linkFunction(options, site.id, "crate::boundary::" + target);
         for (const input of site.inputs) api.linkValue(options, conversion(target, input));
         api.linkValue(options, target === "same" ? conversion(target, site.result) : "direct");
         const fails = ["apply", "invoke", "map", "next", "call_kept", "stop", "fail_close"];
-        api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null, "safe");
+        api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null, null, "safe");
         used.add(site.id);
     }
     const names = new Map([["boundary#B", "B"], ["S", "Cell"], ["boundary#Cell", "Cell"], ["Deque", "Deque"],

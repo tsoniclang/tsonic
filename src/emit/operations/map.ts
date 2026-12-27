@@ -5,7 +5,7 @@ import { Find } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import { is, type uint32, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude,
+import { builtClear, builtCount, builtExclude, builtFound, builtGet, builtInclude,
     builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
 import { hasEntries } from "@types/domains/domains";
 import { Address, Builtin, type Expression, TextValue } from "../../tree/expression.js";
@@ -28,8 +28,6 @@ export function mapFunction(program: Program, target: BuiltInTarget, policy: uin
     if (policy === 2 && op.same(builtPut)) return "tsonic_runtime::map::put_try";
     if (policy !== 0 && op.same(builtPut)) return "tsonic_runtime::map::put_releasing";
     if (op.same(builtClear)) return "tsonic_runtime::map::clear";
-    if (op.same(builtFirst)) return "tsonic_runtime::map::first";
-    if (op.same(builtFollowing)) return "tsonic_runtime::map::following";
     if (op.same(builtInclude)) return "tsonic_runtime::map::include";
     if (op.same(builtExclude)) return "tsonic_runtime::map::exclude";
     if (op.same(builtPut)) return "tsonic_runtime::map::put";

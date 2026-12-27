@@ -33,11 +33,11 @@ export function linkField(options: mut<RustOptions>, id: string, source: string,
 
 export function linkClass(options: mut<RustOptions>, id: string, path: string): void {
     options.classes.begin(id, path);
-    options.classes.finish("none", null, "");
+    options.classes.finish("none", null, null, "");
 }
 
 export function linkFunction(options: mut<RustOptions>, id: string, path: string): void {
-    options.links.functionAt(id, path);
+    options.links.begin(id, path);
 }
 
 export function linkValue(options: mut<RustOptions>, conversion: string): void {
@@ -49,19 +49,14 @@ export function linkCallback(options: mut<RustOptions>, input: uint32, bound: st
     options.links.callback(input, bound);
 }
 
-export function linkNeeds(options: mut<RustOptions>, error: string, completion: string | null, safety: string): void {
-    options.links.finish(error, completion, safety);
+export function linkNeeds(options: mut<RustOptions>, error: string, completion: string | null, close: string | null, safety: string): void {
+    options.links.finish(error, completion, close, safety);
 }
 
 export function linkMarker(options: mut<RustOptions>, id: string, path: string, derive: boolean): void {
     if (validPath(path)) options.markers.add(id, path, derive);
 }
 
-// A reader can supply a different conversion for each closed application.
-export function linkInstance(options: mut<RustOptions>, site: uint32, path: string): void {
-    if (!isUint32(site)) invalidRange("Invalid external position");
-    options.links.functionAt(site, path);
-}
 
 export function linkTrait(options: mut<RustOptions>, id: string, trait: string): void {
     options.bounds.trait(id, trait);

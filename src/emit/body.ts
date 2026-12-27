@@ -51,7 +51,7 @@ export class Writer {
     }
 
     root(tree: mut<Tree>, program: Program, out: mut<IdList<Statement>>): Refusal | null {
-        const code = this.ending.code;
+        const code: borrow<Verified> = this.ending.code;
         const root = rootScope();
         this.ending.flags.declare(tree, this.ending.plan, root, out);
         const entry = boundary(code, root, null);
@@ -70,7 +70,7 @@ export class Writer {
     }
 
     private write(tree: mut<Tree>, program: Program, block: Block, number: uint32, out: mut<IdList<Statement>>): Refusal | null {
-        const code = this.ending.code;
+        const code: borrow<Verified> = this.ending.code;
         if (block.count === 0) {
             const empty = boundary(code, this.scope(number), number);
             this.ending.paths(tree, empty, false, out);
@@ -91,7 +91,8 @@ export class Writer {
                 continue;
             }
             if (is<Await>(op)) {
-                out.append(tree.addStatement(wait(tree, this.ending, program, id)));
+                const delivery = wait(tree, this.ending, program, id);
+                out.append(tree.addStatement(delivery));
                 continue;
             }
             if (is<Scope>(op)) {

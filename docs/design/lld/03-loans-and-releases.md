@@ -208,7 +208,7 @@ Use `cleanup(type)` from part 0. NoEnd has no release action. Native claims such
 
 At RunEnd, Always takes unconditionally. ByFlag samples its named bit. IfReady takes the Yield item directly from `Frame.ready` as in part 5. Use the slot or place `end` proof for a function's release only. None retains the full effect. Some with no closure has no environment. Some with a closure uses that nonthrowing environment end. For a hook consult its verified body effect, including release failure.
 
-Use FunctionEnd only for its occupant. Read part 24 `state(start,action,place)` for possible occupancy, parts and progress. Never combine marks to infer a duty.
+Use FunctionEnd only for its occupant. Use the action guard and LiveParts for occupancy, Frame.live for suspension and replaced(start) at a write. Close the producer once. Its own state selects the unopened inputs or the closed route.
 Request part 24 `project(body,retained)` with native needs for types, places, remaining sets and actions, including containers and undelivered results. Use its work, changes, flags, regions and cases. Initialize retained flags on entry. Keep every required clear, transfer and destination even with no work.
 
 `EndRemaining` uses Whole with the supplied cleanup, Fields in reverse acquisition or declaration order as given, Range with the detached interval, or Unclaimed with the saved unpack partition. Use a decreasing native index for DescendingIndex. Advance before invoking an end. For `Lose` dispose a still-held owner, end the borrow for a view or emit nothing for Void.

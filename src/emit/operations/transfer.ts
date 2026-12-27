@@ -44,7 +44,6 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     }
     const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
-        if (frame.uses.inferred(row.result.position)) return new Assign(result, tree.expressions.add(new Address(variable, false, true)));
         const slot = code.body.slot(row.result);
         if (!slot.content.owned() || kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) {
             return new Assign(result, variable);

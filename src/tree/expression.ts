@@ -208,13 +208,24 @@ export class Filled implements ImplicitlyCopyable {
     }
 }
 
+export class Completion implements ImplicitlyCopyable {
+    readonly slot: Id<Binding>;
+    readonly close: string | null;
+    constructor(slot: Id<Binding>, close: string | null) {
+        this.slot = slot;
+        this.close = close;
+    }
+}
+
 export class Launch implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly place: string;
     readonly release: uint32;
     readonly background: boolean;
+    readonly completion: Completion | null;
 
-    constructor(value: Id<Expression>, place: string, release: uint32, background: boolean) {
+    constructor(value: Id<Expression>, place: string, release: uint32, background: boolean, completion: Completion | null) {
+        this.completion = completion;
         this.value = value;
         this.place = place;
         this.release = release;
@@ -298,13 +309,10 @@ export class NativeResult implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly error: string;
     readonly site: string;
-    readonly waits: boolean;
-
-    constructor(value: Id<Expression>, error: string, site: string, waits: boolean) {
+    constructor(value: Id<Expression>, error: string, site: string) {
         this.value = value;
         this.error = error;
         this.site = site;
-        this.waits = waits;
     }
 }
 

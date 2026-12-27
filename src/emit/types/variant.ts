@@ -1,4 +1,3 @@
-import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -9,7 +8,7 @@ import { CopyForm, Enumeration, LoanEnum, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Forms, armType, lentArm } from "./typing.js";
 
-export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout, unavailable: Uint32Vector): boolean {
+export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout): boolean {
     const forms = new Forms(program, layout);
     let releases = false;
     const group = layout.releasing.group(union);
@@ -24,7 +23,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (lent === null) return false;
         loans.append(tree.variants.add(new Variant(armName(arm), lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
-        const release = layout.releasing.has(arm) && unavailable.at(arm.position) === 0;
+        const release = layout.releasing.has(arm) && layout.selection.index.release(arm);
         if (release) releases = true;
         const child = layout.releasing.group(arm);
         const recursive = group !== null && child !== null && child === group;

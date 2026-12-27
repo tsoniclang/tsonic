@@ -2,7 +2,7 @@ import { localField } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { OperationId, OperationRow } from "@core/operations/operation";
-import { Environments } from "../../layout/environment.js";
+import { Stays } from "@program/targets/control/stays";
 import { Binding } from "../../tree/binding.js";
 import { Construction, type Statement } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
@@ -24,15 +24,15 @@ export class Closures {
     private readonly local: Uint32Vector;
     private readonly frame: borrow<Frame, frame>;
 
-    constructor(tree: mut<Tree>, frame: Frame, code: Verified, statements: mut<IdList<Statement>>) {
+    constructor(tree: mut<Tree>, frame: Frame, code: Verified, program: Program, statements: mut<IdList<Statement>>) {
         this.frame = frame;
-        const environments = new Environments(code);
+        const environments = new Stays(code);
         let local = zeros(code.body.operationCount());
         for (let i: uint32 = 0; i < local.count(); i += 1) {
             const id = new Id<OperationRow>(i);
-            if (!environments.inside(id)) continue;
+            if (!code.reached(id)) continue;
             const row = code.body.row(id).operation;
-            if (!is<ClosureBuild>(row)) continue;
+            if (!is<ClosureBuild>(row) || row.captures.count === 0 || !environments.inside(program, id)) continue;
             const name = tree.bindings.add(new Binding(0, "capture", false, null));
             statements.append(tree.addStatement(new Construction(name, environmentName(row.body), false)));
             local.replace(i, name.position + 1);

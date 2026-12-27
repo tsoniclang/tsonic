@@ -1,5 +1,5 @@
-import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtUnits, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
-    builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtCodeAt, builtWidth, builtStart,
+import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
+    builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtStart,
     builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
     builtFindLast, builtJoin, builtSplit, builtReplaceAll, builtErrorText, builtFind, builtSlice } from "@types/builtins/operations";
 import { Id } from "@base/identity/id";
@@ -71,7 +71,6 @@ export function textFunction(op: BuiltIn, count: uint32): string | null {
     if (op.same(builtUpper)) return "tsonic_runtime::words::upper";
     if (op.same(builtLower)) return "tsonic_runtime::words::lower";
     if (op.same(builtIsEmpty)) return "tsonic_runtime::words::is_empty";
-    if (op.same(builtUnits)) return "tsonic_runtime::words::byte_count";
     if (op.same(builtByteCount)) return "tsonic_runtime::words::byte_count";
     if (op.same(builtCharacterCount)) return "tsonic_runtime::words::character_count";
     if (op.same(builtCompare)) return "tsonic_runtime::words::compare";
@@ -81,8 +80,6 @@ export function textFunction(op: BuiltIn, count: uint32): string | null {
     if (op.same(builtToBytes)) return "tsonic_runtime::words::bytes";
     if (op.same(builtFromCode)) return "tsonic_runtime::words::from_code";
     if (op.same(builtFromBytes)) return "tsonic_runtime::words::from_bytes";
-    if (op.same(builtCodeAt)) return "tsonic_runtime::words::code_at";
-    if (op.same(builtWidth)) return "tsonic_runtime::words::width";
     if (op.same(builtStart)) return "tsonic_runtime::position::start";
     if (op.same(builtEnd)) return "tsonic_runtime::position::end";
     if (op.same(builtNext)) return "tsonic_runtime::position::next";

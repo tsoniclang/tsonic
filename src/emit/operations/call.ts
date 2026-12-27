@@ -162,7 +162,7 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         }
         const pattern = patternFunction(target.operation, row.inputs.count);
         const path = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
-        const text = positionPath(ending, code, row, path);
+        const text = path;
         const releasing = ending.inputs.at(id.position) !== 0;
         const policy: uint32 = ending.shortensThrows(id) ? 2 : releasing ? 1 : 0;
         const resource = text === null ? sharedFunction(target.operation, releasing, ending.inputs.at(id.position) === 2) : text;
@@ -184,18 +184,4 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         return new Assign(frame.name(slot), call);
     }
     return null;
-}
-
-function positionPath(ending: Ending, code: Verified, row: Call, path: string | null): string | null {
-    if (path === null) return null;
-    const result = row.result;
-    if (path === "tsonic_runtime::position::find") {
-        if (result === null || !ending.frame.uses.offset(result.position)) return path;
-        return "tsonic_runtime::position::find_offset";
-    }
-    if (path === "tsonic_runtime::position::slice") {
-        const arg = code.body.taken(code.body.at(row.inputs, 1));
-        if (is<Id<Slot>>(arg) && ending.frame.uses.offset(arg.position)) return "tsonic_runtime::position::slice_offsets";
-    }
-    return path;
 }

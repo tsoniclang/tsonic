@@ -76,3 +76,20 @@ impl Drop for Tick {
         if !self.done { note("close"); }
     }
 }
+
+// The hook obtains a producer. Disposing it must take its unopened close
+// route with no request for an item, even on an earlier check failure.
+#[allow(non_snake_case)]
+pub fn endTicket() -> tsonic_runtime::sequence::Sequence<i32> {
+    use tsonic_runtime::task::Delivery::Closed;
+    note("endTicket");
+    // SAFETY: the item handle never leaves this future. It suspends only at start.
+    unsafe {
+        tsonic_runtime::sequence::sequence(|items| async move {
+            let Closed(result) = items.start().await else { panic!("unexpected request") };
+            note("E");
+            if MODE.get() == "empty" { Closed(result) }
+            else { Closed(Err(Failure::new(Text::literal("E_error"), "E"))) }
+        })
+    }
+}

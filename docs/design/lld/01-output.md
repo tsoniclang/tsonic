@@ -66,7 +66,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         native.ts             native files and how the output names them
         options.ts            what the caller selects
         structs.ts            which classes, records, unions and function types the output has, and in which file
-        taken.ts              the names that are taken in several places
       emit/                   from operations to the tree
         attributes.ts         attach attributes to closed items and check C signatures
         body.ts               one body, operation by operation
@@ -84,9 +83,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           finalizer.ts          save the selected waiting payload and render one finalizer
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
-          offsets.ts            native offsets of an immutable text
           expression.ts         short names for making rows of the tree (not written yet)
-          joined.ts             saved operands for a granted Replace
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
           source.ts             the body that is translated, with the answers about its slots
@@ -107,12 +104,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           step.ts               iterative destruction of recursive ownership groups
           stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
-          lending.ts            retired by placement
-          append.ts             render prefix at Write
-          entry.ts              single-probe wrapping updates of integer map entries
           incoming.ts           the inputs of a function and their names (not written yet)
           level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
-          literal.ts            objects that are written with all fields at once
           moved.ts              whether Rust tracks an already checked move (not written yet)
           operand.ts            apply shared placement before inlining a Rust expression
           plan.ts               allocate Rust locals and frame fields (not written yet)

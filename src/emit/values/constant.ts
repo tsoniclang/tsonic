@@ -3,7 +3,7 @@ import { decimal } from "../../platform/format.js";
 import type { Program } from "@program/rows/program";
 import { IdList } from "@base/identity/list";
 import type { ModuleConstantKey } from "@core/storage/key";
-import type { Reach } from "@program/targets/reach";
+import { rowAt, rowCount } from "@platform/list";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
@@ -109,12 +109,14 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
     return tree.expressions.add(new Filled(initial, count, run));
 }
 
-export function globals(tree: mut<Tree>, forms: Forms, reach: Reach): Refusal | null {
-    for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
-        if (reach.constants.at(i) === 0) continue;
-        const row = forms.program.constant(new Id<ModuleConstantKey>(i));
+export function globals(tree: mut<Tree>, forms: Forms): Refusal | null {
+    for (let i: uint32 = 0; i < rowCount(forms.layout.selection.demand); i += 1) {
+        const demand = rowAt(forms.layout.selection.demand, i);
+        const subject = demand.subject;
+        if (!is<Id<ModuleConstantKey>>(subject) || demand.reason !== "Constant") continue;
+        const row = forms.program.constant(subject);
         const type = valueType(tree, forms, row.type);
-        if (type === null || store(tree, forms, row.value, new Storage(i, type, forms.layout.fixed(row.type))) === null) {
+        if (type === null || store(tree, forms, row.value, new Storage(subject.position, type, forms.layout.fixed(row.type))) === null) {
             return internal("module constant", siteOf(forms.program, row.origin));
         }
     }

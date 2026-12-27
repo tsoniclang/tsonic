@@ -11,7 +11,7 @@ import type { Link, Links } from "../../selection/links.js";
 import { externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
-import { Adapt, type Expression, Foreign, ForeignName, Launch, NativeResult, Variable } from "../../tree/expression.js";
+import { Completion, type Expression, Foreign, ForeignName, Launch, NativeResult, Variable } from "../../tree/expression.js";
 import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -48,17 +48,18 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     if (target === null) return internal("native type argument", site);
     let rows = new IdList<Statement>();
     const native = tree.expressions.add(new Foreign(target, args, link.unsafe()));
-    let value = tree.expressions.add(new NativeResult(native, link.error, place, false));
-    // Finish the call and end input loans before moving the future into the task.
+    let value = tree.expressions.add(new NativeResult(native, link.error, place));
+    let adapter: Completion | null = null;
     if (link.waits) {
         const slot = tree.bindings.add(new Binding(0, null, false, null));
+        adapter = new Completion(slot, link.close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
         rows.append(tree.addStatement(new Declare(parameter)));
         rows.append(tree.addStatement(new Assign(slot, value)));
         value = tree.expressions.add(new Variable(slot));
     }
     const completion = link.completion;
-    const raw = completion === null ? value : tree.expressions.add(new NativeResult(value, completion, place, true));
+    const raw = completion === null ? value : tree.expressions.add(new NativeResult(value, completion, place));
     const inner = result.inner;
     const payload = link.waits && inner !== null ? tree.types.at(inner) : result;
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;
@@ -68,10 +69,8 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     if (converted === null) return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     let call = converted;
     if (link.waits) {
-        const output = program.types.argument(signature.result, 0);
-        const release = forms.layout.releasePolicy(output);
-        const future = tree.expressions.add(new Adapt(converted, "future"));
-        call = tree.expressions.add(new Launch(future, place, release, false));
+        const release = forms.layout.releasePolicy(idResult);
+        call = tree.expressions.add(new Launch(converted, place, release, false, adapter));
     }
     const fails = external.rules.effects.mayFail;
     rows.append(tree.addStatement(new Return(call, fails, false)));

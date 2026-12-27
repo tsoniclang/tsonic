@@ -232,9 +232,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
 }
 function nativeResult(out: mut<Writer>, tree: Tree, row: NativeResult): void {
-    if (row.waits) out.text("tsonic_runtime::native_future(");
     expression(out, tree, row.value);
-    if (row.waits) out.text(").await?");
     if (row.error === "none") return;
     if (row.error !== "failure") {
         out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
@@ -433,11 +431,9 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
     if (!row.fails) out.text(".expect(\"verified infallible replacement\")");
     else if (propagate) out.text("?");
 }
-
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
     if (name === "empty-array") out.text("tsonic_runtime::Empty::from");
-    if (name === "future") out.text("async move { Ok");
     if (name === "borrow") out.text("core::ptr::from_ref");
     if (name === "mut") out.text("core::ptr::from_mut");
     if (name === "ref-string") out.text("&");
@@ -447,8 +443,7 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     out.text("(");
     expression(out, tree, row.value);
     out.text(")");
-    if (name === "future") out.text(" }");
-    else if (name === "optional-copy") out.text(".map(|item| unsafe { core::clone::Clone::clone(item.as_ref()) })");
+    if (name === "optional-copy") out.text(".map(|item| unsafe { core::clone::Clone::clone(item.as_ref()) })");
     else if (name === "option-read") out.text(".as_ref().map(core::ptr::NonNull::from)");
     else if (name === "option(borrow)") out.text(".map(core::ptr::NonNull::from)");
     else if (name === "option-block") out.text(".map(tsonic_runtime::Block::new)");
@@ -463,8 +458,20 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
 }
 
 function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
-    if (!row.background) out.text("tsonic_runtime::task::begin(");
+    const completion = row.completion;
+    if (completion !== null) {
+        const name = binding(tree, completion.slot);
+        const close = completion.close;
+        out.text("tsonic_runtime::task::begin_with(tsonic_runtime::native_future(");
+        out.text(name);
+        if (close === null) out.text(", |_| Ok(())");
+        else { out.text(", "); out.text(close); }
+        out.text("), |");
+        out.text(name);
+        out.text("| tsonic_runtime::task::Delivery::from((|| Ok(");
+    } else if (!row.background) out.text("tsonic_runtime::task::begin(");
     expression(out, tree, row.value);
+    if (completion !== null) out.text("))())");
     if (row.background) {
         out.text(".background(");
         quote(out, row.place);
@@ -472,7 +479,6 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
     } else taskResult(out, row.release, row.place);
     out.text(".expect(\"application task loop\")");
 }
-
 function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
     if (is<Optional>(row)) {
         const value = row.value;

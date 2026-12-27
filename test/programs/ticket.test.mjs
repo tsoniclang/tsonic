@@ -18,7 +18,7 @@ function emit(api, program) {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "Ticket", "crate::provider::Ticket");
-    for (const name of ["more", "check", "tick", "record"]) {
+    for (const name of ["more", "check", "tick", "record", "endTicket"]) {
         api.linkFunction(options, name, "crate::provider::" + name);
         api.linkValue(options, "direct");
         api.linkNeeds(options, name === "check" ? "failure" : "none", name === "tick" ? "failure" : null, null, "safe");
@@ -29,11 +29,11 @@ function emit(api, program) {
     return project;
 }
 
-const client = `
+const exercise = `
 use library::provider::{prepare, trace, Ticket};
 use tsonic_runtime::{Owned, start, task::Delivery};
 
-fn exercise(limit: u32, mode: &'static str, expected: &[&str]) {
+fn exercise(limit: u32, mode: &'static str, error: Option<&str>, expected: &[&str]) {
     prepare(limit, mode);
     let result = start::finish(async {
         let ticket = Owned::new(Ticket, |ticket| { drop(ticket); Ok(()) });
@@ -45,32 +45,47 @@ fn exercise(limit: u32, mode: &'static str, expected: &[&str]) {
             Delivery::Closed(_) => panic!("unexpected close"),
         }
     });
-    if matches!(mode, "check" | "delivery" | "end") {
-        assert_eq!(result.unwrap_err().message().as_str(), mode);
+    if let Some(message) = error {
+        assert_eq!(result.unwrap_err().message().as_str(), message);
     } else { result.unwrap(); }
     assert_eq!(trace(), expected, "{mode}");
 }
 
+`;
+const client = exercise + `
 fn main() {
-    exercise(0, "empty", &["more", "record", "end"]);
-    exercise(1, "ready", &["more", "check", "tick", "deliver", "more", "record", "end"]);
-    exercise(3, "delayed", &[
+    exercise(0, "empty", None, &["more", "record", "end"]);
+    exercise(1, "ready", None, &["more", "check", "tick", "deliver", "more", "record", "end"]);
+    exercise(3, "delayed", None, &[
         "more", "check", "tick", "pause", "deliver",
         "more", "check", "tick", "pause", "deliver",
         "more", "check", "tick", "pause", "deliver", "more", "record", "end"
     ]);
-    exercise(1, "check", &["more", "check", "record", "end"]);
-    exercise(1, "delivery", &["more", "check", "tick", "pause", "deliver", "record", "end"]);
-    exercise(1, "close", &["more", "check", "tick", "pause", "close", "record", "end"]);
+    exercise(1, "check", Some("check"), &["more", "check", "record", "end"]);
+    exercise(1, "delivery", Some("delivery"), &["more", "check", "tick", "pause", "deliver", "record", "end"]);
+    exercise(1, "close", None, &["more", "check", "tick", "pause", "close", "record", "end"]);
+}
+`;
+
+const failing = exercise + `
+fn main() {
+    exercise(0, "empty", None, &["more", "record", "endTicket", "E", "end"]);
+    exercise(0, "end", Some("E_error"), &["more", "record", "endTicket", "E", "end"]);
+    exercise(1, "check", Some("E_error"), &["more", "check", "record", "endTicket", "E", "end"]);
+    exercise(1, "close", Some("E_error"), &["more", "check", "tick", "pause", "close", "record", "endTicket", "E", "end"]);
 }
 `;
 
 test("the published Ticket body runs every observable departure on Rust", async () => {
     const api = await ticketWriter();
-    const project = emit(api, api.ticketProgram());
+    await run(emit(api, api.ticketProgram()), client);
+    await run(emit(api, api.failingTicketProgram()), failing);
+});
+
+async function run(project, client) {
     const provider = await readFile(new URL("ticket.rs", import.meta.url), "utf8");
     const files = project.files.map(file => file.path === "lib.rs"
         ? { ...file, text: file.text + "\npub mod provider;\n" } : file);
     files.push({ path: "provider.rs", text: provider });
     runClient({ ...project, files }, client);
-});
+}

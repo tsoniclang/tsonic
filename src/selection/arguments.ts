@@ -3,7 +3,7 @@ import { is, move, type borrow, type mut, type owned, type uint32 } from "@platf
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { Providers } from "./links.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -136,7 +136,7 @@ function problem(program: Program, layout: Layout, type: TypeId | null, bound: T
     return concat(name, concat(" requires ", bound.trait));
 }
 
-export function checkArguments(program: Program, layout: Layout, reach: Reach, structs: OutputStructs, bounds: Bounds): Refusal | null {
+export function checkArguments(program: Program, layout: Layout, providers: Providers, structs: OutputStructs, bounds: Bounds): Refusal | null {
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         const row: borrow<ClassLayout | null> = program.classLayout(type);
@@ -165,15 +165,15 @@ export function checkArguments(program: Program, layout: Layout, reach: Reach, s
             if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, row.origin));
         }
     }
-    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const key = reach.externals.at(i);
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const key = providers.externals.at(i);
         const row = program.external(key);
         for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
             const bound: borrow<TypeBound> = rowAt(bounds.required, j);
             const id = bound.id;
             if (!is<uint32>(id) || id !== key.position) continue;
             const issue = problem(program, layout, argument(program, row, bound), bound, bounds);
-            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(reach.origins, i)));
+            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(providers.origins, i)));
         }
     }
     return null;

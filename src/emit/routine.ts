@@ -62,7 +62,7 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
         }
         const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
-        return write(tree, program, source, layout, layout.bodies.instance(id));
+        return write(tree, program, source, layout, layout.selection.bodies.instance(id));
     }
     const row = program.closure(id);
     const name = row.code.body.captures.count === 0 ? null : environmentName(id);
@@ -70,13 +70,13 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
         return internal("capture representation or cleanup", siteOf(program, row.origin));
     }
     const source = new Source(closureName(id), row.signature, row.origin, row.code, name);
-    return write(tree, program, source, layout, layout.bodies.closure(id));
+    return write(tree, program, source, layout, layout.selection.bodies.closure(id));
 }
 
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
-    const form = layout.bodies.form(program, bodyId);
+    const form = layout.selection.bodies.form(program, bodyId);
     const waits = form.waits;
     const yields = form.yields;
     const result = contentType(tree, forms, waits && !yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
@@ -89,13 +89,13 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const plan = new ConstructionPlan(body, program, layout.releasing);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
-    const uses = new Uses(instance.code, program, !waits && !yields, fillers);
+    const uses = new Uses(fillers);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const reference = !waits && !yields && slot.content.read() && pointer(program, slot.type, slot.content, layout)
             && uses.reference(program, instance.code, instance.signature, i);
-        const type = uses.inferred(i) ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, reference);
+        const type = contentType(tree, forms, slot.type, slot.content, reference);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
@@ -114,9 +114,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
     const keep = keptStorage(instance.code, frame, tree);
-    const planForBody = project(program, layout.bodies, bodyId, keep);
+    const planForBody = project(program, layout.selection.bodies, bodyId, keep);
     const ending = new Ending(tree, instance.code, frame, program, move(planForBody));
-    const closures = new Closures(tree, frame, instance.code, statements);
+    const closures = new Closures(tree, frame, instance.code, program, statements);
     const writer = new Writer(frame, move(ending), move(closures), new Outline(body));
     const refused = writer.root(tree, program, statements);
     if (refused !== null) return refused;

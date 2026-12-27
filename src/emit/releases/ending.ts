@@ -4,7 +4,7 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select } from "@core/bodies/release";
 import { type Verified, neverFails } from "@core/bodies/verified";
 import { AfterLoop, Caller, CallerError, Closer, Completed, type Context, Finalizer, First, Handler,
-    LoopBody, LoopStep, Next, Possible, ResumeWaiting, type RouteId, Shorten, type Start,
+    LoopBody, LoopStep, Next, Possible, ResumeWaiting, type RouteId, Shorten, Start,
     type StartId, Stop, Value } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import { Write } from "@core/operations/transfer";
@@ -91,7 +91,10 @@ export class Ending {
             const block = tree.block(rows);
             arms.add(tree, this.code, start, block, resume);
         }
-        if (work) out.append(tree.addStatement(arms.finish(tree)));
+        if (work) {
+            const dispatch = arms.finish(tree);
+            out.append(tree.addStatement(dispatch));
+        }
     }
 
     private enter(tree: mut<Tree>, id: StartId, closed: boolean, out: mut<IdList<Statement>>): void {
@@ -126,7 +129,8 @@ export class Ending {
             else out.append(tree.addStatement(new Return(value, !this.code.effect().same(neverFails), false)));
         } else if (is<Stop>(to)) {
             const args = tree.expressions.run(new IdList<Expression>());
-            out.append(tree.addStatement(new Evaluate(tree.expressions.add(new Builtin("unreachable!", args, false)))));
+            const stop = tree.expressions.add(new Builtin("unreachable!", args, false));
+            out.append(tree.addStatement(new Evaluate(stop)));
         } else throw new Error("Paused must be emitted at a suspension");
     }
 
@@ -151,7 +155,8 @@ export class Ending {
                 this.actions(tree, work.yes, at, yes);
                 this.actions(tree, work.no, at, no);
                 const test = this.flags.value(tree, work.flag);
-                out.append(tree.addStatement(new Branch(test, tree.block(yes), tree.block(no))));
+                const branch = new Branch(test, tree.block(yes), tree.block(no));
+                out.append(tree.addStatement(branch));
                 this.flags.on(tree, this.plan, id, out);
             } else if (is<RunEnd>(work) && this.plan.work(id)) {
                 const release = this.code.release(work.step);
@@ -162,7 +167,8 @@ export class Ending {
                     let guarded = new IdList<Statement>();
                     this.run(tree, id, step, guarded);
                     const test = this.flags.value(tree, when.flag);
-                    out.append(tree.addStatement(new Branch(test, tree.block(guarded), tree.block(new IdList<Statement>()))));
+                    const branch = new Branch(test, tree.block(guarded), tree.block(new IdList<Statement>()));
+                    out.append(tree.addStatement(branch));
                 } else this.run(tree, id, step, out);
             } else {
                 this.flags.on(tree, this.plan, id, out);
@@ -175,7 +181,10 @@ export class Ending {
                     out.append(tree.addStatement(store));
                 } else if (is<Lose>(work)) {
                     const result = work.result;
-                    if (is<Value>(result)) this.end(tree, id, this.result(tree, result), at, out);
+                    if (is<Value>(result)) {
+                        const owner = this.result(tree, result);
+                        this.end(tree, id, owner, at, out);
+                    }
                 } else throw new Error("Missing Rust end of remaining parts");
             }
         }
@@ -195,7 +204,7 @@ export class Ending {
     }
 
     private owner(tree: mut<Tree>, release: Release): Id<Expression> {
-        const code = this.code;
+        const code: borrow<Verified> = this.code;
         const value = place(tree, this.frame, this.program, code, new Access(release.place, false, false));
         if (value === null) throw new Error("Missing checked end place");
         const path = code.body.place(release.place);
@@ -213,9 +222,11 @@ export class Ending {
             return;
         }
         const context = at.context;
-        const failed = failedEnd(this.code, id, context.waiting, context.closing);
+        const failed = is<Start>(context) ? failedEnd(this.code, id, context.waiting, context.closing)
+            : failedEnd(this.code, id, context.waiting, context.closing);
         let rows = new IdList<Statement>();
         this.enter(tree, failed, false, rows);
-        out.append(tree.addStatement(new End(value, tree.block(rows))));
+        const body = tree.block(rows);
+        out.append(tree.addStatement(new End(value, body)));
     }
 }

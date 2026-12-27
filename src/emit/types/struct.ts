@@ -1,7 +1,4 @@
 import { neverFails } from "@core/bodies/verified";
-import { Graph } from "@base/order/graph";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { Id } from "@base/identity/id";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
@@ -17,7 +14,6 @@ import { Address, type Expression, Field, Invoke, Receiver } from "../../tree/ex
 import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
 import { siteOf, Refusal } from "@program/targets/refusal";
 import { identity, structName } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
@@ -34,8 +30,7 @@ import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, contentType, nativeArgument } from "./typing.js";
 
-export function emitTypes(program: Program, reach: Reach, forms: Layout, structs: OutputStructs): Tree | Refusal {
-    const unavailable = missingHooks(program, reach);
+export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
     const typesOf = new Forms(program, forms);
     let tree = new Tree();
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
@@ -55,12 +50,14 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
             continue;
         }
         if (tagged(program, type)) {
-            if (!variant(tree, program, type, forms, unavailable)) return internal("union payload", null);
+            if (!variant(tree, program, type, forms)) return internal("union payload", null);
             continue;
         }
         const layout: borrow<ClassLayout | null> = program.classLayout(type);
         const site = layout === null ? null : siteOf(program, layout.origin);
         const path = structs.path(i);
+        const method = releaseMethod(tree, program, forms, type);
+        if (is<Refusal>(method)) return method;
         if (path !== "") {
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
@@ -69,11 +66,9 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
                 args.append(tree.types.add(arg));
             }
             const run = tree.types.run(args);
-            tree.items.add(new NativeAlias(structName(type), path, run));
+            tree.items.add(new NativeAlias(structName(type), path, run, method));
             continue;
         }
-        const method = releaseMethod(tree, program, forms, unavailable, type);
-        if (is<Refusal>(method)) return method;
         const fields = program.fieldsOf(type);
         if (fields === null) return internal("aggregate layout", site);
         let types = new IdList<Type>();
@@ -90,14 +85,14 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
         tree.items.add(new Struct(structName(type), run, new StructForm(new CopyForm(program.copies(type), forms.bitwise(type)), identity(program, type), access), method, attributes));
     }
-    const reason = globals(tree, typesOf, reach);
+    const reason = globals(tree, typesOf);
     if (reason !== null) return reason;
     return move(tree);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
-function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, unavailable: Uint32Vector, type: TypeId): Cleanup | Refusal | null {
-    if (!layout.releasing.has(type) || unavailable.at(type.position) !== 0) return null;
+function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId): Cleanup | Refusal | null {
+    if (!layout.releasing.has(type) || !layout.selection.index.release(type)) return null;
     const cleanup = program.cleanup(type);
     if (!is<CleanupRow>(cleanup) && layout.releasing.group(type) === null) return null;
     const row: borrow<ClassLayout | null> = program.classLayout(type);
@@ -127,23 +122,4 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, unavai
         body.append(tree.addStatement(layout.releasing.throws(part.type) ? new Attempt(value, false) : new Destroy(value, false)));
     }
     return new Cleanup(tree.block(body), layout.releasing.throws(type), false);
-}
-
-// A borrowed handle can expose a layout without selecting its destructor.
-// A field release needs its child's implementation. Union arms are conditional
-// and are checked individually when constructing the variant table.
-function missingHooks(program: Program, reach: Reach): Uint32Vector {
-    let missing = zeros(program.types.count());
-    let owners = new Graph(program.types.count());
-    for (let i: uint32 = 0; i < program.rows.cleanups.count(); i += 1) {
-        const cleanup = program.rows.cleanups.at(new Id<CleanupRow>(i));
-        const hook = cleanup.hook;
-        if (hook !== null && reach.instances.at(hook.position) === 0) missing.replace(cleanup.type.position, 1);
-        for (let j: uint32 = 0; j < cleanup.parts.count; j += 1) {
-            const part = program.part(program.at(cleanup.parts, j));
-            if (is<FieldPart>(part)) owners.connect(part.type.position, cleanup.type.position);
-        }
-    }
-    owners.spread(missing);
-    return move(missing);
 }

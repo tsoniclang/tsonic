@@ -10,7 +10,7 @@ import { expression, taskResult } from "./code.js";
 import { type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
-import { sliceView, structure, trait } from "./struct.js";
+import { releaseImpl, sliceView, structure, trait } from "./struct.js";
 import { arrowType, printType } from "./types.js";
 import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
@@ -124,6 +124,7 @@ function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
         printType(out, tree, tree.types.at(tree.types.item(item.args, i)));
     }
     out.text(item.args.count === 0 ? ";" : ">;");
+    releaseImpl(out, tree, item.name, item.release, true);
 }
 
 function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): void {

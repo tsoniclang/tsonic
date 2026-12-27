@@ -34,25 +34,13 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Group>(row)) return sequence(out, tree, row.body);
-    if (is<CatchError>(row)) {
-        out.text("break 'catch");
-        out.text(decimal(row.target.position));
-        out.text(" error;");
-        return;
-    }
+    if (is<CatchError>(row)) return caught(out, row);
     if (is<Delivery>(row)) return delivery(out, tree, row);
     if (is<End>(row)) return end(out, tree, row);
     if (is<Finish>(row)) return finish(out, tree, row);
     if (is<Finalized>(row)) return finalized(out, tree, row);
     if (is<Cases>(row)) return cases(out, tree, row);
-    if (is<Pause>(row)) {
-        out.text("break 'finish");
-        out.text(decimal(row.target));
-        out.text(" (");
-        out.text(decimal(row.number));
-        out.text(row.failure ? "u32, Some(error));" : "u32, None);");
-        return;
-    }
+    if (is<Pause>(row)) return pause(out, row);
     if (is<Handled>(row)) return handled(out, tree, row);
     if (is<Selection>(row)) return selectElement(out, tree, row, null);
     if (is<Guarded>(row)) return guarded(out, tree, row);
@@ -465,4 +453,18 @@ function store(out: mut<Writer>, tree: Tree, row: Store): void {
     out.text(" = ");
     expression(out, tree, row.value);
     if (raw) out.text(" }");
+}
+
+function pause(out: mut<Writer>, row: Pause): void {
+    out.text("break 'finish");
+    out.text(decimal(row.target));
+    out.text(" (");
+    out.text(decimal(row.number));
+    out.text(row.failure ? "u32, Some(error));" : "u32, None);");
+}
+
+function caught(out: mut<Writer>, row: CatchError): void {
+    out.text("break 'catch");
+    out.text(decimal(row.target.position));
+    out.text(" error;");
 }
