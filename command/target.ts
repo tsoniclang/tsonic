@@ -80,7 +80,7 @@ export class CSharp implements Target {
             return;
         }
         metadata(this.references.modules, options.names);
-        const files = new NativeFiles(plan, selection);
+        const files = new NativeFiles(plan, selection, options.identity);
         let checks = local(program, files, this.references.providers, options.names, output);
         if (checks === null) return;
         const emission = emitProject(program, options, selection);

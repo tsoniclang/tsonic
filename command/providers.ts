@@ -108,8 +108,8 @@ export class Providers {
         this.sources.provider(inputs, project);
     }
 
-    private checkNamespace(this: mut<Providers>, file: string, name: string): string {
-        if (name.isEmpty) throw new Error("Missing npm package name for " + file);
+    checkNamespace(this: mut<Providers>, file: string, name: string): string {
+        if (name.isEmpty) throw new Error("Missing npm package name for " + file + ". Set the package name in package.json.");
         const plain = name.startsWith("@") ? name.slice(name.start.next() ?? name.end, name.end) : name;
         let parts: string[] = [];
         for (const part of plain.split("/")) parts.add(className(part));
@@ -118,12 +118,6 @@ export class Providers {
         if (previous !== null && previous !== name) throw new Error(`Packages ${previous} and ${name} both use namespace ${space}`);
         this.packages.set(space, name);
         return space;
-    }
-
-    root(this: mut<Providers>, app: string, file: string, output: mut<Output>): string {
-        const manifest = join(app, "package.json");
-        output.uses(manifest);
-        return this.checkNamespace(file, jsonOf(readFileSync(manifest, "utf8")).text("name"));
     }
 
     use(this: mut<Providers>, app: string, path: string, output: mut<Output>): string {

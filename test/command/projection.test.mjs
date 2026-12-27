@@ -537,12 +537,18 @@ export function reach(): void { inside(null); }`);
     writeFileSync(join(cwd,"src/edge.ts"),"export declare class Holder<T> { private data: T[]; }");
     writeFileSync(join(cwd,"src/edge.rules.json"),JSON.stringify({Holder:{category:"owner",release:"platform"}}));
     run(cwd,`class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
-    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run","discarded"]}}}}));
-    // A public provider-defined class has no boundary form. The same
-    // class in a reached private signature requires the native file.
+    const select = name => writeFileSync(join(cwd,"tsonic.json"),
+        JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run",name]}}}}));
+    for (const name of ["discarded","reach"]) {
+        select(name);
+        assert.match(command(cwd,"build",1), /edge\.ts:1:.*CSHARP_LINK.*edge\.cs for Holder\. Add the matching native source/);
+    }
+    writeFileSync(join(cwd,"src/edge.cs"), "namespace ProbeLibrary; public static class edge { public sealed class Holder<T> : System.IDisposable { public void Dispose() {} } }");
+    assert.match(command(cwd,"build",1), /edge\.ts:1:.*CSHARP_LINK.*edge\.cs.*name in package\.json/);
+    writeFileSync(join(cwd,"package.json"), JSON.stringify({name:"ProbeLibrary"}));
+    // Binding succeeds now. Only the public signature exposes the opaque type.
+    select("discarded");
     assert.match(command(cwd,"build",1), /CSHARP_EXPORT.*discarded.*parameter x.*Holder/);
-    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run","reach"]}}}}));
-    const result = command(cwd,"build",1);
-    assert.match(result,/CSHARP_LINK/);
-    assert.match(result,/edge|Holder/);
+    select("reach");
+    command(cwd,"build");
 });

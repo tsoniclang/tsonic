@@ -57,9 +57,11 @@ export function metadata(modules: Library[], names: mut<OutputNames>): void {
 export class NativeFiles {
     readonly plan: borrow<Plan, plan>;
     readonly selection: borrow<CSharpSelection, selection>;
-    constructor(plan: Plan, selection: CSharpSelection) {
+    readonly identity: string;
+    constructor(plan: Plan, selection: CSharpSelection, identity: string) {
         this.plan = plan;
         this.selection = selection;
+        this.identity = identity;
     }
 }
 
@@ -70,11 +72,12 @@ class SourceFile implements ImplicitlyCopyable {
     constructor(owner: string, path: string, space: string) { this.owner = owner; this.path = path; this.space = space; }
 }
 
-function bindFile(plan: Plan, providers: mut<Providers>, module: Module, member: string, output: mut<Output>): SourceFile {
+function bindFile(files: NativeFiles, providers: mut<Providers>, module: Module, member: string, output: mut<Output>): SourceFile {
+    const plan: borrow<Plan> = files.plan;
     const path = plan.native(module.packageInstance, module.name);
-    if (path === null || !isFile(path)) throw new Error(`Missing native source ${path ?? module.name} for ${member}.`);
+    if (path === null || !isFile(path)) throw new Error(`Missing native source ${path ?? module.name} for ${member}. Add the matching native source beside its declaration.`);
     const space = module.packageInstance !== "project" ? providers.use(plan.folder, path, output) :
-        plan.entries.count === 0 ? "" : providers.root(plan.folder, path, output);
+        plan.entries.count === 0 ? "" : providers.checkNamespace(path, files.identity);
     const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
     const bound = providers.sources.bind(space, className(stem), path, member);
     output.uses(path);
@@ -100,7 +103,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         try {
             const module = program.module(row.module);
             const member = sourceMember(program, row, row.name);
-            const bound = bindFile(plan, providers, module, member, output);
+            const bound = bindFile(files, providers, module, member, output);
             supply(names, row, bound.owner, bound.path, member);
             checks.file(bound.path, bound.space, siteOf(program, row.origin));
         } catch (error) {
@@ -121,7 +124,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         const id = program.site(row.origin).module;
         if (names.owners.has(id.position)) continue;
         try {
-            const bound = bindFile(plan, providers, program.module(id), row.name, output);
+            const bound = bindFile(files, providers, program.module(id), row.name, output);
             checks.file(bound.path, bound.space, siteOf(program, row.origin));
             names.owners.set(id.position, bound.owner);
         } catch (error) {
