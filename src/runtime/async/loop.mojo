@@ -92,17 +92,13 @@ struct Place(Movable):
         self.called = None
         self.restart = None
 
+@fieldwise_init
 struct Moment(ImplicitlyCopyable, Movable):
     """A time and the place that waits for it. Of two equal times the one that was asked for first comes first."""
 
     var at: UInt64
     var order: UInt64
     var slot: UInt32
-
-    def __init__(out self, at: UInt64, order: UInt64, slot: UInt32):
-        self.at = at
-        self.order = order
-        self.slot = slot
 
     def before(self, other: Self) -> Bool:
         return self.at < other.at or (self.at == other.at and self.order < other.order)
@@ -370,7 +366,7 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
                 self.waiting -= 1
             var spot = place.spot
             if place.descriptor >= 0:
-                self.outside.value().poller.end(place.descriptor, place.kind == waitswriting)
+                self.outside.value().poller.end(place.descriptor, place.kind == waitswriting, token)
             if spot >= 0:
                 self.unschedule(spot)
         self.retire(token.slot)
@@ -440,7 +436,10 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         var ready = List[Token]()
         if outside.poller.sleep(limit, ready):
             self.answers = outside.inbox.collect()
-        self.answers.reserve(len(self.answers) + len(self.woken) + len(ready))
+        self.answers.reserve(len(self.answers) + len(self.woken) + len(ready) + len(outside.poller.failed))
+        for token in outside.poller.failed:
+            self.answers.append(Letter(token, True))
+        outside.poller.failed.clear()
         for token in self.woken:
             self.answers.append(Letter(token))
         self.woken.clear()
@@ -466,7 +465,7 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
             if place.spot >= 0:
                 return
             try:
-                self.run(token)
+                self.run(token, letter.rearmfailed)
             except failure:
                 unhandled(self, failure^, False)
             return
@@ -477,11 +476,13 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         if waiter:
             self.queue(waiter.value())
 
-    def run(mut self, token: Token) raises Failure:
+    def run(mut self, token: Token, failed: Bool) raises Failure:
         """A handler is not in its place while it runs, so it can cancel itself."""
         var called = self.places[Int(token.slot)].called.take()
         var next: Optional[UInt64]
         try:
+            if failed:
+                raise Failure("The descriptor is not open", "when_readable")
             next = called.call(called.at, self)
         except failure:
             if self.valid(token):

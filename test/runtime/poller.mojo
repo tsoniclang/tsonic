@@ -43,6 +43,42 @@ def concurrent(mut loop: Loop, cancel: Bool) raises Failure:
         raise Failure("wait remains", "end")
 
 
+def rearm(mut loop: Loop, cancel: Bool) raises Failure:
+    # epoll couples the two directions. Close the fd before cancelling the writer so its MOD fails.
+    var pair = Array[Int32, 2](fill=0)
+    if external_call["socketpair", Int32](Int32(1), Int32(1), Int32(0), Pointer(to=pair)) != 0:
+        raise Failure("socketpair", "rearm")
+    var reader = wait(loop, pair[0], False)
+    var writer = wait(loop, pair[0], True)
+    var old = pair[0]
+    _ = external_call["close", Int32](pair[0])
+    _ = external_call["close", Int32](pair[1])
+    writer^.close(loop)
+    if not cancel:
+        try:
+            _ = loop.finish(reader^, "reader")
+        except failure:
+            if failure.place == "reader" and failure.text == "The descriptor is not open" and loop.waiting == 0:
+                return
+            raise failure^
+        raise Failure("rearm succeeded after close", "rearm")
+    # The detached failure must neither clear the replacement's registration nor satisfy it.
+    if external_call["pipe", Int32](Pointer(to=pair)) != 0 or pair[0] != old:
+        reader^.close(loop)
+        raise Failure("descriptor not reused", "rearm")
+    var fresh = wait(loop, old, False)
+    reader^.close(loop)
+    var byte: UInt8 = 1
+    _ = external_call["write", Int](pair[1], Pointer(to=byte), UInt64(1))
+    try:
+        _ = loop.finish(fresh^, "fresh")
+    finally:
+        _ = external_call["close", Int32](pair[0])
+        _ = external_call["close", Int32](pair[1])
+    if loop.waiting != 0:
+        raise Failure("a replacement wait was left", "rearm")
+
+
 def private_queue(mut loop: Loop) raises Failure:
     var fd = queue()
     if fd < 0:
@@ -158,7 +194,10 @@ def main() raises:
             raise Failure("invalid descriptor kept a wait", "negative")
         concurrent(loop, True)
         concurrent(loop, False)
-        comptime if not CompilationTarget.is_linux():
+        comptime if CompilationTarget.is_linux():
+            rearm(loop, False)
+            rearm(loop, True)
+        else:
             private_queue(loop)
         var other = Loop()
         measureidle(other)

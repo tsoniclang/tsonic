@@ -53,7 +53,7 @@ trait Waiting(Movable, Deinitable):
     def arm(self, descriptor: Int32, writing: Bool, mut watch: Watch) -> Int32:
         ...
 
-    def cancel(self, descriptor: Int32, writing: Bool, mut watch: Watch):
+    def cancel(self, descriptor: Int32, writing: Bool, mut watch: Watch) -> Bool:
         ...
 
     def remove(self, descriptor: Int32, mut watch: Watch):
@@ -62,7 +62,7 @@ trait Waiting(Movable, Deinitable):
     def poll(mut self, timeout: Optional[Int]) -> Int32:
         ...
 
-    def deliver(self, count: Int32, mut watches: List[Watch], mut ready: List[Token]) -> Bool:
+    def deliver(self, count: Int32, mut watches: List[Watch], mut ready: List[Token], mut failed: List[Token]) -> Bool:
         ...
 
 
@@ -91,11 +91,13 @@ struct Poller(Movable):
     var idle: Optional[UInt64]
     # Indexed by descriptor. The system gives the smallest free number.
     var watches: List[Watch]
+    var failed: List[Token]
 
     def __init__(out self, bell: Int32):
         self.kernel = Kernel(bell)
         self.idle = None
         self.watches = {}
+        self.failed = {}
 
     def watch(mut self, descriptor: Int32, writing: Bool, token: Token) raises -> Bool:
         """False if the descriptor never waits, as a regular file."""
@@ -114,6 +116,9 @@ struct Poller(Movable):
         if error == 0:
             return True
         self.forget(descriptor, writing)
+        comptime if CompilationTarget.is_linux():
+            # Both directions use one registration on epoll.
+            self.watches[Int(descriptor)].answer(True, True, self.failed)
         if error == 1:  # EPERM on a descriptor that never waits
             return False
         raise Error("The descriptor is not open")
@@ -125,10 +130,15 @@ struct Poller(Movable):
         else:
             watch.reader = None
 
-    def end(mut self, descriptor: Int32, writing: Bool):
-        """The wait was closed before its answer."""
+    def end(mut self, descriptor: Int32, writing: Bool, token: Token):
+        """A failed rearm may already have detached this token, even on a reused descriptor."""
+        ref watch = self.watches[Int(descriptor)]
+        var active = watch.writer if writing else watch.reader
+        if not active or active.value().slot != token.slot or active.value().turn != token.turn:
+            return
         self.forget(descriptor, writing)
-        self.kernel.cancel(descriptor, writing, self.watches[Int(descriptor)])
+        if not self.kernel.cancel(descriptor, writing, self.watches[Int(descriptor)]):
+            self.watches[Int(descriptor)].answer(True, True, self.failed)
 
     def interrupt(mut self, descriptor: Int32, mut ready: List[Token]):
         """Detach both directions while the descriptor still belongs to us."""
@@ -140,8 +150,10 @@ struct Poller(Movable):
         self.kernel.remove(descriptor, watch)
         watch.answer(True, True, ready)
 
-    def sleep(mut self, limit: Optional[UInt64], mut ready: List[Token]) -> Bool:
+    def sleep(mut self, var limit: Optional[UInt64], mut ready: List[Token]) -> Bool:
         """Waits for an answer, at most `limit` nanoseconds. True if the bell rang."""
+        if len(self.failed) > 0:
+            limit = UInt64(0)
         # Seconds and nanoseconds. Without a limit the kernel gets no address.
         var time = Array[Int64, 2](fill=0)
         var address: Optional[Int] = None
@@ -157,4 +169,4 @@ struct Poller(Movable):
         else:
             count = self.kernel.poll(address)
         keep(time)
-        return self.kernel.deliver(count, self.watches, ready)
+        return self.kernel.deliver(count, self.watches, ready, self.failed)

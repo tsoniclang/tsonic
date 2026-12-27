@@ -120,6 +120,8 @@ struct Pending[T: Deinitable & Movable](Movable, not Deinitable else "take or cl
             return self.value.take().open()
         var letter = loop.places[Int(self.token.value().slot)].letter.take()
         loop.leave(self.token.value())
+        if letter.rearmfailed:
+            raise Failure("The descriptor is not open", place)
         var body = letter^.open()
         if not body:
             return self.value.take().open()
