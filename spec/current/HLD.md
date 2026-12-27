@@ -146,7 +146,7 @@ Beside `src`, in the same repository:
     }
     export class Table<K, V> { ... }   // dense facts keyed by Id<K>
 
-`Id<Expression>` cannot be used for a statement. Two million union nodes are added and scanned in 0.25 s on Node.
+`Id<Expression>` cannot be used for a statement.
 
 **Closed unions.** Every kind is a class with exactly its own data; every choice is a union: Token, Expression, Statement, Declaration, TypeSyntax, Symbol, Type, Constant, Meaning, Operation, Diagnostic, and the nodes of each target tree. Consequences:
 - no numbered kinds, no kind names as strings, no nullable field that is only valid for some kinds
