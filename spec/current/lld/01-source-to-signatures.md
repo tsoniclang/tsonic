@@ -118,7 +118,7 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/location | `SourceIndex` resolves a span to path, line and column, and to the offsets for the caller | owning a tree |
 | diagnostics/diagnostics | Public collection of detail, primary location and related sites | mutable analysis state |
 
-Speculative angle parsing restores the scanner, event suffix, provisional findings and syntax node count together. Candidate trials retain their actual work charges. Replaying control flow drops provisional findings. A refusal survives every discard. A zero debit and an exact fit succeed.
+Speculative angle parsing restores the scanner, event suffix, provisional findings and syntax node count together. Candidate trials retain their actual work charges. Replaying control flow drops provisional findings. Keep findings until the check that owns them discards, withdraws or commits them. A nested check must still see its own errors when an outer check has more than the diagnostic budget. Charge diagnostics only on the outermost commit or when reported outside a trial. A refusal survives every discard. A zero debit and an exact fit succeed.
 
 ## 4. Syntax
 
