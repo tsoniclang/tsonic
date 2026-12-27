@@ -263,6 +263,74 @@ export function partial(change: string): boolean {
     return duties.replay(null, null);
 }
 
+function replacements(f: mut<Facts>, change: string): Id<Action> {
+    const a = new Id<Place>(0);
+    const x = new Id<Slot>(0);
+    const y = new Id<Slot>(1);
+    const part = new Id<TypeRow>(1);
+    const scope = rootScope();
+    const flag = new Id<Flag>(0);
+    const final = f.releases.add(new Release(a, part, new ByFlag(flag), false));
+    const old = f.releases.add(new Release(a, part, always, true));
+    const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
+    const empty = new Run<FlagChange>(0, 0);
+    const clear = f.pool.single(f.changes.add(new FlagChange(new Id<Action>(0), null, flag, false)));
+    const end = f.actions.add(new Action(scope, new RunEnd(final), null, no, clear));
+    const place = f.actions.add(new Action(scope, new Install(new Id<OperationRow>(2), y, a), end, no, empty));
+    const failed = new Possible(f.routes.add(new Route(new Raising(y), place, new CallerError(y))));
+    f.arrivals.append(new Context(null, null));
+    const cut = change !== "early clear" ? empty : f.pool.single(f.changes.add(new FlagChange(new Id<Action>(2), null, flag, false)));
+    f.actions.add(new Action(scope, new RunEnd(old), place, failed, cut));
+    const set = change === "missing fill" ? empty : f.pool.single(f.changes.add(new FlagChange(new Id<Action>(3), null, flag, true)));
+    const initial = f.actions.add(new Action(scope, new Install(new Id<OperationRow>(1), x, a), null, no, set));
+    f.flags.add(new Flag(scope, false, new Run<FlagChange>(0, f.changes.count())));
+    return initial;
+}
+
+// The old end can fail. Both paths install before cleaning the partial receiver.
+export function replacement(change: string): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const type = new Id<TypeRow>(0);
+    const part = new Id<TypeRow>(1);
+    const x = rows.slots.add(new Slot(new InputSlot(0), part, ownedPassing, null, scope));
+    const y = rows.slots.add(new Slot(new InputSlot(1), part, ownedPassing, null, scope));
+    const self = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const field = rows.steps.add(new FieldStep(0, part));
+    const a = rows.places.add(new Place(self, rows.pool.single(field), part));
+    const origin = new Origin(new Id<Node>(0), roleWritten);
+    const begin = rows.operations.add(new OperationRow(origin, new Begin(self, type)));
+    const first = rows.operations.add(new OperationRow(origin, new Write(a, x, null)));
+    const second = rows.operations.add(new OperationRow(origin, new Write(a, y, null)));
+    let ops = new IdList<OperationRow>();
+    ops.append(begin);
+    ops.append(first);
+    ops.append(second);
+    const block = rows.block(ops);
+    let inputs = new IdList<Slot>();
+    inputs.append(x);
+    inputs.append(y);
+    const args = rows.pool.run(inputs);
+    const body = new Body(move(rows), args, new Run<Slot>(0, 0), null, block);
+    let f = new Facts(releaseFailureOnly);
+    start(f, new EnterBody(), new Route(new Normal(), null, new Next(begin)));
+    const fill = start(f, new Edge(begin, wayCompleted), new Route(new Normal(), null, new Next(first)));
+    transfer(f, begin, fill, self, true);
+    const initial = replacements(f, change);
+    const one = start(f, new Replace(first), new Route(new Normal(), initial, new Next(second)));
+    transfer(f, first, one, x, false);
+    const two = start(f, new Replace(second), new Route(new Raising(y), new Id<Action>(change === "missing end" ? 1 : 2), new CallerError(y)));
+    transfer(f, second, two, y, false);
+    const code = new Verified(move(body), move(f));
+    let duties = new ReplayDuties(code, constructorForm(self), 2);
+    duties.owner(x, false);
+    duties.owner(y, false);
+    duties.owner(self, false);
+    duties.field(0, true);
+    duties.field(1, true);
+    return duties.replay(null, null);
+}
+
 // Arrival pairs a,b or b,c or c,a. In each ordered pair the second
 // occupant ends first. A failure of its end must still visit the first.
 function round(f: mut<Facts>, after: Id<Action> | null, change: string, fails: boolean): Id<Action> {

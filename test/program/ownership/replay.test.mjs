@@ -44,3 +44,10 @@ test("P6 each selected field, including a failing end, advances one round", () =
         assert.equal(client.rounds(change), false, change);
     }
 });
+
+test("P2 a replacement keeps field presence through either outcome of the old end", () => {
+    assert.equal(client.replacement("valid"), true);
+    for (const change of ["early clear", "missing fill", "missing end"]) {
+        assert.equal(client.replacement(change), false, change);
+    }
+});
