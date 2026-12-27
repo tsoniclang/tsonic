@@ -14,8 +14,8 @@ The JS SIMD provider uses typed arrays and separate rounded operations. Memory a
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| libraries/package.mjs | the package that a file belongs to, and the identity of an installed package. It needs no TypeScript, because the command uses it for Tsonic libraries too. | names of modules |
-| libraries/find.mjs | from a name and a folder to the installed package: folder, version, file with the types, format of the file that Node loads; and whether Node finds a given file by a name | types |
+| libraries/package.mjs | package identity and isolated Node lookup for native files and npm imports | declaration lookup and TypeScript |
+| libraries/find.mjs | from a name and a folder to the installed package: folder, version, declaration, real executable and format, matching from the output | types |
 | libraries/program.mjs | the TypeScript program for the packages that are asked for, their exports and how each one is reached | Tsonic text |
 | libraries/homes.mjs | the module that a type belongs to, the names of types, ids | forms |
 | libraries/types.mjs | structural queries on TypeScript types, including whether a type mentions a parameter, substitution and whether a value can fit it for any choice of parameters | forms |
@@ -282,7 +282,9 @@ Pass [part 1](01-output.md#8-selection) requests to the reader in application or
 
 For the second one the reader gives the folder of each described package and the files that it has read, and `contentOf` computes the state again when the links are made. For Node itself this is the package `@types/node`. All findings of the command are printed, and nothing is written then. The code is `JS_PROVIDER` for all of them.
 
-Resolve the actual JS executable from the output directory and the original package context. Compare their module identities, including the subpath. Two installations can share one hoisted declaration file and run different JS. The declaration hash alone cannot decide this. Do not execute the package for this check.
+Resolve the exact import, including its subpath, with the isolated Node lookup of section 8. Save the real executable file at description time. Use that file for the format. For each requested name keep the files of all its requesters, even where one declaration is shared. At link time resolve once per import from the output directory. Require the same real declaration and the same real executable for every requester of that name. A missing file or a different copy is a located JS_PROVIDER refusal. Built-ins keep their canonical Node identity. Do not load package code.
+
+In `test/libraries/describe.test.mjs` install p at the root and another p below a dependency. Give them one hoisted @types/p. Exercise the same export from either and both requesters, a subpath, and a link to the same real file. Only matching executable identities pass.
 
 A link has the native module, how the export is reached, the kind (`function`, `method`, `static`, `new`, `read`, `write`, `base`, `data`, and `make` for the constructor of plain data), the types of TypeScript for its inputs, and one conversion for each input and the result:
 
