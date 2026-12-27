@@ -176,6 +176,11 @@ cache supplies no isolation. The command requests properties and items
 without a target. It never refreshes the data. Local C# compiles alongside
 the generated sources. Never ask for a prior assembly for those sources.
 
+Before accepting package assets, compare the evaluated direct PackageReference
+names and version requirements with the selected framework's restore record.
+Reject additions, removals or changed requirements. For example, changing
+P from 1.0.0 to 2.0.0 invalidates the record even if P still has a DLL.
+NuGet alone resolves the graph. Do not compare with a selected transitive version.
 For missing or stale restore data name the affected assets file and
 `dotnet restore <project>`. For a missing or stale imported project
 assembly name it and `dotnet build <provider.csproj> -c Release`.
