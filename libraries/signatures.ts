@@ -188,25 +188,24 @@ export function packed(source: Assembly, owner: string, method: uint32, sig: Sig
     item.link.defaults = 0;
     item.rank = item.link.outputs.count === 0 ? 4 : 5;
     const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3);
-    const parts = item.text.split("): ");
-    if (parts.count !== 2) { throw new Error("Unsupported variadic member"); }
-    let head = parts[0];
+    const end = item.text.findLast(")");
+    const close = item.key.findLast(")");
+    if (end === null || close === null) throw new Error("Missing variadic parameter list");
+    let head = item.text.slice(item.text.start, end);
+    let forms = item.key.slice(item.key.start, close);
     const list = count === 9;
     const total: uint32 = list ? 1 : count;
     const type = list ? element.text + "[]" : element.text;
     for (let i: uint32 = 0; i < total; i += 1) {
         if (!head.endsWith("(")) { head += ", "; }
         head += `value${i}: ${type}`;
-        item.facts.add(new Fact("input", sig.inputs.count - 1 + i, "escapes", "no", ""));
-    }
-    item.link.conversions.add(list ? "params:list" : `params:${count}`);
-    item.text = head + "): " + parts[1];
-    let forms = item.key.split(")")[0];
-    for (let i: uint32 = 0; i < total; i += 1) {
-        if (!forms.endsWith("(")) { forms += ","; }
+        item.facts.add(new Fact("input", item.forms.count, "escapes", "no", ""));
+        if (!forms.endsWith("(")) forms += ",";
         forms += type;
         item.forms.add(type);
     }
+    item.link.conversions.add(list ? "params:list" : `params:${count}`);
+    item.text = head + item.text.slice(end);
     item.key = forms + ")";
     item.id += `:params:${count}`;
     return move(item);

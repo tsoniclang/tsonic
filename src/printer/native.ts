@@ -122,7 +122,7 @@ function importField(row: Adapter, field: Transport, from: string, to: string, b
 
 function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): void {
     let any = false;
-    for (const input of row.inputs) if (transfer(input)) any = true;
+    for (const input of row.inputs) if (transfer(input) || input.byReference) any = true;
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         if (input.conversion === "Fields") {
@@ -152,8 +152,11 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
         const expression = argument(row, input, `a${i}`);
         if (!any || input.conversion === "ref ") inputs.add(expression);
         else {
-            before.add(`var v${i} = ${expression};`);
-            inputs.add(`v${i}`);
+            if (input.byReference && expression === `a${i}`) inputs.add(`in a${i}`);
+            else {
+                before.add(`var v${i} = ${expression};`);
+                inputs.add(input.byReference ? `in v${i}` : `v${i}`);
+            }
         }
     }
     if (!any) return;
@@ -279,6 +282,12 @@ function writebacks(lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>):
 }
 
 function additional(row: Adapter, inputs: mut<string[]>): void {
+    if (!row.packType.isEmpty) {
+        const first = inputs.count - row.packCount;
+        const values = inputs.slice(first, inputs.count).join(", ");
+        while (inputs.count > first) inputs.pop();
+        inputs.add(`new ${row.packType}[] { ${values} }`);
+    }
     for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
         const slot = row.outputs[i];
         if (!slot.returned) inputs.insert(slot.position, `out ${outType(slot.transport)} out${i}`);

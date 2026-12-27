@@ -7,6 +7,8 @@ export class Supplier {
     tuple: string[];
     outputs: string[];
     positions: uint32[];
+    byReference: uint32[];
+    expansion: string;
     readonly id: string;
     readonly name: string;
     readonly source: string;
@@ -23,6 +25,8 @@ export class Supplier {
         this.tuple = [];
         this.outputs = [];
         this.positions = [];
+        this.byReference = [];
+        this.expansion = "";
         this.id = id;
         this.name = name;
         this.source = source;

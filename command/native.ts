@@ -41,7 +41,10 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
     supplier.access = array ? link.result : create ? "constructor" : link.access;
     for (const output of link.outputs) supplier.outputs.add(output);
     for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
-        if (link.conversions[i].startsWith("out:")) supplier.positions.add(i);
+        const form = link.conversions[i];
+        if (form.startsWith("out:")) supplier.positions.add(i);
+        if (form.startsWith("in:")) supplier.byReference.add(i - supplier.positions.count + (link.instance ? uint32(1) : uint32(0)));
+        if (form.startsWith("params:")) supplier.expansion = form.split(":")[1];
     }
     names.suppliers.add(move(supplier));
 }

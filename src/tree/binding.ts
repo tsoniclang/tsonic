@@ -10,6 +10,7 @@ export class Transport implements ImplicitlyCopyable {
     taskPart: Type | null;
     readonly armIndex: uint32;
     mode: string;
+    byReference: boolean;
     native: string;
     spelling: string;
     conversion: string;
@@ -28,6 +29,7 @@ export class Transport implements ImplicitlyCopyable {
         this.native = native;
         this.spelling = native;
         this.mode = "";
+        this.byReference = false;
         this.conversion = "";
         this.extent = null;
         this.callback = null;
@@ -76,6 +78,8 @@ export class Adapter {
     access: string;
     exclusive: boolean;
     elementPolicy: string;
+    packType: string;
+    packCount: uint32;
     inputs: Transport[];
     values: uint32[];
     constructor(id: uint32, name: string, result: Transport, fails: boolean) {
@@ -86,6 +90,8 @@ export class Adapter {
         this.access = "method";
         this.exclusive = false;
         this.elementPolicy = "";
+        this.packType = "";
+        this.packCount = 0;
         this.outputs = [];
         this.impossible = false;
         this.products = [];

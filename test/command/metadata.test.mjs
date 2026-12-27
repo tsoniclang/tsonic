@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
+import { application, moduleSource } from "../support/project.mjs";
 
 function project(settings) {
     const cwd = mkdtempSync(join(tmpdir(), "csharp metadata "));
@@ -299,4 +299,59 @@ class Probe {
     }
 }`);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {cwd,timeout:60000});
+});
+
+function assembly(source) {
+    const cwd = project({ main:"src/main.ts", targets:["csharp"] });
+    const lib = join(cwd, "node_modules", "probe");
+    mkdirSync(lib, {recursive:true});
+    writeFileSync(join(lib, "Probe.csproj"), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+<TargetFramework>net11.0</TargetFramework><PackageId>Probe.Calls</PackageId><Version>1.0.0</Version>
+<Features>updated-memory-safety-rules</Features></PropertyGroup></Project>`);
+    writeFileSync(join(lib, "Api.cs"), source);
+    const file = join(cwd, "Example.csproj");
+    writeFileSync(file, readFileSync(file, "utf8").replace("</ItemGroup>",
+        '<PackageReference Include="Probe.Calls" Version="1.0.0" /></ItemGroup>'));
+    const tools = {cwd, timeout:60000, env:{...process.env, NUGET_PACKAGES:join(cwd,"cache")}};
+    execFileSync("dotnet", ["pack",join(lib,"Probe.csproj"),"-o",lib,"--source",lib], tools);
+    execFileSync("dotnet", ["restore",file,"--source",lib], tools);
+    return cwd;
+}
+
+test("in and params calls keep their exact CLR forms across scalar, list and hidden out inputs", () => {
+    const cwd = assembly(`namespace Probe;
+public static class Values {
+    public static int Read(in int a) => a;
+    public static void Next(out int result, in int a) => result = a + 1;
+    public static int Sum(params int[] xs) {
+        int sum = 0;
+        foreach (var x in xs) sum += x;
+        if (xs.Length > 0) xs[0] = 88;
+        return sum;
+    }
+    public static int Choose(int n) => n;
+    public static int Choose(params int[] xs) => -1;
+    public static void Size(out int count, params int[] xs) => count = xs.Length;
+}
+public class Total {
+    public int Value { get; }
+    public Total(params int[] xs) { Value = Values.Sum(xs); }
+}`);
+    build(cwd, `import { Values, Total } from "Probe";
+export function main(): void {
+    if (Values.Read(7) !== 7 || Values.Next(8) !== 9) throw new Error("in");
+    if (Values.Sum() !== 0 || Values.Sum(2,3) !== 5) throw new Error("pack");
+    if (Values.Sum(1,2,3,4,5,6,7,8) !== 36) throw new Error("eight");
+    const items: int32[] = [3,4,5];
+    if (Values.Sum(items) !== 12 || items[0] !== 3) throw new Error("fresh");
+    if (Values.Choose(5) !== 5) throw new Error("rank");
+    if (Values.Size(5,6) !== 2) throw new Error("out pack");
+    const total = new Total(3,8);
+    if (total.Value() !== 11) throw new Error("constructor");
+}`);
+    const generated = moduleSource(cwd);
+    assert.match(generated, /@Next\(out int out0, in a0\)/);
+    assert.match(generated, /@Sum\(new global::@System\.@Int32\[\] \{ a0, a1 \}\)/);
+    assert.match(generated, /@Sum\(Arrays.Export\(a0\)\)/);
+    execFileSync("dotnet", ["run","--no-restore","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
 });
