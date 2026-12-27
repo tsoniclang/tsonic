@@ -19,7 +19,7 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
             const answer = plan.nesting.at(new Site(id, use.order));
             if (answer === null) continue;
             const source = answer.original;
-            if (source === null || source.via.count !== 0) continue;
+            if (source === null || source.via.count !== 0 || plan.prefixes.empty.has(source.copy.position)) continue;
             const op = code.body.row(source.copy).operation;
             if (!is<Copy>(op)) throw new Error("Original must name a copy");
             const index = op.result.position;

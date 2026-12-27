@@ -13,6 +13,19 @@ export class Line implements ImplicitlyCopyable {
     }
 }
 
+export class Extend {
+    readonly prefix: Reference;
+    readonly held: Reference;
+    readonly text: boolean;
+    readonly flag: uint32 | null;
+    constructor(prefix: owned<Reference>, held: owned<Reference>, text: boolean, flag: uint32 | null) {
+        this.prefix = move(prefix);
+        this.held = move(held);
+        this.text = text;
+        this.flag = flag;
+    }
+}
+
 export class Assign {
     target: Reference | null;
     value: Expression;
@@ -150,7 +163,7 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     operation: uint32 | null;

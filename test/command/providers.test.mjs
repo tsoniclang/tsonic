@@ -199,7 +199,7 @@ export function main(): void {
 }`);
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /Text\.Append\(.*, ref v\d+\)/);
+    assert.match(code, /Text\.Extend\(ref /);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
 

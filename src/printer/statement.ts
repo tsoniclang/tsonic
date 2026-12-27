@@ -1,7 +1,7 @@
 import type { Routine } from "../tree/routine.js";
 import { type Symbols, typeName } from "./types.js";
 import { Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
-import { BeginScan, Scan, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
+import { Extend, BeginScan, Scan, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand, projection } from "./code.js";
 
@@ -101,6 +101,15 @@ function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup 
     return `throw fault${value.start};`;
 }
 
+function extend(symbols: Symbols, step: Extend): string {
+    const target = operand(symbols, step.prefix);
+    const held = operand(symbols, step.held);
+    const call = step.text
+        ? `${held}.Set(Text.Extend(ref ${target}, [Text.Part.Of(${held}.Take())]));`
+        : `${target}.AppendOwned(0, ${held}.Take()); ${held}.Set(${target}.Take());`;
+    return step.flag === null ? call : `if (flag${step.flag}) { ${call} }`;
+}
+
 export function statement(symbols: Symbols, row: Routine, value: Statement, named: boolean): string {
     const waits = row.outcome !== null && row.immediate === null && !row.directIterator;
     const iterator = row.iterator;
@@ -114,6 +123,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
     if (is<BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
+    if (is<Extend>(value)) return extend(symbols, value);
     if (is<ReleaseValue>(value)) return release(symbols, value);
     if (is<Storage>(value)) return "try {";
     if (is<StorageEnd>(value)) return endStorage(value);

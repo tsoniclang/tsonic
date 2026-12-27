@@ -1,5 +1,5 @@
 import { Literal, Aggregate, ArmTest, Binary, Cast, CollectionCall, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
-import { BeginScan, Scan, RequestItem, Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
+import { Extend, BeginScan, Scan, RequestItem, Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 
 // A verified single definition dominates its reads. The C# block containing
@@ -31,6 +31,9 @@ function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): v
         // can call, mutate or throw. Only a slot absent from the tree is dead.
         if (item.target !== null) read(last, index, item.target);
         read(last, index, item.value);
+    } else if (is<Extend>(item)) {
+        read(last, index, item.prefix);
+        read(last, index, item.held);
     } else if (is<If>(item)) read(last, index, item.test);
     else if (is<ReleaseValue>(item)) read(last, index, item.place);
     else if (is<Park>(item) && item.item !== null) read(last, index, item.item);

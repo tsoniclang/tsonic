@@ -13,7 +13,10 @@ import type { Shapes } from "../../layout/size.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Alternatives } from "../../layout/view.js";
 
+import { Prefixes } from "./prefixes.js";
+
 export class Plan {
+    readonly prefixes: Prefixes;
     readonly shapes: borrow<Shapes, layout>;
     readonly releasing: borrow<Releasing, layout>;
     readonly sourceRoot: string;
@@ -35,6 +38,7 @@ export class Plan {
         this.choices = choices;
         this.program = program;
         this.code = code;
+        this.prefixes = new Prefixes(code);
         this.localEnvironments = localEnvironments(program, code);
         this.outline = new Outline(code.body);
         let kept = createList<Retained>();

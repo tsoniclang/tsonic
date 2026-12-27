@@ -125,3 +125,36 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
 });
+
+test("a selected prefix extends only on its own arm and keeps failed suffixes separate", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "selected prefix "));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `
+function part(i: int32): string {
+    if (i === 2) throw new Error("stop");
+    return "x";
+}
+export function main(): void {
+    let s = "a";
+    let wrapped: string | null = "0";
+    let xs: string[] = ["first"];
+    for (let i: int32 = 0; i < 4; i += 1) {
+        try {
+            if (wrapped !== null) wrapped = wrapped + part(i);
+            xs = [...xs, part(i)];
+            s = i === 1 ? "b" : s + (i === 0 ? part(i) : ".");
+        } catch (e) {
+            if (xs.count !== 3 || s !== "b") throw new Error("early replacement");
+        }
+    }
+    if (wrapped === null || wrapped !== "0xxx" || s !== "b." || xs.count !== 4 || xs[0] !== "first" || xs[3] !== "x") throw new Error("prefix");
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    const code = moduleSource(cwd);
+    assert.match(code, /Text\.Extend\(ref /);
+    assert.match(code, /\.AppendOwned\(0, v\d+\.Take\(\)\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+});

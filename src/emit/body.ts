@@ -6,7 +6,9 @@ import { begin, scan } from "./control/iteration.js";
 import { suspend, request } from "./control/suspend.js";
 import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
-import { Pin, Unpin } from "@core/operations/transfer";
+import { DefaultValue } from "../tree/expression.js";
+import { joinText } from "./values/text.js";
+import { Copy, Pin, Unpin } from "@core/operations/transfer";
 import { openStorage, closeStorage } from "./releases/ending.js";
 import { array } from "./values/array.js";
 import { bound, split } from "./operations/list.js";
@@ -14,7 +16,7 @@ import { Split } from "@core/operations/split";
 import { Bound } from "@core/operations/compute";
 import { environment } from "./types/environment.js";
 import { view } from "./values/view.js";
-import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
+import { Join, InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
 import { Call, SlotTarget } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
@@ -35,7 +37,7 @@ import { resume } from "./control/finalizer.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { before, edge, handler, enter, failed } from "./releases/handler.js";
-import { Cleanup, ReceiveItem, EndCondition } from "../tree/statement.js";
+import { Assign, Cleanup, ReceiveItem, EndCondition } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 import { operand } from "./slots/operand.js";
@@ -153,7 +155,18 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         unpack(program, rows, operation, routine);
         return null;
     }
-    let result = is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation) : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices) : transfer(frame.plan.shapes, rows, operation);
+    if (frame.plan.prefixes.empty.has(id.position)) {
+        if (is<Copy>(operation)) {
+            let empty = new Assign(operation.result.position, new DefaultValue());
+            empty.install = true;
+            routine.statements.add(move(empty));
+        }
+        return null;
+    }
+    let result = is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation)
+        : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices)
+        : is<Join>(operation) ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
+        : transfer(frame.plan.shapes, rows, operation);
     if (result === null) return internal(is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     bindRead(result, routine);
     append(frame.plan, id, routine, move(result));
@@ -206,6 +219,7 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
             start.operation = id.position;
             routine.statements.add(start);
         }
+        frame.plan.prefixes.prepare(frame.plan.shapes, frame.plan.code, id, routine);
         const installed = before(frame, id, routine);
         if (!installed && !frame.plan.nesting.spares(id)) {
             const invalid = write(id, routine, frame, catches);

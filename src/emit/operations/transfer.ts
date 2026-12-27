@@ -8,8 +8,7 @@ import type { Body } from "@core/bodies/body";
 import { wholeSlot } from "@core/bodies/fillers";
 import { test, widenValue } from "../values/union.js";
 import { Test } from "@core/operations/compute";
-import { joinText } from "../values/text.js";
-import { Join, Begin, Widen } from "@core/operations/build";
+import { Begin, Widen } from "@core/operations/build";
 import type { Operation } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
@@ -22,7 +21,6 @@ import { compute } from "./compute.js";
 
 export function transfer(shapes: Shapes, rows: Body, row: Operation): Assign | null {
     const program: borrow<Program> = shapes.program;
-    if (is<Join>(row)) return joinText(shapes, rows, row);
     if (is<Test>(row)) return test(shapes, rows, row);
     if (is<Widen>(row)) return widenValue(shapes, rows, row);
     if (is<Begin>(row)) return begin(shapes, row);

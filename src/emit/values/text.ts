@@ -77,11 +77,11 @@ export function textCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInT
     return move(assign);
 }
 
-export function joinText(shapes: Shapes, rows: Body, row: Join): Assign | null {
+export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boolean): Assign | null {
     const program: borrow<Program> = shapes.program;
     let call = new TextCall("Concat");
     let direct = true;
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+    for (let i: uint32 = skipFirst ? 1 : 0; i < row.parts.count; i += 1) {
         const part = rows.taken(rows.at(row.parts, i));
         let value = whole(shapes, part);
         if (is<Reference>(value)) {
@@ -95,7 +95,7 @@ export function joinText(shapes: Shapes, rows: Body, row: Join): Assign | null {
                 kind.same(kindInt32) ||
                 kind.same(kindUInt32) ||
                 kind.same(kindInt64) ||
-                kind.same(kindUInt64)) && call.integerAt === null) call.integerAt = i;
+                kind.same(kindUInt64)) && call.integerAt === null) call.integerAt = call.arguments.count;
             else if (!value.take) direct = false;
             call.brain.add(kind.same(kindBFloat16));
         } else if (is<Literal>(value)) {
