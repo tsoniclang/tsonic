@@ -559,4 +559,4 @@ The files are in [part 8](08-tests.md#1-files).
 
 ## Kernels
 
-Use P24 `kernels`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. The host provider advertises no devices. Thus `await Gpu.first()` calls the host query and can receive null. A required unsupported launch or device-only feature gives JS_CAPABILITY at its host use. Never simulate a device or substitute null for a demanded function.
+Use P24 `kernels`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in shared part 25, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.

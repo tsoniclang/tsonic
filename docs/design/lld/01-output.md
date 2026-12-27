@@ -320,7 +320,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | --- | --- | --- |
 | JS_ASYNC01, JS_ASYNC02 | the texts are in [part 5](05-tasks-and-threads.md#6-closing) | what native promises and async generators cannot do |
 | JS_ATTR | JavaScript does not support attribute M | a C symbol or a described marker |
-| JS_CAPABILITY | JavaScript cannot supply F here | a required unsupported feature, device operation or thread representation |
+| JS_CAPABILITY | JavaScript cannot supply F here | a required unsupported host capability or thread representation |
 | JS_EXPORT | No selected export takes back an owned N | owned outward result with a visible end the caller cannot reach |
 | JS_EXPORT | Export then under a different name for safe dynamic import | the result of `import()` is a module object, and a promise calls its `then` |
 | JS_EXPORT | Code outside cannot tell the members of T apart | an input or the result has a union whose members look the same, such as `int32 \| float64` or two record types |

@@ -147,6 +147,30 @@ if (native) test("the native host needs Node only for JavaScript and identifies 
     assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "1\n", errors: "" });
 });
 
+test("the shared two-arrows case emits host calls without a device or kernel function", async () => {
+    const url = new URL("../test/cases/corpus/modules/kernels/calls.json", import.meta.resolve("@tsonic/host/build"));
+    const { rules } = JSON.parse(await readFile(url, "utf8"));
+    const { modules } = rules.flatMap(rule => rule.cases).find(item => item.name === "two-arrows");
+    const entry = modules.find(item => item.module === "entry.ts");
+    const host = modules.find(item => item.module === "native.ts");
+    const at = await sourceProject("two-arrows", [
+        'import { run } from "./entry";',
+        'export function main(): void { run(); }',
+    ]);
+    for (const row of [entry, host]) await writeFile(join(at, "src", row.module), row.text);
+    const facts = Object.fromEntries(host.named.map(row => [row.name, row.facts]));
+    await writeFile(join(at, "src/native.rules.json"), JSON.stringify(facts));
+    await writeFile(join(at, "src/native.mjs"), [
+        "export function each(kernel) {",
+        "    if (kernel !== null) throw new Error('Unexpected host function');",
+        "    console.log('no device');",
+        "}",
+    ].join("\n"));
+    const result = await command(at, ["build"]);
+    assert.equal(result.code, 0, result.errors);
+    assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "no device\nno device\n", errors: "" });
+});
+
 test("a checked kernel supplies no JavaScript callable, while a shared helper still runs on the host", async () => {
     const at = join(folder, "kernels");
     await mkdir(join(at, "src"), { recursive: true });

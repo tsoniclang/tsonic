@@ -130,7 +130,7 @@ What the backend cannot translate ends with a code, a message and the place in t
 | JS_EXPORT | unsafe dynamic import, hidden tag or no public result end | selection/exports, selection/entries |
 | JS_PROVIDER | missing, duplicate or incompatible binding, public field mismatch, unsupported owner copy or end | `selection/library`, `selection/owners`, `command/links` |
 | JS_ASYNC01, JS_ASYNC02 | unsupported task handling or promise assimilation | selection/async |
-| JS_ATTR, JS_CAPABILITY | unsupported marker, device, provider feature or cross-thread representation at its use | `selection` |
+| JS_ATTR, JS_CAPABILITY | unsupported marker, provider feature or cross-thread representation at its use | `selection` |
 | JS_INTERNAL | a mistake in this repository. The message has the function or the constant that was written, and the type if it was a function for a type. | `emit/module` |
 
 Use P24 `siteOf` for the refusal and optional related site. Locate missing capabilities at use, attributes at markers and public conflicts at exports. Part 1 covers provider errors. Ignore valid unused rows.
@@ -143,4 +143,4 @@ Parts 1–5 implement the vocabulary of P0 and P24. Part 6 covers the separate p
 
 ## 7. Target access
 
-Use attributes by subject and position (part 1). Use the given access tests (part 4). Keep source evaluation order when laying out records. The JS host offers no device or raw address facility. A checked feature test can select its host path. Report a required unsupported capability at its operation or launch (part 6).
+Use attributes by subject and position (part 1). Use the given access tests (part 4). Keep source evaluation order when laying out records. Emit the host program and omit device code (shared part 25). Device discovery returns null or an empty list. Report a required raw address at the provider use (part 6).
