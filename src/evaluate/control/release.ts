@@ -138,13 +138,12 @@ export function capture(machine: mut<Machine>, source: Source, account: mut<Acco
     machine.pop();
 }
 
-// Read the guard before changing any bit. Clear its ownership before a hook can fail.
+// Only published changes write flags. A replacement keeps the arrival rank through Install.
 function end(machine: mut<Machine>, source: Source, code: Verified, id: ActionId, step: Release): void {
     const when = step.when;
     if (is<IfReady>(when)) throw new Error("Suspension during evaluation");
     if (is<ByFlag>(when) && !machine.isSet(when.flag)) return;
     machine.pass(id);
-    if (is<ByFlag>(when)) machine.clear(when.flag);
     if (step.plain) return;
     const place = owned(resolve(machine, source, code, step.place));
     machine.push(new Discarding(place, step.type, 0));

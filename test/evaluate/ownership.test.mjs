@@ -75,6 +75,31 @@ test("an owned input that one branch moves away is released by flag at the end",
     }
 });
 
+test("replacing a field on a later lap keeps the order of first arrival", () => {
+    const fill = at => [{ kind: "call", instance: 0, to: 2 }, { kind: "write", to: [0, at], value: 2 }];
+    const body = {
+        building: true, loops: 1,
+        slots: [{ kind: "result", type: 4 }, { kind: "temporary", type: 0 }, { kind: "temporary", type: 1 }],
+        operations: [
+            { kind: "begin", to: 0 },
+            { kind: "loop", mark: 0, step: [], body: [
+                { kind: "call", instance: 0, to: 1 },
+                { kind: "choose", test: 1, yes: fill(0), no: fill(1) },
+                { kind: "call", instance: 1 },
+            ] },
+        ],
+    };
+    assert.deepEqual(findings(body), []);
+    // Fill a, b, a (or b, a, b), then fail. The third field is still absent.
+    for (const first of [0, 1]) {
+        const draws = [first, 1, 1 - first, 1, first, 0];
+        const tape = new Tape(draws), model = new Model();
+        model.start(body, draws);
+        assert.deepEqual(model.events, [1_000_001, 1_000_002, 1_000_003, 1_000_004, 2, 3, 4, -1]);
+        assert.deepEqual(tape.events([[tape.body(body), 0]]), model.events);
+    }
+});
+
 function several(guarded) {
     const seen = { bodies: 0, refused: 0, runs: 0, long: 0, owners: 0, partial: 0, failures: 0 };
     for (let seed = seeds.first; seed < seeds.first + seeds.count; seed += 1) {
