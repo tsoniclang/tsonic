@@ -2,6 +2,7 @@ import { IdList } from "@base/identity/list";
 import type { NamedElement, Parts, UnpackList } from "@core/operations/parts";
 import { partsOf, Unpack } from "@core/operations/parts";
 import type { OperationId } from "@core/operations/operation";
+import { pattern, type Pattern } from "@program/reads/pattern";
 import type { Run } from "@core/storage/run";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Split } from "@core/operations/split";
@@ -27,12 +28,12 @@ function fields(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, 
     let object = slotValue(frame, source, value);
     let used: uint32 = 0;
     for (let position: uint32 = 0; position < parts.count; position += 1) {
-        if (homes.read(source.code.body.rows.pool.at(parts, position))) used += 1;
+        if (homes.read(source.code.body.at(parts, position))) used += 1;
     }
     if (used === 0) frame.effect(object);
     if (used > 1) object = frame.keep(object, null);
     for (let position: uint32 = 0; position < parts.count; position += 1) {
-        const slot = source.code.body.rows.pool.at(parts, position);
+        const slot = source.code.body.at(parts, position);
         if (!homes.read(slot)) continue;
         const part = member(frame.link.tree, object, fieldRow(source, type, position).name);
         give(frame, source, homes, slot, new Stored(part, null));
@@ -118,41 +119,48 @@ class Elements implements ImplicitlyCopyable {
 }
 
 function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
-    return source.code.body.rows.elements.at(source.code.body.rows.pool.at(named, position));
+    return source.code.body.element(source.code.body.at(named, position));
 }
 
-// The positions with a name, or those before `width` without one.
-function positions(frame: mut<Frame>, source: Source, row: UnpackList, gaps: boolean): ExpressionId {
+// With a tail, gaps copies the bounded intervals before it. Without a tail,
+// leaveOut compacts in place, excluding just the separators between gaps.
+// Both helpers clip at the original length.
+function positions(frame: mut<Frame>, spans: Pattern, hasTail: boolean): ExpressionId {
     let items = new IdList<Expression>();
-    let start: uint32 = 0;
-    for (let next: uint32 = 0; next < row.named.count; next += 1) {
-        const position = namedAt(source, row.named, next).position;
-        for (let gap = start; gaps && gap < position; gap += 1) items.append(integer(frame.link.tree, gap));
-        if (!gaps) items.append(integer(frame.link.tree, position));
-        start = position + 1;
+    const count = hasTail ? spans.count() - 1 : spans.count();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const gap = spans.at(i);
+        const after = gap.after;
+        if (after === null || gap.destination === null) continue;
+        if (!hasTail) items.append(integer(frame.link.tree, after));
+        else {
+            for (let index = gap.first; index < after; index += 1) items.append(integer(frame.link.tree, index));
+        }
     }
-    for (let gap = start; gaps && gap < row.width; gap += 1) items.append(integer(frame.link.tree, gap));
     return list(frame.link.tree, items);
 }
 
-// The elements without a name. Those in gaps are read before the rest is made.
-function others(frame: mut<Frame>, source: Source, homes: Homes, row: UnpackList, elements: Elements): void {
-    const skipped = row.others.skipped;
-    const tail = row.others.tail;
+function others(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, row: UnpackList, elements: Elements): void {
+    const spans = pattern(source.code.body, id);
+    const skipped = spans.at(0).destination;
+    const hasTail = spans.count() > row.named.count + 1;
     if (skipped !== null && homes.read(skipped)) {
-        const known = positions(frame, source, row, tail !== null);
+        const known = positions(frame, spans, hasTail);
         let inputs = new IdList<Expression>();
         inputs.append(elements.object);
         inputs.append(known);
-        const kept = frame.link.invoke(tail === null ? runtimeLeaveOut : runtimeGaps, inputs);
+        const kept = frame.link.invoke(hasTail ? runtimeGaps : runtimeLeaveOut, inputs);
         give(frame, source, homes, skipped, new Stored(kept, null));
     }
+    if (!hasTail) return;
+    const rest = spans.at(spans.count() - 1);
+    const tail = rest.destination;
     if (tail === null || !homes.read(tail)) return;
-    const rest = elements.rest(frame, source, row.width);
-    give(frame, source, homes, tail, new Stored(rest, null));
+    const value = elements.rest(frame, source, rest.first);
+    give(frame, source, homes, tail, new Stored(value, null));
 }
 
-function elements(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, row: UnpackList): void {
+function elements(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, value: SlotId, row: UnpackList): void {
     const object = slotValue(frame, source, value);
     const known = new Elements(source, frame.keep(object, null), source.slot(value).type);
     const count = row.count;
@@ -166,7 +174,7 @@ function elements(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId
         const item = known.at(frame, source, named.position);
         give(frame, source, homes, named.slot, new Stored(item, null));
     }
-    others(frame, source, homes, row, known);
+    others(frame, source, homes, id, row, known);
 }
 
 // checkPart(xs.length, 0, at, …); const low = { data: xs, start: 0, count: at }; const high = { … };
@@ -196,5 +204,5 @@ export function takeApart(frame: mut<Frame>, source: Source, homes: Homes, id: O
     }
     const value = partsOf(operation);
     if (is<Unpack>(operation)) fields(frame, source, homes, value, operation.parts);
-    else elements(frame, source, homes, value, operation);
+    else elements(frame, source, homes, id, value, operation);
 }

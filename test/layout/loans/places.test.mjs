@@ -10,7 +10,7 @@ const tick = readFileSync(new URL("../../../examples/application/tick.ts", impor
 test("F02 passes the caller's field location to advance", () => {
     const output = compile({ "main.ts": tick }, { names: ["tick"] });
     assert.deepEqual(output.manifest.exports, [{
-        module: output.modules[0], types: "module0.d.ts", name: "tick", parameters: ["Direct"], result: "Direct",
+        module: output.modules[0], types: "module0.d.ts", name: "tick", parameters: ["Direct"], result: "Direct", takeBack: [],
     }]);
     assert.deepEqual(output.manifest.bindings, []);
     inert(output);

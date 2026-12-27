@@ -34,12 +34,12 @@ for (const worker of [false, true]) {
         launch(output, false);
     });
 
-    test("F03 " + profile + " cleans up before propagating the original failure", () => {
+    test("F03 " + profile + " cleans up before propagating the captured failure", () => {
         const output = application(sources(), { worker });
         const result = execute(output.cwd, `
             import assert from "node:assert/strict";
             import { failure, events } from "./events.mjs";
-            await assert.rejects(import("./out/start.mjs"), error => error === failure);
+            await assert.rejects(import("./out/start.mjs"), error => error.cause === failure && error.message === failure.message);
             assert.deepEqual(events, ${JSON.stringify(trace)});
         `, worker, { env: failure });
         assert.deepEqual(events(result.stdout), trace);

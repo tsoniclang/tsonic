@@ -4,13 +4,14 @@ export function change(array, positions, values) {
     return array;
 }
 
-// Releases the elements from `count` on, the last one first. Each one is taken out first. After an error the others are
-// released too, and the last error is thrown.
+// The new length is visible even during the first end. Continue after failures and throw the last one.
 export function cutList(list, count, release) {
+    if (count >= list.length) return;
+    const detached = list.splice(count);
     let failed = false, last;
-    while (list.length > count) {
+    while (detached.length !== 0) {
         try {
-            release(list.pop());
+            release(detached.pop());
         } catch (error) {
             failed = true;
             last = error;

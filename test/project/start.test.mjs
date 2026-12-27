@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { moduleOf } from "../support/foreign.mjs";
 import { build, run, sandbox } from "../support/project.mjs";
@@ -59,3 +61,42 @@ for (const worker of [false, true]) {
         assert.equal(stdout, "1\n");
     });
 }
+
+const { shutdown } = await import(new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build")));
+
+for (const { name, source, trace, code, error } of shutdown) {
+    test("entry and background failure on Node: " + name, () => {
+        const cwd = sandbox({ "main.ts": source });
+        writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", private: true, dependencies: { "@tsonic/node-js": "*" } }));
+        const scoped = join(cwd, "node_modules/@tsonic");
+        mkdirSync(scoped, { recursive: true });
+        symlinkSync(resolve("node_modules/@tsonic/node-js"), join(scoped, "node-js"), "dir");
+        build(cwd);
+        const result = run(cwd, ["out/start.mjs"], { status: code });
+        assert.equal(readFileSync(join(cwd, "trace"), "utf8"), trace);
+        if (error) assert.equal(result.stderr.split("\n").filter(line => line === error).length, 1, result.stderr);
+    });
+}
+
+test("closing a generator ends its live owner before main returns and the late task result afterwards", () => {
+    const result = started(`
+        async function make(): Task<Token> {
+            const code = await later(3);
+            return new Token(code);
+        }
+        async function* rows(): AsyncSequence<int32> {
+            const owner = new Token(1);
+            const pending = make();
+            try {
+                yield 6;
+                const delivered = await move(pending);
+                note(delivered.id);
+            } finally { note(2); }
+        }
+        export async function main(): Task<void> {
+            for await (const item of rows()) { note(item); break; }
+            note(4);
+        }
+    `, 0, false);
+    assert.equal(result.stdout, "6\n2\n1\n4\n3\n");
+});

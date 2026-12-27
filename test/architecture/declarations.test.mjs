@@ -72,7 +72,11 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
     api.addRoot(project, "app", "entry.ts");
     const { program, diagnostics, issue, limit } = api.checkSource(project);
     assert.ok(program, JSON.stringify({ diagnostics, issue, limit }));
-    assert.deepEqual(api.externals(program).map(s => [s.declaringClass, s.constructs, s.method]), [
+    const choices = api.createChoices();
+    api.selectName(choices, 0, "run");
+    const preparation = api.prepareJavaScript(program, choices);
+    assert.equal(preparation.issue, null);
+    assert.deepEqual(api.externals(preparation.request).map(s => [s.declaringClass, s.constructs, s.method]), [
         ["Box", true, false], ["Box", false, false], ["Box", false, true],
     ]);
 });

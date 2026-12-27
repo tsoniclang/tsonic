@@ -1,20 +1,16 @@
-import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Find } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
-import type { Taken } from "@core/storage/place";
-import type { Slot } from "@core/storage/slot";
-import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude, builtPut,
+import { type BuiltIn, builtClear, builtCount, builtExclude, builtFound, builtGet, builtInclude, builtPut,
     builtReplace, builtReserve, builtTake } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, type mut } from "@platform/core";
 import { MapShape } from "../../layout/model/shape.js";
-import { runtimeEntry, runtimeFirst, runtimeFollowing, runtimeGet, runtimeInclude, runtimePut, runtimeReplace, runtimeTake } from "../../runtime/catalog.js";
+import { runtimeEntry, runtimeGet, runtimeInclude, runtimePut, runtimeReplace, runtimeTake } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicMap, intrinsicSet } from "../../tree/intrinsic.js";
-import { operatorNot } from "../../tree/operator.js";
-import { create, type ExpressionId, member, unary, invokeMember } from "../frame/expression.js";
+import { create, type ExpressionId, member, invokeMember } from "../frame/expression.js";
 import { Closed } from "../frame/closed.js";
 import type { Frame } from "../frame/frame.js";
 import { copied } from "../adapters/helper.js";
@@ -48,13 +44,6 @@ export function findEntry(frame: mut<Frame>, source: Source, id: OperationId, op
     return frame.link.invoke(runtimeEntry, inputs);
 }
 
-// Whether a search or a loop has found the entry, which has this value.
-function foundEntry(frame: mut<Frame>, source: Source, entry: Taken, value: ExpressionId): ExpressionId {
-    if (!is<Id<Slot>>(entry) || !source.cursor(entry)) return value;
-    const done = member(frame.link.tree, value, "done");
-    return unary(frame.link.tree, operatorNot, done);
-}
-
 // An independent value, or null if the map has no such key.
 function get(frame: mut<Frame>, source: Source, operation: Call, element: TypeId, inputs: IdList<Expression>): ExpressionId {
     const found = frame.link.invoke(runtimeGet, inputs);
@@ -75,10 +64,7 @@ function clear(frame: mut<Frame>, source: Source, type: TypeId, shape: MapShape,
 export function mapCall(frame: mut<Frame>, source: Source, operation: Call, target: BuiltInTarget, inputs: mut<IdList<Expression>>): ExpressionId | null {
     const wanted: BuiltIn = target.operation;
     const map = inputs.at(0);
-    if (wanted.same(builtFound)) return foundEntry(frame, source, source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, 0)), map);
-    if (wanted.same(builtFirst)) return frame.link.invoke1(runtimeFirst, map);
-    // The entry is a cursor, which knows its map.
-    if (wanted.same(builtFollowing)) return frame.link.invoke1(runtimeFollowing, inputs.at(1));
+    if (wanted.same(builtFound)) return map;
     if (wanted.same(builtCount)) return member(frame.link.tree, map, "size");
     if (wanted.same(builtInclude)) return frame.link.invoke(runtimeInclude, inputs);
     if (wanted.same(builtExclude)) {

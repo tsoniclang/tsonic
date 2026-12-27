@@ -2,11 +2,22 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
 import { test } from "node:test";
-import { formats } from "@tsonic/host/build";
+import { formats, targetSources } from "@tsonic/host/build";
 
 // The rules are those of the frontend. The installed `@tsonic/host` is a link to its checkout.
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
 const [{ checkLength, checkStructure, checkTestImports, directUnits, inspect, relativeImports }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
+
+const { checkTargetReads } = await shared("target-reads.mjs");
+
+test("all JavaScript compiler inputs read the checked program only through part 24", async () => {
+    const sources = new Map();
+    await targetSources(process.cwd(), (path, bytes) => sources.set(path, bytes.toString()), () => {});
+    sources.set("compiler/target.d.ts", await readFile("compiler/target.d.ts", "utf8"));
+    assert.ok(sources.has("src/index.ts"));
+    assert.ok(sources.has(formats().source));
+    checkTargetReads(sources);
+});
 
 // What the rows of a `Program` refer to.
 const program = ["@program/", "@core/", "@types/", "@names/declarations/standard", "@patterns/pattern", "@source/project", "@source/external", "@source/facts", "@syntax/tokens/operators"];

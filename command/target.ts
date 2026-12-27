@@ -14,7 +14,8 @@ import { Fields } from "@command/settings/fields";
 import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { join } from "node:path";
-import { createOptions, emitJavaScript, selectName } from "../src/index";
+import type { JavaScriptRequest } from "../src/selection/request";
+import { createChoices, createOptions, emitJavaScript, prepareJavaScript, selectEntry, selectName } from "../src/index";
 import { JavaScriptProject } from "../src/project/emission";
 import type { InternalError } from "../src/selection/diagnostic";
 import { describe } from "./describe";
@@ -48,13 +49,25 @@ export class JavaScript implements Target {
     emit(this: mut<JavaScript>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions(this.worker);
         options.test = plan.test;
+        let choices = createChoices();
+        if (plan.entries.count === 0 && program.main === null) {
+            for (let i: uint32 = 0; i < program.entries(); i += 1) selectEntry(choices, i);
+        }
         for (const entry of plan.entries) {
             const root = rootOf(program, entry.module);
-            selectName(options, root, entry.name);
+            selectName(choices, root, entry.name);
         }
-        link(program, plan, options, this.reader, output);
+        const preparation = prepareJavaScript(program, choices);
+        const issue = preparation.issue;
+        if (issue !== null) {
+            output.refuse("JS_EXPORT", issue.reason);
+            return;
+        }
+        const request: borrow<JavaScriptRequest | null> = preparation.request;
+        if (request === null) throw new Error("Missing prepared selection");
+        link(request, plan, options, this.reader, output);
         if (output.refusals.count > 0) return;
-        const emission = emitJavaScript(program, options);
+        const emission = emitJavaScript(request, options);
         const internal: borrow<InternalError | null> = emission.internal;
         if (internal !== null) {
             output.fail(`${internal.diagnostic.message}: ${internal.cause.message}`);

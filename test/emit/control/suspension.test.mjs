@@ -22,7 +22,7 @@ test("a generator consumes its input before entry and releases it on every close
                 yield 42 / n;
             } finally { note(3); }
         }
-    `, ["make","stream"], `
+    `, ["make","stream","end"], `
         const unopened = api.stream(api.make(5), 1);
         events();
         assert.deepEqual(unopened.return(), {done:true, value:undefined});
@@ -118,7 +118,7 @@ test("a moved closure carries transferable state in an async function until deli
             const n = await step();
             return cb()+n;
         }
-    `,["make","run"],`
+    `,["make","run","end"],`
         const first=api.run(api.make(40));
         events();
         assert.equal(await first,42);
@@ -211,5 +211,44 @@ test("waiting for a sequence item preserves the finalizer and handler even witho
     `, ["count"], `
         assert.equal(await api.count(), 2);
         events(2, 8);
+    `);
+});
+
+// A native promise has no caller close. Async iterator return is serialized with next,
+// including the await that precedes its next yield.
+test("Ticket ends once on return at yield and on return queued during await", () => {
+    traced(`
+        class Ticket {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop end(this: mut<Ticket>): void { note(this.id); }
+        }
+        async function pause(): Task<void> { note(2); }
+        export async function* items(id: owned<int32>): AsyncSequence<int32> {
+            const ticket = new Ticket(id);
+            try {
+                yield 1;
+                await pause();
+                note(3);
+                yield ticket.id;
+            } finally { note(4); }
+        }
+    `, ["items"], `
+        const first = api.items(10);
+        assert.deepEqual(await first.next(), { value: 1, done: false });
+        events();
+        assert.equal((await first.return()).done, true);
+        assert.equal((await first.return()).done, true);
+        events(4, 10);
+
+        const waiting = api.items(20);
+        assert.deepEqual(await waiting.next(), { value: 1, done: false });
+        const pending = waiting.next();
+        const closing = waiting.return();
+        events(2);
+        assert.deepEqual(await pending, { value: 20, done: false });
+        assert.equal((await closing).done, true);
+        assert.equal((await waiting.next()).done, true);
+        events(3, 4, 20);
     `);
 });

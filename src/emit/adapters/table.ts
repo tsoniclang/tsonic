@@ -3,7 +3,7 @@ import type { DeliveryId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { mut, uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
-import { releaseName, stepName, valueName } from "../../layout/model/view.js";
+import { memberName, releaseName, stepName, valueName } from "../../layout/model/view.js";
 import { Binding } from "../../tree/binding.js";
 import { Assign, FieldValue } from "../../tree/expression.js";
 import { keywordThis } from "../../tree/literal.js";
@@ -16,16 +16,16 @@ import { type ExpressionId, member, object, reference } from "../frame/expressio
 import type { Link } from "../frame/link.js";
 import { releaser } from "../releases/release.js";
 import { returns, stepOf } from "../releases/unwind.js";
-import { memberName, viewName } from "../values/view.js";
+import { viewName } from "../values/view.js";
 
 // The functions of the class, and its release.
 function table(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId): ExpressionId {
-    const row = program.rows.deliveries.at(id);
+    const row = program.delivery(id);
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < row.functions.count; position += 1) {
-        const binding = link.instance(program, program.rows.pool.at(row.functions, position));
+        const binding = link.instance(program, program.at(row.functions, position));
         const callee = reference(link.tree, binding);
-        fields.append(link.tree.fields.add(new FieldValue(memberName(layout, row.seen, position), callee)));
+        fields.append(link.tree.fields.add(new FieldValue(memberName(position), callee)));
     }
     const types = new Closed(program, layout);
     // A class that no value of the interface comes back to has its release as the step. It ignores the list.

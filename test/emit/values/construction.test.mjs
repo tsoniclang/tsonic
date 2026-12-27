@@ -1,3 +1,4 @@
+import { traced } from "../../support/trace.mjs";
 import { test } from "node:test";
 import { compile, exercise } from "../../support/project.mjs";
 import { foreign, lent } from "../../support/foreign.mjs";
@@ -62,4 +63,48 @@ test("a branch that stops leaves no arguments pending and an ignored sequence st
         }
     ` }, { names: ["run", "all"] });
     exercise(output, "assert.deepEqual([api.run(true), api.run(false), api.all()], [7, 11, 3]);");
+});
+
+test("constructor failure uses arrival ranks until the last field and the whole hook thereafter", () => {
+    traced(`
+        class Item {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Item>): void { note(this.n); }
+        }
+        class Row {
+            a: Item;
+            b: Item;
+            c: Item;
+            constructor(reverse: boolean, fail: int32) {
+                if (reverse) { this.b = new Item(2); this.a = new Item(1); }
+                else { this.a = new Item(1); this.b = new Item(2); }
+                this.a = new Item(4);
+                if (fail === 1) throw new Error("partial");
+                try {
+                    if (fail === 2) throw new Error("local");
+                } catch { note(5); }
+                this.c = new Item(3);
+                try {
+                    if (fail === 3) throw new Error("complete");
+                } finally {
+                    if (fail === 4) throw new Error("last");
+                }
+            }
+            @drop end(this: mut<Row>): void { note(9); }
+        }
+        export function run(reverse: boolean, fail: int32): void {
+            const row = new Row(reverse, fail);
+            note(6);
+        }
+    `, ["run"], `
+        assert.throws(() => api.run(false, 1), /partial/); events(1, 2, 4);
+        assert.throws(() => api.run(true, 1), /partial/); events(1, 4, 2);
+        for (const reverse of [true, false]) {
+            api.run(reverse, 0); events(1, 6, 9, 3, 2, 4);
+            api.run(reverse, 2); events(1, 5, 6, 9, 3, 2, 4);
+            assert.throws(() => api.run(reverse, 3), /complete/); events(1, 9, 3, 2, 4);
+            assert.throws(() => api.run(reverse, 4), /last/); events(1, 9, 3, 2, 4);
+        }
+    `);
 });

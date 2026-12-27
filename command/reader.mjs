@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { packageOf } from "../libraries/package.mjs";
 import { answerSteps, linkSteps } from "./steps.mjs";
 import { support, supported } from "./support.mjs";
@@ -15,44 +15,144 @@ export function program() { return "tsonic-js " + JSON.parse(readFileSync(new UR
 
 export function runtime() { return fileURLToPath(new URL("dist/runtime/", root)); }
 
-// The methods of a class without a static function of the same name.
-function ordinary(ts, { members }) {
-    const names = fixed => members.filter(row => (row.modifiers?.some(mark => mark.kind === ts.SyntaxKind.StaticKeyword) ?? false) === fixed).map(row => row.name?.text);
-    const fixed = names(true);
-    return names(false).filter(name => name !== undefined && !fixed.includes(name));
+// One object per defining binding. Aliases and re-exports refer to the same object.
+function declaration(ts, node) {
+    const methods = [];
+    if (node && ts.isClassLike(node)) for (const member of node.members) {
+        if (!member.modifiers?.some(mark => mark.kind === ts.SyntaxKind.StaticKeyword)) continue;
+        const init = member.initializer;
+        if (!ts.isMethodDeclaration(member) && !(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))) continue;
+        const name = member.name;
+        if (ts.isIdentifier(name) || ts.isStringLiteral(name)) methods.push(name.text);
+        else if (ts.isComputedPropertyName(name) && ts.isStringLiteral(name.expression)) methods.push(name.expression.text);
+    }
+    return { methods };
+}
+
+function definitions(ts, row, module) {
+    const { locals, direct } = module;
+    const marked = kind => row.modifiers?.some(mark => mark.kind === kind);
+    const expose = marked(ts.SyntaxKind.ExportKeyword);
+    function bind(name, value) {
+        if (ts.isIdentifier(name)) {
+            locals.set(name.text, declaration(ts, value));
+            if (expose) direct.set(name.text, { local: name.text });
+        } else for (const element of name.elements) if (!ts.isOmittedExpression(element)) bind(element.name);
+    }
+    if (ts.isVariableStatement(row)) {
+        for (const item of row.declarationList.declarations) bind(item.name, item.initializer);
+    } else if (ts.isClassDeclaration(row) || ts.isFunctionDeclaration(row)) {
+        const binding = declaration(ts, row);
+        if (row.name) locals.set(row.name.text, binding);
+        if (expose) direct.set(marked(ts.SyntaxKind.DefaultKeyword) ? "default" : row.name.text, binding);
+    } else if (ts.isExportAssignment(row)) direct.set("default", declaration(ts, row.expression));
+}
+
+function statements(ts, file) {
+    const module = { locals: new Map(), direct: new Map(), stars: [], namespace: { methods: [] } };
+    for (const row of file.statements) {
+        const from = row.moduleSpecifier?.text;
+        if (ts.isExportDeclaration(row)) {
+            const clause = row.exportClause;
+            if (!clause) module.stars.push(from);
+            else if (ts.isNamespaceExport(clause)) module.direct.set(clause.name.text, { from });
+            else for (const element of clause.elements) {
+                module.direct.set(element.name.text, { from, local: (element.propertyName ?? element.name).text });
+            }
+        } else if (ts.isImportDeclaration(row) && row.importClause) {
+            const { name, namedBindings } = row.importClause;
+            if (name) module.locals.set(name.text, { from, local: "default" });
+            if (!namedBindings) continue;
+            if (ts.isNamespaceImport(namedBindings)) module.locals.set(namedBindings.name.text, { from });
+            else for (const item of namedBindings.elements) {
+                module.locals.set(item.name.text, { from, local: (item.propertyName ?? item.name).text });
+            }
+        } else definitions(ts, row, module);
+    }
+    return module;
+}
+
+// Follow only dependencies that supply exports. Resolve packages with Node's import conditions.
+function modules(ts, path) {
+    const files = new Map();
+    function read(url) {
+        if (!url || url.protocol !== "file:") return null;
+        let file, key, text;
+        try {
+            file = realpathSync(fileURLToPath(url));
+            key = pathToFileURL(file).href + url.search + url.hash;
+            if (files.has(key)) return files.get(key);
+            text = readFileSync(file, "utf8");
+        } catch {
+            return null;
+        }
+        const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+        if (source.parseDiagnostics.length) return null;
+        const module = statements(ts, source), children = new Map();
+        files.set(key, module);
+        module.resolve = name => {
+            if (!children.has(name)) {
+                const relative = name.startsWith("./") || name.startsWith("../") || name.startsWith("/") || name.startsWith("file:");
+                const specifier = relative ? URL.parse(name, key) : lookedUp([name], dirname(file))[0];
+                children.set(name, read(specifier && new URL(specifier)));
+            }
+            return children.get(name);
+        };
+        return module;
+    }
+    return read(pathToFileURL(path));
+}
+
+// Explicit names shadow stars. Within one lookup visit each (module, name) at most once.
+function resolveExport(root, name) {
+    const pending = [[root, name]], seen = new Map();
+    let found;
+    while (pending.length) {
+        const [module, requested] = pending.pop();
+        if (!module) return null;
+        if (!seen.has(module)) seen.set(module, new Set());
+        const names = seen.get(module);
+        if (names.has(requested)) continue;
+        names.add(requested);
+        let ref = module.direct.get(requested);
+        if (!ref) {
+            if (requested !== "default") for (const star of module.stars) pending.push([module.resolve(star), requested]);
+            continue;
+        }
+        if (!ref.methods && ref.from === undefined) ref = module.locals.get(ref.local);
+        if (!ref) return null;
+        if (ref.from !== undefined) {
+            const other = module.resolve(ref.from);
+            if (!other) return null;
+            if (ref.local !== undefined) {
+                pending.push([other, ref.local]);
+                continue;
+            }
+            ref = other.namespace;
+        }
+        if (found && found !== ref) return null;
+        found = ref;
+    }
+    return found;
 }
 
 export function exported(path) {
-    const ts = load("typescript");
-    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.JS), names = new Set();
-    const classes = new Map();
-    for (const row of file.statements) {
-        if (ts.isClassDeclaration(row) && row.name) classes.set(row.name.text, ordinary(ts, row));
+    const root = modules(load("typescript"), path);
+    const names = new Set(), visited = new Set([root]);
+    for (const module of visited) {
+        if (!module) return [];
+        for (const name of module.direct.keys()) if (name !== "default") names.add(name);
+        for (const star of module.stars) visited.add(module.resolve(star));
     }
-    const expose = (name, local) => {
-        names.add(name);
-        for (const method of classes.get(local) ?? []) names.add(`${name}#${method}`);
-    };
-    const bound = name => {
-        if (ts.isIdentifier(name)) names.add(name.text);
-        else for (const element of name.elements) if (!ts.isOmittedExpression(element)) bound(element.name);
-    };
-    const marked = (statement, kind) => statement.modifiers?.some(row => row.kind === kind) ?? false;
-    for (const statement of file.statements) {
-        if (ts.isExportDeclaration(statement)) {
-            const clause = statement.exportClause;
-            if (clause === undefined) names.add("*");
-            else if (ts.isNamespaceExport(clause)) names.add(clause.name.text);
-            else for (const element of clause.elements) {
-                const local = statement.moduleSpecifier ? undefined : (element.propertyName ?? element.name).text;
-                expose(element.name.text, local);
-            }
-        } else if (marked(statement, ts.SyntaxKind.ExportKeyword) && !marked(statement, ts.SyntaxKind.DefaultKeyword)) {
-            if (ts.isVariableStatement(statement)) for (const row of statement.declarationList.declarations) bound(row.name);
-            else if (statement.name !== undefined) expose(statement.name.text, statement.name.text);
-        }
+    const result = [];
+    for (const name of names) {
+        if (name.includes("#")) continue;
+        const binding = resolveExport(root, name);
+        if (!binding) continue;
+        result.push(name);
+        for (const method of binding.methods) result.push(name + "#" + method);
     }
-    return [...names];
+    return result;
 }
 
 const urlOf = path => encodeURI(path.replaceAll("\\", "/")).replaceAll("?", "%3F").replaceAll("#", "%23");

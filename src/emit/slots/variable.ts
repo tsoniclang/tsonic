@@ -6,8 +6,7 @@ import { type Slot, type SlotId, SlotUse } from "@core/storage/slot";
 import { is, type mut, type uint32 } from "@platform/core";
 import { Frame } from "../frame/frame.js";
 import type { Homes } from "./homes.js";
-import type { Levels } from "./levels.js";
-import type { Spot } from "@program/rows/outline";
+import type { Levels, Spot } from "./levels.js";
 import { declare } from "./result.js";
 import { Source } from "../frame/source.js";
 
@@ -20,10 +19,10 @@ export class Declarations {
     private outside: Uint32Vector;
 
     constructor(source: Source, levels: Levels, homes: Homes) {
-        const slots = source.code.body.rows.slots.count();
-        this.first = zeros(source.code.body.rows.operations.count());
+        const slots = source.code.body.slotCount();
+        this.first = zeros(source.code.body.operationCount());
         this.next = zeros(slots);
-        this.outside = zeros(source.code.body.rows.scopes.count());
+        this.outside = zeros(source.code.body.scopeCount());
         for (let position = slots; position > 0; position -= 1) {
             const slot = new Id<Slot>(position - 1);
             if (!declared(source, homes, slot)) continue;

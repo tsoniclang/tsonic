@@ -67,7 +67,7 @@ export function copied(link: mut<Link>, layout: Layout, type: TypeId, value: Exp
 function copyClass(link: mut<Link>, program: Program, layout: Layout, shape: ObjectShape, value: ExpressionId): ExpressionId {
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const field = program.rows.fields.at(program.rows.pool.at(shape.fields, position));
+        const field = program.field(program.at(shape.fields, position));
         if (field.content.mutable()) throw new Error("A loan for change has no copy");
         const old = member(link.tree, value, field.name);
         const next = field.content.owned() ? copied(link, layout, field.type, old) : old;

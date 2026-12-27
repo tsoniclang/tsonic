@@ -12,7 +12,7 @@ test("a temporary is written where it is used, and a returned value in the retur
     code.done("add", out);
     const { text, api } = await run(program);
     assert.equal(api.add(2, 3), 5);
-    assert.throws(() => api.add(2147483647, 1), error => error.constructor === Error && error.category === "Overflow");
+    assert.throws(() => api.add(2147483647, 1), error => error instanceof Error && error.name === "Error" && error.category === "Overflow");
     assert.doesNotMatch(text, /let /);
 });
 
@@ -246,7 +246,7 @@ function execute(steps, slots) { for (const action of steps) action(slots); }
 function outcome(action) {
     try { return String(action()); } catch (error) {
         if (error instanceof RangeError) return "fault " + error.message;
-        if (error.constructor === Error && error.category === "Overflow") return "fault " + error.operation;
+        if (error instanceof Error && error.name === "Error" && error.category === "Overflow") return "fault " + error.operation;
         throw error;
     }
 }

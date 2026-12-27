@@ -7,7 +7,7 @@ export class Failure extends Error {}
 
 // The generated bodies can fail in a supplied task or in the checked addition of a switch.
 export const expectedFailure = error => error instanceof Failure ||
-    (error.constructor === Error && error.category === "Overflow" && error.operation === "Add");
+    (error instanceof Error && error.name === "Error" && error.category === "Overflow" && error.operation === "Add");
 // The body is closed at the operation that waits.
 export class Closed {}
 

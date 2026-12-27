@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "../../dist/index.js";
-import { accepted, collect, position } from "../../scripts/project.mjs";
+import { accepted, collect, position, prepared } from "../../scripts/project.mjs";
 import { compile, exercise, inert } from "../support/project.mjs";
 
 const run = "export function run(): int32 { return 1; }";
@@ -34,9 +34,10 @@ test("R459: a function can have several exported names", () => {
 test("a position that is not an unsigned number of 32 bits is refused in the call that gets it", () => {
     const options = api.createOptions(false);
     api.linkFunction(options, "id", "function", "library", "named", "run");
+    const choices = api.createChoices();
     for (const wrong of [-1, 1.5, NaN, 2 ** 32, "0", null, undefined]) {
-        assert.throws(() => api.selectName(options, wrong, "run"), RangeError);
-        assert.throws(() => api.selectEntry(options, wrong), RangeError);
+        assert.throws(() => api.selectName(choices, wrong, "run"), RangeError);
+        assert.throws(() => api.selectEntry(choices, wrong), RangeError);
         assert.throws(() => api.linkValue(options, "union", wrong), RangeError);
     }
 });
@@ -57,23 +58,25 @@ test("a static member needs a function link and a field needs a class", () => {
 test("each class of plain data has one link and each visible field has one conversion", async () => {
     const main = { instance: "app", module: "main.ts", bytes: Buffer.from(run), named: null };
     const program = accepted(api, await collect(api, false, [main], {}));
+    const choices = api.createChoices();
+    api.selectName(choices, position(api, program, "app", "main.ts"), "run");
+    const request = prepared(api, program, choices);
     const linked = () => {
         const options = api.createOptions(false);
-        api.selectName(options, position(api, program, "app", "main.ts"), "run");
         api.linkObject(options, "Point");
         return options;
     };
     const twice = linked();
     api.linkObject(twice, "Point");
-    assert.throws(() => api.emitJavaScript(program, twice), /class of plain data that is linked twice/);
+    assert.throws(() => api.emitJavaScript(request, twice), /class of plain data that is linked twice/);
     const missing = linked();
     api.linkField(missing, "size", false);
-    assert.throws(() => api.emitJavaScript(program, missing), /conversion.*field size/i);
+    assert.throws(() => api.emitJavaScript(request, missing), /conversion.*field size/i);
     const complete = linked();
     api.linkField(complete, "size", false);
     api.linkValue(complete, "same", 0);
     api.linkText(complete, "kind", "point");
-    assert.ok(api.emitJavaScript(program, complete).project);
+    assert.ok(api.emitJavaScript(request, complete).project);
 });
 
 // Both dependencies define a Cell and a read. The binding, the initializer and the
@@ -159,4 +162,24 @@ test("a caller outside gives a base and a key for a loan with an address, and an
         api.use(row, "mine");
         assert.deepEqual([row.mine.x, row.mine.y], [5, 6]);
     `);
+});
+
+test("an alias selected by name and id is refused on the second request in either order", async () => {
+    const bytes = Buffer.from("function f(): int32 { return 7; } export { f as g };");
+    const program = accepted(api, await collect(api, false, [{ instance: "app", module: "main.ts", bytes, named: null }], {}));
+    const entries = api.programEntries(program), id = entries.findIndex(row => row.name === "g");
+    assert.notEqual(id, -1);
+    for (const byName of [true, false]) {
+        const options = api.createOptions(false);
+        for (const name of [byName, !byName]) {
+            if (name) api.selectName(options, entries[id].root, "g");
+            else api.selectEntry(options, id);
+        }
+        const result = api.emitJavaScript(request, options);
+        assert.equal(result.project, null);
+        assert.equal(result.internal, null);
+        assert.equal(result.diagnostic.code, "JS_EXPORT");
+        assert.match(result.diagnostic.message, /Several selected entries export g/);
+        assert.equal(result.diagnostic.site.source, "main.ts");
+    }
 });

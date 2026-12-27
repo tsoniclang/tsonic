@@ -203,7 +203,9 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     function files(api) {
         const { program, diagnostics } = check(api, source);
         assert.ok(program, JSON.stringify(diagnostics));
-        const output = api.emitJavaScript(program, api.createOptions(false));
+        const { request, issue } = api.prepareJavaScript(program, api.createChoices());
+        assert.equal(issue, null);
+        const output = api.emitJavaScript(request, api.createOptions(false));
         assert.ok(output.project, JSON.stringify(output.diagnostic));
         return structuredClone(output.project.files);
     }

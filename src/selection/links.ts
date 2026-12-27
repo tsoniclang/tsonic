@@ -3,7 +3,7 @@ import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } fro
 import { appendRow, createList, editRow, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { JavaScriptRequest } from "./request.js";
 import type { ModuleId } from "@source/project";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
@@ -47,9 +47,9 @@ class Home implements ImplicitlyCopyable {
 function instanceAt(position: uint32): InstanceId { return new Id<InstanceKey>(position); }
 // A constant of a class has the name of the class in front: `Math_PI`.
 export function constantName(program: Program, id: ModuleConstantId): string {
-    const row = program.rows.moduleConstants.at(id);
+    const row = program.constant(id);
     const owner = row.owner;
-    return owner === null ? row.name : concat(concat(program.rows.nameOfDeclaration(owner), "_"), row.name);
+    return owner === null ? row.name : concat(concat(program.name(owner), "_"), row.name);
 }
 
 function constantAt(position: uint32): ModuleConstantId { return new Id<ModuleConstantKey>(position); }
@@ -64,7 +64,7 @@ export class Links {
     private exported: List<List<ExportLink>>;
     private names: ExportedNames;
 
-    constructor(program: Program, publications: List<Entry>, reach: Reach, modules: owned<OutputModules>,
+    constructor(program: Program, publications: List<Entry>, request: JavaScriptRequest, modules: owned<OutputModules>,
         functions: owned<FunctionLinks>) {
         this.modules = move(modules);
         this.functions = move(functions);
@@ -74,15 +74,15 @@ export class Links {
         this.names = new ExportedNames();
         const files = this.modules.count();
         for (let file: uint32 = 0; file < files; file += 1) appendRow(this.exported, createList<ExportLink>());
-        for (let position: uint32 = 0; position < program.rows.instances.count(); position += 1) {
-            appendRow(this.instances, new Home(program.rows.instances.at(instanceAt(position)).module, null));
+        for (let position: uint32 = 0; position < program.instances(); position += 1) {
+            appendRow(this.instances, new Home(program.instance(instanceAt(position)).module, null));
         }
-        for (let position: uint32 = 0; position < program.rows.moduleConstants.count(); position += 1) {
-            appendRow(this.constants, new Home(program.rows.moduleConstants.at(constantAt(position)).module, null));
+        for (let position: uint32 = 0; position < program.constants(); position += 1) {
+            appendRow(this.constants, new Home(program.constant(constantAt(position)).module, null));
         }
         for (let position: uint32 = 0; position < rowCount(publications); position += 1) this.publish(rowAt(publications, position));
-        this.linkInstances(program, reach);
-        this.linkConstants(program, reach);
+        this.linkInstances(program, request);
+        this.linkConstants(program, request);
     }
 
     // The names for the caller come first. Other modules use them too.
@@ -95,21 +95,21 @@ export class Links {
         replaceRow(this.instances, row.instance.position, new Home(module, row.name));
     }
 
-    private linkInstances(this: mut<Links>, program: Program, reach: Reach): void {
-        for (let position: uint32 = 0; position < reach.linkedInstances.count(); position += 1) {
+    private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
+        for (let position: uint32 = 0; position < request.linkedInstances.count(); position += 1) {
             const home = rowAt(this.instances, position);
-            if (reach.linkedInstances.at(position) === 0 || home.name !== null) continue;
+            if (request.linkedInstances.at(position) === 0 || home.name !== null) continue;
             const module = home.module;
             const id = instanceAt(position);
-            const name = this.free(module, program.rows.instances.at(id).name);
+            const name = this.free(module, program.instance(id).name);
             this.add(module, new ExportLink(id, name));
             replaceRow(this.instances, position, new Home(module, name));
         }
     }
 
-    private linkConstants(this: mut<Links>, program: Program, reach: Reach): void {
-        for (let position: uint32 = 0; position < reach.linkedConstants.count(); position += 1) {
-            if (reach.linkedConstants.at(position) === 0) continue;
+    private linkConstants(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
+        for (let position: uint32 = 0; position < request.linkedConstants.count(); position += 1) {
+            if (request.linkedConstants.at(position) === 0) continue;
             const id = constantAt(position);
             const module = rowAt(this.constants, position).module;
             const name = this.free(module, constantName(program, id));

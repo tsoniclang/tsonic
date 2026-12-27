@@ -1,4 +1,4 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "@core/operations/compute";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, through, Unary } from "@core/operations/compute";
 import { Id } from "@base/identity/id";
 import type { OperationId } from "@core/operations/operation";
 import type { Operand, Place } from "@core/storage/place";
@@ -7,12 +7,12 @@ import type { TypeId } from "@types/rows/type-rows";
 import { resultOf } from "@core/bodies/inputs";
 import { typeAfter } from "../../layout/model/place.js";
 import { UnionShape, ViewShape } from "../../layout/model/shape.js";
-import { compareIdentity, NumericOperation, PlainSubject, positions } from "@types/domains/operators";
+import { compareIdentity, PlainSubject, positions } from "@types/domains/operators";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { runtimeBounds, runtimeForeign } from "../../runtime/catalog.js";
 import { Reference } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorGreaterEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
+import { operatorGreater, operatorGreaterEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { binary, type ExpressionId, member, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -30,21 +30,21 @@ function compared(frame: mut<Frame>, source: Source, compare: Compare, value: Op
     const subject = compare.subject;
     if (!is<PlainSubject>(subject) || !subject.same(compareIdentity) || !is<Id<Place>>(value)) return result;
     const place = source.place(value);
-    const type = typeAfter(source.code.body.rows, place, place.steps.count, source.rootType(place));
+    const type = typeAfter(source.code.body, place, place.steps.count, source.rootType(place));
     return is<ViewShape>(source.layout.shapes.at(type)) ? member(frame.link.tree, result, "value") : result;
 }
 
 // Whether the operation names this type. It can name none.
 function names(source: Source, operation: Test, type: TypeId): boolean {
     for (let position: uint32 = 0; position < operation.arms.count; position += 1) {
-        if (source.code.body.rows.pool.at(operation.arms, position).same(type)) return true;
+        if (source.code.body.at(operation.arms, position).same(type)) return true;
     }
     return false;
 }
 
 function test(frame: mut<Frame>, source: Source, operation: Test): ExpressionId {
     const place = source.place(operation.place);
-    const union = typeAfter(source.code.body.rows, place, place.steps.count, source.rootType(place));
+    const union = typeAfter(source.code.body, place, place.steps.count, source.rootType(place));
     let value = placeValue(frame, source, operation.place);
     const arms = operation.arms;
     if (arms.count === 0 || !is<UnionShape>(source.layout.shapes.at(union))) {
@@ -53,12 +53,12 @@ function test(frame: mut<Frame>, source: Source, operation: Test): ExpressionId 
         if (is<Id<Slot>>(root) && source.nested(root) && !frame.stable(value)) frame.statement(new Evaluate(value));
         return frame.link.tree.expressions.add(new TruthLiteral(names(source, operation, union)));
     }
-    const twice = arms.count > 1 || testsTwice(source.layout, union, source.code.body.rows.pool.at(arms, 0));
+    const twice = arms.count > 1 || testsTwice(source.layout, union, source.code.body.at(arms, 0));
     // A variable cannot change inside one expression.
     if (twice && !is<Reference>(frame.link.tree.expressions.at(value))) value = frame.keep(value, null);
-    let result = active(frame.link.tree, source.layout, union, value, source.code.body.rows.pool.at(arms, 0));
+    let result = active(frame.link.tree, source.layout, union, value, source.code.body.at(arms, 0));
     for (let position: uint32 = 1; position < arms.count; position += 1) {
-        const next = active(frame.link.tree, source.layout, union, value, source.code.body.rows.pool.at(arms, position));
+        const next = active(frame.link.tree, source.layout, union, value, source.code.body.at(arms, position));
         result = binary(frame.link.tree, operatorOr, result, next);
     }
     return result;
@@ -67,13 +67,19 @@ function test(frame: mut<Frame>, source: Source, operation: Test): ExpressionId 
 function bound(frame: mut<Frame>, source: Source, id: OperationId, operation: Bound): void {
     const index = operand(frame, source, operation.index);
     const length = operand(frame, source, operation.length);
-    const outside = binary(frame.link.tree, operatorGreaterEqual, index, length);
+    if (!operation.check(source.layout.test)) {
+        frame.effect(index);
+        frame.effect(length);
+        return;
+    }
+    const comparison = operation.comparison.same(through) ? operatorGreater : operatorGreaterEqual;
+    const outside = binary(frame.link.tree, comparison, index, length);
     frame.fault(outside, runtimeBounds, faultSite(source, id, "Index"));
 }
 
 export function compute(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, operation: Compute): void {
     if (is<Bound>(operation)) {
-        if (operation.check(source.layout.test)) bound(frame, source, id, operation);
+        bound(frame, source, id, operation);
         return;
     }
     const value = valueOf(frame, source, id, operation);
@@ -97,19 +103,16 @@ function positionOrder(frame: mut<Frame>, source: Source, id: OperationId, opera
 }
 
 function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
-    operation: Arithmetic | Unary | Compare | Not | Convert | OpenCompute | Test | Find): ExpressionId {
-    if (is<OpenCompute>(operation)) throw new Error("A body of an instance has an operation of a template");
+    operation: Compute): ExpressionId {
     if (is<Find>(operation)) return findEntry(frame, source, id, operation);
     if (is<Arithmetic>(operation)) {
         const left = operand(frame, source, operation.left);
         const right = operand(frame, source, operation.right);
-        const row = new NumericOperation(operation.operator, operation.domain, operation.policy);
-        return arithmetic(frame, row, left, right, operation.fails ? faultSite(source, id, operation.operator.label) : null);
+        return arithmetic(frame, operation, left, right, operation.fails ? faultSite(source, id, operation.operator.label) : null);
     }
     if (is<Unary>(operation)) {
         const value = operand(frame, source, operation.operand);
-        const row = new NumericOperation(operation.operator, operation.domain, operation.policy);
-        return single(frame, row, value, operation.fails ? faultSite(source, id, operation.operator.label) : null);
+        return single(frame, operation, value, operation.fails ? faultSite(source, id, operation.operator.label) : null);
     }
     if (is<Compare>(operation)) {
         if (positions(operation.subject)) return positionOrder(frame, source, id, operation);
@@ -125,5 +128,6 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
         const value = operand(frame, source, operation.operand);
         return convert(frame, operation, value, operation.fails ? faultSite(source, id, "Convert") : null);
     }
-    return test(frame, source, operation);
+    if (is<Test>(operation)) return test(frame, source, operation);
+    throw new Error("Expected a closed value operation");
 }

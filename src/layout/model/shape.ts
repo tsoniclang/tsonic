@@ -249,11 +249,11 @@ function shapeOf(program: Program, type: TypeId): Shape | null {
     if (is<Signature>(shape)) return new FunctionShape();
     if (is<InterfaceType>(shape)) return new ViewShape();
     if (is<RecordType>(shape)) {
-        const record = program.rows.recordLayout(type);
+        const record = program.recordLayout(type);
         return record === null ? null : new ObjectShape(record.fields, null);
     }
     if (!is<ClassType>(shape)) return null;
-    const layout = program.rows.classLayout(type);
+    const layout = program.classLayout(type);
     if (layout === null) return null;
     const category = layout.form.category;
     return category === null || category.same(categoryValue) ? new ObjectShape(layout.fields, layout.form) : new HandleShape();

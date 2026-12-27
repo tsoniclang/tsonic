@@ -8,7 +8,7 @@ import { linkSteps } from "../command/steps.mjs";
 import { support, supported } from "../command/support.mjs";
 import { contentOf } from "../libraries/homes.mjs";
 import { commandExports, commandSources, platform, root } from "./command-package.mjs";
-import { accepted, collect, emitted, position, write } from "./project.mjs";
+import { accepted, collect, emitted, prepared, providers, position, write } from "./project.mjs";
 
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
@@ -83,8 +83,9 @@ export async function firstCommand(api, directory, place, { exports, further = [
         library: (_, specifier) => specifier.startsWith("node:") ? source(node, specifier.slice("node:".length) + ".ts") : null,
         others: async (project, rows) => { modules = await described(api, project, rows); },
     });
-    const checked = accepted(api, project), options = api.createOptions(false), sites = api.externals(checked);
-    for (const [path, names] of selected) for (const name of names) api.selectName(options, position(api, checked, program, inside + path), name);
+    const checked = accepted(api, project), choices = api.createChoices(), options = api.createOptions(false);
+    for (const [path, names] of selected) for (const name of names) api.selectName(choices, position(api, checked, program, inside + path), name);
+    const request = prepared(api, checked, choices), sites = providers(api, request);
     const ownPath = native => native === platform ? planned(place, native) : pathTo(place, native);
     const used = [...new Set(sites.filter(row => row.instance === node).map(row => row.source))], names = named(place, used.map(nativeOf));
     for (const site of sites) {
@@ -92,7 +93,7 @@ export async function firstCommand(api, directory, place, { exports, further = [
         else if (site.instance === node) linkNative(api, options, site, names[used.indexOf(site.source)]);
     }
     for (const row of linkSteps(sites.map(row => ({ ...row, module: row.source })), modules, { loads: ({ module }) => isBuiltin(module), contentOf })) step(api, options, row);
-    const made = emitted(api, checked, options);
+    const made = emitted(api, request, options);
     await write(directory, made);
     return made.exports;
 }

@@ -63,6 +63,6 @@ export function respelledScript(text) {
         .replace(/new (?:Int|Uint|Float)\d+Array\((\d+)\)/g, "new Array($1).fill(0)")
         .replace(/\b(?:Int|Uint|Float)\d+Array\.from\(/g, "Array.from(")
         .replace('manifest.json", import.meta.url), "utf8")).entries', 'manifest.json", import.meta.url), "utf8")).exports')
-        .replace("assert.ok(e instanceof RangeError);", "assert.equal(e.constructor, Error);")
+        .replace("assert.ok(e instanceof RangeError);", "assert.ok(e instanceof Error && e.name === 'Error');")
         .replace(".message, category)", ".message, (" + JSON.stringify(failures) + ")[category])");
 }

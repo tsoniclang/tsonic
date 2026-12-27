@@ -91,8 +91,21 @@ export function position(api, program, instance, module) {
     return found;
 }
 
-export function emitted(api, program, options) {
-    const { project, diagnostic, internal } = api.emitJavaScript(program, options);
+export function prepared(api, program, choices) {
+    const { request, issue } = api.prepareJavaScript(program, choices);
+    if (issue !== null) throw new Error("Entry selection " + issue.reason + " at " + issue.position);
+    return request;
+}
+
+// Supply one implementation per id. The compiler checks it at each application.
+export function providers(api, request) {
+    const sites = new Map();
+    for (const site of api.externals(request)) if (!sites.has(site.id)) sites.set(site.id, site);
+    return [...sites.values()];
+}
+
+export function emitted(api, request, options) {
+    const { project, diagnostic, internal } = api.emitJavaScript(request, options);
     if (diagnostic === null) return project;
     throw new Error(diagnostic.code + " " + diagnostic.message + (internal ? ": " + internal.cause.message : ""));
 }

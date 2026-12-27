@@ -7,10 +7,10 @@ import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
 import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating } from "@types/domains/domains";
-import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
+import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
-    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim, builtUnits,
-    builtUpper, builtWidth } from "@types/builtins/operations";
+    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
+    builtUpper } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { scalarAt, unitLength } from "@platform/strings";
@@ -42,7 +42,7 @@ function sameMethod(operation: BuiltIn): string | null {
     if (operation.same(builtContains)) return "includes";
     if (operation.same(builtStartsWith)) return "startsWith";
     if (operation.same(builtEndsWith)) return "endsWith";
-    return operation.same(builtCodeAt) ? "codePointAt" : null;
+    return null;
 }
 
 // The runtime function that takes the same inputs and cannot fail, or null.
@@ -158,14 +158,6 @@ function parse(frame: mut<Frame>, source: Source, type: TypeId, value: Expressio
 }
 
 // How many units of UTF-16 a character has: code > 0xffff ? 2 : 1
-function widthOf(tree: mut<Tree>, code: ExpressionId): ExpressionId {
-    const last = integer(tree, 0xffff);
-    const test = binary(tree, operatorGreater, code, last);
-    const two = integer(tree, 2);
-    const one = integer(tree, 1);
-    return tree.expressions.add(new Choice(test, two, one));
-}
-
 // The call of an operation of a text or of a position. The type of `target` is the number type of `parse`.
 export function textCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: IdList<Expression>): ExpressionId {
     const operation: BuiltIn = target.operation;
@@ -174,8 +166,6 @@ export function textCall(frame: mut<Frame>, source: Source, id: OperationId, tar
     const needed = sameFunction(operation);
     if (needed !== null) return frame.link.invoke(needed, inputs);
     const first = inputs.at(0);
-    if (operation.same(builtUnits)) return member(frame.link.tree, first, "length");
-    if (operation.same(builtWidth)) return widthOf(frame.link.tree, first);
     if (operation.same(builtParse)) return parse(frame, source, target.type, first);
     if (operation.same(builtJoin)) return join(frame, source, target.type, inputs);
     if (operation.same(builtIsEmpty)) {
@@ -193,7 +183,7 @@ export function textCall(frame: mut<Frame>, source: Source, id: OperationId, tar
 // The type of a part, or null for a text that is a constant.
 function partType(source: Source, value: Taken): TypeId | null {
     if (!is<Id<Constant>>(value)) return source.slot(value).type;
-    const constant = source.program.rows.constants.at(value);
+    const constant = source.program.value(value);
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
 
@@ -211,10 +201,10 @@ export function joined(frame: mut<Frame>, source: Source, operation: Join): Expr
     let parts = new IdList<Expression>();
     let texts = false;
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
-        const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.parts, position));
+        const value = source.code.body.taken(source.code.body.at(operation.parts, position));
         const type = partType(source, value);
         const show = shown(source, type);
-        const given = incoming(frame, source, value, null).value;
+        const given = incoming(frame, source, value, false).value;
         parts.append(show === null ? given : frame.link.invoke1(show, given));
         if (position < 2 && (type === null || show !== null || source.layout.shapes.form(type).same(formString))) texts = true;
     }

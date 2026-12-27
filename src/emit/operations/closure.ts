@@ -50,10 +50,10 @@ function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
 export function lasting(source: Source, homes: Homes, id: PlaceId): boolean {
     const place = source.place(id);
     const root = slotRoot(place);
-    const depth = storageDepth(source.code.body.rows, source.layout.shapes, place, source.slot(root).type);
+    const depth = storageDepth(source.code.body, source.layout.shapes, place, source.slot(root).type);
     if (source.slot(root).content.owned()) return depth === 0;
     if (!is<CaptureSlot>(source.slot(root).role) || homes.written(root)) return false;
-    return depth === 1 && is<TargetStep>(stepAt(source.code.body.rows, place, 0));
+    return depth === 1 && is<TargetStep>(stepAt(source.code.body, place, 0));
 }
 
 // A loan for the closure that takes this temporary. From here on the temporary stands for the place.
@@ -102,10 +102,10 @@ function own(frame: mut<Frame>, inside: Source, homes: Homes, slot: SlotId, give
 export function captured(frame: mut<Frame>, source: Source, inside: Source, homes: Homes, operation: ClosureBuild): List<Captured> {
     let result = createList<Captured>();
     for (let position: uint32 = 0; position < operation.captures.count; position += 1) {
-        const from = source.code.body.rows.captures.at(source.code.body.rows.pool.at(operation.captures, position)).value;
-        const slot = inside.code.body.rows.pool.at<Slot>(inside.code.body.captures, position);
+        const from = source.code.body.capture(source.code.body.at(operation.captures, position)).value;
+        const slot = inside.code.body.at<Slot>(inside.code.body.captures, position);
         const row = inside.slot(slot);
-        const given = incoming(frame, source, from, inside.node(slot));
+        const given = incoming(frame, source, from, inside.addressed(slot));
         const releases = row.content.owned() && inside.layout.releasing.has(row.type);
         if (inside.boxed(slot)) {
             const box = boxed(frame, inside.name(slot), given.value);

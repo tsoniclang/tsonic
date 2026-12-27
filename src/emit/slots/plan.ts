@@ -1,28 +1,25 @@
 import { move } from "@platform/core";
-import { Exits } from "@program/targets/exits";
+import { createList } from "@platform/list";
+import { project, type Projection, type Retained } from "@program/targets/control/releases";
+import { Outline } from "@program/rows/outline";
 import { Homes } from "./homes.js";
 import { Levels } from "./levels.js";
-import { Outline } from "@program/rows/outline";
-import { Regions } from "@program/targets/regions";
 import type { Source } from "../frame/source.js";
 
-// What is known about a body before it is written.
+// JavaScript needs no physical storage ends in addition to the checked work.
 export class Plan {
     readonly outline: Outline;
-    readonly exits: Exits;
-    readonly regions: Regions;
+    readonly projection: Projection;
     readonly levels: Levels;
     readonly homes: Homes;
 
     constructor(source: Source) {
         const outline = new Outline(source.code.body);
-        const exits = new Exits(source.code, source.program.types, source.layout.releasing, source.releases, outline);
-        const regions = new Regions(source.code, outline, exits);
-        const levels = new Levels(outline, regions, source.code.body);
-        this.homes = new Homes(source, outline, exits, levels);
+        const projection = project(source.program, source.layout.bodies, source.body, createList<Retained>());
+        const levels = new Levels(outline, projection, source.code);
+        this.homes = new Homes(source, projection, levels, outline);
         this.levels = move(levels);
         this.outline = move(outline);
-        this.exits = move(exits);
-        this.regions = move(regions);
+        this.projection = move(projection);
     }
 }

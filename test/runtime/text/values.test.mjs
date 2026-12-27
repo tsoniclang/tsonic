@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Failure } from "../../../dist/runtime/fault.mjs";
 import * as list from "../../../dist/runtime/bytes.mjs";
 import * as library from "../../../dist/runtime/library.mjs";
 import * as maps from "../../../dist/runtime/map.mjs";
 import * as patterns from "../../../dist/runtime/pattern.mjs";
 import { createPattern } from "../../../dist/runtime/pattern-text.mjs";
 import * as place from "../../../dist/runtime/position.mjs";
-import { checkPart, joinPart } from "../../../dist/runtime/slice.mjs";
+import { checkPart, exchange, joinPart } from "../../../dist/runtime/slice.mjs";
 import { expandBFloat, roundBFloat } from "../../../dist/runtime/round.mjs";
 import * as text from "../../../dist/runtime/text.mjs";
 import { random } from "../../output/generate.mjs";
@@ -16,7 +17,7 @@ const { halves, shortestText } = await import(new URL("../test/cases/shortest.mj
 
 const site = { packageInstance: "project", source: "main.ts" }, at = ["Operation", site, 1, 2];
 const numbers = seed => { const source = random(seed); return count => source.below(count); };
-const fails = (category, call) => assert.throws(call, error => error.constructor === Error && error.category === category && error.operation === "Operation" && error.end === 2);
+const fails = (category, call) => assert.throws(call, error => error instanceof Failure && error.category === category && error.operation === "Operation" && error.end === 2);
 
 
 test("a list of bytes does what an array of numbers does", () => {
@@ -47,10 +48,16 @@ test("bytes for a library are a copy in a plain Uint8Array", () => {
     assert.deepEqual([copy.constructor, copy.byteOffset, [...copy]], [Uint8Array, 0, [99, 100]]);
 });
 
-test("the ends of a part are checked together", () => {
+test("equal exchange indices are checked and cause no writes", () => {
+    const data = Object.freeze([3, 4]);
+    exchange(data, 1, 1, 0, 0, ...at);
+    fails("Bounds", () => exchange(data, 1, 1, 1, 1, ...at));
+});
+
+test("a reversed part reports order even with out-of-range endpoints", () => {
     for (const [from, to] of [[0, 0], [0, 4], [4, 4], [2, 3]]) checkPart(4, from, to, ...at);
-    for (const [from, to] of [[6, 5], [0, 5], [5, 5]]) fails("Bounds", () => checkPart(4, from, to, ...at));
-    for (const [from, to] of [[3, 2], [5, 4]]) fails("Order", () => checkPart(4, from, to, ...at));
+    for (const [from, to] of [[0, 5], [5, 5]]) fails("Bounds", () => checkPart(4, from, to, ...at));
+    for (const [from, to] of [[3, 2], [4, 1], [6, 5], [5, 4]]) fails("Order", () => checkPart(4, from, to, ...at));
     const data = ["a", "b", "c"];
     assert.deepEqual([[0, 3], [1, 2], [3, 0]].map(([start, count]) => joinPart({ data, start, count }, "-")), ["a-b-c", "b-c", ""]);
 });
@@ -131,7 +138,7 @@ test("one pattern serves searches in turns, and one that a function stopped", ()
 
 test("a pattern from a text follows the reader of the language", () => {
     assert.deepEqual([createPattern("a.", "is"), createPattern("", null)].map(String), ["/a./dgisu", "/(?:)/dgu"]);
-    for (const [text, flags] of [["(", null], ["(?i:a)", null], ["(?<a>x)|(?<a>y)", null], ["a", "g"], ["a", "ii"]]) assert.throws(() => createPattern(text, flags), error => error.constructor === Error && !/Invalid/.test(error.message));
+    for (const [text, flags] of [["(", null], ["(?i:a)", null], ["(?<a>x)|(?<a>y)", null], ["a", "g"], ["a", "ii"]]) assert.throws(() => createPattern(text, flags), error => error instanceof Failure && !/Invalid/.test(error.message));
 });
 
 const characters = ["a", "Z", "0", " ", "é", "\u0085", "\ufeff", "\u2003", "\ud7ff", "\ue000", "\uffff", "\u{10000}", "\u{1f600}", "\u{10ffff}"];
@@ -263,7 +270,11 @@ test("values of a library are checked where they come in", () => {
     assert.throws(() => library.textFrom("a\ud800"), /surrogate/);
     const own = new TypeError("own"), hostile = { toString() { throw new Error("no"); } }, getter = new Error("x");
     Object.defineProperty(getter, "message", { get: () => "computed" });
-    assert.equal(library.errorFrom(own), own);
+    const snapshot = library.errorFrom(own);
+    own.message = "changed";
+    assert.equal(snapshot.cause, own);
+    assert.equal(snapshot.message, "own");
+    assert.equal(library.errorFrom(snapshot), snapshot);
     assert.deepEqual(["text", 5, null, undefined, "\ud800", hostile, Object.create(null), getter, Symbol("s")].map(value => library.errorFrom(value).message),
         ["text", "5", "null", "undefined", "\ufffd", "An error of a library without a text", "An error of a library without a text", "computed", "Symbol(s)"]);
     assert.equal(library.errorFrom(hostile).cause, hostile);
@@ -290,4 +301,49 @@ test("the shortest decimal of each finite 16-bit value selects its original bits
     assert.equal(text.readBFloat("1e39"), null);
     assert.equal(library.readFloat(1.00390625, roundBFloat), null);
     assert.equal(library.readFloat(-0, Math.f16round), -0);
+});
+
+test("put ends the old value before installation and retains insertion order on failure", () => {
+    const map = new Map(), seen = [];
+    maps.put(map, "a", 1, null);
+    maps.put(map, "b", 2, null);
+    const first = map.get("a");
+    assert.throws(() => maps.put(map, "a", 3, old => {
+        seen.push([old, first.value]);
+        throw new Error("end");
+    }), /end/);
+    assert.deepEqual(seen, [[1, 1]]);
+    assert.equal(map.get("a"), first);
+    assert.deepEqual([...map.values()], [{ key: "a", value: 3 }, { key: "b", value: 2 }]);
+});
+
+test("part 0 result examples keep literal replacements, omit captures and preserve signed zero", () => {
+    assert.equal(patterns.swap("a", /(a)/dgu, "$1"), "$1");
+    assert.equal(patterns.swapAll("a", /a/dgu, "$&"), "$&");
+    assert.deepEqual(patterns.divide("a,b", /(,)/dgu), ["a", "b"]);
+    assert.deepEqual(patterns.divide("aba", /(b)/dgu), ["a", "a"]);
+    assert.deepEqual(patterns.divide("😀", /(?:)/dgu), ["😀"]);
+    assert.deepEqual(patterns.divide("", /(?:)/dgu), []);
+    assert.deepEqual(patterns.divide("", /x/dgu), [""]);
+    assert.deepEqual(["+0010", " 1", " 1 ", "1 "].map(value => text.readInteger(value, -128, 127)), [10, null, null, null]);
+    assert.deepEqual([-0, 1e-6, 1e-7, 0.00000015].map(text.showDouble), ["-0", "0.000001", "1e-7", "1.5e-7"]);
+});
+
+test("a unique byte list copies only the occupied prefix on geometric growth", () => {
+    for (const n of [0, 1, 16, 17, 1000, 65537]) {
+        const bytes = list.makeBytes(new Uint8Array(0));
+        let copied = 0;
+        for (let i = 0; i < n; i++) {
+            const before = bytes.data;
+            list.addByte(bytes, i & 255);
+            if (bytes.data !== before) {
+                assert.equal(before.length, i);
+                assert.deepEqual(bytes.data.subarray(0, i), before);
+                copied += i;
+            }
+        }
+        assert.ok(copied <= 2 * n);
+        assert.equal(bytes.count, n);
+        for (let i = 0; i < n; i++) assert.equal(bytes.data[i], i & 255);
+    }
 });

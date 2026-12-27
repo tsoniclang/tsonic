@@ -186,7 +186,7 @@ function loadClass(link: mut<Link>, types: Closed, shape: ObjectShape, at: Acces
     let fields = new IdList<FieldValue>();
     let bytes: uint32 = 0;
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const field = types.program.rows.fields.at(types.program.rows.pool.at(shape.fields, position));
+        const field = types.program.field(types.program.at(shape.fields, position));
         const value = loaded(link, types.layout, field.type, at.at(bytes));
         fields.append(link.tree.fields.add(new FieldValue(field.name, value)));
         bytes += types.layout.memory.size(field.type);
@@ -201,7 +201,7 @@ function storeClass(link: mut<Link>, types: Closed, shape: ObjectShape, at: Acce
     let statements = new IdList<Statement>();
     let bytes: uint32 = 0;
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const field = types.program.rows.fields.at(types.program.rows.pool.at(shape.fields, position));
+        const field = types.program.field(types.program.at(shape.fields, position));
         if (!types.layout.shapes.form(field.type).same(formNull)) {
             const part = member(link.tree, value, field.name);
             const write = storing(link, types.layout, field.type, at.at(bytes), part);

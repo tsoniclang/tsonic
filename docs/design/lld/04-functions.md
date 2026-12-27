@@ -1,17 +1,19 @@
 # 4. Functions
 
-How bodies, calls, function values and control look in JavaScript. The rules are in parts [2](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/02-functions.md), [6](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/06-closures.md) and [8](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/08-failure.md) of the specification. `layout` decides, once for the whole program, how values and loans are represented. `emit` translates one body after the other and asks `layout`.
+P0 “Operations” and “Results” supply operand order, checks, effects and handoffs. Use P24 readers for placement, projection and selected applications. The tables index only the JS forms.
 
 ## 1. Files
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| layout/model/view | the names in an interface value: its fields, and for each interface the functions of its tables | the functions themselves |
-| emit/frame/source | the body that is translated: its rows, its number, nested temporaries, the answers of `layout` about its slots. Read only. | |
-| emit/frame/storage | for each slot the expression of its variable, its key and its array. These expressions can be used more than once. | |
-| emit/slots/levels | the blocks of `Outline` and the `try` blocks of `regions` as one tree | |
-| emit/slots/plan | what is known about a body before it is written: the answers of `Outline`, `exits`, `regions` and `homes` | |
-| emit/control/depth | whether the blocks of a body are nested too deep, with those of its closures | |
+| layout/model/view | disjoint payload, end and position keys | implementation selection |
+| emit/frame/source | local row ids and P0 and P24 queries | interpretation of sources |
+| emit/frame/storage | JS expressions for each slot and key | |
+| emit/slots/actions | bindings used in projected work, including failed ends and empty branches | selected route or cleanup work |
+| emit/slots/levels | native lexical blocks | source scope checks |
+| emit/slots/plan | bindings and protection from P24 `project` regions, exits and cases | route construction |
+| emit/control/next | immediate consumer only on a direct Next without intervening actions in every completing context | destination of each start |
+| emit/control/depth | iterative traversal of nested blocks | language limits |
 | emit/slots/homes | for each slot the block and the operation where it is declared, and whether it is a constant | |
 | emit/slots/variable | for each operation or `try` the slots that are declared before it | where a slot belongs: `emit/slots/homes` |
 | emit/frame/expression | short functions that add one expression to the tree, and the block that only gives one | |
@@ -33,320 +35,255 @@ The files for values are in [part 2](02-values.md#1-files), those for loans and 
 
 ## 2. Operations
 
-Every operation of core has a row. An operation without a rule here is an internal error and never left out: the compiler checks that no case is missing.
+Use each reached row once at its own position, including when it produces no visible JS. A `Call` is the only dispatch to the table of built-ins. Keep marks on operations folded into another statement.
 
-| Operation | Output | File | Section |
-| --- | --- | --- | --- |
-| `Move` | the value of the place | transfer | [3.6](03-loans-and-releases.md#6-moves-stores-and-exchange) |
-| `Copy` | the value, or a copy of the type | transfer | [2.10](02-values.md#10-copies) |
-| `Borrow` | the value, the object, or a base and a key | transfer | [3.3](03-loans-and-releases.md#3-which-form-a-loan-gets) |
-| `Write` | `x = v;`, with the release of the old value | transfer | [3.6](03-loans-and-releases.md#6-moves-stores-and-exchange) |
-| `Pin`, `Unpin` | nothing | body | 8 |
-| `Arithmetic`, `Unary`, `Convert` | the operator and the wrapping of the type, with a check in place if it can fail | number | 12 |
-| `Compare` | `===`, `<` and so on; for texts `compareText`; for objects of a `@reference` class `===` | compute, number | 12 |
-| `Not` | `!x` | compute | |
-| `Bound` | `if (i >= n) throw bounds(…);` when `check(test)` holds | compute | 11 |
-| `Find` | `m.get(k)`, `m.has(k)`, or `entry(m, k, …)` if it fails without an entry | map | [2.8](02-values.md#8-maps-and-sets) |
-| `Test` | a comparison with `null`, a `typeof`, or a comparison of the tag | union | [2.4](02-values.md#4-absence-and-unions) |
-| `Begin`, `Complete` | one object literal, or an object whose fields are assigned | build, literal | [2.3](02-values.md#3-classes-and-records) |
-| `ArrayBuild`, `ArrayFill` | `[a, b]`, `new Array(n).fill(0)`, `new Uint8Array(n)` | array | [2.5](02-values.md#5-fixed-arrays) |
-| `Unpack`, `UnpackList`, `Split` | read the source slot and put the parts into the variables of their slots | parts, slice | 10 |
-| `ClosureBuild` | an arrow, with a property `release` if it owns something | closure | 6 |
-| `InterfaceBuild` | `new Circle_view(circle)` | view | 7 |
-| `Widen` | nothing if the form is the same, else the value with a tag or without it | union | [2.4](02-values.md#4-absence-and-unions) |
-| `Join` | `a + b + c` | text | [2.7](02-values.md#7-text-and-positions) |
-| `Call` | section 5; operations of the language in part 2, patterns in section 13 | call, list, map, text, shared, unknown, pattern | 5 |
-| `Start`, `Await`, `Yield`, `Advance`, `Background` | native await, yield, iteration or transfer to the thread | suspend, body | [part 5](05-tasks-and-threads.md) |
-| `Scope` | nothing, or a `try` if something has to be released after an error | scope | 8 |
-| `Choose` | `if`, `? :`, `&&`, `\|\|` | control | 8 |
-| `Loop` | `for (;;)` | control | 8 |
-| `Protect` | `try`, `catch`, `finally` | control, handler | 11 |
-| `Leave` | `return`, `break`, `continue`, `throw` | control, scope | 8 |
-
-An operation that `spares` names has no output.
+| Operation | JS form |
+| --- | --- |
+| `Move` | transfer the selected binding (part 3) |
+| `Copy` | independent copy by part 2, subject to the prefix rule |
+| `Borrow` | a read value or a location (part 3) |
+| `Write` | Replace and its Install, including the failure suffix |
+| `Pin` | retain the evaluated path without a native pin |
+| `Unpin` | relinquish this hold without an end of the payload |
+| `Arithmetic` | binary width-specific operation, section 12 |
+| `Unary` | unary width-specific operation, section 12 |
+| `Compare` | relation on the selected subject, section 12 |
+| `Not` | `!x` |
+| `Convert` | numeric conversion by rule, section 12 |
+| `Bound` | unsigned Below fails on `i >= n`, Through on `i > n`. Use P0 `Bound`. Evaluate both inputs even when omitting a check. |
+| `Find` | presence uses `has`. Required uses checked `get`. Optional uses one `get` with a missing branch. P0 `Find` excludes both bits set. |
+| `Test` | discriminant or single-type result after evaluation |
+| `Begin` | reserve keys and mark fields absent |
+| `Complete` | make the same storage complete. Constructors deliver directly. |
+| `ArrayBuild` | array or list literal of prepared items |
+| `ArrayFill` | initialized typed array or independent zero elements |
+| `Unpack` | field bindings in section 10 |
+| `UnpackList` | saved count and partition in section 10 |
+| `Split` | the two views in section 10 |
+| `ClosureBuild` | lexical bindings in section 6 |
+| `InterfaceBuild` | delivery table in section 7 |
+| `Widen` | `conversion(widen)` on incoming arm and access. P0 `Widen` excludes Change. |
+| `Join` | ordered engine string concatenation under part 2 |
+| `Call` | target, receiver and prepared actuals in section 5 |
+| `Start` | native suspension, synchronous priming or async input guard per part 5 |
+| `Background` | thread transfer in part 5 |
+| `Await` | native wait in part 5 |
+| `Yield` | item handoff in part 5 |
+| `Advance` | native request in section 9 |
+| `Scope` | lexical block with initialization |
+| `Choose` | conditional |
+| `Loop` | ordinary or request loop |
+| `Protect` | native protected region with the supplied transfers |
+| `Leave` | dispatch left with the indicated exit in section 8 |
 
 ## 3. Instances
 
-- Each closed instance is a function of its own in the module of its declaration. Each closure is an arrow in the function that builds it.
-- **A function made by `code`** is an instance like every other. It has no place in a source, so its messages name the place of the `code`.
-- **`Quoted` and `OpenCompute`** belong to `ast` and to generic definitions. No closed program has one, so each is an internal error.
-- No function has a type as an input, and none looks at types while it runs.
+One binding per published instance. Use the public signature at the boundary and `Body.result` inside. Ordinary gives a function, Task an async function, Sequence a generator and AsyncSequence an async generator. Closure builds use the same forms except Constructor, excluded by P0 body form.
 
-`writeBody(frame, source, plan)` gives the function of the output with its form: plain, generator, async or async generator. Functions and closures use it in the same way.
+**Constructor(receiver).** Emit an ordinary function with just the declared arguments. `Begin` creates its owned result slot. It is not the JS `this` parameter. Keep this slot across internal catches and pending returns. No synthetic Complete. Successful delivery after the finalizers returns that object. Use the escape actions of P0 constructor delivery.
+
+For `this.b = B(); this.a = A(); this.c = C()` write stores to the reserved object as each call succeeds. If C throws and escapes, end a then b, with no whole hook. Replacing b after a keeps b's old rank. Failure after c has arrived calls the whole hook before its remaining parts. A handler inside can still use the receiver.
 
 ## 4. Order of reading
 
-`emit/body` goes over the operations once, in order. It keeps a list of **open expressions**: the results of nested temporaries (`Nesting` in Program) that no operation has used yet.
+Bind InputSlot and CaptureSlot at entry. Use `let` for mutable localSlot, a single binding for constantSlot and a fresh temporarySlot per scope entry. Hold loopSlot across rounds and resultSlot through delivery or loss. Use slot names only for spelling. All roles of Origin are source marks. In particular ImplicitCopy is no independent permission to elide work.
 
-- An operation with a nested result adds an expression to the list. Its own nested inputs are the last entries, and it takes them from there.
-- An operation takes as many entries as it has nested inputs and reads them from left to right. A nested loan with a key that is passed has two entries, the base and the key.
-- If an operation needs the object of a nested input twice, all entries get a name before it takes them.
-- An operation that becomes a statement first gives a name to every open expression, in order. So everything runs in the order of the operations. An open expression that is a constant or a variable that nobody assigns again stays open.
+Request `nesting(verified, Ordered)` once per body. Read `at(site)` for each ordered JS operand. Nest only a granted `here` suffix. Save earlier siblings before a named operand. Keep the original temporary on null. Apply `original` independently through the listed `via` operations, preserving checks, conversions and ends. Omit silent unused results only with `spares`. Keep reached calls.
 
-An operation has no output either if the frontend says that nobody uses what it computes (`spares` in `Nesting`): a test of which an instance knows the answer, and what only this test reads. `emit/slots/homes` does not count such an operation as a use, and `emit/body` passes over it. The check of an index before it is an operation of its own and stays.
-
-An operation that control cannot reach has no output: `emit/body` ends a block after the first operation that does not complete, and drops the open expressions, which are names and constants. In `return two(1, stop())` with `stop(): never` the output is `stop();`. If the operation is itself an open expression, as in `return 1 / 0`, the operations that use it are written. A side of a branch that does not complete can be without a value.
-
-There is no recursion over expressions. The printer does recurse, so an expression that has more than 100 others inside each other gets a name. A chain of any length works. An arrow counts as the highest expression in its body, and has it inside. So expressions around closures in closures do not add up either.
-
-| Case | Output |
-| --- | --- |
-| result nested | part of a larger expression |
-| result not nested, written once | `const name = …` |
-| slot written several times, first where it is declared | `let name = …` |
-| slot written first in an inner block | `let name` before the operation that contains the first write |
-| result not used | `…;` |
-
-A check needs its value twice, so the value gets a name:
-
-    const sum = a + b;
-    if (sum !== (sum | 0)) overflow("Add", site, 120, 125);
+For `f(first(), next())` with an owned first argument, bind `const a = first()` and protect it through `next()`. Once control enters f the caller cannot end a for an invocation failure. Keep callee and receiver evaluations before actuals. For `xs[i()] += g()` save the base and index and read the old element before g. Follow P0 call order.
 
 ## 5. Calls and results
 
-**Calls.** The function comes first, then the inputs in their order. A loan with a passed key is two inputs.
+Use the target of P0 `Call`. InstanceId binds a function. ExternalId binds a provider adapter. SlotTarget indexes `$mN` by position. ValueTarget invokes its saved value, including when known identifies an instance, closure or external. A null known needs no lookup. BuiltInTarget selects the following form with its closed type. Use [part 3](03-loans-and-releases.md) for address arguments and result keys, even for an ignored result. The caller reads a result only on delivery.
 
-| Target | Output |
+Use P0 “Steps of built-in calls” and “Results” for every row. [Part 2](02-values.md) supplies native forms, section 13 patterns and [part 6](06-libraries.md#10-unknown) Unknown.
+
+| Built-in | JS form |
 | --- | --- |
-| instance, function without a body | the binding from `emit/frame/link` |
-| function value | the value |
-| position of an interface | `shape.draw(shape.value, …)`. The interface value is used twice, so it gets a name first. |
-| create `Error` | `new Error(text)` |
-| `message` of an error | `error.message` |
-| operation of a list or a text | [part 2](02-values.md#6-lists-and-slices), sections 6 and 7 |
-
-If the function returns a loan with a passed key, it gets the array for the key also if the result is not used.
-
-The operations of a `Shared`, a `Weak`, an `Atomic` and a `Mutex` are in [part 2](02-values.md#9-shared-weak-atomic-and-mutex).
-
-**Returns.** A body can have several result slots (part 8 of the specification, section 4), and a `ReturnExit` names one. If every write of a result slot is followed by the `Leave`, the value is written in the `return`, and the slot has no variable. If a release comes in between, the value gets a name first. The object of a constructor that is one literal ends at the `Leave`, so it is written in the `return` too.
+| `builtShared` | share or shareAcross |
+| `builtAtomic` | createAtomic or a local word |
+| `builtMutex` | createMutex or createMutexAcross |
+| `builtError` | Failure with captured text |
+| `builtErrorText` | error.message |
+| `builtWeaken` | weak claim without strong retention |
+| `builtUpgrade` | upgrade or upgradeAcross |
+| `builtLoad` | Atomics.load or local read |
+| `builtStore` | Atomics.store or local write |
+| `builtLock` | lock or lockAcross with owner test |
+| `builtCount` | length, count or size |
+| `builtAdd` | push or addByte |
+| `builtInsert` | splice or insertByte after Bound |
+| `builtAppend` | copying append with extra capacity count |
+| `builtAppendOwned` | transfer append and empty the source |
+| `builtPop` | present test and pop |
+| `builtRemove` | checked splice or removeByte |
+| `builtExchange` | two checked indices and swap |
+| `builtClear` | detach then drain via Shorten |
+| `builtReserve` | reserve bytes, no instruction for engine capacity |
+| `builtResize` | grow with copies or Shorten detached tail |
+| `builtPart` | checked slice descriptor |
+| `builtPartToChange` | checked mutable slice descriptor |
+| `builtMap` | new Map() |
+| `builtSet` | new Set() |
+| `builtGet` | copy from a hit cell |
+| `builtPut` | put with Shorten on a hit |
+| `builtReplace` | replace and return prior payload |
+| `builtTake` | take and remove cell |
+| `builtInclude` | include with presence test |
+| `builtExclude` | delete stored key |
+| `builtFound` | read presence of saved entry |
+| `builtJoin` | join or joinPart |
+| `builtIsEmpty` | empty string test |
+| `builtByteCount` | countBytes |
+| `builtCharacterCount` | countCharacters |
+| `builtCompare` | compareText |
+| `builtContains` | includes |
+| `builtStartsWith` | startsWith |
+| `builtEndsWith` | endsWith |
+| `builtSplit` | splitText |
+| `builtReplaceAll` | replaceText with literal replacement |
+| `builtTrim` | trimText |
+| `builtUpper` | toUpperCase |
+| `builtLower` | toLowerCase |
+| `builtToBytes` | encodeText |
+| `builtStart` | startOf |
+| `builtEnd` | endOf |
+| `builtFind` | findText with optional checked position |
+| `builtFindLast` | findLast |
+| `builtSlice` | sliceText |
+| `builtOffset16` | placeIn |
+| `builtAt16` | placeAt |
+| `builtAfter` | afterText |
+| `builtNext` | nextPlace |
+| `builtPrevious` | previousPlace |
+| `builtCode` | codeAt |
+| `builtParse` | format reader in part 2 |
+| `builtFromCode` | textOfCode |
+| `builtFromBytes` | strict decodeText |
+| `builtRegExp` | createPattern |
+| `builtTest` | test |
+| `builtMatch` | search |
+| `builtMatches` | matches generator with owned inputs |
+| `builtSwap` | swap |
+| `builtSwapAll` | swapAll |
+| `builtRewrite` | rewrite with callback and partial output |
+| `builtRewriteAll` | rewriteAll with callback and partial output |
+| `builtDivide` | divide |
+| `builtMatchText` | match[0] |
+| `builtMatchStart` | matchStart |
+| `builtMatchEnd` | matchEnd |
+| `builtGroup` | groupText |
+| `builtGroupStart` | groupStart |
+| `builtGroupEnd` | groupEnd |
+| `builtNamed` | namedText |
+| `builtNamedStart` | namedStart |
+| `builtNamedEnd` | namedEnd |
+| `builtUnknown` | tagged value |
+| `builtAsText` | text tag or null |
+| `builtAsTruth` | truth tag or null |
+| `builtAsNumber` | exact projection per P0 `AsNumber` |
+| `builtIsAbsent` | test absence tag |
+| `builtReplaceValue` | read old then store incoming |
 
 ## 6. Function values
 
-An arrow is emitted where it is built and uses the variables around it. There is no environment object.
+P24 `inside` permits local storage. JS lexical capture also works on escape. Emit an arrow for Ordinary or Task and a generator expression for a yielding closure. Read each prepared capture slot once into a fresh lexical binding at ClosureBuild. Never read the source path again. A change capture keeps its base and saved key, including when nested. Reentering the round creates a fresh binding. For `() => row[i]` keep the supplied index even if i is later assigned.
 
-| Capture | In the closure |
-| --- | --- |
-| loan of a place | the place itself. A base or an index that could be assigned later is put into a constant first. |
-| copy of a value that neither side changes | the original variable |
-| other copy, or a moved value | a variable of its own beside the closure. In a loop every round has its own. |
-
-`emit/body` writes the body of the closure with a frame of its own in the same module. `emit/operations/closure` puts the expression from the slot of each capture into the storage of that frame. The source place of the capture tells which place to keep when the slot holds a loan.
-
-**A loan.** The compiler makes a temporary with `Borrow` for a captured place. A core body can also move a loan from a variable into the temporary. In that case the closure keeps the base and key of the loan at the move, even if the variable later holds another loan. A capture by value owns its copy or moved value and has no key. A constant with the value of the place would be wrong, because the closure can assign the place. So this temporary gets no variable. The operation that makes the loan writes only the constants that the place needs, and the storage of the temporary is the place.
-
-    const $1 = position;
-    const clear = () => { row[$1] = 0; };
-
-- The loan of a whole variable is the variable, also if it is a `let`. Nobody else can assign it while the closure lives.
-- In a closure inside a closure, the loan of a captured place is the same place again.
-- A loan that is passed to a function which needs an address has a base and a key in the closure as well. A key that is not known is put into a constant.
-- A temporary that is the root of the place, or an index in it, has a variable, because the closure needs it later.
-
-**An assignment in a closure.** If the closure replaces a whole variable of the function around it, the variable is a `let`. `Loans.replaced` tells this for each captured loan, also through closures inside the closure. For `emit/slots/homes` it is one more write of the slot.
-
-**A value.** The expression of the copy or of the moved place is the variable itself if the variable is never assigned again and the copy is the value (cases 1 and 2 of [part 2](02-values.md#10-copies)). Then the closure uses this variable. Every other value gets a constant before the closure. It is a `let` if the closure assigns it, and an array with one element if the closure needs its address.
-
-**Calls of a function value.** The callee is a loan of the place that has the function, or a temporary with a computed function (part 6 of the specification, section 7). It is evaluated before the inputs. The frontend guarantees that nothing changes the place before the call, so the loan is written as the place: `k(next())`. If the loan has an address, the function is read from it: `it[key](next())`. The backend does not use which function is known to be called (`ValueTarget.known`). `k(x)` is as short as a direct call, and all functions of one type take their inputs in the same form.
-
-**Release.** A closure that owns something with a release gets the function `release`, which releases the captures, the last one first:
-
-    const send = () => { … };
-    send.release = () => { close(second); close(first); };
-
-If a release can throw, the others are in a `finally` ([part 3](03-loans-and-releases.md#7-releases)). `Releasing` knows for each function type whether any closure in the program has the function. If not, values of this type have nothing to release. A function of the program that is used as a value has no `release`, so the output tests for it. A closure whose type can own another one of the same type has a function `step` as well ([part 3](03-loans-and-releases.md#9-deep-structures)).
+Attach a `release` method only for an environment needing visible cleanup. For two such captures use `try { end(second) } finally { end(first) }` when these are the supplied actions. A recursive end uses the work list in part 3. Invocation alone cannot discharge this duty.
 
 ## 7. Interface values
 
-**Interface values.** The object comes from the slot of the `InterfaceBuild` operand. If it began as a constant, the operation that filled the slot already made the loan or the owned value. The names in a table are those of the functions of the first class in `Program` that is seen through the interface. `release`, `step`, `value`, or a name that the interface has twice, gets a number: `draw_1`. A call finds the function by the same name:
+Read class and implementations from `delivery(id)`. For every requirement use `$mN` on the prototype by `SlotTarget` position at declaration and call. Names `value`, `release`, `step` and `then` cannot collide. `inside` never licenses a new delivery or owner.
 
     function Circle_view(value) { this.value = value; }
-    Circle_view.prototype = { draw: draw, release: close };
+    Circle_view.prototype = { $m0: draw, release: close };
 
     const shape = new Circle_view(circle);
-    shape.draw(shape.value, 3);
+    shape.$m0(shape.value, 3);
 
-`value` is the object of the class. There is one exception: if a function behind the interface replaces its receiver as a whole, it needs an address. Then `value` holds a one-element array and the object is `shape.value[0]`. A new interface value takes an owned object or a loan for reading. It cannot take a loan for change of a class (frontend part 5). A caller that needs a loan for change borrows existing interface storage. Even when another caller of the method passes a variable key, the interface call supplies the known key zero. The view has no key field. A mutable conversion is an internal error.
+Change uses the address convention in part 3. Store the original pair for a loan. An owning box can pass its own value field by address. A read needs only its value. Use the delivery's actual end for an owner. A borrowed view never ends its referent.
 
-An object with a constructor is the ordinary form of JavaScript, and Node recognises the class of a value by it. So a call that sees a few classes can still be compiled into their functions. Two other forms have the same meaning and were measured as slower in Node 26.13.1 (J9): a literal with `__proto__` takes about ten times as long to create, and a table in a field makes a call that sees two to four classes two to four times slower. With eight classes at one call Node looks the function up each time. Such a call takes about 1.2 times as long as with handwritten classes, and there a table in a field would be faster, by a factor of 2.5. There is one form for all values, and it is the one that is fast for few classes.
+Use one constructor per delivery. J9 found this faster than a `__proto__` literal or an indirect table for calls seeing few classes. A table in a field wins at eight classes. Keep one layout to avoid a second calling convention.
 
 ## 8. Control flow
 
-**Blocks.** `emit/body` calls itself for a block inside an operation; the depth is limited ([high-level design, section 5](../HLD.md#5-limits-and-refusals)). The files `control`, `scope` and `suspend` get blocks that are complete and put them together, so they do not know `body`. Each block has its own statements and its own open expressions. A statement in it gives names only to the open expressions of that block. Those of the block around it get their names before the operation that contains the block, if it becomes a statement.
+Scope uses a lexical block with flags initialized on entry. Choose uses `if` with the supplied arms. An ordinary Loop uses a labelled loop with a step block. Protect uses `try` and its actual handler or finalizer or both. Leave prepares ReturnExit, ThrowExit, BreakExit or ContinueExit and follows left. Use [part 3](03-loans-and-releases.md#7-releases) before dispatching to any destination.
 
-**Held places.** The output has nothing for `Pin` and `Unpin`, and no variable for the slot of a pin. They tell the frontend that a place stays the same while an index or a value is evaluated. So the place can be computed at the end:
+Use `arrival(route)` and P0 “The complete way out”. `continuations(protect)` bounds the possible finalizer entries. Dispatch only the actual Waiting. Bind actual parent and outer links per activation. Keep distinct cases for Normal, Returning, Raising, Breaking, Continuing and ClosingBody with or without an error. A native transfer carries the case for free if it already executes the supplied work. Otherwise keep a local selector and the live payload. Use block labels and branches over those cases only. No scan of surrounding handlers.
 
-| Core | Output |
+| Destination | JS |
 | --- | --- |
-| `pin = Pin(s)`, a value, `Unpin(pin)`, `Write(s.red, value)` | `s.red = value;` |
+| First, Next | enter the block or continue at the specified row |
+| Completed | continue at the named operation's completed edge without replay |
+| LoopBody, LoopStep, AfterLoop | reenter, run the step, or break to the outside. A labelled block around the body permits a continue with a nonempty step. |
+| Handler | catch at the selected handler, initialize its scope and transfer the current error once |
+| Finalizer | enter finally with the named Waiting. Save a pending error in its slot and retain a pending result at home. |
+| ResumeWaiting | restore the matching parent and follow resume once, including consecutive resumes |
+| Paused | native frame in part 5 |
+| Caller, CallerError | return the supplied Value or void, or throw the error |
+| Closer | return to the closer or throw its final error |
+| Stop | terminate with no recipient or pending work |
 
-**Branches.** The two blocks of a `Choose` are translated first, each into a list of its own. Open expressions from before the `Choose` stay open meanwhile.
-
-- If the result is nested and neither block has a statement, the values become `test ? a : b`, `test && b` or `test || b`.
-- Otherwise the open expressions get their names, then comes an `if`. A nested result gets a `let` before it, and each block ends with an assignment.
-
-**A `switch` of the language** is a chain of `Choose` in the core, and the output is `if … else if`. V8 makes the same jump of such a chain as of a `switch` of JavaScript: with 4, 8, 16 and 64 numbers, tags or texts both take the same time (J20). So the output has no `switch`.
-
-**Loops.** The general form of a `Loop` is a `for (;;)`.
-
-For a shared loan of a whole list or fixed array represented directly by
-a JavaScript array or typed array, use `for (const item of source)` when
-the loop has the private traversal slots, starts at zero, tests against
-its length, steps by one and binds the indexed element directly. The loan
-excludes a change in length. Keep the body, labels and releases. An
-address, a view, a packed list with extra capacity, a different step or
-any intervening work keeps the general form.
-
-For a local `int32` or `uint32` counter in `i < n` with a step of one, drop the
-step's final `| 0` or `>>> 0` when the only writes are initialization and
-the step. The comparison uses the same integer domain for both operands.
-On entry to an iteration, `i + 1` is at most the value of `n` at that point.
-Exclude captures, indirect storage and mutable loans. Keep the narrowing
-for other tests and steps, including `i <= n` and larger increments.
-
-- The step is translated before the body. If it has only expressions, it goes into the head. If it needs a statement, the body gets a label, `ContinueExit` is a `break` of that label, and the step follows the body.
-- If the body begins with an `if` that does nothing but leave this loop, its test moves into the head, also if the body has a label.
-- If the step is only such an `if`, the loop is `do { … } while (test);`. This is what the frontend makes of a `do` of the language. `continue` goes to the test in both. A test that needs statements, for example one that waits, is a step like any other.
-- `break` and `continue` name a label only if another loop is in between. The core names the loop and not the label of the source, so the printer gives the label a name of its own.
-
-**Declarations**
-
-**Where a slot is declared.** `emit/slots/homes` decides it before the first statement is written.
-
-- Every operation belongs to a block. Both sides of a `Choose`, body and step of a loop, and each part of a `Protect` are blocks. The body of a scope belongs to the block around it, because a scope adds no braces: the frontend makes one for every full expression, and a value of it is often used after it. Only the operations that the `try` of a scope contains are a block, inside the one of the scope. `emit/slots/levels` computes this.
-- A slot is mentioned where an operation reads or writes it, and where a release needs it. A release on a normal way out is at the operation that leaves. A release in a `catch` or `finally` is outside the `try`.
-- The slot is declared in the innermost block that contains all its mentions, before the first operation there that contains one.
-- It is a `const` if it is written once and that operation is where it is declared. If it is written more often and the first write is where it is declared, it is a `let` with that value. Otherwise it is a `let` without a value. A slot that is kept in an array is a `const` that holds the array.
-- A slot that is never read gets no variable. Its operation becomes a statement. A read of a place of the program does nothing by itself, so it is left out. The fields of a library are read with functions of their own, and those stay.
-- A pattern first gives each part to a slot without a name, and then a declaration takes it from there. So does the head of a loop. If such a slot is written once, its only use is the copy or the move for the first write (for a loan for reading, a copy of what it refers to, if the loan is that value itself) of a named slot in the same block, and the name is declared there, the slot gets no variable. The operation that would write it gives the value to the name directly: `const a = v.a;`. Nothing in between can see the name. A part with a default, or one that a release needs before it has its name, keeps its own variable. The recorded consumer of such a value is always a write. Its destination must be a whole slot other than the result.
-- An input is a parameter. The last inputs are left out if they have no name and the body neither uses nor releases them: the caller gives them, and nothing reads them. With a place for a returned key all are written. The error of a handler is the binding of the `catch`. A slot whose value every write passes directly to a return needs no variable.
-- A loan with a key that is passed has two variables with the same declaration.
-
-A scope or a `Choose` without a `try` or `if` adds no braces, so its declarations are in the block around it. The printer keeps the names apart.
+For `try { return f() } finally { g() }` use that JS directly if loss of the result needs no code. Otherwise retain a separate result and run Lose at its exact cut. A handler local to g leaves the pending transfer alone. A skipped handler rethrows under closing. Only the last completed edge or Empty finishes a block. Never add an extra finalizer exit.
 
 ## 9. Loops over values
 
-| Goes on by | Output |
-| --- | --- |
-| a number | the loop with an index that one would write by hand. No check, except for `at` of a class. |
-| cursor in a text | `codePointAt(i)`, then one or two units on. 0.2 ms for a text of 80,000 units, where the iterator of JavaScript took 0.9 ms (J4). |
-| cursor in a map or a set | the iterator of `values()` |
-| step of a sequence | `next()` of the generator |
+Read `request(loop)`. Null keeps the ordinary body and step, including calls on user Indexed. Otherwise take that Advance and switch on Item. P0 “Traversal” establishes the structure. Emit the preparation once, including an empty source. Enter fresh round storage for each request. Preserve the completed bindings and the ended block. A native loop test may stand for the exhausted break only if it performs that route's work. Emit any remaining exhaustion actions on the done branch, with the empty round initialized.
 
-The frontend writes the first two with operations that exist: a comparison, a loan of the element, an addition. Only the step of a sequence is an operation of its own, `Advance`:
+| Item | Native loop with prepared source s | Current binding |
+| --- | --- | --- |
+| Element | `for (let i=0, n=s.length; i<n; ++i) { const at=i; use(s[at]) }` | array or ordinary list. For bytes use count and data. For a slice use count and `s.data[s.start+at]`. A value read alone can use `for (const x of s)` on whole packed data. |
+| Entry | `for (const e of s.values()) { use(e.key, e.value) }` for a map, `for (const k of s) { use(k) }` for a set | e is the saved map cell. Keep it through `finally`, including on continue or break. A set's present position yields only the key. |
+| Scalar | `for (const ch of s) { const cp=ch.codePointAt(0); use(cp) }` | a supplementary character gives one uint32 |
+| Produce, waits false | `for (const x of s) { use(x) }` | owned item, subject to the close rule below |
+| Produce, waits true | `for await (const x of s) { use(x) }` | owned delivery or suspension, as in part 5 |
 
-    for (;;) {
-        const next = numbers.next();
-        if (next.done) break;
-        const item = next.value;
-        …
-    }
+Here `use` stands for actual reached bindings and body. Keep the current position separate from the next request. A round finalizer can read the same entry after a pending jump. Never prefetch. Apply the supplied item ends before any source end. Only Produce has a producer to close. Continue to this loop makes no return request.
 
-The block of the end is written inside the `if`. It leaves in every case, so what follows needs no `else`. The sequence stays in its variable. On the edges `failed` and `ended` it is gone, so nothing closes it there. `yield*` is the same loop with a `yield` in it.
-
-**The loop.** An entry of a loop is a cursor: an object `{ rest, done, value }` with an iterator of the platform. `first(m)` makes it, and `following(c)` moves it on and gives it back, so one object serves the whole loop. The question whether there is an entry is `!c.done`. The key is `c.value.key`, the value `c.value.value`, and the key of a set is `c.value`. `emit/frame/source` knows which slots hold a cursor: the results of `first` and `following`, the slot of the loop, and copies of it. Every other entry comes from a `Find`.
-
-**Steps of a synchronous sequence.** `Advance` asks for the next item and has a block for the end:
-
-    const next = numbers.next();
-    if (next.done) break;
-    const item = next.value;
-
-It is written like an operation that can fail: the numbers and flags of its `failed` edge come before the call and are taken back after it. The block follows inside the `if`, with the flags of the edge `ended`. It always leaves, so the numbers of the regions are afterwards those from before it. The result is never an open expression.
-
-**Steps of an async sequence.** Native `for await` requests an item before entering its body. In `emit/control/scope`, associate the loop with its waiting `Advance`. Select the failure and close edges before the first request and on every back edge, including a continue to this loop. A break selects the release edge of the loop before JavaScript calls the iterator's return method. A return from the function or a jump to an outer loop has its own releases. A flag used only to decide whether to close this iterator needs no variable. JavaScript closes it once and preserves an error already leaving the body. This keeps the language's order of releases without spelling out the iterator protocol.
+If automatic iterator return does not implement exactly that action and its failure precedence, expand only the native iteration syntax. Use `for (;;) { const r = it.next(); if (r.done) break; const x = r.value; … }` with `await it.next()` for waits. Preserve each route at its branch. A successful request restores the producer before binding the item. Call return only at the end for a still-owned producer. A rejected request consumes it. In particular synchronous body and close failures require the close failure, unlike native IteratorClose. [Part 5](05-tasks-and-threads.md#8-async-sequences) covers the async collision.
 
 ## 10. Taking values apart
 
-**A field that several members have.** A `SharedStep` is `x.age`. If the union has tags it is `x.value.age`: a member with a field is never absence, so its object is always in `value`. A loan of the field has this object as its base and the name as its key, as for a `FieldStep`. A write or a loan for change marks every member of the step as changed, because each of them can be the object ([part 2](02-values.md#10-copies), fixed types).
-
-**A value that is taken apart.** The operation owns the value, and each part gets a variable. A part that nothing reads is left out.
-
-| | Output |
-| --- | --- |
-| `Unpack` | `const one = make(); const a = one.a; const b = one.b;`. With a single part that is read, `const a = make().a;`. |
-| a name of an array | `xs[1]` |
-| a name of a list | `xs[1] ?? null`. A list of `Unknown` uses `foundUnknown`, as `pop` does. |
-| a name of a list of bytes | `1 < xs.count ? xs.data[1] : null`, because there can be old bytes behind `count` |
-| the count | `xs.length` or `xs.count`, before anything is taken out |
-| the rest | `xs.splice(0, 2);` and then `xs` itself. For bytes `dropBytes(xs, 2)`. |
-| elements in gaps, beside a rest | `gaps(xs, [1])`, before the rest is made |
-| elements without a name, and no rest | `leaveOut(xs, [0, 2])` |
-
-- The rest keeps the storage of the list, so its elements are not copied. V8 moves the start of a long array and not its elements.
-- **A type whose objects never change** can have several owners for one object ([part 2](02-values.md#10-copies)). Then the rest is `xs.slice(2)`, and the object stays as it is. The parts of such an object are of such types too, so they need no copy. `leaveOut` never meets such an object: its elements have something to release, so they have one owner.
-- The rest of a `Uint8Array` is a list in memory of its own: `makeBytes(xs.slice(2))`.
-
-**`Split`** gives two slices of the same storage ([part 2](02-values.md#6-lists-and-slices)). Nothing is copied. The position is checked as that of a slice, with "Split" as the operation of the error, and not at all if the frontend has proved it. A half that nothing reads is not made. The loan can have an address, and the value behind it is read after the position was computed. If the halves can change, the type of the source counts as changed, as for a part ([part 2](02-values.md#10-copies), fixed types).
+Unpack uses local bindings in layout order, even for ignored owners. UnpackList saves the requested count, scans live positions once and routes them by P0 `UnpackList`. Fill missing named list positions with null. Keep the skipped owner distinct from the unclaimed partition. Only the latter is ended here. Split reads its prepared cut and creates both descriptors on success. Keep the shared base at the saved offset. For a shared field use the selected MemberField position.
 
 ## 11. Errors
 
-An error is an `Error` of JavaScript, and `throw` is `throw`.
+Throw the same Error subclass for a check and for builtError. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to P0 “Language faults”. Keep origin and span outside the message. `if (i >= n) throw bounds(op, site, start, end)` gives exactly “The index is out of range”.
 
-`error.message` is the field of the JavaScript error. For a failure of the language it is the text that the common specification gives, and `error.category` has the name of the failure. What a library throws can be any value. It becomes an `Error` with a text where it arrives.
-
-**Names of the errors.** The categories of `fault.mjs` are the names of the faults of the frontend (`@types/domains/operators`), and the messages are its texts. `test/runtime/runtime.test.mjs` reads both from that file and compares them with every function here, so neither side has one more. `Foreign` is a position that belongs to another text, `Order` a part whose end is before its start, `Separator` an empty separator of `split`. An end of a part of an array or a list that is not inside of it is `Bounds`. `LockReentry` is a lock that its own thread holds. `Key` is `m[k]` without an entry, and `Group` a group that a pattern does not have.
-
-**Checks are written in place.** `Frame.fault` emits a conditional throw. Only a failed check calls the runtime.
-
-    if (index >= row.length) throw bounds("Index", site, 599, 616);
-
-The helpers in `fault.mjs` already throw, including when the runtime calls them directly. The explicit
-`throw` at the check shows that the failure branch cannot reach the next operation even when the engine
-does not inline the helper. It preserves the original error and source position. The same rule applies to
-arithmetic, conversions and comparisons of text positions.
-
-Measured with Node 26.13.1 (J10) on a loop with one division, one index and one checked addition:
-
-| Shape | ns per round |
-| --- | ---: |
-| helper functions in the same module, as in 0.2.0 | 3.18 |
-| helper functions imported from a runtime file | 3.63 |
-| test in place, failure imported | 2.15 |
-
-`site` is a constant of the module with the package and the source path.
-
-**Written `try`.** `Protect` becomes `try`, `catch` and `finally`. The body, the handler and the finalizer are one scope each. With a finalizer the `Protect` is alone in a scope of its own (part 8 of the specification, section 4). These scopes add no braces. An error owns nothing, so neither the slot of the handler nor the slot of the waiting error is ever released, and the second one has no variable. JavaScript keeps a waiting return or error while `finally` runs. If the finalizer leaves by itself, the exits contain the release of the waiting value. Then the result or the error is kept in a variable.
-
-How releases run beside handlers is in [part 3](03-loans-and-releases.md#8-releases-that-fail).
+Capture a foreign error at synchronous receipt or the delivering `await` (part 5). `errorFrom` returns a Failure unchanged. Otherwise take the provider text with `toWellFormed()` once and make a new Failure. Never retain a mutable foreign message as the record. Preserve delivered errors through callbacks, ends and rethrows. `builtErrorText` reads only message.
 
 ## 12. Numbers
 
-| Type | Wrapping | Checked |
-| --- | --- | --- |
-| 8 to 32 bits | `a + b \| 0`, `>>> 0`, shifts for narrow types, `Math.imul` | the result is compared with its wrapped value. This is right for a product of 32 bits too: a product that is rounded is at least 2^53, and no wrapped value is that large. |
-| 64 bits | `BigInt.asIntN(64, …)`, `BigInt.asUintN(64, …)` | the exact result is compared with its wrapped value |
-| `float16` | `Math.f16round(…)` for each operation | |
-| `bfloat16` | `roundBFloat(…)` for each operation | |
-| `float32` | `Math.fround(…)` for each operation | |
-| `float64` | plain | |
+Use P0 “Scalar operations” in operand order. Never reassociate. Use separate multiply and add or subtract and native floating power within P0 “Where targets may differ”.
 
-`>>>` of a signed type takes the bits as an unsigned number, shifts it and brings the result back into the type: `a >>> n | 0`, `(a & 255) >>> n` for `int8`, `BigInt.asUintN(64, a) >> BigInt(n)` for `int64`. For an unsigned type the frontend gives `>>`.
+| Field | JS |
+| --- | --- |
+| Int8, Int16, Int32 | sign extension, including `x \| 0` at 32 bits |
+| UInt8, UInt16, UInt32 | masks, `x >>> 0` at 32 bits |
+| Int64, UInt64 | bigint with `BigInt.asIntN` or `BigInt.asUintN` |
+| Float16, BFloat16, Float32, Float64 | binary16 rounding, rounded high 16 bits of binary32 with sticky bits retained, binary32 rounding, native number respectively |
+| Add, Subtract, Multiply | `+`, `-`, `*`. Use `Math.imul` for a low 32-bit product. |
+| Divide, Remainder, Power | truncated division, `%`, exponentiation by squaring for integers. Native `/`, `%`, `**` for floats. |
+| BitAnd, BitOr, BitXor, Complement | width-specific bit operations |
+| ShiftLeft, ShiftRight, ShiftRightUnsigned | shift after the count check. Sign or zero extend by P0 shift type. Mask to unsigned width first for logical right shift of signed values, including bigint. |
+| Positive, Negate | identity and unary minus |
+| Exact, Wrapping, Checked, IEEE | preserve exact value, reduce width, check before narrowing, or round once in the named format |
+| Preserve, IntegerModulo | identity, or narrow by selected policy |
+| RoundInteger, TruncateOrFault, RoundFloat | round exact integer directly, test finite truncated value against exact bounds, or round from the actual input format |
+| Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | strict equality, strict inequality and native order operators. Numeric uses selected domain. Position checks text before offsets. Truth, Text and Identity have no ordered case. |
 
-`**` of a float is the `**` of JavaScript. For an integer it is a function of the runtime, which squares the base and multiplies as often as the exponent has digits in base 2. JavaScript has no form for the wrapping result, and `**` of numbers is not exact in every engine. The checked function gives the exact result up to 2^53, and a larger one stays larger, so the comparison with the wrapped value is right here too. With 64 bits the exponent is limited to 64 or 65: from there on only 0, 1 and −1 have a result that fits.
-
-A conversion from a float to an integer up to 32 bits uses the same comparison, which also finds NaN and the infinities. For 64 bits the truncated number is compared with the limits of the type.
-
-`Arithmetic`, `Unary`, `Convert` and `Bound` say with `fails` whether they can fail (part 8 of the specification, section 2). If they cannot, there is no test, and the exact result needs no comparison. For `Bound`, use the shared decision `check(test)` from
-[part 28](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md).
-The command copies `plan.test` through the options and layout. It is false
-by default. An acknowledged access can omit the test only outside test mode.
-Each operation decides for itself, even on the same array and index. If they can, a part of the test can still be needless: a divisor that is a constant other than zero, or a count that is a constant and smaller than the width. `-0` never leaves an integer operation.
-
-The compiler widens both 16-bit encodings exactly for the literal printer. Conversions from an existing number round directly. For `bfloat16` the binary64 exponent gives the spacing, at least 2^-133. Divide by that power of two, take the nearest integer with ties to even, and restore the scale. The runtime rounds a `bigint` directly to eight significant bits for `bfloat16`. An integer too large to fit exactly in a JavaScript number is already beyond the finite range of `float16`.
-
-`-0` as a text and the shortest digits of floating values are in [part 2](02-values.md#7-text-and-positions).
+Use exact bigint intermediates wherever JS number would lose an integer bit before a check. Limit power intermediates by reducing each product or checking the required products. Normalize integer zero. For narrow floats use a direct rounding helper where double rounding can change the answer. Decompose the operands and retain guard and sticky bits, including subnormals. Preserve negative zero, infinities and NaN. No implicit conversion through a narrower format.
 
 ## 13. Regular expressions
 
-The engine is that of JavaScript. The rules are in [part 19](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/19-regular-expressions.md) of the specification.
+Use P0 “Language faults” and “Results” with native Unicode RegExp.
 
 | | Form |
 | --- | --- |
 | `RegExp` | an object `RegExp` of JavaScript with the flags of the program and `d`, `g` and `u` |
 | `Match` | the array that `exec` gives. It has the text that was searched, the groups and their places, and nobody changes it. |
 
-- **A literal** is a constant of the module: `const pattern = /\d+/dgu;`. Two literals with the same text and flags are one constant. The text is the one of the source. It is right there too, because the ends of a literal are the same in both languages.
+- **Literal.** Use the checked Pattern expression and flags. Escape delimiters and line breaks for a JS literal or pass the expression as a quoted string. Never recover a source spelling.
 - **The place** in the object, `lastIndex`, is set immediately before each `exec`. An operation that goes on after a match keeps its own place, and moves it on before it calls the program. So nothing is read from the object later.
 - **`exec` gives a new array each time**, so a match needs no copy. A group that took no part is `undefined` there and becomes `null`. The names are looked up as own fields, because a match that goes to another thread gets an ordinary object for them.
 
@@ -355,22 +292,21 @@ The engine is that of JavaScript. The rules are in [part 19](https://github.com/
 | `r.test(t)`, `r.find(t)` | `test(r, t)`, `search(r, t, 0)` |
 | `r.find(t, from)` | `search(r, t, placeIn(t, from, …))` |
 | `r.findAll(t)` | `matches(r, t)`, a generator |
-| `t.replace(r, by)`, `t.replaceAll(r, by)` | `swap(t, r, by)`, `swapAll(t, r, by)`. `by` is put in as it is. With a function, `rewrite` and `rewriteAll`. |
+| `t.replace(r, by)`, `t.replaceAll(r, by)` | `swap(t, r, by)`, `swapAll(t, r, by)`. Keep replacement text separate from a callback. With a function use `rewrite` or `rewriteAll`. |
 | `t.split(r)` | `divide(t, r)` |
 | `m.text` | `m[0]` |
 | `m.start`, `m.end` | `matchStart(m)`, `matchEnd(m)`: a `Position` of the text that was searched |
 | `m.group(n)`, `m.groupStart(n)`, `m.groupEnd(n)` | `groupText(m, n, …)`, `groupStart(m, n, …)`, `groupEnd(m, n, …)`. For a name `namedText`, `namedStart` and `namedEnd`. |
 | `new RegExp(t, flags)` | `createPattern(t, flags)` |
 
-- **`split` does not use `split` of JavaScript.** That one puts the groups between the parts, and makes a new object for each call.
-- **An empty match** at the place where the last one ended goes on by one character, not by one unit.
+Implement P0 `Swap` and `Rewrite` families by appending original spans and literal or callback text. Keep the search cursor separate from the output position. Follow `Divide` with a piece cursor. Native substitution strings and native split with captures would change results.
 
-**The reader.** `createPattern` asks `src/patterns` of the frontend whether the pattern is right, and only then makes the object. So an engine that knows more changes nothing. When this repository is built, the compiler that was just built compiles these files as a library. `scripts/pattern-reader.mjs` puts the output modules and the functions of the platform that they use into one file, `dist/runtime/reader.mjs`: each module becomes a function that gives its exports, in the order of their imports. A program gets this file only if it has a `new RegExp`. The message of the `Error` is the reason of the reader.
+**Reader.** Use the same pattern reader for dynamic arguments as for literals. Only compile a checked pattern. No host exception text can replace the reader's first reason. Use the engine for the entire checked pattern vocabulary.
 
 ## 14. Tests
 
-1. **Bodies by hand.** A test client builds a small `Program` from plain numbers: types, instances, bodies and facts. Each operation is emitted, printed and run in Node. `test/program/build.ts` has the types, constants and functions of such a program, `body.ts` one body and its facts, and `client.ts` the output and the answers of `layout`. `test/emit/slots/objects.test.mjs` does this for objects and arrays, `test/layout/model/views.test.mjs` for unions and interface values, `test/emit/values/constants.test.mjs` for constants and modules, `test/layout/loans/keys.test.mjs` for loans with a key and for shared memory, `test/emit/operations/closure.test.mjs` for closures, `test/emit/operations/callee.test.mjs` for calls of function values and for each kind of capture in part 6 of the specification.
-2. **Order.** The random bodies of the nesting test are emitted and run. The trace must be the one of the core interpreter. The bodies must contain calls: without an effect in between, a wrong order of open expressions cannot be noticed. If `flush` in `emit/frame/frame` leaves the expressions open, this test has to fail.
+1. Use published programs with one case per operation and built-in, including unreachable branches and an end-only handler.
+2. Check effect traces for calls, traversal, failed replacement, constructor loss and pending transfers.
 3. **Numbers.** Every operation, type and policy with limits and random bits, compared with exact arithmetic on `bigint`.
 4. **The interpreter of the frontend.** `test/evaluate/evaluate.test.mjs` writes random bodies with every operation that the compiler can compute, and with scopes, owners, loops, handlers and finalizers. Each runs in `@evaluate/*` and, emitted, in Node. Events, values and faults must be equal. The test prints its seeds. `test/program/writer.mjs` writes the control and the owners, also for the test of the releases.
 5. **Interface values.** `interfaces/through-values` of the shared corpus: calls and changes through an interface, a generic class behind one, and the release of what is behind one.

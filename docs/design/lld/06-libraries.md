@@ -1,35 +1,14 @@
 # 6. Libraries
 
-How the backend answers `find` and `describe` of the frontend ([part 14 of its design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md)). The reader takes the types from the `.d.ts` files with the compiler of TypeScript. It never loads or runs the package. A direct import can use each declaration with a Tsonic form. Where the reader leaves one out, a use gives `LINK10` with the reason. The program can expose the operation through a native wrapper. There is no guarantee that any particular package works or that its behavior on loading or calling is safe. The boundary is defined in [part 14, section 12](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#12-loading-errors-and-measurements).
+**Before publication.** The JS package reader in sections 1–6 describes TypeScript declarations and provides candidate host bindings. It never runs a package. These reader rules apply before checking. Tsonic libraries, including `@tsonic/node-js`, use their own sources. TypeScript declarations in a Tsonic package serve editors.
 
-The command makes the inputs of `describe` and turns its answer into calls of the frontend and of the backend ([section 3](#3-reading)). What the frontend cannot take, such as plain data with a list in a field, it leaves out.
+**After publication.** Use P0 `External` and P24 selected applications. A checked condition adds no wrapper. Use the supplied callbacks, passing modes and origins.
 
-[Tsonic libraries](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md), such as `@tsonic/node-js`, are source and need no reader. Node performs the transfer of a message port and its queued state. The [descriptor receipt](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md#2-node-and-js) is internal to the native providers.
+Select a binding by rules id and validate the actual closed application. Use `mayFail` at entry, `executionMayFail` for later delivery and `closeMayFail` at disposal. Keep the declared return and thread behavior, including a nonreturning use. Only a missing required capability gives JS_CAPABILITY at the use. Never skip a needed observation because entry cannot throw.
 
-The declarations under `types` in a Tsonic package are for editors.
-[Part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md)
-describes how to generate them. The compiler reads that package's Tsonic
-sources and rules. The TypeScript reader above handles external JavaScript
-packages.
+Use normalWrite or failureWrite on the corresponding exit. None needs no write back, Contents needs a live referent and Replace the writable location. Respect retained and plain passing. AboveMinimum and Residual name preconditions already checked. Text, Number and Truth allowed values add no JS dispatch. Read callback rules by receiver or argument and any numbered place. Keep a later callback alive. Validate overlapping use against the provider, respect a refusal and use the kernel rule below. An unstated rule grants nothing extra.
 
-A `requires` rule can apply to a function, constructor or method with
-a Tsonic body, including a call through an interface or type bound.
-[Part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md)
-specifies the check at the call and the restriction on adding a condition
-in an implementation. Acknowledgement introduces no JavaScript wrapper.
-
-For [CPU vectors](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md),
-`@tsonic/simd` uses typed arrays selected by a numeric kind. A load copies
-the requested lanes. Stores respect the offset of the caller's slice.
-The JavaScript implementation rounds the product to lane width before
-adding. The shared code handles bfloat16 rounding.
-
-[Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
-gives the caller's obligation to initialize `@tsonic/memory` storage before
-reading it. Bytes use `Uint8Array`, fixed float16 arrays use `Float16Array`
-and the other forms use `Array`. JavaScript has no native address type
-for the allocator contract. The installed `@tsonic/pointers` package
-declares only Mojo and package resolution rejects the import on JavaScript.
+The JS SIMD provider uses typed arrays and separate rounded operations. Memory adapters use Uint8Array for bytes, Float16Array for fixed halves and Array otherwise. Required native addresses have no JS representation. Reject such a provider use at its site.
 
 ## 1. Files
 
@@ -82,7 +61,7 @@ that a generated runtime import resolves to the intended file.
 
 ## 3. Reading
 
-The reader for npm needs the compiler of TypeScript, so it is a native file. Its answer has many small rows of different forms, and a description of such objects is not possible yet. So it gives them one after the other: `next()` goes to the next step, `word()` is its name and `text(i)`, `number(i)`, `truth(i)` are its values. A step is one call of `Answer` or of the backend and has its name. `describe.ts` and `links.ts` make the call. A word that they do not know is a defect and ends the command.
+The reader for npm needs the compiler of TypeScript, so it is a native file. Its answer has many small rows of different forms, and a description of such objects is not possible yet. So it gives them one after the other: `next()` goes to the next step, `word()` is its name and `text(i)`, `number(i)`, `truth(i)` are its values. A step is one call of `Answer` or of the backend and has its name. `describe.ts` and `links.ts` make the call. Validate each word in every position including separators and end. An unknown word inside a call ends the command with a protocol error. Never translate it into a separator.
 
 | Steps for | Words |
 | --- | --- |
@@ -170,6 +149,8 @@ An export that the library does not have is not an omission. Neither declared no
 **Copies.** Lists and bytes are copied in both directions, because `.d.ts` files do not say whether a library keeps or changes them. What a library writes into bytes that it got as an input does not reach the program. The value classes are made new for each call. A handle, a text and a number are passed as they are.
 
 **Functions as inputs.** They are `owned`, because a library can keep them. `owned` is around the whole type, so an input that can also be `null` is `owned<(() => void) | null>`. The contract says that they can be called during the call and later, often, and again before they have returned, on the same thread. The library can handle their errors. A list of functions and an object with a function in a field are `owned` too, and say the same about the functions in them. All inputs of the function are passed. If one of them has no form, it and those behind it are not passed. `...args` is one list. Where the library ignores the result (`void`, `any`, `unknown`), the result is `void`. A result with several parts, such as `boolean | void`, gives one signature for each part. In a field or a list there can only be one form, so there it is `boolean | null`.
+
+Preserve all parameters of a callback including inputs after a promise. For `(t:Task<int32>, n:int32)=>void` the JS adapter passes `f(t,n)` with both conversions. Observe a stored t as in part 5. A first input does not describe the rest.
 
 **Functions as results** have only the inputs that are required. A function whose number of inputs is not known, or that needs an object as `this`, is left out.
 
@@ -288,17 +269,20 @@ A declaration that needs more is left out with the reason `not supported yet` an
 
 A link says how the output reaches a function of a library. The frontend never sees it. The reader makes one for each declaration, with the id that the frontend got.
 
-After the check the command asks the backend for the functions without a body that the program can reach, `externals(program)`. For each one with a link of the reader it gives the link to the backend: `linkFunction` with the import and the form of the call, then `linkValue` for each conversion ([part 1](01-output.md#8-selection)). Links that the program does not reach are not passed on. The classes of plain data are passed with `linkObject` and `linkField`, without the fields that `support.mjs` left out.
+Pass [part 1](01-output.md#8-selection) requests to the reader in application order. Use P24 `Supply` for link positions. Validate conversions and accessible fields for each application before sharing the emitted binding.
 
 **One owner for each comparison.** Each one is made where both sides are known, before anything is written.
 
+**Trust.** For `import {f} from "p"` read existing metadata, declarations and native export syntax as data. Never run `import("p")` to discover its exports. The emitted import runs package code. Install scripts or tools that generate descriptions can also run third-party code. Use them only with trusted inputs. Checking an existing description does not authorize running its generator.
 | Finding | When | Who |
 | --- | --- | --- |
-| no link, two links, a link that does not fit | the number of rows with this id is not one, or the conversions do not fit the inputs | backend |
+| absent, repeated or incompatible link | Supply reports missing or repeated at a used position, or JS conversions fail to fit that application | shared matching, JS validation |
 | another state | the files of the library are not those that were described | command |
 | cannot be loaded | the output is in a place from which the name of the import leads to another copy of the package | command |
 
 For the second one the reader gives the folder of each described package and the files that it has read, and `contentOf` computes the state again when the links are made. For Node itself this is the package `@types/node`. All findings of the command are printed, and nothing is written then. The code is `JS_PROVIDER` for all of them.
+
+Resolve the actual JS executable from the output directory and the original package context. Compare their module identities, including the subpath. Two installations can share one hoisted declaration file and run different JS. The declaration hash alone cannot decide this. Do not execute the package for this check.
 
 A link has the native module, how the export is reached, the kind (`function`, `method`, `static`, `new`, `read`, `write`, `base`, `data`, and `make` for the constructor of plain data), the types of TypeScript for its inputs, and one conversion for each input and the result:
 
@@ -319,7 +303,7 @@ A link has the native module, how the export is reached, the kind (`function`, `
 | record (type) | a new object, made by a function of the module | the same |
 | slice (of) | a new part of a new array | the same |
 | error | the error | any thrown value as an error with a text |
-| unknown | the value | `undefined` as `null` |
+| unknown | unwrap the native payload | keep a tagged payload, with foreign undefined mapped to absence |
 | type (index) | that of the type argument | the same |
 | union (of) | by the part of the union | the first part whose test fits |
 
@@ -332,7 +316,7 @@ The conversion of a type argument follows from the type that the program has the
 - A handle is the object itself. A copy of it is the same object, two handles are compared with `===`, and it never goes to another thread. In `layout/model/shape` it has a form of its own and not that of a class, because the program sees no field in it.
 - Options and other plain data are a class of the category `value`. In the program such a value is an object with all fields of the class, like any other class. For the library it is a new object with the fields that are not `null` and with the fixed ones. A result of this kind is a handle, and its fields are read when the program asks.
 - An array that a library returns is copied into a list, because the library may keep it. The other direction is copied too ([section 5](#5-forms)). For bytes, the visible part is copied into a new plain `Uint8Array`. The `slice` of a `Buffer` would share the memory, and that of `Uint8Array` would give a `Buffer` again, so the list would have two kinds of storage.
-- A task is a native promise on both sides. Selection still checks transfers of ownership. An identity conversion does not add a turn. For a library input to the program that can be a value or a promise, use `Promise.resolve` to give both the same representation. It preserves an ordinary promise. Normalize a foreign rejection at a source handler or at the conversion of a changed result. A native promise passed through unchanged retains its reason for a native caller.
+- A task uses a native promise on both sides. An identity conversion adds no turn. For an input described as a value or promise use `Promise.resolve` at that boundary only. Keep the original rejection available for delivery. Apply part 5 to known thenable conflicts.
 
 **Conversions and types.** A conversion is applied together with the type that the program has at this place. The type says what the conversion does not say again: whether the value is a list or a slice of one, whether a union has tags and which number each of its types has, and which class plain data has. So a link has no second description of these forms that could differ from the first.
 
@@ -363,13 +347,13 @@ The constructor of such a class is no function of the library either. The module
 
 **Members.** A method gets its object as the first input: `function isFile(self) { try { return self.isFile(); } … }`. A constructor is called with `new`, and a static function is a member of what the import gives. A field of a handle is read by one function and written by another. `asBase` returns its input.
 
-**A call.** For each function of a library that an output module uses, the module has one function of its own. It converts the inputs, calls, converts the result, and turns whatever is thrown into an `Error`:
+**A call.** Per using module, adapt each imported function. Read Node built-ins from the default object at call time. Convert arguments and result. Capture synchronous failure here.
 
-    import { readFileSync } from "fs";
+    import fs from "fs";
     import { errorFrom, textFrom } from "./runtime/library.mjs";
     function readFileSync_1(path, options) {
         try {
-            return textFrom(readFileSync(path, options));
+            return textFrom(fs.readFileSync(path, options));
         } catch (error) {
             throw errorFrom(error);
         }
@@ -378,17 +362,17 @@ The constructor of such a class is no function of the library either. The module
 It is used for every call and wherever the program uses the function as a value. The conversions are written into it, so nothing is looked up when the program runs. An import is written once in each module, also if several functions come from the same object.
 
 - **Reason for a function of its own:** an expression at the call has no place for the `try`, and a handler around the call would catch the errors of other code too.
-- An error of the program that passes through a library on its way back is the same object afterwards, because `errorFrom` keeps an `Error` with a text.
+- Apply part 4 at synchronous receipt or delivering await. Forward rejection unchanged through fulfillment conversions. An observer never snapshots a message.
 - **A function of the program** that a library gets is passed itself if nothing has to be converted, for example `(index: float64) => void`. Else it is an arrow that converts, a new one each time it is passed. So a library cannot find it again by its identity then. If the last input is `...args`, the arrow takes the rest in the same way, and the program gets one list.
 - **A function of a library** that the program gets is an arrow in every case, because what it throws has to be converted.
-- `null` and `undefined` from a library become `null` with `??`. For the other direction the link says which of the two the library expects.
+- For an ordinary nullable result map both null and undefined to null. For Unknown use the distinct absent tag and outer absence above. For the other direction use the declared empty value.
 - **A union** from a library is converted by the part whose test fits: `typeof` tells a text, a number, a truth value and a function apart. `Array.isArray` tells a list, and `instanceof` bytes and an error. An object of the library is what is left. If the union of the program has no tags, only parts with a conversion are tested. If it has tags, because two of its types are objects for JavaScript, the value gets its tag here and loses it on the way out. A type that has a constructor signature is not in a union: `typeof` calls such an object a function.
 
 ## 8. Native files
 
 For `render.ts` the native file is `render.mjs` beside it, or in the place that `native` in `tsonic.json` names. Each function has the export with its name. Overloads share one export. The rules are in `render.rules.json` ([part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md), section 4).
 
-**The exports.** For each function that the program can reach, `exported` reads the native file as text and takes the names that it exports from the parser of TypeScript. It does not run the file. If the file or the export is missing, the command ends with `JS_PROVIDER` at the declaration. A file with `export *` can have more names than its text shows, so a missing name is left to Node there.
+**The exports.** For selected native files resolve the requested binding statically from parsed modules. Follow explicit re-exports first, then star exports excluding default. Track module and name to terminate cycles. Merge identical defining bindings. Report missing files, ambiguity and missing exports with `JS_PROVIDER` at the declaration before output. An opaque provider still has its declared contract. Never execute a module.
 
 **The import** (B9 in part 13). The output refers to the file in place. `pathTo` and `named` in `reader.mjs` make the text, and `planned` for the file of this package that its own first build has not put in its place yet:
 
@@ -408,19 +392,11 @@ A path or a name has the form of a URL. A native file is loaded when the output 
 
     export class Point { constructor(x, y) { this.x = x; this.y = y; } static sum(point) { return point.x + point.y; } }
 
-`point.sum()` is `Point.sum(point)` in the output. If the file has only an ordinary method, the class has no such function, and the command ends with `JS_PROVIDER` at the declaration. Resolve a local export such as `export { Local as Point }` to its declaration before indexing methods. Check the methods of `Local` under the exported name `Point`, even if the declaration follows its export. An unrelated unexported class contributes no methods. A re-export from another module supplies no local declaration.
+`point.sum()` becomes `Point.sum(point)`. Report a missing static method on a known closed provider with `JS_PROVIDER` at the declaration. An inherited or dynamically installed static method satisfies the same contract. Resolve aliases and re-exports before indexing methods, including `export { Local as Point }` before Local’s declaration. Ignore unrelated unexported classes.
 
-**Owners.** An object of a class with the category `owner` is what the file made as well, with one owner in the program. The private fields in the text say what the object contains, and the output never reads them. The rules state `release`:
+**Owners.** A native Owner is the provider's resource. Use P0 layouts and `cleanup` for fields, completion and end. A private field describes internal storage. Do not synthesize a field access. Validate public fields at the declaration. A plain storage end uses GC. Invoke the supplied hook and cleanup for a visible end. Explicit finish uses its selected call.
 
-| `release` | In JavaScript |
-| --- | --- |
-| `platform` | nothing is written. The garbage collector frees the object. |
-| `finish` | the program calls the method that finishes the object, as every method |
-
-JavaScript has no release that a library could run for the values it holds, and no copy of an object that knows the types of the program. So `selection/owners` answers `JS_PROVIDER` at the class in two cases:
-
-- A type in the program puts a value with a release into the class, such as `Deque<File>` where `File` has a `@drop` method. The library holds the value, and nobody would release it.
-- The class `implements Copyable`. Its author writes a method that makes the second object.
+Report JS_PROVIDER at a native class when its provider cannot support a required independent copy or the specified end of an opaque held owner. For example a native queue holding a File with a hook needs a provider capable of that end. Read `copies` and `cleanup`. Do not infer an end from the referent of a loan.
 
 **Example:** `Deque<T>` with `private items: T[]` can hold a `Camera` of the program without a release, and `move(deque)` can be an interface value if the class implements the interface.
 
@@ -437,32 +413,34 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 | nothing, as the result `void` | whatever the function gives is ignored |
 | `uint8[]`, a fixed array of `uint8` | `Uint8Array`. A `Buffer` is one too. |
 | `Slice<uint8>` | a `Uint8Array` on the bytes of the part |
-| another list, another fixed array | an ordinary array |
+| another list, another fixed array | an ordinary array. Convert a fixed Float16Array too. Use the stated byte exception only for bytes. |
 | another slice | `{ data, start, count }`: the elements of the array `data` from `start` on |
 | a record type | an object with these fields |
 | a function | a function |
 | `Task<T>` | a `Promise` |
 | `Sequence<T>` | a generator: an iterator with `next` and `return` |
-| `AsyncSequence<T>` | an async iterable: what `for await` takes, such as an async generator or a readable stream of Node. Releasing an unread iterable never opens an iterator and calls `return` only if present. |
+| `AsyncSequence<T>` | an async iterable. Preserve identity for unchanged items. For changed items forward unread return and all opened requests as in [part 5](05-tasks-and-threads.md#8-async-sequences). |
 | a class without a body, of the category `handle` or `owner` | the object that the file made |
 | a class without a body, of the category `value` | an object with the declared fields |
 | an error | an `Error` |
 | a union whose members have different results of `typeof` | the value of its member |
 | `T` of a generic function | the row of the type that it stands for |
-| an input `mut<Slice<uint8>>` | a `Uint8Array` on exactly these bytes. What the file writes there is in the list. |
-| an input `mut<Slice<T>>` of other elements | `{ data, start, count }`. The file may write `data[start + i]`. |
+| `mut<Slice<uint8>>`, contents only | a Uint8Array on exactly these bytes when the adapter promises no replacement |
+| `mut<Slice<T>>` of other elements, contents only | `{ data, start, count }` within the declared range. A Replace effect always needs an address. |
 | every other place, `mut<T>`, also `mut<uint8[]>` | two arguments: an object, and the name or the index of the place in it. In it is the value as the program has it. |
 | everything else: a class of the program, a map, a `Shared`, a position, a union of two types with the same `typeof` | the object of the program. A native file only passes it on. |
 
 **A class of the program is passed on as it is,** also if it contains bytes or a task. Its form is not promised. So a function of the library that wants to give such an object to its native file gives it the fields as inputs, or a record type.
 
-**Native fields.** A JavaScript wrapper supplies the fields in its declaration. Checking never runs the wrapper to inspect a returned object. The native layout checks of the statically typed targets require metadata that a JavaScript object does not supply.
+**Native fields.** The native declaration describes spelling, type and write access, including frozen fields. Check any supplied field links against it. Report a missing required link or a mismatch at the field declaration with JS_PROVIDER. A constructor may create fields directly. Never run a wrapper to inspect a sample value.
 
-**What is converted.** Convert bytes and other differing values, including inside a promised result, iterator item or function signature. They are converted where they stand by themselves, behind `| null`, as a member of another union, as an element of a list, a field of a record type, the result of a task or an item of a sequence. A place is never converted, because it is the storage itself. A slice for change is no place, also not in a function type: its elements can be written, but nothing puts another slice there ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)). The type decides everything, so the rules of a native file say nothing about it. A function without such a type is called directly, as before, and costs nothing.
+**Backing and lifetime.** Pass an authorized changing view of `xs.slice(a,b)` as exactly the selected bytes or `{data,start,count}`. No access to spare capacity. Never substitute a copied value where the declaration promises retained identity or visible writes. Require a suitable handle or a compatible binding for such a promise. For an opaque npm input with no such promise keep the declared copy boundary. Never infer retention from the returned JS object. Keep each retained callback in the registering thread's native registration until detach and last invocation.
 
-`selection/native` finds the types that change and makes the conversion of each one, in the form of [section 7](#7-links-and-calls). `emit/adapters/library` writes the function of the module with them, as for a described library. A record type with something to convert has one function of the module for each direction, like plain data, so it can contain itself. Each record field goes through its own conversion. A loan can be a field of a class, never of a record (compiler part 20). A slice can be passed directly, never as an arm of a union (compiler part 17). There are two differences from a described library:
+**What is converted.** Convert bytes and other differing payloads inside promised results, iterator items, lists, records, union arms and callback signatures. Preserve a supplied address. For a contents-only slice the native view can point directly at the selected range. On a Replace effect pass the original location. No temporary copy can stand in for observable writes.
 
-- **Errors.** What the function throws is not changed. The reason of a `Promise` becomes an error with a text, because it can be anything.
+`selection/native` prepares conversions for `emit/adapters/library`. Assign a helper binding before converting recursive component types. A native call with matching representations needs no value conversion.
+
+- **Errors.** Use parts 4 and 5. Preserve delivered program errors.
 - **Bytes are not copied.** The declared type says who owns them, which a `.d.ts` file does not:
 
 | Bytes | Form | What the native file can do |
@@ -479,9 +457,9 @@ Reading a file or a socket makes one small object for each piece, whatever its l
 - A buffer that the file fills again, such as one buffer for every `read`, is given as a copy of the part that was read: `new Uint8Array(buffer.subarray(0, count))`.
 - A small `Buffer` from `Buffer.from` or `Buffer.allocUnsafe` lies in the common pool of Node. Node gives a part of the pool to nobody else, so it can be given away without a copy. It keeps the whole pool in memory as long as it lives. For small pieces that live long, `Buffer.allocUnsafeSlow` or a `new Uint8Array` has memory of its own.
 
-**Tasks on either side.** A native function that gives a promise needs no protocol adapter. Keep rejection handling at the consumer in [part 5](05-tasks-and-threads.md#4-await). Convert a rejection to a language error where the program receives it. A function can only hand over a task it owns. Lending a task, also through a containing value, remains JS_PROVIDER at the declaration. The check is independent of payload conversion.
+**Tasks on either side.** Use [part 5](05-tasks-and-threads.md#4-await). Preserve the declared access through the adapter. A promise alone cannot represent a change to the owner's variable. Use the address convention or refuse an incompatible binding at that use.
 
-**An async sequence from a native file.** Use the iterable's own iterator. Request one piece at a time. A premature loop exit awaits its return when present. An outstanding request can delay it. Before the first request a generator has no active cleanup. If the library must stop a stream that nobody reads, keep an independently owned handle with an explicit operation to stop it.
+**Async sequence from a native file.** Use its own iterator. Request one item at a time. Await return on early loop exit. An outstanding request can delay it. Forward unread return if present. A foreign producer must honor its ownership contract before opening. Never rely on a dormant native finally to stop a stream. Preserve Tsonic input guards through conversion (part 5).
 
     // body.ts
     export declare function pieces(head: Head): AsyncSequence<uint8[]>;
@@ -494,7 +472,7 @@ Reading a file or a socket makes one small object for each piece, whatever its l
 
 **A function.** One that has something to convert is an arrow of the module, and what it owns can still be released through it. The program calls such a function of a native file like one of a described library, so what it throws becomes an error with a text.
 
-**A callback kept by a native file.** The file owns the function. On the program thread call `callback.release?.()` exactly once after the last invocation or detachment, including cancellation, removal of a listener and the final event or release of its source. Detach first. If the function is running, finish its call before release, also on failure. A release error follows the same path as a callback error. Preserve the declared effects of the operation that detaches it. JavaScript does not guarantee release of a listener still attached at process exit. See [part 14 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#7-one-form-for-each-kind-of-thing).
+**Retained callbacks.** A provider that receives an owned function ends it once after its last use. Call `callback.release?.()` on the owning thread at that point, including detachment or cancellation. A loan does not transfer this duty. Preserve the checked callback timing and overlap rule.
 
 **Stopping the work.** Dropping a promise cannot abort the underlying operation. A library can expose a stop handle independently. A value owned by the running body is released when that body actually unwinds. A response that can outlive its function keeps its handle while the caller reads it.
 
@@ -552,10 +530,7 @@ The reader describes no loop. A list that a library returns is copied, so the lo
 
 ## 10. Unknown
 
-- `Unknown` is the value itself. `undefined` becomes `null` where it comes in, because the language has one state for both and `void 0` marks empty storage here.
-- A union with `Unknown` always has tags, also after type arguments are put in. Absence of the union stays `null`, and an `Unknown` that holds nothing is `{ tag, value: null }`. An object of a library that itself has the fields `tag` and `value` is inside such an object and is never read as one.
-
-What comes back to a library is in [section 7](#7-links-and-calls). The operations of an `Unknown` are a test and a reading for each type (emit/values/unknown).
+For `builtUnknown` keep the closed type with its payload. Distinguish inner absence from an absent wrapper and foreign fields. Apply P0 “Results” for all projections including `AsNumber`. Never coerce. Use section 7 at the boundary.
 
 ## 11. Functions of the interface
 
@@ -565,7 +540,7 @@ The words of [section 3](#3-reading) are the calls of `Answer`, and `command/des
 | --- | --- |
 | which packages can a package see | `command/target` delegates to the shared `command/package/npm.ts` |
 | what does a library contain | `describe` of `libraries/describe`, through `command/describe` |
-| how is a function of a library reached | `command/links`, for the functions of `externals(program)` |
+| how the output reaches a host function | command/links reads the selected host providers and their native forms |
 | has the library changed since it was described | `contentOf` of `libraries/homes` |
 
 `command/target` says which file answers which question ([part 7](07-command.md#1-files)).
@@ -584,8 +559,4 @@ The files are in [part 8](08-tests.md#1-files).
 
 ## Kernels
 
-A native operation may take a kernel as described in shared part 25. Host reach excludes its device-only body. The JavaScript output supplies no executable device function and never simulates a launch. Check the same refusals as the native command, the empty device list and ordinary CPU uses of the same helpers.
-
-Use `Program.kernels.deviceOnly` for both named functions and arrows. An arrow keeps its host capture evaluation and cleanup. Its value is an inert scalar, or an object with a release method if the captures need one. Skip the device body in the output depth check too. Evaluate every argument once in order. In a native call replace only the argument marked `accepts: kernel` by `null` after evaluation, even when the function also has a host use. Input rules exclude the receiver. The package handles unavailable devices.
-
-For a program with launches the pre-emission site list tests device operations against host reach from the application or all library entries. A device-only native function has no JavaScript provider. Ordinary native declarations and a device operation also reached on the host keep their existing checks.
+Use P24 `kernels`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in shared part 25, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.

@@ -53,12 +53,44 @@ test("only a callable property of the emitted object participates in promise res
     exercise(output, 'assert.equal(await api.run(), 7);');
 });
 
-test("a sequence with an input to release cannot be abandoned before its first next", () => {
-    build(`
-        class Box { @drop end(this: mut<Box>): void {} }
-        async function* rows(item: owned<Box>): AsyncSequence<int32> { yield 1; }
-        export function run(): void { const pending = rows(new Box()); }
-    `, { reject: /JS_ASYNC03/ });
+test("an unread transferred producer ends its input on normal loss and caller failure", () => {
+    const output = traced(`
+        class Box {
+            code: int32;
+            constructor(code: int32) { this.code = code; }
+            @drop end(this: mut<Box>): void { note(this.code); }
+        }
+        async function* rows(item: owned<Box>): AsyncSequence<int32> { note(9); yield item.code; }
+        function pass(it: owned<AsyncSequence<int32>>): AsyncSequence<int32> { return move(it); }
+        export function run(fail: boolean): void {
+            const pending = pass(rows(new Box(3)));
+            note(1);
+            if (fail) throw new Error("caller");
+        }
+        export function give(): AsyncSequence<int32> { return pass(rows(new Box(4))); }
+    `, ["run", "give"], `
+        api.run(false); events(1, 3);
+        assert.throws(() => api.run(true), /caller/); events(1, 3);
+        const unread = api.give();
+        events();
+        const close = unread.return(2);
+        events(4);
+        assert.deepEqual(await close, {done:true, value:2});
+        await unread.return(); events();
+        const started = api.give();
+        assert.deepEqual(await started.next(), {done:false, value:4}); events(9);
+        await started.return(); events(4);
+    `);
+    assert.match(sourceOf(output), /guardInputs/);
+});
+
+test("a producer with no input end stays a native generator without a guard or priming", () => {
+    const output = build("export async function* run(n: owned<int32>): AsyncSequence<int32> { yield n; }");
+    const source = sourceOf(output);
+    assert.match(source, /async function\s*\*\s*run\(/);
+    assert.doesNotMatch(source, /guardInputs|returnIterator|\.next\(/);
+    assert.deepEqual(output.runtime, []);
+    exercise(output, 'assert.deepEqual(await api.run(3).next(), {done:false,value:3});');
 });
 
 test("an observer protects a stored input while another task takes a turn", () => {
@@ -241,4 +273,63 @@ test("only a certain field release requires moving out the task", () => {
     }
     build(plain + item.replace("class Item {", "class Item { @drop end(this: mut<Item>): void {}") + "export function run(): void { const x = new Item(); }");
     build(plain + item + 'export function run(): void { const x = new Item(); throw new Error("early"); }');
+});
+
+test("a provider rejection is captured only at the delivering await", () => {
+    const output = foreign(`
+        import { pending, change } from "./foreign.js";
+        export async function run(): Task<string> {
+            const task = pending();
+            await change();
+            try { return await move(task); } catch (error) { return error.message; }
+        }
+    `, ["run"], [
+        { declaration: "pending(): Task<string>", rules: { fails: true } },
+        { declaration: "change(): Task<void>", rules: { fails: true } },
+    ], { native: `
+        const error = new Error("early");
+        export function pending() { return Promise.reject(error); }
+        export async function change() { await null; error.message = "late"; }
+    ` });
+    exercise(output, 'assert.equal(await api.run(), "late");');
+});
+
+test("a producer ends all unrequested inputs and the last failing end displaces the caller error", () => {
+    traced(`
+        async function* rows(a: owned<Sequence<int32>>, b: owned<Sequence<int32>>): AsyncSequence<int32> {
+            note(9);
+            yield 1;
+        }
+        export function run(a: owned<Sequence<int32>>, b: owned<Sequence<int32>>): void {
+            const pending = rows(move(a), move(b));
+            throw new Error("caller");
+        }
+    `, ["run"], `
+        function started(code) {
+            function* items() {
+                try { yield code; }
+                finally { log.push(code); throw new Error("end " + code); }
+            }
+            const sequence = items();
+            sequence.next();
+            return sequence;
+        }
+        assert.throws(() => api.run(started(1), started(2)), /end 1/);
+        events(2, 1);
+    `);
+});
+
+test("async work and both sequence protocols retain their own finalizers at the boundary", () => {
+    traced(`
+        export function* rows(): Sequence<int32> { try { yield 2; } finally { note(1); } }
+        export async function* lines(): AsyncSequence<int32> { try { yield 3; } finally { note(2); } }
+        export async function read(): Task<int32> { try { return 4; } finally { note(3); } }
+    `, ["rows", "lines", "read"], `
+        for (const item of api.rows()) { assert.equal(item, 2); break; }
+        events(1);
+        for await (const item of api.lines()) { assert.equal(item, 3); break; }
+        events(2);
+        assert.equal(await api.read(), 4);
+        events(3);
+    `);
 });

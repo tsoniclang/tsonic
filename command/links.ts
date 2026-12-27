@@ -1,6 +1,6 @@
 // How the output reaches functions without a body: the steps of the reader, and the exports of native files.
 import { List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
+import type { JavaScriptRequest } from "../src/selection/request";
 import { Output } from "@command/output/output";
 import { realFolder, shown } from "@command/package/sources";
 import { Plan } from "@command/project/plan";
@@ -12,13 +12,14 @@ import { Reader, exported, named, pathTo } from "./reader";
 
 const code = "JS_PROVIDER";
 
-export function link(program: Program, plan: Plan, options: mut<JavaScriptOptions>, reader: mut<Reader>, output: mut<Output>): void {
-    const sites = externals(program);
+export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaScriptOptions>, reader: mut<Reader>, output: mut<Output>): void {
+    const sites = externals(request);
     const folder = realFolder(plan.output);
     linkNative(sites, plan, folder, options, output);
+    let supplied = new Set<string>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        reader.site(site.id, site.instance, site.source, site.name);
+        if (supplied.add(site.id)) reader.site(site.id, site.instance, site.source, site.name);
     }
     reader.link(folder);
     while (reader.next()) step(reader, options, output);
@@ -71,20 +72,22 @@ function linkNative(sites: List<ExternalSite>, plan: Plan, folder: string, optio
     const imports = importsOf(sites, plan, folder);
     let files = new Map<string, string[]>();
     let refused = new Set<string>();
+    let linked = new Set<string>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
         const path = plan.native(site.instance, site.source);
         if (path === null) continue;
+        if (!linked.add(site.id)) continue;
         const wanted = site.declaringClass ?? site.name;
         const present = existsSync(path);
         if (present && !files.has(path)) files.set(path, exported(path));
-        if (!present || (!has(files[path], wanted) && !has(files[path], "*"))) {
+        if (!present || !has(files[path], wanted)) {
             // A class is refused once, at its first function.
             const reason = present ? `The native file ${shown(path)} does not export ${wanted}.` : `There is no native file ${shown(path)} for ${wanted}.`;
             if (refused.add(reason)) output.refuseAt(site.instance, site.source, site.start, code, reason);
             continue;
         }
-        if (site.plain && has(files[path], `${wanted}#${site.name}`)) {
+        if (site.plain && !has(files[path], `${wanted}#${site.name}`)) {
             const reason = `The object of ${wanted}.${site.name} is plain data and has no methods. The native file ${shown(path)} needs static ${site.name}(${wanted.lower()}).`;
             output.refuseAt(site.instance, site.source, site.start, code, reason);
             continue;

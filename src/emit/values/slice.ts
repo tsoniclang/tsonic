@@ -5,8 +5,8 @@ import { type ImplicitlyCopyable, is, move, type mut } from "@platform/core";
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBounds, runtimeCheckPart, runtimeExchange } from "../../runtime/catalog.js";
 import { Assign, Element, type Expression, FieldValue, Reference } from "../../tree/expression.js";
-import { operatorAdd, operatorGreaterEqual, operatorOr, operatorSubtract } from "../../tree/operator.js";
-import { Evaluate } from "../../tree/statement.js";
+import { operatorAdd, operatorGreaterEqual, operatorNotEqual, operatorOr, operatorSubtract } from "../../tree/operator.js";
+import { Evaluate, If } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, member, object } from "../frame/expression.js";
 import type { FaultSite, Frame } from "../frame/frame.js";
 import { faultSite, type Source } from "../frame/source.js";
@@ -62,6 +62,8 @@ export class Whole implements ImplicitlyCopyable {
         const right = binary(frame.link.tree, operatorGreaterEqual, second, this.count);
         const outside = binary(frame.link.tree, operatorOr, left, right);
         frame.fault(outside, runtimeBounds, site);
+        const distinct = binary(frame.link.tree, operatorNotEqual, first, second);
+        frame.enter();
         const a = frame.link.tree.expressions.add(new Element(this.data, first));
         const b = frame.link.tree.expressions.add(new Element(this.data, second));
         const kept = frame.keep(a, null);
@@ -69,6 +71,9 @@ export class Whole implements ImplicitlyCopyable {
         frame.statement(new Evaluate(put));
         const back = frame.link.tree.expressions.add(new Assign(b, kept));
         frame.statement(new Evaluate(back));
+        const writes = frame.leave();
+        const block = frame.link.tree.block(writes);
+        frame.statement(new If(distinct, block, null));
     }
 
     // Two elements change places. Fails if one of them is not there.

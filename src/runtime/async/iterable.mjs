@@ -1,16 +1,74 @@
-// The iterator itself owns scheduling, including a pending return.
-export async function* asyncItems(sequence, change) {
+import { closeInputs, returnIterator } from "./library.mjs";
+
+// Only producers with work on Start.closed use this guard. Leave the request queue to the native iterator.
+export function guardInputs(inputs, open, end) {
+    let pending = true, iterator;
+    function take() {
+        pending = false;
+        const owned = inputs;
+        // The selected callback is already held by the call expression.
+        inputs = open = end = undefined;
+        return owned;
+    }
+    function close() {
+        if (pending) end(take(), false);
+        else if (iterator) returnIterator(iterator);
+    }
+    function finish(value) {
+        if (iterator) return iterator.return(value);
+        try {
+            const result = pending ? end(take(), true) : undefined;
+            if (result !== undefined) return Promise.resolve(result).then(() => value).then(done);
+            return Promise.resolve(value).then(done);
+        } catch (error) {
+            return Promise.reject(error);
+        }
+    }
+    return {
+        next(value) {
+            if (pending) iterator = open(take());
+            return iterator ? iterator.next(value) : Promise.resolve(done(undefined));
+        },
+        return: finish,
+        [closeInputs]: close,
+        [Symbol.asyncIterator]() { return this; },
+    };
+}
+
+function done(value) { return { value, done: true }; }
+
+async function* converted(sequence, change) {
     for await (const value of sequence) yield change(value);
 }
 
-// A plain sequence whose items are converted, in both directions.
+export function asyncItems(sequence, change) {
+    const items = opened => converted(opened, change);
+    // A provider can own a return before opening. An unread native generator never enters its finally.
+    return "return" in sequence ? guardInputs(sequence, items, returnIterator) : items(sequence);
+}
+
 export function itemsOf(sequence, change) {
+    let ended = false;
+    function finish(value) {
+        if (ended) return done(value);
+        ended = true;
+        return sequence.return?.(value) ?? done(value);
+    }
     return {
         next() {
-            const { done, value } = sequence.next();
-            return done ? { done, value } : { done, value: change(value) };
+            if (ended) return done(undefined);
+            ended = true;
+            const result = sequence.next();
+            if (result.done) return result;
+            ended = false;
+            try {
+                return { done: false, value: change(result.value) };
+            } catch (error) {
+                finish();
+                throw error;
+            }
         },
-        return: value => sequence.return(value),
+        return: finish,
         [Symbol.iterator]() { return this; },
     };
 }

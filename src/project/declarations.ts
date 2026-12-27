@@ -1,10 +1,10 @@
-import { Id } from "@base/identity/id";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
-import type { Entry, ExportedAlias } from "@program/rows/boundary";
+import type { Entry } from "@program/rows/boundary";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { concat, decimal } from "../platform/format.js";
@@ -27,17 +27,19 @@ function reserve(prefix: string, name: string): string {
     return concat(sliceUnits(name, 0, i) ?? "", "$");
 }
 
-function prefixOf(program: Program, entries: List<Entry>): string {
+function prefixOf(program: Program, selection: Selection): string {
+    const entries: borrow<List<Entry>> = selection.entries;
     let prefix = "$";
-    for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-        prefix = reserve(prefix, program.rows.aliases.at(new Id<ExportedAlias>(i)).name);
+    for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+        const alias = program.alias(i);
+        if (selection.names.selected(alias.root)) prefix = reserve(prefix, alias.name);
     }
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);
         prefix = reserve(prefix, entry.name);
-        const body: borrow<Body> = program.rows.instances.at(entry.instance).code.body;
+        const body: borrow<Body> = program.instance(entry.instance).code.body;
         for (let j: uint32 = 0; j < body.inputs.count; j += 1) {
-            const named = body.rows.slots.at(body.rows.pool.at(body.inputs, j)).name;
+            const named = body.slot(body.at(body.inputs, j)).name;
             if (named !== null) prefix = reserve(prefix, named.text ?? "");
         }
     }
@@ -54,8 +56,8 @@ function publish(out: mut<Writer>, local: string, name: string): void {
 }
 
 function aliases(d: mut<Declaration>, types: PublicTypes, module: OutputModule): void {
-    for (let i: uint32 = 0; i < types.program.rows.aliases.count(); i += 1) {
-        const alias = types.program.rows.aliases.at(new Id<ExportedAlias>(i));
+    for (let i: uint32 = 0; i < types.program.aliases(); i += 1) {
+        const alias = types.program.alias(i);
         if (!alias.root.same(module.module)) continue;
         d.begin();
         const local = types.local(d.prefix, alias.name);
@@ -80,15 +82,15 @@ function keys(d: mut<Declaration>, row: JavaScriptExport): void {
 }
 
 function parameters(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: JavaScriptExport): void {
-    const instance = types.program.rows.instances.at(entry.instance);
+    const instance = types.program.instance(entry.instance);
     const inputs = instance.signature.inputs;
     const body: borrow<Body> = instance.code.body;
     keys(d, row);
     d.out.text("(");
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         if (i !== 0) d.out.text(", ");
-        const input = types.program.rows.inputs.at(types.program.rows.pool.at(inputs, i));
-        const slot = body.rows.slots.at(body.rows.pool.at(body.inputs, i));
+        const input = types.program.input(types.program.at(inputs, i));
+        const slot = body.slot(body.at(body.inputs, i));
         const name = slot.name;
         const text = name === null ? null : name.text;
         const place = rowAt(row.parameters, i) === "Location";
@@ -139,10 +141,11 @@ function root(d: mut<Declaration>, types: PublicTypes, module: OutputModule, ent
     return hasDefault ? concat(forward, concat("export { default }", target)) : forward;
 }
 
-export function declarations(program: Program, layout: Layout, modules: OutputModules, entries: List<Entry>,
+export function declarations(program: Program, layout: Layout, modules: OutputModules, selection: Selection,
     rows: List<JavaScriptExport>): List<JavaScriptFile> {
+    const entries: borrow<List<Entry>> = selection.entries;
     let files = createList<JavaScriptFile>();
-    let d = new Declaration(program.types.count(), prefixOf(program, entries));
+    let d = new Declaration(program.types.count(), prefixOf(program, selection));
     let seen = zeros(modules.count());
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const home = rowAt(entries, i).root;
@@ -150,7 +153,7 @@ export function declarations(program: Program, layout: Layout, modules: OutputMo
         if (seen.at(position) !== 0) continue;
         seen.replace(position, 1);
         const module = modules.at(position);
-        const types = new PublicTypes(program, layout, home);
+        const types = new PublicTypes(program, layout, home, selection.names, modules);
         const forward = root(d, types, module, entries, rows);
         appendRow(files, new JavaScriptFile(module.types, d.out.finish(), null, ""));
         appendRow(files, new JavaScriptFile(concat(module.stem, ".d.mts"), forward, null, ""));

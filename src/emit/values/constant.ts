@@ -62,12 +62,12 @@ function built(program: Program, layout: Layout, constant: Constant): boolean {
     if (is<FilledConstant>(constant)) return true;
     if (!is<AggregateConstant>(constant)) return false;
     if (!is<UnionShape>(layout.shapes.at(constant.type)) || layout.shapes.tagged(constant.type)) return true;
-    return built(program, layout, program.rows.constants.at(program.rows.pool.at(constant.components, 0)));
+    return built(program, layout, program.value(program.at(constant.components, 0)));
 }
 
 // A constant where it is used. An object that never changes belongs to the module, any other one is built here.
 export function constantValue(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): ExpressionId {
-    const constant = program.rows.constants.at(id);
+    const constant = program.value(id);
     const type = typeOf(constant);
     if (type !== null && layout.fixed.fixed(type) && built(program, layout, constant)) {
         const shared = link.value(id);
@@ -83,7 +83,7 @@ export function newConstant(link: mut<Link>, program: Program, layout: Layout, i
 
 // A constant that is inside as many others.
 function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId, depth: uint32): ExpressionId {
-    const constant = program.rows.constants.at(id);
+    const constant = program.value(id);
     if (is<ScalarConstant>(constant)) return scalar(link.tree, constant.value);
     if (is<TextConstant>(constant)) return text(link.tree, constant.value);
     if (is<AbsentConstant>(constant)) return nothing(link.tree);
@@ -112,7 +112,7 @@ function filled(link: mut<Link>, program: Program, layout: Layout, constant: Fil
     let positions = new IdList<Expression>();
     let values = new IdList<Expression>();
     for (let index: uint32 = 0; index < constant.changes.count; index += 1) {
-        const change = program.rows.changes.at(program.rows.pool.at(constant.changes, index));
+        const change = program.component(program.at(constant.changes, index));
         positions.append(integer(link.tree, change.position));
         values.append(part(link, program, layout, change.value, depth));
     }
@@ -129,7 +129,7 @@ function aggregate(link: mut<Link>, program: Program, layout: Layout, constant: 
     const shape = layout.shapes.at(constant.type);
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < constant.components.count; position += 1) {
-        parts.append(part(link, program, layout, program.rows.pool.at(constant.components, position), depth));
+        parts.append(part(link, program, layout, program.at(constant.components, position), depth));
     }
     if (is<ArrayShape | ListShape>(shape)) return arrayOf(link, shape, parts);
     if (is<UnionShape>(shape)) {
@@ -139,7 +139,7 @@ function aggregate(link: mut<Link>, program: Program, layout: Layout, constant: 
     if (!is<ObjectShape>(shape)) throw new Error("Expected a constant with parts");
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
-        const name = program.rows.fields.at(program.rows.pool.at(shape.fields, position)).name;
+        const name = program.field(program.at(shape.fields, position)).name;
         fields.append(link.tree.fields.add(new FieldValue(name, parts.at(position))));
     }
     return object(link.tree, fields);
@@ -147,7 +147,7 @@ function aggregate(link: mut<Link>, program: Program, layout: Layout, constant: 
 
 // The arm of a union that a constant holds. A text is the only constant that does not name its type.
 function armOf(program: Program, layout: Layout, union: AggregateConstant): TypeId {
-    const value = program.rows.constants.at(program.rows.pool.at(union.components, 0));
+    const value = program.value(program.at(union.components, 0));
     if (is<ScalarConstant>(value)) return value.type;
     if (is<AbsentConstant>(value)) return value.type;
     if (is<PatternConstant>(value)) return value.type;

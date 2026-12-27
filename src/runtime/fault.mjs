@@ -1,8 +1,11 @@
+// Node uses the class name in the uncaught error line.
+export const Failure = class Error extends globalThis.Error {};
+
 // The failures of the language. Generated code tests in place and calls one of these only when the test fails. The message is
 // the text of the language, and `category` the name of the failure.
 // `site` names the package and the source file; `start` and `end` are the position of the operation in the source.
 function fault(category, text, operation, site, start, end) {
-    const error = new Error(text);
+    const error = new Failure(text);
     error.category = category;
     error.operation = operation;
     error.packageInstance = site.packageInstance;

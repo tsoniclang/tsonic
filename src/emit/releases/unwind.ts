@@ -5,7 +5,7 @@ import { libraryAsyncSequence, libraryGuard, libraryMutex, librarySequence, libr
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import { ArrayShape, FunctionShape, ListShape, MapShape, ObjectShape, ResourceShape, UnionShape, ViewShape } from "../../layout/model/shape.js";
+import { ArrayShape, FunctionShape, ListShape, MapShape, HandleShape, ObjectShape, ResourceShape, UnionShape, ViewShape } from "../../layout/model/shape.js";
 import { stepName } from "../../layout/model/view.js";
 import { runtimeClearMap, runtimeCutList, runtimeSpreadMap, runtimeUnwind } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -20,7 +20,7 @@ import type { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { locked, unlock } from "../values/lock.js";
-import { boxes, Chain, cleanupOf, keyed, method, released, releaser } from "./release.js";
+import { Chain, cleanupOf, method, released, releaser } from "./release.js";
 import { leave } from "../values/shared.js";
 import { active } from "../values/union.js";
 import { viewed } from "../values/view.js";
@@ -126,14 +126,11 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     const binding = link.instance(types.program, hook);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
-    let object = value;
-    if (boxes(types.program, types.layout, hook)) {
-        const box = boxed(link, chain, value);
-        const zero = integer(link.tree, 0);
-        inputs.append(box);
-        if (keyed(types.program, types.layout, hook)) inputs.append(zero);
-        object = link.tree.expressions.add(new Element(box, zero));
-    } else inputs.append(value);
+    const box = boxed(link, chain, value);
+    const zero = integer(link.tree, 0);
+    inputs.append(box);
+    inputs.append(zero);
+    const object = link.tree.expressions.add(new Element(box, zero));
     const call = invoke(link.tree, callee, inputs);
     chain.add(link.tree, new Evaluate(call), types.layout.releasing.hookThrows(type));
     return object;
@@ -146,9 +143,9 @@ function releaseClass(link: mut<Link>, types: Closed, whole: Part, shape: Object
     let parts = new Parts(types, type);
     const object = hooked(link, types, parts.chain, type, whole.value);
     for (let position: uint32 = 0; position < cleanup.parts.count; position += 1) {
-        const part = types.program.rows.parts.at(types.program.rows.pool.at(cleanup.parts, position));
+        const part = types.program.part(types.program.at(cleanup.parts, position));
         if (!is<FieldPart>(part) || !types.layout.releasing.has(part.type)) continue;
-        const field = types.program.rows.fields.at(types.program.rows.pool.at(shape.fields, part.position));
+        const field = types.program.field(types.program.at(shape.fields, part.position));
         const inside = member(link.tree, object, field.name);
         parts.add(link, part.type, inside);
     }
@@ -283,7 +280,7 @@ function releaseHidden(link: mut<Link>, types: Closed, type: TypeId, value: Expr
     const missing = view ? link.tree.expressions.add(keywordNull) : link.tree.expressions.add(keywordEmpty);
     const test = binary(link.tree, operatorNotEqual, callee, missing);
     let inputs = new IdList<Expression>();
-    if (view) inputs.append(viewed(link.tree, types.layout, type, value));
+    if (view) inputs.append(viewed(link.tree, value));
     if (work !== null) inputs.append(work);
     const call = invoke(link.tree, callee, inputs);
     const row = when(link.tree, test, call);
@@ -293,6 +290,11 @@ function releaseHidden(link: mut<Link>, types: Closed, type: TypeId, value: Expr
 // What releases one value. `work` is the list of the pending work in a step, and null in the release of a type without a group.
 function statementsOf(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
     const shape = types.layout.shapes.at(type);
+    if (is<HandleShape>(shape)) {
+        const row = types.program.classLayout(type);
+        if (row === null) throw new Error("Missing native owner layout");
+        return releaseClass(link, types, new Part(type, value), new ObjectShape(row.fields, row.form), work);
+    }
     if (is<ObjectShape>(shape)) return releaseClass(link, types, new Part(type, value), shape, work);
     if (is<UnionShape>(shape)) return releaseUnion(link, types, type, value, work);
     if (is<ArrayShape>(shape)) return releaseSequence(link, types, new Part(type, value), shape.element, work);

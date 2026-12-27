@@ -1,22 +1,21 @@
+import { Failure } from "./fault.mjs";
+
 // Texts, errors and values without a known type, where they come in from a library.
 export function textFrom(value) {
-    if (!value.isWellFormed()) throw new Error("A text of a library contains half of a surrogate pair");
+    if (!value.isWellFormed()) throw new Failure("A text of a library contains half of a surrogate pair");
     return value;
 }
 
-// Anything can be thrown. An ordinary error stays the same object. From others only the text is taken.
+// Snapshot the provider's message once, at delivery.
 export function errorFrom(value) {
-    if (value instanceof Error) {
-        const message = Object.getOwnPropertyDescriptor(value, "message")?.value;
-        if (typeof message === "string" && message.isWellFormed()) return value;
-    }
+    if (value instanceof Failure) return value;
     let text = "An error of a library without a text";
     try {
         text = String(value instanceof Error ? value.message : value).toWellFormed();
     } catch {
-        // The text of the value is code of the library, and it failed too.
+        // The library failed while providing the text.
     }
-    return new Error(text, { cause: value });
+    return new Failure(text, { cause: value });
 }
 
 // An `Unknown` that can be missing, in the form of a union with a tag. It can be empty itself, and that is `null`.
@@ -50,7 +49,16 @@ export function keepRelease(made, value) {
     return made;
 }
 
-export function rejected(reason) { throw errorFrom(reason); }
+// Throw outside the promise chain. A thread listener can handle the failure.
+function uncaught(reason) {
+    const error = errorFrom(reason);
+    queueMicrotask(() => { throw error; });
+}
+
+export function background(task, release = null) {
+    if (release === null) task.catch(uncaught);
+    else task.then(release).catch(uncaught);
+}
 
 function ignore() {}
 
@@ -66,7 +74,12 @@ export function abandon(task, release) {
     else task.then(release, ignore).catch(ignore);
 }
 
+// A producer can cross a module boundary before its first request.
+export const closeInputs = Symbol.for("tsonic.closeInputs");
+
 export function returnIterator(sequence, wait = false) {
+    const close = wait ? undefined : sequence[closeInputs];
+    if (close) return close.call(sequence);
     const result = sequence.return?.();
     if (wait) return result;
     if (result !== undefined) Promise.resolve(result).catch(ignore);

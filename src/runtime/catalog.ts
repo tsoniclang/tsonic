@@ -40,18 +40,20 @@ const sliceFile = new RuntimeFile("slice.mjs", faultFile.name, null);
 const mapFile = new RuntimeFile("map.mjs", faultFile.name, null);
 const textFile = new RuntimeFile("text.mjs", faultFile.name, roundFile.name);
 const positionFile = new RuntimeFile("position.mjs", faultFile.name, null);
-const libraryFile = new RuntimeFile("library.mjs", null, null);
-const iterableFile = new RuntimeFile("iterable.mjs", null, null);
+const libraryFile = new RuntimeFile("library.mjs", faultFile.name, null);
+const iterableFile = new RuntimeFile("iterable.mjs", libraryFile.name, null);
 const patternFile = new RuntimeFile("pattern.mjs", positionFile.name, null);
 // `scripts/pattern-reader.mjs` makes it from the frontend.
 const readerFile = new RuntimeFile("reader.mjs", null, null);
-const patternTextFile = new RuntimeFile("pattern-text.mjs", readerFile.name, null);
+const patternTextFile = new RuntimeFile("pattern-text.mjs", readerFile.name, faultFile.name);
 
 // What a file needs that another one needs.
 export function needsOf(name: string): string | null {
+    if (name === libraryFile.name) return libraryFile.needs;
     return name === positionFile.name ? positionFile.needs : null;
 }
 
+export const runtimeFailure = new RuntimeFunction(faultFile, "Failure");
 export const runtimeDivisor = new RuntimeFunction(faultFile, "divisor");
 export const runtimeOverflow = new RuntimeFunction(faultFile, "overflow");
 export const runtimeShift = new RuntimeFunction(faultFile, "shift");
@@ -162,10 +164,11 @@ export const runtimeReadWhole = new RuntimeFunction(libraryFile, "readWhole");
 export const runtimeReadWideWhole = new RuntimeFunction(libraryFile, "readWideWhole");
 export const runtimeReadFloat = new RuntimeFunction(libraryFile, "readFloat");
 export const runtimeKeepRelease = new RuntimeFunction(libraryFile, "keepRelease");
-export const runtimeRejected = new RuntimeFunction(libraryFile, "rejected");
+export const runtimeBackground = new RuntimeFunction(libraryFile, "background");
 export const runtimeObserved = new RuntimeFunction(libraryFile, "observed");
 export const runtimeAbandon = new RuntimeFunction(libraryFile, "abandon");
 export const runtimeReturnIterator = new RuntimeFunction(libraryFile, "returnIterator");
+export const runtimeGuardInputs = new RuntimeFunction(iterableFile, "guardInputs");
 export const runtimeAsyncItems = new RuntimeFunction(iterableFile, "asyncItems");
 export const runtimeItemsOf = new RuntimeFunction(iterableFile, "itemsOf");
 export const runtimeTest = new RuntimeFunction(patternFile, "test");

@@ -161,7 +161,7 @@ function connectParts(program: Program, shapes: Shapes, type: TypeId, around: mu
 
 function connectFields(program: Program, fields: Run<Field>, type: TypeId, around: mut<Graph>, holders: mut<Graph>): void {
     for (let position: uint32 = 0; position < fields.count; position += 1) {
-        const field = program.rows.fields.at(program.rows.pool.at(fields, position));
+        const field = program.field(program.at(fields, position));
         if (!replaceable(program.types, field.type, field.content.mutable())) connect(field.type, type, around, holders);
     }
 }

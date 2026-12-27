@@ -1,41 +1,37 @@
-import type { BodyRows } from "@core/bodies/body";
-import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
+import { Graph } from "@base/order/graph";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { wayClosed } from "@core/bodies/edge";
-import { Fillers } from "@core/bodies/fillers";
-import { Release, type ReleaseList, type ReleaseListId, type ReleaseStep, type ScopeExit } from "@core/bodies/release";
-import type { Verified } from "@core/bodies/verified";
+import { Fillers, wholeSlot } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
-import { Advance, Await, Start, Yield } from "@core/operations/control";
-import type { OperationId } from "@core/operations/operation";
-import { type Cleanup, type Field, FieldPart } from "@core/storage/layout";
-import type { Slot } from "@core/storage/slot";
-import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
-import type { Program, ProgramRows } from "@program/rows/program";
-import { failure } from "@program/targets/exits";
-import { frameBody, makerOf } from "@program/targets/frames";
-import type { Reach } from "@program/targets/reach";
-import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindAsyncSequence, kindCallable, kindTask } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import { Move, Write } from "@core/operations/transfer";
+import { Edge } from "@core/bodies/edge";
+import { Always, EndRemaining, Lose, Possible, Replace, RunEnd, Shorten, Start, Whole } from "@core/bodies/release";
+import type { Verified } from "@core/bodies/verified";
+import { ClosingBody, Raising, Value } from "@core/bodies/ways";
+import { Await, Yield } from "@core/operations/control";
+import { Cleanup, type Field } from "@core/storage/layout";
+import type { Slot, SlotId } from "@core/storage/slot";
+import { type borrow, is, move, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
+import type { Selection } from "@program/targets/selection/selection";
+import { FieldPart } from "@program/types/type-contents";
+import { kindCallable, kindTask } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
-import { codeTask, codeThen, codeUnstarted } from "./diagnostic.js";
+import { codeTask, codeThen } from "./diagnostic.js";
+import type { JavaScriptRequest } from "./request.js";
 
 // A class method is a separate function. Only a property on the result participates in promise resolution.
-function thenable(program: Program, layout: Layout, type: TypeId): boolean {
+function thenable(program: Program, type: TypeId): boolean {
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
         if (program.types.kind(arm).same(kindTask)) return true;
-        const table = program.rows.interfaceLayout(arm);
-        if (table !== null) for (let n: uint32 = 0; n < table.requirements.count; n += 1) {
-            if ((layout.views.name(arm, n) ?? "") === "then") return true;
-        }
-        const fields = program.rows.fieldsOf(arm);
+        const fields = program.fieldsOf(arm);
         if (fields === null) continue;
         for (let j: uint32 = 0; j < fields.count; j += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, j));
+            const field = program.field(program.at(fields, j));
             if (field.name !== "then") continue;
             for (let k: uint32 = 0; k < program.types.memberCount(field.type); k += 1) {
                 if (program.types.kind(program.types.member(field.type, k)).same(kindCallable)) return true;
@@ -45,46 +41,29 @@ function thenable(program: Program, layout: Layout, type: TypeId): boolean {
     return false;
 }
 
-function needsStart(program: Program, layout: Layout, call: Call): boolean {
-    const body = frameBody(program, layout.bodies, call);
-    if (body === null) return false;
-    const code: borrow<Verified> = layout.bodies.code(program, body);
-    for (let i: uint32 = 0; i < code.facts.exits.count(); i += 1) {
-        const exit = code.facts.exits.at(new Id<ScopeExit>(i));
-        if (!exit.edge.way.same(wayClosed) || !is<Start>(code.body.rows.operations.at(exit.edge.operation).operation)) continue;
-        let next = exit.releases;
-        while (next !== null) {
-            const row = code.facts.lists.at(next);
-            const step = code.facts.releases.at(row.step);
-            if (is<Release>(step) && layout.releasing.has(step.type)) return true;
-            next = row.rest;
-        }
-    }
-    return false;
-}
-
-// One plus the field that necessarily releases a task. Only owned fields of a whole
-// value without a hook propagate this fact. Arms, elements and hidden payloads do not.
-function taskFields(program: Program): Uint32Vector {
-    const rows: borrow<ProgramRows> = program.rows;
+// A mandatory owned field makes its ordinary loss certain. An optional
+// payload, a collection or a user end hook can consume it another way.
+function taskFields(program: Program, selection: Selection): Uint32Vector {
     const count = program.types.count();
     let fields = zeros(count);
     let parents = new Graph(count);
     let pending = new Uint32Vector(count);
-    for (let i: uint32 = 0; i < rows.cleanups.count(); i += 1) {
-        const cleanup = rows.cleanups.at(new Id<Cleanup>(i));
-        if (cleanup.hook !== null) continue;
-        const owner = cleanup.type.position;
-        for (let j: uint32 = 0; j < cleanup.parts.count; j += 1) {
-            const part = rows.parts.at(rows.pool.at(cleanup.parts, j));
-            if (!is<FieldPart>(part)) continue;
+    for (let owner: uint32 = 0; owner < count; owner += 1) {
+        const type = new Id<TypeRow>(owner);
+        if (!selection.index.release(type)) continue;
+        const cleanup = program.cleanup(type);
+        if (!is<Cleanup>(cleanup) || cleanup.hook !== null) continue;
+        for (let cursor = selection.contents.first(type); cursor !== 0; cursor = selection.contents.next(cursor)) {
+            const part = selection.contents.edge(cursor);
+            const path = part.path;
+            if (!part.owned || !is<FieldPart>(path)) continue;
             if (!program.types.kind(part.type).same(kindTask)) {
                 parents.connect(part.type.position, owner);
                 continue;
             }
-            const members = rows.fieldsOf(cleanup.type);
+            const members = program.fieldsOf(type);
             if (members !== null) {
-                fields.replace(owner, rows.pool.at(members, part.position).position + 1);
+                fields.replace(owner, program.at(members, path.position).position + 1);
                 pending.append(owner);
             }
             break;
@@ -103,119 +82,103 @@ function taskFields(program: Program): Uint32Vector {
     return move(fields);
 }
 
-// Shared tails and either arms are numbered before their parents. Inspect each list once.
-class Owners {
-    private readonly program: borrow<Program, program>;
-    private readonly code: borrow<Verified, code>;
-    private readonly fillers: origins<Fillers, code>;
-    private lists: Uint32Vector;
-    private readonly fields: borrow<Uint32Vector, fields>;
+// Only a unique supplier identifies a creation site. Stop at an input,
+// a choice or a store that might have been overwritten.
+function creation(program: Program, code: Verified, slot: SlotId): SourceSite | null {
+    const makers = new Fillers(code.body);
+    let current = slot;
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const id = makers.source(current);
+        if (id === null) return null;
+        const row = code.body.row(id);
+        const op = row.operation;
+        if (is<Call>(op)) return siteOf(program, row.origin);
+        if (is<Write>(op) && is<Id<Slot>>(op.value)) current = op.value;
+        else if (is<Move>(op)) {
+            const source = wholeSlot(code.body, op.place);
+            if (source === null) return null;
+            current = source;
+        } else return null;
+    }
+    return null;
+}
 
-    constructor(program: Program, layout: Layout, code: Verified, fields: Uint32Vector) {
-        this.fields = fields;
-        this.program = program;
-        this.code = code;
-        this.fillers = new Fillers(code.body.rows);
-        let advanced = zeros(code.body.rows.slots.count());
-        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const op = code.body.rows.operations.at(id).operation;
-            if (is<Advance>(op)) advanced.replace(op.sequence.position, 1);
-        }
-        this.lists = new Uint32Vector(code.facts.lists.count());
-        for (let j: uint32 = 0; j < code.facts.lists.count(); j += 1) {
-            const row = code.facts.lists.at(new Id<ReleaseList>(j));
-            const step = code.facts.releases.at(row.step);
-            let found: uint32 = 0;
-            if (!is<Release>(step)) {
-                found = this.first(step.first);
-                if (found === 0) found = this.first(step.second);
-            } else if (!step.plain && this.unused(layout, advanced, step)) found = row.step.position + 1;
-            if (found === 0) found = this.first(row.rest);
-            this.lists.append(found);
+function ordinaryLoss(program: Program, code: Verified, fields: Uint32Vector): Refusal | null {
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const start = code.start(id);
+        const answer = code.answer(id);
+        if (start.closing !== null || !is<Possible>(answer)) continue;
+        const site = start.site;
+        const op = is<Edge>(site) ? site.operation : is<Replace>(site) ? site.write : is<Shorten>(site) ? site.call : null;
+        if (op === null) continue;
+        const route = code.route(answer.route);
+        if (is<Raising | ClosingBody>(route.reason)) continue;
+        for (let action = route.first; action !== null; action = code.action(action).then) {
+            const work = code.action(action).work;
+            let type: TypeId | null = null;
+            let slot: SlotId | null = null;
+            if (is<RunEnd>(work)) {
+                const release = code.release(work.step);
+                if (is<Always>(release.when)) {
+                    type = release.type;
+                    slot = wholeSlot(code.body, release.place);
+                }
+            } else if (is<EndRemaining>(work)) {
+                const parts = code.remaining(work.parts);
+                if (is<Whole>(parts.live)) {
+                    slot = parts.source;
+                    type = code.body.slot(parts.source).type;
+                }
+            } else if (is<Lose>(work) && is<Value>(work.result) && work.result.mode.owned()) {
+                type = work.result.type;
+                slot = work.result.slot;
+            }
+            if (type === null) continue;
+            const field = fields.at(type.position);
+            if (field === 0 && !program.types.kind(type).same(kindTask)) continue;
+            const where = siteOf(program, code.body.row(op).origin);
+            let related: SourceSite | null = null;
+            let message = "Await this task, hand it on, or call it as a statement to run it in the background.";
+            if (field !== 0) {
+                const item = program.field(new Id<Field>(field - 1));
+                message = concat(concat("To keep an optional task, make field '", item.name), "' nullable, move the task out and restore null before awaiting it.");
+                const origin = item.origin;
+                if (origin !== null) related = siteOf(program, origin);
+            } else if (slot !== null) related = creation(program, code, slot);
+            let refusal = new Refusal(codeTask, message, where);
+            if (related !== null && related.instance === where.instance && related.source === where.source) refusal.related = related;
+            return move(refusal);
         }
     }
-
-    private first(list: ReleaseListId | null): uint32 { return list === null ? 0 : this.lists.at(list.position); }
-
-    private unused(layout: Layout, advanced: Uint32Vector, step: Release): boolean {
-        const kind = this.program.types.kind(step.type);
-        if (kind.same(kindTask) || this.fields.at(step.type.position) !== 0) return true;
-        if (!kind.same(kindAsyncSequence)) return false;
-        const rows: borrow<BodyRows> = this.code.body.rows;
-        const slot = rows.places.at(step.place).root;
-        if (!is<Id<Slot>>(slot) || advanced.at(slot.position) !== 0) return false;
-        const by = makerOf(rows, this.fillers, slot);
-        if (by === null) return false;
-        const call = rows.operations.at(by).operation;
-        return is<Call>(call) && needsStart(this.program, layout, call);
-    }
-
-    check(id: OperationId, list: ReleaseListId | null): Refusal | null {
-        const found = this.first(list);
-        if (found === 0) return null;
-        const release = this.code.facts.releases.at(new Id<ReleaseStep>(found - 1));
-        if (!is<Release>(release)) return null;
-        const rows: borrow<BodyRows> = this.code.body.rows;
-        const site = siteOf(this.program, rows.operations.at(id).origin);
-        const root = rows.places.at(release.place).root;
-        const field = this.fields.at(release.type.position);
-        if (field !== 0) {
-            const member = this.program.rows.fields.at(new Id<Field>(field - 1));
-            const text = concat(concat("Await the task before storing its result, or make field '", member.name), "' nullable, move the task out and restore null before awaiting it.");
-            const owner = is<Id<Slot>>(root) ? rows.slots.at(root).name : null;
-            let problem = new Refusal(codeTask, text, owner === null ? site : siteOf(this.program, owner.origin));
-            const origin = member.origin;
-            if (origin !== null) problem.related = siteOf(this.program, origin);
-            return problem;
-        }
-        const task = this.program.types.kind(release.type).same(kindTask);
-        const message = task ? "Await this task, hand it on, or call it as a statement to run it in the background."
-            : "Consume this async sequence or pass it on before its inputs need cleanup.";
-        let answer = new Refusal(task ? codeTask : codeUnstarted, message, site);
-        if (is<Id<Slot>>(root)) {
-            const by = makerOf(rows, this.fillers, root);
-            const name = rows.slots.at(root).name;
-            if (by !== null) answer.related = siteOf(this.program, rows.operations.at(by).origin);
-            else if (name !== null) answer.related = siteOf(this.program, name.origin);
-        }
-        return answer;
-    }
+    return null;
 }
 
 function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Vector): Refusal | null {
     const code: borrow<Verified> = layout.bodies.code(program, body);
     const form = layout.bodies.form(program, body);
     const result = code.body.result;
-    const bad = form.waits && !form.yields && result !== null && thenable(program, layout, result.type);
-    const owners = new Owners(program, layout, code, fields);
+    const bad = form.waits && !form.yields && result !== null && thenable(program, result.type);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const row = code.body.rows.operations.at(id);
+        const row = code.body.row(id);
         const operation = row.operation;
         let type: TypeId | null = null;
-        if (is<Await>(operation) && operation.result !== null) type = code.body.rows.slots.at(operation.result).type;
+        if (is<Await>(operation) && operation.result !== null) type = code.body.slot(operation.result).type;
         if (form.waits && is<Yield>(operation)) {
             const value = operation.value;
-            if (is<Id<Slot>>(value)) type = code.body.rows.slots.at(value).type;
+            if (is<Id<Slot>>(value)) type = code.body.slot(value).type;
         }
-        if (bad || (type !== null && thenable(program, layout, type))) {
+        if (bad || (type !== null && thenable(program, type))) {
             return new Refusal(codeThen, "Promise resolution would unwrap this value. Put it in a record before returning or yielding it.", siteOf(program, row.origin));
         }
-        const previous = owners.check(id, code.facts.operations.at(id).previous);
-        if (previous !== null) return previous;
     }
-    for (let j: uint32 = 0; j < code.facts.exits.count(); j += 1) {
-        const exit = code.facts.exits.at(new Id<ScopeExit>(j));
-        if (exit.edge.way.same(wayClosed) || failure(code, exit.edge)) continue;
-        const refusal = owners.check(exit.edge.operation, exit.releases);
-        if (refusal !== null) return refusal;
-    }
-    return null;
+    return ordinaryLoss(program, code, fields);
 }
 
-export function checkAsync(program: Program, layout: Layout, reach: Reach): Refusal | null {
-    const fields = taskFields(program);
-    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
-        const result = bodyOf(program, layout, reach.bodies.at(i), fields);
+export function checkAsync(program: Program, layout: Layout, request: JavaScriptRequest): Refusal | null {
+    const fields = taskFields(program, request.selection);
+    for (let i: uint32 = 0; i < request.bodies.count(); i += 1) {
+        const result = bodyOf(program, layout, request.bodies.at(i), fields);
         if (result !== null) return result;
     }
     return null;
