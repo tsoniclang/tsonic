@@ -86,6 +86,8 @@ Transfer owned arguments into the frame. Keep references tied to all required ba
 
 ## 5. The loop of a thread
 
+Pin the asynchronous program entry once in `run_task`. Pass only the pinned reference through startup and the event loop. Moving the whole future through every layer can exhaust the main stack in a debug build.
+
 Each thread that runs tasks has one `Loop`. Its address is in a variable of the thread.
 
     struct Loop:   ready:       tasks that can go on, in their order
