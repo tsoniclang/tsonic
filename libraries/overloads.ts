@@ -6,9 +6,6 @@ import { nameOf, parameter, spelling } from "./signatures";
 function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
     const subject = receiver ? "receiver" : "input";
     const conversion = input.conversion;
-    if (conversion === "&mut") {
-        item.facts.add(new Fact(subject, position, "writes", "replace", item.link.immediate === "none" ? "none" : "replace"));
-    }
     if (conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {

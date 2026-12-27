@@ -433,6 +433,14 @@ tsonic_runtime.workspace=true
     }
 });
 
+test("the Cargo reader admits both mutable elements and whole mutable inputs", async () => {
+    for (const command of await commandsForInputs()) {
+        const app = mkdtempSync(join(tmpdir(), "rust mut slice ")), write = project(app);
+        write("math/src/lib.rs", "pub fn change(a:&mut [i32], b:&mut i32) { a[0]=7; *b=8; }");
+        write("src/main.ts", 'import { change } from "calc"; export function main(): void { let a: int32[] = [1]; let b: int32 = 0; change(a.slice(0), b); }');
+        commandResult(command, app, "build", 0);
+    }
+});
 // Shared LLD 24 names. Native paths retain exact identifiers, including a pair
 // that would collide if every non-ASCII character became an underscore.
 test("two distinct Unicode Rust functions keep their names at the call site", async () => {
