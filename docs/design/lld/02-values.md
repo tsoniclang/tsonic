@@ -228,7 +228,7 @@ When the columns of a map without gaps have to grow and its table is at least ha
 
 **Shared and Weak.** Keep strong and weak counts beside the payload. Use the upgrade and last-owner rule of shared part 0, Results. The strong owners retain one weak claim through payload cleanup, even if it fails. This keeps the block alive when the last explicit Weak is itself a field. P23 exercises a concurrent upgrade.
 
-Use shared part 24, Structure. Choose plain counts unless the payload may cross. Otherwise use atomic counts. Guard increment and promotion against overflow. Preserve the checked last strong end in either case.
+Use shared part 24, Structure. Choose plain counts unless the payload may cross. Otherwise use atomic counts. Copy with a single increment, relaxed fetch_add for a shared counter. A previous count of zero is a compiler defect. Promotion alone must test for zero before incrementing, using compare_exchange on the shared counter. Abort at a previous count of 0x80000000 or above in either operation. The upper half leaves room for concurrent increments before the process stops. Preserve the checked last strong end in either case.
 
 **Recursive payloads.** Type a handle as a pointer without instantiating its payload inline. Require the native move trait only when actually moving the payload. A lock, map and counted block must support the selected release of each contained value.
 
