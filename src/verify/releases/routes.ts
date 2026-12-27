@@ -8,9 +8,9 @@ import type { Facts, Frame, Outcome } from "../../core/bodies/verified.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
 import { AfterLoop, Breaking, Caller, CallerError, Closer, Closing, ClosingBody, Completed, Context, Continuing,
     type Destination, Empty, EnterBody, ExcludedArm, Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next, Normal,
-    NoSuchOutcome, Paused, Possible, type Proof, type Reason, Raising, Replace, ResumeWaiting, Returning, type Route,
+    NoSuchOutcome, Paused, Possible, ResolvedEffect, type Proof, type Reason, Raising, Replace, ResumeWaiting, Returning, type Route,
     type RouteId, Shorten, type Site, Start, type StartId, Suspend, Unreachable, Value, Void, Waiting, type WaitingId } from "../../core/bodies/ways.js";
-import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope } from "../../core/operations/control.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
@@ -341,7 +341,7 @@ export class Routes {
         this.ordinary(facts, point, start, to);
     }
 
-    private project(this: mut<Routes>, facts: mut<Facts>, point: uint32): void {
+    private project(this: mut<Routes>, facts: mut<Facts>, point: uint32, outcomes: List<Outcome>): void {
         const phase = this.points.phase(point);
         const site = this.points.site(point);
         const id = opAt(site);
@@ -374,6 +374,16 @@ export class Routes {
             this.suspensions.append(point);
             const start = this.enter(facts, new Suspend(id), context, id);
             this.ordinary(facts, point, start, new Paused(id, frame));
+            const op = this.body.row(id).operation;
+            const outcome: Outcome = rowAt(outcomes, id.position);
+            if ((is<Await>(op) || is<Advance>(op)) && !outcome.fails) {
+                this.enter(facts, new Edge(id, wayFailed), context, id);
+                facts.answers.append(new Impossible(facts.proofs.add(new ResolvedEffect())));
+            }
+            if (!outcome.completes) {
+                this.enter(facts, new Edge(id, wayCompleted), context, id);
+                facts.answers.append(new Impossible(facts.proofs.add(new NoSuchOutcome())));
+            }
         } else if (phase === beforeOperation) {
             const op = this.body.row(id).operation;
             if (is<Choose>(op)) {
@@ -438,7 +448,7 @@ export class Routes {
             if (this.points.phase(p) === resuming) this.resume(facts, p);
         }
         for (let p: uint32 = 0; p < this.points.count(); p += 1) {
-            if (this.points.phase(p) !== resuming) this.project(facts, p);
+            if (this.points.phase(p) !== resuming) this.project(facts, p, outcomes);
         }
         this.excluded(facts, outcomes);
     }

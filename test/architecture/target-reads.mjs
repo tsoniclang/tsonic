@@ -172,7 +172,7 @@ allow("program/rows/operands", "Operands");
 allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots");
 allow("program/reads/read-rule", "Placement Original Moment");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
-allow("program/types/type-contents", "TypeContents TypeEdge PartPath");
+allow("program/types/type-contents", "TypeContents TypeEdge PartPath activeType optionalPayload bindingType");
 allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");

@@ -11,7 +11,7 @@ import { AfterLoop, type Answer, Breaking, Closer, Continuing, ExcludedArm, type
     Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route, type Reason, Context, type ClosingId, type WaitingId, type Waiting, type Closing,
     Shorten, type Start, type StartId, Suspend, type Site, Void } from "../../core/bodies/ways.js";
 import { Call } from "../../core/operations/call.js";
-import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
@@ -390,7 +390,7 @@ function validProof(checked: Verified, id: OperationId, site: Site, proof: Proof
     const op = checked.body.rows.operations.at(id).operation;
     const way = site.way;
     if (is<ExcludedArm>(proof)) return is<Choose>(op) && (way.same(wayYes) || way.same(wayNo));
-    if (is<ResolvedEffect>(proof)) return is<Call>(op) && way.same(wayFailed) && !checked.fails(id);
+    if (is<ResolvedEffect>(proof)) return is<Call | Await | Advance>(op) && way.same(wayFailed) && !checked.fails(id);
     if (is<ProvedCheck>(proof)) return way.same(wayFailed) && !checked.fails(id) && !is<Call>(op);
     if (way.same(wayFailed)) return !checked.fails(id);
     if (way.same(wayCompleted)) return !checked.completes(id);

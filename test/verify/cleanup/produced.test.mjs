@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { compileClient } from "../../../bootstrap/client.mjs";
+
+const client = await compileClient("test/verify/cleanup/produced.tsonic.ts");
+const source = text => client.publish(Buffer.from(text));
+
+test("addition publishes a checked body from source", () => {
+    assert.equal(source("export function add(a: int32, b: int32): int32 { return a + b; }"), "ok");
+});
+
+test("the producer publishes a loop with an error, suspension and finalizer", () => {
+    assert.equal(source(`
+class Ticket {
+    n: int32;
+    constructor() { this.n = 1; }
+    @drop drop(this: mut<Ticket>): void { this.n = 0; }
+}
+function more(): boolean { return true; }
+function check(): void { throw new Error("check"); }
+async function tick(): Task<void> { throw new Error("tick"); }
+function record(): void {}
+export async function run(ticket: owned<Ticket>): Task<void> {
+    try {
+        while (more()) {
+            check();
+            await tick();
+        }
+    } finally {
+        record();
+    }
+}`), "ok");
+});
