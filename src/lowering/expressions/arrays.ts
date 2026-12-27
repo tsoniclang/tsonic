@@ -6,7 +6,7 @@ import { builtAdd, builtAppend, builtAppendOwned, builtCount } from "../../types
 import { below, Bound, Compare, Convert, Find } from "../../core/operations/compute.js";
 import { StaticConstant } from "../../core/storage/constant.js";
 import { Choose } from "../../core/operations/control.js";
-import { Origin, roleCondition, roleResult, roleWritten } from "../../core/storage/origin.js";
+import { Origin, patternOrigin, roleCondition, roleResult, roleWritten } from "../../core/storage/origin.js";
 import { ElementStep, type Operand, type PlaceId, type Taken, EntryStep } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
@@ -171,7 +171,11 @@ export class Snapshot implements ImplicitlyCopyable {
             const length = list === null ? extentOf(frame, bound) : lengthOf(frame, row.node, list, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
-            check = frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, below, true, rows.acknowledged(this.id))).position;
+            // A pattern supplies its own index. The expression it takes
+            // apart is the other site of the bound, including in instances.
+            const generated = rows.expressions.at(part.index).node.same(row.node);
+            const site = generated ? patternOrigin(row.node, rows.expressions.at(part.base).node) : new Origin(row.node, roleWritten);
+            check = frame.emit(site, new Bound(left, right, below, true, rows.acknowledged(this.id))).position;
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));
         frame.remember(this.id, step);
