@@ -20,7 +20,7 @@ import type { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { locked, unlock } from "../values/lock.js";
-import { boxes, Chain, cleanupOf, keyed, method, released, releaser } from "./release.js";
+import { Chain, cleanupOf, method, released, releaser } from "./release.js";
 import { leave } from "../values/shared.js";
 import { active } from "../values/union.js";
 import { viewed } from "../values/view.js";
@@ -126,14 +126,11 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     const binding = link.instance(types.program, hook);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
-    let object = value;
-    if (boxes(types.program, types.layout, hook)) {
-        const box = boxed(link, chain, value);
-        const zero = integer(link.tree, 0);
-        inputs.append(box);
-        if (keyed(types.program, types.layout, hook)) inputs.append(zero);
-        object = link.tree.expressions.add(new Element(box, zero));
-    } else inputs.append(value);
+    const box = boxed(link, chain, value);
+    const zero = integer(link.tree, 0);
+    inputs.append(box);
+    inputs.append(zero);
+    const object = link.tree.expressions.add(new Element(box, zero));
     const call = invoke(link.tree, callee, inputs);
     chain.add(link.tree, new Evaluate(call), types.layout.releasing.hookThrows(type));
     return object;
@@ -283,7 +280,7 @@ function releaseHidden(link: mut<Link>, types: Closed, type: TypeId, value: Expr
     const missing = view ? link.tree.expressions.add(keywordNull) : link.tree.expressions.add(keywordEmpty);
     const test = binary(link.tree, operatorNotEqual, callee, missing);
     let inputs = new IdList<Expression>();
-    if (view) inputs.append(viewed(link.tree, types.layout, type, value));
+    if (view) inputs.append(viewed(link.tree, value));
     if (work !== null) inputs.append(work);
     const call = invoke(link.tree, callee, inputs);
     const row = when(link.tree, test, call);

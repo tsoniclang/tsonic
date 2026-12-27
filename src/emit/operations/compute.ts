@@ -1,4 +1,4 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, through, Unary } from "@core/operations/compute";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, through, Unary } from "@core/operations/compute";
 import { Id } from "@base/identity/id";
 import type { OperationId } from "@core/operations/operation";
 import type { Operand, Place } from "@core/storage/place";
@@ -103,8 +103,7 @@ function positionOrder(frame: mut<Frame>, source: Source, id: OperationId, opera
 }
 
 function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
-    operation: Arithmetic | Unary | Compare | Not | Convert | OpenCompute | Test | Find): ExpressionId {
-    if (is<OpenCompute>(operation)) throw new Error("A body of an instance has an operation of a template");
+    operation: Compute): ExpressionId {
     if (is<Find>(operation)) return findEntry(frame, source, id, operation);
     if (is<Arithmetic>(operation)) {
         const left = operand(frame, source, operation.left);
@@ -129,5 +128,6 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
         const value = operand(frame, source, operation.operand);
         return convert(frame, operation, value, operation.fails ? faultSite(source, id, "Convert") : null);
     }
-    return test(frame, source, operation);
+    if (is<Test>(operation)) return test(frame, source, operation);
+    throw new Error("Expected a closed value operation");
 }

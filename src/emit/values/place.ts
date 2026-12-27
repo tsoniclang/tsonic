@@ -5,7 +5,6 @@ import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, t
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Field } from "@core/storage/layout";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
-import type { Loans } from "../../layout/loans/addresses.js";
 import { fieldAt, slotRoot, stepAt, storageDepth, typeAfter } from "../../layout/model/place.js";
 import { ListShape, MapShape, replaceable, SliceShape } from "../../layout/model/shape.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -66,15 +65,10 @@ export function fieldRow(source: Source, type: TypeId, position: uint32): Field 
     return source.program.field(fieldAt(source.program, source.layout.shapes, type, position));
 }
 
-function fieldNode(source: Source, type: TypeId, position: uint32): uint32 {
-    return source.layout.loans.field(fieldAt(source.program, source.layout.shapes, type, position));
-}
-
 // Whether a field has a second one for the key of its loan.
 export function fieldKeyed(source: Source, type: TypeId, position: uint32): boolean {
-    const node = fieldNode(source, type, position);
     const field = fieldRow(source, type, position);
-    return replaceable(source.program.types, field.type, field.content.mutable()) && source.layout.loans.addressed(node) && source.layout.loans.key(node) === null;
+    return replaceable(source.program.types, field.type, field.content.mutable());
 }
 
 // The name of the second field of a loan with an address.
@@ -101,8 +95,6 @@ export function slotValue(frame: mut<Frame>, source: Source, slot: SlotId): Expr
 // The base and the key that a slot holds.
 export function slotAddress(frame: mut<Frame>, source: Source, slot: SlotId): Address {
     const base = slotValue(frame, source, slot);
-    const known = source.layout.loans.key(source.node(slot));
-    if (known !== null) return new Address(base, null, known);
     return new Address(base, source.nested(slot) ? frame.next() : frame.storage.key(slot), null);
 }
 
@@ -214,18 +206,12 @@ function heldAddress(frame: mut<Frame>, source: Source, place: Place, position: 
     const root = place.root;
     if (position === 0) {
         if (!is<Id<Slot>>(root) || !source.addressed(root)) return null;
-        const known = source.layout.loans.key(source.node(root));
-        if (known !== null) return new Address(reached.value, null, known);
         return new Address(reached.value, source.nested(root) ? frame.next() : frame.storage.key(root), null);
     }
     const step = stepAt(source.code.body, place, position - 1);
     if (!is<FieldStep>(step)) throw new Error("Only a slot or a field holds a loan");
     const type = typeBefore(source, place, position - 1);
-    const node = fieldNode(source, type, step.position);
-    const field = fieldRow(source, type, step.position);
-    if (!replaceable(source.program.types, field.type, field.content.mutable()) || !source.layout.loans.addressed(node)) return null;
-    const known = source.layout.loans.key(node);
-    if (known !== null) return new Address(reached.value, null, known);
+    if (!fieldKeyed(source, type, step.position)) return null;
     return new Address(reached.value, member(frame.link.tree, reached.holder, keyField(source, type, step.position)), null);
 }
 
@@ -240,38 +226,35 @@ export class Stored implements ImplicitlyCopyable {
     }
 }
 
-// A loan with an address as the storage of this node takes it: the object itself, the base, or base and key.
-export function handed(tree: mut<Tree>, loans: Loans, address: Address, node: uint32): Stored {
-    if (!loans.addressed(node)) return new Stored(content(tree, address), null);
-    return new Stored(address.base, loans.key(node) === null ? passedKey(tree, address) : null);
-}
-
-// A value that an operation takes. `node` is the storage that gets it, or null if that cannot hold a loan for change.
-export function incoming(frame: mut<Frame>, source: Source, value: Taken, node: uint32 | null): Stored {
-    if (!is<Id<Slot>>(value) || !source.addressed(value)) return new Stored(taken(frame, source, value), null);
-    if (node === null) throw new Error("The storage cannot hold a loan");
+// Feed a location to a change input. Ordinary values and reads use one expression.
+export function incoming(frame: mut<Frame>, source: Source, value: Taken, location: boolean): Stored {
+    if (!location) return new Stored(behind(frame, source, value), null);
+    if (!is<Id<Slot>>(value) || !source.addressed(value)) throw new Error("Expected a location");
     const address = slotAddress(frame, source, value);
-    return handed(frame.link.tree, source.layout.loans, address, node);
+    return new Stored(address.base, address.key);
 }
 
-// The node of a storage that can hold a loan for change.
-export function storageNode(source: Source, id: PlaceId): uint32 | null {
+// Only a slot or a field holds a change loan.
+export function storesAddress(source: Source, id: PlaceId): boolean {
     const place = source.place(id);
     const count = place.steps.count;
-    if (count === 0) return source.node(slotRoot(place));
+    if (count === 0) {
+        const root = place.root;
+        return is<Id<Slot>>(root) && source.addressed(root);
+    }
     const step = stepAt(source.code.body, place, count - 1);
-    return is<FieldStep>(step) ? fieldNode(source, typeBefore(source, place, count - 1), step.position) : null;
+    return is<FieldStep>(step) && fieldKeyed(source, typeBefore(source, place, count - 1), step.position);
 }
 
-// What a place holds, as the slot of the result takes it.
 export function held(frame: mut<Frame>, source: Source, id: PlaceId, result: SlotId): Stored {
     const place = source.place(id);
     const count = place.steps.count;
     const reached = walk(frame, source, place, count);
-    const loan = source.slot(result).content.mutable() && storageNode(source, id) !== null;
-    const address = loan ? heldAddress(frame, source, place, count, reached) : null;
-    if (address === null) return new Stored(reached.value, null);
-    return handed(frame.link.tree, source.layout.loans, address, source.node(result));
+    if (!storesAddress(source, id)) return new Stored(reached.value, null);
+    const address = heldAddress(frame, source, place, count, reached);
+    if (address === null) throw new Error("Expected a loan in storage");
+    if (!source.addressed(result)) return new Stored(content(frame.link.tree, address), null);
+    return new Stored(address.base, address.key);
 }
 
 // The storage itself, also if it holds a loan. Both parts can be the target of an assignment.

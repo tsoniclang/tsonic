@@ -204,7 +204,7 @@ export function joined(frame: mut<Frame>, source: Source, operation: Join): Expr
         const value = source.code.body.taken(source.code.body.at(operation.parts, position));
         const type = partType(source, value);
         const show = shown(source, type);
-        const given = incoming(frame, source, value, null).value;
+        const given = incoming(frame, source, value, false).value;
         parts.append(show === null ? given : frame.link.invoke1(show, given));
         if (position < 2 && (type === null || show !== null || source.layout.shapes.form(type).same(formString))) texts = true;
     }

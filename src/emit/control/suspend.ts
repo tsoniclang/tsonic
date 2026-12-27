@@ -55,11 +55,11 @@ export function start(frame: mut<Frame>, source: Source, projection: Projection,
 export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing: Closing, id: OperationId): void {
     const operation = source.code.body.row(id).operation;
     if (is<Yield>(operation)) {
-        const value = incoming(frame, source, operation.value, null).value;
+        const value = incoming(frame, source, operation.value, false).value;
         if (closing.marks(id)) closing.give(frame, value);
         else wait(frame, value);
     } else if (is<Await>(operation)) {
-        const task = incoming(frame, source, operation.task, null).value;
+        const task = incoming(frame, source, operation.task, false).value;
         const value = frame.link.tree.expressions.add(new Unary(operatorAwait, task));
         const result = operation.result;
         if (result !== null && homes.read(result)) give(frame, source, homes, result, new Stored(value, null));
@@ -68,7 +68,7 @@ export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing
 }
 
 export function background(frame: mut<Frame>, source: Source, operation: Background): void {
-    const task = incoming(frame, source, operation.value, null).value;
+    const task = incoming(frame, source, operation.value, false).value;
     const type = source.program.types.argument(source.slot(operation.value).type, 0);
     let inputs = new IdList<Expression>();
     inputs.append(task);

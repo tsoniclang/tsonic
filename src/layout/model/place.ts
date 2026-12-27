@@ -18,11 +18,6 @@ export function slotRoot(place: Place): Id<Slot> {
     return root;
 }
 
-// The destination of a write to a whole slot.
-export function wholeSlot(place: Place): Id<Slot> | null {
-    return place.steps.count === 0 ? slotRoot(place) : null;
-}
-
 export function rootType(program: Program, rows: Body, place: Place): TypeId {
     const root = place.root;
     return is<Id<Slot>>(root) ? rows.slot(root).type : program.constant(root).type;

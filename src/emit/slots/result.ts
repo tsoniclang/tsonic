@@ -64,7 +64,7 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId): void {
     }
     const home = variable(frame, name, null);
     frame.storage.place(slot, home);
-    if (!source.keyed(slot)) return;
+    if (!source.addressed(slot)) return;
     const key = variable(frame, keyName(name), null);
     frame.storage.setKey(slot, key);
 }

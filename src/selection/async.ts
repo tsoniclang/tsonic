@@ -19,14 +19,10 @@ import { codeTask, codeThen } from "./diagnostic.js";
 import type { JavaScriptRequest } from "./request.js";
 
 // A class method is a separate function. Only a property on the result participates in promise resolution.
-function thenable(program: Program, layout: Layout, type: TypeId): boolean {
+function thenable(program: Program, type: TypeId): boolean {
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
         if (program.types.kind(arm).same(kindTask)) return true;
-        const table = program.interfaceLayout(arm);
-        if (table !== null) for (let n: uint32 = 0; n < table.requirements.count; n += 1) {
-            if ((layout.views.name(arm, n) ?? "") === "then") return true;
-        }
         const fields = program.fieldsOf(arm);
         if (fields === null) continue;
         for (let j: uint32 = 0; j < fields.count; j += 1) {
@@ -120,7 +116,7 @@ function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Ve
     const code: borrow<Verified> = layout.bodies.code(program, body);
     const form = layout.bodies.form(program, body);
     const result = code.body.result;
-    const bad = form.waits && !form.yields && result !== null && thenable(program, layout, result.type);
+    const bad = form.waits && !form.yields && result !== null && thenable(program, result.type);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id);
         const operation = row.operation;
@@ -130,7 +126,7 @@ function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Ve
             const value = operation.value;
             if (is<Id<Slot>>(value)) type = code.body.slot(value).type;
         }
-        if (bad || (type !== null && thenable(program, layout, type))) {
+        if (bad || (type !== null && thenable(program, type))) {
             return new Refusal(codeThen, "Promise resolution would unwrap this value. Put it in a record before returning or yielding it.", siteOf(program, row.origin));
         }
     }

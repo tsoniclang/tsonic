@@ -90,7 +90,7 @@ function elements(frame: mut<Frame>, source: Source, operation: ArrayBuild): Exp
     let items = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.elements.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.elements, position));
-        items.append(incoming(frame, source, value, null).value);
+        items.append(incoming(frame, source, value, false).value);
     }
     return arrayOf(frame.link, shape, items);
 }
@@ -112,7 +112,7 @@ export function build(frame: mut<Frame>, source: Source, homes: Homes, id: Opera
         const value = buildView(frame, source, operation);
         give(frame, source, homes, operation.result, new Stored(value, null));
     } else if (is<Widen>(operation)) {
-        const from = incoming(frame, source, operation.value, null).value;
+        const from = incoming(frame, source, operation.value, false).value;
         const value = widen(frame.link.tree, source.program, source.layout, operation, from);
         give(frame, source, homes, operation.result, new Stored(value, null));
     } else if (is<Join>(operation)) {

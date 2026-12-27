@@ -6,12 +6,12 @@ import { BuiltInTarget, Call } from "@core/operations/call";
 import { resultOf } from "@core/bodies/inputs";
 import { useTake, type Verified } from "@core/bodies/verified";
 import { inputSlot } from "../model/input.js";
-import type { Operation, OperationRow } from "@core/operations/operation";
+import type { Operation } from "@core/operations/operation";
 import type { Place, PlaceId } from "@core/storage/place";
 import { type Slot, type SlotId, SlotUse, temporarySlot } from "@core/storage/slot";
 import { Borrow, Write } from "@core/operations/transfer";
-import { wholeSlot } from "../model/place.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import { wholeSlot } from "@core/bodies/fillers";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 
 export function temporary(rows: Body, id: SlotId): boolean {
     const role = rows.slot(id).role;
@@ -32,8 +32,6 @@ export function replacedBy(rows: Body, operation: Operation): SlotId | null {
 export class PlaceLoans {
     // One more than the borrowed place, or zero.
     private places: Uint32Vector;
-    // How often an operation gives the slot another value as a whole.
-    private readonly writes: Uint32Vector;
 
     constructor(code: Verified) {
         const rows: borrow<Body> = code.body;
@@ -41,9 +39,7 @@ export class PlaceLoans {
         this.places = zeros(count);
         let writes = zeros(count);
         let taken = zeros(count);
-        const allOperations = rows.operationCount();
-        for (let position: uint32 = 0; position < allOperations; position += 1) {
-            const id = new Id<OperationRow>(position);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = rows.row(id).operation;
             const inputs = code.uses(id);
             const replaced = replacedBy(rows, operation);
@@ -56,7 +52,7 @@ export class PlaceLoans {
             const result = resultOf(operation);
             if (result !== null) add(writes, result);
             if (is<Write>(operation)) {
-                const root = wholeSlot(rows.place(operation.place));
+                const root = wholeSlot(rows, operation.place);
                 if (root !== null) add(writes, root);
             } else if (is<Borrow>(operation) && operation.access.mutable()) {
                 if (temporary(rows, operation.result)) this.places.replace(operation.result.position, operation.place.position + 1);
@@ -69,10 +65,7 @@ export class PlaceLoans {
             }
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) if (writes.at(slot) !== 1 || taken.at(slot) !== 0) this.places.replace(slot, 0);
-        this.writes = move(writes);
     }
-
-    written(slot: SlotId): boolean { return this.writes.at(slot.position) !== 0; }
 
     // The place that the loan in the slot names, or null if the slot is something else.
     at(slot: SlotId): PlaceId | null {

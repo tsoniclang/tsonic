@@ -1,3 +1,4 @@
+import { Addresses } from "../../layout/loans/addresses.js";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { TypeId } from "@types/rows/type-rows";
@@ -52,9 +53,11 @@ export class Source {
     private pins: Uint32Vector;
     private iterators: Uint32Vector;
     // Temporaries in the places of both.
+    private readonly addresses: Addresses;
     private kept: Uint32Vector;
 
     constructor(program: Program, layout: Layout, code: Verified, body: uint32, form: BodyForm) {
+        this.addresses = new Addresses(code, layout.shapes);
         this.program = program;
         this.layout = layout;
         this.code = code;
@@ -152,29 +155,20 @@ export class Source {
     // Whether a closure takes the loan in the temporary. Then it uses the place itself, and there is no variable.
     lent(id: SlotId): boolean { return this.captured.at(id.position) !== 0; }
     // The place that a loan only names, or null. Such a loan has no variable either.
-    named(id: SlotId): PlaceId | null { return this.layout.loans.named(this.body, id); }
+    named(id: SlotId): PlaceId | null { return this.addresses.names.at(id); }
     // Whether the slot only says that a place is held. The output has nothing for it.
     pin(id: SlotId): boolean { return this.pins.at(id.position) !== 0; }
-    boxed(id: SlotId): boolean { return this.layout.loans.boxed(this.body, id); }
+    boxed(id: SlotId): boolean { return this.addresses.boxed(id); }
 
-    // The node of a slot that holds a loan for change.
-    node(id: SlotId): uint32 { return this.layout.loans.slot(this.body, id); }
-
-    // Whether the slot holds a base, and its key is somewhere else.
+    // A named local path is already the referent. Other change slots hold a base and key.
     addressed(id: SlotId): boolean {
         const slot = this.slot(id);
-        return replaceable(this.program.types, slot.type, slot.content.mutable()) && this.layout.loans.addressed(this.node(id));
+        return this.named(id) === null && replaceable(this.program.types, slot.type, slot.content.mutable());
     }
 
-    // Whether the key is a value of its own beside the base.
-    keyed(id: SlotId): boolean { return this.addressed(id) && this.layout.loans.key(this.node(id)) === null; }
-
-    // The same for the result of the body.
     returnsKey(): boolean {
         const result = this.code.body.result;
-        if (result === null || !replaceable(this.program.types, result.type, result.content.mutable())) return false;
-        const node = this.layout.loans.result(this.program, this.layout.bodies, this.body);
-        return this.layout.loans.addressed(node) && this.layout.loans.key(node) === null;
+        return result !== null && replaceable(this.program.types, result.type, result.content.mutable());
     }
 
     rootType(place: Place): TypeId { return rootType(this.program, this.code.body, place); }

@@ -115,7 +115,7 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         const diagnostic = files.diagnostic;
         return new JavaScriptEmission(null, diagnostic, move(files));
     }
-    const exports = exportRows(program, layout, links, request.selection.entries);
+    const exports = exportRows(program, links, request.selection.entries);
     const application = program.main !== null;
     if (application) {
         const main = rowAt(request.selection.entries, 0);

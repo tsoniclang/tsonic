@@ -178,7 +178,7 @@ export class PublicTypes {
             if (field.frozen) d.out.text("readonly ");
             property(d.out, field.name);
             d.out.text(": ");
-            if (field.content.mutable() && this.layout.loans.addressed(this.layout.loans.field(id))) {
+            if (replaceable(this.program.types, field.type, field.content.mutable())) {
                 d.out.text("unknown /* borrowed field storage */");
             } else this.write(d, field.type);
             d.out.text("; ");
@@ -234,8 +234,6 @@ export class PublicTypes {
         let first = true;
         for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
             if (!replaceable(types, types.parameterType(type, i), types.parameterAccess(type, i).mutable())) continue;
-            const node = this.layout.loans.functionInput(type, i);
-            if (!this.layout.loans.addressed(node) || this.layout.loans.key(node) !== null) continue;
             d.key(i, first);
             first = false;
         }
@@ -255,37 +253,19 @@ export class PublicTypes {
             d.out.text("arg");
             d.out.text(decimal(i));
             d.out.text(": ");
-            if (place) this.address(d, this.layout.loans.functionInput(type, i), input, i);
+            if (place) this.location(d, input, i);
             else this.write(d, input);
         }
         const result = types.resultType(type);
         const place = replaceable(types, result, types.resultBinding(type).access.mutable());
-        if (place && this.layout.loans.addressed(this.layout.loans.functionResult(this.program, type))) {
-            if (this.layout.loans.key(this.layout.loans.functionResult(this.program, type)) === null) {
-                if (count !== 0) d.out.text(", ");
-                d.out.text("keys: (string | number | null)[]");
-            }
+        if (place) {
+            if (count !== 0) d.out.text(", ");
+            d.out.text("keys: (string | number | null)[]");
             d.out.text(") => object)");
         } else {
             d.out.text(") => ");
             this.write(d, result);
             d.out.text(")");
-        }
-    }
-
-    private address(d: mut<Declaration>, node: uint32, type: TypeId, i: uint32): void {
-        if (!this.layout.loans.addressed(node)) this.write(d, type);
-        else {
-            const key = this.layout.loans.key(node);
-            if (key === null) {
-                this.location(d, type, i);
-            } else {
-                d.out.text("{ ");
-                quote(d.out, key);
-                d.out.text(": ");
-                this.write(d, type);
-                d.out.text(" }");
-            }
         }
     }
 
@@ -324,14 +304,5 @@ export class PublicTypes {
         d.out.text("/* Obtain from the library. The caller cannot build the dispatch table. */ ");
         if (is<InterfaceType>(shape)) this.brand(d, type, this.program.name(shape.declaration));
         else d.out.text("unknown /* unavailable interface */");
-        if (this.layout.views.name(type, 0) === null) return;
-        d.out.text(" & { readonly value: unknown; ");
-        for (let i: uint32 = 0; ; i += 1) {
-            const name = this.layout.views.name(type, i);
-            if (name === null) break;
-            property(d.out, name);
-            d.out.text(": unknown /* dispatch requires the concrete receiver */; ");
-        }
-        d.out.text("}");
     }
 }

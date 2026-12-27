@@ -92,7 +92,7 @@ class Writer {
             if (!this.homes.written(slot)) this.frame.settle(binding);
             const value = reference(this.frame.link.tree, binding);
             hold(this.frame, this.source, slot, value);
-            if (!this.source.keyed(slot)) continue;
+            if (!this.source.addressed(slot)) continue;
             const second = this.frame.link.tree.bindings.add(new Binding(keyName(name)));
             result.append(second);
             if (!this.homes.written(slot)) this.frame.settle(second);
@@ -170,7 +170,7 @@ class Writer {
             if (slot === null) continue;
             if (!source.nested(slot)) continue;
             count += 1;
-            if (source.keyed(slot)) count += 1;
+            if (source.addressed(slot)) count += 1;
         }
         this.frame.take(count);
     }

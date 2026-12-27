@@ -17,7 +17,7 @@ import { domainInt32, domainUInt32 } from "@names/declarations/standard";
 import { isLoop, type Slot, type SlotId } from "@core/storage/slot";
 import { builtCount } from "@types/builtins/operations";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
-import { wholeSlot } from "../../layout/model/place.js";
+import { wholeSlot } from "@core/bodies/fillers";
 import type { Source } from "../frame/source.js";
 import type { Homes } from "../slots/homes.js";
 import { Binding } from "../../tree/binding.js";
@@ -170,7 +170,7 @@ function numberIs(source: Source, id: ConstantId, value: uint32): boolean {
 
 function uses(rows: Body, operand: Operand, slot: SlotId): boolean {
     if (!is<Id<Place>>(operand)) return false;
-    const root = wholeSlot(rows.place(operand));
+    const root = wholeSlot(rows, operand);
     return root !== null && root.same(slot);
 }
 

@@ -8,12 +8,10 @@ import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeRow } from "@types/rows/type-rows";
 import { FixedTypes } from "./fixed.js";
-import { Loans } from "./loans/addresses.js";
 import { SharedMemory } from "./model/memory.js";
 import { ResourceShape, Shapes } from "./model/shape.js";
 import { Threads } from "./counts.js";
 import { Tags } from "./model/union.js";
-import { Views } from "./model/view.js";
 
 // Whether a release does something for a value of the library itself. The garbage collector does the rest for the others.
 function counted(library: Library): boolean {
@@ -40,8 +38,6 @@ export class Layout {
     readonly tags: Tags;
     readonly fixed: FixedTypes;
     readonly releasing: origins<Releasing, selection>;
-    readonly loans: origins<Loans, selection>;
-    readonly views: Views;
     readonly memory: SharedMemory;
     readonly threads: Threads;
 
@@ -54,8 +50,6 @@ export class Layout {
         this.fixed = new FixedTypes(program, shapes, bodies);
         const own = countedTypes(program, shapes);
         this.releasing = new Releasing(program, selection, own);
-        this.loans = new Loans(program, shapes, bodies, selection.loans);
-        this.views = new Views(program);
         this.memory = new SharedMemory(program, shapes);
         this.threads = new Threads(program, shapes, this.memory, selection, worker);
         this.bodies = bodies;

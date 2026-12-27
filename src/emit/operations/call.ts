@@ -8,7 +8,7 @@ import { runtimeFailure, runtimeObserved } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "@core/operations/call";
-import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
 import { appends, type BuiltIn, builtAtomic, builtError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtMutex,
@@ -16,7 +16,8 @@ import { appends, type BuiltIn, builtAtomic, builtError, builtErrorText, builtLo
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { rowCount } from "@platform/list";
-import type { Loans } from "../../layout/loans/addresses.js";
+import { returnsPlace, takesPlace } from "../../layout/loans/forms.js";
+import type { CallSignature } from "@core/storage/signature";
 import { MapShape, replaceable } from "../../layout/model/shape.js";
 import { type Expression, Sequence } from "../../tree/expression.js";
 import { create, type ExpressionId, invoke, member, nothing, reference } from "../frame/expression.js";
@@ -28,13 +29,14 @@ import { mapCall, newMap } from "./map.js";
 import { patternCall } from "../values/pattern.js";
 import { replacedBy } from "../../layout/loans/place.js";
 import { takenType } from "../../layout/model/place.js";
-import { Address, behind, handed, incoming, Stored } from "../values/place.js";
+import { Address, behind, content, incoming, Stored } from "../values/place.js";
 import { assign, give } from "../slots/result.js";
 import { share, upgrade } from "../values/shared.js";
 import type { Source } from "../frame/source.js";
 import { reusesText, textCall } from "../values/text.js";
 import { unknownCall } from "../values/unknown.js";
-import { memberName, receiver } from "../values/view.js";
+import { memberName } from "../../layout/model/view.js";
+import { receiver } from "../values/view.js";
 
 // Whether the operation uses a value that it takes more than once. Then all open expressions get names first.
 export function reusesInput(source: Source, operation: Call): boolean {
@@ -54,43 +56,31 @@ function inputAt(source: Source, operation: Call, position: uint32): Taken {
     return source.code.body.taken(source.code.body.at(operation.inputs, position));
 }
 
-// The storage that gets the input of a function call. Built-ins use their own operations.
-function inputNode(source: Source, operation: Call, position: uint32): uint32 {
+// Requirements carry the receiver and result even when no concrete class is selected.
+function signature(source: Source, operation: Call): CallSignature {
     const target = operation.target;
-    const loans: borrow<Loans> = source.layout.loans;
-    if (is<Id<InstanceKey>>(target)) return loans.input(source.program, source.layout.bodies, target, position);
-    if (is<Id<ExternalKey>>(target)) return loans.outside();
-    if (is<ValueTarget>(target)) return loans.functionInput(takenType(source.program, source.code.body, target.callee), position);
-    if (!is<SlotTarget>(target)) throw new Error("Expected a function call");
-    return loans.member(takenType(source.program, source.code.body, inputAt(source, operation, 0)), target.position, position);
+    if (is<Id<InstanceKey>>(target)) return source.program.instance(target).signature;
+    if (is<Id<ExternalKey>>(target)) return source.program.external(target).signature;
+    if (!is<SlotTarget>(target)) throw new Error("Expected a call with a signature");
+    const type = takenType(source.program, source.code.body, inputAt(source, operation, 0));
+    return source.program.requirement(source.program.requirementAt(type, target.position)).signature;
 }
 
-// The node of the place that a function of the program returns, or null.
-function instanceResult(source: Source, id: InstanceId): uint32 | null {
-    const signature = source.program.instance(id).signature;
-    if (!replaceable(source.program.types, signature.result, signature.content.mutable())) return null;
-    return source.layout.loans.result(source.program, source.layout.bodies, source.layout.bodies.instance(id));
+function locationInput(source: Source, operation: Call, position: uint32): boolean {
+    const target = operation.target;
+    if (!is<ValueTarget>(target)) return takesPlace(source.program, signature(source, operation), position);
+    const type = takenType(source.program, source.code.body, target.callee);
+    const types: borrow<Types> = source.program.types;
+    return replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position).mutable());
 }
 
-// The node of the place that the call returns, or null.
-function resultNode(source: Source, operation: Call): uint32 | null {
+function locationResult(source: Source, operation: Call): boolean {
     const target = operation.target;
-    if (is<Id<InstanceKey>>(target)) return instanceResult(source, target);
-    if (is<Id<ExternalKey>>(target)) {
-        const signature = source.program.external(target).signature;
-        return replaceable(source.program.types, signature.result, signature.content.mutable()) ? source.layout.loans.outside() : null;
-    }
-    if (is<ValueTarget>(target)) {
-        const type = takenType(source.program, source.code.body, target.callee);
-        const types: borrow<Types> = source.program.types;
-        if (!replaceable(types, types.resultType(type), types.resultBinding(type).access.mutable())) return null;
-        return source.layout.loans.functionResult(source.program, type);
-    }
-    if (!is<SlotTarget>(target)) return null;
-    const seen = takenType(source.program, source.code.body, inputAt(source, operation, 0));
-    const known = source.layout.views.function(source.program, seen, target.position);
-    if (known === null || instanceResult(source, known) === null) return null;
-    return source.layout.loans.member(seen, target.position, operation.inputs.count);
+    if (is<BuiltInTarget>(target)) return false;
+    if (!is<ValueTarget>(target)) return returnsPlace(source.program, signature(source, operation));
+    const type = takenType(source.program, source.code.body, target.callee);
+    const types: borrow<Types> = source.program.types;
+    return replaceable(types, types.resultType(type), types.resultBinding(type).access.mutable());
 }
 
 function add(inputs: mut<IdList<Expression>>, value: Stored): void {
@@ -114,12 +104,10 @@ function callee(frame: mut<Frame>, source: Source, target: Target): ExpressionId
 // shape.draw, with shape.value as the first input
 function method(frame: mut<Frame>, source: Source, operation: Call, target: SlotTarget, inputs: mut<IdList<Expression>>): ExpressionId {
     const view = inputAt(source, operation, 0);
-    const seen = takenType(source.program, source.code.body, view);
     const value = behind(frame, source, view);
-    const node = source.layout.loans.member(seen, target.position, 0);
-    const first = receiver(frame.link.tree, source.layout, seen, value, node);
+    const first = receiver(frame.link.tree, value, locationInput(source, operation, 0));
     add(inputs, first);
-    return member(frame.link.tree, value, memberName(source.layout, seen, target.position));
+    return member(frame.link.tree, value, memberName(target.position));
 }
 
 // Static inputs can also have ordinary uses. Only the native operation loses its callable.
@@ -134,7 +122,7 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call): Express
     const start: uint32 = is<SlotTarget>(target) ? 1 : 0;
     const called = is<SlotTarget>(target) ? method(frame, source, operation, target, inputs) : callee(frame, source, target);
     for (let position = start; position < operation.inputs.count; position += 1) {
-        const value = incoming(frame, source, inputAt(source, operation, position), inputNode(source, operation, position));
+        const value = incoming(frame, source, inputAt(source, operation, position), locationInput(source, operation, position));
         if (kernel(source, target, position)) {
             let parts = new IdList<Expression>();
             parts.append(value.value);
@@ -143,22 +131,17 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call): Express
             inputs.append(frame.link.tree.expressions.add(new Sequence(run)));
         } else add(inputs, value);
     }
-    const node = resultNode(source, operation);
-    if (node !== null && source.layout.loans.addressed(node) && source.layout.loans.key(node) === null) {
-        const keys = frame.keys();
-        inputs.append(keys);
-    }
+    if (locationResult(source, operation)) inputs.append(frame.keys());
     return invoke(frame.link.tree, called, inputs);
 }
 
 // The result as its slot takes it.
 function returned(frame: mut<Frame>, source: Source, operation: Call, value: ExpressionId): Stored {
-    const node = resultNode(source, operation);
     const slot = operation.result;
-    if (node === null || slot === null || !source.layout.loans.addressed(node)) return new Stored(value, null);
-    const known = source.layout.loans.key(node);
-    const key = known === null ? frame.returnedKey() : null;
-    return handed(frame.link.tree, source.layout.loans, new Address(value, key, known), source.node(slot));
+    if (slot === null || !locationResult(source, operation)) return new Stored(value, null);
+    const key = frame.returnedKey();
+    if (source.addressed(slot)) return new Stored(value, key);
+    return new Stored(content(frame.link.tree, new Address(value, key, null)), null);
 }
 
 // The call of an operation of the language, or null if nothing is left to do.
@@ -168,7 +151,7 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     let inputs = new IdList<Expression>();
     inputs.append(behind(frame, source, inputAt(source, operation, 0)));
     for (let position: uint32 = 1; position < operation.inputs.count; position += 1) {
-        inputs.append(incoming(frame, source, inputAt(source, operation, position), null).value);
+        inputs.append(incoming(frame, source, inputAt(source, operation, position), false).value);
     }
     const first = inputs.at(0);
     if (wanted.family.same(familyMap) || is<MapShape>(source.layout.shapes.at(target.type))) return mapCall(frame, source, operation, target, inputs);
@@ -195,7 +178,7 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
 // const old = this.count; this.count = 0;
 function replace(frame: mut<Frame>, source: Source, homes: Homes, operation: Call): void {
     const place = behind(frame, source, inputAt(source, operation, 0));
-    const value = incoming(frame, source, inputAt(source, operation, 1), null).value;
+    const value = incoming(frame, source, inputAt(source, operation, 1), false).value;
     const result = operation.result;
     if (result !== null && homes.read(result)) give(frame, source, homes, result, new Stored(place, null));
     assign(frame, place, value);

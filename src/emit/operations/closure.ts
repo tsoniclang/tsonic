@@ -105,7 +105,7 @@ export function captured(frame: mut<Frame>, source: Source, inside: Source, home
         const from = source.code.body.capture(source.code.body.at(operation.captures, position)).value;
         const slot = inside.code.body.at<Slot>(inside.code.body.captures, position);
         const row = inside.slot(slot);
-        const given = incoming(frame, source, from, inside.node(slot));
+        const given = incoming(frame, source, from, inside.addressed(slot));
         const releases = row.content.owned() && inside.layout.releasing.has(row.type);
         if (inside.boxed(slot)) {
             const box = boxed(frame, inside.name(slot), given.value);

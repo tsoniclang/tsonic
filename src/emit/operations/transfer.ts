@@ -6,13 +6,13 @@ import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "@core/oper
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { Element, type Expression, Member, Reference } from "../../tree/expression.js";
 import { Finalized, Protect, type Statement } from "../../tree/statement.js";
-import { wholeSlot } from "../../layout/model/place.js";
+import { wholeSlot } from "@core/bodies/fillers";
 import { keepPlace, lasting } from "./closure.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { copied } from "../adapters/helper.js";
 import type { Homes } from "../slots/homes.js";
-import { held, incoming, keyedField, passedKey, placeAddress, placeValue, storageNode, Stored, stored } from "../values/place.js";
+import { held, incoming, keyedField, passedKey, placeAddress, placeValue, storesAddress, Stored, stored } from "../values/place.js";
 import { assign, give } from "../slots/result.js";
 import type { Source } from "../frame/source.js";
 
@@ -40,15 +40,14 @@ export class Replacement {
 function lend(frame: mut<Frame>, source: Source, operation: Borrow): Stored {
     if (!source.addressed(operation.result)) return new Stored(placeValue(frame, source, operation.place), null);
     const address = placeAddress(frame, source, operation.place);
-    if (!source.keyed(operation.result)) return new Stored(address.base, null);
     const key = passedKey(frame.link.tree, address);
     return new Stored(address.base, key);
 }
 
 // The new value under a name, because the release of the old one comes before the store.
 export function writtenValue(frame: mut<Frame>, source: Source, operation: Write): Stored {
-    const node = storageNode(source, operation.place);
-    const value = incoming(frame, source, operation.value, node);
+    const location = storesAddress(source, operation.place);
+    const value = incoming(frame, source, operation.value, location);
     const kept = frame.keep(value.value, null);
     const key = value.key;
     if (key === null) return new Stored(kept, null);
@@ -71,7 +70,7 @@ export function replace(frame: mut<Frame>, source: Source, homes: Homes, operati
 }
 
 function store(frame: mut<Frame>, source: Source, homes: Homes, operation: Write, value: Stored): void {
-    const slot = wholeSlot(source.place(operation.place));
+    const slot = wholeSlot(source.code.body, operation.place);
     if (slot !== null) {
         give(frame, source, homes, slot, value);
         return;
@@ -82,25 +81,25 @@ function store(frame: mut<Frame>, source: Source, homes: Homes, operation: Write
 
 // The destination is computed before the value.
 function write(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, operation: Write): void {
-    const node = storageNode(source, operation.place);
+    const location = storesAddress(source, operation.place);
     if (homes.literal(id)) {
         // The end of the literal takes the values of all fields.
-        const part = incoming(frame, source, operation.value, node);
+        const part = incoming(frame, source, operation.value, location);
         frame.push(part.value);
         const key = part.key;
         if (key !== null) frame.push(key);
         return;
     }
-    const slot = wholeSlot(source.place(operation.place));
+    const slot = wholeSlot(source.code.body, operation.place);
     if (slot !== null) {
-        const value = incoming(frame, source, operation.value, node);
+        const value = incoming(frame, source, operation.value, location);
         const from = operation.value;
         const plain = is<Id<Slot>>(from) && homes.placedValue(from) && ownRead(frame, value.value);
         if (homes.read(slot) || !plain) give(frame, source, homes, slot, value);
         return;
     }
     const target = stored(frame, source, operation.place);
-    const value = incoming(frame, source, operation.value, node);
+    const value = incoming(frame, source, operation.value, location);
     put(frame, target, value);
 }
 

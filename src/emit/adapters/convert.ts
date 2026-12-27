@@ -345,9 +345,6 @@ function optional(link: mut<Link>, types: Closed, way: Passage, value: Expressio
     return link.tree.expressions.add(new Choice(test, empty, there));
 }
 
-// Whether a place has two inputs of the function: the base and the key.
-function keyed(types: Closed, node: uint32): boolean { return types.layout.loans.addressed(node) && types.layout.loans.key(node) === null; }
-
 // A function that converts what it gets in one direction and what it gives in the other.
 function between(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
     const rest = kindOf(link, way).same(convertRest);
@@ -361,7 +358,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         const input = reference(link.tree, binding);
         const type = types.program.types.parameterType(way.type, position);
         const place = replaceable(types.program.types, type, types.program.types.parameterAccess(way.type, position).mutable());
-        if (place && keyed(types, types.layout.loans.functionInput(way.type, position))) {
+        if (place) {
             const key = link.tree.bindings.add(new Binding(null));
             parameters.append(key);
             inputs.append(input);
@@ -376,7 +373,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         part = link.links.functions.conversions.after(part);
     }
     const given = types.program.types.resultType(way.type);
-    if (replaceable(types.program.types, given, types.program.types.resultBinding(way.type).access.mutable()) && keyed(types, types.layout.loans.functionResult(types.program, way.type))) {
+    if (replaceable(types.program.types, given, types.program.types.resultBinding(way.type).access.mutable())) {
         const keys = link.tree.bindings.add(new Binding(null));
         parameters.append(keys);
         inputs.append(reference(link.tree, keys));

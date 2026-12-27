@@ -15,7 +15,8 @@ import { partSlots, resultOf } from "@core/bodies/inputs";
 import { inputSlot } from "../../layout/model/input.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { replacedBy } from "../../layout/loans/place.js";
-import { slotRoot, storageDepth, wholeSlot } from "../../layout/model/place.js";
+import { wholeSlot } from "@core/bodies/fillers";
+import { slotRoot, storageDepth } from "../../layout/model/place.js";
 import type { Projection } from "@program/targets/control/releases";
 import { type Levels, Spot } from "./levels.js";
 import { same } from "../adapters/helper.js";
@@ -180,7 +181,7 @@ export class Homes {
         const rows: borrow<Body> = source.code.body;
         const write = rows.row(id).operation;
         if (!is<Write>(write)) throw new Error("Expected the write that takes the value");
-        const root = wholeSlot(rows.place(write.place));
+        const root = wholeSlot(rows, write.place);
         if (root === null || isResult(rows.slot(root))) return null;
         return this.starts.at(root.position) !== 0 && this.writers.at(root.position) === id.position + 1 ? root : null;
     }
@@ -313,20 +314,12 @@ export class Homes {
         }
     }
 
-    // A closure uses the captured place itself. If it replaces a whole variable, this is one more write.
+    // A change capture shares its root cell with the caller.
     private captures(this: mut<Homes>, source: Source, levels: Levels, build: ClosureBuild, spot: Spot): void {
         const rows: borrow<Body> = source.code.body;
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
             const id = rows.capture(rows.at(build.captures, position)).source;
             this.place(source, levels, id, spot);
-            const place = rows.place(id);
-            const root = slotRoot(place);
-            if (!source.slot(root).content.owned() || source.boxed(root)) continue;
-            if (storageDepth(rows, source.layout.shapes, place, source.slot(root).type) !== 0) continue;
-            const node = source.layout.loans.capture(source.program, source.layout.bodies, build.body, position);
-            if (!source.layout.loans.replaced(node)) continue;
-            const count = this.writes.at(root.position) + 1;
-            this.writes.replace(root.position, count);
         }
     }
 

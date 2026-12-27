@@ -5,16 +5,15 @@ import { operatorAwait } from "../../tree/operator.js";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { isLocal } from "@core/storage/slot";
-import type { InstanceId } from "@core/storage/key";
 import { ByFlag, type Release } from "@core/bodies/release";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
-import { Cleanup, FieldPart } from "@core/storage/layout";
+import { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
-import { wholeSlot } from "../../layout/model/place.js";
-import { ArrayShape, HandleShape, ObjectShape, ResourceShape } from "../../layout/model/shape.js";
+import { wholeSlot } from "@core/bodies/fillers";
+import { ArrayShape, ResourceShape } from "../../layout/model/shape.js";
 import { Element, type Expression, Reference } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { Evaluate, Finalized, Group, Protect, type Statement } from "../../tree/statement.js";
@@ -97,37 +96,8 @@ export function released(link: mut<Link>, program: Program, layout: Layout, type
 // The function that releases a value of the type, or `null`.
 export function releaser(link: mut<Link>, program: Program, layout: Layout, type: TypeId): ExpressionId {
     if (!layout.releasing.has(type)) return nothing(link.tree);
-    const shape = layout.shapes.at(type);
-    if (is<ObjectShape | HandleShape>(shape)) {
-        const cleanup = cleanupOf(program, type);
-        const hook = cleanup.hook;
-        if (hook !== null && !partsMatter(program, layout, cleanup) && !boxes(program, layout, hook)) {
-            const binding = link.instance(program, hook);
-            return reference(link.tree, binding);
-        }
-    }
     const own = link.release(type);
     return reference(link.tree, own);
-}
-
-// Whether the hook takes the address of the object. It has the object as its only input.
-export function boxes(program: Program, layout: Layout, hook: InstanceId): boolean {
-    const node = layout.loans.input(program, layout.bodies, hook, 0);
-    return node !== null && layout.loans.addressed(node);
-}
-
-// Whether the address has a key that is passed.
-export function keyed(program: Program, layout: Layout, hook: InstanceId): boolean {
-    const node = layout.loans.input(program, layout.bodies, hook, 0);
-    return node !== null && layout.loans.key(node) === null;
-}
-
-function partsMatter(program: Program, layout: Layout, cleanup: Cleanup): boolean {
-    for (let position: uint32 = 0; position < cleanup.parts.count; position += 1) {
-        const part = program.part(program.at(cleanup.parts, position));
-        if (is<FieldPart>(part) && layout.releasing.has(part.type)) return true;
-    }
-    return false;
 }
 
 // Changes and guards belong to the action. The call itself only needs the place.
@@ -153,7 +123,7 @@ export function release(frame: mut<Frame>, source: Source, step: Release, fails:
 function endArray(frame: mut<Frame>, source: Source, step: Release): Statement | null {
     const shape = source.layout.shapes.at(step.type);
     if (!is<ArrayShape>(shape) || shape.length === 0 || shape.length > 8 || is<ByFlag>(step.when)) return null;
-    const slot = wholeSlot(source.place(step.place));
+    const slot = wholeSlot(source.code.body, step.place);
     if (slot === null || !isLocal(source.slot(slot)) || !source.slot(slot).content.owned()) return null;
     if (source.addressed(slot) || source.lent(slot) || source.boxed(slot) || source.iterator(step.place)) return null;
     if (source.layout.releasing.throws(shape.element)) return null;

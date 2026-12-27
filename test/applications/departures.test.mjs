@@ -21,7 +21,7 @@ async function emitted(name) {
     return compiled(example.content);
 }
 
-async function compiled(content, guard) {
+async function compiled(content, guard, signature) {
     const input = projectOf(content);
     const { program, outcome } = compiler(api, null).prepare(input);
     assert.ok(program, JSON.stringify(outcome));
@@ -33,6 +33,10 @@ async function compiled(content, guard) {
     const { project, diagnostic, internal } = api.emitJavaScript(request, api.createOptions(false));
     assert.equal(internal, null);
     assert.equal(diagnostic, null);
+    if (signature !== undefined) {
+        const { parameters, result } = project.exports[0];
+        assert.deepEqual([parameters, result], signature);
+    }
     if (guard !== undefined) {
         const code = project.files.map(row => row.text).join("\n");
         assert.equal(code.includes("guardInputs"), guard);
@@ -82,4 +86,28 @@ test("an async generator with no visible input end uses the native iterator", as
         "export async function run(): Task<int32> { for await (const n of rows(42)) return n; return 0; }",
     ] }, false);
     assert.equal(await run(), 42);
+});
+
+test("a field loan always returns its object and key to an outside caller", async () => {
+    const run = await compiled({ library: true, source: [
+        "class Pair { left: int32; right: int32; constructor() { this.left = 1; this.right = 2; } }",
+        "function left(p: mut<Pair>): mut<int32> { return p.left; }",
+        "export function run(p: mut<Pair>): mut<int32> { return left(p); }",
+    ] }, undefined, [["Location"], "Location"]);
+    const pair = { left: 41, right: 7 }, keys = [];
+    const base = run({ current: pair }, "current", keys);
+    assert.equal(base, pair);
+    assert.deepEqual(keys, ["left"]);
+    base[keys[0]] += 1;
+    assert.deepEqual(pair, { left: 42, right: 7 });
+});
+
+test("a change input keeps both words even when the function only changes a field", async () => {
+    const run = await compiled({ library: true, source: [
+        "class Counter { n: int32; constructor() { this.n = 1; } }",
+        "export function run(c: mut<Counter>, amount: int32): void { c.n += amount; }",
+    ] }, undefined, [["Location", "Direct"], "Direct"]);
+    const row = [{ n: 3 }, { n: 40 }];
+    run(row, 1, 2);
+    assert.deepEqual(row, [{ n: 3 }, { n: 42 }]);
 });
