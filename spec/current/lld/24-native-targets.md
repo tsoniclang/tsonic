@@ -21,6 +21,7 @@ These are internal interfaces between shared and the writers. They are not a pub
 | `types` and `core` | Only the identifiers, enums, operation, operand, signature, checked body, result and storage row types of part 0, the closed type forms of part 1, the tests on those forms and the operation constants of part 0. Read a row only through its body or Program. No construction of a verified row. |
 | `program/rows` | Program and the return types of the queries of part 0 sections 6 and 7. A read-only projection of those fields. No mutation of the source tables. |
 | `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess and the [placement view](00-program.md#placement-at-one-use). Read ordered operation and action uses. They cannot grant a loan or add a destination. |
+| `program/targets/releasing`, `program/targets/shared-owners` | Construct `Releasing(program, selected, own)` and `SharedOwners(program, selected)` for the same selection. Read has, throws, hookThrows, group and reached, cross respectively. |
 | `program/targets` | The read-only kernel plan of part 25 for selected launches and the selection and facts below and their projections. Only a selected program supplies checked results. The writer supplies entries, marked external uses, storage needs and its available links. |
 | Shared queries for loans, names and target access | LoanFlow, LoanSources, the projection and crossing queries of part 0, selected public names, checked attributes and the operations allowed by parts 27 to 30. No target invokes verification, typing, lowering, instance creation or the evaluator to replace an answer. |
 | Writing source text | Shared output buffers, escaping, Unicode data, pattern reader, manifest and source location utilities. They consume text or the rows above. They cannot inspect bodies by another route. |
@@ -105,6 +106,10 @@ The received and supplied sets of `Outside` also answer whether a function type 
 | --- | --- |
 | `startsTask` | each body with the form of an async function or of an async generator, each reached `Background` operation and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
 | `uses(constants, externals)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one, and each call of a marked external function. The backend marks the constants that its platform makes at run time, and the functions whose link asks for the object. |
+
+For `Releasing(program, selected, own)`, give one native storage bit per type. `has(type)` includes that storage, a language cleanup and observable ends through owned parts. `throws(type)`, `hookThrows(type)` and `group(type)` read the selection’s type contents unchanged. Use the action’s failure answer for a particular end. Two suppliers of the same task type can differ on close.
+
+`SharedOwners(program, selected)` follows the exposure edges from selected external applications and library entries. `reached(type)` tests exposure. `cross(payload)` tests whether a Shared or Weak of the payload is exposed. Neither query grants a transfer.
 
 Something is reached by one of two questions exactly if one of the answers says so, so a backend that has one object for both asks both.
 
