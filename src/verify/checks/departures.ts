@@ -231,19 +231,16 @@ function siteKey(site: Site): uint32 | null {
     if (is<EnterBody>(site)) return 11;
     return is<Empty>(site) ? 12 : 13;
 }
-
 function siteIndex(site: Site): uint32 {
     const operation = operationOf(site);
     if (operation !== null) return operation.position;
     if (is<Empty>(site)) return site.block.position;
-    if (is<FailedEnd>(site)) return site.action.position;
-    return 0;
+    return is<FailedEnd>(site) ? site.action.position : 0;
 }
 
 function intern(keys: mut<PairIndex>, a: uint32, b: uint32): uint32 {
     const next = keys.count();
-    const prior = keys.insert(a, b, next);
-    return prior === null ? next : prior;
+    return keys.insert(a, b, next) ?? next;
 }
 
 // The waiting and closing links are both part of the local site key.
