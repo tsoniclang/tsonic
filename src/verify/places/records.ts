@@ -1,3 +1,4 @@
+import { CaptureSlot, isTemporary, type SlotId } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -5,7 +6,7 @@ import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Facts } from "../../flow/facts.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import type { Evidence } from "../state/evidence.js";
+import { dutyRelease, type Evidence } from "../state/evidence.js";
 import { type Entry, Journal, Misuse } from "./journal.js";
 import { Comparisons } from "./demands.js";
 import { Lists } from "./lists.js";
@@ -52,6 +53,13 @@ export class Records {
         this.recording = everything;
         this.spilled = null;
         this.returns = new Returns(body);
+    }
+
+    needsFrame(id: SlotId): boolean {
+        const row = this.body.rows.slots.at(id);
+        if (is<CaptureSlot>(row.role)) return false;
+        const implicit = row.name === null && (!isTemporary(row) || !row.content.owned());
+        return implicit || this.subjects.lenient(this.subjects.slot(id)).same(dutyRelease);
     }
 
     // Something about a finding, and something that the facts need.

@@ -159,7 +159,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) return null;
     const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) return null;
-    crossed(handover, rule.records, survivors);
+    crossed(handover, rule.records);
     relate(handover.threads, handover.owner, rule.records, outcomes, new Reading(course, suppliers));
     const error = new Id<Slot>(course.body.slotCount());
     let routes = new Routes(rule.records, error, facts);

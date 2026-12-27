@@ -9,8 +9,8 @@ import { Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import type { Ledger } from "./access.js";
-import { independent } from "./overlap.js";
+import { independent, type Ledger } from "./access.js";
+
 import { calleeOf, inputOf } from "../effects/course.js";
 import { Access, by, Entry, granted, type Reached, Way } from "../state/entries.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";

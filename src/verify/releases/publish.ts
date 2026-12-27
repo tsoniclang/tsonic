@@ -27,7 +27,7 @@ import type { Fallible } from "../obligations/fallible.js";
 import { NewPlace, Replacement, type Entry } from "../places/journal.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, noReleases, OwnerStep, PartStep } from "../places/lists.js";
 import type { Records } from "../places/records.js";
-import type { UseEvidence, UseRights } from "../places/uses.js";
+import type { UseEvidence, UseRights } from "../places/chains.js";
 import { dutyNothing, dutyPlain } from "../state/evidence.js";
 import { present, unsure } from "../state/state.js";
 import { failedEnd, type Points } from "../state/recording.js";

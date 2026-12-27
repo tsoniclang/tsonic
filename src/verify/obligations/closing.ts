@@ -1,3 +1,4 @@
+import { part } from "../places/conflicts.js";
 import { endUses } from "../places/uses.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -135,7 +136,7 @@ export class Closing {
     // What is still lent from the scope is broken.
     quit(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId, operation: OperationId): void {
         const kept = this.outliving(ledger, operation);
-        ledger.part(held, scope, kept);
+        part(ledger, held, scope, kept);
     }
 
     // The slots of the scope hold nothing any more.

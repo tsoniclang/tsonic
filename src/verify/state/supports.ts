@@ -8,14 +8,17 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import type { Facts } from "../../flow/facts.js";
 import type { Region } from "../../flow/regions.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { Entry, Status } from "./entries.js";
+import { type Crossing, Entry, Status } from "./entries.js";
 
 // What is known about the loan in a cell. It cannot be used any more if an operation has broken it.
 export class Support implements ImplicitlyCopyable {
     readonly entries: SetId<Entry>;
     readonly breaks: SetId<OperationRow>;
 
-    constructor(entries: SetId<Entry>, breaks: SetId<OperationRow>) {
+    readonly waits: SetId<Crossing>;
+
+    constructor(entries: SetId<Entry>, breaks: SetId<OperationRow>, waits: SetId<Crossing>) {
+        this.waits = waits;
         this.entries = entries;
         this.breaks = breaks;
     }
@@ -36,6 +39,8 @@ export class Supports {
     cells: IdSets<Region>;
     entries: IdSets<Entry>;
     operations: IdSets<OperationRow>;
+    waits: IdSets<Crossing>;
+    private pending: PairIndex;
     private entryRows: Arena<Entry>;
     private paths: PairIndex;
     private views: PairIndex;
@@ -51,6 +56,8 @@ export class Supports {
         this.cells = new IdSets<Region>();
         this.entries = new IdSets<Entry>();
         this.operations = new IdSets<OperationRow>();
+        this.waits = new IdSets<Crossing>();
+        this.pending = new PairIndex();
         this.entryRows = new Arena<Entry>();
         this.paths = new PairIndex();
         this.views = new PairIndex();
@@ -62,7 +69,7 @@ export class Supports {
         this.known = new PairIndex();
         this.ways = new Uint32Vector(0xffff_ffff);
         this.known.insert(0, 0, 0);
-        this.rows.add(new Support(noMembers<Entry>(), noMembers<OperationRow>()));
+        this.rows.add(new Support(noMembers<Entry>(), noMembers<OperationRow>(), noMembers<Crossing>()));
     }
 
     at(id: SupportId): Support { return this.rows.at(id); }
@@ -120,13 +127,29 @@ export class Supports {
             const row = this.entryAt(id, i);
             result = this.withEntry(result, row.cleaning());
         }
-        return result;
+        const waits = this.at(id).waits;
+        return this.waiting(result, waits);
     }
 
     private intern(this: mut<Supports>, row: Support): SupportId {
         const next = this.rows.count();
         const known = this.known.insert(row.entries.position, row.breaks.position, next);
         return known === null ? this.rows.add(row) : new Id<Support>(known);
+    }
+
+    private waiting(this: mut<Supports>, id: SupportId, waits: SetId<Crossing>): SupportId {
+        if (waits.same(noMembers<Crossing>())) return id;
+        const prior = this.pending.insert(id.position, waits.position, this.rows.count());
+        if (prior !== null) return new Id<Support>(prior);
+        const row = this.at(id);
+        return this.rows.add(new Support(row.entries, row.breaks, waits));
+    }
+
+    delay(this: mut<Supports>, id: SupportId, grant: Id<Crossing>): SupportId {
+        const row = this.at(id);
+        const value = this.intern(new Support(row.entries, row.breaks, noMembers<Crossing>()));
+        const waits = this.waits.add(row.waits, grant);
+        return this.waiting(value, waits);
     }
 
     // The set of witnesses accelerates the common no-error query. It is
@@ -137,7 +160,8 @@ export class Supports {
         const entries = this.entries.add(before.entries, entry);
         const cut = row.status.cut;
         const breaks = cut === null ? before.breaks : this.operations.add(before.breaks, cut);
-        return this.intern(new Support(entries, breaks));
+        const value = this.intern(new Support(entries, breaks, noMembers<Crossing>()));
+        return this.waiting(value, before.waits);
     }
 
     brokenAt(this: mut<Supports>, id: SupportId, index: uint32, by: OperationId): SupportId {
@@ -158,7 +182,8 @@ export class Supports {
             const hit = cuts.lookup(entry.position, 0) !== null;
             result = this.withEntry(result, hit ? row.changed(row.status.broken(by)) : row);
         }
-        return result;
+        const waits = this.at(id).waits;
+        return this.waiting(result, waits);
     }
 
     brokenBy(this: mut<Supports>, id: SupportId, operation: OperationId): SupportId {
@@ -167,7 +192,8 @@ export class Supports {
             const row = this.entryAt(id, i);
             result = this.withEntry(result, row.changed(row.status.broken(operation)));
         }
-        return result;
+        const waits = this.at(id).waits;
+        return this.waiting(result, waits);
     }
 
     // Ignore witnesses only to trace the cause of a diagnostic.
@@ -179,7 +205,8 @@ export class Supports {
             const status = new Status(row.status.grant, null, row.status.suspended);
             result = this.withEntry(result, row.changed(status));
         }
-        return result;
+        const waits = this.at(id).waits;
+        return this.waiting(result, waits);
     }
 
     union(this: mut<Supports>, left: SupportId, right: SupportId): SupportId {
@@ -188,7 +215,9 @@ export class Supports {
         const second = this.at(right);
         const entries = this.entries.union(first.entries, second.entries);
         const breaks = this.operations.union(first.breaks, second.breaks);
-        return this.intern(new Support(entries, breaks));
+        const waits = this.waits.union(first.waits, second.waits);
+        const value = this.intern(new Support(entries, breaks, noMembers<Crossing>()));
+        return this.waiting(value, waits);
     }
 }
 

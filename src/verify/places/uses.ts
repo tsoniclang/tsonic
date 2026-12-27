@@ -1,16 +1,10 @@
 import { Id } from "../../base/identity/id.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
 import { type OperandUse, orderedUses } from "../../core/bodies/uses.js";
-import { type Facts, useLend, usePut } from "../../core/bodies/verified.js";
-import type { Support, Start, StartId } from "../../core/bodies/release.js";
-import { Limits } from "./limits.js";
+import { useLend, usePut } from "../../core/bodies/verified.js";
 import { Place, type PlaceId } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { Chains, collect, Link, type Path, Trace } from "./chains.js";
-import { NewPlace } from "./journal.js";
-import type { Records } from "./records.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { Link, type Path, Trace } from "./chains.js";
 import { IdList } from "../../base/identity/list.js";
 import { noMembers } from "../../base/identity/sets.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -18,10 +12,13 @@ import type { Edge } from "../../core/bodies/edge.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Region, RegionId } from "../../flow/regions.js";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Ledger } from "./access.js";
 import { relays } from "../state/arms.js";
 import type { Lending, SupportId } from "../state/supports.js";
+import { Borrow, Pin } from "../../core/operations/transfer.js";
+import { mutablePassing, readPassing } from "../../types/rows/type-rows.js";
+import type { Entry } from "../state/entries.js";
 
 // A temporary was filled by `since`. What was broken before has been reported there.
 export class Window implements ImplicitlyCopyable {
@@ -260,110 +257,102 @@ export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, fo
     }
 }
 
-export class UseRights implements ImplicitlyCopyable {
-    readonly support: Run<Support>;
-    readonly until: Run<Start>;
+class Candidate implements ImplicitlyCopyable {
+    readonly cell: RegionId;
+    readonly entry: Entry;
+    readonly required: boolean;
 
-    constructor(support: Run<Support>, until: Run<Start>) {
-        this.support = support;
-        this.until = until;
+    constructor(cell: RegionId, entry: Entry, required: boolean) {
+        this.cell = cell;
+        this.entry = entry;
+        this.required = required;
     }
 }
 
-export class UseEvidence {
-    private rows: List<List<Trace>>;
-    private operations: PairIndex;
-    private actions: PairIndex;
-    private live: PairIndex;
-    chains: Chains;
-    private limits: Limits;
-
-    constructor() {
-        this.rows = createList<List<Trace>>();
-        this.operations = new PairIndex();
-        this.actions = new PairIndex();
-        this.live = new PairIndex();
-        this.chains = new Chains();
-        this.limits = new Limits();
+function source(ledger: Ledger, entry: Entry): Path {
+    const grant = entry.status.grant;
+    if (grant !== null) {
+        const op = ledger.body.row(grant).operation;
+        if (is<Borrow>(op)) return op.place;
+        if (is<Pin>(op)) return op.place;
     }
+    return ledger.rootOf(entry.region);
+}
 
-    start(this: mut<UseEvidence>, point: uint32, id: StartId): void {
-        this.limits.start(point, id);
+class Visit implements ImplicitlyCopyable {
+    readonly current: Candidate;
+    readonly index: uint32;
+    readonly previous: uint32 | null;
+
+    constructor(current: Candidate, index: uint32, previous: uint32 | null) {
+        this.current = current;
+        this.index = index;
+        this.previous = previous;
     }
+}
 
-    note(this: mut<UseEvidence>, operation: OperationId | null, index: uint32, row: Trace, waiting: boolean): void {
-        const count = rowCount(this.rows);
-        const prior = operation === null ? this.actions.insert(row.point, index, count)
-            : waiting ? this.live.insert(operation.position, index, count) : this.operations.insert(operation.position, index, count);
-        if (prior === null) appendRow(this.rows, createList<Trace>());
-        let traces: mut<List<Trace>> = editRow(this.rows, prior ?? count);
-        appendRow(traces, row);
-        if (waiting) return;
-        let link = this.chains.at(row.root);
-        while (true) {
-            const child = link.child;
-            if (link.required || child === null) this.limits.use(link.grant, row.point);
-            if (child === null) break;
-            link = this.chains.at(child);
+function repeated(path: List<Visit>, at: uint32, cell: RegionId): boolean {
+    let i: uint32 | null = at;
+    while (i !== null) {
+        const visit = rowAt(path, i);
+        if (visit.current.cell.same(cell)) return true;
+        i = visit.previous;
+    }
+    return false;
+}
+
+// Through is transitive. Do not present a grandparent as a separate source.
+function indirect(ledger: Ledger, choices: List<Candidate>, candidate: Candidate): boolean {
+    for (let j: uint32 = 0; j < rowCount(choices); j += 1) {
+        const other = rowAt(choices, j);
+        if (other.cell.same(candidate.cell)) continue;
+        if (!ledger.supports.cells.contains(other.entry.way.through, candidate.cell)) continue;
+        if (!ledger.supports.cells.contains(candidate.entry.way.through, other.cell)) return true;
+    }
+    return false;
+}
+
+function parents(ledger: mut<Ledger>, held: Lending, visits: List<Visit>, at: uint32, result: mut<List<Candidate>>): void {
+    const entry = rowAt(visits, at).current.entry;
+    const cells = entry.way.through;
+    for (let j: uint32 = 0; j < ledger.supports.cells.count(cells); j += 1) {
+        const cell = ledger.supports.cells.at(cells, j);
+        if (repeated(visits, at, cell)) continue;
+        const required = ledger.supports.cells.contains(entry.way.needs, cell);
+        const support = ledger.supportOf(held, cell);
+        for (let k: uint32 = 0; k < ledger.supports.entryCount(support); k += 1) {
+            const other = ledger.supports.entryAt(support, k);
+            if (other.status.cut !== null || !ledger.storage.regions.overlaps(entry.region, other.region)) continue;
+            appendRow(result, new Candidate(cell, other, required));
         }
     }
+}
 
-    private publish(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        index: uint32 | null, point: uint32 | null): UseRights {
-        if (index === null) {
-            const first = facts.pool.count();
-            return new UseRights(new Run<Support>(first, 0), new Run<Start>(first, 0));
+function visit(ledger: mut<Ledger>, visits: mut<List<Visit>>, next: Candidate, prior: uint32 | null): void {
+    const child = prior === null ? null : rowAt(visits, prior).index;
+    const access = next.entry.access.changes ? mutablePassing : readPassing;
+    const link = new Link(source(ledger, next.entry), access, next.entry.status.grant, next.required, child);
+    const index = ledger.uses.chains.add(link);
+    appendRow(visits, new Visit(next, index, prior));
+}
+
+export function collect(ledger: mut<Ledger>, held: Lending, cell: RegionId, roots: mut<List<uint32>>): void {
+    const support = ledger.supportOf(held, cell);
+    let visits = createList<Visit>();
+    for (let i: uint32 = 0; i < ledger.supports.entryCount(support); i += 1) {
+        const entry = ledger.supports.entryAt(support, i);
+        if (entry.status.cut === null) visit(ledger, visits, new Candidate(cell, entry, false), null);
+    }
+    for (let i: uint32 = 0; i < rowCount(visits); i += 1) {
+        let choices = createList<Candidate>();
+        parents(ledger, held, visits, i, choices);
+        const before = rowCount(visits);
+        for (let j: uint32 = 0; j < rowCount(choices); j += 1) {
+            const candidate = rowAt(choices, j);
+            if (!indirect(ledger, choices, candidate)) visit(ledger, visits, candidate, i);
         }
-        let rights = new IdList<Support>();
-        let limits = new IdList<Start>();
-        let seen = new PairIndex();
-        const rows: borrow<List<Trace>> = rowAt(this.rows, index);
-        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-            const trace: Trace = rowAt(rows, i);
-            if (point !== null && trace.point !== point) continue;
-            rights.append(this.chains.publish(records, places, facts, trace));
-            let link = this.chains.at(trace.root);
-            while (link.child !== null) link = this.chains.at(link.child);
-            this.limits.find(records.points, facts, link.grant, trace.point).append(limits, seen);
-        }
-        const support = facts.pool.run(rights);
-        return new UseRights(support, facts.pool.run(limits));
-    }
-
-    forOperation(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        operation: OperationId, order: uint32): UseRights {
-        const rows = this.operations.lookup(operation.position, order);
-        return this.publish(records, facts, places, rows, null);
-    }
-
-    forAction(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        point: uint32, use: OperandUse): UseRights {
-        const subject = use.subject;
-        let rows: uint32 | null = null;
-        if (is<Id<Place>>(subject)) {
-            const count = records.body.placeCount();
-            if (subject.position < count) {
-                const root = records.body.place(subject).root;
-                if (is<Id<Slot>>(root)) rows = this.actions.lookup(point, root.position);
-            } else {
-                const slot = rowAt(places, subject.position - count).slot;
-                rows = this.actions.lookup(point, slot.position);
-            }
-        }
-        else if (is<Id<Slot>>(subject)) rows = this.actions.lookup(point, subject.position);
-        return this.publish(records, facts, places, rows, null);
-    }
-
-    forLive(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        operation: OperationId, slot: SlotId): UseRights {
-        const rows = this.live.lookup(operation.position, slot.position);
-        return this.publish(records, facts, places, rows, null);
-    }
-
-    forLiveAt(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        point: uint32, slot: SlotId): UseRights {
-        const rows = this.live.lookup(records.points.site(point), slot.position);
-        return this.publish(records, facts, places, rows, point);
+        if (rowCount(visits) === before) appendRow(roots, rowAt(visits, i).index);
+        ledger.work += rowCount(choices) + 1;
     }
 }
 

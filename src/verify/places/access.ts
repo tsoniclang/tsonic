@@ -1,40 +1,46 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { noMembers, type SetId } from "../../base/identity/sets.js";
+import { noMembers } from "../../base/identity/sets.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { OperationInputs } from "../../core/bodies/inputs.js";
 import type { Course } from "../effects/course.js";
 import type { Constant } from "../../core/storage/constant.js";
-import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
-import { CaptureSlot, InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
+import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { meet, relays } from "../state/arms.js";
-import { addEnd, by, Entry, Reach, Reached, Touch, Way } from "../state/entries.js";
-import type { Crossings } from "../effects/crossings.js";
+import { addEnd, by, Entry, Reach, Reached, Way } from "../state/entries.js";
 import type { Evidence } from "../state/evidence.js";
 import { landings, loanCells, positionCells, supportIn, usualIn } from "../state/inside.js";
 import type { Records } from "./records.js";
 import type { Comparisons } from "./demands.js";
-import { UseEvidence, liveUses } from "./uses.js";
-import { cuts, dependents, follows, independent, joint, lockIdentity, viaFailedLoop } from "./overlap.js";
+import { UseEvidence } from "./chains.js";
 import { Makers } from "../state/makers.js";
 import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
 import type { Suppliers } from "../effects/suppliers.js";
 import { type Lending, noSupport, type SupportId, Supports } from "../state/supports.js";
 
+// Reading through a reader continues to depend on its backing and on any
+// exclusive parents of that reader. It need not keep the reader's own cell.
+export function independent(entry: Entry): boolean {
+    return !entry.access.changes && !entry.access.pins && !entry.access.cleans;
+}
+
+
+
 // All loans of a body, and which of them an access breaks.
 export class Ledger {
     readonly body: borrow<Body, course>;
     readonly evidence: borrow<Evidence, course>;
     readonly inputs: borrow<OperationInputs, course>;
+    readonly records: borrow<Records, records>;
     readonly scopes: borrow<Scopes, records>;
     readonly comparisons: borrow<Comparisons, records>;
     point: uint32 | null;
@@ -45,16 +51,16 @@ export class Ledger {
     supports: Supports;
     // The cells whose loans can depend on each root: one more than the first and the last pair of root and cell, and than the
     // pair after each one. Zero ends the list.
-    private firsts: Uint32Vector;
-    private lasts: Uint32Vector;
-    private nexts: Uint32Vector;
-    private pairs: PairIndex;
+    firsts: Uint32Vector;
+    lasts: Uint32Vector;
+    nexts: Uint32Vector;
+    pairs: PairIndex;
     // One if the pair is in the list of its root.
-    private present: Uint32Vector;
+    present: Uint32Vector;
     // For each scope the pairs with a root in it and a cell that lives longer.
-    private outerFirst: Uint32Vector;
+    outerFirst: Uint32Vector;
     private outerLast: Uint32Vector;
-    private outerNext: Uint32Vector;
+    outerNext: Uint32Vector;
     private following: IdList<Region>;
     // The cells whose loans have been broken, each once while its scope is open.
     private struck: IdList<Region>;
@@ -62,13 +68,13 @@ export class Ledger {
     makers: Makers;
     // One for each slot whose loan is certain: a guard, or the source of a loop. The guards, and the certain loans that the
     // current operation does not allow.
-    private guards: Uint32Vector;
+    guards: Uint32Vector;
     // The operation that has made the loan that begins now.
     begun: uint32 | null;
-    private holders: IdList<Slot>;
+    holders: IdList<Slot>;
     unlocked: IdList<Slot>;
     // The slots that can hold a loan, those of a loop first.
-    private lenders: IdList<Slot>;
+    lenders: IdList<Slot>;
     // The operation that is being looked at. A scope that ends before it in the text is over.
     private now: uint32;
     // What the current operation has cost.
@@ -80,6 +86,7 @@ export class Ledger {
         this.inputs = course.inputs;
         this.body = body;
         this.evidence = evidence;
+        this.records = records;
         this.scopes = records.scopes;
         this.comparisons = records.comparisons;
         this.point = null;
@@ -211,23 +218,7 @@ export class Ledger {
         this.outerLast.replace(scope.position, pair + 1);
     }
 
-    // The slots of the scope end. That breaks the loans of them outside of it, except those in the cells of `kept`.
-    part(this: mut<Ledger>, held: mut<Lending>, scope: ScopeId, kept: SetId<Region>): void {
-        if (scope.position >= this.outerFirst.count()) return;
-        let next = this.outerFirst.at(scope.position);
-        while (next !== 0) {
-            const pair = next - 1;
-            next = this.outerNext.at(pair);
-            this.work += 1;
-            const cell = new Id<Region>(this.pairs.rightAt(pair));
-            if (this.supports.cells.contains(kept, cell)) continue;
-            const region = this.storage.slot(new Id<Slot>(this.pairs.leftAt(pair)));
-            const at = new Reached(region, by(kept));
-            this.test(held, cell, at, new Touch(true, true, false));
-        }
-    }
-
-    private over(cell: RegionId): boolean {
+    over(cell: RegionId): boolean {
         const slot = this.body.rows.slots.at(new Id<Slot>(this.storage.regions.at(cell).root));
         const end = this.scopes.end(slot.scope);
         return end !== null && end.position < this.now;
@@ -375,186 +366,6 @@ export class Ledger {
         }
     }
 
-    // Breaks the loans that do not allow this access.
-    strike(this: mut<Ledger>, held: mut<Lending>, at: Reached, touch: Touch): void {
-        const root = this.storage.regions.at(at.region).root;
-        let next = this.firsts.at(root);
-        let before: uint32 = 0;
-        while (next !== 0) {
-            const pair: uint32 = next - 1;
-            next = this.nexts.at(pair);
-            this.work += 1;
-            const cell = new Id<Region>(this.pairs.rightAt(pair));
-            if (this.over(cell)) {
-                this.present.replace(pair, 0);
-                if (before === 0) this.firsts.replace(root, next);
-                else this.nexts.replace(before - 1, next);
-                if (next === 0) this.lasts.replace(root, before);
-                continue;
-            }
-            before = pair + 1;
-            if (!this.supports.cells.contains(at.way.through, cell)) this.test(held, cell, at, touch);
-        }
-    }
-
-    private test(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, at: Reached, touch: Touch): void {
-        if (!touch.changes && this.waits(this.rootOf(cell))) return;
-        const support = held.get(cell);
-        if (support === null) return;
-        const count = this.supports.entryCount(support);
-        this.work += count;
-        const root = this.rootOf(cell);
-        const by = this.breaker(root);
-        let conflicts = new IdList<Entry>();
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const entry = this.supports.entryAt(support, position);
-            if (!cuts(this, cell, entry, at.region, touch) || !joint(this, held, at, cell, entry)) continue;
-            if (follows(this, held, cell, support)) return;
-            if (this.guards.at(root.position) !== 0) {
-                this.unlocked.append(root);
-                return;
-            }
-            // An item can carry an independent read through the loop
-            // without needing the source as a continuing parent.
-            if (viaFailedLoop(this, entry)) continue;
-            conflicts.append(this.supports.entryId(support, position));
-            this.makers.broken(cell, by, entry);
-        }
-        if (conflicts.count() === 0) return;
-        const changed = this.supports.conflicts(support, conflicts, new Id<OperationRow>(by));
-        held.set(cell, changed);
-        this.list(cell);
-        this.inherit(held, cell, new Id<OperationRow>(by));
-    }
-
-    // A way includes all required ancestors. Damage reaches each dependent
-    // grant in this state, before a join can replace it on just one arm.
-    private inherit(this: mut<Ledger>, held: mut<Lending>, parent: RegionId, by: OperationId): void {
-        let next = this.firsts.at(this.rootOf(parent).position);
-        while (next !== 0) {
-            const pair = next - 1;
-            next = this.nexts.at(pair);
-            const cell = new Id<Region>(this.pairs.rightAt(pair));
-            this.work += 1;
-            const id = held.get(cell);
-            if (id === null || parent.same(cell) || this.over(cell)) continue;
-            const lost = dependents(this, id, parent);
-            if (lost.count() === 0) continue;
-            const changed = this.supports.conflicts(id, lost, by);
-            held.set(cell, changed);
-            this.list(cell);
-        }
-    }
-
-    // A loan that begins breaks the others as if it had not waited. One that was made after it is broken now.
-    private breaker(slot: SlotId): uint32 {
-        const begun = this.begun;
-        if (begun === null) return this.now;
-        const filled = this.scopes.filler(slot);
-        return filled !== null && filled.position > begun ? this.now : begun;
-    }
-
-    // The loan in the slot has waited since `by`. From now on what it refers to can change, and the loans on the way with it.
-    start(this: mut<Ledger>, held: mut<Lending>, slot: SlotId, by: OperationId): void {
-        const reach = this.behind(held, slot);
-        const start = this.storage.slot(slot);
-        const own = this.storage.cell(start);
-        this.begun = by.position;
-        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            const end = rowAt(reach.ends, position);
-            for (let step: uint32 = 0; step < this.supports.cells.count(end.way.through); step += 1) {
-                const cell = this.supports.cells.at(end.way.through, step);
-                if (!cell.same(own)) this.strike(held, new Reached(cell, end.way), new Touch(true, false, false));
-            }
-            this.strike(held, end, new Touch(true, true, false));
-        }
-        this.begun = null;
-    }
-
-    // A caller loan needs a retention guarantee. A direct projection of a
-    // frame owner keeps its identity through the saved place and its indices.
-    private supported(this: mut<Ledger>, slot: SlotId, id: Id<Entry>, crossings: mut<Crossings>): boolean {
-        const entry = this.supports.entry(id);
-        const root = this.rootOf(entry.region);
-        const owner: Slot = this.body.rows.slots.at(root);
-        if (!owner.content.owned() || is<CaptureSlot>(owner.role) || this.evidence.guard(owner.type)) return false;
-        if (!this.storage.behind(entry.region)) return true;
-        const role = owner.role;
-        if (!is<InputSlot>(role)) return false;
-        const point = this.point;
-        if (point !== null) crossings.add(slot, this.operation(), role.position, point, id);
-        return true;
-    }
-
-    // A mixed support can keep one grant across the wait and lose another.
-    // The later use or end decides which losses are observable.
-    private crossing(this: mut<Ledger>, held: mut<Lending>, slot: SlotId, cell: RegionId, crossings: mut<Crossings>): void {
-        const support = this.supportOf(held, cell);
-        const count = this.supports.entryCount(support);
-        this.work += 1 + count;
-        const certain = this.guards.at(slot.position) !== 0;
-        const guard = certain && this.body.rows.slots.at(slot).content.owned();
-        let lost = new IdList<Entry>();
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const id = this.supports.entryId(support, i);
-            const entry = this.supports.entry(id);
-            if (entry.status.cut !== null || (!guard && this.supported(slot, id, crossings))) continue;
-            if (!certain && viaFailedLoop(this, entry)) continue;
-            lost.append(id);
-        }
-        if (lost.count() === 0) return;
-        if (certain) {
-            this.unlocked.append(slot);
-            return;
-        }
-        const by = this.operation();
-        const cut = this.supports.conflicts(support, lost, by);
-        this.store(held, cell, cut);
-        this.list(cell);
-        this.inherit(held, cell, by);
-    }
-
-    suspend(this: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {
-        for (let position: uint32 = 0; position < this.lenders.count(); position += 1) {
-            const slot = this.lenders.at(position);
-            const end = this.scopes.end(this.body.rows.slots.at(slot).scope);
-            this.work += 1;
-            if (end !== null && end.position < this.now) continue;
-            this.storage.ofSlot(slot);
-            let next = this.storage.first(slot.position);
-            while (next !== null) {
-                const cell: RegionId = next;
-                next = this.storage.after(cell);
-                liveUses(this, held, slot, cell);
-                this.crossing(held, slot, cell, crossings);
-            }
-        }
-    }
-
-    // The guard that surely holds the lock already which this one takes. Null if there is none, or if it is not sure.
-    locked(this: mut<Ledger>, held: Lending, taken: SlotId): SlotId | null {
-        const region = this.mutex(held, taken);
-        if (region === null || this.guards.at(taken.position) === 0) return null;
-        for (let position: uint32 = 0; position < this.holders.count(); position += 1) {
-            const other = this.holders.at(position);
-            this.work += 1;
-            if (other.same(taken)) continue;
-            const same = this.mutex(held, other);
-            if (same !== null && same.same(region)) return other;
-        }
-        return null;
-    }
-
-    // The one mutex that a guard has locked.
-    private mutex(this: mut<Ledger>, held: Lending, guard: SlotId): RegionId | null {
-        const cells = this.storage.ofSlot(guard);
-        if (cells.count() !== 1) return null;
-        const support = this.supportOf(held, cells.at(0));
-        if (this.supports.entryCount(support) !== 1) return null;
-        const entry = this.supports.entryAt(support, 0);
-        return this.storage.exact(entry.region) ? lockIdentity(this, held, entry) : null;
-    }
-
     // The cells of the loans that the release of a value uses. A function or an interface value knows it only by itself.
     cleaned(this: mut<Ledger>, held: Lending, region: RegionId, type: TypeId): IdList<Region> {
         let result = new IdList<Region>();
@@ -570,7 +381,7 @@ export class Ledger {
         return move(result);
     }
 
-    private list(this: mut<Ledger>, cell: RegionId): void {
+    list(this: mut<Ledger>, cell: RegionId): void {
         while (this.listed.count() <= cell.position) this.listed.append(0);
         if (this.listed.at(cell.position) !== 0) return;
         this.listed.replace(cell.position, 1);

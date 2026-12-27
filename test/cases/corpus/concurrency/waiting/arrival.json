@@ -78,6 +78,94 @@
               ]
             }
           ]
+        },
+        {
+          "name": "nested-wait-on-two-outer-arrivals",
+          "source": [
+            "class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; v=new View(x); } finally { try { const a:int32=0; } finally { await pause(); } }",
+            "    return v.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        },
+        {
+          "name": "nested-read-input-after-wait",
+          "source": [
+            "class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; } finally { try { const a:int32=0; } finally { await pause(); } }",
+            "    return v.n;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "v:owned<View>",
+              "start": 139,
+              "end": 152,
+              "related": [
+                {
+                  "at": "await pause()",
+                  "start": 279,
+                  "end": 292
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nested-replace-after-wait",
+          "source": [
+            "class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; } finally { try { const a:int32=0; } finally { await pause(); } }",
+            "    v = new View(x); return v.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        },
+        {
+          "name": "nested-keep-only-for-release",
+          "source": [
+            "class View { n:borrow<int32,x>; @drop release(this:mut<View>):void{const k=this.n;} constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; } finally { try { const a:int32=0; } finally { await pause(); } }",
+            "    return 42;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "v:owned<View>",
+              "start": 191,
+              "end": 204,
+              "related": [
+                {
+                  "at": "await pause()",
+                  "start": 331,
+                  "end": 344
+                }
+              ]
+            }
+          ]
         }
       ]
     }

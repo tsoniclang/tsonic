@@ -10,7 +10,7 @@ import { type OperationInputs, resultOf, returnedTo, partSlots } from "../../cor
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Parts } from "../../core/operations/parts.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { Slot, type SlotId, CaptureSlot, isTemporary } from "../../core/storage/slot.js";
+import { Slot, type SlotId, CaptureSlot } from "../../core/storage/slot.js";
 import { Move, Write } from "../../core/operations/transfer.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { issueCLOSE01, issueSUSPEND03 } from "../../diagnostics/codes.js";
@@ -20,7 +20,6 @@ import type { Facts } from "../../flow/facts.js";
 import type { Merge } from "../../flow/paths.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "../effects/course.js";
-import { dutyRelease } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import { Journal, Misuse } from "../places/journal.js";
 import { everything, type Recording } from "../state/recording.js";
@@ -158,7 +157,6 @@ class LiveSlots {
     }
 
     first(key: uint32): uint32 { return key < this.lasts.count() ? this.lasts.at(key) : 0; }
-    has(key: uint32, slot: SlotId): boolean { return this.known.lookup(slot.position, key) !== null; }
     after(entry: uint32): uint32 { return this.links.at(entry - 1); }
     slot(entry: uint32): SlotId { return this.slots.at(entry - 1); }
 }
@@ -180,7 +178,6 @@ export class Survivors {
         return true;
     }
 
-    has(point: uint32, slot: SlotId): boolean { return this.arrivals.has(point, slot); }
     firstAt(point: uint32): uint32 { return this.arrivals.first(point); }
     afterAt(entry: uint32): uint32 { return this.arrivals.after(entry); }
     slotAt(entry: uint32): SlotId { return this.arrivals.slot(entry); }
@@ -229,11 +226,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this.recording = everything;
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = new Id<Slot>(position);
-            const releases = records.subjects.lenient(records.subjects.slot(id)).same(dutyRelease);
             this.listed.append(0);
-            const row = course.body.rows.slots.at(id);
-            const implicit = row.name === null && (!isTemporary(row) || !row.content.owned());
-            this.needed.append(!is<CaptureSlot>(row.role) && (releases || implicit) ? 1 : 0);
+            this.needed.append(records.needsFrame(id) ? 1 : 0);
         }
     }
 

@@ -5,6 +5,18 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
+// A loan from this input was present at this wait. Its grant is the
+// entry with which the observation was interned.
+export class Crossing implements ImplicitlyCopyable {
+    readonly cut: OperationId;
+    readonly input: uint32;
+
+    constructor(cut: OperationId, input: uint32) {
+        this.cut = cut;
+        this.input = input;
+    }
+}
+
 export class Access implements ImplicitlyCopyable {
     readonly changes: boolean;
     // It holds the place and does not read what is inside.

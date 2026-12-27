@@ -1,4 +1,4 @@
-import { UseEvidence } from "../places/uses.js";
+import { UseEvidence } from "../places/chains.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Capture, ClosureBuild } from "../../core/operations/build.js";

@@ -28,12 +28,6 @@ import { compareAccess, compareParent, compareTransfer, type Request, type Reque
 import { separate } from "./splits.js";
 import type { Records } from "./records.js";
 
-// Reading through a reader continues to depend on its backing and on any
-// exclusive parents of that reader. It need not keep the reader's own cell.
-export function independent(entry: Entry): boolean {
-    return !entry.access.changes && !entry.access.pins && !entry.access.cleans;
-}
-
 // The movable value may contain grants into other storage. A reference
 // behind a provided loan belongs to that loan's backing, not to the holder.
 export function internal(storage: Storage, target: RegionId, backing: RegionId): boolean {
