@@ -502,8 +502,8 @@ The shared command owns `.tsonic` and replacement. The manifest contains
 SDK and reference pack, qualified `host` or null, `start` (null for a library),
 `files`, `exports` in request order, `types`, `packages` and reference identities
 and content digests per part 7. Record each export’s root, name, CLR owner,
-method, wait and failure flags. Use the public C# declaration from return type
-through parameter list as `signature`. Use stable relative paths without timestamps or installation prefixes.
+method, wait and failure flags. Read its signature in Exports.cs.
+Use stable relative paths without timestamps, installation prefixes or SDK products.
 
 This is the whole output. A project in memory represents these files.
 The user's [SDK project](07-command.md) includes generated and runtime
