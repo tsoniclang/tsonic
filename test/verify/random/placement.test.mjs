@@ -249,7 +249,8 @@ test("closing an await ends the outstanding request even when its result require
 
 test("reading a sibling preserves an incoming field, while a later change requires the snapshot", async () => {
     const trace = await runner();
-    const observe = (await client).readsOriginalArgument;
+    const { readsOriginalArgument } = await client;
+    const observe = program => readsOriginalArgument(program, 0);
     const measure = "function measure(s: string, n: uint32): uint32 { return s.byteCount + n; } ";
     for (const field of ["source: string", "readonly source: borrow<string, source>"]) {
         const receiver = `class View { ` + field + `; at: uint32;
@@ -270,7 +271,8 @@ test("reading a sibling preserves an incoming field, while a later change requir
 
 test("an incoming element uses the saved index and requires a stable list through the call", async () => {
     const trace = await runner();
-    const observe = (await client).readsOriginalArgument;
+    const { readsOriginalArgument } = await client;
+    const observe = program => readsOriginalArgument(program, 0);
     const source = `function read(s: string, n: uint32): uint32 { return s.byteCount + n; }
         function shift(i: mut<uint32>): uint32 { i += 1; return i; }
         function index(i: uint32): uint32 { return i; }
@@ -282,4 +284,42 @@ test("an incoming element uses the saved index and requires a stable list throug
     assert.equal(trace(source.replace("xs[index(j)]", "copy(xs[index(j)])"), observe), false);
     const changed = source.replace("xs: string[]", "xs: mut<string[]>").replace("shift(j)", "grow(xs)");
     assert.equal(trace("function grow(xs: mut<string[]>): uint32 { xs.add(\"next\"); return xs.count; } " + changed, observe), false);
+});
+
+test("a checked payload supplies a read until the union can change", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    const types = `class A implements ImplicitlyCopyable { readonly name: string; constructor(s: string) { this.name = s; } }
+        class B implements ImplicitlyCopyable { readonly tag: int32; constructor(n: int32) { this.tag = n; } }
+        function equal(a: A, b: A): boolean { return a.name === b.name; } `;
+    for (const [arg, expected] of [["x", true], ["copy(x)", false]]) {
+        const source = types + `export function run(a: A, x: A | B): boolean {
+            if (is<A>(x)) return equal(a, ` + arg + `);
+            return false;
+        }`;
+        assert.equal(trace(source, program => readsOriginalArgument(program, 1)), expected, source);
+    }
+    const change = types + `function replace(x: mut<A | B>): A { x = new B(1); return new A("b"); }
+        export function run(x: mut<A | B>): boolean {
+            if (is<A>(x)) return equal(x, replace(x));
+            return false;
+        }`;
+    assert.equal(trace(change, program => readsOriginalArgument(program, 0)), false);
+});
+
+test("borrowing the receiver for a second argument leaves a read of its field intact", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    const source = `function unit(text: string, offset: uint32): uint32 { return text.byteCount + offset; }
+        class Reader {
+            source: string;
+            constructor(s: string) { this.source = s; }
+            index(): uint32 { return this.source.byteCount; }
+            reset(this: mut<Reader>): uint32 { this.source = ""; return 0; }
+        }
+        export function run(x: Reader): uint32 { return unit(x.source, x.index()); }`;
+    const observe = program => readsOriginalArgument(program, 0);
+    assert.equal(trace(source, observe), true);
+    assert.equal(trace(source.replace("x.source,", "copy(x.source),"), observe), false);
+    assert.equal(trace(source.replace("x: Reader", "x: mut<Reader>").replace("x.index()", "x.reset()"), observe), false);
 });

@@ -11,7 +11,7 @@ import { Compare, Test } from "../../core/operations/compute.js";
 import { Choose, Loop, Scope, Protect } from "../../core/operations/control.js";
 import { Borrow, Copy, Write } from "../../core/operations/transfer.js";
 import { roleImplicitCopy } from "../../core/storage/origin.js";
-import { ElementStep, FieldStep, type Place, type PlaceId, selector, TargetStep } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, selector, TargetStep } from "../../core/storage/place.js";
 import { Pool } from "../../core/storage/pool.js";
 import type { Run } from "../../core/storage/run.js";
 import { InputSlot, type Slot, SlotUse, constantSlot, isTemporary } from "../../core/storage/slot.js";
@@ -105,9 +105,12 @@ export class Sources {
         const uses = this.code.uses(id);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = this.code.use(this.code.at(uses, i));
-            if (!use.action.same(useChange) && !use.action.same(useTake) && !use.action.same(usePut) && !use.access.mutable()) continue;
+            const transfer = use.action.same(useTake) || use.action.same(usePut);
+            if (!transfer && !use.action.same(useChange) && !use.access.mutable()) continue;
             const changed = base(this.code.body, use.subject);
             if (changed !== null && changed.same(slot)) return false;
+            // A read loan can enter or leave its slot without changing its backing.
+            if (transfer && use.access.read() && is<Id<Slot>>(use.subject)) continue;
             for (let j: uint32 = 0; j < use.support.count; j += 1) {
                 const right = this.code.support(this.code.at(use.support, j));
                 const backing = base(this.code.body, right.backing);
@@ -148,7 +151,7 @@ export class Sources {
             const step = body.steps.at(body.pool.at(view.steps, i));
             if (i === 0) {
                 if (!is<TargetStep>(step)) return false;
-            } else if (!is<FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) return false;
+            } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) return false;
         }
         return true;
     }
