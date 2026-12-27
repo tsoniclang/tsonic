@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "A platform list in a description takes the list type of the language. A platform name alone introduces no type.",
+      "noRuntime": "The checker resolves the list type when admitting an unused declaration, before any program can call it.",
       "cases": [
         {
           "name": "a-list-and-a-count-in-the-example-of-part-14",
