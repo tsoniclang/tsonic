@@ -552,3 +552,19 @@ export function reach(): void { inside(null); }`);
     select("reach");
     command(cwd,"build");
 });
+
+test("a refused projection uses the selected value export and keeps its field path", () => {
+    const body = "export function f(p: { cb: (x:int32)=>int32 }):int32 { return p.cb(1); }";
+    const alias = 'export { f as read } from "./lib.js";';
+    for (const [name, source, row, column] of [
+        ["f", body, 1, body.indexOf("f(") + 1],
+        ["read", "export type read = int32;\n" + alias, 2, alias.indexOf("read") + 1],
+        ["f", '\n\nexport * from "./lib.js";', 3, 1],
+    ]) {
+        const cwd = library([name], source);
+        if (source !== body) writeFileSync(join(cwd, "src/lib.ts"), body);
+        const report = command(cwd, "check", 1);
+        assert.ok(report.includes("main.ts:" + row + ":" + column + " CSHARP_EXPORT "), report);
+        assert.match(report, /CSHARP_EXPORT.*parameter p\.cb.*immediate delegate/);
+    }
+});

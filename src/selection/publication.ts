@@ -110,7 +110,7 @@ function completesInline(code: Verified): boolean {
 function publication(shapes: Shapes, entry: Entry, names: Names, ownership: PublicOwnership): Publication | Refusal {
     const program: borrow<Program> = shapes.program;
     const instance = program.instance(entry.instance);
-    const at = siteOf(program, instance.origin);
+    const at = siteOf(program, entry.origin);
     const sig = instance.signature;
     const module = program.module(entry.root).name;
     const owner = names.owner(module);
@@ -141,7 +141,6 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
         const name = body.slot(body.at(body.inputs, i)).name;
         const label = name === null ? null : name.text;
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
-        forms.at = name === null ? at : siteOf(program, name.origin);
         const slice = program.types.kind(input.type).same(kindSlice);
         let field = slice ? forms.slice(shapes, input.type, input.content.mutable(), !waits) :
             hostInput(program, input.type, input.content) ?? forms.boundary(shapes, input.type);
@@ -197,7 +196,7 @@ class Forms {
     rows: Projection[];
     active: Set<uint32>;
     path: string;
-    at: SourceSite;
+    readonly at: SourceSite;
     private issue: Refusal | null;
     constructor(path: string, at: SourceSite, names: Names, ownership: PublicOwnership) {
         this.ownership = ownership;
@@ -403,10 +402,7 @@ class Forms {
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: Field = fieldAt(program, id, i);
             const path = this.path;
-            const at = this.at;
             this.path += "." + field.name;
-            const origin = field.origin;
-            if (origin !== null) this.at = siteOf(program, origin);
             if (field.content.mutable()) {
                 this.issue = this.error(program, field.type, "A record cannot carry a CLR ref. Pass the field separately.");
                 return false;
@@ -426,7 +422,6 @@ class Forms {
             const name = !identifier(field.name) || field.name === slotCopy.native || field.name.startsWith("Encoded_") ?
                 "Encoded" + encoded(field.name) : field.name;
             this.path = path;
-            this.at = at;
             description.parts.add(name + ": " + part.native);
             shape.names.add(name);
             shape.fields.add(part);
