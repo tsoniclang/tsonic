@@ -22,7 +22,7 @@ import { noted } from "./checks.js";
 // still reaches the same barriers as the rest of the group.
 export function deviceResult(frame: mut<Frame>, source: Source, id: OperationId, value: ExpressionId, code: uint32): ExpressionId {
     const binding = frame.link.tree.bindings.add(new Binding(null));
-    frame.statement(new Inferred(binding, value));
+    frame.statement(new Inferred(binding, value, false));
     const result = reference(frame.link.tree, binding);
     const failed = member(frame.link.tree, result, "failed");
     const origin = source.code.body.rows.operations.at(id).origin;

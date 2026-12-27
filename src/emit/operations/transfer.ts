@@ -17,7 +17,7 @@ import { type ExpressionId, method0, method1 } from "../frame/expression.js";
 import { type Frame, heldAs, holding, literal, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
-import { assign, forStorage, give, taken, whole } from "../slots/operand.js";
+import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
 import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
 import { armType, contentType } from "../types/typing.js";
@@ -153,8 +153,10 @@ function copy(frame: mut<Frame>, source: Source, variables: Variables, operation
         return give(frame, source, variables, operation.result, new Result(value, false));
     }
     const spot = placeSpot(frame, source, operation.place);
-    // The call that gets the copy only reads it. If the value waits for something else, it gets a name, and that is a copy.
-    const spare = source.spare(frame.current, operation.result) && frame.late;
+    const spare = source.spare(frame.current, operation.result);
+    if (spare && (!source.nested(operation.result) || !frame.late)) {
+        return lendInput(frame, source, variables, operation.result, spot.value);
+    }
     const owned = source.slot(operation.result).content.owned();
     const value = spare || !owned ? spot.value : copyOf(frame.link, spot);
     const late = frame.late && value.same(spot.value);

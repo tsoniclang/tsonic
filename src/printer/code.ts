@@ -321,7 +321,7 @@ export class Code {
             return this.block(row.body);
         }
         if (is<Inferred>(row)) {
-            this.text.out.text("var ");
+            this.text.out.text(row.reference ? "ref " : "var ");
             this.name(row.binding);
             this.text.out.text(" = ");
             return this.expression(row.value, choiceStrength);

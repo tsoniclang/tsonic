@@ -11,7 +11,7 @@ import { runtimeForget, runtimeJoin, runtimeLend, type RuntimeName } from "../..
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, ListLiteral, Load, Member, Reference, Subscript, Take } from "../../tree/expression.js";
 import { Intrinsic, intrinsicString } from "../../tree/intrinsic.js";
-import { Assign, Evaluate, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, Inferred, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { requireLoanType, requirePlace, runtimeCall } from "../adapters/apply.js";
 import { constantLoan, constantOperand } from "../values/constant.js";
@@ -154,6 +154,17 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId, value: 
     const first = value === null ? null : holding(frame.link, value, held);
     frame.statement(new Variable(binding, type, first));
     frame.bind(slot, binding, held);
+}
+
+// Bind a computed address once, before other operands can change its index.
+export function lendInput(frame: mut<Frame>, source: Source, variables: Variables, slot: SlotId, value: ExpressionId): void {
+    const binding = frame.link.tree.bindings.add(new Binding(source.wanted(slot)));
+    frame.statement(new Inferred(binding, value, true));
+    if (source.nested(slot)) {
+        const name = reference(frame.link.tree, binding);
+        return give(frame, source, variables, slot, new Result(name, true));
+    }
+    frame.bind(slot, binding, heldValue);
 }
 
 // Puts the result of the current operation where its slot is.

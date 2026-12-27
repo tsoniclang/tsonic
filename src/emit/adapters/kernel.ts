@@ -49,7 +49,7 @@ function nativeType(link: mut<Link>, name: string): Id<Type> {
 // A local evaluated before the closure is built. No host object enters the closure by reference.
 function local(link: mut<Link>, body: mut<IdList<Statement>>, name: string, value: ExpressionId): ExpressionId {
     const binding = link.tree.bindings.add(new Binding(name));
-    body.append(link.tree.addStatement(new Inferred(binding, value)));
+    body.append(link.tree.addStatement(new Inferred(binding, value, false)));
     return reference(link.tree, binding);
 }
 

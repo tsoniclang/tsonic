@@ -215,3 +215,32 @@ test("a branch inside nested loops resumes with both counters and the accumulate
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
 });
+
+test("each spare text input reads its field without a copy", async () => {
+    const outputs = new Map();
+    for await (const row of emittedCases("ownership/transfers/spare-text:")) {
+        assert.equal(row.failed, undefined);
+        outputs.set(row.name.split(":")[1], row.projects.flatMap(p => p.files.map(file => file.text)).join("\n"));
+    }
+    const fields = outputs.get("unchanged-fields");
+    assert.equal([...fields.matchAll(/\bthis\.source\b/g)].length, 4);
+    const copy = /\bvar\s+\w+\s*:\s*String\s*=\s*this\.source\b/;
+    assert.doesNotMatch(fields, copy);
+    assert.match(outputs.get("changed-by-a-later-argument"), copy);
+});
+
+test("a spare element keeps the address computed before the next argument", () => {
+    const source = [
+        "function read(s: string, n: uint32): uint32 { return s.byteCount + n; }",
+        "function shift(i: mut<uint32>): uint32 { i += 1; return i; }",
+        "function index(i: uint32): uint32 { return i; }",
+        "export function run(xs: string[], i: uint32): uint32 {",
+        "    let j: uint32 = i;",
+        "    return read(xs[index(j)], shift(j));",
+        "}",
+    ].join("\n");
+    const { projects } = projectsOf({ source, accepted: ["run"], library: true });
+    const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /index\(j\)[\s\S]*ref (\w+) = \w+\[\]\s+return .*\(\1, shift\(j\)\)/);
+    assert.doesNotMatch(text, /var \w+: String =/);
+});

@@ -86,6 +86,13 @@ The closed type and access determine the form. Apply the first table to a variab
 
 **A slot that names a place.** A temporary gets a loan and keeps it while it is there, so nothing can replace that place. If the way to the place has only fields and an input, the temporary has no variable. `x += 1` is such a loan in core, and `x += 1` in Mojo.
 
+**Copies for reading inputs.** The shared verifier's `Facts.spare` proves
+that the place stays unchanged through the call. Pass that place directly,
+including through borrowed fields. If computing the address must happen
+before another argument, bind a Mojo reference at the copy operation.
+A widening that constructs an owned union still needs its payload.
+
+
 **A local loan can have its own variable.** For example,
 
     export function go(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }

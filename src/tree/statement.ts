@@ -121,12 +121,14 @@ export class Capturing implements ImplicitlyCopyable {
     }
 }
 
-// A variable whose type is the type of its initializer.
+// A variable or reference whose type follows from its initializer.
 export class Inferred implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly value: Id<Expression>;
+    readonly reference: boolean;
 
-    constructor(binding: Id<Binding>, value: Id<Expression>) {
+    constructor(binding: Id<Binding>, value: Id<Expression>, reference: boolean) {
+        this.reference = reference;
         this.binding = binding;
         this.value = value;
     }

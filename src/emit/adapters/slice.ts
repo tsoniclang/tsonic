@@ -20,7 +20,7 @@ import { counted, viewed } from "./view.js";
 // endpoints enter the check. Both endpoints are zero on failure.
 function keepView(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     const binding = frame.link.tree.bindings.add(new Binding(null));
-    frame.statement(new Inferred(binding, value));
+    frame.statement(new Inferred(binding, value, false));
     return reference(frame.link.tree, binding);
 }
 

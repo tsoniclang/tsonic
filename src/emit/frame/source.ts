@@ -125,11 +125,8 @@ export class Source {
     // leads to the same place at each use.
     private name(this: mut<Source>, rows: BodyRows, place: PlaceId, result: SlotId, copied: boolean): void {
         const root = rows.places.at(place).root;
-        if (!is<Id<Slot>>(root) || !temporary(rows, result) || !this.fixed(rows, place, root)) return;
-        if (copied) {
-            const slot = rows.slots.at(result);
-            if (!slot.content.owned() || this.layout.releasing.has(slot.type) || plainType(this.program, slot.type)) return;
-        } else if (this.nesting.nests(result)) {
+        if (!is<Id<Slot>>(root) || !temporary(rows, result) || !this.fixed(rows, place, root, copied)) return;
+        if (!copied && this.nesting.nests(result)) {
             // A call can address the function directly. Keep its loan as a name until the call decides.
             if (rows.places.at(place).steps.count !== 0 || !this.program.types.kind(this.slot(result).type).same(kindCallable)) return;
         }
@@ -183,12 +180,12 @@ export class Source {
         return false;
     }
 
-    private fixed(rows: BodyRows, id: PlaceId, root: SlotId): boolean {
+    private fixed(rows: BodyRows, id: PlaceId, root: SlotId, copied: boolean): boolean {
         const steps = rows.places.at(id).steps;
         const input = is<InputSlot>(rows.slots.at(root).role) || this.names.at(root.position) !== 0;
         for (let position: uint32 = 0; position < steps.count; position += 1) {
             const step = rows.steps.at(rows.pool.at(steps, position));
-            if (is<TargetStep>(step) && position === 0 && input) continue;
+            if (is<TargetStep>(step) && (copied || (position === 0 && input))) continue;
             if (!is<FieldStep>(step)) return false;
         }
         return true;
@@ -242,9 +239,9 @@ export class Source {
 
     empty(id: SlotId): boolean { return this.nulls.at(id.position) !== 0; }
     pin(id: SlotId): boolean { return this.pins.at(id.position) !== 0; }
-    // Whether nobody can see the copy in this temporary, because one call only reads it.
+    // An owned union takes its payload by value. Otherwise the verifier decides.
     spare(id: OperationId, result: SlotId): boolean {
-        return this.code.facts.spare.at(id) && this.nested(result) && this.arms.at(result.position) === 0;
+        return this.code.facts.spare.at(id) && this.arms.at(result.position) === 0;
     }
     // Whether nobody uses what the operation computes.
     spared(id: OperationId): boolean { return this.nesting.spares(id); }
