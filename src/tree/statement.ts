@@ -121,15 +121,11 @@ export class Store implements ImplicitlyCopyable {
     }
 }
 
-export class Construction implements ImplicitlyCopyable {
+export class EmptyObject implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
-    readonly type: string;
-    readonly empty: boolean;
 
-    constructor(name: Id<Binding>, type: string, empty: boolean) {
+    constructor(name: Id<Binding>) {
         this.name = name;
-        this.type = type;
-        this.empty = empty;
     }
 }
 
@@ -307,7 +303,7 @@ export class Group implements ImplicitlyCopyable {
     constructor(body: Block) { this.body = body; }
 }
 
-export type Statement = Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

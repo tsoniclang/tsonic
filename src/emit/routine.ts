@@ -109,7 +109,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
         if (reference) tree.markReference(binding);
-        if (building) continue;
+        if (building && frame.assembled) continue;
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);

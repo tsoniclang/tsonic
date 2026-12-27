@@ -4,7 +4,8 @@ import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Stays } from "@program/targets/control/stays";
 import { Binding } from "../../tree/binding.js";
-import { Construction, type Statement } from "../../tree/statement.js";
+import { Type, Parameter } from "../../tree/type.js";
+import { Storage, type Statement } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
@@ -34,7 +35,8 @@ export class Closures {
             const row = code.body.row(id).operation;
             if (!is<ClosureBuild>(row) || row.captures.count === 0 || !environments.inside(program, id)) continue;
             const name = tree.bindings.add(new Binding(0, "capture", false, null));
-            statements.append(tree.addStatement(new Construction(name, environmentName(row.body), false)));
+            const environment = new Type(environmentName(row.body), null, null, null);
+            statements.append(tree.addStatement(new Storage(new Parameter(name, environment), false)));
             local.replace(i, name.position + 1);
         }
         this.local = move(local);

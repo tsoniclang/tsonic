@@ -22,8 +22,7 @@ import type { Block } from "@core/storage/block";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { structPath } from "../layout/class.js";
-import { Assign, FilledObject, Construction, Branch, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, type Statement } from "../tree/statement.js";
+import { Assign, FilledObject, EmptyObject, Branch, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -108,8 +107,12 @@ export class Writer {
                 if (reason !== null) return reason;
             } else if (is<Write>(op)) {
                 this.ending.paths(tree, replacements(code, id), false, out);
-            } else if (is<Begin>(op) && this.frame.assembled && this.frame.building(op.result)) {
-                // The constructor transfers its field locals at the selected Caller.
+            } else if (is<Begin>(op)) {
+                const fields = program.fieldsOf(op.type);
+                if (fields === null) return internal("object fields", siteOf(program, row.origin));
+                if (fields.count === 0 && !(this.frame.assembled && this.frame.building(op.result))) {
+                    out.append(tree.addStatement(new EmptyObject(this.frame.name(op.result))));
+                }
             } else if (is<Complete>(op)) {
                 const name = this.frame.name(op.object);
                 if (tree.bindings.at(name).guarded !== 0) out.append(tree.addStatement(new FilledObject(name)));
@@ -144,11 +147,6 @@ export class Writer {
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
         const op = code.body.row(id).operation;
         if (is<Background>(op)) return detach(tree, this.ending, program, id);
-        if (is<Begin>(op)) {
-            const fields = program.fieldsOf(op.type);
-            if (fields === null) return null;
-            return new Construction(this.frame.name(op.result), structPath(op.type), fields.count === 0);
-        }
         if (is<InterfaceBuild>(op)) return view(tree, this.frame, program, code, op);
         if (is<ClosureBuild>(op)) return this.closures.make(tree, program, code, id);
         if (is<Unpack>(op) || is<UnpackList>(op)) return parts(tree, this.frame, program, code, op);

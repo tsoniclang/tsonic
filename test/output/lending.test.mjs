@@ -481,3 +481,18 @@ test("an impossible success diverges before a branch rejoins its sibling", () =>
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.match(body, /Ok\(_\) => unreachable!\(\), Err\(error\) =>/);
 });
+
+test("a record created inside a choice keeps the same backing for its later end", () => {
+    const { project, diagnostic } = emit(`
+        type R = { f: () => int32 };
+        function one(): int32 { return 1; }
+        function use(r: R | null): int32 { return r === null ? 0 : r.f(); }
+        export function run(b: boolean): int32 { return b ? use({ f: one }) : use(null); }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const slots = [...body.matchAll(/let mut (space_v\d+) =/g)].map(row => row[1]);
+    assert.ok(slots.length > 0);
+    assert.deepEqual(slots, [...new Set(slots)]);
+    assert.match(body, /let mut space_v\d+ =[\s\S]*if _v\d+ \{[\s\S]*if live\d+/);
+});

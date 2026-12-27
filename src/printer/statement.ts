@@ -4,7 +4,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
 import { quote } from "./words.js";
-import { Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -60,7 +60,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Attempt>(row)) collecting(out, tree, row);
     else if (is<Installed | FilledObject>(row)) install(out, tree, row);
     else if (is<Decompose>(row)) decompose(out, tree, row);
-    else if (is<Storage | Destroy | Construction | Initialize>(row)) initialize(out, tree, row);
+    else if (is<Storage | Destroy | EmptyObject | Initialize>(row)) initialize(out, tree, row);
     else if (is<Declare>(row)) {
         if (tree.inlined(row.variable.name)) return;
         out.text("let ");
@@ -90,29 +90,6 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(decimal(row.label));
     }
     out.text(";");
-}
-
-function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
-    const name = binding(tree, row.name);
-    out.text("let mut space");
-    out.text(name);
-    out.text(" = tsonic_runtime::Space::<");
-    out.text(row.type);
-    out.text(">::new();");
-    out.line();
-    out.text("let ");
-    out.text(name);
-    out.text(" = space");
-    out.text(name);
-    out.text(".at()");
-    guardFields(out, name, tree.bindings.at(row.name).guarded);
-    if (row.empty) {
-        out.text(";");
-        out.line();
-        out.text("unsafe { (*");
-        out.text(name);
-        out.text(").empty = 0 }");
-    }
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
@@ -447,12 +424,14 @@ function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
     out.text(row.hook ? ")" : "))");
 }
 
-function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Construction | Initialize): void {
+function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | EmptyObject | Initialize): void {
     if (is<Storage>(row)) storage(out, tree, row);
     else if (is<Destroy>(row)) {
         destroy(out, tree, row);
-    } else if (is<Construction>(row)) {
-        construction(out, tree, row);
+    } else if (is<EmptyObject>(row)) {
+        out.text("unsafe { (*");
+        out.text(binding(tree, row.name));
+        out.text(").empty = 0 }");
     } else if (is<Initialize>(row)) {
         out.text("unsafe { (&raw mut ");
         plain(out, tree, row.place, true);
