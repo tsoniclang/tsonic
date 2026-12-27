@@ -123,6 +123,11 @@ function use(state, loan, user, id) {
     throw new Bad(fresh.map(other => ({ kills: state.dead.get(other), use: String(isNamed(state.slots, user) ? id : since), root: other.root })));
 }
 
+// Reading a read loan copies the backing. Exclusive rights and pins still depend on the cell.
+function backing(entry, cell, loan) {
+    return entry.changes || entry.pin ? [{ cell, loan }, ...entry.through] : entry.through;
+}
+
 // The places that a path of steps comes to, each with the loans on the way.
 function reach(state, place, id) {
     let ends = [{ place: [place[0]], used: [], links: [] }];
@@ -135,7 +140,7 @@ function reach(state, place, id) {
             crossed.push({ place: end.place, used: [...end.used, loan] });
             use(state, loan, end.place[0], id);
             return loan.entries.map(entry => ({ place: entry.place, used: [...end.used, loan, ...entry.through.map(link => link.loan)],
-                links: [...end.links, { cell: end.place, loan }, ...entry.through] }));
+                links: [...end.links, ...backing(entry, end.place, loan)] }));
         });
     }
     return { ends, crossed };
@@ -216,6 +221,7 @@ const drop = (state, slot) => { for (const path of inside(state.slots, slot)) st
 
 function origins(state, row, ends, loans, paths) {
     const returned = state.slots[list(row.to)[0]].kind === "result";
+    let internal = false;
     ends.forEach(({ place, links }) => loans.forEach((loan, i) => {
         if (loan === null) return;
         const cell = [...place, ...paths[i]], behind = cell.includes("*");
@@ -224,9 +230,15 @@ function origins(state, row, ends, loans, paths) {
             const fits = returned ? starts(entry.place, [0, "*"])
                 : behind ? part(entry.place, [...cell, "*"]) && entry.through.every(link => isGiven(state.slots, link.cell[0]) || known.has(link.loan))
                     : !overlap(entry.place, place) && (links.length !== 0 || !entry.through.some(link => overlap(link.cell, place)));
-            if (!fits) throw new Bad([{ origin: filler(state, row.value), at: row.id }]);
+            if (!fits) {
+                const parents = links.map(link => link.cell[0]).filter(slot => isNamed(state.slots, slot));
+                throw new Bad([{ origin: filler(state, row.value), at: row.id, parents }]);
+            }
+            // A different part survives the write, but would move with its holder (rule 83).
+            if (!behind && !entry.place.includes("*") && entry.place[0] === place[0]) internal = true;
         }
     }));
+    if (internal) throw new Bad([{ sibling: row.id }]);
 }
 
 const actions = {
@@ -282,14 +294,17 @@ const actions = {
         const result = row.to == null ? [] : inside(state.slots, row.to).map(() => []);
         for (const [to, input, source, access] of row.to == null ? [] : promises[row.instance] ?? []) {
             const slot = row.inputs[input], loan = (state.slots[slot].content ?? "owned") === "owned";
-            const entries = (from, links) => from.entries.map(entry => ({ place: entry.place, changes: entry.changes && access === "mut", through: [...entry.through, ...links] }));
+            const entries = (from, links, cell) => from.entries.map(entry => ({
+                place: entry.place, changes: entry.changes && access === "mut",
+                through: cell ? [...links, ...backing(entry, cell, from)] : entry.through,
+            }));
             if (loan) {
                 const from = all[input][source];
-                if (from) result[to ?? 0].push(...entries(from, []));
-            } else if (source === null) result[to ?? 0].push(...entries(all[input][0], []));
+                if (from) result[to ?? 0].push(...entries(from));
+            } else if (source === null) result[to ?? 0].push(...entries(all[input][0]));
             else for (const entry of all[input][0].entries) {
                 const cell = [...entry.place, ...positions(state.slots[slot].type)[source]], from = state.at(cell);
-                if (from) result[to ?? 0].push(...entries(from, [...entry.through, { cell, loan: from }]));
+                if (from) result[to ?? 0].push(...entries(from, entry.through, cell));
             }
         }
         for (const slot of row.inputs) drop(state, slot);
@@ -321,7 +336,7 @@ function leave(state, scope, id, site) {
                 const loan = state.at([slot, ...path]);
                 if (loan === null) continue;
                 const dead = [...needs(state, loan)].filter(other => state.dead.has(other));
-                if (dead.length !== 0) throw new Bad(dead.map(other => ({ kills: state.dead.get(other), use: site.label, root: other.root })));
+                if (dead.length !== 0) throw new Bad(dead.map(other => ({ kills: state.dead.get(other), use: site.label, root: other.root, owner: slot })));
             }
         }
         drop(state, slot);
@@ -372,7 +387,7 @@ function run(context, rows, state, scopes, next) {
         else step(context, rows[0], state, scopes, state => run(context, rows.slice(1), state, scopes, next));
     } catch (error) {
         if (!(error instanceof Bad)) throw error;
-        context.finds.add(error.finds);
+        context.finds.push({ causes: error.finds, fills: state.fills });
     }
 }
 function step(context, row, state, scopes, after) {
@@ -422,8 +437,8 @@ function step(context, row, state, scopes, after) {
 // A call can change everything that it gets a loan for change of, and nobody sees it: that must not be a held place. `ruled` asks
 // for more: a pin reads its place, and that ends such loans at once, also if no call uses them inside.
 export function lendings(body, most = 4000, ruled = false) {
-    const { slots } = body, finds = new Set(), targets = new Map();
+    const { slots } = body, finds = [], targets = new Map();
     const context = { body, finds, targets, most, ruled, paths: 0, runs: 0 };
     run(context, body.operations, new State(slots), [], () => { throw new Error("The body goes past its end"); });
-    return { finds: [...finds], ambiguous: [...targets.values()].some(places => places.size > 1 || [...places].some(place => place.includes("|"))) };
+    return { finds: finds.map(row => row.causes), paths: finds, ambiguous: [...targets.values()].some(places => places.size > 1 || [...places].some(place => place.includes("|"))) };
 }

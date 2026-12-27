@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { lendings } from "./loan-runs.mjs";
 import { build } from "./bodies.mjs";
 import { check, client, effects, findings, start, text, types } from "./check-loans.mjs";
 
@@ -159,6 +160,35 @@ test("a detached read survives replacing a view but a loan of an owned field end
         operations: [lend(1, 0, "mut"), write(2, 1), lend(3, [2, "*", 0], "read"), write(4, 3),
             call(0, [], 5), write([2, "*"], 5), copy(6, [4, "*"])] };
     assert.deepEqual(check(own), ["LOAN02 6 s4"]);
+});
+
+test("reading a loan field directly or by a call keeps its backing when the view is rebuilt", () => {
+    // v = new V(v.a, first(v)). Neither read needs the wrapper after acquisition.
+    const body = { slots: [input(view), loan(int, "read"), loan(view, "read"), loan(int, "read"), temporary(view)],
+        operations: [lend(1, [0, 0, "*"], "read"), lend(2, 0, "read"), call(5, [2], 3),
+            call(2, [1, 3], 4), write(0, 4)] };
+    assert.deepEqual(check(body), []);
+    assert.deepEqual(lendings(body).finds, []);
+});
+
+test("a read derived from a mutable field keeps its exclusive parent", () => {
+    // A read of e.n still needs the right in e, which the replacement ends.
+    const body = { slots: [input(editor), input(int, "mut"), loan(int, "read"), local(int, "read"),
+        loan(int, "mut"), temporary(editor), temporary(int)],
+        operations: [lend(2, [0, 0, "*"], "read"), write(3, 2), lend(4, [1, "*"], "mut"),
+            call(1, [4], 5), write(0, 5), copy(6, [3, "*"])] };
+    assert.deepEqual(check(body), ["LOAN02 5 s3"]);
+    assert.deepEqual(lendings(body).finds, [[{ kills: 4, use: "5", root: 3 }]]);
+});
+
+test("a movable owner cannot install its own sibling as backing", () => {
+    const body = from => ({ slots: [input(outer), input(int, "mut"), loan(int, "mut"), temporary(editor)],
+        operations: [lend(2, from, "mut"), call(1, [2], 3), write([0, 0], 3)] });
+    const self = body([0, 1]), outside = body([1, "*"]);
+    assert.deepEqual(check(self), ["LOAN02 2 0"]);
+    assert.deepEqual(lendings(self).finds, [[{ sibling: 2 }]]);
+    assert.deepEqual(check(outside), []);
+    assert.deepEqual(lendings(outside).finds, []);
 });
 
 // What a hook or a finish method does with its receiver.
