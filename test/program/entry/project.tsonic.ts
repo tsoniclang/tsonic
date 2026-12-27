@@ -3,11 +3,12 @@ import type { Body } from "../../../src/core/bodies/body.js";
 import { BlockWalk } from "../../../src/core/bodies/walk.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
 import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
+import { Pin, Unpin } from "../../../src/core/operations/transfer.js";
 import { type Constant, ScalarConstant } from "../../../src/core/storage/constant.js";
-import { appendRow, createList, type List } from "../../../src/platform/list.js";
-import { appends } from "../../../src/types/builtins/operations.js";
 import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
+import { appendRow, createList, type List } from "../../../src/platform/list.js";
 import type { Program } from "../../../src/program/rows/program.js";
+import { appends } from "../../../src/types/builtins/operations.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
 
 export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
@@ -54,4 +55,23 @@ export function appendCounts(program: Program): List<uint32> {
         }
     }
     return move(counts);
+}
+
+export function holdSites(program: Program): List<uint32> {
+    let sites = createList<uint32>();
+    const main = program.main;
+    if (main === null) return move(sites);
+    const body: borrow<Body> = program.rows.instances.at(main).code.body;
+    let blocks = new BlockWalk(body);
+    while (blocks.more()) {
+        const block = blocks.next(body).block;
+        for (let i: uint32 = 0; i < block.count; i += 1) {
+            const row = body.rows.operations.at(body.operation(block, i));
+            if (!is<Pin | Unpin>(row.operation)) continue;
+            const site = program.site(row.origin);
+            appendRow(sites, site.start);
+            appendRow(sites, site.end);
+        }
+    }
+    return move(sites);
 }

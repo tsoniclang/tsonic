@@ -301,6 +301,21 @@ test("each spread reserves room for only the following individual elements", () 
     }
 });
 
+test("hold sites on both ends cover the destination or subscript", () => {
+    const prefix = "class P { x: int32 | null; constructor() { this.x = null; } } " +
+        "function v(): int32 { return 1; } function i(): uint32 { return 0; } export function main(): void { ";
+    for (const [statement, site, pairs] of [
+        ["let p = new P(); p.x = v();", "p.x", 1],
+        ["let p = new P(); p.x ??= v();", "p.x", 1],
+        ["let a: int32[2] = [1, 2]; a[i()] = v();", "a[i()]", 2],
+    ]) {
+        const text = prefix + statement + " }";
+        const start = text.indexOf(site);
+        const expected = Array.from({ length: pairs * 2 }, () => [start, start + site.length]).flat();
+        assert.deepEqual([...api.holdSites(accepted(application(text)))], expected, statement);
+    }
+});
+
 checkCollections(check, accepted);
 
 checkTemplates(() => api, check, accepted);
