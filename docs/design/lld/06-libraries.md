@@ -309,4 +309,5 @@ Use the runtime tagged value for `builtUnknown`. Store numeric bits inline and b
 | the shared compiler must accept every declaration the reader makes for `std`. Import every documented function name of every module in the installed package. Only LINK10 at the imported name is permitted. | libraries |
 | two implementations in either order with optional loop or state, a native file with a wrong convention, type or `raises`, one that is missing, and a folder without `__init__.mojo` | command |
 | native files: a failure, a result that comes later, a state between two calls, a class with a constructor and methods, `fs.ts` beside `fs/promises.ts` | command |
+| a native Deque retaining a numbered owner with a hook after a pop, or a sequence whose close can fail. Require MOJO_LINK at the use and no output in both cases. | lifetimes |
 | an installed npm package of Tsonic with its own native files, missing and incompatible native versions together, and only the reached dependencies | command |
