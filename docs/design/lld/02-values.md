@@ -78,7 +78,7 @@ Otherwise, including a constructor without `Complete`, reserve all keys at `Begi
 
 ## 4. Absence and unions
 
-**Unions.** The arms are told apart by `null` and `typeof` if every arm has a different form. Otherwise the union is `{ tag, value }`, and absence stays `null`. The tag is a small number that belongs to the arm type in the whole program, so a value that goes from one tagged union into another keeps its object. `Widen` gives a value the form of another type. It can start from one arm, from a union with fewer arms, from a union with more arms of which some are excluded by a test, and from a loan for reading, which is the value. If only the result has a tag, the arm is found first and its tag is added; an arm that the result does not have cannot be there and is not tested. If only the source has a tag, the result is `value.value`. If both have absence, it is `value !== null ? value.value : null`. If both have a tag, or neither, nothing is written. Taking an arm out of a tagged union reads `value`. Absence is `null` in both forms. In an instance of a generic function an arm can be a union itself: for `T | B` with `T = A | C` the arm has a tag as well and is the object of the whole union, and with `T = A | null` it is `value !== null ? value.value : null`. No loan for change can start at an arm that is a type parameter.
+**Unions.** The arms are told apart by `null` and `typeof` if every arm has a different form and none is `Unknown`. An `Unknown` can itself contain null, so it needs a tag beside absence. Otherwise the union is `{ tag, value }`, and absence stays `null`. The tag is a small number that belongs to the arm type in the whole program, so a value that goes from one tagged union into another keeps its object. `Widen` gives a value the form of another type. It can start from one arm, from a union with fewer arms, from a union with more arms of which some are excluded by a test, and from a loan for reading, which is the value. If only the result has a tag, the arm is found first and its tag is added; an arm that the result does not have cannot be there and is not tested. If only the source has a tag, the result is `value.value`. If both have absence, it is `value !== null ? value.value : null`. If both have a tag, or neither, nothing is written. Taking an arm out of a tagged union reads `value`. Absence is `null` in both forms. In an instance of a generic function an arm can be a union itself: for `T | B` with `T = A | C` the arm has a tag as well and is the object of the whole union, and with `T = A | null` it is `value !== null ? value.value : null`. No loan for change can start at an arm that is a type parameter.
 
 **Test.** Use `Test.arms` on the stored tag or discriminating native type. Preserve the source evaluation for a single type. Use `conversion(widen)` to select the new tag, bare payload or null. A read view keeps the original backing.
 
@@ -248,7 +248,7 @@ The loop over a map or a set is in [part 4](04-functions.md#9-loops-over-values)
 
 ## 9. Shared, Weak, Atomic and Mutex
 
-Read P24 `contents` for ordered labelled parts, dependencies, `Contains loan`, exposure and payload crossing. Use one representation per closed type. Read `Outside.gives` and `crosses` for boundary direction. Validate only JS storage feasibility. Never infer exposure from `sendable` or `shareable`.
+Read P24 `SharedOwners.reached` and `cross` for exposure. Seed JS storage exclusions below, including `contents.containsLoan`. Propagate them once through `contents.named()` to containers, including Weak. Do not reconstruct containment. Use one representation per closed type. Read `Outside.gives` and `crosses` for boundary direction.
 
 | Way | When | Shared | Atomic | Mutex |
 | --- | --- | --- | --- | --- |
@@ -287,7 +287,7 @@ Construction writes to private storage cannot expose sharing. Use P24 `form.rece
 
 ## 11. Constants
 
-Decode Scalar halves and width including negative zero. Quote Text. Use checked Pattern flags. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Read the active constant arm, unique optional payload and binding path terminal from P24 `contents`. Bind Callable by Instance or External adapter. Preserve module constant identity. Visit children in order. Count each enclosing aggregate or filled array once. Allow 256. On the next one give JS_LIMIT at the requesting declaration. A scalar inside the last permitted aggregate adds no level.
+Decode Scalar halves and width including negative zero. Quote Text. Use checked Pattern flags. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Use P24 `activeType` for a union constant, `optionalPayload` for a unique nullable payload and `bindingType` when given an indexed binding path. JS provider conversions read their supplied tree and have no indexed binding path. Bind Callable by Instance or External adapter. Preserve module constant identity. Visit children in order. Count each enclosing aggregate or filled array once. Allow 256. On the next one give JS_LIMIT at the requesting declaration. A scalar inside the last permitted aggregate adds no level.
 
 ## 12. Sizes
 
