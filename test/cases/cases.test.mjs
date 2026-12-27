@@ -45,6 +45,54 @@ test("the published C# entries answer every shared call", async context => {
     context.diagnostic(checkForms(cases));
 });
 
+test("the SDK builds the original uncalled libraries including complete module projects", async context => {
+    const { found } = await load("comparison/judge.mjs");
+    const tool = compiler(api, emit);
+    const rows = [];
+    const required = new Map([
+        ["code/requests:a-member-that-a-source-uses", "S.get"],
+        ["concurrency/inputs/boundaries:a-construction-with-another-number", "B.new"],
+        ["concurrency/inputs/boundaries:a-construction-in-parentheses-with-another-number", "B.new"],
+        ["concurrency/inputs/boundaries:a-method-with-another-number", "A.new"],
+        ["concurrency/inputs/boundaries:a-method-in-parentheses-with-another-number", "A.new"],
+        ["concurrency/threads/transfer:function-across-await-4", "local"],
+        ["concurrency/threads/transfer:function-across-await-5", "local"],
+        ["functions/remaining/declared:a-function", "join"],
+        ["functions/remaining/declared:a-class", "Log.new"],
+        ["functions/remaining/declared:as-a-value", "join"],
+        ["modules/descriptions/libraries:external-operation-beside-function", "read"],
+        ["unknown/libraries:result", "get"],
+        ["unknown/libraries:input", "put"],
+        ["unknown/libraries:shareable", "put"],
+    ]);
+    let reported = 0;
+    let modules = 0;
+    for (const {name, content} of await readCases()) {
+        if (!content.library || content.calls !== undefined || !content.accepted?.length) continue;
+        const {program, differences} = found(tool, content);
+        assert.deepEqual(differences, [], name);
+        const entries = api.programEntries(program);
+        assert.deepEqual(entries.map(row => row.name), content.accepted, name);
+        const {project, diagnostic} = selected(program, [...entries.keys()]);
+        const id = required.get(name);
+        if (id === undefined) {
+            assert.equal(diagnostic, null, name);
+            rows.push({name, calls:[], output:project});
+        } else {
+            assert.equal(project, null, name);
+            assert.equal(diagnostic?.code, "CSHARP_LINK", name);
+            assert.equal(diagnostic.message, `No supplier for ${id}. Add a matching supplier.`, name);
+            required.delete(name);
+            ++reported;
+        }
+        if (content.modules) ++modules;
+    }
+    runAll(rows);
+    context.diagnostic(JSON.stringify({compiled:rows.length, modules, reported}));
+    assert.deepEqual([...required.keys()], []);
+    assert.ok(modules > 0);
+});
+
 test("two common modules from different packages keep both public main entries in root order", async () => {
     const { found } = await load("comparison/judge.mjs");
     const {name, content} = (await readCases()).find(row =>
