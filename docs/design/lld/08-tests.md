@@ -91,7 +91,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/evaluate` | `test/evaluate/bodies.mjs`, `test/evaluate/evaluate.test.mjs`, `test/evaluate/evaluation.mjs`, `test/evaluate/session.ts` |
 | `test/examples` | `test/examples/examples.test.mjs`, `test/examples/recorder.test.mjs` |
 | `test/examples/recorder` | `test/examples/recorder/events.mjs`, `test/examples/recorder/events.ts`, `test/examples/recorder/fixtures.ts`, `test/examples/recorder/main.ts`, `test/examples/recorder/matrix.ts`, `test/examples/recorder/product.ts`, `test/examples/recorder/samples.ts` |
-| `test/layout` | `test/layout/copies.test.mjs`, `test/layout/layout.test.mjs` |
+| `test/layout` | `test/layout/copies.test.mjs`, `test/layout/inspect.ts`, `test/layout/layout.test.mjs` |
 | `test/layout/loans` | `test/layout/loans/borrows.test.mjs`, `test/layout/loans/keys.test.mjs`, `test/layout/loans/loans.test.mjs`, `test/layout/loans/places.test.mjs` |
 | `test/layout/model` | `test/layout/model/records.test.mjs`, `test/layout/model/unions.test.mjs`, `test/layout/model/views.test.mjs` |
 | `test/libraries` | `test/libraries/callbacks.test.mjs`, `test/libraries/carry.mjs`, `test/libraries/choices.test.mjs`, `test/libraries/describe.test.mjs`, `test/libraries/foreign.test.mjs`, `test/libraries/libraries.test.mjs`, `test/libraries/library-rest.test.mjs`, `test/libraries/node-types.test.mjs`, `test/libraries/npm.test.mjs`, `test/libraries/projects.mjs`, `test/libraries/shapes.test.mjs`, `test/libraries/typings.test.mjs` |
@@ -183,7 +183,7 @@ The corpus and generated tests of [part 12](https://github.com/tsoniclang/tsonic
   In `lower.mjs`, `printed` lowers routines, blocks, statements and
   expressions. In `shape.mjs`, compare `expected` from the original
   input with `parsed` from the printed JavaScript.
-- Use source fixtures for results, passing modes, numeric conversions, module constants and closures in `test/program` and `test/project/project.test.mjs`. Publish through shared. Only the independent JS printer tests construct a target tree directly.
+- Use source fixtures for results, passing modes, numeric conversions, module constants and closures in `test/program` and `test/project/project.test.mjs`. Publish through shared. In `test/layout/inspect.ts` read the layout of a checked source. Name observed types with an unselected signature so the query itself cannot expose those types to an outside caller. Only the independent JS printer tests construct a target tree directly.
 
 Compare every P0 operation and built-in for identity, order and absence. Use the evaluator within P0 “Execution”. Include signed zero, parse whitespace, both half formats, literal `$&` and splitting with captures.
 

@@ -44,7 +44,9 @@ Read P0 “Slots and places”, “Control, releases and failure” and “Verif
 | referent of a loan with an address | its base | its key |
 | slot | an array with one element that holds the slot | `0` |
 
-Use one cell for a root with a reached Change borrow of the root itself. Use that cell also in a capture. An incoming address already supplies both words.
+Use one cell for a root whose address is needed by a reached Change borrow of the whole root. Use that cell also in a capture. An incoming address already supplies both words.
+
+A single-definition temporary that only names a place needs no address of its own. A mutable built-in receiver acts on that place in this body. Retain the original base and saved key through evaluation of the later inputs. Only a replacement writes the binding itself. For `xs.add(next())`, change the original list after evaluating next. For a captured, forwarded or independently taken loan use the full address convention. A call to a Tsonic function always keeps both words for Change.
 
 A loan with an address in a field takes two fields. The second has the name of the field with `_key`, and a number if a written field has that name. A result with an address returns the base and puts the key into element 0 of an array that is passed as the last input, the convention external functions have already. The caller creates one such array per activation, `const keys = []` at the beginning of the body, and reads it directly after the call: `find(row, keys)[keys[0]]`.
 
