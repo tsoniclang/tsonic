@@ -321,7 +321,7 @@ function projectedReader(code) {
     return code.split("internal static bool ").map(part => part.split("\n    }")[0]).find(part => part.includes(".Tag is"));
 }
 
-test("read projections lend named unions and scalar arguments while explicit copies stay owned", () => {
+test("a twice-read union stays owned while its arm and the unchanged field are lent", () => {
     const cwd = mkdtempSync(join(tmpdir(), "projected reads "));
     application(cwd);
     mkdirSync(join(cwd,"src"));
@@ -341,10 +341,12 @@ export function main(): void {
     invoke(cwd,"build",0);
     const code = moduleSource(cwd);
     const method = projectedReader(code);
-    assert.match(method,/ = ref v0\.f1;/);
+    assert.match(method,/v0\.f1\.Copy\(\)/);
+    assert.match(method,/ref readonly T\d+ v\d+ = ref v\d+\.Data\.a\d+;/);
     assert.equal(method.match(/\bv0\.f0\b/g)?.length, 1);
     assert.match(method,/\bF\d+\(in v0\.f0\)/);
-    assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
+    assert.equal(method.match(/\.Copy\(/g)?.length,1);
+    assert.match(method,/finally \{ v\d+\.End\(\);/);
     assert.match(code,/v0\.f0\.Copy\(\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
@@ -371,7 +373,7 @@ export function main(): void {
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
 
-test("explicit union loans pass either narrowed arm directly to a scalar reader", () => {
+test("narrowed union loans lend the receiver and retain an argument without Original", () => {
     const cwd = mkdtempSync(join(tmpdir(), "loan arguments "));
     application(cwd);
     mkdirSync(join(cwd,"src"));
@@ -394,12 +396,14 @@ class Kind implements ImplicitlyCopyable {
 export function main(): void {
     const a = new Kind(new A("a"));
     const b = new Kind(new A("b"));
-    if (a.same(b)) throw new Error("bad");
+    if (a.same(b) || !a.same(a) || a.same(new Kind(false))) throw new Error("bad");
+    if (!new Kind(true).same(new Kind(true))) throw new Error("bool");
 }`);
     invoke(cwd,"build",0);
     const method = projectedReader(moduleSource(cwd));
-    assert.equal(method.match(/ = ref v\d+\.As<T\d+>\(\);/g)?.length,2);
-    assert.doesNotMatch(method,/\.(?:Copy|Take|End)\(/);
+    assert.equal(method.match(/ = ref v\d+\.As<T\d+>\(\);/g)?.length,1);
+    assert.equal(method.match(/\.Copy\(/g)?.length,1);
+    assert.match(method,/(v\d+)\.Set\(v\d+\.As<T\d+>\(\)\.Copy\(\)\);[\s\S]*? = ref \1;[\s\S]*?finally \{ \1\.End\(\);/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
 
