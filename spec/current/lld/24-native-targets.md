@@ -275,7 +275,7 @@ Read `frame(start)` for the exact pause. `live(operation)` is the union over pos
 
 A live place carries its required backing, access interval and stability demand through cleanup, callback and close. The target keeps a valid reference, uses stable storage, or recomputes the same path from preserved keys without repeating source evaluation.
 
-In `use(rows()[at], await step())` preserve the base and the evaluated index. Follow the checked support chain, including required parent rights. A writer can reproject a stable path without repeating the source evaluation. A plain loan of a named local cannot cross the wait.
+In `use(rows()[at], await step())` preserve the base and the evaluated index. Follow the checked support chain, including required parent rights. A writer can reproject a stable path without repeating the source evaluation. Apply the [same crossing proof](09-concurrency.md#5-what-lives-across-a-suspension) to a named local and an unnamed temporary.
 
 For a [loop that waits](09-concurrency.md#loops-that-wait), restore the support of the source before the key, value or element. The current position remains distinct from progress. A produced item restores its producer only on successful delivery. Do not reserve a second copy of the producer while the request owns it.
 
