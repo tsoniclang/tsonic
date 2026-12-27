@@ -344,10 +344,10 @@ export function main(): void {
 }
 `);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/ = Items\d+\(/g)?.length, 2);
-    assert.equal(code.match(/!\.Current;/g)?.length, 2);
-    assert.match(code,/\.MoveNext\(out var turn/);
-    assert.match(code,/using \(var closing = v\d+\)/);
+    assert.match(code, /IEnumerator<int> Items\d+\(/);
+    assert.equal(code.match(/\.MoveNext\(out var turn/g)?.length, 3);
+    assert.doesNotMatch(code, /!\.Current;/);
+    assert.match(code, /v\d+\.End\(\);/);
 });
 
 test("an async sequence produces each owned task only on request", () => {
