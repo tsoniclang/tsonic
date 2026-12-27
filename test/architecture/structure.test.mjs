@@ -39,10 +39,20 @@ test("a folder imports only from earlier ones, and nothing is declared without a
 test("the rules refuse a later folder and a stage of the frontend that a program does not refer to", () => {
     const from = path => `import type { A } from "${path}";`;
     inspect(rules, "emit/a.ts", from("../selection/links.js") + from("@core/bodies/body"));
+    inspect(rules, "printer/a.ts", from("../tree/type.js") + from("./words.js"));
+    inspect(rules, "runtime/catalog.ts", from("../tree/type.js"));
     for (const [file, path] of [["selection/a.ts", "../emit/body.js"], ["printer/a.ts", "../emit/slots/operand.js"], ["printer/a.ts", "../layout/layout.js"],
+        ["printer/a.ts", "../runtime/catalog.js"], ["printer/a.ts", "@platform/list"],
         ["tree/a.ts", "@core/bodies/body"], ["emit/a.ts", "@typing/check"], ["emit/a.ts", "@names/resolution/scopes"]]) {
         assert.throws(() => inspect(rules, file, from(path)), /imports/);
     }
+});
+
+test("jump labels have one owner and no duplicate definitions", () => {
+    const label = 'const one = new Jump("test");';
+    inspect(rules, "tree/statement.ts", label);
+    assert.throws(() => inspect(rules, "tree/other.ts", label), /Jump belongs to tree\/statement/);
+    assert.throws(() => inspect(rules, "tree/statement.ts", label + 'const two = new Jump("test");'), /Duplicate/);
 });
 
 test("the C# target reads only shared part 24 including its entry and generated modules", async () => {

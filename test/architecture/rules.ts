@@ -8,14 +8,16 @@ const general = ["@base/", "@platform/", "platform/format.ts"];
 export const rules: Rules = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
-        const printing = /^(tree|runtime|printer)\//.test(source);
-        return (printing ? general : general.concat(program)).some(start => target.startsWith(start));
+        if (source.startsWith("printer/")) {
+            if (target === "platform/format.ts") return true;
+            if (!/^(printer|tree)\//.test(target)) throw new Error(source + " imports " + target);
+            return false;
+        }
+        const local = /^(tree|runtime)\//.test(source);
+        return (local ? general : general.concat(program)).some(start => target.startsWith(start));
     },
     levels: [],
-    choices: new Map([
-        ["BinaryOperator", "tree/operator.ts"], ["UnaryOperator", "tree/operator.ts"], ["Intrinsic", "tree/intrinsic.ts"], ["NumberName", "tree/intrinsic.ts"],
-        ["Convention", "tree/type.ts"], ["Jump", "tree/statement.ts"],
-    ]),
+    choices: new Map([["Jump", "tree/statement.ts"]]),
 };
 
 export interface Listing { readonly written: string[]; readonly planned: string[]; readonly open: string[] }

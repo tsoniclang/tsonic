@@ -577,3 +577,16 @@ export function main(): void {
     assert.match(moduleSource(cwd), /\.Step\(out turn/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 65000 });
 });
+
+test("right shifts distinguish signed and logical modes at the selected width", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp right shifts "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main:"src/main.ts", targets:["csharp"]}));
+    writeFileSync(join(cwd, "src/main.ts"), `function shifts(n: int32): void {
+    if ((n >> 1) !== -1 || (n >>> 1) !== 2147483647) throw new Error("right shift");
+}
+export function main(): void { shifts(-2); }`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout:30000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout:30000});
+});
