@@ -89,12 +89,12 @@ export class Points {
         return position;
     }
 
-    // The caller names the complete incoming transfer. A second input
-    // observation of that transfer shares the same descriptor.
-    context(this: mut<Points>, caller: uint32, label: uint32, frame: ControlFrame): uint32 {
+    // The frame describes the local site. Its outer and resume fields
+    // describe the first binding. Each matching edge carries its caller.
+    context(this: mut<Points>, local: uint32, label: uint32, frame: ControlFrame): uint32 {
         const count = rowCount(this.contexts);
         if (frame.outer > count) throw new Error("Control frame has no enclosing context");
-        const prior = this.callers.insert(caller, label, count + 1);
+        const prior = this.callers.insert(local, label, count + 1);
         if (prior !== null) return prior;
         appendRow(this.contexts, frame);
         return count + 1;

@@ -371,3 +371,45 @@ export function closeInsideReturn(): boolean {
     const cut = graph.points.frameAt(enclosing).closing;
     return enclosing === outer && cut !== null && cut.same(id);
 }
+
+import { FieldStep } from "../../../src/core/storage/place.js";
+import { invalidates } from "../../../src/verify/places/conditions.js";
+
+export function testBasis(change: uint32): boolean {
+    let rows = new BodyRows();
+    const type = new Id<TypeRow>(0);
+    const slot = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
+    let fields = new IdList<Step>();
+    fields.append(rows.steps.add(new FieldStep(0, type)));
+    const left = rows.places.add(new Place(slot, rows.pool.run(fields), type));
+    fields.clear();
+    if (change !== 2) fields.append(rows.steps.add(new FieldStep(change, type)));
+    const changed = rows.places.add(new Place(slot, rows.pool.run(fields), type));
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
+    return invalidates(body, left, changed);
+}
+
+import { Normal } from "../../../src/core/bodies/ways.js";
+import { completedRoute, resuming } from "../../../src/verify/state/recording.js";
+
+export function localContinuation(): boolean {
+    const body = looping();
+    let graph = new Continuations(body);
+    const id = new Id<OperationRow>(0);
+    const first = graph.child(id, 0, 0);
+    graph.here = first;
+    graph.enter(id, 1, new Normal(), completedRoute);
+    const inner = graph.here;
+    graph.resume(first, completedRoute);
+    if (graph.points.phase(graph.here) !== resuming || graph.points.site(graph.here) !== first) return false;
+    const destination = graph.here;
+    const outer = graph.wait(id, new Returning(new Void()), destination, 0);
+    const second = graph.child(id, 0, outer);
+    graph.here = second;
+    graph.enter(id, 1, new Normal(), completedRoute);
+    if (graph.here !== inner) return false;
+    graph.resume(second, completedRoute);
+    const incoming = graph.points.predecessor(graph.here, 0);
+    const mate = graph.points.mate(incoming);
+    return graph.frame() === outer && graph.points.site(graph.here) === second && mate !== null && mate === second;
+}

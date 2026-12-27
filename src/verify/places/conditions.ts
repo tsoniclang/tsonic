@@ -164,6 +164,24 @@ function rootOf(body: Body, id: PlaceId): SlotId | null {
     return is<Id<Slot>>(root) ? root : null;
 }
 
+// An update to an ancestor, the tested place or a possible alias
+// invalidates the test. Distinct fields in the common prefix stay apart.
+export function invalidates(body: Body, basis: PlaceId, changed: PlaceId): boolean {
+    const first = rootOf(body, basis);
+    const second = rootOf(body, changed);
+    if (first === null || second === null) return true;
+    if (!first.same(second)) return false;
+    const path = body.rows.places.at(basis).steps;
+    const update = body.rows.places.at(changed).steps;
+    for (let i: uint32 = 0; i < path.count && i < update.count; i += 1) {
+        const a = body.step(body.at(path, i));
+        const b = body.step(body.at(update, i));
+        if (!is<FieldStep>(a) || !is<FieldStep>(b)) return true;
+        if (a.position !== b.position) return false;
+    }
+    return true;
+}
+
 function samePlace(body: Body, one: PlaceId, two: PlaceId): boolean {
     if (one.same(two)) return true;
     const first = rootOf(body, one);
@@ -236,8 +254,8 @@ class Search {
     // Of the last operation. Every other operation forgets it.
     private answer: Answer | null;
     private loan: Borrow | null;
-    // The slots that can have got another value, in this order.
-    private changed: IdList<Slot>;
+    // The projections that can have got another value, in this order.
+    private changed: IdList<Place>;
     private work: uint32;
 
     constructor(course: Course, fillers: Fillers) {
@@ -252,7 +270,7 @@ class Search {
         this.reached = true;
         this.answer = null;
         this.loan = null;
-        this.changed = new IdList<Slot>();
+        this.changed = new IdList<Place>();
         this.work = 0;
     }
 
@@ -320,8 +338,7 @@ class Search {
         if (is<Move>(row)) this.begun.append(row.place);
         else if (is<Write>(row)) this.begun.append(row.place);
         for (let position: uint32 = 0; position < this.begun.count(); position += 1) {
-            const slot = rootOf(this.body, this.begun.at(position));
-            if (slot !== null) this.changed.append(slot);
+            this.changed.append(this.begun.at(position));
         }
     }
 
@@ -439,10 +456,9 @@ class Search {
     }
 
     private touched(this: mut<Search>, place: PlaceId, since: uint32): boolean {
-        const root = rootOf(this.body, place);
         this.work += this.changed.count() - since;
         for (let position = since; position < this.changed.count(); position += 1) {
-            if (root !== null && this.changed.at(position).same(root)) return true;
+            if (invalidates(this.body, place, this.changed.at(position))) return true;
         }
         return false;
     }

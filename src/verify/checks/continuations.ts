@@ -5,12 +5,14 @@ import { type Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge
 import { Breaking, ClosingBody, Continuing, Normal, Raising, type Reason, Returning, Value, Void } from "../../core/bodies/ways.js";
 import { after, BlockWalk, enterBody, enterStep, type LoopNext } from "../../core/bodies/walk.js";
 import { BreakExit, ContinueExit, Leave, ReturnExit } from "../../core/operations/control.js";
-import type { OperationId } from "../../core/operations/operation.js";
+import { Call, elementUse } from "../../core/operations/call.js";
+import { Write } from "../../core/operations/transfer.js";
+import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Matches } from "../../flow/routes.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Departing } from "../effects/waiting.js";
 import { afterOperation, beforeOperation, closedRoute, completedRoute, ControlFrame, departing, emptyBlock, enteringBody,
-    everything, failedEnd, failedRoute, leavingBody, leftRoute, Points, type Recording, resuming, suspended } from "../state/recording.js";
+    everything, failedEnd, failedRoute, leavingBody, leftRoute, Points, type Recording, replacing, resuming, shortening, suspended } from "../state/recording.js";
 
 // The child number is in written order, even for siblings whose blocks
 // both contain zero operations and share the same empty pool run.
@@ -81,6 +83,8 @@ export class Continuations {
     private callers: Matches;
     private sources: PairIndex;
     private releases: PairIndex;
+    private labels: PairIndex;
+    private extents: PairIndex;
     here: uint32;
 
     constructor(body: Body) {
@@ -95,12 +99,8 @@ export class Continuations {
         this.callers = new Matches();
         this.sources = new PairIndex();
         this.releases = new PairIndex();
-    }
-
-    take(this: mut<Continuations>): Points {
-        const found = move(this.points);
-        this.points = new Points();
-        return move(found);
+        this.labels = new PairIndex();
+        this.extents = new PairIndex();
     }
 
     frame(): uint32 { return this.points.frame(this.here); }
@@ -127,6 +127,17 @@ export class Continuations {
         if (this.here !== to) this.link(to, completedRoute);
     }
 
+    // Replacement and shortening begin only after evaluating all inputs.
+    // Both the completed and failed-end paths commit their installation.
+    prepare(this: mut<Continuations>, id: OperationId, operation: Operation): void {
+        const use = is<Call>(operation) ? elementUse(operation.target) : null;
+        if (!is<Write>(operation) && (use === null || !use.operation.effect.elements.releases)) return;
+        const phase = is<Write>(operation) ? replacing : shortening;
+        const frame = this.frame();
+        const start = this.points.point(id.position, phase, frame);
+        this.link(start, completedRoute);
+    }
+
     finished(this: mut<Continuations>, id: OperationId): void {
         const frame = this.frame();
         const to = this.points.point(id.position, afterOperation, frame);
@@ -144,8 +155,10 @@ export class Continuations {
         const route = routeOf(edge);
         let to: uint32;
         if (edge.way.same(wayClosed)) {
+            const pause = this.points.point(edge.operation.position, suspended, frame);
+            this.link(pause, completedRoute);
             const close = this.close(edge.operation, frame);
-            to = this.points.point(edge.operation.position, suspended, close);
+            to = this.points.point(edge.operation.position, departing, close);
         } else to = this.points.point(edge.operation.position, departing, frame);
         this.link(to, route);
     }
@@ -159,19 +172,43 @@ export class Continuations {
     }
 
     exit(this: mut<Continuations>, edge: Edge): void {
-        const frame = this.frame();
-        const to = this.points.point(0, leavingBody, frame);
+        const to = this.points.point(0, leavingBody, 0);
         this.link(to, routeOf(edge));
     }
 
     close(this: mut<Continuations>, id: OperationId, outer: uint32): uint32 {
         const saved = new ControlFrame(null, null, null, outer, id);
-        return this.points.context(this.here, 0, saved);
+        return this.points.context(id.position, 0, saved);
+    }
+
+    // A local frame only depends on the departure site and the active
+    // close. The enclosing continuations are parameters on matching edges.
+    private extent(this: mut<Continuations>, outer: uint32): uint32 {
+        let point = this.here;
+        while (this.points.phase(point) === resuming) point = this.points.site(point);
+        const phase = this.points.phase(point);
+        const site = this.points.site(point);
+        const next = this.labels.count();
+        const label = this.labels.insert(site, phase, next) ?? next;
+        let close: uint32 = 0;
+        let at = outer;
+        while (at !== 0) {
+            const row = this.points.frameAt(at);
+            const operation = row.closing;
+            if (operation !== null) {
+                close = operation.position + 1;
+                break;
+            }
+            at = row.outer;
+        }
+        const count = this.extents.count();
+        return this.extents.insert(label, close, count) ?? count;
     }
 
     wait(this: mut<Continuations>, id: OperationId, reason: Reason, resume: uint32, outer: uint32): uint32 {
         const saved = new ControlFrame(id, reason, resume, outer, null);
-        return this.points.context(this.here, id.position + 1, saved);
+        const local = this.extent(outer);
+        return this.points.context(local, id.position + 1, saved);
     }
 
     // Enter with the exact caller and control input. Returning to another
@@ -184,17 +221,17 @@ export class Continuations {
         const entry = this.child(id, ordinal, frame);
         const key = this.callers.entry(entry, route);
         this.callers.call(key, source);
-        this.sources.insert(frame, 0, key);
+        this.sources.insert(frame, source, key);
         this.points.edge(source, entry, route, source);
         this.here = entry;
     }
 
     resume(this: mut<Continuations>, caller: uint32, route: uint32): void {
         const frame = this.frame();
-        const key = this.sources.lookup(frame, 0);
-        const destination = this.points.frameAt(frame).resume;
-        if (key === null || destination === null || this.callers.callers(key) !== 1
-            || this.callers.caller(key, 0) !== caller) throw new Error("Unmatched finalizer return");
+        const key = this.sources.lookup(frame, caller);
+        if (key === null) throw new Error("Unmatched finalizer return");
+        const outer = this.points.frame(caller);
+        const destination = this.points.point(caller, resuming, outer);
         this.callers.deliver(key, destination, route);
         this.points.edge(this.here, destination, route, caller);
         this.here = destination;
