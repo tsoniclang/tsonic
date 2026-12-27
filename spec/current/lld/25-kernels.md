@@ -22,7 +22,7 @@ can build the host program. It cannot start the kernel.
 | program/assembly/features | type and operation requirements and the guards under which a device needs them | runtime availability |
 | program/assembly/storage | the captured source of a device access through parameters and field projections | checking two runtime handles for aliasing |
 | program/assembly/uniformity | value and control dependencies of barriers through calls and loops | runtime synchronization |
-| `src/program/targets/reach.ts` | roots needed by host output | discovering device calls again |
+| `src/program/targets/selection/demand.ts` | roots needed by host output | discovering device calls again |
 | `src/diagnostics/codes.ts`, `command/output/messages.ts` | numbers and explanations | deciding which uses are allowed |
 
 ## From the call to its body
