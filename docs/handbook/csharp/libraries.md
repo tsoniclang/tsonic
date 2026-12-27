@@ -65,6 +65,23 @@ The SDK projects copy the appropriate native libraries to the output
 for build and publish. Keep those files with the application when you
 copy it to another machine.
 
+### TLS and HTTPS
+
+On Linux and macOS the C# provider uses .NET `SslStream`. These operations
+report `ERR_TLS_UNSUPPORTED_OPTION`.
+
+| Operation | Host limit |
+| --- | --- |
+| `alpnCallback` | The server cannot inspect the client's protocol list. Use `alpnProtocols` for a fixed list. |
+| `getTicketKeys()` | The platform manages session ticket keys and their rotation. |
+| `sigalgs` | The server cannot set a signature algorithm list per context. |
+| `getCiphers()` | The stream reports the negotiated cipher suite and cannot list all enabled suites. |
+
+Choose individual supported cipher suites. A mixed OpenSSL cipher
+expression can fail with `ERR_SSL_NO_CIPHER_MATCH`. See the
+[host differences](https://github.com/tsoniclang/node-csharp/blob/main/docs/differences.md)
+for the full list of limits.
+
 ### TLS on macOS
 
 The default .NET 11 TLS provider on macOS rejects a connection restricted
@@ -72,11 +89,6 @@ to TLS 1.3 with `ERR_TLS_INVALID_PROTOCOL_VERSION`. If your protocol
 permits both TLS 1.2 and 1.3, offer that range and check the negotiated
 version. If TLS 1.3 is required, handle the refusal. A negotiated cipher
 outside an explicit selection fails with `ERR_SSL_NO_CIPHER_MATCH`.
-
-Use `alpnProtocols` for a fixed protocol list. The C# provider rejects
-`alpnCallback` with `ERR_TLS_UNSUPPORTED_OPTION`. See the
-[host differences](https://github.com/tsoniclang/node-csharp/blob/main/docs/differences.md)
-for the other TLS and HTTPS limits.
 
 ## Prepare the assembly
 
