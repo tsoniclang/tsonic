@@ -1,6 +1,7 @@
 import type { Types } from "@types/formation/formation";
 import { TextIndex } from "@base/text/text-index";
 import type { TypeNames } from "@program/types/public-names";
+import { opaque } from "../selection/entries.js";
 import type { OutputModules } from "../selection/modules.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
@@ -128,7 +129,10 @@ export class PublicTypes {
         const shape = this.layout.shapes.at(type);
         if (is<NumberShape>(shape)) d.out.text(wide(shape.domain) ? "bigint" : "number");
         else if (is<PlainShape>(shape) && !shape.form.same(formObject)) d.out.text(shape.form.label);
-        else if (is<ObjectShape>(shape)) this.object(d, shape);
+        else if (is<ObjectShape>(shape)) {
+            if (opaque(this.program, this.layout, shape)) this.handle(d, type);
+            else this.object(d, shape);
+        }
         else if (is<UnionShape>(shape)) {
             if (shape.tagged) d.out.text("unknown /* internal tagged union */");
             else {

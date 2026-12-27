@@ -1,21 +1,25 @@
 import { Id } from "@base/identity/id";
 import { Graph } from "@base/order/graph";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Fillers, wholeSlot } from "@core/bodies/fillers";
+import { Call } from "@core/operations/call";
+import { Move, Write } from "@core/operations/transfer";
 import { Edge } from "@core/bodies/edge";
 import { Always, EndRemaining, Lose, Possible, Replace, RunEnd, Shorten, Start, Whole } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { ClosingBody, Raising, Value } from "@core/bodies/ways";
 import { Await, Yield } from "@core/operations/control";
 import { Cleanup, type Field } from "@core/storage/layout";
-import type { Slot } from "@core/storage/slot";
+import type { Slot, SlotId } from "@core/storage/slot";
 import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf } from "@program/targets/refusal";
+import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import type { Selection } from "@program/targets/selection/selection";
 import { FieldPart } from "@program/types/type-contents";
 import { kindCallable, kindTask } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
+import { concat } from "../platform/format.js";
 import { codeTask, codeThen } from "./diagnostic.js";
 import type { JavaScriptRequest } from "./request.js";
 
@@ -78,6 +82,27 @@ function taskFields(program: Program, selection: Selection): Uint32Vector {
     return move(fields);
 }
 
+// Only a unique supplier identifies a creation site. Stop at an input,
+// a choice or a store that might have been overwritten.
+function creation(program: Program, code: Verified, slot: SlotId): SourceSite | null {
+    const makers = new Fillers(code.body);
+    let current = slot;
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const id = makers.source(current);
+        if (id === null) return null;
+        const row = code.body.row(id);
+        const op = row.operation;
+        if (is<Call>(op)) return siteOf(program, row.origin);
+        if (is<Write>(op) && is<Id<Slot>>(op.value)) current = op.value;
+        else if (is<Move>(op)) {
+            const source = wholeSlot(code.body, op.place);
+            if (source === null) return null;
+            current = source;
+        } else return null;
+    }
+    return null;
+}
+
 function ordinaryLoss(program: Program, code: Verified, fields: Uint32Vector): Refusal | null {
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const id = new Id<Start>(i);
@@ -92,22 +117,37 @@ function ordinaryLoss(program: Program, code: Verified, fields: Uint32Vector): R
         for (let action = route.first; action !== null; action = code.action(action).then) {
             const work = code.action(action).work;
             let type: TypeId | null = null;
+            let slot: SlotId | null = null;
             if (is<RunEnd>(work)) {
                 const release = code.release(work.step);
-                if (is<Always>(release.when)) type = release.type;
+                if (is<Always>(release.when)) {
+                    type = release.type;
+                    slot = wholeSlot(code.body, release.place);
+                }
             } else if (is<EndRemaining>(work)) {
                 const parts = code.remaining(work.parts);
-                if (is<Whole>(parts.live)) type = code.body.slot(parts.source).type;
-            } else if (is<Lose>(work) && is<Value>(work.result) && work.result.mode.owned()) type = work.result.type;
+                if (is<Whole>(parts.live)) {
+                    slot = parts.source;
+                    type = code.body.slot(parts.source).type;
+                }
+            } else if (is<Lose>(work) && is<Value>(work.result) && work.result.mode.owned()) {
+                type = work.result.type;
+                slot = work.result.slot;
+            }
             if (type === null) continue;
             const field = fields.at(type.position);
             if (field === 0 && !program.types.kind(type).same(kindTask)) continue;
             const where = siteOf(program, code.body.row(op).origin);
-            let refusal = new Refusal(codeTask, "Await this task, hand it on, or call it as a statement to run it in the background.", where);
+            let related: SourceSite | null = null;
+            let message = "Await this task, hand it on, or call it as a statement to run it in the background.";
             if (field !== 0) {
-                const origin = program.field(new Id<Field>(field - 1)).origin;
-                if (origin !== null) refusal.related = siteOf(program, origin);
-            }
+                const item = program.field(new Id<Field>(field - 1));
+                message = concat(concat("To keep an optional task, make field '", item.name), "' nullable, move the task out and restore null before awaiting it.");
+                const origin = item.origin;
+                if (origin !== null) related = siteOf(program, origin);
+            } else if (slot !== null) related = creation(program, code, slot);
+            let refusal = new Refusal(codeTask, message, where);
+            if (related !== null && related.instance === where.instance && related.source === where.source) refusal.related = related;
             return move(refusal);
         }
     }

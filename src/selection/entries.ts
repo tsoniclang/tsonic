@@ -30,12 +30,17 @@ class Visible {
         this.open.append(type.position);
     }
 
+    fields(this: mut<Visible>, program: Program, shape: ObjectShape): void {
+        for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
+            const field = program.field(program.at(shape.fields, i));
+            if (!field.restricted) this.add(field.type);
+        }
+    }
+
     // The members of a union, the fields of a record and the inputs of a function.
     private several(this: mut<Visible>, program: Program, type: TypeId, shape: Shape): void {
         if (is<ObjectShape>(shape) && shape.form === null) {
-            for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-                this.add(program.field(program.at(shape.fields, position)).type);
-            }
+            this.fields(program, shape);
         } else if (is<UnionShape>(shape)) {
             for (let position: uint32 = 0; position < shape.count; position += 1) this.add(program.types.alternative(type, position));
         } else if (is<FunctionShape>(shape)) {
@@ -69,6 +74,15 @@ class Visible {
         }
         return null;
     }
+}
+
+// A class can hide its representation. Its transparent fields must pass
+// the same test as an entry before they can be described to a caller.
+export function opaque(program: Program, layout: Layout, shape: ObjectShape): boolean {
+    if (shape.form === null) return false;
+    let visible = new Visible(program.types.count());
+    visible.fields(program, shape);
+    return visible.marked(program, layout) !== null;
 }
 
 // Why code outside cannot call an exported function, or null.

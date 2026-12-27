@@ -6,14 +6,14 @@ import type { Body } from "@core/bodies/body";
 import { Edge, wayFailed } from "@core/bodies/edge";
 import { Possible } from "@core/bodies/release";
 import { Advance, Produce } from "@core/operations/control";
-import { wholeSlot } from "@core/bodies/fillers";
+import { filled, wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
 import { Pin } from "@core/operations/transfer";
 import type { OperationId } from "@core/operations/operation";
 import { type Place, type PlaceId, selector } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
-import { type Nesting, nesting, ordered, Site } from "@program/reads/nesting";
+import { type Nesting, nesting, ordered, type Original, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import type { BodyForm } from "@core/bodies/function";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -46,6 +46,7 @@ export class Source {
     readonly body: uint32;
     readonly form: BodyForm;
     private inline: Uint32Vector;
+    private originals: Uint32Vector;
     private readonly nesting: Nesting;
     // Temporaries with a loan that a closure takes, and loans that only name a place.
     private captured: Uint32Vector;
@@ -69,6 +70,7 @@ export class Source {
         this.pins = zeros(code.body.slotCount());
         this.iterators = zeros(form.waits ? code.body.slotCount() : 0);
         this.inline = zeros(code.body.slotCount());
+        this.originals = zeros(code.body.operationCount());
         for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
             const named = this.named(new Id<Slot>(position));
             if (named !== null) this.keep(code.body, named);
@@ -85,11 +87,32 @@ export class Source {
             for (let j: uint32 = 0; j < uses.count; j += 1) {
                 const use = code.use(code.at(uses, j));
                 const at = this.nesting.at(new Site(id, use.order));
-                if (at === null || !at.here) continue;
+                if (at === null) continue;
+                const source = at.original;
+                if (source !== null && this.unclaimed(source)) this.originals.replace(source.copy.position, source.place.position + 1);
+                if (!at.here) continue;
                 const slot = inputSlot(code, use);
                 if (slot !== null) this.inline.replace(slot.position, 1);
             }
         }
+    }
+
+    // The original read can omit the storage copy even when it must
+    // keep its name. Leave every forwarding step and conversion in place.
+    // A physical JS claim still needs its matching release.
+    private unclaimed(original: Original): boolean {
+        if (this.layout.releasing.has(this.place(original.place).type)) return false;
+        for (let i: uint32 = 0; i < original.via.count; i += 1) {
+            const id = this.nesting.via(original.via, i);
+            const result = filled(this.code.body, this.code.body.row(id).operation);
+            if (result === null || this.layout.releasing.has(this.slot(result).type)) return false;
+        }
+        return true;
+    }
+
+    original(copy: OperationId): PlaceId | null {
+        const at = this.originals.at(copy.position);
+        return at === 0 ? null : new Id<Place>(at - 1);
     }
 
     implicit(slot: SlotId): boolean { return this.form.waits && this.iterators.at(slot.position) === 1; }
