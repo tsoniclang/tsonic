@@ -138,6 +138,10 @@ items in one evaluation. Accept inherited settings. Refuse a Compile item
 under the application’s node_modules with its full path and the removal
 line. Inspect reached native files only during emit. Match the provider's
 file-scoped namespace by SDK syntax, ignoring comments and whitespace.
+For a library's own native file, check its namespace against the package
+name already read for the public output. Read the root manifest once.
+If this provider needs a name and none was given, locate the declaration
+and ask for the name in package.json. An unused file needs no name.
 Never run build targets or infer evaluated values from raw XML.
 
 1. Resolve Tsonic sources before CLR namespaces. For a reached native
