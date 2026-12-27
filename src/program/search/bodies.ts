@@ -214,6 +214,7 @@ export class Bodies {
 
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
+        demand.includeError(headers);
         if (!this.drain(headers, demand, rows.constants, reports)) return false;
         this.pending.published = demand.close();
         demand.publish(headers, rows);

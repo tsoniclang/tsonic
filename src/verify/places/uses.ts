@@ -427,8 +427,14 @@ export class UseEvidence {
         const subject = use.subject;
         let rows: uint32 | null = null;
         if (is<Id<Place>>(subject)) {
-            const root = records.body.place(subject).root;
-            if (is<Id<Slot>>(root)) rows = this.actions.lookup(point, root.position);
+            const count = records.body.placeCount();
+            if (subject.position < count) {
+                const root = records.body.place(subject).root;
+                if (is<Id<Slot>>(root)) rows = this.actions.lookup(point, root.position);
+            } else {
+                const slot = rowAt(places, subject.position - count).slot;
+                rows = this.actions.lookup(point, slot.position);
+            }
         }
         else if (is<Id<Slot>>(subject)) rows = this.actions.lookup(point, subject.position);
         return this.publish(records, facts, places, rows);

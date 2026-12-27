@@ -7,8 +7,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Body } from "../../core/bodies/body.js";
-import { InterfaceLayout, Requirement } from "../../core/storage/layout.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { publishInterface } from "./requirements.js";
 import { Delivery } from "../../core/storage/delivery.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { issueLINK10 } from "../../diagnostics/codes.js";
@@ -16,7 +15,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Keys } from "../../instances/keys.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
-import { type DeclarationId, libraryName, spelling } from "../../names/declarations/declaration.js";
+import { type DeclarationId, libraryName } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
@@ -29,7 +28,7 @@ import { Call } from "../../syntax/nodes/expression.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Quotation } from "../../types/formation/quotations.js";
 import { DescribedCall, Descriptions } from "../../types/rows/described.js";
-import { kindCallable, kindInterface, kindNominal } from "../../types/domains/domains.js";
+import { kindCallable, kindError, kindInterface, kindNominal } from "../../types/domains/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { ArrowValue, Building, DirectCall, FunctionReference, Required, ResourceCall, Shown, type TypedExpression } from "../../typing/rows/expressions.js";
@@ -37,7 +36,7 @@ import { Settling, Store, type TypedStatement } from "../../typing/rows/statemen
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
 import { appliedHeader, resultContract, selectedKey, signature } from "../projection/applications.js";
-import { declaredSignature, publishExternal } from "../types/declarations.js";
+import { publishExternal } from "../types/declarations.js";
 import { Deliveries, implementations, requirements } from "../projection/deliveries.js";
 import { Externals } from "../rows/externals.js";
 import { Layouts } from "../types/layouts.js";
@@ -113,6 +112,7 @@ export class Demand {
     private results: PairIndex;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
+    private error: TypeId | null;
     // The arrows of all bodies, and the declared functions that are used as values.
     arrows: Arrows;
     conversions: List<Conversion>;
@@ -138,6 +138,7 @@ export class Demand {
         this.results = new PairIndex();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
+        this.error = null;
         this.arrows = new Arrows(0);
         this.conversions = createList<Conversion>();
         this.descriptions = createList<Descriptions>();
@@ -251,7 +252,23 @@ export class Demand {
         return reports.report(Finding.unavailable(issueLINK10, this.requested(position), name, reason));
     }
 
+    // Error is an implicit body input on failure, even when no source
+    // mentions its type. Reserve it before closing the layout demand.
+    includeError(this: mut<Demand>, headers: mut<Headers>): void {
+        if (this.error !== null) return;
+        const type = headers.editTypes().library(kindError, new IdList<TypeRow>());
+        this.layouts.include(headers, type);
+        this.error = type;
+    }
+
+    errorType(): TypeId {
+        const id = this.error;
+        if (id === null) throw new Error("Failure type was not demanded");
+        return id;
+    }
+
     contracts(this: mut<Demand>, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        this.includeError(headers);
         for (let i = this.signatures.count(); i < this.count(); i += 1) {
             const result = this.results.lookup(i, 0);
             if (result !== null) {
@@ -530,23 +547,6 @@ export class Demand {
         return true;
     }
 
-    private publishInterface(headers: Headers, type: TypeId, rows: mut<ProgramRows>): void {
-        const owner = headers.types().nominalOwner(type);
-        const name = this.bindings.nameNode(owner);
-        const text = spelling(this.bindings.syntax(), name);
-        const members = requirements(this.bindings, owner);
-        let functions = new IdList<Requirement>();
-        for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
-            const member = members.at(slot);
-            const access = headers.receiverAccess(member);
-            if (access === null) throw new Error("Missing interface receiver");
-            const contract = declaredSignature(headers, this.promises.signatureOfSlot(type, slot), type, access, rows);
-            functions.append(rows.requirements.add(new Requirement(this.layouts.external(member), contract)));
-        }
-        const run = rows.pool.run(functions);
-        rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, this.layouts.external(owner), run));
-    }
-
     // The rows of the descriptions go with the program. What only a check asks for later is not a part of it.
     publish(this: mut<Demand>, headers: Headers, rows: mut<ProgramRows>): void {
         rows.descriptions = exchangeRow(this.descriptions, 0, new Descriptions());
@@ -554,9 +554,8 @@ export class Demand {
             const type = this.layouts.at(i);
             const hook = this.layouts.hook(headers, type);
             const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments, null));
-            if (headers.types().kind(type).same(kindInterface)) this.publishInterface(headers, type, rows);
+            if (headers.types().kind(type).same(kindInterface)) publishInterface(this, headers, type, rows);
             this.layouts.publish(headers, type, instance, rows);
-            rows.addCopy(type, this.layouts.copies(type));
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);
