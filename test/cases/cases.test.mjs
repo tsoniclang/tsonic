@@ -45,6 +45,25 @@ test("the published C# entries answer every shared call", async context => {
     context.diagnostic(checkForms(cases));
 });
 
+test("two common modules from different packages keep both public main entries in root order", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const {name, content} = (await readCases()).find(row =>
+        row.name === "modules/descriptions/libraries:root-order-not-declaration-order-1");
+    const {program, differences} = found(compiler(api, emit), content);
+    assert.deepEqual(differences, []);
+    const modules = api.programModules(program), entries = api.programEntries(program);
+    const positions = content.roots.slice(0, 2).map(([instance, module]) =>
+        entries.findIndex(({root}) => modules[root].instance === instance && modules[root].module === module));
+    const {project, diagnostic} = selected(program, positions, false);
+    assert.equal(diagnostic, null);
+    const exports = project.exports;
+    assert.deepEqual(exports.map(row => [row.instance, row.module, row.name]),
+        [["beta", "common", "main"], ["alpha", "common", "main"]]);
+    assert.notEqual(exports[0].owner, exports[1].owner);
+    const calls = exports.map(row => ({call:row.name, instance:row.instance}));
+    assert.deepEqual(runAll([{name, calls, output:project}]), [[{gives:"ok"}, {gives:true}]]);
+});
+
 test("the SDK compiles all additional shared roots as internal functions", async context => {
     const rows = [];
     const failures = [];

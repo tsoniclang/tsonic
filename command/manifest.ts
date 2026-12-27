@@ -11,13 +11,13 @@ export function manifestText(project: CSharpProject, refs: References, program: 
     for (const name of project.runtime) paths.add(quoted("runtime/" + name));
     let entries: string[] = [];
     for (const row of project.exports) {
-        entries.add(`{"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.method)},"waits":${row.waits},"fails":${row.fails}}`);
+        entries.add(`{"instance":${quoted(row.instance)},"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.method)},"waits":${row.waits},"fails":${row.fails}}`);
     }
     let types: string[] = [];
     for (const type of project.types) {
         let aliases: string[] = [];
         let parts: string[] = [];
-        for (const alias of type.aliases) aliases.add(`{"module":${quoted(alias.module)},"name":${quoted(alias.name)}}`);
+        for (const alias of type.aliases) aliases.add(`{"instance":${quoted(alias.root.instance)},"module":${quoted(alias.root.module)},"name":${quoted(alias.name)}}`);
         for (const part of type.parts) parts.add(quoted(part));
         const source = type.source;
         const origin = source === null ? "null" : `{"instance":${quoted(type.instance)},"source":${quoted(source)},"start":${type.start}}`;

@@ -288,7 +288,7 @@ export function get(): event { return { event: 7 }; }`);
     const [type] = types;
     assert.equal(type.name, "event");
     assert.equal(type.type, "Tsonic.Exports.Unnamed.event");
-    assert.deepEqual(type.aliases, [{module:"other.ts",name:"event"}]);
+    assert.deepEqual(type.aliases, [{instance:"project",module:"other.ts",name:"event"}]);
     assert.deepEqual(type.parts, ["Encoded_Field_101_118_101_110_116: int"]);
     writeFileSync(join(cwd, "Probe.cs"), `using Api = ${exports[0].type};
 class Probe {

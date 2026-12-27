@@ -21,7 +21,7 @@ import { Type } from "../tree/type.js";
 import { errorType, managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { Publication, Projection } from "../tree/publication.js";
+import { Publication, Projection, PublicRoot } from "../tree/publication.js";
 import { identity, ownStruct, fieldAt, fieldRun } from "../layout/class.js";
 import { transport } from "./arguments.js";
 
@@ -106,8 +106,10 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
     const instance = program.instance(entry.instance);
     const at = siteOf(program, entry.origin);
     const sig = instance.signature;
-    const module = program.module(entry.root).name;
-    const owner = names.owner(module);
+    const home = program.module(entry.root);
+    const module = home.name;
+    const root = new PublicRoot(home.packageInstance, module);
+    const owner = names.owner(root);
     const read = sig.content.read();
     let forms = new Forms(`${module} ${entry.name} result`, at, names, ownership);
     if (sig.receiver || sig.content.mutable()) {
@@ -117,7 +119,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
     const payload = waits ? program.types.argument(sig.result, 0) : sig.result;
     const result = forms.boundary(shapes, payload);
     if (result === null) return forms.error(program, payload, "Return a value with a public CLR representation.");
-    let row = new Publication(module, entry.name, owner, entry.instance.position, result);
+    let row = new Publication(root, entry.name, owner, entry.instance.position, result);
     row.native = memberName(entry.name);
     if (read && result.handleId !== null) return forms.error(program, payload, "A borrowed owner cannot become a CLR owner. Return an owned handle or a snapshot.");
     if (read && !result.type.scalar && !program.types.kind(sig.result).same(kindString) &&

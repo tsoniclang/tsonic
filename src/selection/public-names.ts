@@ -5,7 +5,7 @@ import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import { className } from "../layout/platform.js";
 import type { Transport } from "../tree/binding.js";
-import { PublicAlias, PublicType, type Publication } from "../tree/publication.js";
+import { PublicAlias, PublicRoot, PublicType, type Publication } from "../tree/publication.js";
 import { identifier } from "./names.js";
 
 export function encoded(name: string): string {
@@ -37,18 +37,27 @@ function moduleName(stem: string): string {
 export class Names {
     readonly shared: borrow<TypeNames, names>;
     private duplicates: Set<string>;
+    private sharedPaths: Set<string>;
     private readonly space: string;
     constructor(names: TypeNames, space: string) {
         this.space = space;
         this.shared = names;
         this.duplicates = new Set<string>();
+        this.sharedPaths = new Set<string>();
     }
 
     qualify(this: mut<Names>, rows: Publication[]): boolean {
         let seen = new Map<string, string>();
+        let packages = new Map<string, string>();
         seen.set("Host", "runtime");
         for (const row of rows) {
-            const key = "module:" + row.module;
+            const source = packages.get(row.root.module);
+            if (source !== null && source !== row.root.instance) {
+                this.sharedPaths.add(row.root.module);
+                this.duplicates.add(row.owner);
+            }
+            packages.set(row.root.module, row.root.instance);
+            const key = "module:" + row.root.module;
             const first = seen.get(row.owner);
             if (first !== null && first !== key) this.duplicates.add(row.owner);
             seen.set(row.owner, key);
@@ -63,11 +72,13 @@ export class Names {
         return this.duplicates.count !== 0;
     }
 
-    owner(module: string): string {
+    owner(root: PublicRoot): string {
+        const module = root.module;
         const path = module.split("/");
         const leaf = path[path.count - 1];
         const name = moduleName(leaf.slice(leaf.start, leaf.findLast(".ts") ?? leaf.end));
-        return this.duplicates.has(name) ? "Module" + encoded(module) : name;
+        if (!this.duplicates.has(name)) return name;
+        return "Module" + encoded(module) + (this.sharedPaths.has(module) ? "__" + encoded(root.instance) : "");
     }
 
     // Escapes belong to C# syntax. The assembly and manifest see the
@@ -97,7 +108,8 @@ export class Names {
             const row = program.alias(i);
             if (!row.type.same(id) || !this.shared.selected(row.root)) continue;
             if (alias !== null && row.root.same(alias.root) && row.name === raw) continue;
-            type.aliases.add(new PublicAlias(program.module(row.root).name, row.name));
+            const home = program.module(row.root);
+            type.aliases.add(new PublicAlias(new PublicRoot(home.packageInstance, home.name), row.name));
         }
         return move(type);
     }

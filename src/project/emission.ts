@@ -30,6 +30,7 @@ import { CSharpFile } from "./files.js";
 import { startModule } from "./start.js";
 
 export class Exported implements ImplicitlyCopyable {
+    readonly instance: string;
     readonly module: string;
     readonly name: string;
     readonly method: string;
@@ -37,7 +38,8 @@ export class Exported implements ImplicitlyCopyable {
     readonly waits: boolean;
     readonly fails: boolean;
     constructor(item: Publication, owner: string) {
-        this.module = item.module;
+        this.instance = item.root.instance;
+        this.module = item.root.module;
         this.name = item.method;
         this.method = item.native;
         this.owner = owner;

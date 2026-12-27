@@ -47,7 +47,7 @@ function stage(cwd,row,group) {
     if (out.files.some(file => file.text.includes("@CaseProvider.")))
         writeFileSync(join(folder,"CaseProvider.cs"), scoped(provider,local));
     const inputs = row.calls.map(call=>{
-        const entries=out.exports.filter(e=>e.name===call.call);
+        const entries=out.exports.filter(e=>e.name===call.call && (call.instance===undefined || e.instance===call.instance));
         if(entries.length!==1) throw Error("Ambiguous entry "+row.name);
         return {owner:owner(entries[0].owner),name:entries[0].method,args:call.with??[]};
     });

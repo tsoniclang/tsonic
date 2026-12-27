@@ -136,7 +136,7 @@ export function box(x:Box):int32 { return x.n; }`);
         const {exports, types} = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
         assert.match(exports[0].type,/\.Main$/);
         assert.ok(types.some(t => t.name === "Box" && t.origin.source === "main.ts"));
-        assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, [{module:"main.ts",name:"Mass"}]);
+        assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, [{instance:"project",module:"main.ts",name:"Mass"}]);
         const record = types.find(t => t.parts.includes("width: int"));
         assert.match(record.name,/^Record_[0-9a-f]{8}$/);
         if (more) assert.equal(record.name, prior);
@@ -260,6 +260,7 @@ export function read(v:Point):int32 { return v.x; }`);
     run(cwd,manifest => {
         const owners = manifest.exports.filter(row=>row.name==="read").map(row=>row.type);
         assert.equal(new Set(owners).size,2);
+        assert.ok(owners.every(name => !name.includes("__")));
         for (const prefix of ["Cell","Point"]) {
             const rows = manifest.types.filter(t=>t.name.startsWith(prefix));
             assert.equal(new Set(rows.map(row=>row.name)).size,2);

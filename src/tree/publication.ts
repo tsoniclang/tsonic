@@ -1,7 +1,16 @@
 import type { Transport } from "./binding.js";
 
-export class Publication {
+export class PublicRoot implements ImplicitlyCopyable {
+    readonly instance: string;
     readonly module: string;
+    constructor(instance: string, module: string) {
+        this.instance = instance;
+        this.module = module;
+    }
+}
+
+export class Publication {
+    readonly root: PublicRoot;
     readonly method: string;
     native: string;
     readonly owner: string;
@@ -16,8 +25,8 @@ export class Publication {
     fails: boolean;
     waits: boolean;
 
-    constructor(module: string, method: string, owner: string, id: uint32, result: Transport) {
-        this.module = module;
+    constructor(root: PublicRoot, method: string, owner: string, id: uint32, result: Transport) {
+        this.root = root;
         this.method = method;
         this.native = method;
         this.owner = owner;
@@ -50,9 +59,9 @@ export class Projection {
 }
 
 export class PublicAlias implements ImplicitlyCopyable {
-    readonly module: string;
+    readonly root: PublicRoot;
     readonly name: string;
-    constructor(module: string, name: string) { this.module = module; this.name = name; }
+    constructor(root: PublicRoot, name: string) { this.root = root; this.name = name; }
 }
 
 export class PublicType {
