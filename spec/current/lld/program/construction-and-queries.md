@@ -27,7 +27,7 @@
 | core/bodies/inputs | Single visit of the operands of an operation, including address inputs | access rights |
 | core/bodies/uses | Ordered uses of operations and cleanup actions from their operands and destinations | support and duration |
 | core/bodies/element-uses | the one access that directly follows its bound, for a target that joins both | how a target writes it |
-| core/bodies/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
+| core/bodies/walk | Execution order, the blocks of an operation and whether a body can wait in it. Each block occurrence carries its zero-based ordinal among the written children of its owner, including empty siblings. The root has ordinal zero. | |
 | core/bodies/edge | `Edge { operation, way }` | |
 | core/bodies/ways | `Ways` of a template, block ids, reasons, results and proofs shared by checked routes | finding it |
 | core/bodies/release | Mutually dependent departure rows including `Start`, `Action`, `Release`, `Route`, `ScopeExit`, `Flag`, `Frame` and its supports | computing them |
