@@ -32,13 +32,13 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | --- | --- | --- |
 | base/identity/id | `Id<Row>(position)` compares positions only in one row domain | allocation and program provenance |
 | base/identity/arena | `Arena<Row>` owns rows, `add(owned row)` returns its id, `at(id)` borrows the row | replacement |
-| base/identity/table | `Table<Key, Value>` appends dense facts and supports typed read, edit and exchange | allocating a key |
+| base/identity/table | `Table<Key, Value>` appends dense facts and supports typed read, exchange and removal of an unpublished suffix | allocating a key |
 | base/identity/list | `IdList<Row>` stores an ordered run of positions | mixing domains |
-| base/identity/uint32-vector | `Uint32Vector`: a bounded `List<uint32>` with append, replace, truncate, `extend`, which appends zeros, and `last`, which finds the last row up to a number if the rows ascend. `zeros(count)` is one row for each identity of a domain. | semantic sentinels |
+| base/identity/uint32-vector | `Uint32Vector`: a bounded `List<uint32>` with append, replace, truncate, `extend`, which appends zeros, and `last`, which finds the last row up to a number if the rows ascend and the first is at most that number. `zeros(count)` is one row for each identity of a domain. | semantic sentinels |
 | base/identity/sets | `IdSets<Row>`: sorted sets of ids, each stored once, so equal sets have the same id | changing a set |
 | base/order/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
 | base/order/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
-| base/identity/pair-index | One row per ordered pair holds the two keys, the value and a link. Search up to eight rows directly. Above eight, bucket heads point to the newest row and links run backwards. Rebuild the links when the bucket count doubles. Removing the last row restores the previous head. Positions and values survive growth and removal of a suffix. | interpreting a key |
+| base/identity/pair-index | One row per ordered pair holds the two keys, the value and a link. Search directly until the ninth row is added. From the first growth on, bucket heads point to the newest row and links run backwards. Rebuild the links when the bucket count doubles. Removing the last row restores the previous head. Positions and values survive growth and removal of a suffix. | interpreting a key |
 | base/text/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
 | base/text/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
 | base/text/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
@@ -186,7 +186,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | names/modules/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
 | names/bindings/closure | The files of the roots, and the file behind each import | finding it |
 | names/modules/components | Iterative visit, low links, component order and limits | resolving symbols |
-| names/declarations/declaration | Declaration and scope rows, ids and declaration lists | type information |
+| names/declarations/declaration | Declaration rows, ids, lists and name queries | type information |
 | names/declarations/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
 | names/bindings/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
 | names/bindings/members | Fields and slots, instance and static members, [constants of a class](13-modules.md#constants-of-a-class), operator groups, and the families of constructors, methods, static functions and of members without a body, also without the private ones | receiver typing |
