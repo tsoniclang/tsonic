@@ -279,6 +279,12 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | `TargetStep` | slot or field that holds a loan | the referent |
 | `PayloadStep` | `Shared` or guard | the value inside |
 
+At publication each `ElementStep` with a bound names a strict `Bound` in this body that precedes the use on every way to it. Match the index and the limit. For an array the limit is its extent. For a list or slice it is the count of the very place before the step. Without a bound, require one of these proofs.
+
+- An array index is a constant within the extent or has the matching `Index` type.
+- The current `Element` comes from `Advance` on this source.
+- For a position with a default, the read is in the true arm of the test that the same position is less than the count of this list or slice.
+
 `x: mut<int32>` is a slot with content `Change` and type `int32`. `x += 1` reads and writes the place `x` followed by `TargetStep`.
 
 There are two kinds of input to an operation:

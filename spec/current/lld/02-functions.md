@@ -62,6 +62,7 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 | program/types/declarations | Callable definitions, signatures and body annotations | Computing a type again |
 | program/search/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |
 | program/assembly/validation | Check the complete candidate and every referenced body before publication | Construction of the rows |
+| program/assembly/bounds | Check element proofs against the closed collection, index and control path | Choosing where to emit a check |
 | program/assembly/compile | Sequence the stages, check every selected body and publish reachable instances | Admission |
 | program/rows/intact | Which declarations can be relied on after a finding, and which bodies mention only those | Checking a body |
 | program/templates/remaining | After a refused stage, the types of the bodies that were not checked yet and mention only intact declarations | Ownership, instances and publication |
