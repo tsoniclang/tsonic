@@ -5,7 +5,7 @@ import type { Build } from "../../core/operations/build.js";
 import { bodyOfTarget, Call } from "../../core/operations/call.js";
 import type { Compute } from "../../core/operations/compute.js";
 import type { Edge } from "../../core/bodies/edge.js";
-import { Fillers } from "../../core/bodies/fillers.js";
+import type { Fillers } from "../../core/bodies/fillers.js";
 import type { BodyId } from "../../core/storage/key.js";
 import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -27,7 +27,7 @@ import { changing, Fallible, owning, uncertain } from "../obligations/fallible.j
 import { Forward } from "./forward.js";
 import { computeFails } from "../effects/outcome.js";
 import { Ownership } from "./ownership.js";
-import type { Recording } from "../state/recording.js";
+import { everything, type Recording } from "../state/recording.js";
 import type { Rule } from "../effects/rule.js";
 import type { State } from "../state/state.js";
 import type { Subject } from "../state/subjects.js";
@@ -42,10 +42,12 @@ class NoFact implements ImplicitlyCopyable {
 class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     private readonly body: borrow<Body, course>;
     escapes: origins<Escapes, course>;
+    private recording: Recording;
 
     constructor(course: Course) {
         this.body = course.body;
         this.escapes = new Escapes(course);
+        this.recording = everything;
     }
 
     skips(operation: OperationId): boolean {
@@ -59,13 +61,13 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     give(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
 
     leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        if (scope.same(rootScope())) this.escapes.leave(edge);
+        if (scope.same(rootScope())) this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing);
         return true;
     }
 
     spills(scope: ScopeId | null, operation: OperationId): boolean { return false; }
 
-    record(this: mut<Calls>, recording: Recording): void {}
+    record(this: mut<Calls>, recording: Recording): void { this.recording = recording; }
 
     arrive(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, protect: OperationId, departing: Departing,
         reports: mut<Reports>): boolean {
@@ -109,7 +111,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
 // The errors that leave the body, with the effects of the course. Every edge counts: that of an operation, and that of a release.
 // So a handler that only a release leads to is walked like any other one. Null if the work is refused.
 export function scan(course: Course, reports: mut<Reports>): Escaped | null {
-    const fillers = new Fillers(course.body.rows);
+    const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
     if (conditions === null) return null;
     const suppliers = new Suppliers(course.body.rows, fillers);

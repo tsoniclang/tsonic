@@ -413,3 +413,31 @@ export function localContinuation(): boolean {
     const mate = graph.points.mate(incoming);
     return graph.frame() === outer && graph.points.site(graph.here) === second && mate !== null && mate === second;
 }
+
+import { Ways } from "../../../src/core/bodies/ways.js";
+import { Outcome } from "../../../src/core/bodies/verified.js";
+import { acquiresRank, readableOwner } from "../../../src/verify/checks/replacements.js";
+import { includesWay } from "../../../src/verify/checks/ways.js";
+
+export function fieldOrder(first: uint32, emptied: boolean): uint32 {
+    const building = unfinished();
+    if (!acquiresRank(building, empty()) || !acquiresRank(building, empty())) return 99;
+    const before = emptied ? empty() : full();
+    return acquiresRank(building, before) ? 1 - first : first;
+}
+
+export function constructionBranches(): boolean {
+    const mixed = joined(unfinished(), full());
+    return !acquiresRank(full(), empty()) && acquiresRank(mixed, empty())
+        && readableOwner(mixed) && !readableOwner(joined(empty(), unfinished()));
+}
+
+export function closedWay(change: uint32): boolean {
+    let ways = new Ways();
+    ways.add(true, false, 2);
+    ways.skip();
+    const id = new Id<OperationRow>(change === 4 ? 1 : 0);
+    const outcome = new Outcome(true, change === 0, change === 3);
+    const exit: uint32 = change === 2 ? 1 : change === 0 ? 2 : 0;
+    return includesWay(ways, id, outcome, false, exit);
+}

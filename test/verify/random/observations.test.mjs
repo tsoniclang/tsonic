@@ -435,3 +435,17 @@ test("a sibling assignment keeps the tested arm, a parent or the same field rese
 test("the same local entry has one point and resumes its own caller in either enclosing context", async () => {
     assert.equal((await client).localContinuation(), true);
 });
+
+test("only a vacant field of a building receiver acquires a new rank", async () => {
+    const api = await client;
+    for (const first of [0, 1]) {
+        assert.equal(api.fieldOrder(first, false), first);
+        assert.equal(api.fieldOrder(first, true), 1 - first);
+    }
+    assert.equal(api.constructionBranches(), true);
+});
+
+test("a closed operation can remove ways but cannot add an earlier failing exit or a new completion", async () => {
+    const api = await client;
+    for (const change of [0, 1, 2, 3, 4]) assert.equal(api.closedWay(change), change < 2);
+});

@@ -179,6 +179,16 @@ export class Storage {
         return this.keep(inner, type, 0, lasting);
     }
 
+    // A Shared or guard payload is a real field even when the handle
+    // exposes no declared fields. An imprecise base keeps its holder.
+    payload(this: mut<Storage>, region: RegionId, type: TypeId): RegionId {
+        if (this.loose(region)) return this.inner(region, type);
+        const holder: uint32 = this.exact(region) ? 0 : this.inside(region, false);
+        const lasting = this.staysIn(region, this.typeOf(region));
+        const field = this.regions.field(region, 0);
+        return this.keep(field, type, holder, lasting);
+    }
+
     // `owned` is false if the field is a loan of a value of this type.
     field(this: mut<Storage>, region: RegionId, position: uint32, type: TypeId, owned: boolean): RegionId {
         if (this.loose(region)) return owned ? this.inner(region, type) : region;

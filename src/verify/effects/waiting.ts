@@ -25,7 +25,7 @@ export class Passage implements ImplicitlyCopyable {
         this.closing = closing;
     }
 
-    whole(): boolean { return !this.failing && !this.edge.way.same(wayClosed); }
+    whole(): boolean { return !this.failing; }
     closed(): Passage { return new Passage(this.edge, this.exit, true, this.failedEnd); }
     released(): Passage { return new Passage(new Edge(this.edge.operation, wayFailed), null, this.closing, true); }
 }
