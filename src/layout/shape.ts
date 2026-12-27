@@ -1,0 +1,335 @@
+import { zeros } from "@base/identity/uint32-vector";
+import { Id } from "@base/identity/id";
+import type { TypeRow } from "@types/rows/type-rows";
+import type { Field, ClassLayout } from "@core/storage/layout";
+import { assemblyInstance, className } from "./platform.js";
+import { fits, tracked } from "./stride.js";
+import { Shapes, ShapeTable, separate } from "./size.js";
+import { opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+    kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
+import { Type } from "../tree/type.js";
+
+export function plainType(kind: Kind): Type | null {
+    if (kind.same(kindUnknown)) return managedType();
+    if (kind.same(kindInterface) || kind.same(kindCallable)) return new Type("Binding");
+    if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
+    if (kind.same(kindRegExp)) return new Type("Pattern");
+    if (kind.same(kindMatch)) return new Type("Hit");
+    if (kind.same(kindPosition)) return new Type("Position");
+    if (kind.same(kindString)) return new Type("Text");
+    if (kind.same(kindAbsence)) return new Type("byte");
+    if (kind.same(kindError)) return new Type("Text");
+    if (kind.same(kindVoid) || kind.same(kindNever)) return new Type("void");
+    const name = scalarName(kind);
+    if (name === null) return null;
+    let type = new Type(name);
+    type.scalar = true;
+    return type;
+}
+
+export function scalarName(kind: Kind): string | null {
+    if (kind.same(kindBoolean)) return "bool";
+    if (kind.same(kindInt8)) return "sbyte";
+    if (kind.same(kindUInt8)) return "byte";
+    if (kind.same(kindInt16)) return "short";
+    if (kind.same(kindUInt16)) return "ushort";
+    if (kind.same(kindInt32)) return "int";
+    if (kind.same(kindUInt32)) return "uint";
+    if (kind.same(kindInt64)) return "long";
+    if (kind.same(kindUInt64)) return "ulong";
+    if (kind.same(kindFloat16)) return "global::System.Half";
+    if (kind.same(kindBFloat16)) return "BFloat";
+    if (kind.same(kindFloat32)) return "float";
+    if (kind.same(kindFloat64)) return "double";
+    return null;
+}
+
+export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
+
+export function nativeBlock(kind: Kind): boolean { return kind.same(kindUnknown) || produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
+
+export function prepareShapes(program: Program): ShapeTable {
+    let table = new ShapeTable(program);
+    let indices = zeros(program.types.count());
+    let aggregates: Type[] = [];
+    const shapes = new Shapes(program, table);
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) continue;
+        aggregates.add(calculate(shapes, type));
+        indices.replace(i, aggregates.count);
+    }
+    table.indices = move(indices);
+    table.aggregates = move(aggregates);
+    return move(table);
+}
+
+export function aggregateType(shapes: Shapes, type: TypeId): borrow<Type, shapes> {
+    const index = shapes.table.indices.at(type.position);
+    if (index === 0) throw new Error("Expected a closed aggregate layout");
+    return shapes.table.aggregates[index - 1];
+}
+
+// Follow only in-place ownership. An indirect edge ends the search even
+// when its payload recursively owns this type. Repeated shapes in a diamond
+// contribute their storage requirements once.
+function calculate(shapes: Shapes, type: TypeId): Type {
+    const program: borrow<Program> = shapes.program;
+    let result = new Type(`T${type.position}`);
+    result.indirect = program.rows.shared(type);
+    result.separate = separate(shapes, type);
+    result.retained = result.separate;
+    result.union = program.types.kind(type).same(kindUnion);
+    let seen = new Set<uint32>();
+    let todo: TypeId[] = [type];
+    for (let at: uint32 = 0; at < todo.count; at += 1) {
+        const part = todo[at];
+        if (!seen.add(part.position)) continue;
+        const kind = program.types.kind(part);
+        if (!result.retained && separate(shapes, part)) result.retained = true;
+        if (platformOwner(program, part)) {
+            result.retained = true;
+            result.moveOnly = true;
+            break;
+        }
+        if (kind.same(kindArray)) {
+            result.retained = true;
+            todo.add(program.types.argument(part, 0));
+            continue;
+        }
+        if (wide(shapes, part) || clrHandle(program, part) || program.rows.shared(part) || nativeBlock(kind)) {
+            result.retained = true;
+            if (produces(kind) || program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
+                kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
+            if (result.moveOnly) break;
+        } else if (kind.same(kindUnion)) {
+            for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) todo.add(program.types.member(part, i));
+        } else if (ownStruct(program, part)) {
+            const fields = fieldRun(program, part);
+            for (let i: uint32 = 0; i < fields.count; i += 1) {
+                const field: borrow<Field> = fieldAt(program, part, i);
+                if (field.content.owned()) todo.add(field.type);
+            }
+        }
+    }
+    return result;
+}
+
+// A policy releases one complete value. A nested container has its own
+// policy id, distinct from the one inside its closed CLR type.
+export function wide(shapes: Shapes, id: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
+    const count = inlineCount(program, id);
+    return count !== null && !fits(shapes, program.types.argument(id, 0), count);
+}
+
+export function handleValue(shapes: Shapes, id: TypeId): Type | null {
+    const program: borrow<Program> = shapes.program;
+    if (clrHandle(program, id)) return managedType();
+    if (opaqueValue(program, id)) {
+        const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+        if (row === null) return null;
+        const module = program.site(row.origin).module.position;
+        const name = `\u0001${module}\u0001.${className(row.name)}`;
+        let args: string[] = [];
+        for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
+            const part = elementType(shapes, program.types.argument(id, i));
+            if (part === null || part.view || part.storage() || part.keyword === "void") return null;
+            args.add(part.keyword);
+        }
+        return new Type(args.count === 0 ? name : name + "<" + args.join(", ") + ">");
+    }
+    const count = inlineCount(program, id);
+    if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) return null;
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    if (row === null) return null;
+    const arg = program.types.argument(id, 0);
+    const item = elementType(shapes, arg);
+    if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || program.rows.cleanup(arg) !== null) return null;
+    const module = program.site(row.origin).module.position;
+    const storage = count === null ? "" : wide(shapes, id) ? ", nint" : `, V${count}<${item.keyword}>`;
+    let result = new Type(`\u0001${module}\u0001.${className(row.name)}<${item.keyword}${storage}>`);
+    result.retained = wide(shapes, id);
+    result.smallElement = item.small();
+    return result;
+}
+
+// A file provider can keep an unmanaged descriptor only when its
+// complete physical value has a duplicate and release implementation.
+export function backedElement(program: Program, id: TypeId, type: Type): boolean {
+    if (program.types.kind(id).same(kindArray)) return type.policy === null;
+    return ownStruct(program, id) && type.copyMethod() && !type.indirect && type.handle === "";
+}
+
+export function foreignType(): Type {
+    let type = new Type("Foreign");
+    type.moveOnly = true;
+    type.retained = true;
+    return type;
+}
+
+function elementType(shapes: Shapes, type: TypeId): Type | null {
+    const program: borrow<Program> = shapes.program;
+    const kind = program.types.kind(type);
+    if (kind.same(kindNever)) return new Type("byte");
+    let part = plainType(kind) ?? handleValue(shapes, type) ?? taskType(shapes, type) ?? handleType(shapes, type) ?? sequenceType(shapes, type) ?? tableType(shapes, type);
+    if (part === null && platformOwner(program, type)) part = foreignType();
+    if (part === null) {
+        if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
+        part = program.rows.shared(type) ? new Type("Owner") : aggregateType(shapes, type);
+        part.indirect = program.rows.shared(type);
+    }
+    // A zero-filled matrix duplicates independently allocated zero rows.
+    if (kind.same(kindArray) && part.policy === null) return part;
+    if (wide(shapes, type)) part.policy = type.position;
+    if (part.handle === "" && (part.block || part.table || part.keyword === "Pattern" || part.keyword === "Hit" || part.keyword === "Position" || !part.copyMethod() ||
+        (plainType(kind) === null && program.rows.cleanup(type) !== null))) part.policy = type.position;
+    return part;
+}
+
+function policy(part: Type): string {
+    const id = part.policy;
+    if (id !== null && part.handle === "") return `M0.R${id}`;
+    if (part.keyword === "Text") return "TextItems";
+    if (part.storage()) return `StoredItems<${part.keyword}>`;
+    return `PlainItems<${part.keyword}>`;
+}
+
+export function storage(shapes: Shapes, type: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
+    if (wide(shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || program.rows.shared(type) || platformOwner(program, type)) return true;
+    if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
+    return aggregateType(shapes, type).retained;
+}
+
+export function taskType(shapes: Shapes, type: TypeId): Type | null {
+    const program: borrow<Program> = shapes.program;
+    if (!produces(program.types.kind(type))) return null;
+    const inner = program.types.argument(type, 0);
+    const kind = program.types.kind(inner);
+    const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : elementType(shapes, inner);
+    if (part === null || part.handle === "Guard") return null;
+    const release = policy(part);
+    const args = `${part.keyword}, ${release}`;
+    const generator = steps(program.types.kind(type));
+    let result = new Type(generator ? `Cursor<${part.keyword}>` : `Job<${args}>`);
+    result.runner = generator ? `Producer<${args}>` : `Execution<${args}>`;
+    if (generator) { result.item = part.keyword; result.itemPolicy = release; }
+    result.policy = part.handle === "" ? part.policy : null;
+    result.retained = true;
+    result.moveOnly = true;
+    result.textElement = part.keyword === "Text" || part.textElement;
+    result.smallElement = part.small() || part.smallElement;
+    result.elementHandle = part.handle;
+    return result;
+}
+
+export function sequenceType(shapes: Shapes, type: TypeId): Type | null {
+    return sequenceStorage(shapes, type, false);
+}
+
+// An imported array owns a backing block until the public call returns.
+export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean): Type | null {
+    const program: borrow<Program> = shapes.program;
+    const kind = program.types.kind(type);
+    if (!blockKind(kind) && !kind.same(kindSlice)) return null;
+    const element = program.types.argument(type, 0);
+    const part = elementType(shapes, element);
+    if (part === null || part.handle === "Guard" || part.keyword === "void") return null;
+    const view = kind.same(kindSlice) && !backing;
+    const text = part.keyword === "Text";
+    const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
+    const storage = count !== null && fits(shapes, element, count) ? `V${count}<${part.keyword}>` : "";
+    const block = storage.isEmpty ? `ListBlock<${part.keyword}, ${policy(part)}>` :
+        count !== null && count !== 0 && tracked(shapes, element) ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>` : `Fixed<${part.keyword}, ${storage}>`;
+    let result = new Type(view ? `Slice<${part.keyword}>` : block);
+    result.inlineStorage = storage;
+    result.emptyArray = count !== null && count === 0;
+    result.policy = part.handle === "" ? part.policy : null;
+    result.textElement = text || part.textElement;
+    result.elementHandle = part.handle === "" ? part.elementHandle : part.handle;
+    result.retainedElement = part.storage();
+    result.block = !view;
+    result.view = view;
+    result.smallElement = part.small() || part.smallElement;
+    return result;
+}
+
+// Every arm uses the same representation here as it has in an ordinary slot.
+export function armType(shapes: Shapes, arm: TypeId): Type {
+    const program: borrow<Program> = shapes.program;
+    if (platformOwner(program, arm)) return foreignType();
+    const plain = plainType(program.types.kind(arm)) ?? handleValue(shapes, arm);
+    if (plain !== null) return plain;
+    return taskType(shapes, arm) ?? handleType(shapes, arm) ?? sequenceType(shapes, arm) ?? tableType(shapes, arm) ??
+        aggregateType(shapes, arm);
+}
+
+export function movableOnly(shapes: Shapes, type: TypeId): boolean {
+    return !armType(shapes, type).copyMethod();
+}
+
+export function tableType(shapes: Shapes, type: TypeId): Type | null {
+    const program: borrow<Program> = shapes.program;
+    const kind = program.types.kind(type);
+    if (!kind.same(kindMap) && !kind.same(kindSet)) return null;
+    const key = plainType(program.types.kind(program.types.argument(type, 0)));
+    const value = kind.same(kindSet) ? new Type("byte") : elementType(shapes, program.types.argument(type, 1));
+    if (key === null || value === null || value.handle === "Guard" || value.keyword === "void") return null;
+    const text = key.keyword === "Text";
+    const keys = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
+    const items = policy(value);
+    let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${keys}, ${items}>`);
+    result.policy = value.handle === "" ? value.policy : null;
+    result.elementHandle = value.handle;
+    result.retainedElement = value.storage();
+    result.textElement = value.keyword === "Text" || value.textElement;
+    result.table = true;
+    result.textKey = text;
+    result.smallElement = value.small() || value.smallElement;
+    return result;
+}
+
+function handleName(kind: Kind): string {
+    if (kind.same(kindShared)) return "Shared";
+    if (kind.same(kindWeak)) return "Weak";
+    if (kind.same(kindAtomic)) return "Atomic";
+    if (kind.same(kindMutex)) return "Mutex";
+    if (kind.same(kindGuard)) return "Guard";
+    return "";
+}
+
+export function handleType(shapes: Shapes, type: TypeId): Type | null {
+    const program: borrow<Program> = shapes.program;
+    const kind = program.types.kind(type);
+    const name = handleName(kind);
+    if (name === "") return null;
+    const inner = program.types.argument(type, 0);
+    const part = elementType(shapes, inner);
+    if (part === null || part.keyword === "void") return null;
+    const text = part.keyword === "Text";
+    const items = policy(part);
+    const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${items}`;
+    let result = new Type(`${name}<${argument}>`);
+    result.handle = name;
+    result.policy = part.policy;
+    result.retainedElement = part.storage();
+    result.smallElement = part.small();
+    result.textElement = text || part.textElement;
+    return result;
+}
+
+export function clrHandle(program: Program, id: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
+    return program.types.argumentCount(id) === 0 || program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
+}
+
+export function managedType(): Type {
+    let value = new Type("Managed");
+    value.retained = true;
+    return value;
+}

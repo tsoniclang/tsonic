@@ -1,0 +1,96 @@
+import { Assembly } from "./packages/assemblies";
+import { Signature, Type } from "./packages/signatures";
+import { Item, Link } from "./links";
+import { scalar } from "./forms";
+import { Omission } from "./reasons";
+import { parameter, methodItem, optional, variadic, packed } from "./signatures";
+
+export class Group {
+    items: Item[];
+    omissions: Omission[];
+    private keys: Map<string, uint32>;
+    constructor() {
+        this.keys = new Map<string, uint32>();
+        this.items = [];
+        this.omissions = [];
+    }
+
+    add(this: mut<Group>, item: owned<Item>): void {
+        const old = this.keys.get(item.key);
+        if (old !== null) {
+            const reason = `Overloads collapse to ${item.key} from ${this.items[old].link.signature} and ${item.link.signature}`;
+            if (this.items[old].rank <= item.rank) { item.reason = reason; }
+            if (this.items[old].rank >= item.rank) { this.items[old].reason = reason; }
+            if (this.items[old].rank < item.rank) {
+                this.items.add(move(item));
+                return;
+            }
+        }
+        this.keys.set(item.key, this.items.count);
+        this.items.add(move(item));
+    }
+
+    defaultConstructor(this: mut<Group>, source: Assembly, path: string): void {
+        for (const item of this.items) if (item.link.name === ".ctor" && item.forms.count === 0) return;
+        let item = new Item(new Link(source.id, path, ".ctor", 0));
+        item.owner = source.id + "::" + path;
+        item.link.signature = "32/0():System.Void";
+        item.text = "constructor();";
+        item.key = "constructor()";
+        item.whole("thread", "program");
+        item.whole("requires", "nothing");
+        item.whole("fails", "no");
+        this.add(move(item));
+    }
+
+    select(this: mut<Group>): void {
+        let kept: Item[] = [];
+        while (this.items.count > 0) {
+            const index = this.items.count - 1;
+            const best = this.keys.get(this.items[index].key);
+            const keep = best !== null && best === index;
+            let item = this.items.pop();
+            if (keep && item !== null) kept.add(move(item));
+        }
+        this.items = move(kept);
+    }
+
+    read(this: mut<Group>, source: Assembly, owner: string, method: uint32): void {
+        const name = source.doc.text(6, method, 3);
+        try {
+            const sig = new Signature(source.doc, method);
+            const count = optional(source, method, sig.inputs.count);
+            for (let n: uint32 = 0; n <= count; n += 1) { this.add(methodItem(source, owner, method, sig, n)); }
+            if (variadic(source, method, sig)) {
+                for (let n: uint32 = 0; n <= 9; n += 1) { this.add(packed(source, owner, method, sig, n)); }
+            }
+        } catch (error) {
+            const id = source.id + "::" + owner;
+            let row = new Omission(`${id}::${name}#${method}`, id, name, error.message);
+            try {
+                const sig = new Signature(source.doc, method);
+                if (optional(source, method, sig.inputs.count) === 0 && !variadic(source, method, sig)) {
+                    row.forms = knownInputs(source, method, sig);
+                }
+            } catch { /* No reliable signature, keep a name-only omission. */ }
+            this.omissions.add(move(row));
+        }
+    }
+}
+
+// Preserve input count and known categories even when the native operation
+// has no complete description. A hidden out parameter consumes no argument.
+function knownInputs(source: Assembly, method: uint32, sig: Signature): string[] {
+    let forms: string[] = [];
+    for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
+        const type: borrow<Type> = sig.inputs[i];
+        const row = parameter(source.doc, method, i + 1);
+        if (type.reference && row !== 0 && (source.doc.get(8, row, 0) & 3) === 2) continue;
+        const name = scalar(type.name);
+        if (type.value && name.isEmpty && !type.name.startsWith("System.Nullable")) forms.add("#object");
+        else if (name === "string") forms.add("string | null");
+        else if (!name.isEmpty && name !== "Unknown") forms.add(name);
+        else forms.add("");
+    }
+    return move(forms);
+}

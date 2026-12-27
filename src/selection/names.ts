@@ -1,0 +1,86 @@
+import type { Program } from "@program/rows/program";
+import type { External } from "@program/rows/boundary";
+import { className } from "../layout/platform.js";
+// Carry complete member names across the command boundary. Keep the physical
+// source identity separate from the identifier spelled in a generated call.
+export class Supplier {
+    tuple: string[];
+    outputs: string[];
+    positions: uint32[];
+    readonly id: string;
+    readonly name: string;
+    readonly source: string;
+    readonly signature: string | null;
+    readonly supported: boolean;
+    access: string;
+    instance: boolean;
+    exclusive: boolean;
+    serialCallbacks: boolean;
+    owner: string;
+    omitted: uint32;
+    constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
+        this.tuple = [];
+        this.outputs = [];
+        this.positions = [];
+        this.id = id;
+        this.name = name;
+        this.source = source;
+        this.signature = signature;
+        this.supported = supported;
+        this.access = "method";
+        this.instance = false;
+        this.exclusive = false;
+        this.serialCallbacks = false;
+        this.owner = "";
+        this.omitted = 0;
+    }
+}
+
+export class OutputNames {
+    declarations: Map<string, string>;
+    owners: Map<uint32, string>;
+    suppliers: Supplier[];
+    constructor() {
+        this.declarations = new Map<string, string>();
+        this.owners = new Map<uint32, string>();
+        this.suppliers = [];
+    }
+}
+
+// Never print an unvalidated metadata spelling as C# syntax.
+export function identifier(name: string): boolean {
+    let first = true;
+    for (const code of name) {
+        if (code !== 95 && !(code >= 65 && code <= 90) && !(code >= 97 && code <= 122) &&
+            (first || code < 48 || code > 57)) return false;
+        first = false;
+    }
+    return !first;
+}
+
+export function qualified(name: string): string | null {
+    let pieces: string[] = [];
+    for (const part of name.split(".")) {
+        if (!identifier(part)) return null;
+        pieces.add("@" + part);
+    }
+    return pieces.join(".");
+}
+
+
+export function sourceMember(program: Program, row: External, member: string): string {
+    const declaration = row.declaringClass;
+    if (row.signature.receiver || row.constructs() || declaration === null) return member;
+    return program.rows.nameOfDeclaration(declaration) + "." + member;
+}
+
+export function supply(names: mut<OutputNames>, row: External, owner: string, path: string, member: string): void {
+    names.owners.set(row.module.position, owner);
+    let target = owner;
+    let valid = true;
+    for (const part of member.split(".")) {
+        if (!identifier(part)) valid = false;
+        target += "." + className(part);
+    }
+    names.suppliers.add(new Supplier(row.rules.id, target, path, null, valid));
+}

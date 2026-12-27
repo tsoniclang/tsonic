@@ -1,0 +1,114 @@
+import type { Shapes } from "../layout/size.js";
+import { delegateName } from "./delegate.js";
+import type { External } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { kindCallable, kindString, kindSlice, kindArray, kindStaticValue, kindList, kindUInt32 } from "@types/domains/domains";
+import { backedElement, wide, sequenceType } from "../layout/shape.js";
+import type { Layout } from "../layout/layout.js";
+import { Transport } from "../tree/binding.js";
+import type { Type } from "../tree/type.js";
+
+// The frontend checks the declared bounds. Descriptor storage needs
+// a physical copy and release pair at an owning handle factory.
+export function unmanaged(program: Program, layout: mut<Layout>, id: TypeId): Type | null {
+    const type = layout.select(program, id);
+    if (type === null || (type.storage() && !backedElement(program, id, type)) || type.view || type.address || type.keyword === "void") return null;
+    if (program.rows.cleanup(id) !== null) return null;
+    return type;
+}
+
+export class Arguments {
+    types: string[];
+    values: uint32[];
+    constructor() { this.types = []; this.values = []; }
+
+    method(name: string): string {
+        return this.types.count === 0 ? name : `${name}<${this.types.join(", ")}>`;
+    }
+}
+
+export function argumentsOf(program: Program, layout: mut<Layout>, row: External): Arguments | null {
+    let args = new Arguments();
+    const actuals = row.application.actuals;
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        const id = program.rows.pool.at(actuals, i);
+        if (program.types.kind(id).same(kindStaticValue)) {
+            const value = program.types.staticValue(id);
+            if (!value.kind.same(kindUInt32)) return null;
+            args.values.add(value.bits.low);
+        } else {
+            if (program.types.kind(id).same(kindCallable)) {
+                const name = delegateName(program, id);
+                if (name === null) return null;
+                args.types.add(name);
+                continue;
+            }
+            if (program.types.kind(id).same(kindString) && row.application.owner === null) {
+                args.types.add("string");
+                continue;
+            }
+            const part = unmanaged(program, layout, id);
+            if (part === null) return null;
+            args.types.add(part.keyword);
+        }
+    }
+    return move(args);
+}
+
+// Storage parameters follow declared value occurrences. A generic
+// pointer's T remains the element descriptor even when T is an array.
+export function arrayArguments(shapes: Shapes, row: External, element: TypeId | null, args: mut<Arguments>): void {
+    const program: borrow<Program> = shapes.program;
+    const sig = row.signature;
+    for (let i: uint32 = 0; i <= sig.inputs.count; i += 1) {
+        const type = i === sig.inputs.count ? sig.result : program.rows.inputs.at(program.rows.pool.at(sig.inputs, i)).type;
+        if (!program.types.kind(type).same(kindArray) || (element !== null && element.same(type))) continue;
+        const array = sequenceType(shapes, type);
+        if (array !== null) args.types.add(array.inlineStorage.isEmpty ? "(nint, uint)" : array.inlineStorage);
+    }
+}
+
+export function range(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
+    const kind = program.types.kind(id);
+    if (!kind.same(kindSlice) && !kind.same(kindArray)) return null;
+    const item = unmanaged(program, layout, program.types.argument(id, 0));
+    const type = layout.select(program, id);
+    if (item === null || type === null) return null;
+    if (!type.inlineStorage.isEmpty) return inlineArray(type, item);
+    let result = new Transport(type, item, 0, "(nint, uint)");
+    result.conversion = "Range";
+    return result;
+}
+
+export function direct(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    const item = wide(layout.shapes, id) ? layout.select(program, id) : unmanaged(program, layout, id);
+    if (item === null || access.mutable()) return null;
+    let part = new Transport(item, item, 0, item.keyword);
+    if (item.block) part.conversion = "Descriptor";
+    if (access.read()) part.mode = "in ";
+    return part;
+}
+
+function inlineArray(type: Type, item: Type): Transport {
+    let result = new Transport(type, item, 0, type.inlineStorage);
+    result.conversion = "Inline";
+    return result;
+}
+
+export function bufferResult(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
+    const kind = program.types.kind(id);
+    if (!kind.same(kindArray) && !kind.same(kindList)) return null;
+    const scalar = unmanaged(program, layout, program.types.argument(id, 0));
+    const block = layout.select(program, id);
+    if (scalar === null || block === null || block.policy !== null) return null;
+    if (!block.inlineStorage.isEmpty) return inlineArray(block, scalar);
+    let result = new Transport(block, scalar, 0, "(nint, uint)");
+    result.conversion = scalar.storage() ? "AdoptZeroed" : "Adopt";
+    if (kind.same(kindArray)) {
+        const count = program.types.size(program.types.extent(id));
+        if (count === null) return null;
+        result.extent = count;
+    }
+    return result;
+}

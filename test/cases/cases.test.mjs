@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { adapter, engine, runAll } from "../support/adapter.mjs";
+
+const load = file => import(new URL("../test/cases/" + file, import.meta.resolve("@tsonic/host/build")));
+const { compiler } = await load("current.mjs");
+const { readCases } = await load("read.mjs");
+const { calledCases, everyOutput, runCalls } = await load("runner.mjs");
+const api = await engine();
+const { selected, emit } = adapter(api);
+
+test("the published C# entries answer every shared call", async () => {
+    const cases = await calledCases();
+    const { ran, wrong } = await runCalls(compiler(api, emit), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, cases.length);
+    assert.ok(ran > 0);
+});
+
+test("the SDK compiles all additional shared roots as internal functions", async () => {
+    const rows = [];
+    const failures = [];
+    for (const row of await readCases()) {
+        const { wrong } = await everyOutput(api, [row], {
+            emit(program, positions) {
+                // A declaration-only case or open generic can have no closed roots.
+                // A case with a requested call must still supply an entry.
+                if (!positions.length) {
+                    assert.deepEqual(row.content.accepted, [], row.name);
+                    return null;
+                }
+                return selected(program, positions);
+            },
+            single: output => output === null,
+            check({ project, diagnostic }) {
+                if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
+                rows.push({ name: row.name, calls: [], output: project });
+                return null;
+            },
+        });
+        failures.push(...wrong);
+    }
+    assert.ok(rows.length > 0);
+    runAll(rows);
+    assert.deepEqual(failures, []);
+});
+
+// The normal call runner selects only the entry points it invokes.
+// Select the other public entries too and compile them alongside their callers.
+test("public projections are emitted even when the client calls only their wrappers", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const { compareCalls } = await load("comparison/compare.mjs");
+    const publicCompiler = compiler(api, emit);
+    const remaining = new Set([
+        "public-scalar-origin-in-returned-view",
+        "owned-receiver-through-interface",
+        "public-function-input",
+        "public-text-borrow",
+        "public-unicode-field",
+        "public-async-change-before-wait",
+    ]);
+    const rows = [];
+    for (const { name, content } of await calledCases()) {
+        if (!remaining.has(content.name)) continue;
+        remaining.delete(content.name);
+        const { project, program, differences } = found(publicCompiler, content);
+        assert.deepEqual(differences, [], name);
+        const requested = content.accepted.map(call => ({ call }));
+        const output = await publicCompiler.emit(project, requested, program);
+        assert.equal(output.failed, undefined, name + " " + output.failed);
+        const entries = output.exports ?? output.manifest.exports;
+        assert.deepEqual(entries.map(e => e.name).sort(), [...content.accepted].sort(), name);
+        rows.push({ name, calls: content.calls, output });
+    }
+    assert.deepEqual([...remaining], []);
+    const answers = await runAll(rows);
+    assert.equal(answers.length, rows.length);
+    rows.forEach((row, i) => assert.deepEqual(compareCalls(row.calls, answers[i]), [], row.name));
+});
+
+test("a reached kernel is refused before CLR signatures or suppliers", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const { content } = (await readCases()).find(row => row.name === "modules/kernels/calls:two-arrows");
+    const { program, differences } = found(compiler(api, emit), content);
+    assert.deepEqual(differences, []);
+    for (const internal of [false, true]) {
+        const { diagnostic } = selected(program,[0],internal);
+        assert.equal(diagnostic.code, "CSHARP_LINK");
+        assert.equal(diagnostic.message,"C# does not support GPU kernel launches. Use Mojo for GPU execution.");
+    }
+});
+
+test("mutable lists with cleanup stay inside the original Tsonic call", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const { compareCalls } = await load("comparison/compare.mjs");
+    const { name, content } = (await calledCases()).find(row => row.name === "arrays/element-lifetimes:cleared-only-use");
+    const { program, project, differences } = found(compiler(api, emit),content);
+    assert.deepEqual(differences, []);
+    assert.equal(selected(program,[0],false).diagnostic.code,"CSHARP_EXPORT");
+    const output = await compiler(api,emit).emit(project,content.calls,program);
+    assert.equal(output.failed, undefined);
+    const [answers] = runAll([{name, calls:content.calls, output}]);
+    assert.deepEqual(compareCalls(content.calls,answers),[]);
+});
+
+test("a transient returned place takes the store directly", async () => {
+    const { found } = await load("comparison/judge.mjs");
+    const target = "loans/origins/loan-sources:mutable-borrow-needs-place-that-10";
+    const { content } = (await calledCases()).find(row => row.name === target);
+    const backend = compiler(api, emit);
+    const { project, program, differences } = found(backend, content);
+    assert.deepEqual(differences, []);
+    const output = await backend.emit(project, content.calls, program);
+    assert.equal(output.failed, undefined);
+    const text = output.files.map(file => file.text).join("\n");
+    assert.doesNotMatch(text, /Unsafe\.NullRef/);
+    assert.match(text, /F\d+\(ref v\d+\)\.Value = /);
+    assert.match(text, /return Address\.Of\(in v\d+\.f0\)/);
+});

@@ -1,0 +1,136 @@
+import { internalCode } from "../src/selection/diagnostic";
+import { manifestText } from "./manifest";
+import type { InputBytes } from "@platform/input";
+import type { Program } from "@program/rows/program";
+import { selectName } from "../src/selection/exports";
+import { jsonOf } from "@command/package/metadata";
+import { isFile } from "@command/package/sources";
+import { readFileSync } from "node:fs";
+import { content } from "../libraries/packages/digest";
+import { Output } from "@command/output/output";
+import { installed } from "@command/package/npm";
+import { projectReady, setup } from "./setup";
+import { Answer } from "@command/project/answer";
+import { Plan } from "@command/project/plan";
+import { Question } from "@command/project/question";
+import { Fields } from "@command/settings/fields";
+import { Installed, Target } from "@command/target";
+import { local, metadata, NativeFiles } from "./native";
+import { Refusal } from "@program/targets/refusal";
+import { selectProgram } from "../src/selection/modules";
+import { createOptions } from "../src/index";
+import { CSharpProject, emitProject } from "../src/project/emission";
+import { program as identity, runtime } from "../libraries/tool";
+import { join, relative } from "node:path";
+import { input } from "../libraries/bytes";
+import { buildLine } from "./build";
+import { References } from "./describe";
+import { configure } from "./settings";
+
+export class CSharp implements Target {
+    private references: References;
+
+    constructor() { this.references = new References(); }
+
+    name(): string { return "csharp"; }
+    program(): string { return identity(); }
+    ending(): string { return ".cs"; }
+    input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
+    configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void { configure(own, plan); }
+    installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
+    describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { this.references.describe(question, answer); }
+
+    emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
+        if (!projectReady(plan.folder, plan.entries.count !== 0, this.references.providers, output)) return;
+        if (!this.references.assets.isEmpty) output.uses(this.references.assets);
+        for (const module of this.references.modules) {
+            for (const file of module.files) output.uses(file);
+        }
+        let options = createOptions();
+        options.test = plan.test;
+        options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
+        if (!readerFiles(options.reader, output)) return;
+        for (const entry of plan.entries) {
+            const issue = selectName(program, options, entry.module, entry.name);
+            if (issue !== null) {
+                report(issue, output);
+                return;
+            }
+        }
+        if (plan.entries.count !== 0) {
+            const path = join(plan.folder, "package.json");
+            if (isFile(path)) {
+                const packageInfo = jsonOf(readFileSync(path, "utf8"));
+                const name = packageInfo.text("name");
+                if (!name.isEmpty) options.identity = name + "@" + packageInfo.text("version");
+                output.uses(path);
+            }
+        }
+        options.digest = fingerprint;
+        for (const module of this.references.modules) {
+            for (const row of module.items) {
+                if (row.link.sites === 0) continue;
+                options.markers.set(row.id, row.link.owner);
+                options.sites.set(row.id, row.link.sites);
+            }
+        }
+        const selection = selectProgram(program, options);
+        if (is<Refusal>(selection)) {
+            report(selection, output);
+            return;
+        }
+        metadata(this.references.modules, options.names);
+        const files = new NativeFiles(plan, selection);
+        let checks = local(program, files, this.references.providers, options.names, output);
+        if (checks === null) return;
+        const emission = emitProject(program, options, selection);
+        const refused = emission.diagnostic;
+        if (refused !== null) report(refused, output);
+        const project: borrow<CSharpProject | null> = emission.project;
+        if (project === null) return;
+        checks.operations(program, options.names, project);
+        if (checks.check(program, options.names, this.references.providers, output)) write(project, this.references, output);
+    }
+
+    setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }
+    handbook(): string { return "csharp"; }
+}
+
+function write(project: CSharpProject, refs: References, output: mut<Output>): void {
+    for (const file of project.files) output.text(file.path, file.text);
+    for (const name of project.runtime) output.copy("runtime/" + name, join(runtime(), name));
+    output.text("manifest.json", manifestText(project, refs, identity()));
+    output.next(buildLine());
+}
+
+function report(refused: Refusal, output: mut<Output>): void {
+    const site = refused.site;
+    if (refused.code === internalCode) {
+        if (site === null) output.fail(refused.message);
+        else output.fail(`${refused.message} at ${site.instance}/${site.source} (offset ${site.start})`);
+    } else if (site === null) output.refuse(refused.code, refused.message);
+    else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
+}
+
+function fingerprint(text: string): string { return content(text.toBytes()); }
+
+function readerFiles(files: mut<string[]>, output: mut<Output>): boolean {
+    const index = join(runtime(), "reader", "files.txt");
+    if (isFile(index)) {
+        output.uses(index);
+        for (const name of readFileSync(index, "utf8").split("\n")) {
+            if (name.isEmpty) continue;
+            if (!name.endsWith(".cs") || name.startsWith("/") || name.contains("..") || name.contains("\\") || name.contains(":")) {
+                output.refuse("CSHARP_PROJECT", "Invalid pattern reader inventory at " + index + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
+                return false;
+            }
+            const source = join(runtime(), name);
+            if (!isFile(source)) {
+                output.refuse("CSHARP_PROJECT", "Missing pattern source " + source + ". Reinstall the C# command or prepare TSONIC_CSHARP_RUNTIME again.");
+                return false;
+            }
+            files.add(name);
+        }
+    }
+    return true;
+}

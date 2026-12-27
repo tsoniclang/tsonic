@@ -1,0 +1,6 @@
+{
+    "doubleBits": {"fails": false, "requires": "nothing", "inputs": [{}], "thread": "any"},
+    "singleBits": {"fails": false, "requires": "nothing", "inputs": [{}], "thread": "any"},
+    "doubleFrom": {"fails": false, "requires": "nothing", "inputs": [{}], "thread": "any"},
+    "singleFrom": {"fails": false, "requires": "nothing", "inputs": [{}], "thread": "any"}
+}

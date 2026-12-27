@@ -1,0 +1,144 @@
+import { selectLoops } from "./control/iteration.js";
+import { places } from "./slots/places.js";
+import { internal } from "../selection/diagnostic.js";
+import type { Adapter } from "../tree/binding.js";
+import { lendReads } from "./slots/lending.js";
+import { foldAccessors } from "./slots/accessor.js";
+import { kindVoid, kindNever } from "@types/domains/domains";
+import { Type } from "../tree/type.js";
+import { selectReady } from "./control/ready.js";
+import { directIterator, nativeIterator } from "./control/suspend.js";
+import { stepped } from "./releases/stepped.js";
+import { constants, lentConstants } from "./values/constant.js";
+import { resultType } from "../layout/loan.js";
+import { Alternatives } from "../layout/view.js";
+import { dispatch } from "./types/dispatch.js";
+import { rootScope } from "@core/storage/marks";
+import { releaseIssue } from "./releases/release.js";
+import { Plan } from "./slots/plan.js";
+import type { Body } from "@core/bodies/body";
+import { Id } from "@base/identity/id";
+import { BodyList } from "@program/rows/body-list";
+import type { Closure, Instance } from "@core/bodies/function";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import type { Slot } from "@core/storage/slot";
+import type { Program } from "@program/rows/program";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import type { Reach } from "@program/targets/reach";
+import type { Layout } from "../layout/layout.js";
+import { Routine } from "../tree/routine.js";
+import { Tree } from "../tree/tree.js";
+import { variable } from "./slots/variable.js";
+import { Frame } from "./frame/frame.js";
+import { scope } from "./body.js";
+
+function reserve(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
+    const at = siteOf(program, instance.origin);
+    let result = layout.select(program, instance.signature.result);
+    if (result === null) {
+        return internal("method result", at);
+    }
+    result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
+    let routine = new Routine(method, result);
+    routine.sourceModule = program.site(instance.origin).module.position;
+    if (instance.form.yields) {
+        if (result.item === "") return internal("sequence item", at);
+        routine.outcome = new Type("Unit");
+    } else if (instance.form.waits) {
+        if (result.runner === "") return internal("async result", at);
+        const payload = program.types.argument(instance.signature.result, 0);
+        const kind = program.types.kind(payload);
+        const inner = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : layout.select(program, payload);
+        if (inner === null) return internal("task payload", at);
+        routine.outcome = inner;
+    }
+    const body: borrow<Body> = instance.code.body;
+    for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
+        const slot = body.rows.slots.at(new Id<Slot>(i));
+        const type = program.types.kind(slot.type).same(kindNever) ? new Type("byte") : layout.select(program, slot.type);
+        if (type === null || type.keyword === "void") {
+            const name = slot.name;
+            return internal("slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
+        }
+        routine.slots.add(variable(slot, type));
+    }
+    for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
+        routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
+    }
+    for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+        const slot = body.rows.pool.at<Slot>(body.captures, i).position;
+        routine.captures.add(slot);
+        routine.slots[slot].captured = true;
+    }
+    return move(routine);
+}
+
+function instanceBody(program: Program, layout: Layout, instance: Instance | Closure, choices: Alternatives, routine: mut<Routine>): Refusal | null {
+    const at = siteOf(program, instance.origin);
+    const body: borrow<Body> = instance.code.body;
+    const plan = new Plan(program, instance.code, layout, choices);
+    lendReads(plan, routine);
+    const missing = releaseIssue(plan);
+    if (missing !== null) return internal(missing, at);
+    let frame = new Frame(plan);
+    const refused = scope(frame, rootScope(), body.root, routine);
+    if (refused !== null) return refused;
+    routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
+    routine.directIterator = directIterator(plan, routine);
+    places(routine);
+    return null;
+}
+
+export function reserveModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
+    let tree = new Tree();
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
+        const method = reach.bodies.at(i);
+        const row = method < bodies.instances ?
+            reserve(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method))) :
+            reserve(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)));
+        if (is<Refusal>(row)) return row;
+        tree.methods.add(move(row));
+    }
+    const badData = constants(program, reach, layout, tree);
+    if (badData !== null) return badData;
+    return move(tree);
+}
+
+function missingReceiver(choices: Alternatives, row: Adapter): boolean {
+    for (const input of row.inputs) {
+        const id = input.callback;
+        if (input.conversion === "Method" && id !== null && !choices.deliveries.has(id)) return true;
+    }
+    return false;
+}
+
+export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+    let choices = new Alternatives(program, reach);
+    // An exported interface may have a host receiver and no in-program class.
+    for (const host of tree.hosts) {
+        if (host.value.conversion === "Delegate" && !choices.deliveries.has(host.key)) {
+            choices.deliveries.set(host.key, new Set<uint32>());
+        }
+    }
+    for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
+        if (missingReceiver(choices, tree.adapters[i])) tree.adapters[i].impossible = true;
+    }
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+        const method = tree.methods[i].method;
+        const issue = method < bodies.instances ?
+            instanceBody(program, layout, program.rows.instances.at(new Id<InstanceKey>(method)), choices, tree.methods[i]) :
+            instanceBody(program, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)), choices, tree.methods[i]);
+        if (issue !== null) return issue;
+    }
+    const data = lentConstants(program, layout, tree);
+    if (data !== null) return data;
+    const missing = dispatch(program, layout, choices, tree);
+    if (missing !== null) return missing;
+    stepped(program, layout, tree);
+    foldAccessors(tree);
+    selectReady(tree);
+    selectLoops(tree);
+    return null;
+}

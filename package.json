@@ -1,0 +1,19 @@
+{
+  "name": "@tsonic/csharp",
+  "version": "0.3.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=26.13.1" },
+  "files": ["dist", "scripts", "src", "command", "libraries"],
+  "scripts": {
+    "check": "node scripts/build.mjs check",
+    "build": "node scripts/build.mjs build",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@tsonic/host": "file:../tsonic",
+    "@tsonic/javascript": "file:../tsonic-js",
+    "@tsonic/node-js": "file:../node-js"
+  }
+}

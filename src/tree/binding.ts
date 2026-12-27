@@ -1,0 +1,96 @@
+import type { Type } from "./type.js";
+
+// An optional argument has the ABI of a union or a loan and one
+// transportable arm. The arm index is the one from the shared type.
+export class Transport implements ImplicitlyCopyable {
+    readonly type: Type;
+    readonly scalar: Type;
+    handleId: uint32 | null;
+    product: uint32 | null;
+    taskPart: Type | null;
+    readonly armIndex: uint32;
+    mode: string;
+    native: string;
+    spelling: string;
+    conversion: string;
+    extent: uint32 | null;
+    callback: uint32 | null;
+    exportOnly: boolean;
+    retained: boolean;
+
+    constructor(type: Type, scalar: Type, armIndex: uint32, native: string) {
+        this.type = type;
+        this.scalar = scalar;
+        this.handleId = null;
+        this.product = null;
+        this.taskPart = null;
+        this.armIndex = armIndex;
+        this.native = native;
+        this.spelling = native;
+        this.mode = "";
+        this.conversion = "";
+        this.extent = null;
+        this.callback = null;
+        this.exportOnly = false;
+        this.retained = false;
+    }
+}
+
+export class OutputSlot implements ImplicitlyCopyable {
+    readonly transport: Transport;
+    readonly position: uint32;
+    readonly member: uint32 | null;
+    readonly returned: boolean;
+    constructor(transport: Transport, position: uint32, member: uint32 | null, returned: boolean) {
+        this.transport = transport;
+        this.position = position;
+        this.member = member;
+        this.returned = returned;
+    }
+}
+
+// The shape of a delegate returned by a provider. Its inputs cross
+// from Tsonic into CLR, in the same direction as an external call.
+export class DelegateCall {
+    readonly id: uint32;
+    readonly type: string;
+    readonly result: Transport;
+    inputs: Transport[];
+    constructor(id: uint32, type: string, result: Transport) {
+        this.id = id;
+        this.type = type;
+        this.result = result;
+        this.inputs = [];
+    }
+}
+
+export class Adapter {
+    impossible: boolean;
+    products: Transport[][];
+    delegates: DelegateCall[];
+    outputs: OutputSlot[];
+    readonly id: uint32;
+    readonly name: string;
+    readonly result: Transport;
+    readonly fails: boolean;
+    access: string;
+    exclusive: boolean;
+    elementPolicy: string;
+    inputs: Transport[];
+    values: uint32[];
+    constructor(id: uint32, name: string, result: Transport, fails: boolean) {
+        this.id = id;
+        this.name = name;
+        this.result = result;
+        this.fails = fails;
+        this.access = "method";
+        this.exclusive = false;
+        this.elementPolicy = "";
+        this.outputs = [];
+        this.impossible = false;
+        this.products = [];
+        this.delegates = [];
+        this.inputs = [];
+        this.values = [];
+    }
+}

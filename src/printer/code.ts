@@ -1,0 +1,285 @@
+import { type Symbols, typeName } from "./types.js";
+import type { Type } from "../tree/type.js";
+import { View, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { numberText } from "./numbers.js";
+
+export function operand(symbols: Symbols, value: Operand): string {
+    if (is<PatternLiteral>(value)) return `Data.P${value.id}`;
+    if (is<TextLiteral>(value)) return `Data.S${value.id}`;
+    if (is<Aggregate>(value)) {
+        const extent = value.extent;
+        if (extent !== null) {
+            const init = value.fill ? `Filled(${extent}U, ${operand(symbols, value.items[0])})` : `Create(${extent}U)`;
+            let parts: string[] = [`${value.type.keyword}.${init}`];
+            const start: uint32 = value.fill ? 1 : 0;
+            for (let i: uint32 = 0; i < value.indices.count; i += 1) {
+                parts.add(`.Initial(${value.indices[i]}U, ${operand(symbols, value.items[i + start])})`);
+            }
+            return parts.join("");
+        }
+        const armIndex = value.armIndex;
+        if (armIndex !== null) return tagged(value.type, armIndex, operand(symbols, value.items[0]));
+        let items: string[] = [];
+        for (let i: uint32 = 0; i < value.items.count; i += 1) items.add(`f${i} = ${operand(symbols, value.items[i])}`);
+        return `new ${value.type.keyword} { ${items.join(", ")} }`;
+    }
+    if (!is<Reference>(value)) return numberText(value);
+    const base = value.constant ? symbols.constants.get(value.slot) ?? `C${value.slot}.Storage` : symbols.slots[value.slot];
+    return projection(base, value);
+}
+
+export function projection(base: string, value: Reference): string {
+    let name = base;
+    let selection = "";
+    for (const member of value.fields) {
+        if (member.name === "emptyArm") {
+            name += ".Data.a0";
+            continue;
+        }
+        if (member.name === "absence") {
+            name = "UnionLoan.Absent";
+            continue;
+        }
+        if (member.name === "selected") {
+            name = selection;
+            selection = "";
+            continue;
+        }
+        const object = member.position;
+        if (member.name === "object" && object !== null) {
+            name += `.Data<T${object}>()`;
+            continue;
+        }
+        const type = member.armType;
+        if (member.name === "payload" && type !== null) {
+            name += type.keyword === "Binding" ? ".Bound" : type.scalar ? `.Read<${typeName(type)}>()` : `.As<${typeName(type)}>()`;
+            continue;
+        }
+        const index = member.index;
+        const armIndex = member.position;
+        if (member.name === "common" && armIndex !== null && index !== null) {
+            const arm = type === null ? `${name}.Data.a${armIndex}` : `${name}.As<${typeName(type)}>()`;
+            const objectId = member.payload;
+            const payload = objectId === null ? arm : `${arm}.Data<T${objectId}>()`;
+            const field = `${payload}.f${index}`;
+            selection = selection === "" ? field : `(${name}.Tag == ${armIndex}U ? ref ${field} : ref ${selection})`;
+            continue;
+        }
+        if (index !== null) {
+            if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(v${index})`;
+            else name += member.name === "variable" ? `.Element(v${index})` : `.Element(${index}U)`;
+            continue;
+        }
+        name += "." + member.name;
+        const position = member.position;
+        if (position !== null) name += `${position}`;
+    }
+    const arm = value.arm;
+    if (arm !== null && value.scalarArm) return `UnionLoan.Scalar(${arm}U, ${name})`;
+    if (arm !== null) return `UnionLoan.Of(${arm}U, in ${name})`;
+    if (value.lend) return `UnionLoan.Of(${name}.Tag, in ${name}.Data)`;
+    const materialize = value.materialize;
+    if (materialize !== null) return `T${materialize}.Read(${name})`;
+    if (value.retain) return name + ".Copy()";
+    return value.take ? name + ".Take()" : name;
+}
+
+export function invocation(symbols: Symbols, value: Invoke, entry: string): string {
+    let args: string[] = [];
+    const callee: borrow<Operand | null> = value.callee;
+    if (callee !== null) args.add(operand(symbols, callee));
+    for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(symbols, value.arguments[i]));
+    const slot = value.slot;
+    const name = slot === null ? `${value.native ? "N" : value.direct ? entry : "D"}${value.method}` : `I${value.method}_${slot}`;
+    const call = `${name}(${args.join(", ")})`;
+    return value.address ? call + ".Value" : call;
+}
+
+export function expression(symbols: Symbols, value: Expression): string {
+    if (is<View>(value)) {
+        const source = symbols.slots[value.source];
+        if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source}.Start, ${source}.Count())`;
+        if (!value.own) return `Binding.Borrow(${value.armIndex}U, in ${source})`;
+        const argument = value.type.storage() ? source + ".Take()" : source;
+        return `Binding.Box<${typeName(value.type)}, S${value.concrete}>(${value.armIndex}U, ${argument})`;
+    }
+    if (is<Environment>(value)) return environment(symbols, value);
+    if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(symbols, value.value)}, ${value.type.cross ? "true" : "false"})`;
+    if (is<PatternLiteral>(value) || is<TextLiteral>(value)) return operand(symbols, value);
+    if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(symbols, value);
+    if (is<OptionalElement>(value)) {
+        const source = symbols.slots[value.source];
+        const index = value.index;
+        const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
+        const name = index === null ? "Remove" : "TakeAt";
+        const item = `${source}.${name}(${at})`;
+        const present = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false);
+        return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
+    }
+    if (is<CollectionCall>(value)) {
+        const slot = value.slot;
+        const receiver = slot === null ? value.owner : symbols.slots[slot];
+        let inputs: string[] = [];
+        for (const input of value.arguments) inputs.add(operand(symbols, input));
+        return `${receiver}.${value.method}(${inputs.join(", ")})`;
+    }
+    if (is<ArmTest>(value)) {
+        if (value.tags.count === 0) return "false";
+        let tests: string[] = [];
+        for (const armIndex of value.tags) tests.add(`${armIndex}U`);
+        return `(${operand(symbols, value.source)}.Tag is ${tests.join(" or ")})`;
+    }
+    if (is<Widening>(value)) return widening(symbols, value);
+    if (is<Aggregate>(value)) return operand(symbols, value);
+    if (is<Allocate>(value)) {
+        const name = value.type.keyword;
+        return value.type.separate ? `Owner.CreateBlock(${name}.Bytes, ${value.alignment}U)` : `Owner.Create<${name}>(${value.alignment}U)`;
+    }
+    if (is<NumericCall>(value)) return numericCall(symbols, value);
+    if (is<Cast>(value)) return castExpression(symbols, value);
+    if (is<DefaultValue>(value)) return "default";
+    if (is<Reference>(value)) return operand(symbols, value);
+    if (is<Literal>(value)) return numberText(value);
+    if (is<Negated>(value)) return "!" + operand(symbols, value.value);
+    if (is<Binary>(value)) return binaryExpression(symbols, value);
+    if (is<Invoke>(value)) return invocation(symbols, value, "F");
+    throw new Error("Invalid C# expression");
+}
+
+function numericCall(symbols: Symbols, call: NumericCall): string {
+    const name = call.method.name;
+    const args = operand(symbols, call.left) + ", " + operand(symbols, call.right);
+    const mode = call.method.exact ? "true" : "false";
+    if (name === "Pow") {
+        if (call.type.small()) {
+            const wide = `(double)(${operand(symbols, call.left)}), (double)(${operand(symbols, call.right)})`;
+            return rounded(call.type, `global::System.Math.Pow(${wide})`);
+        }
+        const math = call.type.keyword === "float" ? "MathF" : "Math";
+        return `global::System.${math}.Pow(${args})`;
+    }
+    if (name === "Divide" || name === "Remainder") {
+        const remainder = name === "Remainder" ? "true" : "false";
+        return `Number.Divide(${args}, ${mode}, ${remainder})`;
+    }
+    return `Number.${name}(${args}, ${mode})`;
+}
+
+function rounded(type: Type, input: string): string {
+    const name = type.keyword === "BFloat" ? "ToBFloat" : "ToHalf";
+    return `SmallFloat.${name}(${input})`;
+}
+
+function tagged(type: Type, armIndex: uint32, value: string): string {
+    if (armIndex === 0) return `default(${type.keyword})`;
+    return `new ${type.keyword} { Tag = ${armIndex}U, Data = new ${type.keyword}.Payload { a${armIndex} = ${value} } }`;
+}
+
+function widening(symbols: Symbols, row: Widening): string {
+    return convert(operand(symbols, row.source), row.destination, row.tags, false);
+}
+
+function convert(source: string, type: Type | null, tags: uint32[], nullable: boolean): string {
+    let arms: string[] = [];
+    if (nullable && type !== null) arms.add(`null => default(${type.keyword})`);
+    for (const armIndex of tags) {
+        const item = armIndex === 0 ? "(byte)0" : `arm.Data.a${armIndex}`;
+        const value = type === null ? item : tagged(type, armIndex, item);
+        arms.add(`{ Tag: ${armIndex}U } arm => ${value}`);
+    }
+    arms.add("_ => throw new global::System.Diagnostics.UnreachableException()");
+    return `(${source} switch { ${arms.join(", ")} })`;
+}
+
+function textInput(value: Operand): boolean {
+    return is<TextLiteral>(value) || (is<Reference>(value) && value.take);
+}
+
+function integerText(symbols: Symbols, call: TextCall, at: uint32): string {
+    let before: string[] = [];
+    let after: string[] = [];
+    for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
+        if (i < at) before.add(operand(symbols, call.arguments[i]));
+        if (i > at) after.add(operand(symbols, call.arguments[i]));
+    }
+    return `Text.Integer([${before.join(", ")}], ${operand(symbols, call.arguments[at])}, [${after.join(", ")}])`;
+}
+
+function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall): string {
+    if (is<TextCall>(call) && call.integerAt !== null) return integerText(symbols, call, call.integerAt);
+    if (is<TextCall>(call) && call.method === "Concat" && call.replacing !== null
+        && call.arguments.count === 2 && textInput(call.arguments[0]) && textInput(call.arguments[1])) {
+        return `Text.Append(${operand(symbols, call.arguments[0])}, ${operand(symbols, call.arguments[1])}, ref v${call.replacing})`;
+    }
+    if (is<TextCall>(call) && call.method === "Extend") {
+        return `Text.Extend(${operand(symbols, call.arguments[0])}, ref ${operand(symbols, call.arguments[1])})`;
+    }
+    let parts: string[] = [];
+    for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
+        const text = operand(symbols, call.arguments[i]);
+        if (is<TextCall>(call) && call.method === "Concat") {
+            parts.add(call.brain[i] ? `Text.Part.Brain((${text}).Bits)` : `Text.Part.Of(${text})`);
+        } else if (i === 0 && is<TextCall>(call) && call.byRef) parts.add("ref " + text);
+        else parts.add(text);
+    }
+    if (is<MemberCall>(call) && call.lookup !== null) {
+        parts.add(call.method === "Get" ? `out uint link${call.lookup}` : `link${call.lookup}`);
+    }
+    if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
+    const inputs = parts.join(", ");
+    const name = is<MemberCall>(call) ? operand(symbols, call.receiver) : call.owner;
+    if (is<TextCall>(call) && call.method === "Concat" && parts.count === 1) return `Text.Single(${inputs})`;
+    if (is<TextCall>(call) && call.replacing !== null) return `Text.Concat([${inputs}], ref v${call.replacing})`;
+    const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
+    const optional = call.optional;
+    if (optional !== null && optional.keyword === "byte") return value + ".GetValueOrDefault()";
+    if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true);
+    return optional === null ? value : `${optional.keyword}.From(${value})`;
+}
+
+function castExpression(symbols: Symbols, value: Cast): string {
+    const name = value.type.keyword;
+    const inner = operand(symbols, value.value);
+    const via = value.via;
+    const source = via === "" ? inner : `(${via})(${inner})`;
+    if (value.type.small()) {
+        const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
+        return rounded(value.type, argument);
+    }
+    let input = value.exact ? "Number.Read(" + source + ")" : source;
+    if (value.symbol === "-" && name === "ulong") input = "0UL - " + input;
+    else input = value.symbol + input;
+    const mode = value.exact ? "checked" : "unchecked";
+    return `${mode}((${name})(${input}))`;
+}
+
+function binaryExpression(symbols: Symbols, value: Binary): string {
+    const first = operand(symbols, value.left);
+    if (value.text) return `(Text.Compare(${first}, ${operand(symbols, value.right)}) ${value.operator} 0)`;
+    if (value.operator === "same" || value.operator === "different") {
+        const prefix = value.operator === "same" ? "" : "!";
+        return `${prefix}${first}.Same(${operand(symbols, value.right)})`;
+    }
+    const left = value.exact ? "Number.Read(" + first + ")" : first;
+    const inner = `(${left} ${value.operator} ${operand(symbols, value.right)})`;
+    const cast = value.cast;
+    if (cast !== null && cast.small()) {
+        return rounded(cast, `(double)(${first}) ${value.operator} (double)(${operand(symbols, value.right)})`);
+    }
+    const mode = value.exact ? "checked" : "unchecked";
+    return cast === null ? inner : `${mode}((${cast.keyword})${inner})`;
+}
+
+function environment(symbols: Symbols, value: Environment): string {
+    if (value.captures.count === 0) return `new Binding(${value.method}U)`;
+    let fields: string[] = [];
+    for (let i: uint32 = 0; i < value.captures.count; i += 1) {
+        const capture = value.captures[i];
+        const slot = symbols.slots[capture.source];
+        const input = capture.loan ? `Address.Of(in ${slot})` : capture.take ? slot + ".Take()" : slot;
+        fields.add(`f${i} = ${input}`);
+    }
+    const data = `new E${value.method} { ${fields.join(", ")} }`;
+    if (value.local) return `Binding.Local(${value.method}U, ref storage${value.method}, ${data})`;
+    return `Binding.Create(${value.method}U, ${data})`;
+}

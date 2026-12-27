@@ -1,0 +1,291 @@
+import { type Adapter, Transport } from "../tree/binding.js";
+import { typeName } from "./types.js";
+
+export function converted(input: Transport, name: string): string {
+    if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
+    if (input.conversion === "PublicError") {
+        if (input.armIndex === 0) return `new global::System.Exception(Text.Export(${name}))`;
+        return `(${name}.Tag == 0 ? null : new global::System.Exception(Text.Export(${name}.Data.a${input.armIndex})))`;
+    }
+    if (input.conversion === "TextInput") return `new Text.Input(${name})`;
+    if (input.conversion === "ByteInput") return `new Arrays.Input(${name})`;
+    if (input.conversion === "Exception") return `Text.Error(${name}.Copy())`;
+    if (input.type.view && input.conversion === "Arrays") return `Arrays.Export(${name})`;
+    if (input.conversion === "Enumerator") return `${name}.Publish()`;
+    if (input.type.keyword === "BFloat") return `(float)(double)${name}`;
+    if (input.conversion === "Descriptor") return name;
+    const keyword = input.scalar.keyword;
+    if (input.conversion === "Inline") return `${name}.Data`;
+    if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") return `TextArrays.Export(${name}.Part())`;
+    if (!input.type.inlineStorage.isEmpty) return `${name}.Export()`;
+    if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
+    if (input.conversion === "ManagedArrays") return `ManagedArrays.Export<${input.spelling}>(${name})`;
+    if (input.type.block) return `${input.conversion}.Export(${name})`;
+    if (keyword === "Managed" && input.armIndex === 0) return `((${input.spelling})${name}.Value!)`;
+    if (keyword === "Foreign" && input.armIndex === 0) return `${name}.As<${input.native}>()`;
+    if (input.type.view && input.conversion === "TextArrays") return `TextArrays.Export(${name})`;
+    if (input.type.view) return `${name}.${input.conversion}()`;
+    if (input.armIndex === 0) return keyword === "Text" ? `Text.Export(${name})` : input.conversion + name;
+    const read = input.scalar.scalar ? "Read" : "As";
+    const arm = input.type.keyword === "UnionLoan" ? `${name}.${read}<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
+    if (input.scalar.block) return `(${name}.Tag == 0 ? null : ${input.conversion}.Export(${arm}))`;
+    if (keyword === "Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
+    if (keyword === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
+    const present = keyword === "Text" ? `Text.Export(${arm})` : `(${keyword}?)${arm}`;
+    return `(${name}.Tag == 0 ? null : ${present})`;
+}
+
+export function returned(output: Transport, call: string): string {
+    if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
+    if (output.conversion === "PublicError") {
+        if (output.armIndex === 0) return `Text.Import((${call} ?? throw new global::System.ArgumentNullException()).Message)`;
+        return `${output.type.keyword}.From(Text.ImportOptional(${call}?.Message))`;
+    }
+    if (output.conversion === "TextLoan") return `a0.Borrow(${call})`;
+    if (output.conversion === "DelegateRecord") return `new ${output.type.keyword} { f0 = Binding.Import(${call}.Item1) }`;
+    if (output.conversion === "Delegate") return `Binding.Import(${call})`;
+    if (output.conversion === "Enumerator") return `${output.type.keyword}.Import(${call})`;
+    if (output.type.keyword === "BFloat") return `SmallFloat.ToBFloat((double)${call})`;
+    if (output.conversion === "Descriptor") return call;
+    if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
+    if (output.type.runner !== "") {
+        const part = output.taskPart ?? output.scalar;
+        let value = new Transport(output.scalar, part, output.armIndex, "");
+        value.conversion = output.conversion;
+        value.extent = output.extent;
+        const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x") + ", ";
+        const dispose = part.keyword === "Foreign" ? ", static x => x?.Dispose()" : "";
+        return `${output.type.keyword}.Import(${call}, ${convert}true${dispose})`;
+    }
+    if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
+        const count = output.extent;
+        const extent = count === null ? "" : `, ${count}U`;
+        return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
+    }
+    if (output.conversion === "Inline") return `${output.type.keyword}.From(${call})`;
+    if (output.type.emptyArray && output.conversion === "TextArrays") return `TextArrays.Empty(${call})`;
+    if (!output.type.inlineStorage.isEmpty && output.conversion === "TextArrays") return `TextArrays.FixedImport<${output.type.inlineStorage}>(${call})`;
+    if (!output.type.inlineStorage.isEmpty) return `${output.type.keyword}.Import(${call})`;
+    if (output.conversion === "Owners") return `${output.type.keyword}.ImportOwners(${call}, static x => Foreign.Create(x))`;
+    if (output.type.block) {
+        const extent = output.extent;
+        const count = extent === null ? "" : `, ${extent}U`;
+        return `${output.conversion}.Import(${call}${count})`;
+    }
+    if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty) return `${output.type.keyword}.From(${output.scalar.keyword}.ImportOptional(${call}))`;
+    if (output.armIndex !== 0 && output.scalar.block) {
+        const count = output.extent;
+        const extent = count === null ? "" : `, ${count}U`;
+        return `${output.type.keyword}.From(${output.conversion}.ImportOptional(${call}${extent}))`;
+    }
+    if (output.scalar.keyword === "Managed") {
+        if (output.armIndex === 0) return `Managed.Wrap(${call})`;
+        return `${output.type.keyword}.From(Managed.Optional(${call}))`;
+    }
+    if (output.scalar.keyword === "Foreign") {
+        if (output.armIndex === 0) return `Foreign.Create(${call})`;
+        return `${output.type.keyword}.From(Foreign.Optional(${call}))`;
+    }
+    const text = output.scalar.keyword === "Text";
+    if (output.armIndex === 0) return text ? `Text.Import(${call})` : call;
+    return `${output.type.keyword}.From(${text ? `Text.ImportOptional(${call})` : call})`;
+}
+
+// Do all potentially failing argument conversions before releasing a
+// provider handle. From that point the callee owns it, even on failure.
+function transfer(input: Transport): boolean {
+    return input.scalar.keyword === "Foreign" && input.mode === "" && input.type.keyword !== "UnionLoan";
+}
+
+function argument(row: Adapter, input: Transport, name: string): string {
+    const product = input.product;
+    if (product === null) return converted(input, name);
+    let parts: string[] = [];
+    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
+        parts.add(argument(row, row.products[product][i], `${name}.f${i}`));
+    }
+    return "(" + parts.join(", ") + ")";
+}
+
+// Import directly into the protected destination. A failing leaf must
+// leave every earlier imported owner visible to the outer finally.
+function importField(row: Adapter, field: Transport, from: string, to: string, before: mut<string[]>): void {
+    const product = field.product;
+    if (product === null) {
+        before.add(`${to} = ${returned(field, from)};`);
+        return;
+    }
+    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
+        importField(row, row.products[product][i], `${from}.Item${i + 1}`, `${to}.f${i}`, before);
+    }
+}
+
+function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): void {
+    let any = false;
+    for (const input of row.inputs) if (transfer(input)) any = true;
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        if (input.conversion === "Fields") {
+            inputs.add(i === 0 && row.access === "instance" ? `fields${i}` : `ref fields${i}`);
+            continue;
+        }
+        const callback = input.callback;
+        if (callback !== null && input.conversion === "Delegates") {
+            before.add(`var calls${i} = new ${input.native}[checked((int)a${i}.Count())];`);
+            before.add(`for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(a${i}.At(j).Take(), true).Invoke;`);
+            inputs.add(`calls${i}`);
+            continue;
+        }
+        if (callback !== null && input.conversion === "DelegateRecord") {
+            before.add(`using var cb${i} = new Callback${callback}(a${i}.f0.Take(), true);`);
+            inputs.add(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
+            continue;
+        }
+        if (callback !== null) {
+            const own = input.retained;
+            const binding = own ? `a${i}.Take()` : `a${i}`;
+            const prefix = own ? "" : "using ";
+            before.add(`${prefix}var cb${i} = new Callback${callback}(${binding}, ${own});`);
+            inputs.add(`new ${input.native}(cb${i}.Invoke)`);
+            continue;
+        }
+        const expression = argument(row, input, `a${i}`);
+        if (!any || input.conversion === "ref ") inputs.add(expression);
+        else {
+            before.add(`var v${i} = ${expression};`);
+            inputs.add(`v${i}`);
+        }
+    }
+    if (!any) return;
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        if (!transfer(input)) continue;
+        if (input.armIndex === 0) before.add(`a${i}.Detach();`);
+        else before.add(`if (a${i}.Tag != 0) a${i}.Data.a${input.armIndex}.Detach();`);
+    }
+}
+
+function instance(row: Adapter, inputs: string[]): string {
+    const name = row.name;
+    const first = inputs[0];
+    if (row.access === "instance:read" || row.access === "instance:field") return `${first}.${name}`;
+    if (row.access === "instance:write") return `${first}.${name} = ${inputs[1]}`;
+    if (row.access === "instance:array:get") return `${first}[${inputs[1]}]`;
+    if (row.access === "instance:array:set") return `${first}[${inputs[1]}] = ${inputs[2]}`;
+    if (row.access === "instance:array:length") return `${first}.Length`;
+    if (row.access === "instance:array:toList") return first;
+    let args: string[] = [];
+    for (let i: uint32 = 1; i < inputs.count; i += 1) args.add(inputs[i]);
+    return `${inputs[0]}.${name}(${args.join(", ")})`;
+}
+
+function outType(value: Transport): string {
+    const name = value.scalar.keyword;
+    const spelled = name === "Text" ? "string" : name === "Managed" ? value.spelling : name;
+    return value.armIndex === 0 ? spelled : spelled + "?";
+}
+
+function collect(row: Adapter, call: string, before: mut<string[]>): string {
+    const last = row.outputs[row.outputs.count - 1];
+    before.add((last.returned ? "var returned = " : "") + call + ";");
+    if (last.member === null) return returned(last.transport, "out0");
+    const product = row.result.type;
+    before.add(`var record = new ${product.keyword}();`);
+    if (product.storage()) before.add("try {");
+    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
+        const slot = row.outputs[i];
+        const member = slot.member;
+        if (member === null) throw new Error("Missing output record field");
+        const named = row.result.conversion === "ConstructFields";
+        const field = named ? row.result.spelling.split(",")[i] : "";
+        if (named && field.isEmpty) continue;
+        const source = named ? "returned.@" + field : !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
+        importField(row, slot.transport, source, `record.f${member}`, before);
+    }
+    if (!product.storage()) return "record";
+    before.add("return record.Take();");
+    before.add("} finally { record.End(); }");
+    return "";
+}
+
+export function adapter(lines: mut<string[]>, row: Adapter): void {
+    let signature: string[] = [];
+    let inputs: string[] = [];
+    let cleanup: string[] = [];
+    let before: string[] = [];
+    if (!row.impossible) prepare(row, inputs, before);
+    if (!row.impossible && row.exclusive) {
+        before.add(`receiver = ${inputs[0]};`);
+        before.add("loaded = true;");
+        inputs[0] = "receiver";
+        cleanup.add("if (loaded) a0.Set(Managed.Wrap(receiver));");
+    }
+    if (!row.impossible) additional(row, inputs);
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        const type = typeName(input.type);
+        signature.add(`${input.mode}${type} a${i}`);
+        if (input.type.storage() && input.mode === "") cleanup.add(`a${i}.End();`);
+    }
+    const result = typeName(row.result.type);
+    const call = row.impossible ? "" : row.access.startsWith("instance") ? instance(row, inputs) :
+        row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
+        row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
+    const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? returned(row.result, call) : collect(row, call, before);
+    const statement = row.impossible || result === "void" ? expression : "return " + expression;
+    // Only the invocation takes the addresses of static policy functions.
+    const action = row.elementPolicy.isEmpty || row.impossible ? statement + ";" :
+        "unsafe { /* Static policy addresses live for the program. */ " + statement + "; }";
+    lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
+    lines.add("    {");
+    writebacks(lines, row, cleanup);
+    if (row.exclusive) {
+        lines.add(`        ${row.inputs[0].spelling} receiver = default;`);
+        lines.add("        bool loaded = false;");
+    }
+    if (cleanup.count !== 0 || row.fails) {
+        lines.add("        try {");
+        for (const action of before) lines.add("            " + action);
+        if (!expression.isEmpty) lines.add(`            ${action}`);
+        lines.add("        }");
+        if (row.fails) {
+            lines.add("        catch (global::System.Exception e) when (e is not global::System.OutOfMemoryException)");
+            lines.add("        { throw Text.Snapshot(e); }");
+        }
+        if (cleanup.count !== 0) {
+            lines.add("        finally {");
+            for (let i = cleanup.count; i !== 0; i -= 1) lines.add("            " + cleanup[i - 1]);
+            lines.add("        }");
+        }
+    } else {
+        for (const action of before) lines.add(`        ${action}`);
+        if (!expression.isEmpty) lines.add(`        ${action}`);
+    }
+    lines.add("    }");
+}
+
+function writebacks(lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>): void {
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        if (input.conversion !== "Fields") continue;
+        lines.add(`        ${input.native} fields${i} = default;`);
+        const names = input.spelling.split(",");
+        for (let f: uint32 = 0; f < names.count; f += 1) {
+            if (names[f].isEmpty) continue;
+            lines.add(`        fields${i}.@${names[f]} = a${i}.f${f};`);
+            if (input.mode === "ref ") cleanup.add(`a${i}.f${f} = fields${i}.@${names[f]};`);
+        }
+    }
+}
+
+function additional(row: Adapter, inputs: mut<string[]>): void {
+    for (let i: uint32 = 0; i < row.outputs.count; i += 1) {
+        const slot = row.outputs[i];
+        if (!slot.returned) inputs.insert(slot.position, `out ${outType(slot.transport)} out${i}`);
+    }
+    for (const number of row.values) inputs.add(`${number}U`);
+    if (!row.elementPolicy.isEmpty) {
+        inputs.add(`&StoredItems<${row.elementPolicy}>.Copy`);
+        inputs.add(`&StoredItems<${row.elementPolicy}>.End`);
+    }
+}
