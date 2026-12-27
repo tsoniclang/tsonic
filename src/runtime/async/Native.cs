@@ -14,15 +14,19 @@ internal sealed class Native<T> : Gate
     {
         private readonly Events events;
         private readonly Action<T> dispose;
-        internal readonly Task<T> Operation;
+        private readonly Func<Task, T> read;
+        internal readonly Task Operation;
         internal Action? resume;
         private int claimed;
-        internal Recipient(Task<T> operation, Action<T> dispose)
+        internal Recipient(Task operation, Func<Task, T> read, Action<T> dispose)
         {
+            this.read = read;
             this.dispose = dispose;
             Operation = operation;
             events = Loop.Current.Events;
         }
+
+        internal T Read() => read(Operation);
 
         internal void Completed()
         {
@@ -34,7 +38,7 @@ internal sealed class Native<T> : Gate
             Interlocked.Exchange(ref resume, null);
             if (!Operation.IsCompleted) return false;
             if (Interlocked.Exchange(ref claimed, 1) != 0) return true;
-            if (Operation.IsCompletedSuccessfully) dispose(Operation.Result);
+            if (Operation.IsCompletedSuccessfully) dispose(Read());
             else _ = Operation.Exception;
             return true;
         }
@@ -46,7 +50,7 @@ internal sealed class Native<T> : Gate
             if (next != null) next();
             else if (Operation.IsCompletedSuccessfully)
             {
-                try { dispose(Operation.Result); }
+                try { dispose(Read()); }
                 catch (Fault error) { Uncaught.Print(error); }
             }
             else _ = Operation.Exception;
@@ -56,10 +60,17 @@ internal sealed class Native<T> : Gate
     private readonly Recipient recipient;
     private readonly Action cancel;
 
-    internal Native(Flow caller, Task<T> operation, Action cancel, Action<T> dispose) : base(caller)
+    internal Native(Flow caller, Task<T> operation, Action cancel, Action<T> dispose)
+        : this(caller, operation, static task => ((Task<T>)task).GetAwaiter().GetResult(), cancel, dispose) {}
+
+    internal Native(Flow caller, Task operation)
+        : this(caller, operation, static task => { task.GetAwaiter().GetResult(); return default!; },
+            static () => {}, static _ => {}) {}
+
+    private Native(Flow caller, Task operation, Func<Task, T> read, Action cancel, Action<T> dispose) : base(caller)
     {
         this.cancel = cancel;
-        recipient = new(operation, dispose);
+        recipient = new(operation, read, dispose);
     }
 
     public Native<T> GetAwaiter() => this;
@@ -68,12 +79,13 @@ internal sealed class Native<T> : Gate
     protected override void Register()
     {
         recipient.resume = Signal;
-        recipient.Operation.ConfigureAwait(false).GetAwaiter().UnsafeOnCompleted(recipient.Completed);
+        _ = recipient.Operation.ContinueWith(static (_, state) => ((Recipient)state!).Completed(),
+            recipient, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     public T GetResult()
     {
-        if (!closing) return recipient.Operation.GetAwaiter().GetResult();
+        if (!closing) return recipient.Read();
         try { if (!recipient.Detach()) cancel(); }
         catch (Fault error) { throw new Closed(error); }
         throw new Closed();

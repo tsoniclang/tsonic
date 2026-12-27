@@ -402,3 +402,84 @@ class Probe : AsyncIterator<int>
 }`;
 
 test("native async moves close unopened, unread, read and pending offers exactly once", () => run(sequences, iterator));
+
+const notifications = `using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+
+class Probe
+{
+    static Thread owner = Thread.CurrentThread;
+    static bool posting;
+
+    static int Convert(int n)
+    {
+        if (posting || Thread.CurrentThread != owner) throw new Exception("wrong conversion context");
+        return n;
+    }
+
+    static async Task<int> Series(Flow frame)
+    {
+        var events = Loop.Current.Events;
+        int depth = 0;
+        for (int n = 0; n < 100000; ++n)
+        {
+            var source = new TaskCompletionSource<int>();
+            events.Post(() => {
+                posting = true;
+                source.SetResult(n);
+                posting = false;
+            });
+            if (n % 2 == 0)
+            {
+                var job = Job<int,PlainItems<int>>.Import(source.Task, Convert, true);
+                if (await job.Wait(frame) != n) throw new Exception("typed result");
+            }
+            else await Job<Unit,PlainItems<Unit>>.Import((Task)source.Task, true).Wait(frame);
+            Convert(n);
+            if (n == 1) depth = new StackTrace().FrameCount;
+            if (n == 99999 && new StackTrace().FrameCount > depth + 4) throw new Exception("stack growth");
+        }
+        return 1;
+    }
+
+    static async Task<int> OtherThread(Flow frame)
+    {
+        var signal = new TaskCompletionSource<int>();
+        var job = Job<int,PlainItems<int>>.Import(signal.Task, Convert, true);
+        var worker = new Thread(() => signal.SetResult(37));
+        Loop.Current.Events.Post(worker.Start);
+        int value = await job.Wait(frame);
+        worker.Join();
+        if (Convert(value) != 37) throw new Exception("worker result");
+        foreach (bool cancel in new[] { false, true })
+        {
+            var source = new TaskCompletionSource<int>();
+            Loop.Current.Events.Post(() => {
+                if (cancel) source.SetCanceled();
+                else source.SetException(new Exception("failed"));
+            });
+            try
+            {
+                if (cancel) await Job<Unit,PlainItems<Unit>>.Import((Task)source.Task, true).Wait(frame);
+                else await Job<int,PlainItems<int>>.Import(source.Task, Convert, true).Wait(frame);
+                throw new Exception("lost failure");
+            }
+            catch (Fault error) when (cancel || error.Message == "failed") { Convert(0); }
+        }
+        return 2;
+    }
+
+    static void Main() => Loop.Run(() => {
+        owner = Thread.CurrentThread;
+        var first = new Execution<int,PlainItems<int>>();
+        first.Attach(OtherThread(first)).Join();
+        var next = new Execution<int,PlainItems<int>>();
+        next.Attach(Series(next)).Join();
+    });
+}`;
+
+test("typed and void completions resume on the owner outside notification at bounded depth",
+    () => run([...tasks, "async/Imports.cs"], notifications));
