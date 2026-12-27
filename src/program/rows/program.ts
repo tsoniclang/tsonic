@@ -296,6 +296,17 @@ export class Program {
         return implicit ? new NoEnd() : new Storage();
     }
 
+    validOrigin(origin: Origin): boolean {
+        if (origin.node.position >= this.sites.count()) return false;
+        const site = this.sites.at(origin.node);
+        if (site.module.position >= this.modules() || site.start > site.end) return false;
+        const source = origin.patternSource;
+        if (source === null) return true;
+        if (source.position >= this.sites.count()) return false;
+        const pattern = this.sites.at(source);
+        return pattern.module.same(site.module) && pattern.start <= pattern.end;
+    }
+
     site(origin: Origin): Site {
         const site = this.sites.at(origin.node);
         return new Site(site.module, origin.start(site.start, site.end), site.end);

@@ -1,0 +1,148 @@
+import { Id } from "../../base/identity/id.js";
+import { fits } from "../../base/order/range.js";
+import type { Body } from "../../core/bodies/body.js";
+import type { ClosureBuild } from "../../core/operations/build.js";
+import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant,
+    PatternConstant, ScalarConstant, storedType, TextConstant } from "../../core/storage/constant.js";
+import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
+import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/layout.js";
+import type { CallSignature } from "../../core/storage/signature.js";
+import type { Types } from "../../types/formation/formation.js";
+import { type borrow, is, type uint32 } from "../../platform/core.js";
+import { kindAbsence, kindArray, kindBoolean, kindCallable, kindIndex, kindList, kindRegExp, kindString, kindUInt32, kindUnion,
+    numeric } from "../../types/domains/domains.js";
+import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import type { Program } from "../rows/program.js";
+import { activeType } from "../types/type-contents.js";
+
+function mode(access: PassingMode): boolean { return access.read() || access.mutable() || access.owned(); }
+
+export function validSignature(program: Program, signature: CallSignature): boolean {
+    const inputs = signature.inputs;
+    if (!fits(inputs.first, inputs.count, program.rows.pool.count())) return false;
+    if (signature.receiver && inputs.count === 0) return false;
+    if (signature.result.position >= program.types.count() || !mode(signature.content)) return false;
+    if (!program.types.hasBinding(signature.origins)) return false;
+    const binding = program.types.binding(signature.origins);
+    if (!binding.access.same(signature.content.local())) return false;
+    const parameters = signature.receiver ? inputs.count - 1 : inputs.count;
+    for (let i: uint32 = 0; i < binding.count(); i += 1) {
+        const position = binding.at(i).parameter;
+        if (position === null ? !signature.receiver : position >= parameters) return false;
+    }
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        const id = program.at(inputs, i);
+        if (id.position >= program.rows.inputs.count()) return false;
+        const input = program.input(id);
+        if (input.type.position >= program.types.count() || !mode(input.content)) return false;
+    }
+    return true;
+}
+
+// A function value has no separate receiver. Its type includes the full result binding.
+export function matchesCallable(program: Program, type: TypeId, signature: CallSignature): boolean {
+    const types: borrow<Types> = program.types;
+    if (signature.receiver || !types.kind(type).same(kindCallable)) return false;
+    if (!types.resultType(type).same(signature.result) || !types.resultBindingId(type).same(signature.origins)) return false;
+    if (types.parameterCount(type) !== signature.inputs.count) return false;
+    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+        const input = program.input(program.at(signature.inputs, i));
+        if (!input.type.same(types.parameterType(type, i)) || !input.content.same(types.parameterAccess(type, i))) return false;
+    }
+    return true;
+}
+
+export function validClosure(program: Program, owner: InstanceId, body: Body, op: ClosureBuild): boolean {
+    if (op.body.position >= program.closures()) return false;
+    const closure = program.closure(op.body);
+    const inner: borrow<Body> = closure.code.body;
+    if (!closure.owner.same(owner) || !matchesCallable(program, body.slot(op.result).type, closure.signature)) return false;
+    if (op.captures.count !== inner.captures.count) return false;
+    for (let i: uint32 = 0; i < op.captures.count; i += 1) {
+        const capture = body.capture(body.at(op.captures, i));
+        if (!program.validOrigin(capture.use) || capture.source.position >= body.placeCount()) return false;
+        const supplied = body.slot(capture.value);
+        const target = inner.slot(inner.at(inner.captures, i));
+        if (!supplied.type.same(target.type) || !supplied.content.same(target.content)) return false;
+    }
+    return true;
+}
+
+function constantType(program: Program, id: ConstantId, type: TypeId): boolean {
+    if (id.position >= program.values() || type.position >= program.types.count()) return false;
+    const actual = storedType(program.value(id));
+    return actual === null ? program.types.kind(type).same(kindString) : type.same(actual);
+}
+
+function validAggregate(program: Program, value: AggregateConstant, id: ConstantId): boolean {
+    const type = value.type;
+    if (program.types.kind(type).same(kindArray)) return true; // Dense and sparse arrays share the zero check.
+    if (program.types.kind(type).same(kindUnion)) return activeType(program, type, id) !== null;
+    if (program.types.kind(type).same(kindList)) {
+        const element = program.types.argument(type, 0);
+        for (let i: uint32 = 0; i < value.components.count; i += 1) {
+            if (!constantType(program, program.at(value.components, i), element)) return false;
+        }
+        return true;
+    }
+    const fields = program.fieldsOf(type);
+    if (fields === null || fields.count !== value.components.count) return false;
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        if (!constantType(program, program.at(value.components, i), field.type)) return false;
+    }
+    return true;
+}
+
+export function validConstant(program: Program, value: Constant, id: ConstantId): boolean {
+    if (is<TextConstant>(value)) return true;
+    const type = storedType(value);
+    if (type === null || type.position >= program.types.count()) return false;
+    const kind = program.types.kind(type);
+    if (is<ScalarConstant>(value)) {
+        if (kind.same(kindIndex)) {
+            const size = program.types.size(program.types.extent(type));
+            return size !== null && value.value.kind.same(kindUInt32) && value.value.bits.high === 0 && value.value.bits.low < size;
+        }
+        return (kind.same(kindBoolean) || numeric(kind) !== null) && kind.same(value.value.kind);
+    }
+    if (is<AbsentConstant>(value)) return kind.same(kindAbsence);
+    if (is<PatternConstant>(value)) return kind.same(kindRegExp);
+    if (is<AggregateConstant>(value)) return validAggregate(program, value, id);
+    if (is<FilledConstant>(value)) return kind.same(kindArray);
+    if (!is<CallableConstant>(value)) return false;
+    const key = value.target;
+    if (is<Id<InstanceKey>>(key)) {
+        return key.position < program.instances() && matchesCallable(program, type, program.instance(key).signature);
+    }
+    return key.position < program.externals() && matchesCallable(program, type, program.external(key).signature);
+}
+
+export function validDeclarations(program: Program): boolean {
+    for (let i: uint32 = 0; i < program.constants(); i += 1) {
+        const row = program.constant(new Id<ModuleConstantKey>(i));
+        if (!program.validOrigin(row.origin) || row.module.position >= program.modules()) return false;
+        if (!constantType(program, row.value, row.type)) return false;
+    }
+    for (let i: uint32 = 0; i < program.rows.fields.count(); i += 1) {
+        const field = program.field(new Id<Field>(i));
+        if (field.type.position >= program.types.count() || !mode(field.content)) return false;
+        if (field.origin !== null && !program.validOrigin(field.origin)) return false;
+    }
+    for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
+        const row = program.rows.classes.at(new Id<ClassLayout>(i));
+        if (!program.validOrigin(row.origin) || row.type.position >= program.types.count()) return false;
+    }
+    for (let i: uint32 = 0; i < program.rows.interfaces.count(); i += 1) {
+        const row = program.rows.interfaces.at(new Id<InterfaceLayout>(i));
+        if (!program.validOrigin(row.origin) || row.type.position >= program.types.count()) return false;
+        for (let slot: uint32 = 0; slot < row.requirements.count; slot += 1) {
+            const id = program.at(row.requirements, slot);
+            if (id.position >= program.rows.requirements.count()) return false;
+            const signature = program.requirement(id).signature;
+            if (!signature.receiver || !validSignature(program, signature)) return false;
+            if (!program.input(program.at(signature.inputs, 0)).type.same(row.type)) return false;
+        }
+    }
+    return true;
+}

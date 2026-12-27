@@ -132,6 +132,7 @@ export class Types {
     resultBindingId(id: TypeId): ResultBindingId { return this.signature(id).binding; }
     resultBinding(id: owned<TypeId>): borrow<ResultBinding> { return this.binding(this.resultBindingId(id)); }
 
+    hasBinding(id: ResultBindingId): boolean { return this.bindings.has(id); }
     binding(id: owned<ResultBindingId>): borrow<ResultBinding> { return this.bindings.at(id); }
     ownedBinding(): ResultBindingId { return this.bindings.owned; }
 

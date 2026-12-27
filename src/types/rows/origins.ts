@@ -158,6 +158,8 @@ export class ResultBindings {
         this.owned = this.records.add(new ResultBinding(valueMode));
     }
 
+    has(id: ResultBindingId): boolean { return id.position < this.records.count(); }
+
     at(id: owned<ResultBindingId>): borrow<ResultBinding> {
         return this.records.at(id);
     }

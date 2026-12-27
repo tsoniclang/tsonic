@@ -1,7 +1,8 @@
+import { matchesCallable, validClosure, validConstant, validDeclarations, validSignature } from "./references.js";
 import { validPlaces } from "./bounds.js";
-import { bodyOfTarget, type Call, externalOfTarget, openTarget } from "../../core/operations/call.js";
+import { bodyOfTarget, type Call, ValueTarget, externalOfTarget, openTarget } from "../../core/operations/call.js";
 import { fits } from "../../base/order/range.js";
-import { Widen } from "../../core/operations/build.js";
+import { ClosureBuild, Widen } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -87,13 +88,15 @@ export function validValueGraph(rows: ProgramRows): boolean {
         const value = rows.constants.at(new Id<Constant>(i));
         if (is<AggregateConstant>(value)) {
             for (let j: uint32 = 0; j < value.components.count; j += 1) {
-                graph.connect(i, rows.pool.at(value.components, j).position);
+                const part = rows.pool.at(value.components, j);
+                if (part.position >= n) return false;
+                graph.connect(i, part.position);
             }
         } else if (is<FilledConstant>(value)) {
             let last: uint32 = 0;
             for (let j: uint32 = 0; j < value.changes.count; j += 1) {
                 const change = rows.changes.at(rows.pool.at(value.changes, j));
-                if (j !== 0 && change.position <= last) return false;
+                if (change.value.position >= n || (j !== 0 && change.position <= last)) return false;
                 graph.connect(i, change.value.position);
                 last = change.position;
             }
@@ -198,17 +201,20 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
     readonly program: borrow<Program, program>;
     readonly contents: borrow<TypeContents, contents>;
     readonly code: borrow<Verified, code>;
-    private readonly form: BodyForm;
-    constructor(program: Program, contents: TypeContents, code: Verified, form: BodyForm) {
+    readonly form: BodyForm;
+    private readonly owner: InstanceId;
+    constructor(program: Program, contents: TypeContents, code: Verified, form: BodyForm, owner: InstanceId) {
+        this.owner = owner;
         this.form = form;
         this.program = program;
         this.contents = contents;
         this.code = code;
     }
+    values(): uint32 { return this.program.values(); }
     matches(id: OperationId): boolean {
         const body: borrow<Body> = this.code.body;
         const row = body.row(id);
-        this.program.site(row.origin);
+        if (!this.program.validOrigin(row.origin)) return false;
         const op = row.operation;
         if (suspends(op)) {
             if (is<Start | Yield>(op) ? !this.form.yields : !this.form.waits) return false;
@@ -220,6 +226,7 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         }
         if (is<Widen>(op)) return matchesConversion(this.program, this.code, id, op);
         if (this.code.facts.conversion.at(id) !== null) return false;
+        if (is<ClosureBuild>(op)) return validClosure(this.program, this.owner, body, op);
         if (is<Choose>(op)) {
             const test = op.test;
             if (is<Id<Constant>>(test)) return this.truth(test) !== null;
@@ -246,6 +253,11 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         } else if (direct === null) return true;
         else if (is<Id<InstanceKey>>(direct)) signature = program.instance(direct).signature;
         else signature = program.closure(direct).signature;
+        if (is<ValueTarget>(target)) {
+            const callee = target.callee;
+            const type = is<Id<Slot>>(callee) ? body.slot(callee).type : storedType(program.value(callee));
+            if (type === null || !matchesCallable(program, type, signature)) return false;
+        }
         const result = op.result;
         const kind = program.types.kind(signature.result);
         if (result === null) {
@@ -313,7 +325,8 @@ function validSlot(program: Program, body: Body, signature: CallSignature, id: S
     const slot = body.slot(id);
     const role = slot.role;
     const name = slot.name;
-    if (name !== null) program.site(name.origin);
+    if (name !== null && !program.validOrigin(name.origin)) return false;
+    if (slot.type.position >= program.types.count()) return false;
     body.rows.scopes.at(slot.scope);
     if (is<InputSlot>(role)) {
         if (role.position >= body.inputs.count || !slot.scope.same(body.rootScope) || !body.at(body.inputs, role.position).same(id)) return false;
@@ -326,13 +339,15 @@ function validSlot(program: Program, body: Body, signature: CallSignature, id: S
     return true;
 }
 
-function validOwners(program: Program, code: Verified, form: BodyForm, contents: TypeContents, signature: CallSignature): boolean {
+function validOwners(closed: ClosedConditions, signature: CallSignature): boolean {
+    const program: borrow<Program> = closed.program;
+    const code: borrow<Verified> = closed.code;
+    const form = closed.form;
     const body: borrow<Body> = code.body;
-    if (body.inputs.count !== signature.inputs.count || (signature.receiver && body.inputs.count === 0)) return false;
+    if (!validSignature(program, signature) || body.inputs.count !== signature.inputs.count) return false;
     if (!validResult(program, body, form, signature)) return false;
     const error = body.error;
     if (error !== null && (!body.slot(error).scope.same(body.rootScope) || !errorHome(program, body, error))) return false;
-    const closed = new ClosedConditions(program, contents, code, form);
     if (!validateBody(code, closed) || !validPlaces(program, body)) return false;
     const receiver = form.receiver;
     const fields = receiver === null ? null : program.fieldsOf(code.body.slot(receiver).type);
@@ -365,9 +380,11 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
 
 export function validateProgram(program: Program): boolean {
     const rows: borrow<ProgramRows> = program.rows;
-    if (!validValueGraph(rows)) return false;
+    if (!validValueGraph(rows) || !validDeclarations(program)) return false;
     for (let i: uint32 = 0; i < program.values(); i += 1) {
-        const value = program.value(new Id<Constant>(i));
+        const id = new Id<Constant>(i);
+        const value = program.value(id);
+        if (!validConstant(program, value, id)) return false;
         if (is<AggregateConstant | FilledConstant>(value) && !validArray(program, value)) return false;
     }
     const main = program.main;
@@ -382,29 +399,33 @@ export function validateProgram(program: Program): boolean {
         const alias = program.alias(i);
         program.module(alias.root);
         if (!program.libraryRoot(alias.root)) return false;
-        program.site(alias.origin);
+        if (!program.validOrigin(alias.origin)) return false;
         program.types.kind(alias.type);
     }
     // The language declares ast for evaluation only. A user external can have the same spelling.
     for (let i: uint32 = 0; i < rows.externals.count(); i += 1) {
-        if (program.module(rows.externals.at(new Id<ExternalKey>(i)).module).language()) return false;
+        const row = rows.externals.at(new Id<ExternalKey>(i));
+        if (!program.validOrigin(row.origin) || !validSignature(program, row.signature)) return false;
+        if (program.module(row.module).language()) return false;
     }
     const contents = new TypeContents(program);
     for (let i: uint32 = 0; i < rows.deliveries.count(); i += 1) {
         if (!validDelivery(program, rows.deliveries.at(new Id<DeliveryKey>(i)))) return false;
     }
     for (let i: uint32 = 0; i < rows.instances.count(); i += 1) {
-        const instance = rows.instances.at(new Id<InstanceKey>(i));
-        program.site(instance.origin);
+        const id = new Id<InstanceKey>(i);
+        const instance = rows.instances.at(id);
+        if (!program.validOrigin(instance.origin)) return false;
         program.module(instance.module);
         if (instance.code.body.captures.count !== 0) return false;
-        if (!validOwners(program, instance.code, instance.form, contents, instance.signature)) return false;
+        const closed = new ClosedConditions(program, contents, instance.code, instance.form, id);
+        if (!validOwners(closed, instance.signature)) return false;
     }
     for (let i: uint32 = 0; i < rows.closures.count(); i += 1) {
         const closure = rows.closures.at(new Id<ClosureKey>(i));
-        program.site(closure.origin);
-        program.instance(closure.owner);
-        if (!validOwners(program, closure.code, closure.form, contents, closure.signature)) return false;
+        if (!program.validOrigin(closure.origin) || closure.owner.position >= program.instances()) return false;
+        const closed = new ClosedConditions(program, contents, closure.code, closure.form, closure.owner);
+        if (!validOwners(closed, closure.signature)) return false;
     }
     return true;
 }

@@ -37,6 +37,125 @@ function damage(program, name, change) {
     assert.equal(client.valid(copy), false, name);
 }
 
+function references() {
+    return candidate(`
+        const k = 42;
+        function plus(x: int32): int32 { return x + k; }
+        export function fn(x: int32): (n: int32) => int32 { return (n: int32): int32 => x+n; }
+        export function other(): (n: int32) => int32 { return plus; }
+        export function flag(): boolean { return true; }
+    `);
+}
+
+function corrupt(program, change) {
+    const copy = structuredClone(program);
+    assert.equal(client.valid(copy), true);
+    const rows = copy.rows;
+    const named = name => rows.instances.facts.find(row => row.name === name);
+    change(rows, named, { position: 50000 });
+    assert.equal(client.valid(copy), false);
+}
+
+test("P1 a callable constant names a function with that signature", () => {
+    const program = references();
+    const fn = rows => rows.constants.rows.find(row => row.value.target).value;
+    corrupt(program, (rows, named, beyond) => { fn(rows).target.value = beyond; });
+    corrupt(program, (rows, named) => {
+        fn(rows).target.value.position = rows.instances.facts.indexOf(named("flag"));
+    });
+    corrupt(program, (rows, named) => { fn(rows).type = named("flag").signature.result; });
+});
+
+test("P1 scalar and module constants agree with their declared types", () => {
+    const program = references();
+    corrupt(program, (rows, named) => {
+        const value = rows.moduleConstants.facts[0].value;
+        rows.constants.rows[value.position].value.type = named("flag").signature.result;
+    });
+    corrupt(program, (rows, named, beyond) => { rows.moduleConstants.facts[0].value = beyond; });
+    corrupt(program, (rows, named) => { rows.moduleConstants.facts[0].type = named("flag").signature.result; });
+});
+
+test("P1 list components use the element type, even when no body reads the element", () => {
+    const program = candidate(`
+        const a: int32[] = [2];
+        export function size(): uint32 { return a.count; }
+        export function flag(): boolean { return true; }
+    `);
+    corrupt(program, (rows, named) => {
+        const elements = rows.constants.rows[rows.moduleConstants.facts[0].value.position].value.components;
+        const bool = named("flag").signature.result.position;
+        const index = rows.constants.rows.findIndex(row => row.value.type?.position === bool);
+        assert.ok(index >= 0);
+        rows.pool.positions.rows[elements.first] = index;
+    });
+    corrupt(program, (rows, named, beyond) => {
+        const elements = rows.constants.rows[rows.moduleConstants.facts[0].value.position].value.components;
+        rows.pool.positions.rows[elements.first] = beyond.position;
+    });
+});
+
+test("P1 field and layout origins refer to sites in the program", () => {
+    const program = candidate(`
+        class Pair { a: int32; constructor() { this.a = 1; } }
+        export function make(): Pair { return new Pair(); }
+    `);
+    corrupt(program, (rows, named, beyond) => { rows.classes.rows[0].origin.node = beyond; });
+    corrupt(program, (rows, named, beyond) => { rows.fields.rows[0].origin.patternSource = beyond; });
+});
+
+test("P5 a constant operand belongs to the program even outside a call", () => {
+    const program = candidate("export function plus(x: int32): int32 { return x + 7; }");
+    damage(program, "plus", rows => {
+        const addition = rows.operations.rows.find(row => row.operation.value.right);
+        addition.operation.value.right.value = { position: 50000 };
+    });
+});
+
+test("P1 and P5 a closure belongs to its enclosing instance and takes the declared captures", () => {
+    const program = references();
+    const build = rows => rows.operations.rows.find(row => row.operation.value.captures).operation.value;
+    damage(program, "fn", rows => { build(rows).body = { position: 50000 }; });
+    corrupt(program, (rows, named) => { rows.closures.facts[0].owner.position = rows.instances.facts.indexOf(named("flag")); });
+    damage(program, "fn", rows => { build(rows).captures.count = 0; });
+    corrupt(program, (rows, named) => {
+        const outer = named("fn").code.body.rows;
+        outer.slots.rows[outer.captures.rows[0].value.position].type = named("flag").signature.result;
+    });
+    corrupt(program, (rows, named) => {
+        const output = named("fn").code.body.rows;
+        output.slots.rows[build(output).result.position].type = named("flag").signature.result;
+    });
+});
+
+test("P1 signatures have a result binding with the right mode and input positions", () => {
+    const program = references();
+    corrupt(program, (rows, named, beyond) => { named("flag").signature.origins = beyond; });
+    corrupt(program, (rows, named) => { named("flag").signature.origins = named("fn").signature.origins; });
+    corrupt(program, (rows, named) => { named("plus").signature.receiver = true; });
+    corrupt(program, (rows, named) => { named("fn").signature.content.access.label = "invalid"; });
+});
+
+test("P1 the signature of an uncalled requirement still takes its own receiver", () => {
+    const program = candidate(`
+        interface Shape { area(): int32; }
+        export function flag(x: Shape): boolean { return true; }
+    `);
+    corrupt(program, (rows, named) => {
+        const inputs = rows.requirements.rows[0].signature.inputs;
+        rows.inputs.rows[rows.pool.positions.rows[inputs.first]].type = named("flag").signature.result;
+    });
+    corrupt(program, (rows, named, beyond) => { rows.requirements.rows[0].signature.result = beyond; });
+    corrupt(program, (rows) => { rows.requirements.rows[0].signature.receiver = false; });
+});
+
+test("P1 origins include the pattern source and the use of each capture", () => {
+    const program = references();
+    damage(program, "flag", rows => { rows.operations.rows[0].origin.patternSource = { position: 50000 }; });
+    damage(program, "fn", rows => { rows.captures.rows[0].use.node = { position: 50000 }; });
+    corrupt(program, (rows, named, beyond) => { rows.moduleConstants.facts[0].origin.node = beyond; });
+});
+
 test("P1 requires a value before a lend, read or take even without cleanup", () => {
     const program = candidate(`
         function pair(a: mut<int32>, b: mut<int32>): void { a += 1; b += 2; }
