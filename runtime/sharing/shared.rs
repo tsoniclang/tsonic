@@ -60,6 +60,7 @@ pub fn upgrade<T, C: Count>(weak: &Weak<T, C>) -> Option<Shared<T, C>> {
 }
 
 impl<T, C: Count> Clone for Shared<T, C> {
+    #[inline(always)]
     fn clone(&self) -> Self {
         assert!(self.block().strong.retain());
         Self(self.0)
@@ -67,6 +68,7 @@ impl<T, C: Count> Clone for Shared<T, C> {
 }
 
 impl<T, C: Count> Clone for Weak<T, C> {
+    #[inline(always)]
     fn clone(&self) -> Self {
         assert!(self.block().weak.retain());
         Self(self.0)
@@ -91,6 +93,7 @@ impl<T, C: Count> Shared<T, C> {
         self.block().value.get().cast()
     }
 
+    #[inline(always)]
     fn finish(&mut self, planned: bool) -> Result<(), Failure> {
         let block = self.block();
         if !block.strong.last() { return Ok(()); }
@@ -103,10 +106,12 @@ impl<T, C: Count> Shared<T, C> {
 }
 
 impl<T, C: Count> Release for Shared<T, C> {
+    #[inline(always)]
     fn release(self) { self.try_release().expect("infallible shared release"); }
 }
 
 impl<T, C: Count> TryRelease for Shared<T, C> {
+    #[inline(always)]
     fn try_release(self) -> Result<(), Failure> { ManuallyDrop::new(self).finish(true) }
 }
 
