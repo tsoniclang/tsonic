@@ -5,11 +5,11 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const provider = process.env.TSONIC_GPU ?? fileURLToPath(new URL("../../libs/gpu/", import.meta.url));
+const provider = process.env.TSONIC_GPU ?? fileURLToPath(new URL("../../../libs/gpu/", import.meta.url));
 
 function kernel(name, title, source, inspect, options = []) {
     test(title, { skip: !process.env.GPU_MOJO }, async () => {
-        const { folder, run, runBuilt } = await import("./support/command.mjs");
+        const { folder, run, runBuilt } = await import("../support/command.mjs");
         const { install } = await import(pathToFileURL(join(provider, "test/support/install.mjs")));
         const project = join(folder, name);
         await mkdir(join(project, "src"), { recursive: true });

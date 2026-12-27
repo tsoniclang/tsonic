@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emittedCases, localCases, projectsOf, signatureOutcome } from "./support/emission.mjs";
-import { engine as compiler, runAll } from "./support/adapter.mjs";
-import { immediate } from "./support/immediate.mjs";
-import { refusedByMojo } from "./support/join.mjs";
-import { refusedSignatures, signatures } from "./support/signatures.mjs";
+import { emittedCases, localCases, projectsOf, signatureOutcome } from "../support/emission.mjs";
+import { engine as compiler, runAll } from "../support/adapter.mjs";
+import { immediate } from "../support/immediate.mjs";
+import { refusedByMojo } from "../support/join.mjs";
+import { refusedSignatures, signatures } from "../support/signatures.mjs";
 
 // The cases and their runner belong to the repository of the shared compiler.
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));

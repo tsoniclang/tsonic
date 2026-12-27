@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, readdirSync, writeFileSync } from "node:fs";
 import test from "node:test";
-import { buildMojo, join, limited, scratch, supervised, memoryCheck, threadCheck } from "./support/build.mjs";
-import { writePatterns } from "./support/patterns.mjs";
+import { buildMojo, join, limited, scratch, supervised, memoryCheck, threadCheck } from "../support/build.mjs";
+import { writePatterns } from "../support/patterns.mjs";
 
 const folder = scratch("runtime"), options = ["-I", folder];
 cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
@@ -23,7 +23,7 @@ test("an ordinary scalar cannot acquire interior write access", () => {
 test("a real exit 124 and expiry with identical output are distinct", () => {
     const mac = process.platform === "darwin";
     const runner = mac ? process.execPath : "timeout";
-    const prefix = mac ? [join(import.meta.dirname, "support/darwin.mjs"), "1", "160"] : ["--kill-after=2s", "1"];
+    const prefix = mac ? [join(import.meta.dirname, "../support/darwin.mjs"), "1", "160"] : ["--kill-after=2s", "1"];
     function run(command, expired) {
         const { words, completed } = supervised("/bin/sh", ["-c", command], runner, prefix);
         const child = spawnSync(runner, words, { encoding: "utf8" });
@@ -39,7 +39,7 @@ test("a real exit 124 and expiry with identical output are distinct", () => {
 });
 
 if (process.platform === "darwin") test("the Darwin supervisor preserves a timeout when the command forks", () => {
-    const guard = join(import.meta.dirname, "support/darwin.mjs");
+    const guard = join(import.meta.dirname, "../support/darwin.mjs");
     for (const command of ["sleep 8 & wait", "sleep 8 >/dev/null 2>&1 & exit 0"]) {
         const child = spawnSync(process.execPath, [guard, "1", "160", "/bin/sh", "-c", command], { encoding: "utf8" });
         assert.ifError(child.error);
@@ -62,7 +62,7 @@ const builds = [
     { name: "-O3", flags: ["-O3"] }, memoryCheck(),
     threadCheck()
 ];
-for (const file of readdirSync("test/runtime").sort()) for (const check of builds) {
+for (const file of readdirSync("test/runtime").filter(name => name.endsWith(".mojo")).sort()) for (const check of builds) {
     if (check.name === "thread" && !threaded.includes(file)) continue;
     test(file + " " + check.name, context => {
         const program = buildMojo(join(folder, file), [...options, ...check.flags]);

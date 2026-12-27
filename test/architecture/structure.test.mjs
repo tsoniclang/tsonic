@@ -4,8 +4,8 @@ import { existsSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import test from "node:test";
 import { targetSources } from "@tsonic/host/build";
-import { checkMojo } from "./architecture/functions.mjs";
-import { listing, rules } from "./architecture/rules.ts";
+import { checkMojo } from "./functions.mjs";
+import { listing, rules } from "./rules.ts";
 
 // The rules are those of the frontend. The installed `@tsonic/host` is a link to its checkout.
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
@@ -32,7 +32,7 @@ function countLines(text) {
 test("the Mojo writer uses only the shared readers of part 24", async () => {
     const { checkTargetReads } = await shared("target-reads.mjs");
     const roots = new Map();
-    await targetSources(new URL("../", import.meta.url), (path, bytes) => roots.set(path, bytes.toString()), () => {});
+    await targetSources(new URL("../../", import.meta.url), (path, bytes) => roots.set(path, bytes.toString()), () => {});
     for (const folder of ["compiler", "libraries", "command"]) {
         for (const path of await filesOf(folder)) if (path.endsWith(".ts")) roots.set(path, await readFile(path, "utf8"));
     }
@@ -92,10 +92,11 @@ test("each source folder names its public entries and other folders use only tho
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open } = listing(await readFile("docs/design/lld/01-output.md", "utf8"));
+    const { written, planned, open, fixtures } = listing(await readFile("docs/design/lld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
     const listed = new Set(written);
-    assert.deepEqual(files.filter(file => !listed.has(file) && !open.some(folder => file.startsWith(folder))), [], "not in the design, or still marked as not written");
+    const input = file => /\.(?:ts|mojo|txt|json)$/.test(file) && fixtures.some(folder => file.startsWith(folder));
+    assert.deepEqual(files.filter(file => !listed.has(file) && !input(file) && !open.some(folder => file.startsWith(folder))), [], "not in the design, or still marked as not written");
     assert.deepEqual(written.filter(file => !files.includes(file)), [], "in the design, but there is no such file");
     assert.equal(new Set([...written, ...planned]).size, written.length + planned.length);
 });
@@ -141,7 +142,7 @@ test("no authored file is longer than 600 lines", async () => {
 });
 
 test("the tables of Unicode are the ones that the script writes", async () => {
-    const { file, source } = await import("../scripts/unicode.mjs");
+    const { file, source } = await import("../../scripts/unicode.mjs");
     assert.equal(await readFile(file, "utf8") === source(), true, "run node scripts/unicode.mjs");
 });
 

@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { projectsOf } from "./support/emission.mjs";
-import { buildMojo, limited, memoryCheck, scratch } from "./support/build.mjs";
+import { projectsOf } from "../support/emission.mjs";
+import { buildMojo, limited, memoryCheck, scratch } from "../support/build.mjs";
 import test from "node:test";
-import { builtBy, exporting, placed, run } from "./support/command.mjs";
+import { builtBy, exporting, placed, run } from "../support/command.mjs";
 
 const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 

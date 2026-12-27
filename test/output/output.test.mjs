@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { compileClient } from "@tsonic/host/build";
-import { target } from "../scripts/target.mjs";
-import { binary, generate, random } from "./output/generate.mjs";
-import { print } from "./output/lower.mjs";
-import { expected, floatValue, integerValue, parsed } from "./output/shape.mjs";
-import { join, runMojo, scratch } from "./support/build.mjs";
+import { target } from "../../scripts/target.mjs";
+import { binary, generate, random } from "./generate.mjs";
+import { print } from "./lower.mjs";
+import { expected, floatValue, integerValue, parsed } from "./shape.mjs";
+import { join, runMojo, scratch } from "../support/build.mjs";
 
 const api = await compileClient("test/output/client.ts", { contracts: target.contracts });
 const integer = low => ({ kind: "integer", high: 0, low, signed: false });

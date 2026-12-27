@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { runClient } from "./support/client.mjs";
-import { environment } from "./support/environment.mjs";
-import { buildCommand, command, folder, runBuilt } from "./support/command.mjs";
+import { runClient } from "../support/client.mjs";
+import { environment } from "../support/environment.mjs";
+import { buildCommand, command, folder, runBuilt } from "../support/command.mjs";
 
 const shared = path => import(new URL("../test/cases/command/" + path, import.meta.resolve("@tsonic/host/build")));
 const { checkContract } = await shared("contract.mjs");

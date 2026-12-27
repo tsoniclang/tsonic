@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { pair } from "./cost/pairs.mjs";
+import { pair } from "./pairs.mjs";
 import test from "node:test";
-import { buildMojo, join, limited, scratch } from "./support/build.mjs";
-import { compileFolder, write } from "./support/program.mjs";
-import { emittedCases, projectsOf } from "./support/emission.mjs";
+import { buildMojo, join, limited, scratch } from "../support/build.mjs";
+import { compileFolder, write } from "../support/program.mjs";
+import { emittedCases, projectsOf } from "../support/emission.mjs";
 
 function releasesAt(count) {
     const source = [

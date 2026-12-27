@@ -19,19 +19,21 @@ export const rules: Rules = {
     ]),
 };
 
-export interface Listing { readonly written: string[]; readonly planned: string[]; readonly open: string[] }
+export interface Listing { readonly written: string[]; readonly planned: string[]; readonly open: string[]; readonly fixtures: string[] }
 
 // The files of the list in section 1. A folder without files there is open: it can contain any.
 export function listing(design: string): Listing {
     const text = design.slice(design.indexOf("    src/\n")).split("\n\n")[0] ?? "";
+    const fixtures: string[] = [];
     const written: string[] = [], planned: string[] = [], folders: string[] = [], path: string[] = [];
     for (const line of text.split("\n")) {
         const [, space = "", name = ""] = line.match(/^( +)(\S+)/) ?? [];
         path.length = (space.length - 4) / 2;
         const full = [...path, name].join("");
+        if (line.endsWith("(fixtures)")) fixtures.push(full);
         if (name.endsWith("/")) { path.push(name); folders.push(full); }
         else (line.endsWith("(not written yet)") ? planned : written).push(full);
     }
     const all = [...written, ...planned];
-    return { written, planned, open: folders.filter(folder => !all.some(file => file.startsWith(folder))) };
+    return { written, planned, fixtures, open: folders.filter(folder => !all.some(file => file.startsWith(folder))) };
 }

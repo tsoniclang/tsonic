@@ -37,7 +37,7 @@ def fromnative[T: Movable & Deinitable](var error: T, place: StaticString) -> Fa
         return Failure(String(reflect[T].name()), place)
 
 
-# The texts are the ones of `Fault` in the shared compiler, and `test/cases.test.mjs` compares them. They are constants, so an error of the language needs no memory.
+# The texts are the ones of `Fault` in the shared compiler, and `test/cases/cases.test.mjs` compares them. They are constants, so an error of the language needs no memory.
 
 
 @no_inline

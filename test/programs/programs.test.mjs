@@ -1,12 +1,12 @@
-import "./programs/ticket/proof.mjs";
+import "./ticket/proof.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join as pathOf } from "node:path";
 import test from "node:test";
-import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "./support/build.mjs";
-import { functions } from "./support/natives.mjs";
+import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
+import { functions } from "../support/natives.mjs";
 import { createOptions, emitMojo, externals, linkCallback, linkFunction, selectEntry } from "@tsonic/mojo";
-import { checkedProgram, compileFolder, write } from "./support/program.mjs";
+import { checkedProgram, compileFolder, write } from "../support/program.mjs";
 
 const blocks = pathOf(scratch("blocks"), "blocks.o"), optimized = ["-O3", "-Xlinker", blocks];
 assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { contentOf, documentation } from "../libraries/tool.mjs";
-import { limited } from "./support/build.mjs";
-import { builtBy, command, folder, placed, run } from "./support/command.mjs";
+import { contentOf, documentation } from "../../libraries/tool.mjs";
+import { limited } from "../support/build.mjs";
+import { builtBy, command, folder, placed, run } from "../support/command.mjs";
 
 const acme = { name: "acme", version: "1.4.2", mojo: "test/libraries/acme" };
 

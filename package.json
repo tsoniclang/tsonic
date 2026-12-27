@@ -19,7 +19,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test --test-concurrency=1 \"test/*.test.mjs\""
+    "test": "npm run build && node --test --test-concurrency=1 \"test/*/*.test.mjs\""
   },
   "devDependencies": {
     "@tsonic/host": "file:../tsonic",

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { cpSync } from "node:fs";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
-import { linkBoundary } from "./support/boundary.mjs";
-import { engine, runAll } from "./support/adapter.mjs";
-import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "./support/build.mjs";
-import { functions } from "./support/natives.mjs";
-import { compileFolder, write } from "./support/program.mjs";
+import { linkBoundary } from "../support/boundary.mjs";
+import { engine, runAll } from "../support/adapter.mjs";
+import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
+import { functions } from "../support/natives.mjs";
+import { compileFolder, write } from "../support/program.mjs";
 
 const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
 const { combinations, compareCombinations, compareImmediateClear, compareStoredTasks } = await fromHost("cases/generated/combinations");
