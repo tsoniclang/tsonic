@@ -130,6 +130,8 @@ Prove unchanged observation, support and compatible simultaneous uses through th
 
 ### Order, selection and support
 
+**Published body forms.** `Instance.form` and `Closure.form` record whether the body waits or yields. Only a constructor names its construction slot. A synchronous `@finish` method has `terminalForm` with neither wait nor yield and no construction slot. Its owned receiver is input zero. Every other ordinary method has `ordinaryForm` even when it takes the same receiver by ownership. Closures have no terminal duty. Use the resolved finish decorator for [the terminal receiver rule](03-ownership.md) in checking and publication. Replay needs this distinction because only the terminal method discharges the receiver by ending its fields. A missing whole end cannot prove that the method is terminal.
+
 **Numbers and order.** `BodyList` gives instances and closures one number, and `SlotSpace` gives each slot of each body one. The result slots of a body share the number of its result. `Outline` numbers the blocks of a body: the root is 0, and a block has a larger number than the one around it. `written(rows, root)` lists the operations in the order of the source.
 
 **Selection and links.** `select(program, choices)` in [part 24](24-native-targets.md#2-selection) supplies demand for instances, closures, constants and external applications. Code rows identify the body at its defining home. Link rows preserve cross-module uses. Follow calls, function values, interface implementations, module constants and ends. Each owned outward result creates end demand from its exporting root. A borrowed result transfers no ownership. Include ends of elements discarded by built-in calls, even without a separate collection end.
