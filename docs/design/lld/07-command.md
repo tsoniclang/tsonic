@@ -113,12 +113,14 @@ No flags pass through. Only inspection of imported types may run platform tools.
 | `target`, `program` | `rust`, the name and version of `tsonic-rust` |
 | `profile` | `release`, the profile of the printed Cargo command |
 | `start` | `main.rs`, or `lib.rs` for a library |
-| `exports` | selected entries in order, root, source and Rust names, types, companions, error and task contracts |
-| `types` | public name and path, kind, constituent parts, origin, aliases and `collided` extension from selection.names |
+| `exports` | selected entries in order, root module, source and Rust names, printed input types including companion names, `fails`, `waits` and `task` |
+| `types` | public name under `types`, kind, constituent parts, origin, aliases and `extended` from selection.names.collided |
 | `rust` | the lowest version of Rust and the edition |
 | `runtime` | the version of `tsonic_runtime` |
 | `files` | the files of the output |
 | `packages` | name, version and checksum of each crate that was described, in the order in which they were read |
+
+Publish the same export facts in memory and on disk. `fails` describes the outer Rust Result. `waits` marks the async entry that starts a task. `task` marks a synchronous entry returning a task as its value. These last two flags exclude each other. For example, `async function work(): Task<int32>` has `waits`. An ordinary function returning `work()` has `task`. A failure delivered by the task belongs to its wait.
 
 Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, the native command Rust TOML. Both pass Cargo fields to `libraries/cargo`.
 
