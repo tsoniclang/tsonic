@@ -6,6 +6,67 @@ import { emit } from "./source.mjs";
 
 const heap = readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8");
 
+for (const exposed of [false, true]) {
+    test("recursive delegation runs without nested frames, public maker = " + exposed, () => {
+        const { project, diagnostic } = emit(`
+            function* branch(n: owned<int32>): Sequence<int32> {
+                if (n > 0) { yield n; yield* branch(n - 1); }
+            }
+            ${exposed ? "export " : ""}function* outer(n: owned<int32>): Sequence<int32> {
+                yield* branch(n);
+            }
+            export function read(n: int32, stop: boolean): int32 {
+                let result: int32 = 0;
+                for (const x of outer(n)) { result = result * 10 + x; if (stop) break; }
+                return result;
+            }`);
+        assert.equal(diagnostic, null);
+        const code = project.files.map(row => row.text).join("\n");
+        assert.equal(code.match(/sequence::relay\(/g)?.length, 2);
+        if (!exposed) assert.doesNotMatch(code, /produce_|sequence::prepare\(|sequence::local/);
+        runClient(project, `
+${heap}
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        let before = REQUESTED.load(Relaxed);
+        assert_eq!(library::read(4, false)?, 4321);
+        assert_eq!(library::read(4, true)?, 4);
+        assert_eq!(REQUESTED.load(Relaxed), before);
+        ${exposed ? `
+        use tsonic_runtime::sequence::Advance;
+        let mut xs = unsafe { library::outer(4)?.transfer() };
+        for n in [4, 3, 2, 1] {
+            let Advance::Item(rest, item) = xs.next() else { panic!() };
+            assert_eq!(item, n);
+            xs = rest;
+        }
+        assert!(matches!(xs.next(), Advance::Exhausted));` : ""}
+        Ok(())
+    }).unwrap();
+}`);
+    });
+}
+
+test("recursive changed items keep a finite Rust consumer type", () => {
+    const { project, diagnostic } = emit(`
+        function* levels(n: owned<int32>): Sequence<int32> {
+            if (n === 0) yield 1;
+            else for (const x of levels(n - 1)) yield x + 1;
+        }
+        export function read(n: int32): int32 {
+            for (const x of levels(n)) return x;
+            return 0;
+        }`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        assert_eq!(library::read(7)?, 8);
+        Ok(())
+    }).unwrap();
+}`);
+});
+
 test("an infallible async advance still routes close through finally", () => {
     const { project, diagnostic } = emit(`
         async function* rows(): AsyncSequence<int32> {

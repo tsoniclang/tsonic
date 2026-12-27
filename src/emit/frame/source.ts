@@ -1,6 +1,6 @@
 import { builtByteCount, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
-import { directSequence, pinTask, readyTask, pinSequence, pinAsyncSequence } from "../../tree/statement.js";
+import { directSequence, pinTask, readyTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
@@ -136,7 +136,9 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
     const waiting = layout.selection.bodies.form(program, body).waits;
     let slots = zeros(code.body.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!layout.frames.inside(body, id) || layout.rounds.independent(body, id)) continue;
+        const inside = layout.frames.inside(body, id);
+        const switches = layout.rounds.mode(body, id) === runningRound;
+        if ((!inside && !switches) || layout.rounds.independent(body, id)) continue;
         const call = code.body.row(id).operation;
         if (!is<Call>(call)) continue;
         const target = call.target;
@@ -147,7 +149,8 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
         const holders = stays.holders(result);
         if (!uniform(code, result, holders)) continue;
         const ready = !form.yields && layout.pending.at(layout.selection.bodies.instance(target)) === 0;
-        const producer = layout.rounds.source(body, id) !== 0 ? directSequence : form.waits ? pinAsyncSequence : pinSequence;
+        const producer = switches ? (inside ? runningLocal : runningIndependent) :
+            layout.rounds.source(body, id) !== 0 ? directSequence : form.waits ? pinAsyncSequence : pinSequence;
         for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, ready ? readyTask : 1);
         slots.replace(result.position, form.yields ? producer : ready ? readyTask : pinTask);
     }

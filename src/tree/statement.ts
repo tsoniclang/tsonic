@@ -365,6 +365,10 @@ export const readyTask: uint32 = 3;
 export const pinSequence: uint32 = 4;
 export const pinAsyncSequence: uint32 = 5;
 export const directSequence: uint32 = 6;
+// A running producer takes the inputs directly. The request form either
+// stores a local future or owns a sequence with an independent frame.
+export const runningLocal: uint32 = 7;
+export const runningIndependent: uint32 = 8;
 
 export class Depart implements ImplicitlyCopyable {
     readonly number: uint32;

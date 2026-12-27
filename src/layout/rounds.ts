@@ -1,4 +1,5 @@
 import type { IdList } from "@base/identity/list";
+import { Graph } from "@base/order/graph";
 import { Stays } from "@program/targets/control/stays";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -57,6 +58,24 @@ const requestUse: uint32 = 3;
 const erased: uint32 = 4;
 const forwarded: uint32 = 5;
 
+// A call that switches with its enclosing producer needs just the
+// entries used by that producer. Spread each demand through cycles too.
+function propagate(entries: mut<Uint32Vector>, switches: Graph): void {
+    let runs = zeros(entries.count());
+    let requests = zeros(entries.count());
+    for (let n: uint32 = 0; n < entries.count(); n += 1) {
+        const uses = entries.at(n);
+        if (uses === bothEntries || uses === walkOnly) runs.replace(n, 1);
+        if (uses === bothEntries || uses === requestUse) requests.replace(n, 1);
+    }
+    switches.spread(runs);
+    switches.spread(requests);
+    for (let n: uint32 = 0; n < entries.count(); n += 1) {
+        if (runs.at(n) !== 0) entries.replace(n, requests.at(n) !== 0 ? bothEntries : walkOnly);
+        else if (requests.at(n) !== 0) entries.replace(n, requestUse);
+    }
+}
+
 // An operation belongs to a consuming round only by part 24. Storage is
 // separate. The same consumer can receive an unopened or a begun handle.
 export class Rounds {
@@ -70,12 +89,12 @@ export class Rounds {
         this.sources = new Uint32Vector(0xffff_ffff);
         this.forms = new Uint32Vector(0xffff_ffff);
         this.producers = indirect(program, selection);
+        let switches = new Graph(selection.bodies.count);
         for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
             if (!selection.index.body(body)) continue;
-            const code = selection.bodies.code(program, body);
-            const consumers = this.loops(code, frames, body);
-            this.makers(program, code, frames, body, consumers);
+            this.makers(program, selection, frames, body, switches);
         }
+        propagate(this.producers, switches);
     }
 
     private reserve(this: mut<Rounds>, code: Verified, body: uint32): uint32 {
@@ -112,7 +131,11 @@ export class Rounds {
         return move(consumers);
     }
 
-    private makers(this: mut<Rounds>, program: Program, code: Verified, frames: Frames, body: uint32, consumers: Uint32Vector): void {
+    private makers(this: mut<Rounds>, program: Program, selection: Selection, frames: Frames, body: uint32, switches: mut<Graph>): void {
+        const code = selection.bodies.code(program, body);
+        const parent = selection.bodies.form(program, body);
+        const running = parent.yields && !parent.waits;
+        const consumers = this.loops(code, frames, body);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
             if (!is<Call>(op)) continue;
@@ -122,16 +145,27 @@ export class Rounds {
             if (!form.yields || form.waits) continue;
             const result = op.result;
             let use = bothEntries;
-            if (result !== null && frames.inside(body, id)) {
+            const inside = frames.inside(body, id);
+            const loop = frames.traversal(body, id, false);
+            const run = running && loop === null ? frames.traversal(body, id, true) : null;
+            if (result !== null && (inside || run !== null)) {
                 const stays = new Stays(code);
                 const holders = stays.holders(result);
                 if (uniform(code, result, holders)) {
-                    const loop = frames.traversal(body, id);
                     if (loop !== null) {
                         const source = this.source(body, loop);
                         this.sources.replace(this.starts.at(body) - 1 + id.position, source);
                         use = walkOnly;
-                    } else if (!consumed(holders, consumers)) use = requestUse;
+                    } else if (run !== null && (inside || frames.relay(body, run) !== null)) {
+                        // A cycle can forward the same consumer. A changed
+                        // item would nest another callback type at every call.
+                        const start = this.starts.at(body) - 1;
+                        const source = this.source(body, run);
+                        this.sources.replace(start + id.position, source);
+                        this.forms.replace(start + id.position, runningRound);
+                        switches.connect(body, selection.bodies.instance(target));
+                        continue;
+                    } else if (inside && !consumed(holders, consumers)) use = requestUse;
                     else {
                         const start = this.reserve(code, body);
                         this.forms.replace(start + id.position, erased);

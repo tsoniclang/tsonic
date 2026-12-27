@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
-import { type PinnedFrame, directSequence, pinAsyncSequence, pinSequence, readyTask } from "../tree/statement.js";
+import { type PinnedFrame, directSequence, pinAsyncSequence, pinSequence, readyTask, runningLocal, runningIndependent } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { expression, taskResult } from "./code.js";
 import { binding } from "./names.js";
@@ -10,8 +10,11 @@ import type { Writer } from "./writer.js";
 export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     const future = row.future;
     const index = decimal(row.target.position);
-    const yields = row.mode === pinSequence || row.mode === pinAsyncSequence;
+    const mode = row.mode === runningLocal ? (out.direct ? directSequence : pinSequence) :
+        row.mode === runningIndependent && out.direct ? directSequence : row.mode;
+    const yields = mode === pinSequence || mode === pinAsyncSequence;
     if (future === null) {
+        if (mode === directSequence || mode === runningIndependent) return;
         if (yields) {
             out.text("let ready");
             out.text(index);
@@ -27,13 +30,15 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     if (manual) out.text("unsafe { ");
     out.text(binding(tree, row.target));
     out.text(manual ? ".write(" : " = ");
-    if (row.mode === directSequence) {
+    if (mode === directSequence) {
         walkerInputs(out, tree, row);
+    } else if (mode === runningIndependent) {
+        expression(out, tree, future);
     } else if (yields) {
         const call = tree.expressions.at(future);
         if (!is<Invoke>(call)) throw new Error("Missing local producer call");
         out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
-        out.text(row.mode === pinAsyncSequence ? "true" : "false");
+        out.text(mode === pinAsyncSequence ? "true" : "false");
         out.text(">(&mut pin");
         out.text(index);
         out.text(", &ready");
@@ -49,14 +54,14 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         }
         out.text(")) }");
     } else {
-        if (row.mode === readyTask) out.text("tsonic_runtime::task::ready(");
+        if (mode === readyTask) out.text("tsonic_runtime::task::ready(");
         else {
             out.text("tsonic_runtime::task::local(&mut pin");
             out.text(index);
             out.text(", ");
         }
         expression(out, tree, future);
-        taskResult(out, row.release, null, row.mode === readyTask);
+        taskResult(out, row.release, null, mode === readyTask);
     }
     if (manual) out.text(") }");
     out.text(";");
