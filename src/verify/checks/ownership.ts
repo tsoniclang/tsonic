@@ -306,11 +306,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.supersede(new Replacement(operation, releases, before, target.subject));
     }
 
-    // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
+    // An instance may avoid a refused store in the covering walk. In
+    // verification it has no replacement edge for the loan walk to follow.
     private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
-        if (!this.fallible.type(this.body.rows.places.at(row.place).type)) return;
-        if (this.records.judges) this.fallible.note(null, operation, this.records.recording.point);
-        else this.spillAt(operation);
+        if (this.records.judges) return;
+        if (this.fallible.type(this.body.rows.places.at(row.place).type)) this.spillAt(operation);
     }
 
     private supersede(this: mut<Ownership>, entry: Replacement): void {

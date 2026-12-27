@@ -98,6 +98,20 @@
       "rule": "a captured variable has a value when the closure is made",
       "cases": [
         {
+          "name": "moved-capture-before-call", "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "(): void => { let inner = (): void => { …", "start": 288, "end": 341, "related": [{"at": "r", "start": 241, "end": 242}] },
+            { "code": "LOCAL01", "at": "outer", "start": 353, "end": 358, "related": [{"at": "outer", "start": 280, "end": 285}] }
+          ]
+        },
+        {
+          "name": "moved-capture-before-two-mutable-inputs", "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "(): void => { let inner = (): void => { …", "start": 307, "end": 360, "related": [{"at": "r", "start": 260, "end": 261}] },
+            { "code": "LOCAL01", "at": "outer", "start": 376, "end": 381, "related": [{"at": "outer", "start": 299, "end": 304}] }
+          ]
+        },
+        {
           "name": "captured-variable-has-value-when-1",
           "refused": [{ "code": "LOCAL01", "at": "(): int32 => n", "start": 45, "end": 59, "related": [{ "at": "n", "start": 25, "end": 26 }] }]
         },
