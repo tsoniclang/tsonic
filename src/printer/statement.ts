@@ -4,7 +4,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
 import { quote } from "./words.js";
-import { Group, CatchError, Selection, Installed, FilledObject, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Group, CatchError, Selection, Installed, FilledObject, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -33,6 +33,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<ReadNext>(row)) return readNext(out, tree, row);
     if (is<Group>(row)) return sequence(out, tree, row.body);
     if (is<CatchError>(row)) return caught(out, row);
     if (is<Delivery>(row)) return delivery(out, tree, row);
@@ -185,7 +186,35 @@ function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     guardFields(out, name, tree.bindings.at(row.variable.name).guarded);
 }
 
+function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
+    out.text(binding(tree, row.target));
+    out.text(" = match iter");
+    out.text(decimal(row.request));
+    out.text(".next() {");
+    out.depth += 1;
+    out.line();
+    if (row.item === "element") out.text("Some((at, _)) => at as u32,");
+    else if (row.item === "entry") out.text("Some((at, _, _)) => at,");
+    else if (row.item === "scalar") out.text("Some(ch) => u32::from(ch),");
+    else throw new Error("Unknown iterator item");
+    out.line();
+    out.text("None => ");
+    block(out, tree, row.exhausted);
+    out.depth -= 1;
+    out.line();
+    out.text("};");
+}
+
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
+    const scan = row.traversal;
+    if (scan !== null) {
+        out.text("let mut iter");
+        out.text(decimal(scan.request));
+        out.text(" = ");
+        expression(out, tree, scan.iterator);
+        out.text(";");
+        out.line();
+    }
     out.text("'outer");
     out.text(decimal(row.label));
     out.text(": loop {");

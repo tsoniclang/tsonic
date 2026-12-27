@@ -1,5 +1,5 @@
 import { internal } from "../selection/diagnostic.js";
-import { wayCompleted, wayLeft, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
+import { wayCompleted, wayEnded, wayLeft, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -9,10 +9,10 @@ import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
 import { detach, launch, wait } from "./control/suspend.js";
-import { starts, boundary, replacements } from "./control/control.js";
+import { starts, boundary, replacements, traversal } from "./control/control.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
-import { Background, Await, Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
+import { Advance, Element, Entry, Scalar, Background, Await, Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
@@ -23,7 +23,7 @@ import { is, move, type origins, type owned, type borrow, type mut, type uint32 
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
-import { Assign, FilledObject, Construction, Branch, ErrorValue, Finalized, Guarded, Handled, Repeat, type Statement } from "../tree/statement.js";
+import { Assign, FilledObject, Construction, Branch, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -136,6 +136,7 @@ export class Writer {
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
         const op = code.body.row(id).operation;
+        if (is<Advance>(op)) return this.advance(tree, program, code, id, op);
         if (is<Background>(op)) return detach(tree, this.ending, program, id);
         if (is<Begin>(op)) {
             const fields = program.fieldsOf(op.type);
@@ -170,10 +171,23 @@ export class Writer {
         if (right !== null) return right;
         const a = tree.block(first);
         const b = tree.block(second);
-        if (is<Loop>(op)) return new Repeat(op.mark.position, a, b);
+        if (is<Loop>(op)) return new Repeat(op.mark.position, a, b, traversal(tree, this.frame, program, code, id));
         const condition = operand(tree, this.frame, program, code, op.test);
         if (condition === null) return null;
         return new Branch(condition, a, b);
+    }
+
+    private advance(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, op: Advance): Statement | Refusal | null {
+        let ended = new IdList<Statement>();
+        this.ending.paths(tree, starts(code, id, wayEnded), false, ended);
+        const reason = this.write(tree, program, op.end, this.outline.inside(id), ended);
+        if (reason !== null) return reason;
+        const exhausted = tree.block(ended);
+        const item = op.item;
+        if (is<Element>(item)) return new ReadNext(id.position, this.frame.name(item.at), "element", exhausted);
+        if (is<Entry>(item)) return new ReadNext(id.position, this.frame.name(item.at), "entry", exhausted);
+        if (is<Scalar>(item)) return new ReadNext(id.position, this.frame.name(item.value), "scalar", exhausted);
+        return null;
     }
 
     private sibling(block: uint32): uint32 {

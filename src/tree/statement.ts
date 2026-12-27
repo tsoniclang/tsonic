@@ -56,12 +56,37 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+// One iterator per activation. Its request is inside the round's scope.
+export class Traversal implements ImplicitlyCopyable {
+    readonly request: uint32;
+    readonly iterator: Id<Expression>;
+    constructor(request: uint32, iterator: Id<Expression>) {
+        this.request = request;
+        this.iterator = iterator;
+    }
+}
+
+export class ReadNext implements ImplicitlyCopyable {
+    readonly request: uint32;
+    readonly target: Id<Binding>;
+    readonly item: string;
+    readonly exhausted: Block;
+    constructor(request: uint32, target: Id<Binding>, item: string, exhausted: Block) {
+        this.request = request;
+        this.target = target;
+        this.item = item;
+        this.exhausted = exhausted;
+    }
+}
+
 export class Repeat implements ImplicitlyCopyable {
+    readonly traversal: Traversal | null;
     readonly label: uint32;
     readonly body: Block;
     readonly step: Block;
 
-    constructor(label: uint32, body: Block, step: Block) {
+    constructor(label: uint32, body: Block, step: Block, traversal: Traversal | null) {
+        this.traversal = traversal;
         this.label = label;
         this.body = body;
         this.step = step;
@@ -250,7 +275,7 @@ export class Group implements ImplicitlyCopyable {
     constructor(body: Block) { this.body = body; }
 }
 
-export type Statement = CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export type Statement = CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

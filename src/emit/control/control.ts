@@ -1,10 +1,17 @@
+import { Advance, Element, Entry, Produce, Scalar } from "@core/operations/control";
+import type { Program } from "@program/rows/program";
+import { pointer } from "../../layout/loan.js";
+import { Address, Builtin, type Expression, Method } from "../../tree/expression.js";
+import { Traversal } from "../../tree/statement.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Frame } from "../frame/frame.js";
 import type { ActionId } from "@core/bodies/release";
 import { Edge, type EdgeWay, wayClosed } from "@core/bodies/edge";
 import { type Context, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Start, Suspend } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
-import { Error, is, move, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { IdList } from "@base/identity/list";
 
 // Keep the original ids. In particular an empty block has an occurrence id,
@@ -71,4 +78,36 @@ export function failedEnd(code: Verified, action: ActionId, context: Start | Con
         return id;
     }
     throw new Error("Missing checked FailedEnd context");
+}
+
+// The request identifies the operation, including for nested loops. Keep
+// the iterator separate from the visible position used by place reads.
+export function traversal(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, loop: OperationId): Traversal | null {
+    const request = code.request(loop);
+    if (request === null) return null;
+    const row = code.body.row(request).operation;
+    if (!is<Advance>(row)) throw new Error("Expected checked Advance");
+    const item = row.item;
+    if (is<Produce>(item)) return null;
+    const slot = code.body.slot(row.source);
+    const name = frame.name(row.source);
+    let source = tree.read(name);
+    if (tree.bindings.at(name).manual) source = tree.dereference(source);
+    if (!tree.isReference(source)) {
+        if (pointer(program, slot.type, slot.content, frame.layout)) source = tree.dereference(source);
+        source = tree.expressions.add(new Address(source, false, true));
+    }
+    if (is<Entry>(item)) {
+        let args = new IdList<Expression>();
+        args.append(source);
+        const run = tree.expressions.run(args);
+        return new Traversal(request.position, tree.expressions.add(new Builtin("tsonic_runtime::map::entries", run, false)));
+    }
+    if (is<Scalar>(item)) {
+        const text = tree.expressions.add(new Method(source, "as_str"));
+        return new Traversal(request.position, tree.expressions.add(new Method(text, "chars")));
+    }
+    if (!is<Element>(item)) throw new Error("Expected checked element traversal");
+    const items = tree.expressions.add(new Method(source, "iter"));
+    return new Traversal(request.position, tree.expressions.add(new Method(items, "enumerate")));
 }

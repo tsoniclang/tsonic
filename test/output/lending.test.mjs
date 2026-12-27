@@ -423,3 +423,21 @@ test("a write consumes the old owner before the install, once per assignment", (
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.match(body, /Release::release\((_v\d+)\);\s+\1 = _v\d+;/);
 });
+
+test("the checked request creates one iterator and retains each round's index", () => {
+    const { project, diagnostic } = emit(`
+        export function sum(xs: int32[]): int32 {
+            let total: int32 = 0;
+            for (const item of xs) {
+                if (item === 0) continue;
+                total += item;
+            }
+            return total;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.equal(body.match(/\.enumerate\(\)/g)?.length, 1);
+    assert.match(body, /let mut iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?match iter\1\.next\(\)/);
+    assert.match(body, /Some\(\(at, _\)\) => at as u32/);
+});

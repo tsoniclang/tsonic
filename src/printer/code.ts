@@ -87,7 +87,6 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     out.text(row.operator.method ? "(" : " ");
     expression(out, tree, row.right);
     out.text(")");
-
 }
 function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
     if (is<Address>(row)) {
@@ -123,8 +122,9 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
 }
 function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void {
     out.text(is<Minus>(row) ? "(-" : "(");
-    if (is<Method>(row)) plain(out, tree, row.value, true);
-    else expression(out, tree, is<Cast>(row) ? row.value : row.value);
+    const value = is<Method>(row) ? row.value : is<Cast>(row) ? row.value : row.value;
+    if (is<Method>(row) && !is<Address | Method>(tree.expressions.at(value))) plain(out, tree, value, true);
+    else expression(out, tree, value);
     if (is<Cast>(row)) {
         out.text(" as ");
         out.text(row.type);
