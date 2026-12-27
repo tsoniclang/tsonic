@@ -21,8 +21,11 @@ export class SlotTarget implements ImplicitlyCopyable {
 export class ValueTarget implements ImplicitlyCopyable {
     readonly callee: Taken;
     readonly known: BodyId | ExternalId | EvaluationTarget | null;
+    // Invocation may change a capture even when the joined function position is read-only.
+    readonly exclusive: boolean;
 
-    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null) {
+    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, exclusive: boolean) {
+        this.exclusive = exclusive;
         this.callee = callee;
         this.known = known;
     }

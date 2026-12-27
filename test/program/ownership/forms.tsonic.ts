@@ -135,8 +135,9 @@ function control(rows: mut<BodyRows>): boolean {
     const loop = new Id<LoopMark>(0);
     const input = rows.taken.add(right);
     const args = rows.pool.single(input);
-    const call = new Call(result, new ValueTarget(left, null), args);
-    return matches(rows, call, 2, true)
+    const chosen = new ValueTarget(left, null, true);
+    const call = new Call(result, chosen, args);
+    return chosen.exclusive && matches(rows, call, 2, true)
         && matches(rows, new Scope(new Id<ScopeMark>(1), body), 0, false)
         && matches(rows, new Choose(a, body, body), 1, false)
         && matches(rows, new Loop(loop, body, body), 0, false)
@@ -357,7 +358,7 @@ export function indexedUses(): boolean {
     const write = rows.operations.add(new OperationRow(origin, new Write(nested, second, null)));
     const arg = rows.taken.add(second);
     const args = rows.pool.single(arg);
-    const call = rows.operations.add(new OperationRow(origin, new Call(result, new ValueTarget(left, null), args)));
+    const call = rows.operations.add(new OperationRow(origin, new Call(result, new ValueTarget(left, null, false), args)));
     const empty = new Run<Slot>(0, 0);
     const body = new Body(move(rows), empty, empty, null, new Block(0, 0));
     const store = orderedUses(body, write);
