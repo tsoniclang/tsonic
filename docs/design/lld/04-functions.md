@@ -146,7 +146,7 @@ else:
 - Follow an inline marker when supported. Part 5 §7 covers generator helpers.
 - Prepare all inputs by G1–G7 in part 3, including the receiver. For `fn(row[i],row[j])` evaluate the indices and checks in order, then pass the separately prepared places. A known closure, interface entry or native wrapper must use that same preparation. Keep the prepared function value live through inputs and the call. Never take its environment to invoke it. A known target may omit only the dispatch.
 
-InstanceId calls the emitted routine. SlotTarget indexes the first input's delivery. ValueTarget reads its callee slot or constant without taking it. A known instance, closure or external calls the routine, environment entry or provider directly. Null uses dispatch. ExternalId uses part 6. BuiltInTarget dispatches once below. The 84 cases execute the corresponding rows of shared part 0, Steps of built-in calls and Results. Preserve all failure and transfer cuts.
+InstanceId calls the emitted routine. SlotTarget indexes the first input's delivery. ValueTarget reads its callee slot or constant without taking it. A known instance, closure or external calls the routine, environment entry or provider directly. A direct call without an environment needs no descriptor read. Keep any evaluation and cleanup of its producer at the supplied cuts. Null uses dispatch. ExternalId uses part 6. BuiltInTarget dispatches once below. The 84 cases execute the corresponding rows of shared part 0, Steps of built-in calls and Results. Preserve all failure and transfer cuts.
 
 | Operation | Mojo implementation |
 | --- | --- |
