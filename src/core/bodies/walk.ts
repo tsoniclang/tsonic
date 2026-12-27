@@ -1,4 +1,4 @@
-import { type borrow, is, type ImplicitlyCopyable, move, type uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, move, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
 import type { Block } from "../storage/block.js";
 import type { Body } from "./body.js";
@@ -7,13 +7,9 @@ import type { Call } from "../operations/call.js";
 import type { Compute } from "../operations/compute.js";
 import { Background, Advance, Produce, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
     Yield } from "../operations/control.js";
-import { Edge, wayLeft, wayReleased } from "./edge.js";
-import type { ScopeId } from "../storage/marks.js";
 import type { Operation, OperationId } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
-import type { ScopeExit } from "./release.js";
 import type { Transfer } from "../operations/transfer.js";
-import type { Facts, Verified } from "./verified.js";
 
 // A saved cursor remains valid while another body runs. It borrows no rows.
 export class Cursor implements ImplicitlyCopyable {
@@ -116,22 +112,4 @@ export function afterLoop(loop: Loop, part: LoopPart, exit: Exit | null): LoopNe
         if (!is<ContinueExit>(exit) || !exit.loop.same(loop.mark)) return propagate;
     }
     return part.same(loopBody) ? enterStep : enterBody;
-}
-
-export function exitOf(verified: Verified, scope: ScopeId, edge: Edge): ScopeExit | null {
-    const facts: borrow<Facts> = verified.facts;
-    const exits = facts.scopes.at(scope);
-    for (let position: uint32 = 0; position < exits.count; position += 1) {
-        const exit = facts.exits.at(facts.pool.at(exits, position));
-        if (exit.edge.same(edge)) return exit;
-    }
-    return null;
-}
-
-// An error during release can reach scopes the original departure would not have crossed. Where the departure itself has gone, its
-// own list goes on. For a return that is every scope: its exit after a failed release has only the result.
-export function afterRelease(verified: Verified, scope: ScopeId, edge: Edge): ScopeExit | null {
-    const original = exitOf(verified, scope, edge.way.same(wayReleased) ? new Edge(edge.operation, wayLeft) : edge);
-    if (original !== null) return original;
-    return exitOf(verified, scope, new Edge(edge.operation, wayReleased));
 }

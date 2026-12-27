@@ -16,8 +16,6 @@ export const wayFailed = new EdgeWay("failed");
 // While the body was suspended in this operation.
 export const wayClosed = new EdgeWay("closed");
 export const wayLeft = new EdgeWay("left");
-// A release after the operation ended with an error.
-export const wayReleased = new EdgeWay("released");
 export const wayYes = new EdgeWay("yes");
 export const wayNo = new EdgeWay("no");
 // Into the block of an `Advance`.

@@ -6,6 +6,7 @@ export async function checkBodyForms() {
     const api = await compileClient("test/program/ownership/ticket.tsonic.ts");
     assert.equal(api.traversalForms(), true);
     assert.equal(api.boundaryForms(), true);
+    assert.equal(api.cleanupForms(), true);
 }
 
 // Random bodies as plain objects. A seed always gives the same body.

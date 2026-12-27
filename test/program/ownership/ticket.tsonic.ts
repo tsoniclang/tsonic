@@ -5,7 +5,14 @@ import { below, through } from "../../../src/core/operations/compute.js";
 import { Advance, Element, Entry, Produce, Scalar } from "../../../src/core/operations/control.js";
 import { Block } from "../../../src/core/storage/block.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
-import type { uint32 } from "../../../src/platform/core.js";
+import { Action, always, type FlagChange, Release, RunEnd } from "../../../src/core/bodies/release.js";
+import { Facts, releaseFailureOnly } from "../../../src/core/bodies/verified.js";
+import { Caller, CallerError, FailedEnd, Possible, Raising, Returning, Route, Start, Void } from "../../../src/core/bodies/ways.js";
+import { rootScope } from "../../../src/core/storage/marks.js";
+import type { Place } from "../../../src/core/storage/place.js";
+import { Run } from "../../../src/core/storage/run.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import { is, type uint32 } from "../../../src/platform/core.js";
 
 function request(step: Advance, waits: boolean, restores: boolean): boolean {
     const output = resultOf(step);
@@ -32,4 +39,30 @@ export function boundaryForms(): boolean {
         && below.permits(2, 3) && through.permits(2, 3)
         && !below.permits(4, 3) && !through.permits(4, 3)
         && !below.permits(top, top) && through.permits(top, top);
+}
+
+// A failed end diverts the return to the saved error. Its own start records the same route.
+export function cleanupForms(): boolean {
+    let facts = new Facts(releaseFailureOnly);
+    const error = new Id<Slot>(3);
+    const failed = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
+    const release = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, false));
+    const work = new RunEnd(release);
+    const action = facts.actions.add(new Action(rootScope(), work, null, new Possible(failed), new Run<FlagChange>(0, 0)));
+    const result = new Void();
+    const ordinary = facts.routes.add(new Route(new Returning(result), action, new Caller(result)));
+    const start = facts.starts.add(new Start(new FailedEnd(action), null, null));
+    facts.answers.append(new Possible(failed));
+    const normal = facts.routes.at(ordinary);
+    if (!is<Returning>(normal.reason) || !is<Caller>(normal.to)) return false;
+    const first = normal.first;
+    if (first === null) return false;
+    const failure = facts.actions.at(first).failure;
+    const answer = facts.answers.at(start);
+    if (!is<Possible>(failure) || !is<Possible>(answer) || failure.route.position !== answer.route.position) return false;
+    const route = facts.routes.at(failure.route);
+    const to = route.to;
+    const reason = route.reason;
+    return route.first === null && is<Raising>(reason) && is<CallerError>(to)
+        && reason.error.position === 3 && to.error.position === 3;
 }
