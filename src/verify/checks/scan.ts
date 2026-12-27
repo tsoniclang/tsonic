@@ -4,7 +4,7 @@ import { Leave, ReturnExit } from "../../core/operations/control.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Build } from "../../core/operations/build.js";
 import { bodyOfTarget, Call } from "../../core/operations/call.js";
-import { type Compute, Test } from "../../core/operations/compute.js";
+import type { Compute } from "../../core/operations/compute.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { Fillers } from "../../core/bodies/fillers.js";
 import type { BodyId } from "../../core/storage/key.js";
@@ -35,9 +35,8 @@ import type { Subject } from "../state/subjects.js";
 import { Suppliers } from "../effects/suppliers.js";
 import { waits } from "../releases/suspension.js";
 import type { Departing } from "../effects/waiting.js";
-import { suspends } from "../../core/bodies/walk.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { compareAccess, compareGuard, compareLock, compareParent, compareRetained, compareTest, compareTransfer, Request } from "../places/demands.js";
+import { compareAccess, compareParent, compareRetained, compareTransfer, Request } from "../places/demands.js";
 import type { Records } from "../places/records.js";
 
 class NoFact implements ImplicitlyCopyable {
@@ -199,23 +198,14 @@ function comparisons(course: Course, points: Points): List<Request> {
             const a = course.body.slot(input.slot);
             const left = input.slot.position;
             if (input.taken) transferRequest(course, point, input.slot, result);
-            const rights = carrier(evidence, a);
-            const guard = evidence.guard(a.type);
-            if (is<Borrow>(operation) && input.place !== null && rights) {
+            if (!carrier(evidence, a)) continue;
+            if (is<Borrow>(operation) && input.place !== null) {
                 appendRow(result, new Request(point, left, left, compareParent));
             }
-            if (is<Test>(operation) && input.place !== null && rights) {
-                appendRow(result, new Request(point, left, left, compareTest));
-            }
-            if (suspends(operation) && (rights || guard)) {
-                appendRow(result, new Request(point, left, left, compareGuard));
-            }
-            if (!rights && !guard) continue;
             for (let j = i + 1; j < inputs.count(); j += 1) {
                 const slot = inputs.at(j).slot;
                 const b = course.body.slot(slot);
-                if (guard && evidence.guard(b.type)) appendRow(result, new Request(point, left, slot.position, compareLock));
-                if (!rights || !carrier(evidence, b)) continue;
+                if (!carrier(evidence, b)) continue;
                 if (a.content.read() && b.content.read()) continue;
                 appendRow(result, new Request(point, left, slot.position, compareAccess));
             }

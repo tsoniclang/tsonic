@@ -169,21 +169,15 @@ export class ComparisonPurpose implements ImplicitlyCopyable {
 
 export const compareAccess = new ComparisonPurpose("access");
 export const compareParent = new ComparisonPurpose("parent");
-export const compareLock = new ComparisonPurpose("lock");
-export const compareTest = new ComparisonPurpose("test");
 export const compareTransfer = new ComparisonPurpose("transfer");
 export const compareRetained = new ComparisonPurpose("retained");
-export const compareGuard = new ComparisonPurpose("guard");
 
 // Column of a point in the comparison index.
 function column(purpose: ComparisonPurpose): uint32 {
     if (purpose.same(compareAccess)) return 0;
     if (purpose.same(compareParent)) return 1;
-    if (purpose.same(compareLock)) return 2;
-    if (purpose.same(compareTest)) return 3;
-    if (purpose.same(compareTransfer)) return 4;
-    if (purpose.same(compareGuard)) return 5;
-    if (purpose.same(compareRetained)) return 6;
+    if (purpose.same(compareTransfer)) return 2;
+    if (purpose.same(compareRetained)) return 3;
     throw new Error("Unknown comparison purpose");
 }
 

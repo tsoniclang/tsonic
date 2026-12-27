@@ -113,7 +113,7 @@ import { Run } from "../../../src/core/storage/run.js";
 import { mutablePassing, ownedPassing } from "../../../src/types/rows/type-rows.js";
 import { askRight, Course } from "../../../src/verify/effects/course.js";
 import { Effects } from "../../../src/verify/effects/effects.js";
-import { compareAccess, compareGuard, compareLock, compareParent, compareRetained, compareTest, compareTransfer, Comparisons } from "../../../src/verify/places/demands.js";
+import { compareAccess, compareParent, compareRetained, compareTransfer, Comparisons } from "../../../src/verify/places/demands.js";
 import { solveComparisons } from "../../../src/verify/places/overlap.js";
 import { Records } from "../../../src/verify/places/records.js";
 import { verifyComparisons } from "../../../src/verify/state/evidence.js";
@@ -312,34 +312,26 @@ export function prefixAfterSelect(same: boolean): boolean {
     return facts.prefixes.at(facts.pool.at(facts.prefix.at(write), 1)).canGive;
 }
 
-// Exactly the same point and ordered positions participate in seven different
+// Exactly the same point and ordered positions participate in four different
 // checks. A result registered for one check cannot settle another.
 export function distinctQuestions(): boolean {
     let table = new Comparisons();
-    const a = table.ask(7, 1, 1, compareTransfer);
-    const b = table.ask(7, 1, 1, compareTest);
-    const c = table.ask(7, 1, 1, compareGuard);
-    const d = table.ask(7, 1, 1, compareParent);
-    const e = table.ask(7, 1, 1, compareAccess);
-    const f = table.ask(7, 1, 1, compareLock);
-    const g = table.ask(7, 1, 1, compareRetained);
-    if (table.count() !== 7 || !table.ask(7, 1, 1, compareGuard).same(c)) return false;
-    table.exclude(a, 3, 1);
-    table.exclude(b, 3, 2);
-    table.exclude(c, 3, 3);
-    table.exclude(d, 3, 4);
-    table.exclude(e, 3, 5);
+    const transfer = table.ask(7, 1, 1, compareTransfer);
+    const parent = table.ask(7, 1, 1, compareParent);
+    const access = table.ask(7, 1, 1, compareAccess);
+    const retained = table.ask(7, 1, 1, compareRetained);
+    if (table.count() !== 4 || !table.ask(7, 1, 1, compareParent).same(parent)) return false;
+    table.exclude(transfer, 3, 1);
+    table.exclude(parent, 3, 2);
     if (table.solve()) return false;
-    table.seed(f, 3);
-    table.offer(f, 1, 1);
+    table.seed(access, 3);
+    table.offer(access, 1, 1);
     if (table.solve()) return false;
-    table.exclude(g, 3, 7);
+    table.exclude(retained, 3, 4);
     if (!table.solve()) return false;
-    return table.request(7, 1, 1, compareTransfer).same(a) && table.request(7, 1, 1, compareTest).same(b)
-        && table.request(7, 1, 1, compareGuard).same(c) && table.request(7, 1, 1, compareParent).same(d)
-        && table.request(7, 1, 1, compareAccess).same(e) && table.request(7, 1, 1, compareLock).same(f)
-        && table.request(7, 1, 1, compareRetained).same(g)
-        && table.paired(f, 1, 1) && !table.paired(d, 1, 1) && !table.paired(g, 1, 1);
+    return table.request(7, 1, 1, compareTransfer).same(transfer) && table.request(7, 1, 1, compareParent).same(parent)
+        && table.request(7, 1, 1, compareAccess).same(access) && table.request(7, 1, 1, compareRetained).same(retained)
+        && table.paired(access, 1, 1) && !table.paired(transfer, 1, 1) && !table.paired(parent, 1, 1) && !table.paired(retained, 1, 1);
 }
 
 import { Counter } from "../../../src/diagnostics/counter.js";
