@@ -386,7 +386,7 @@ export function main(): void {
     if ("😀".replaceAll(/(?:)/, "-") !== "-😀-") throw new Error("advance");
     if ("aa".replaceAll(/a/, "$1") !== "$1$1") throw new Error("literal");
     if ("abc".replaceAll(/\w/, mark) !== "abc") throw new Error("rewrite");
-    if ("😀".split(/(?:)/).count !== 1) throw new Error("split");
+    if ("😀".split(/(?:)/).count !== 1 || "a,b".split(/(,)/).join("|") !== "a|b") throw new Error("split");
     let count: uint32 = 0;
     for (const part of /(?:)/.findAll("😀")) {
         if (part.text !== "") throw new Error("empty");
