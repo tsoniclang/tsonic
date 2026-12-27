@@ -169,7 +169,7 @@ A detached operand stays with the departure while its actions run. For a Write, 
 
 The only empty work is a Possible route with no first action or an empty interval within it. A missing answer or reaching an Impossible outcome is a compiler error. A failed action follows its exact failure route. For `try { return make(); } finally { fail(); }` never return the waiting value after failure.
 
-**Flags.** Index the checked changes by Start or Action. Each frame keeps its own bits. At every scope entry, including a new loop round, initialize the scope flags to their start values. At each change point test all conditions against the preceding bits before applying that set of changes. Clear a consumed part before entering its end.
+**Flags.** Index the checked changes by Start or Action. Each frame keeps its own bits. At every scope entry, including a new loop round, initialize the scope flags to their start values. At each change point test all conditions against the preceding bits. Apply only the published changes, before entering an end. A ByFlag guard is a test. During replacement the old field ends but its arrival rank survives through Install (part 0 §5, Different field orders).
 
 **Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
 
