@@ -42,7 +42,7 @@ function moved(frame: mut<Frame>, source: Source, operation: Move): ExpressionId
     const count = place.steps.count;
     if (!is<Id<Slot>>(root)) throw new Error("Expected a move from an owner");
     if (count === 0) return whole(frame, source, root);
-    const last = source.code.body.rows.steps.at(source.code.body.rows.pool.at(place.steps, count - 1));
+    const last = source.code.body.step(source.code.body.at(place.steps, count - 1));
     const before = is<ArmStep>(last) ? armBefore(frame, source, operation) : null;
     if (before !== null && is<ArmStep>(last)) return armOut(frame.link, before.type, last.type, before.value);
     const spot = placeSpot(frame, source, operation.place);
@@ -53,7 +53,7 @@ function moved(frame: mut<Frame>, source: Source, operation: Move): ExpressionId
 function armBefore(frame: mut<Frame>, source: Source, operation: Move): Spot | null {
     const place = source.place(operation.place);
     const root = place.root;
-    const row = source.code.body.rows.places.at(operation.place);
+    const row = source.code.body.place(operation.place);
     if (is<Id<Slot>>(root) && place.steps.count === 1) {
         const slot = source.slot(root);
         if (!slot.content.owned() || readable(frame.link, slot.type, row.type)) return null;

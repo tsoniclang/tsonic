@@ -88,15 +88,15 @@ function around(program: Program, releasing: Releasing, needs: Needs, marks: mut
 // whether there was one.
 function beside(program: Program, releasing: Releasing, marks: mut<Uint32Vector>): boolean {
     let found = false;
-    for (let position: uint32 = 0; position < program.rows.closures.count(); position += 1) {
-        const body: borrow<Body> = program.rows.closures.at(new Id<ClosureKey>(position)).code.body;
+    for (let position: uint32 = 0; position < program.closures(); position += 1) {
+        const body: borrow<Body> = program.closure(new Id<ClosureKey>(position)).code.body;
         let some = false;
         for (let place: uint32 = 0; place < body.captures.count; place += 1) {
-            const slot = body.rows.slots.at(body.rows.pool.at<Slot>(body.captures, place));
+            const slot = body.slot(body.at<Slot>(body.captures, place));
             some = some || (slot.content.owned() && marks.at(slot.type.position) !== 0);
         }
         for (let place: uint32 = 0; some && place < body.captures.count; place += 1) {
-            const slot = body.rows.slots.at(body.rows.pool.at<Slot>(body.captures, place));
+            const slot = body.slot(body.at<Slot>(body.captures, place));
             if (!slot.content.owned() || !releasing.has(slot.type) || marks.at(slot.type.position) !== 0) continue;
             marks.replace(slot.type.position, 1);
             found = true;

@@ -7,7 +7,7 @@ import { Write } from "@core/operations/transfer";
 import type { Field } from "@core/storage/layout";
 import { FieldStep } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import { fieldRun } from "../../layout/class.js";
 import type { Source } from "../frame/source.js";
@@ -19,12 +19,12 @@ export class Literals {
     private order: IdList<Field>;
 
     constructor(source: Source, outline: Outline) {
-        const allOperations = source.code.body.rows.operations.count();
+        const allOperations = source.code.body.operationCount();
         this.starts = zeros(allOperations);
         this.order = new IdList<Field>();
         for (let position: uint32 = 0; position < allOperations; position += 1) {
             const id = new Id<OperationRow>(position);
-            const operation = source.code.body.rows.operations.at(id).operation;
+            const operation = source.code.body.row(id).operation;
             if (!is<Begin>(operation)) continue;
             const object = source.object;
             if (object === null || !operation.result.same(object)) this.object(source, outline, id, operation.result);
@@ -40,11 +40,11 @@ export class Literals {
             const id = following(source, outline, previous);
             const index = fieldOf(source, id, object);
             this.starts.replace(id.position, start + position);
-            this.order.append(source.program.rows.pool.at(fields, index));
+            this.order.append(source.program.at(fields, index));
             previous = id;
         }
         const last = following(source, outline, previous);
-        const end = source.code.body.rows.operations.at(last).operation;
+        const end = source.code.body.row(last).operation;
         if (!is<Complete>(end) || !end.object.same(object)) throw new Error("Expected the end of the object");
         this.starts.replace(last.position, start);
     }
@@ -52,25 +52,25 @@ export class Literals {
     has(id: OperationId): boolean { return this.starts.at(id.position) !== 0; }
 
     // At a write use offset zero. At Complete take the fields of the call in order.
-    field(source: Source, id: OperationId, offset: uint32): borrow<Field, source> {
+    field(source: Source, id: OperationId, offset: uint32): Field {
         const field = this.order.at(this.starts.at(id.position) - 1 + offset);
-        return source.program.rows.fields.at(field);
+        return source.program.field(field);
     }
 }
 
 function following(source: Source, outline: Outline, id: OperationId): OperationId {
-    const next = outline.following(source.code.body.rows, id);
+    const next = outline.following(source.code.body, id);
     if (next === null) throw new Error("Expected a complete object in one block");
     return next;
 }
 
 function fieldOf(source: Source, id: OperationId, object: SlotId): uint32 {
-    const operation = source.code.body.rows.operations.at(id).operation;
+    const operation = source.code.body.row(id).operation;
     if (!is<Write>(operation)) throw new Error("Expected a write in an object");
     const place = source.place(operation.place);
     const root = place.root;
     if (!is<Id<Slot>>(root) || !root.same(object) || place.steps.count !== 1) throw new Error("Expected a field of this object");
-    const step = source.code.body.rows.steps.at(source.code.body.rows.pool.at(place.steps, 0));
+    const step = source.code.body.step(source.code.body.at(place.steps, 0));
     if (!is<FieldStep>(step)) throw new Error("Expected a field");
     return step.position;
 }

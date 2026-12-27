@@ -54,7 +54,7 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
     let result = createList<MojoExport>();
     for (let position: uint32 = 0; position < rowCount(entries); position += 1) {
         const entry = rowAt(entries, position);
-        const instance = program.rows.instances.at(entry.instance);
+        const instance = program.instance(entry.instance);
         const module = names.modules.path(instance.module);
         // A task keeps its error.
         const body = layout.bodies.instance(entry.instance);
@@ -66,10 +66,10 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
 }
 
 function parts(program: Program, type: TypeId, row: mut<MojoType>): void {
-    const fields = program.rows.fieldsOf(type);
+    const fields = program.fieldsOf(type);
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, i));
+            const field = program.field(program.at(fields, i));
             if (!field.restricted) appendRow(row.parts, concat(concat(field.name, ": "), textOfType(program, field.type)));
         }
     }
@@ -88,13 +88,13 @@ function parts(program: Program, type: TypeId, row: mut<MojoType>): void {
             appendRow(row.parts, textOfType(program, program.types.argument(type, i)));
         }
     }
-    const seen = program.rows.interfaceLayout(type);
+    const seen = program.interfaceLayout(type);
     if (seen === null) return;
     for (let i: uint32 = 0; i < seen.requirements.count; i += 1) {
-        const signature = program.rows.requirements.at(program.rows.requirementAt(type, i)).signature;
+        const signature = program.requirement(program.requirementAt(type, i)).signature;
         let text = "(";
         for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, j));
+            const input = program.input(program.at(signature.inputs, j));
             text = concat(j === 0 ? text : concat(text, ", "), textOfType(program, input.type));
         }
         appendRow(row.parts, concat(concat(text, ") => "), textOfType(program, signature.result)));
@@ -150,7 +150,7 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
     const exports = describe(program, layout, names, entries);
     if (program.main !== null) {
         const main = rowAt(exports, 0);
-        const instance = program.rows.instances.at(rowAt(entries, 0).instance);
+        const instance = program.instance(rowAt(entries, 0).instance);
         const looped = layout.looped(layout.bodies.instance(rowAt(entries, 0).instance));
         const place = placeText(program, instance.origin);
         appendRow(files, startModule(new Entrance(main, looped, steps, place)));

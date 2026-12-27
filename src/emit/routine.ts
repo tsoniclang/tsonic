@@ -44,10 +44,10 @@ export function writeStatements(frame: mut<Frame>, source: Source, plan: Plan): 
 
 // The function of the output for a function of the program. `extra` are the inputs that the source does not have.
 export function instanceBody(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, extra: IdList<Parameter>): Routine {
-    const code: borrow<Verified> = program.rows.instances.at(id).code;
+    const code: borrow<Verified> = program.instance(id).code;
     let source = new Source(program, layout, code, layout.bodies.instance(id));
-    const result = program.rows.instances.at(id).signature.result;
-    let frame = new Frame(link, code.body.rows.slots.count());
+    const result = program.instance(id).signature.result;
+    let frame = new Frame(link, code.body.slotCount());
     return writeBody(frame, source, result, extra);
 }
 
@@ -75,11 +75,11 @@ export function sourceRoutine(link: mut<Link>, body: uint32, inputs: Run<Paramet
         return new Routine(inputs, outcome, code, false, null);
     }
     const id = new Id<InstanceKey>(body);
-    const subject = link.program.rows.instances.at(id).origin;
+    const subject = link.program.instance(id).origin;
     const inline = link.program.attributes.find(subject, attrInline) !== null;
     const name = link.gpu.device === null ? link.program.attributes.find(subject, attrCname) : null;
     const old = link.program.attributes.find(subject, attrDeprecated);
-    const signature = link.program.rows.instances.at(id).signature;
+    const signature = link.program.instance(id).signature;
     let notes = new IdList<Deprecation>();
     const first: uint32 = signature.receiver ? 1 : 0;
     for (let i: uint32 = first; i < signature.inputs.count; i += 1) {

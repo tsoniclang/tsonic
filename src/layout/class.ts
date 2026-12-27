@@ -8,19 +8,19 @@ import { tagged } from "./union.js";
 
 // The fields of a class or a record, in the order of the struct.
 export function fieldRun(program: Program, type: TypeId): Run<Field> {
-    const fields = program.rows.fieldsOf(type);
+    const fields = program.fieldsOf(type);
     if (fields === null) throw new Error("A type without fields");
     return fields;
 }
 
-export function fieldAt(program: Program, type: TypeId, position: uint32): borrow<Field, program> {
-    return program.rows.fields.at(program.rows.pool.at(fieldRun(program, type), position));
+export function fieldAt(program: Program, type: TypeId, position: uint32): Field {
+    return program.field(program.at(fieldRun(program, type), position));
 }
 
 // Whether the output has a struct of its own for the type: a class of the program, a record, or a union with a tag.
 export function ownStruct(program: Program, type: TypeId): boolean {
     if (program.types.kind(type).same(kindRecord) || tagged(program, type)) return true;
-    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
     return layout !== null && layout.form.external === null;
 }
 

@@ -14,10 +14,10 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // A constructor begins the object that it gives.
 export function constructed(body: Body): SlotId | null {
-    const allOperations = body.rows.operations.count();
+    const allOperations = body.operationCount();
     for (let position: uint32 = 0; position < allOperations; position += 1) {
-        const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) return operation.result;
+        const operation = body.row(new Id<OperationRow>(position)).operation;
+        if (is<Begin>(operation) && isResult(body.slot(operation.result))) return operation.result;
     }
     return null;
 }
@@ -35,7 +35,7 @@ export class Constructors {
     private constants: Uint32Vector;
 
     constructor(program: Program, reach: Reach) {
-        const count = program.rows.instances.count();
+        const count = program.instances();
         this.types = zeros(count);
         this.numbers = zeros(count);
         this.heads = zeros(program.types.count());
@@ -44,11 +44,11 @@ export class Constructors {
         this.constants = zeros(program.types.count());
         for (let position: uint32 = 0; position < count; position += 1) {
             if (reach.instances.at(position) === 0) continue;
-            const code: borrow<Verified> = program.rows.instances.at(new Id<InstanceKey>(position)).code;
+            const code: borrow<Verified> = program.instance(new Id<InstanceKey>(position)).code;
             const body: borrow<Body> = code.body;
             const object = constructed(body);
             if (object === null) continue;
-            const type = body.rows.slots.at(object).type.position;
+            const type = body.slot(object).type.position;
             this.types.replace(position, type + 1);
             const number = this.counts.at(type);
             this.numbers.replace(position, number);
@@ -61,8 +61,8 @@ export class Constructors {
             this.rest.replace(position - 1, next);
             this.heads.replace(type - 1, position);
         }
-        for (let position: uint32 = 0; position < program.rows.constants.count(); position += 1) {
-            const constant = program.rows.constants.at(new Id<Constant>(position));
+        for (let position: uint32 = 0; position < program.values(); position += 1) {
+            const constant = program.value(new Id<Constant>(position));
             if (is<AggregateConstant>(constant)) this.constants.replace(constant.type.position, 1);
         }
     }

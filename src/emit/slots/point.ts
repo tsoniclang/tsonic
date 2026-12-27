@@ -37,7 +37,7 @@ export class Points {
 
     constructor(outline: Outline, levels: Levels, code: Verified) {
         const body: borrow<Body> = code.body;
-        const allOperations = body.rows.operations.count();
+        const allOperations = body.operationCount();
         this.firsts = zeros(allOperations);
         this.lasts = zeros(allOperations);
         this.followed = zeros(allOperations);
@@ -45,7 +45,7 @@ export class Points {
         let count: uint32 = 0;
         for (let place: uint32 = 0; place < levels.count(); place += 1) {
             const id = levels.ordered(place);
-            if (!code.reached(id) || !point(body.rows.operations.at(id).operation)) continue;
+            if (!code.reached(id) || !point(body.row(id).operation)) continue;
             count += 1;
             this.add(outline, id, count);
         }
@@ -57,7 +57,7 @@ export class Points {
             const block = levels.operation(id).block;
             this.followed.replace(id.position, later.at(block));
             // What is in a scope belongs to the block around it.
-            if (this.lasts.at(id.position) !== 0 && !is<Scope>(body.rows.operations.at(id).operation)) later.replace(block, place);
+            if (this.lasts.at(id.position) !== 0 && !is<Scope>(body.row(id).operation)) later.replace(block, place);
         }
     }
 
@@ -81,7 +81,7 @@ export class Points {
         let first: uint32 = 0;
         let last: uint32 = 0;
         for (let position: uint32 = 0; position < block.count; position += 1) {
-            const range = this.within(body.rows.operation(block, position));
+            const range = this.within(body.operation(block, position));
             if (first === 0) first = range.first;
             if (range.any()) last = range.last;
         }

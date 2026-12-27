@@ -21,9 +21,9 @@ export class Levels {
     private depths: Uint32Vector;
 
     constructor(outline: Outline, body: Body) {
-        this.order = written(body.rows, body.root);
-        this.ranks = zeros(body.rows.operations.count());
-        this.inside = zeros(body.rows.operations.count());
+        this.order = written(body, body.root);
+        this.ranks = zeros(body.operationCount());
+        this.inside = zeros(body.operationCount());
         this.outer = zeros(outline.count());
         this.places = zeros(outline.count());
         this.depths = zeros(outline.count());
@@ -32,7 +32,7 @@ export class Levels {
         for (let block: uint32 = 0; block < outline.count(); block += 1) {
             const level = this.merged(outline, block);
             for (let position: uint32 = 0; position < outline.size(block); position += 1) {
-                this.inside.replace(outline.operation(body.rows, new Spot(block, position)).position, level);
+                this.inside.replace(outline.operation(body, new Spot(block, position)).position, level);
             }
         }
     }

@@ -19,7 +19,7 @@ export function inputName(wanted: string | null): string | null {
 }
 
 export function inputSlot(source: Source, position: uint32): SlotId {
-    return source.code.body.rows.pool.at<Slot>(source.code.body.inputs, position);
+    return source.code.body.at<Slot>(source.code.body.inputs, position);
 }
 
 // The inputs of the function for a body: what the source does not have, the loop, then those of the source.

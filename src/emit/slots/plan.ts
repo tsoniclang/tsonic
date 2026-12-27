@@ -21,7 +21,7 @@ import { Variables } from "./variable.js";
 
 // The slot of the value that a `return` gives, or null.
 function resultAt(source: Source, id: OperationId): SlotId | null {
-    const operation = source.code.body.rows.operations.at(id).operation;
+    const operation = source.code.body.row(id).operation;
     if (!is<Leave>(operation)) throw new Error("Expected a leaving operation");
     const exit = operation.exit;
     return is<ReturnExit>(exit) ? exit.value : null;
@@ -30,17 +30,17 @@ function resultAt(source: Source, id: OperationId): SlotId | null {
 // Marks each `try` with a handler that a `return`, `break` or `continue` of its body leaves, if a release further out can fail then:
 // the handler must not get this error. The result has a variable then.
 function cross(source: mut<Source>, outline: Outline, releases: Releases, exits: Exits): void {
-    let marks = zeros(source.code.body.rows.operations.count());
-    let results = zeros(source.code.body.rows.slots.count());
+    let marks = zeros(source.code.body.operationCount());
+    let results = zeros(source.code.body.slotCount());
     for (let position: uint32 = 0; position < source.code.facts.exits.count(); position += 1) {
-        const exit = source.code.facts.exits.at(new Id<ScopeExit>(position));
+        const exit = source.code.exit(new Id<ScopeExit>(position));
         if (!exit.edge.way.same(wayLeft) || !releases.throws(releases.of(exit.releases))) continue;
         const value = resultAt(source, exit.edge.operation);
         if (value !== null) results.replace(value.position, 1);
         let block = outline.spot(exit.edge.operation).block;
         while (block !== 0) {
             const owner = new Id<OperationRow>(outline.owner(block) - 1);
-            const around = source.code.body.rows.operations.at(owner).operation;
+            const around = source.code.body.row(owner).operation;
             const handled = is<Protect>(around) && around.finalizer === null && !outline.last(block);
             if (handled && !guarded(outline, owner, exit.scope)) marks.replace(owner.position, 1);
             block = outline.spot(owner).block;
@@ -76,7 +76,7 @@ export class Plan {
         const variables = new Variables(source, outline, levels, releases, literals);
         let homes = new Homes(source, outline, levels, points, variables);
         homes.join(spaces);
-        for (let position: uint32 = 0; position < source.code.body.rows.slots.count(); position += 1) {
+        for (let position: uint32 = 0; position < source.code.body.slotCount(); position += 1) {
             const slot = new Id<Slot>(position);
             if (homes.field(slot)) source.hold(slot);
         }
@@ -101,7 +101,7 @@ export class Plan {
             const block = this.levels.operation(at).block;
             if (block === 0) return false;
             at = new Id<OperationRow>(this.outline.owner(block) - 1);
-            const around = source.code.body.rows.operations.at(at).operation;
+            const around = source.code.body.row(at).operation;
             if (is<Loop>(around)) return true;
             if (is<Protect>(around)) {
                 // An exit can still pass through a handler or finalizer.
@@ -109,7 +109,7 @@ export class Plan {
                 through = true;
             } else if (is<Choose>(around)) {
                 const last = new Spot(block, this.outline.size(block) - 1);
-                if (!source.completes(this.outline.operation(source.code.body.rows, last))) through = false;
+                if (!source.completes(this.outline.operation(source.code.body, last))) through = false;
             }
         }
     }

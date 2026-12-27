@@ -44,7 +44,7 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     const object = frame.keep(value, form);
     let empties = false;
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
-        const slot = source.code.body.rows.pool.at(operation.parts, position);
+        const slot = source.code.body.at(operation.parts, position);
         const spot = field(frame.link, source, new Spot(object, type, ownedPassing), position);
         const moves = spot.content.owned() && !still(source.program, spot.type);
         if (moves) empties = true;
@@ -116,7 +116,7 @@ function gaps(frame: mut<Frame>, source: Source, operation: UnpackList): IdList<
 }
 
 function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
-    return source.code.body.rows.elements.at(source.code.body.rows.pool.at(named, position));
+    return source.code.body.element(source.code.body.at(named, position));
 }
 
 // The elements without a name: `skippedof(view, [1])` and `tailof(view, width)`.
@@ -187,7 +187,7 @@ function halves(frame: mut<Frame>, source: Source, variables: Variables, id: Ope
         let inputs = new IdList<Expression>();
         inputs.append(at);
         inputs.append(counted(frame.link, view));
-        inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
+        inputs.append(frame.link.place(source.code.body.row(id).origin));
         const check = runtimeCalls(frame.link, runtimeSplitcheck, inputs);
         frame.statement(new Evaluate(check, true));
     }

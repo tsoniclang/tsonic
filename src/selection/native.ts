@@ -1,12 +1,12 @@
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import { ClassLayout } from "@core/storage/layout";
-import { type ImplicitlyCopyable, is, move, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindError, kindList, kindSlice, kindTask, kindUnknown } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "../layout/release.js";
 import { nativeCount, typeName } from "../layout/shape.js";
 import { loanForm, loanMaybe, loanPointer } from "../layout/loan.js";
@@ -50,7 +50,7 @@ export class ExternalSite {
     readonly result: ExternalInput;
 
     constructor(program: Program, external: External) {
-        const module = program.rows.modules.at(external.module);
+        const module = program.module(external.module);
         const signature = external.signature;
         this.id = external.rules.id;
         this.instance = module.packageInstance;
@@ -58,7 +58,7 @@ export class ExternalSite {
         this.start = program.site(external.origin).start;
         this.name = external.name;
         const owner = external.declaringClass;
-        this.declaringClass = owner === null ? null : program.rows.nameOfDeclaration(owner);
+        this.declaringClass = owner === null ? null : program.name(owner);
         this.constructs = external.constructs();
         const device = external.rules.effects.device;
         const role = device === null ? "" : device.role ?? "";
@@ -67,7 +67,7 @@ export class ExternalSite {
         this.fails = external.rules.effects.mayFail;
         this.inputs = createList<ExternalInput>();
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+            const input = program.input(program.at(signature.inputs, position));
             const first: uint32 = signature.receiver ? 1 : 0;
             if (position >= first && rowAt(external.rules.inputs.parameters, position - first).calls.kernel) {
                 appendRow(this.inputs, new ExternalInput("imm", "Kernel", true, false, false));
@@ -107,12 +107,12 @@ export class ExternalSite {
 
 // A host wrapper can expose one encoded field to a native device operation.
 export function encodedField(program: Program, type: TypeId): string | null {
-    const layout = program.rows.classLayout(type);
+    const layout = program.classLayout(type);
     if (layout === null || layout.form.external !== null) return null;
     let found: string | null = null;
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
-        const field = program.rows.fields.at(program.rows.pool.at(layout.fields, i));
-        const part = program.rows.classLayout(field.type);
+        const field = program.field(program.at(layout.fields, i));
+        const part = program.classLayout(field.type);
         if (part === null || !part.form.encoded) continue;
         if (found !== null) return null;
         found = field.name;
@@ -148,7 +148,7 @@ export class ExternalType {
 
     constructor(program: Program, id: string, layout: ClassLayout) {
         const site = program.site(layout.origin);
-        const module = program.rows.modules.at(site.module);
+        const module = program.module(site.module);
         this.id = id;
         this.instance = module.packageInstance;
         this.source = module.name;
@@ -159,7 +159,7 @@ export class ExternalType {
         this.receiver = nativeClass(program, layout, layout.type, layout.name);
         this.fields = createList<ExternalField>();
         for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(layout.fields, i));
+            const field = program.field(program.at(layout.fields, i));
             if (field.restricted) continue;
             const origin = field.origin;
             const start = origin === null ? site.start : program.site(origin).start;
@@ -204,7 +204,7 @@ function actual(program: Program, external: NativeOwner, type: TypeId): boolean 
     if (is<ClassLayout>(external)) return false;
     const actuals = external.application.actuals;
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
-        if (type.same(program.rows.pool.at(actuals, i))) return true;
+        if (type.same(program.at(actuals, i))) return true;
     }
     return false;
 }
@@ -255,16 +255,17 @@ function nativeType(program: Program, external: NativeOwner | null, type: TypeId
 
 export function externalSites(program: Program): List<ExternalSite> {
     let result = createList<ExternalSite>();
-    for (let position: uint32 = 0; position < program.rows.externals.count(); position += 1) {
-        appendRow(result, new ExternalSite(program, program.rows.externals.at(new Id<ExternalKey>(position))));
+    for (let position: uint32 = 0; position < program.externals(); position += 1) {
+        appendRow(result, new ExternalSite(program, program.external(new Id<ExternalKey>(position))));
     }
     return move(result);
 }
 
 export function externalTypes(program: Program): List<ExternalType> {
     let result = createList<ExternalType>();
-    for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
-        const layout = program.rows.classes.at(new Id<ClassLayout>(position));
+    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
+        if (layout === null) continue;
         const id = layout.form.external;
         if (id !== null) appendRow(result, new ExternalType(program, id, layout));
     }

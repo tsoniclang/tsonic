@@ -2,7 +2,7 @@ import { Circles } from "@base/order/circles";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import type { ClassLayout } from "@core/storage/layout";
-import { move, type uint32 } from "@platform/core";
+import { type borrow, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindAtomic, kindMutex, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -18,10 +18,11 @@ export function placesOf(program: Program): Graph {
         if (!kind.same(kindUnion) && !kind.same(kindRecord)) continue;
         for (let part: uint32 = 0; part < program.types.partCount(type); part += 1) graph.connect(program.types.part(type, part).position, position);
     }
-    for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
-        const layout = program.rows.classes.at(new Id<ClassLayout>(position));
+    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
+        if (layout === null) continue;
         for (let at: uint32 = 0; at < layout.fields.count; at += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(layout.fields, at));
+            const field = program.field(program.at(layout.fields, at));
             if (field.content.owned()) graph.connect(field.type.position, layout.type.position);
         }
     }

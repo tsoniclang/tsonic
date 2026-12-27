@@ -125,7 +125,7 @@ function sameTarget(body: Body, first: OperationId, second: OperationId): boolea
 }
 
 export function exitOf(body: Body, id: OperationId): Exit {
-    const operation = body.rows.operations.at(id).operation;
+    const operation = body.row(id).operation;
     if (!is<Leave>(operation)) throw new Error("Expected a way out");
     return operation.exit;
 }

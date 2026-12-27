@@ -61,7 +61,7 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
     const known = link.gpu.forms.lookup(type.position, 0);
     if (known !== null) return new Id<Type>(known);
     const host = valueType(link, type);
-    const layout = link.program.rows.classLayout(type);
+    const layout = link.program.classLayout(type);
     if (layout !== null && layout.form.encoded) {
         const form = link.plain(new Associated(host, "DeviceType"));
         link.gpu.forms.insert(type.position, 0, form.position);
@@ -75,7 +75,7 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
         link.gpu.markPacked(value.position);
         return value;
     }
-    const members = link.program.rows.fieldsOf(type);
+    const members = link.program.fieldsOf(type);
     if (members === null || (layout !== null && layout.form.external !== null)) return host;
     let fields = new IdList<StructField>();
     let changed = false;
@@ -196,7 +196,7 @@ export function encode(link: mut<Link>, launch: KernelLaunch, at: Projection, sp
         const loan = loanForm(link.program, type, false);
         return copiedArm(link, type, loan, value);
     }
-    const layout = link.program.rows.classLayout(type);
+    const layout = link.program.classLayout(type);
     if (layout !== null && layout.form.encoded) {
         const access = at.mode(link, launch);
         const mode = integer(link.tree, access);
@@ -205,7 +205,7 @@ export function encode(link: mut<Link>, launch: KernelLaunch, at: Projection, sp
     const kind = link.program.types.kind(type);
     if (kind.same(kindArray)) return elements(link, launch, at, type, value);
     if (kind.same(kindUnion)) return alternative(link, launch, at, spot);
-    const fields = link.program.rows.fieldsOf(type);
+    const fields = link.program.fieldsOf(type);
     if (fields === null) return value;
     let inputs = new IdList<Expression>();
     for (let i: uint32 = 0; i < fields.count; i += 1) {

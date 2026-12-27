@@ -92,13 +92,13 @@ export class Writer {
 
     private block(this: mut<Writer>, block: Block): void {
         for (let position: uint32 = 0; position < block.count; position += 1) {
-            const id = this.source.code.body.rows.operation(block, position);
+            const id = this.source.code.body.operation(block, position);
             if (!this.source.code.reached(id)) {
                 while (this.frame.pending() !== 0) this.frame.pop();
                 return;
             }
             if (this.source.spared(id)) continue;
-            const operation = this.source.code.body.rows.operations.at(id).operation;
+            const operation = this.source.code.body.row(id).operation;
             if (this.plan.points.within(id).any() && !is<Scope>(operation)) this.suspended(id, operation);
             else {
                 this.declarations.write(this.frame, this.source, this.plan.homes, id);
@@ -108,13 +108,13 @@ export class Writer {
         }
     }
 
-    private ends(block: Block, position: uint32): boolean { return this.source.completes(this.source.code.body.rows.operation(block, position)); }
+    private ends(block: Block, position: uint32): boolean { return this.source.completes(this.source.code.body.operation(block, position)); }
 
     private completes(block: Block): boolean { return block.count === 0 || this.ends(block, block.count - 1); }
 
     private take(this: mut<Writer>, operation: Operation): void {
         const source: borrow<Source> = this.source;
-        this.inputs.read(source.code.body.rows, operation);
+        this.inputs.read(source.code.body, operation);
         let count: uint32 = 0;
         let takes = false;
         let compute = is<Call>(operation) && nativeHandler(this.frame.link, operation);
@@ -134,7 +134,7 @@ export class Writer {
     }
 
     private operation(this: mut<Writer>, id: OperationId): void {
-        const operation = this.source.code.body.rows.operations.at(id).operation;
+        const operation = this.source.code.body.row(id).operation;
         this.frame.current = id;
         if (is<Scope>(operation)) return this.scope(operation.mark, operation.body);
         if (is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)) {
@@ -204,7 +204,7 @@ export class Writer {
         this.scopes.flags.declare(this.frame, this.source, scope);
         this.block(block);
         if (block.count === 0) return;
-        this.scopes.end(this.frame, scope, this.source.code.body.rows.operation(block, block.count - 1));
+        this.scopes.end(this.frame, scope, this.source.code.body.operation(block, block.count - 1));
     }
 
     private part(this: mut<Writer>, id: OperationId, way: EdgeWay, block: Block): Part {
@@ -576,7 +576,7 @@ export class Writer {
             if (finishObject(this.frame, this.source)) return;
             // At the end of the function nothing has to be written.
             const root = this.source.code.body.root;
-            const end = this.source.code.body.rows.operation(root, root.count - 1).same(id);
+            const end = this.source.code.body.operation(root, root.count - 1).same(id);
             if (!end) this.frame.statement(new Return(null));
             return;
         }

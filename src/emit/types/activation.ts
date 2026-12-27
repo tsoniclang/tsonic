@@ -1,7 +1,7 @@
 import type { FrameName } from "../../selection/frames.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Advance } from "@core/operations/control";
 import type { ClosureKey } from "@core/storage/key";
 import type { Slot, SlotId } from "@core/storage/slot";
@@ -41,7 +41,7 @@ function arrowOf(link: Link, body: uint32): Id<ClosureKey> | null {
 
 // The fields for the slots that live across a point, and for the inputs.
 function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
-    for (let position: uint32 = 0; position < source.code.body.rows.slots.count(); position += 1) {
+    for (let position: uint32 = 0; position < source.code.body.slotCount(); position += 1) {
         const slot = new Id<Slot>(position);
         if (!plan.homes.field(slot)) continue;
         const row = source.slot(slot);
@@ -110,9 +110,9 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
 function innermost(source: Source): boolean {
     const form = source.layout.bodies.form(source.program, source.body);
     if (form.waits || !form.yields) return false;
-    const rows: borrow<BodyRows> = source.code.body.rows;
+    const rows: borrow<Body> = source.code.body;
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        if (is<Advance>(rows.operations.at(id).operation)) return false;
+        if (is<Advance>(rows.row(id).operation)) return false;
     }
     return true;
 }
@@ -205,7 +205,7 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
     let source = new Source(program, layout, code, body);
     const plan = new Plan(source);
     const inner = innerType(source);
-    let frame = new Frame(link, code.body.rows.slots.count());
+    let frame = new Frame(link, code.body.slotCount());
     const self = frame.link.tree.bindings.add(new Binding("frame"));
     frame.fields.frame = self;
     let extra = new IdList<Parameter>();

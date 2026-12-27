@@ -82,8 +82,8 @@ export class Layout {
     // What a call of the body gives.
     result(program: Program, body: uint32): TypeId {
         const first = this.bodies.instances;
-        if (body < first) return program.rows.instances.at(new Id<InstanceKey>(body)).signature.result;
-        return program.rows.closures.at(new Id<ClosureKey>(body - first)).signature.result;
+        if (body < first) return program.instance(new Id<InstanceKey>(body)).signature.result;
+        return program.closure(new Id<ClosureKey>(body - first)).signature.result;
     }
 
     // Whether a body has the loop of its thread as an input: it can start a task, calls code that it does not know, or reads a
@@ -92,7 +92,7 @@ export class Layout {
     // The same for a call of a value of this function type, and of a function that an interface asks for.
     valueLooped(type: TypeId): boolean { return this.tasks.value(type) || this.kept.value(type); }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
-        const id = program.rows.requirementAt(type, position);
+        const id = program.requirementAt(type, position);
         return this.tasks.requirement(id) || this.kept.requirement(id);
     }
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }

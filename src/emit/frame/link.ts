@@ -34,7 +34,7 @@ const typeForms: uint32 = 6;
 export function placeText(program: Program, origin: Origin): string {
     const site = program.site(origin);
     const position = program.position(site.module, site.start);
-    const line = concat(concat(program.rows.modules.at(site.module).path, ":"), decimal(position.line + 1));
+    const line = concat(concat(program.module(site.module).path, ":"), decimal(position.line + 1));
     return concat(concat(line, ":"), decimal(position.column + 1));
 }
 
@@ -89,12 +89,12 @@ export class Link {
         this.items = createList<Item>();
         this.runtimeNames = new TextIndex(0xffff_fff0);
         this.runtimeBindings = new IdList<Binding>();
-        this.instances = zeros(program.rows.instances.count());
-        this.constants = zeros(program.rows.moduleConstants.count());
+        this.instances = zeros(program.instances());
+        this.constants = zeros(program.constants());
         this.texts = new Uint32Vector(0xffff_ffff);
-        this.values = zeros(program.rows.constants.count());
-        this.closures = zeros(program.rows.closures.count());
-        this.environments = zeros(program.rows.closures.count());
+        this.values = zeros(program.values());
+        this.closures = zeros(program.closures());
+        this.environments = zeros(program.closures());
         this.frames = zeros(names.frames.count());
         this.steps = zeros(names.frames.count());
         this.types = zeros(program.types.count() * typeForms);
@@ -168,7 +168,7 @@ export class Link {
     instance(this: mut<Link>, id: InstanceId): Id<Binding> {
         const known = this.instances.at(id.position);
         if (known !== 0) return new Id<Binding>(known - 1);
-        const module = this.program.rows.instances.at(id).module;
+        const module = this.program.instance(id).module;
         const name = this.names.instance(id);
         const binding = this.own(module, name);
         this.instances.replace(id.position, binding.position + 1);
@@ -222,11 +222,11 @@ export class Link {
     constant(this: mut<Link>, id: ModuleConstantId): Id<Binding> {
         const known = this.constants.at(id.position);
         if (known !== 0) return new Id<Binding>(known - 1);
-        const module = this.program.rows.moduleConstants.at(id).module;
+        const module = this.program.constant(id).module;
         const name = this.names.constant(id);
         const binding = this.own(module, name);
         this.constants.replace(id.position, binding.position + 1);
-        if (is<TextConstant>(this.program.rows.constants.at(this.program.rows.moduleConstants.at(id).value))) this.markText(binding);
+        if (is<TextConstant>(this.program.value(this.program.constant(id).value))) this.markText(binding);
         return binding;
     }
 

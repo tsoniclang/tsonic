@@ -208,7 +208,7 @@ export function give(frame: mut<Frame>, source: Source, variables: Variables, sl
 
 // Puts the result of a call where it belongs. Nothing goes on after a function that never returns.
 export function finish(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, value: ExpressionId): void {
-    const operation = source.code.body.rows.operations.at(id).operation;
+    const operation = source.code.body.row(id).operation;
     if (!is<Call>(operation)) throw new Error("Expected a call");
     const result = operation.result;
     if (result === null || !source.completes(id)) return frame.statement(new Evaluate(value, true));
@@ -221,7 +221,7 @@ export function finish(frame: mut<Frame>, source: Source, variables: Variables, 
 
 // The input of a call at this position.
 export function input(frame: mut<Frame>, source: Source, operation: Call, position: uint32): ExpressionId {
-    const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
+    const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
     return taken(frame, source, value);
 }
 
@@ -229,7 +229,7 @@ export function input(frame: mut<Frame>, source: Source, operation: Call, positi
 export function plainCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, name: RuntimeName): ExpressionId {
     let inputs = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) inputs.append(input(frame, source, operation, position));
-    if (name.placed) inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
+    if (name.placed) inputs.append(frame.link.place(source.code.body.row(id).origin));
     const binding = frame.link.runtime(name);
     const callee = reference(frame.link.tree, binding);
     return invoke(frame.link.tree, callee, inputs);
@@ -237,9 +237,9 @@ export function plainCall(frame: mut<Frame>, source: Source, id: OperationId, op
 
 // The type of the program of an input.
 export function inputType(source: Source, operation: Call, position: uint32): TypeId {
-    const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
+    const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
     if (!is<Id<Constant>>(value)) return source.slot(value).type;
-    const constant = source.program.rows.constants.at(value);
+    const constant = source.program.value(value);
     if (!is<CallableConstant>(constant)) throw new Error("Expected a value with a slot or a function");
     return constant.type;
 }

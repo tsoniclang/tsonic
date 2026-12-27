@@ -53,8 +53,8 @@ export function combine(frame: mut<Frame>, source: Source, id: ExternalId, input
     const child = instance.calls.lookup(frame.current.position, input + 1);
     const fixed = instance.functions.lookup(frame.current.position, input + 1);
     if (child === null || fixed === null) throw new Error("Missing device callback instance");
-    const signature = source.program.rows.externals.at(id).signature;
-    const type = source.program.rows.inputs.at(source.program.rows.pool.at(signature.inputs, input)).type;
+    const signature = source.program.external(id).signature;
+    const type = source.program.input(source.program.at(signature.inputs, input)).type;
     const bound = frame.link.names.functions.deviceTrait(id, input);
     const trait = frame.link.library(bound.module, bound.name);
     const output = valueType(frame.link, source.program.types.resultType(type));

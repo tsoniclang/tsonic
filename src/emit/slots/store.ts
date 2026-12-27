@@ -23,8 +23,8 @@ export class Declarations {
     private next: Uint32Vector;
 
     constructor(source: Source, plan: Plan) {
-        const slots = source.code.body.rows.slots.count();
-        this.first = zeros(source.code.body.rows.operations.count());
+        const slots = source.code.body.slotCount();
+        this.first = zeros(source.code.body.operationCount());
         this.next = zeros(slots);
         const levels: borrow<Levels> = plan.levels;
         for (let position = slots; position > 0; position -= 1) {

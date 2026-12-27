@@ -1,7 +1,7 @@
-import type { Field } from "@core/storage/layout";
+import { Cleanup, type Field } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { move, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { kindArray, kindList, kindMutex, kindShared, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -55,8 +55,8 @@ function drops(step: mut<Step>, statements: mut<IdList<Statement>>): void {
 // The parts of a class or a record: the hook, then each planned field, the last one first.
 function parts(step: mut<Step>): List<Block> {
     let blocks = createList<Block>();
-    const cleanup = step.link.program.rows.cleanup(step.type);
-    const hook = cleanup === null ? null : cleanup.hook;
+    const cleanup = step.link.program.cleanup(step.type);
+    const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
     if (hook !== null && step.link.names.reached(hook)) {
         let statements = new IdList<Statement>();
         const place = step.place();

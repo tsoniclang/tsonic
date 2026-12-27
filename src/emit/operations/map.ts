@@ -163,7 +163,7 @@ export function find(frame: mut<Frame>, source: Source, variables: Variables, id
     const key = operand(frame, source, operation.key);
     const entry = method1(frame.link.tree, map, "find", key);
     if (!operation.fails) return give(frame, source, variables, operation.result, new Result(entry, false));
-    const place = frame.link.place(source.code.body.rows.operations.at(id).origin);
+    const place = frame.link.place(source.code.body.row(id).origin);
     const needed = runtimeCall2(frame.link, runtimeNeedentry, entry, place);
     give(frame, source, variables, operation.result, new Result(needed, false));
 }

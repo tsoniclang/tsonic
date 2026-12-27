@@ -1,4 +1,4 @@
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Join } from "@core/operations/build";
@@ -38,7 +38,7 @@ import type { Source } from "../frame/source.js";
 // Null for a text. It is the only constant that does not name its type.
 function typeOf(source: Source, value: Taken): TypeId | null {
     if (!is<Id<Constant>>(value)) return source.slot(value).type;
-    const constant = source.program.rows.constants.at(value);
+    const constant = source.program.value(value);
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
 
@@ -63,7 +63,7 @@ function part(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
 export function join(frame: mut<Frame>, source: Source, operation: Join): ExpressionId {
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
-        const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.parts, position));
+        const value = source.code.body.taken(source.code.body.at(operation.parts, position));
         parts.append(part(frame, source, value));
     }
     const binding = frame.link.runtime(runtimeJoin);
@@ -81,10 +81,10 @@ function suffix(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
 
 // Save all computations before the first change, even a failing call in the last part.
 export function append(frame: mut<Frame>, source: Source, place: PlaceId, operation: Join): void {
-    const rows: borrow<BodyRows> = source.code.body.rows;
+    const rows: borrow<Body> = source.code.body;
     let parts = new IdList<Expression>();
     for (let position: uint32 = 1; position < operation.parts.count; position += 1) {
-        const value = rows.taken.at(rows.pool.at(operation.parts, position));
+        const value = rows.taken(rows.at(operation.parts, position));
         const text = suffix(frame, source, value);
         if (operation.parts.count === 2 || is<Reference | TextLiteral>(frame.link.tree.expressions.at(text))) parts.append(text);
         else {

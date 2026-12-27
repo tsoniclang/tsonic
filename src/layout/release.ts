@@ -12,7 +12,7 @@ import type { Environments } from "./environment.js";
 
 // A type of a Mojo library.
 export function foreignClassName(program: Program, type: TypeId): string | null {
-    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
     return layout !== null && layout.form.external !== null ? layout.name : null;
 }
 
@@ -69,8 +69,9 @@ export class Releasing {
             const type = new Id<TypeRow>(position);
             if (first.has(type)) deep.replace(position, 1);
         }
-        for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
-            const layout = program.rows.classes.at(new Id<ClassLayout>(position));
+        for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+            const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
+            if (layout === null) continue;
             if (layout.form.external !== null) own.replace(layout.type.position, 1);
         }
         const owners = new Owners(program, bodies, own);

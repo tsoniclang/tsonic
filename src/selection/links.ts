@@ -123,7 +123,7 @@ export function argument(program: Program, site: External, bound: TypeBound): Ty
     const signature = site.signature;
     const inputs = signature.inputs;
     if (bound.position > inputs.count) return null;
-    let type = bound.position === inputs.count ? signature.result : program.rows.inputs.at(program.rows.pool.at(inputs, bound.position)).type;
+    let type = bound.position === inputs.count ? signature.result : program.input(program.at(inputs, bound.position)).type;
     for (let i: uint32 = 0; i < rowCount(bound.path); i += 1) {
         const index = rowAt(bound.path, i);
         const arm = onlyArm(program, type);
@@ -240,7 +240,7 @@ export class FunctionLinks {
 
     constructor(program: Program, supplied: SuppliedLinks) {
         this.rows = createList<FunctionLink>();
-        this.positions = zeros(program.rows.externals.count());
+        this.positions = zeros(program.externals());
         this.conversions = new Uint32Vector(0xffff_ffff);
         for (let position: uint32 = 0; position < supplied.conversions.count(); position += 1) this.conversions.append(supplied.conversions.at(position));
         this.classes = zeros(program.types.count());
@@ -273,7 +273,7 @@ export class FunctionLinks {
             const at = supplied.explicit.lookup(id.position, i);
             if (at === null) return true;
             const bound: borrow<TypeBound> = rowAt(supplied.required, at);
-            const type = argument(program, program.rows.externals.at(id), bound);
+            const type = argument(program, program.external(id), bound);
             if (type === null) return false;
             this.written.insert(id.position, i, type.position);
         }
@@ -355,7 +355,7 @@ export function selectLinks(program: Program, used: IdList<ExternalKey>, origins
     let result = new FunctionLinks(program, supplied);
     for (let position: uint32 = 0; position < used.count(); position += 1) {
         const id: Id<ExternalKey> = used.at(position);
-        const rules = program.rows.externals.at(id).rules.id;
+        const rules = program.external(id).rules.id;
         const found = supply.at(position);
         if (found === null) return new Refusal("MOJO_LINK", concat("No link for ", rules), siteOf(program, rowAt(origins, position)));
         if (supply.repeated(position)) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, rowAt(origins, position)));
@@ -363,14 +363,14 @@ export function selectLinks(program: Program, used: IdList<ExternalKey>, origins
         if (!result.parameters(program, id, supplied)) {
             return new Refusal("MOJO_LINK", "Missing explicit native parameter", siteOf(program, rowAt(origins, position)));
         }
-        const inputs = program.rows.externals.at(id).signature.inputs;
+        const inputs = program.external(id).signature.inputs;
         for (let i: uint32 = 0; i < rowCount(supplied.bounds); i += 1) {
             const bound = rowAt(supplied.bounds, i);
             if (bound.row !== found) continue;
             if (bound.input >= inputs.count) return new Refusal("MOJO_LINK", "Missing callback input", siteOf(program, rowAt(origins, position)));
-            const input = program.rows.inputs.at(program.rows.pool.at(inputs, bound.input));
+            const input = program.input(program.at(inputs, bound.input));
             if (!program.types.kind(input.type).same(kindCallable)) return new Refusal("MOJO_LINK", "Expected a function input", siteOf(program, rowAt(origins, position)));
-            if (program.rows.externals.at(id).rules.effects.device !== null) {
+            if (program.external(id).rules.effects.device !== null) {
                 if (result.deviceBound(id, bound.input, bound.trait)) continue;
                 return new Refusal("MOJO_LINK", "Duplicate device callback input", siteOf(program, rowAt(origins, position)));
             }
@@ -385,8 +385,9 @@ export function selectLinks(program: Program, used: IdList<ExternalKey>, origins
 }
 
 function linkedTypes(program: Program, links: owned<FunctionLinks>, supplied: SuppliedLinks): FunctionLinks | Refusal {
-    for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
-        const layout = program.rows.classes.at(new Id<ClassLayout>(position));
+    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
+        if (layout === null) continue;
         const id = layout.form.external;
         if (id === null) continue;
         const link = supplied.typeOf(id);

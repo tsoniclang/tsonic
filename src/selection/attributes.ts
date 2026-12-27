@@ -27,11 +27,11 @@ function scalar(program: Program, type: TypeId): boolean {
 function callable(program: Program, layout: Layout, names: OutputNames, id: InstanceId): boolean {
     const body = layout.bodies.instance(id);
     if (names.frames.has(body) || layout.looped(body) || raises(program.instance(id).code) || names.variants.at(body, 0) !== null) return false;
-    const signature = program.rows.instances.at(id).signature;
+    const signature = program.instance(id).signature;
     if (signature.receiver || !signature.content.owned()) return false;
     if (!program.types.kind(signature.result).same(kindVoid) && !scalar(program, signature.result)) return false;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        const input = program.input(program.at(signature.inputs, i));
         if (input.content.mutable() || !scalar(program, input.type)) return false;
     }
     return true;
@@ -40,10 +40,10 @@ function callable(program: Program, layout: Layout, names: OutputNames, id: Inst
 // The shared compiler checked the spelling and uniqueness of source requests.
 function symbols(program: Program, layout: Layout, names: OutputNames): Refusal | null {
     let emitted = new PairIndex();
-    for (let i: uint32 = 0; i < program.rows.instances.count(); i += 1) {
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         if (!names.reached(id)) continue;
-        const row = program.attributes.find(program.rows.instances.at(id).origin, attrCname);
+        const row = program.attributes.find(program.instance(id).origin, attrCname);
         if (row === null) continue;
         if (emitted.insert(row.subject.node.position, 0, i) !== null || !callable(program, layout, names, id)) {
             return refuse(program, row, "Use a single non-failing host function with a scalar C signature.");

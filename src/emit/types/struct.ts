@@ -1,8 +1,8 @@
-import type { Field } from "@core/storage/layout";
+import { Cleanup, type Field } from "@core/storage/layout";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
-import { move, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -60,8 +60,8 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     let loop: ExpressionId | null = null;
     if (link.layout.releaseLooped(type)) loop = loopParameter(link, inputs);
-    const cleanup = link.program.rows.cleanup(type);
-    const hook = cleanup === null ? null : cleanup.hook;
+    const cleanup = link.program.cleanup(type);
+    const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
     if (hook !== null && link.names.reached(hook)) {
         const value = object(link, type);
         const call = hooked(link, hook, value, loop);
@@ -157,7 +157,7 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
 }
 
 function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>): StructLabels | null {
-    const row = link.program.rows.classLayout(type);
+    const row = link.program.classLayout(type);
     if (row === null) return null;
     const aligned = link.program.attributes.find(row.origin, attrAlign);
     const old = link.program.attributes.find(row.origin, attrDeprecated);

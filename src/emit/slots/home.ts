@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Protect } from "@core/operations/control";
 import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId, OperationRow } from "@core/operations/operation";
@@ -43,7 +43,7 @@ export class Homes {
 
     constructor(source: Source, outline: Outline, levels: Levels, points: Points, variables: Variables) {
         const known = new Known(source, outline, levels, points, variables);
-        const count = source.code.body.rows.slots.count();
+        const count = source.code.body.slotCount();
         this.stores = zeros(count);
         this.fields = zeros(count);
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
@@ -53,7 +53,7 @@ export class Homes {
         if (points.count !== 0) this.across(known);
         const inputs = source.code.body.inputs;
         for (let position: uint32 = 0; source.suspends() && position < inputs.count; position += 1) {
-            this.fields.replace(source.code.body.rows.pool.at<Slot>(inputs, position).position, 1);
+            this.fields.replace(source.code.body.at<Slot>(inputs, position).position, 1);
         }
         for (let position: uint32 = 0; position < count; position += 1) {
             if (!variables.lasting(source, new Id<Slot>(position))) this.fields.replace(position, 0);
@@ -75,8 +75,8 @@ export class Homes {
     // A slot outside of a `try` with a finalizer that gets a value or gives it away inside. Behind the finalizer Mojo does not know
     // which way was taken.
     private moved(this: mut<Homes>, known: Known, id: OperationId): void {
-        const rows: borrow<BodyRows> = known.source.code.body.rows;
-        const operation = rows.operations.at(id).operation;
+        const rows: borrow<Body> = known.source.code.body;
+        const operation = rows.row(id).operation;
         const result = resultOf(operation);
         if (result !== null) this.loose(known, id, result);
         const back = returnedTo(operation);
@@ -110,11 +110,11 @@ export class Homes {
     private suspended(this: mut<Homes>, known: Known, id: OperationId): void {
         const live = known.source.code.facts.operations.at(id).live;
         for (let position: uint32 = 0; position < live.count; position += 1) {
-            const row = known.source.code.facts.live.at(known.source.code.facts.pool.at<LivePlace>(live, position));
+            const row = known.source.code.livePlace(known.source.code.facts.pool.at<LivePlace>(live, position));
             const root = known.source.place(row.place).root;
             if (is<Id<Slot>>(root)) this.fields.replace(root.position, 1);
         }
-        const operation = known.source.code.body.rows.operations.at(id).operation;
+        const operation = known.source.code.body.row(id).operation;
         const handler = is<Protect>(operation) ? operation.handler : null;
         if (handler !== null && known.points.inside(known.source.code.body, handler.body).any()) this.fields.replace(handler.error.position, 1);
     }

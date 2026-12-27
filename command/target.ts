@@ -1,8 +1,6 @@
 // The target `mojo`.
-import { Id } from "@base/identity/id";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
-import type { Entry as ProgramEntry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { shown } from "@command/package/sources";
@@ -89,9 +87,9 @@ function write(project: MojoProject, output: mut<Output>, folder: string, packag
 
 // The function of the package itself that a caller of the output can use.
 function select(program: Program, entry: Entry, options: mut<MojoOptions>, output: mut<Output>): void {
-    for (let position: uint32 = 0; position < program.rows.entries.count(); position += 1) {
-        const row = program.rows.entries.at(new Id<ProgramEntry>(position));
-        const module = program.rows.modules.at(row.root);
+    for (let position: uint32 = 0; position < program.entries(); position += 1) {
+        const row = program.entry(position);
+        const module = program.module(row.root);
         if (module.packageInstance !== "project" || module.name !== entry.module || row.name !== entry.name) continue;
         selectEntry(options, position);
         return;

@@ -55,7 +55,7 @@ export function view(frame: mut<Frame>, source: Source, variables: Variables, op
         throw new Error("A mutable loan needs an existing interface value");
     }
     const type = source.slot(operation.result).type;
-    const concrete = source.program.rows.deliveries.at(operation.delivery).concrete;
+    const concrete = source.program.delivery(operation.delivery).concrete;
     const slice = source.program.types.kind(concrete).same(kindSlice);
     const value = slice ? sliceView(frame, source, operation, type, concrete) : objectView(frame, source, operation, type);
     give(frame, source, variables, operation.result, new Result(value, false));
@@ -65,7 +65,7 @@ export function view(frame: mut<Frame>, source: Source, variables: Variables, op
 // inputs. Each of them is handed over by itself, so that its owner ends as in every call.
 function nobody(frame: mut<Frame>, source: Source, id: OperationId, operation: Call): ExpressionId {
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
-        const given = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
+        const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
         if (is<Id<Constant>>(given)) continue;
         const row = source.slot(given);
         const value = passed(frame, source, given, row.type, row.content);
@@ -95,8 +95,8 @@ export function viewCall(frame: mut<Frame>, source: Source, variables: Variables
     let inputs = new IdList<Expression>();
     giveLoop(frame, inputs, source.layout.requirementLooped(source.program, type, target.position));
     for (let position: uint32 = 1; position < operation.inputs.count; position += 1) {
-        const given = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
-        const row = source.program.rows.inputs.at(source.program.rows.pool.at(signature.inputs, position));
+        const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
+        const row = source.program.input(source.program.at(signature.inputs, position));
         inputs.append(passed(frame, source, given, row.type, row.content));
     }
     const method = member(frame.link.tree, value, memberName(target.position));

@@ -39,7 +39,7 @@ export class OutputModules {
     private positions: Uint32Vector;
 
     constructor(program: Program, reach: Reach, structs: OutputStructs) {
-        const count = program.rows.modules.count();
+        const count = program.modules();
         this.rows = createList<OutputModule>();
         this.positions = zeros(count);
         let groups = new ReachedModules(program, reach);
@@ -61,14 +61,14 @@ export class OutputModules {
         let known = new TextIndex(0xffff_fff0);
         for (let position: uint32 = 0; position < count; position += 1) {
             if (!groups.has(position)) continue;
-            const row = program.rows.modules.at(new Id<ModuleKey>(position));
+            const row = program.module(new Id<ModuleKey>(position));
             folders(known, pathOf(row.packageInstance, row.name));
         }
         for (let position: uint32 = 0; position < count; position += 1) {
             const members = groups.take(position);
             if (members === null) continue;
             const id = new Id<ModuleKey>(position);
-            const row = program.rows.modules.at(id);
+            const row = program.module(id);
             const file = rowCount(this.rows);
             const path = freePath(known, pathOf(row.packageInstance, row.name));
             appendRow(this.rows, new OutputModule(id, path, move(members)));

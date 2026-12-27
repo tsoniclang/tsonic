@@ -27,7 +27,7 @@ function exchanged(text: string, old: string, other: string): string {
 
 // The defining path disambiguates public spellings, including two roots that export different types by one name.
 export function qualified(program: Program, module: ModuleId, name: string): string {
-    const home = program.rows.modules.at(module);
+    const home = program.module(module);
     const path = pathOf(home.packageInstance, home.name);
     return concat(concat(exchanged(path, ".", "_"), "_"), name);
 }

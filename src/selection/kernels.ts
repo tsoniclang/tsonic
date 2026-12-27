@@ -17,7 +17,7 @@ export class HostInstances {
     constructor(program: Program) {
         this.rows = new PairIndex();
         if (rowCount(program.kernels.hosts) === 0) return;
-        let counts = zeros(program.rows.instances.count() + program.rows.closures.count());
+        let counts = zeros(program.instances() + program.closures());
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
             const host = rowAt(program.kernels.hosts, i);
             if (host.bindings === 0) continue;
@@ -31,9 +31,9 @@ export class HostInstances {
 }
 
 export function homeOf(program: Program, body: uint32): ModuleId {
-    const count = program.rows.instances.count();
-    const id = body < count ? new Id<InstanceKey>(body) : program.rows.closures.at(new Id<ClosureKey>(body - count)).owner;
-    return program.rows.instances.at(id).module;
+    const count = program.instances();
+    const id = body < count ? new Id<InstanceKey>(body) : program.closure(new Id<ClosureKey>(body - count)).owner;
+    return program.instance(id).module;
 }
 
 // The shared program has already selected the device bodies. They contribute types and native links to this
@@ -42,7 +42,7 @@ export function includeDevices(program: Program, reach: mut<Reach>): void {
     if (rowCount(program.kernels.launches) === 0) return;
     const bodies = new BodyList(program);
     let used = zeros(bodies.count);
-    let linked = zeros(program.rows.externals.count());
+    let linked = zeros(program.externals());
     for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) used.replace(reach.bodies.at(i), 1);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) linked.replace(reach.externals.at(i).position, 1);
     for (let i: uint32 = 0; i < rowCount(program.kernels.devices); i += 1) {
@@ -53,12 +53,12 @@ export function includeDevices(program: Program, reach: mut<Reach>): void {
         reach.homes.append(homeOf(program, body));
         const code = bodies.code(program, body);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const row = code.body.rows.operations.at(id);
+            const row = code.body.row(id);
             const op = row.operation;
             if (!is<Call>(op)) continue;
             const external = externalOfTarget(op.target);
             if (external === null || linked.at(external.position) !== 0) continue;
-            const device = program.rows.externals.at(external).rules.effects.device;
+            const device = program.external(external).rules.effects.device;
             const role = device === null ? "" : device.role ?? "";
             if (role === "has" || role === "fail") continue;
             linked.replace(external.position, 1);

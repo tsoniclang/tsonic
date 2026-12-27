@@ -16,7 +16,7 @@ import { Source } from "../frame/source.js";
 
 // def add_closure(env: Pointer[add_captures[…], MutUnsafeAnyOrigin], n: Int32) raises Failure -> Int32
 function writeCode(link: mut<Link>, program: Program, layout: Layout, id: ClosureId): void {
-    const closure: borrow<Closure> = program.rows.closures.at(id);
+    const closure: borrow<Closure> = program.closure(id);
     const code: borrow<Verified> = closure.code;
     const host = link.gpu.host;
     const callee = host === null ? link.closure(id) : link.host(host);
@@ -26,7 +26,7 @@ function writeCode(link: mut<Link>, program: Program, layout: Layout, id: Closur
         return link.item(new FunctionItem(callee, waiting));
     }
     let source = new Source(program, layout, code, body);
-    let frame = new Frame(link, code.body.rows.slots.count());
+    let frame = new Frame(link, code.body.slotCount());
     let extra = new IdList<Parameter>();
     if (captureCount(program, id) !== 0) {
         const pointer = capturedInput(frame.link, id, extra);

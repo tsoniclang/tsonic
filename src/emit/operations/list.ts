@@ -99,7 +99,7 @@ function viewCall(frame: mut<Frame>, source: Source, id: OperationId, operation:
     const place = input(frame, source, operation, 0);
     inputs.append(viewed(frame.link, type, place));
     for (let position: uint32 = 1; position < operation.inputs.count; position += 1) inputs.append(input(frame, source, operation, position));
-    inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
+    inputs.append(frame.link.place(source.code.body.row(id).origin));
     return runtimeCalls(frame.link, name, inputs);
 }
 
@@ -173,7 +173,7 @@ export function bound(frame: mut<Frame>, source: Source, id: OperationId, operat
     let inputs = new IdList<Expression>();
     inputs.append(index);
     inputs.append(length);
-    inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
+    inputs.append(frame.link.place(source.code.body.row(id).origin));
     const check = runtimeCalls(frame.link, runtimeCheckindex, inputs);
     frame.statement(new Evaluate(check, true));
 }

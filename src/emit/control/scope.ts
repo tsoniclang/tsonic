@@ -46,7 +46,7 @@ export class Scopes {
         this.finalizers = new Finalizers();
     }
 
-    private exit(id: ExitId): ScopeExit { return this.source.code.facts.exits.at(id); }
+    private exit(id: ExitId): ScopeExit { return this.source.code.exit(id); }
 
     // Whether the way ends in this scope before the next finalizer runs.
     private within(scope: ScopeId, guard: Guard | null): boolean {
@@ -78,7 +78,7 @@ export class Scopes {
     // and then the result that nobody gets.
     private behind(lists: mut<Uint32Vector>, operation: OperationId, way: EdgeWay, id: ExitId): void {
         const exit = this.exit(id);
-        if (!way.same(wayReleased) || !is<Leave>(this.source.code.body.rows.operations.at(operation).operation)) return this.add(lists, exit, way);
+        if (!way.same(wayReleased) || !is<Leave>(this.source.code.body.row(operation).operation)) return this.add(lists, exit, way);
         if (!exit.edge.way.same(wayLeft)) {
             // A failed jump leaves scopes outside its original destination too.
             if (!this.plan.exits.abandons(this.source.code.facts, id)) this.add(lists, exit, wayReleased);

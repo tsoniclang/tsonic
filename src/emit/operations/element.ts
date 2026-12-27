@@ -1,6 +1,6 @@
 import type { Block } from "@core/storage/block";
 import type { Plan } from "../slots/plan.js";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import type { Bound } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
@@ -34,8 +34,8 @@ export function selectElement(frame: mut<Frame>, source: Source, id: OperationId
         const slot = source.place(length).root;
         if (!is<Id<Slot>>(slot) || !source.nested(slot)) return false;
     }
-    const rows: borrow<BodyRows> = source.code.body.rows;
-    const op = rows.operations.at(next).operation;
+    const rows: borrow<Body> = source.code.body;
+    const op = rows.row(next).operation;
     let target: PlaceId;
     if (is<Borrow>(op)) target = op.place;
     else if (is<Copy>(op)) target = op.place;
@@ -46,14 +46,14 @@ export function selectElement(frame: mut<Frame>, source: Source, id: OperationId
     const root = place.root;
     if (is<Id<Slot>>(root) && source.nested(root)) return false;
     for (let n: uint32 = 0; n < place.steps.count; n += 1) {
-        const step = rows.steps.at(rows.pool.at(place.steps, n));
+        const step = rows.step(rows.at(place.steps, n));
         if (!is<ElementStep>(step)) continue;
         const check = step.bound;
         if (check === null || check !== id.position) continue;
         const change = is<Write | Move>(op) || (is<Borrow>(op) && op.access.mutable());
         const base = placeUntil(frame, source, target, n);
         const view = viewed(frame.link, base.type, base.value);
-        const site = frame.link.place(rows.operations.at(id).origin);
+        const site = frame.link.place(rows.row(id).origin);
         const value = runtimeCall3(frame.link, runtimeCheckedelement, view, index, site);
         const held = change ? heldChange : heldRead;
         const item = valueType(frame.link, step.type);

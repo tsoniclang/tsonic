@@ -57,7 +57,7 @@ export function deviceBound(frame: mut<Frame>, source: Source, id: OperationId, 
     const test = frame.keep(valid, type);
     frame.link.gpu.bounds.insert(device, id.position, test.position);
     const invalid = unary(frame.link.tree, operatorNot, test);
-    const record = noted(frame.link, source.code.body.rows.operations.at(id).origin, 1, "");
+    const record = noted(frame.link, source.code.body.row(id).origin, 1, "");
     const failure = block(frame.link, new Evaluate(record, true));
     frame.statement(new If(invalid, failure, null));
 }
@@ -126,7 +126,7 @@ export function division(frame: mut<Frame>, source: Source, op: Arithmetic, firs
     const right = frame.keep(second, form);
     const zero = integer(frame.link.tree, 0);
     const result = frame.keep(zero, form);
-    const origin = source.code.body.rows.operations.at(frame.current).origin;
+    const origin = source.code.body.row(frame.current).origin;
     const empty = binary(frame.link.tree, operatorEqual, right, zero);
     const record = noted(frame.link, origin, 2, "");
     const failure = block(frame.link, new Evaluate(record, true));

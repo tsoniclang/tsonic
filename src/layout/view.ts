@@ -19,8 +19,8 @@ export class Views {
 
     constructor(program: Program) {
         this.counted = zeros(program.types.count());
-        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
-            const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
+        for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
+            const delivery = program.delivery(new Id<DeliveryKey>(position));
             if (program.types.kind(delivery.concrete).same(kindSlice)) this.counted.replace(delivery.seen.position, 1);
         }
     }

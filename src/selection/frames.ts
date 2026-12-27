@@ -71,9 +71,9 @@ export class FrameNames {
             const module = reach.homes.at(position);
             const closure = body >= bodies.instances;
             const arrow = new Id<ClosureKey>(closure ? body - bodies.instances : 0);
-            const instance = closure ? program.rows.closures.at(arrow).owner : new Id<InstanceKey>(body);
-            const result = closure ? program.rows.closures.at(arrow).signature.result : program.rows.instances.at(instance).signature.result;
-            const owner = program.rows.instances.at(instance).name;
+            const instance = closure ? program.closure(arrow).owner : new Id<InstanceKey>(body);
+            const result = closure ? program.closure(arrow).signature.result : program.instance(instance).signature.result;
+            const owner = program.instance(instance).name;
             for (let i: uint32 = 0; ; i += 1) {
                 const host = variants.at(body, i);
                 if (host === null && i !== 0) break;
@@ -88,7 +88,7 @@ export class FrameNames {
         let answers = createList<AnswerName>();
         for (let position: uint32 = 0; position < reach.externals.count(); position += 1) {
             const id = reach.externals.at(position);
-            const result = program.rows.externals.at(id).signature.result;
+            const result = program.external(id).signature.result;
             if (!program.types.kind(result).same(kindTask)) continue;
             const number = rowCount(this.rows) + rowCount(answers) + 1;
             appendRow(answers, new AnswerName(id, result, number));

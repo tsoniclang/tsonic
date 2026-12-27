@@ -64,20 +64,20 @@ function partsOf(program: Program, visible: boolean): Graph {
         } else if (program.types.applied(type)) {
             for (let input: uint32 = 0; input < program.types.argumentCount(type); input += 1) graph.connect(position, program.types.argument(type, input).position);
         }
-        const seen = program.rows.interfaceLayout(type);
+        const seen = program.interfaceLayout(type);
         if (seen !== null) {
             for (let i: uint32 = 0; i < seen.requirements.count; i += 1) {
-                const signature = program.rows.requirements.at(program.rows.requirementAt(type, i)).signature;
+                const signature = program.requirement(program.requirementAt(type, i)).signature;
                 graph.connect(position, signature.result.position);
                 for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-                    graph.connect(position, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type.position);
+                    graph.connect(position, program.input(program.at(signature.inputs, j)).type.position);
                 }
             }
         }
-        const fields = program.rows.fieldsOf(type);
+        const fields = program.fieldsOf(type);
         if (fields === null) continue;
         for (let at: uint32 = 0; at < fields.count; at += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, at));
+            const field = program.field(program.at(fields, at));
             if (!visible || !field.restricted) graph.connect(position, field.type.position);
         }
     }
@@ -91,15 +91,15 @@ function usedTypes(program: Program, reach: Reach, layout: Layout): Uint32Vector
         const code: borrow<Verified> = layout.bodies.code(program, reach.bodies.at(position));
         // No slot has the result of a generator, and only a caller has the one of a function that never returns.
         used.replace(layout.result(program, reach.bodies.at(position)).position, 1);
-        for (let slot: uint32 = 0; slot < code.body.rows.slots.count(); slot += 1) used.replace(code.body.rows.slots.at(new Id<Slot>(slot)).type.position, 1);
-        for (let place: uint32 = 0; place < code.body.rows.places.count(); place += 1) used.replace(code.body.rows.places.at(new Id<Place>(place)).type.position, 1);
+        for (let slot: uint32 = 0; slot < code.body.slotCount(); slot += 1) used.replace(code.body.slot(new Id<Slot>(slot)).type.position, 1);
+        for (let place: uint32 = 0; place < code.body.placeCount(); place += 1) used.replace(code.body.place(new Id<Place>(place)).type.position, 1);
     }
     for (let position: uint32 = 0; position < reach.constants.count(); position += 1) {
-        if (reach.constants.at(position) !== 0) used.replace(program.rows.moduleConstants.at(new Id<ModuleConstantKey>(position)).type.position, 1);
+        if (reach.constants.at(position) !== 0) used.replace(program.constant(new Id<ModuleConstantKey>(position)).type.position, 1);
     }
     // The function that is called can be a constant.
-    for (let position: uint32 = 0; position < program.rows.constants.count(); position += 1) {
-        const constant = program.rows.constants.at(new Id<Constant>(position));
+    for (let position: uint32 = 0; position < program.values(); position += 1) {
+        const constant = program.value(new Id<Constant>(position));
         const target = is<CallableConstant>(constant) ? constant.target : null;
         if (is<CallableConstant>(constant) && (!is<Id<InstanceKey>>(target) || reach.instances.at(target.position) !== 0)) used.replace(constant.type.position, 1);
     }
@@ -111,10 +111,10 @@ function usedTypes(program: Program, reach: Reach, layout: Layout): Uint32Vector
 export function publicTypes(program: Program, entries: List<Entry>): Uint32Vector {
     let visible = zeros(program.types.count());
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-        const signature = program.rows.instances.at(rowAt(entries, i).instance).signature;
+        const signature = program.instance(rowAt(entries, i).instance).signature;
         visible.replace(signature.result.position, 1);
         for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-            visible.replace(program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type.position, 1);
+            visible.replace(program.input(program.at(signature.inputs, j)).type.position, 1);
         }
     }
     partsOf(program, true).spread(visible);
@@ -122,15 +122,18 @@ export function publicTypes(program: Program, entries: List<Entry>): Uint32Vecto
 }
 
 function declared(program: Program, type: TypeId): Origin | null {
-    const layout = program.rows.classLayout(type);
+    const layout = program.classLayout(type);
     if (layout !== null) return layout.origin;
-    const seen = program.rows.interfaceLayout(type);
+    const seen = program.interfaceLayout(type);
     return seen === null ? null : seen.origin;
 }
 
 function wanted(program: Program, type: TypeId): string {
-    const seen = program.rows.interfaceLayout(type);
-    return seen === null ? program.rows.className(type) : seen.name;
+    const seen = program.interfaceLayout(type);
+    if (seen !== null) return seen.name;
+    const layout = program.classLayout(type);
+    if (layout === null) throw new Error("Expected the declared class");
+    return layout.name;
 }
 
 function prefix(program: Program, type: TypeId): string {
@@ -144,8 +147,8 @@ function prefix(program: Program, type: TypeId): string {
 function repeated(program: Program, codes: TypeNames): TakenNames {
     let known = new TakenNames();
     let result = new TakenNames();
-    for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-        const alias = program.rows.aliases.at(new Id<ExportedAlias>(i));
+    for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+        const alias = program.alias(i);
         if (codes.selected(alias.root) && !known.take(0, alias.name)) result.take(0, alias.name);
     }
     return move(result);
@@ -169,9 +172,9 @@ export class OutputStructs {
         this.used = usedTypes(program, reach, layout);
         const codes = new TypeNames(program, entries);
         const duplicates = repeated(program, codes);
-        const common = program.rows.modules.count();
-        for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-            const alias = program.rows.aliases.at(new Id<ExportedAlias>(i));
+        const common = program.modules();
+        for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+            const alias = program.alias(i);
             if (codes.selected(alias.root)) names.take(common, spelling(program, alias, duplicates));
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
@@ -201,8 +204,8 @@ export class OutputStructs {
                 this.add(new StructName(type, null, name, null, extended));
             }
         }
-        for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-            const alias = program.rows.aliases.at(new Id<ExportedAlias>(i));
+        for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+            const alias = program.alias(i);
             const at = this.positions.at(alias.type.position);
             if (!codes.selected(alias.root) || at === 0) continue;
             const name = spelling(program, alias, duplicates);

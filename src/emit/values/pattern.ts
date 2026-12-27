@@ -23,7 +23,7 @@ import { valueType } from "../types/typing.js";
 
 // The text of the function for the match that was found.
 function answered(frame: mut<Frame>, source: Source, operation: Call, rewriting: Id<Binding>): ExpressionId {
-    const row = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, 2));
+    const row = source.code.body.taken(source.code.body.at(operation.inputs, 2));
     const callee = taken(frame, source, row);
     let inputs = new IdList<Expression>();
     giveLoop(frame, inputs, source.layout.valueLooped(inputType(source, operation, 2)));

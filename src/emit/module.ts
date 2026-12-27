@@ -50,13 +50,13 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
 }
 
 function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId): void {
-    const row = program.rows.moduleConstants.at(id);
+    const row = program.constant(id);
     const value = constantValue(link, program, row.value);
     if (link.layout.bits.home(program, row.value).same(homeKept)) {
         const maker = link.constant(id);
         return writeMaker(link, maker, row.type, value);
     }
-    const text = is<TextConstant>(program.rows.constants.at(row.value));
+    const text = is<TextConstant>(program.value(row.value));
     const type = text ? link.plain(intrinsicStaticString) : valueType(link, row.type);
     const binding = link.constant(id);
     link.item(new ConstantItem(binding, type, value));

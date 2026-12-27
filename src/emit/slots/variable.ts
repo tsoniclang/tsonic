@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Begin, Complete } from "@core/operations/build";
 import { Call, ValueTarget } from "@core/operations/call";
 import { Choose, type Exit, Leave, Protect, ReturnExit } from "@core/operations/control";
@@ -62,8 +62,8 @@ export class Variables {
     private behind: boolean;
 
     constructor(source: Source, outline: Outline, levels: Levels, releases: Releases, literals: Literals) {
-        const rows: borrow<BodyRows> = source.code.body.rows;
-        const count = rows.slots.count();
+        const rows: borrow<Body> = source.code.body;
+        const count = rows.slotCount();
         this.blocks = zeros(count);
         this.positions = zeros(count);
         this.writers = zeros(count);
@@ -77,7 +77,7 @@ export class Variables {
         this.behind = false;
         this.operations(source, outline, levels, literals);
         for (let position: uint32 = 0; position < source.code.facts.exits.count(); position += 1) {
-            const exit = source.code.facts.exits.at(new Id<ScopeExit>(position));
+            const exit = source.code.exit(new Id<ScopeExit>(position));
             const late = levels.operation(behind(source, outline, exit));
             this.exit(source, levels, releases, exit, late);
         }
@@ -88,10 +88,10 @@ export class Variables {
     }
 
     private operations(this: mut<Variables>, source: Source, outline: Outline, levels: Levels, literals: Literals): void {
-        const rows: borrow<BodyRows> = source.code.body.rows;
+        const rows: borrow<Body> = source.code.body;
         let inputs = new Inputs();
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-            const operation = rows.operations.at(id).operation;
+            const operation = rows.row(id).operation;
             const spot = levels.operation(id);
             const part = literals.has(id);
             // An object that is written as one call is there with its `Complete`.
@@ -156,7 +156,7 @@ export class Variables {
 
     private list(this: mut<Variables>, source: Source, levels: Levels, releases: Releases, first: uint32, spot: Spot): void {
         for (let list = first; list !== 0; list = releases.rest(list)) {
-            const step = source.code.facts.releases.at(releases.first(list));
+            const step = source.code.release(releases.first(list));
             if (is<Either>(step)) {
                 this.list(source, levels, releases, releases.of(step.first), spot);
                 this.list(source, levels, releases, releases.of(step.second), spot);
@@ -181,12 +181,12 @@ export class Variables {
     }
 
     private place(this: mut<Variables>, source: Source, levels: Levels, id: PlaceId, spot: Spot): void {
-        const rows: borrow<BodyRows> = source.code.body.rows;
-        const place = rows.places.at(id);
+        const rows: borrow<Body> = source.code.body;
+        const place = rows.place(id);
         const root = place.root;
         if (is<Id<Slot>>(root)) this.use(source, levels, root, spot);
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-            const step = rows.steps.at(rows.pool.at(place.steps, position));
+            const step = rows.step(rows.at(place.steps, position));
             if (!is<ElementStep>(step)) continue;
             const index = step.index;
             if (is<Id<Slot>>(index)) this.use(source, levels, index, spot);
@@ -204,11 +204,11 @@ export class Variables {
 
     // One for each block out of which a loan goes, in a slot that is declared further out.
     private left(source: Source, outline: Outline, levels: Levels): Uint32Vector {
-        const rows: borrow<BodyRows> = source.code.body.rows;
+        const rows: borrow<Body> = source.code.body;
         let blocks = zeros(outline.count());
         for (let position: uint32 = 0; position < this.mentions.count(); position += 1) {
             const slot = this.mentions.slot(position);
-            const row = rows.slots.at(slot);
+            const row = rows.slot(slot);
             if (!this.mentions.behind(position) || isResult(row) || (row.content.owned() && !source.layout.reads(row.type))) continue;
             const home = this.blocks.at(slot.position) - 1;
             for (let spot = this.mentions.spot(position); spot.block !== home; spot = levels.around(spot)) blocks.replace(spot.block, 1);
@@ -245,10 +245,10 @@ export class Variables {
     }
 
     private results(this: mut<Variables>, source: Source, outline: Outline): void {
-        const rows: borrow<BodyRows> = source.code.body.rows;
+        const rows: borrow<Body> = source.code.body;
         const late = delayed(source, outline);
-        for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
-            if (!isResult(rows.slots.at(new Id<Slot>(position)))) continue;
+        for (let position: uint32 = 0; position < rows.slotCount(); position += 1) {
+            if (!isResult(rows.slot(new Id<Slot>(position)))) continue;
             if (this.reads.at(position) === 0 && late.at(position) === 0) this.direct.replace(position, 1);
             // The return reads it.
             this.reads.replace(position, 1);
@@ -303,14 +303,14 @@ export class Variables {
 
 // The slots with a write that is not followed by the return of this slot, or with a finalizer in between.
 function delayed(source: Source, outline: Outline): Uint32Vector {
-    const rows: borrow<BodyRows> = source.code.body.rows;
-    let result = zeros(rows.slots.count());
+    const rows: borrow<Body> = source.code.body;
+    let result = zeros(rows.slotCount());
     for (let position: uint32 = 0; position < source.code.facts.continuations.count(); position += 1) {
         const value = source.code.facts.continuations.at(new Id<Continuation>(position)).value;
         if (value !== null) result.replace(value.position, 1);
     }
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        const operation = rows.operations.at(id).operation;
+        const operation = rows.row(id).operation;
         const other = resultOf(operation);
         if (other !== null) result.replace(other.position, 1);
         if (is<Parts>(operation)) {
@@ -318,7 +318,7 @@ function delayed(source: Source, outline: Outline): Uint32Vector {
             for (let part: uint32 = 0; part < parts.count(); part += 1) result.replace(parts.at(part).position, 1);
         }
         if (!is<Write>(operation)) continue;
-        const place = rows.places.at(operation.place);
+        const place = rows.place(operation.place);
         const root = place.root;
         if (!is<Id<Slot>>(root)) throw new Error("Expected a write to a slot");
         const next = outline.following(rows, id);
@@ -328,8 +328,8 @@ function delayed(source: Source, outline: Outline): Uint32Vector {
     return move(result);
 }
 
-function returnedSlot(rows: BodyRows, id: OperationId): SlotId | null {
-    const operation = rows.operations.at(id).operation;
+function returnedSlot(rows: Body, id: OperationId): SlotId | null {
+    const operation = rows.row(id).operation;
     if (!is<Leave>(operation)) return null;
     const exit = operation.exit;
     return is<ReturnExit>(exit) ? exit.value : null;
@@ -343,22 +343,22 @@ function canTake(source: Source, operation: Copy): SlotId | null {
     if (!is<Id<Slot>>(root) || place.steps.count !== 1 || plainType(source.program, place.type)) return null;
     const row = source.slot(root);
     if (!row.content.owned() || is<CaptureSlot>(row.role) || isResult(row) || source.layout.releasing.has(row.type)) return null;
-    const rows: borrow<BodyRows> = source.code.body.rows;
-    const step = rows.steps.at(rows.pool.at(place.steps, 0));
+    const rows: borrow<Body> = source.code.body;
+    const step = rows.step(rows.at(place.steps, 0));
     return is<ArmStep>(step) && onlyArm(source.program, row.type) !== null ? root : null;
 }
 
 // The common answer includes the uses of loans and spare copies. Mark only its exact last read.
 function endings(source: Source, outline: Outline): Uint32Vector {
-    const rows: borrow<BodyRows> = source.code.body.rows;
+    const rows: borrow<Body> = source.code.body;
     const loans = new LoanSources(source.program, source.layout.contents, source.code);
     const uses = loans.lastOperations(source.code, outline);
-    let result = zeros(rows.operations.count());
+    let result = zeros(rows.operationCount());
     for (let slot: uint32 = 0; slot < uses.count(); slot += 1) {
         const last = uses.at(slot);
         if (last === 0) continue;
         const id = new Id<OperationRow>(last - 1);
-        const operation = rows.operations.at(id).operation;
+        const operation = rows.row(id).operation;
         if (!is<Copy>(operation)) continue;
         const owner = canTake(source, operation);
         if (owner === null || owner.position !== slot) continue;
@@ -367,7 +367,7 @@ function endings(source: Source, outline: Outline): Uint32Vector {
         let block = outline.spot(id).block;
         while (block !== scope) {
             const around = new Id<OperationRow>(outline.owner(block) - 1);
-            if (is<Choose>(rows.operations.at(around).operation)) result.replace(around.position, 1);
+            if (is<Choose>(rows.row(around).operation)) result.replace(around.position, 1);
             block = outline.spot(around).block;
         }
     }

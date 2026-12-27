@@ -34,7 +34,7 @@ import { applied } from "./apply.js";
 function provider(link: Link, launch: KernelLaunch): string {
     const host = rowAt(link.program.kernels.hosts, launch.host);
     const code = link.layout.bodies.code(link.program, host.body);
-    const operation = code.body.rows.operations.at(launch.operation).operation;
+    const operation = code.body.row(launch.operation).operation;
     const target = is<Call>(operation) ? externalOfTarget(operation.target) : null;
     if (target === null) throw new Error("A launch without a native provider");
     return link.names.functions.at(target).module;
@@ -55,7 +55,7 @@ function local(link: mut<Link>, body: mut<IdList<Statement>>, name: string, valu
 
 function captureParameters(frame: mut<Frame>, source: Source, bindings: uint32, extra: mut<IdList<Parameter>>): void {
     for (let i: uint32 = 0; i < source.code.body.captures.count; i += 1) {
-        const slot = source.code.body.rows.pool.at<Slot>(source.code.body.captures, i);
+        const slot = source.code.body.at<Slot>(source.code.body.captures, i);
         const fixed = source.program.kernels.fixed(bindings, slot);
         const type = fixed === null ? deviceForm(frame.link, source.slot(slot).type) : fixedForm(frame.link, fixed);
         const binding = frame.link.tree.bindings.add(new Binding(captureName(i)));
@@ -74,7 +74,7 @@ function routine(link: mut<Link>, program: Program, layout: Layout, index: uint3
     let extra = new IdList<Parameter>();
     extra.append(link.tree.parameters.add(new Parameter(conventionRead, at, type)));
     let source = new Source(program, layout, code, closed.body);
-    let frame = new Frame(link, code.body.rows.slots.count());
+    let frame = new Frame(link, code.body.slotCount());
     captureParameters(frame, source, closed.bindings, extra);
     frame.link.gpu.device = index;
     frame.link.gpu.position = reference(frame.link.tree, at);

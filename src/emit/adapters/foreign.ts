@@ -54,7 +54,7 @@ function stateOf(link: mut<Link>, loop: ExpressionId, row: FunctionLink, name: s
 export function nativeCallee(link: mut<Link>, id: ExternalId, object: ExpressionId | null): ExpressionId {
     const row = link.names.functions.at(id);
     if (row.name === "__init__" && row.owner !== null) {
-        const result = link.program.rows.externals.at(id).signature.result;
+        const result = link.program.external(id).signature.result;
         const type = valueType(link, result);
         return typeValue(link.tree, type);
     }
@@ -84,12 +84,12 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
     let object: ExpressionId | null = null;
     for (let position: uint32 = 0; position < given.count(); position += 1) {
         const value = given.at(position);
-        const signature = link.program.rows.externals.at(id).signature;
+        const signature = link.program.external(id).signature;
         if (position === 0 && signature.receiver) {
             object = value;
             continue;
         }
-        const type = link.program.rows.inputs.at(link.program.rows.pool.at(signature.inputs, position)).type;
+        const type = link.program.input(link.program.at(signature.inputs, position)).type;
         const conversion = link.names.functions.conversion(row, position);
         const edge = link.names.functions.wrapper(id, position);
         if (edge === null) inputs.append(converted(link, conversion, value, type));
@@ -99,7 +99,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
             inputs.append(invoke1(link.tree, wrap, value));
         }
     }
-    const signature = link.program.rows.externals.at(id).signature;
+    const signature = link.program.external(id).signature;
     const callee = nativeCallee(link, id, object);
     if (signature.content.owned()) return invoke(link.tree, callee, inputs);
     const run = link.tree.expressions.run(inputs);
@@ -121,7 +121,7 @@ export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: Exte
         return runtimeCalls(link, runtimeAnswers, parts);
     }
     const row = link.names.functions.at(id);
-    const signature = link.program.rows.externals.at(id).signature;
+    const signature = link.program.external(id).signature;
     if (link.names.functions.conversion(row, signature.inputs.count) === convertNothing) return value;
     const own = valueType(link, signature.result);
     return ofType(link, own, value);
