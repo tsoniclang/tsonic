@@ -26,6 +26,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.ts             scope of a raw place operation
         code.ts               expressions and functions
         enum.ts               enums, their loans and the functions for their arms
+        frame.ts              caller storage and direct frame creation
         module.ts             the use lines and the order of the items
         names.ts              the final name of each binding
         numbers.ts            numeric literals
