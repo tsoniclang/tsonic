@@ -305,6 +305,16 @@ class Transfers {
         const place = rows.places.at(op.place);
         const root = place.root;
         const partial = place.steps.count !== 0 && is<Id<Slot>>(root);
+        // Writing through a loan can change its referent without installing
+        // any grant. A copied scalar then supplies no part of the carrier.
+        if (partial && (request.kind.same(compareTransfer) || request.kind.same(compareRetained))) {
+            const value = op.value;
+            const slot = is<Id<Slot>>(value) ? rows.slots.at(value) : null;
+            if (slot === null || (slot.content.owned() && records.evidence.loanCount(slot.type) === 0)) {
+                this.before(records, id, edge, request.left, request.right);
+                return;
+            }
+        }
         this.transfer(records, id, edge, left, right);
         if (!partial || !is<Id<Slot>>(root)) return;
         const original = new Source(root.position, null);

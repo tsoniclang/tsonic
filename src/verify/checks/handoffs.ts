@@ -73,11 +73,26 @@ function conflict(ledger: mut<Ledger>, slot: SlotId, a: SupportId, b: SupportId,
     return null;
 }
 
+// Only a position ending in a value can gather several grants. A path
+// ending in an actual loan field always carries just that loan.
+function common(ledger: Ledger, slot: SlotId, position: uint32): boolean {
+    const type = ledger.body.rows.slots.at(slot).type;
+    const depth = ledger.evidence.loan(type, position).depth;
+    let owner = type;
+    for (let i: uint32 = 0; i < depth; i += 1) {
+        const field = ledger.evidence.field(owner, ledger.evidence.loanField(type, position, i));
+        if (!field.content.owned()) return false;
+        owner = field.type;
+    }
+    return true;
+}
+
 function inspect(ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: Cells, site: Span): Misuse | null {
     for (let i: uint32 = 0; i < cells.positions; i += 1) {
         // In one position, ask only about pairs formed by an installation.
         // Several alternatives of the same grant supply no such pair.
-        for (let j: uint32 = i; j < cells.positions; j += 1) {
+        const first = common(ledger, slot, i) ? i : i + 1;
+        for (let j: uint32 = first; j < cells.positions; j += 1) {
             const kind = i === j ? compareRetained : compareTransfer;
             for (let a: uint32 = 0; a < cells.count(i); a += 1) {
                 const left = ledger.supportOf(held, cells.at(i, a));

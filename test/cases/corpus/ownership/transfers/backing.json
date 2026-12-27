@@ -62,6 +62,16 @@
       ]
     },
     {
+      "rule": "A scalar assignment through a loan leaves the original right in place",
+      "noRuntime": "The caller provides an exclusive input, including the list element in the indexed cases.",
+      "cases": [
+        {"name": "through-editor-scalar", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nexport function run(e: mut<Editor>): void { e.n = e.n; use(e); }", "accepted": ["run"]},
+        {"name": "through-editor-list", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nfunction all(xs: mut<Editor[]>): void { use(xs[0]); }\nexport function run(xs: mut<Editor[]>): void { xs[0].n = xs[0].n; all(xs); }", "accepted": ["run"]},
+        {"name": "through-editor-member", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nexport function run(xs: mut<Editor[]>): void { xs[0].n = xs[0].n; use(xs[0]); }", "accepted": ["run"]},
+        {"name": "through-editor-exact", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nexport function run(e: mut<Editor>): void { e.n += 1; use(e); }", "accepted": ["run"]}
+      ]
+    },
+    {
       "rule": "A generated loan type cannot displace a public user name",
       "noRuntime": "These public types require a native caller to check the exported names.",
       "cases": [
