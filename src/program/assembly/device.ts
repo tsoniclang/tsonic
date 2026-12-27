@@ -5,7 +5,7 @@ import { blocksOf } from "../../core/bodies/walk.js";
 import { InterfaceBuild, Join, Quoted } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, externalOfTarget, SlotTarget } from "../../core/operations/call.js";
 import { Find, OpenCompute } from "../../core/operations/compute.js";
-import { Advance, Await, Background, Choose, Leave, Protect, Start, ThrowExit, Yield } from "../../core/operations/control.js";
+import { Advance, Await, Background, Choose, Element, Leave, Protect, Start, ThrowExit, Yield } from "../../core/operations/control.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { Block } from "../../core/storage/block.js";
@@ -57,7 +57,8 @@ function enter(stack: mut<List<Guarded>>, plan: mut<KernelPlan>, block: Block, t
 }
 
 function permitted(program: Program, operation: Operation): boolean {
-    if (is<Advance | Await | Background | Start | Yield | Protect | Find | Join | InterfaceBuild | OpenCompute | Quoted>(operation)) return false;
+    if (is<Advance>(operation)) return is<Element>(operation.item);
+    if (is<Await | Background | Start | Yield | Protect | Find | Join | InterfaceBuild | OpenCompute | Quoted>(operation)) return false;
     if (is<Leave>(operation)) return !is<ThrowExit>(operation.exit);
     if (!is<Call>(operation)) return true;
     const target = operation.target;
