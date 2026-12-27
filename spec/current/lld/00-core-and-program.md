@@ -823,7 +823,6 @@ An answer marked **may** includes every possible case. An answer marked **must**
 
     Effect = NeverFails | ReleaseFailureOnly | WrittenFailurePossible
     Access = PassingMode
-    ActiveArms { place: PlaceId, arms: Run<TypeId>, tests: Run<OperationId> }
     Support { at: PlaceId, backing: PlaceId, access: Access, parent: SupportId?,
               through: Run<Step>, needsParent: boolean }
     LivePlace { place: PlaceId, owner: boolean, parts: RemainingPartsId?,
@@ -843,7 +842,6 @@ An answer marked **may** includes every possible case. An answer marked **must**
 | Query and result | Kind | Meaning of the result, including absence |
 | --- | --- | --- |
 | `row(id: Id<T>): T` | exact | Read the indicated checked row of this body. This includes the Start, Waiting, Route, Action, Closing, Proof and referenced fact rows. For example `answer(s)` gives a route id on success and `row` of that id gives the first action and destination. A row of another body or kind is an error. |
-| `activeArms(operation, yes): Run<ActiveArms>` | exact | For each relevant place on the indicated way of a Choose, give the surviving closed union arms and the Test operations proving the restriction. An absent row leaves the place unrestricted. No row stands for an empty set of arms. |
 | `starts(operation): Run<StartId>`, `boundaries(scope): Run<StartId>` | exact | For starts take every site of section 5 naming the operation. For boundaries take EnterBody for the root, Empty for each empty block whose innermost scope is this scope and FailedEnd for actions of this scope. Include each waiting and closing context and each checked exclusion. Empty only for no applicable site. |
 | `answer(start): Answer` | exact | Possible with its route or Impossible with its proof. A possible route covers every execution of this start. |
 | `arrival(route: RouteId): Context` | exact | Context after reaching the destination as defined in section 5. For a failed action use its own route. |
@@ -874,9 +872,9 @@ Nonempty last and until give inclusive limits for the place or right on each pat
 
 ### Evidence for a branch
 
-Store refinements sparsely by Choose and way. A Test proves membership for the version of its place that it reads. A copied condition, negation or nested choice can carry its answer to a later Choose. Keep only facts that still hold on every path contributing that answer. Combine alternatives by union and simultaneous restrictions by intersection. A write, move or activation of a mutable loan that can replace the tested value invalidates that evidence. [Part 3](03-ownership.md#what-a-condition-says) defines this transfer.
+During validation derive the restrictions on a Choose from the checked body, closed types and constant values. Reuse the [condition rules of part 3](03-ownership.md#what-a-condition-says) with these inputs, independently of the checker’s incoming states. Use this search only when an owning slot can hold an arm with no duty. No separate table of restrictions is needed.
 
-Check each row from the checked operations and the closed type and constant tables, independently of the checker’s incoming states. Verify the subject, reaching tests, way, exact arm membership and intervening changes. For example, on the null way of `if (x !== null) move(x).end()`, a null arm with NoEnd discharges no owner. The other way still owes the transfer. Swapping the test, substituting a different place or writing x between test and use cannot justify omitting its end. An arm with no duty needs no presence bit for cleanup. Preserve that knowledge on direct transfers. An owned value that still needs an end cannot disappear at a join with a vacant place.
+For example, on the null way of `if (x !== null) move(x).end()`, the null arm has NoEnd. The other way still owes the transfer. Swapping the test, substituting a different place or writing x between test and use cannot justify omitting its end. An arm with no duty needs no presence bit for cleanup. Preserve that knowledge on direct transfers. An owned value that still needs an end cannot disappear at a join with a vacant place.
 
 ### Prefix links
 

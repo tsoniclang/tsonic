@@ -51,7 +51,6 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/obligations/closing | What the end of a scope, and a return that waits, do to the loans | Operations |
 | verify/checks/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/state/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
-| verify/places/refinements | Combine surviving arm types and their supplying tests, publish per-way facts, check the published relation against a fresh reading of the body | Deciding which branch runs |
 | verify/places/conditions | For each choice: whether an arm can be reached, and what the tests before it leave there of the value in a place | How long that lasts |
 | verify/obligations/known | What is known about a value that an operation puts into another place, also about the fields of an object, and what stays known of a place that somebody else can write | The state of the walk |
 | verify/state/remainder | The arms of a union that nobody has to finish, and what their release does | When a release runs |
@@ -145,7 +144,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 
 **What a condition says.** The rule is in [RESOURCES](../RESOURCES.md#a-union-with-a-mandatory-member): the duty has the same knowledge as the type. Typing keeps the true and the false way of a condition apart until the branch that asks for it (`Fork` in `typing/context/narrowing`). In core a condition is a tree of choices that write a temporary, and after such a choice the state of the walk is that of both ways together. So `verify/places/conditions` keeps for the answer of a condition what typing keeps: for each of the two ways, whether control can get there, and a list of places with what the value in them can need at most.
 
-For a closed body publish the [active arm evidence](00-core-and-program.md#evidence-for-a-branch) for those restrictions. Use the same condition rules with two inputs. Publication reads the checker’s conditions. Validation derives them afresh from operations, closed types and constant values. Retain the supplying Test identities across compound conditions. No state identity leaves verification.
+Use the same condition rules with two inputs. Verification reads the course of the routine being checked. [Validation](00-core-and-program.md#evidence-for-a-branch) runs the search afresh on the finished body. Neither its incoming ownership states nor its earlier search results are inputs to validation.
 
     t1 = Test(w, null)                    // t1: yes { w: nothing }, no { }
     Choose(t1) { t2 = b } { t2 = false }  // t2: yes { w: nothing }, no { }
