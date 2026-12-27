@@ -533,3 +533,47 @@ fn main() {
 }`);
     }
 });
+
+test("an interface read stays a trait reference when an implementation stores a loan", () => {
+    const { project, diagnostic } = emit(`
+export interface Part { value(): int32; }
+class View implements Part {
+    n: mut<int32>;
+    constructor(n: mut<int32>) { this.n = n; }
+    value(): int32 { return this.n; }
+    @drop end(this: mut<View>): void { this.n += 1; }
+}
+export function read(part: Part): int32 { return part.value(); }
+export function run(): int32 {
+    let n: int32 = 1;
+    { const part: Part = new View(n); read(part); }
+    return n;
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+use library::types::Part;
+use tsonic_runtime::Failure;
+struct Value;
+impl Part for Value {
+    fn call_0(&self) -> Result<i32, Failure> { Ok(41) }
+    fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
+}
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        assert_eq!(library::read(&Value)?, 41);
+        assert_eq!(library::run()?, 2);
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+test("only direct self calls allow the Rust recursion lint, at any result type", () => {
+    const { project, diagnostic } = emit(`
+export function f(): int32 { return f(); }
+export function fail(): never { throw new Error("stop"); }
+export function g(): int32 { return f(); }`);
+    assert.equal(diagnostic, null);
+    const module = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.equal(module.match(/allow\(unconditional_recursion\)/g)?.length, 1, module);
+    runClient(project, "fn main() { assert!(library::fail().is_err()); }");
+});

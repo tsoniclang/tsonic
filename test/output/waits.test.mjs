@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runClient } from "../support/build.mjs";
-import { emit } from "./source.mjs";
+import { checkClient, emit } from "./source.mjs";
 
 test("a Rust caller can distinguish direct tasks, returned task owners and plain results", () => {
     const { project, diagnostic } = emit(`
@@ -122,4 +122,16 @@ fn main() {
         Ok(())
     }).unwrap();
 }`);
+});
+
+test("a wait with no possible value has no successful fallthrough", () => {
+    const { project, diagnostic } = emit(`
+async function fail(): Task<never> { throw new Error("missing"); }
+export async function statement(): Task<int32> { await fail(); }
+export async function expression(): Task<int32> { return await fail(); }`);
+    assert.equal(diagnostic, null);
+    checkClient(project, `
+        use tsonic_runtime::task::Delivery::Failed;
+        assert!(matches!(library::statement()?.wait().await, Failed(_)));
+        assert!(matches!(library::expression()?.wait().await, Failed(_)));`);
 });

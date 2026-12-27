@@ -1,7 +1,7 @@
 import { neverFails } from "@core/bodies/verified";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
-import { kindSlice, kindUnion } from "@types/domains/domains";
+import { kindInterface, kindSlice, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { readPassing } from "@types/rows/type-rows";
 import { absence } from "../../layout/union.js";
@@ -104,8 +104,10 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         if (type === null) return internal("public input type", site);
         const releaseInput = forms.layout.releasing.has(input.type);
         const planned = input.content.owned() && releaseInput;
-        const stored = forms.layout.carriesLoan(input.type)
-            && !forms.program.types.kind(input.type).same(kindSlice);
+        // A trait reference already borrows the erased object. Only the box stores it.
+        const kind = forms.program.types.kind(input.type);
+        const stored = forms.layout.carriesLoan(input.type) && !kind.same(kindSlice)
+            && !(input.content.read() && kind.same(kindInterface));
         const erased = input.content.read() && !optionalLoan(tree, type) && carriesAddress(forms, input.type);
         const exposed = erased ? new Type(linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", tree.types.add(type), null, null)
             : stored && !optionalLoan(tree, type) ? aggregate(tree, type, linked.at(i), releaseInput) : expose(tree, type, linked.at(i), planned);

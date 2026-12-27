@@ -20,8 +20,7 @@ import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.yields && !row.effects.waits && row.effects.entries === walkOnly) return walker(out, tree, row);
-    // Diverging recursion is an explicit contract of a never result.
-    if (row.result.name === "core::convert::Infallible") {
+    if (row.effects.callsSelf) {
         out.text("#[allow(unconditional_recursion)]");
         out.line();
     }

@@ -49,12 +49,14 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
 }
 
 class Operands {
+    callsSelf: boolean;
     addresses: Uint32Vector;
     producers: Uint32Vector;
     loans: Uint32Vector;
     measured: Uint32Vector;
 
     constructor(count: uint32) {
+        this.callsSelf = false;
         this.addresses = zeros(count);
         this.producers = zeros(count);
         this.loans = zeros(count);
@@ -99,10 +101,12 @@ class Operands {
     }
 }
 
-function inputs(code: Verified, answers: Nesting, ends: Releasing, slots: mut<Operands>): Uint32Vector {
+function inputs(code: Verified, answers: Nesting, layout: Layout, body: uint32, slots: mut<Operands>): Uint32Vector {
     let sites = zeros(code.body.operationCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
+        if (is<Call>(operation) && is<Id<InstanceKey>>(operation.target)
+            && layout.selection.bodies.instance(operation.target) === body) slots.callsSelf = true;
         if (is<Advance>(operation) && is<Produce>(operation.item)) slots.producers.replace(operation.source.position, 1);
         let suffix = scalar(operation) || is<Choose | Write | Call>(operation);
         const reads = code.uses(id);
@@ -114,7 +118,7 @@ function inputs(code: Verified, answers: Nesting, ends: Releasing, slots: mut<Op
                 const target = operation.target;
                 if (at.here && is<BuiltInTarget>(target) && target.operation.same(builtByteCount)) slots.measure(code, answers, at.producer);
                 const original = at.original;
-                if (original !== null) lend(code, answers, ends, original, slots.loans);
+                if (original !== null) lend(code, answers, layout.releasing, original, slots.loans);
             }
             if (read.action.same(usePut) || !suffix || at === null || !at.here) continue;
             const producer = at.producer;
@@ -175,10 +179,12 @@ export class Uses {
         this.fillers = fillers;
         const placement = nesting(code, late);
         let slots = new Operands(code.body.slotCount());
-        this.consumers = inputs(code, placement, layout.releasing, slots);
+        this.consumers = inputs(code, placement, layout, body, slots);
         this.slots = move(slots);
         this.placement = move(placement);
     }
+
+    callsSelf(): boolean { return this.slots.callsSelf; }
 
     localFrame(position: uint32): uint32 { return this.framesAt.count() === 0 ? 0 : this.framesAt.at(position); }
 

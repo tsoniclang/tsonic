@@ -142,7 +142,7 @@ function routineEffects(tree: mut<Tree>, program: Program, instance: Source, fra
     const suspended = frame.waits || frame.yields;
     const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
     const contract = captured || callerLoan(program, frame.layout, instance.signature, suspended);
-    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
+    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract, frame.uses.callsSelf()), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
 }
 
 function roundSlot(tree: mut<Tree>, source: uint32, variable: Parameter, pending: boolean): void {

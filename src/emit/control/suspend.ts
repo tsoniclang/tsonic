@@ -109,7 +109,8 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         out.append(tree.addStatement(offer));
     } else if (is<Start>(op)) out.append(tree.addStatement(new Offer(null, 0, closed)));
     else throw new Error("Expected a suspension");
-    ending.paths(tree, paths.completed, false, out);
+    if (is<Await>(op) && paths.completed.count() === 0) ending.stop(tree, out);
+    else ending.paths(tree, paths.completed, false, out);
     return new Group(tree.block(out));
 }
 
