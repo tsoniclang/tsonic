@@ -79,7 +79,7 @@ export function mentionedParts(files: List<ParsedFile>): LanguageParts {
 // `position` is that of a module that the project does not have. The text is ASCII.
 export function languageModule(parts: LanguageParts, position: uint32): UnitSource {
     const text = parts.text();
-    return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", "", 0), new SourcePaths("", ""),
+    return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", "", 0), new SourcePaths("", "", ""),
         new SourceText(text, unitLength(text)), null);
 }
 

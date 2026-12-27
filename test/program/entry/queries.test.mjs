@@ -13,12 +13,12 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}) {
     api.limitEvaluation(project, 10000, 128, 100000);
     for (const [path, text] of Object.entries(files)) {
         api.addModule(project, "app", path, Buffer.from(text));
-        api.nameModule(project, path.replace(".t.ts", ".ts"), path);
+        api.nameModule(project, path.replace(".t.ts", ".ts"), path, path);
         if (named[path]) nameAll(api, project, { instance: "app", module: path }, text, named[path]);
     }
     for (const [path, text] of Object.entries(forms)) {
         api.addForm(project, "app", path, Buffer.from(text));
-        api.nameModule(project, path, path);
+        api.nameModule(project, path, path, path);
     }
     for (const path of roots) api.addRoot(project, "app", path);
     const result = api.checkSource(project);

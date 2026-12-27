@@ -16,6 +16,7 @@ export interface ModuleText {
     readonly key: ModuleKey;
     readonly bytes: string | Uint8Array;
     readonly logical?: string;
+    readonly physical?: string;
     readonly diagnostic?: string;
 }
 
@@ -36,9 +37,9 @@ export function limit(project: SourceProject, given: Limits = {}): void {
     limitEvaluation(project, limits.steps, limits.frames, limits.allocated);
 }
 
-export function add(project: SourceProject, { key, bytes, logical, diagnostic }: ModuleText): void {
+export function add(project: SourceProject, { key, bytes, logical, physical, diagnostic }: ModuleText): void {
     addModule(project, key.instance, key.module, typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes);
-    if (logical !== undefined) nameModule(project, logical, diagnostic ?? logical);
+    if (logical !== undefined) nameModule(project, logical, physical ?? logical, diagnostic ?? logical);
 }
 
 // A list of roots makes a library, a single key an application.

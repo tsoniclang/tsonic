@@ -39,6 +39,47 @@ $ check
 !   related src/a.ts:1:17
 = 1
 
+== relative imports in a target directory start at the physical file
+-- tsonic.json
+{ "main": "src/text/render.ts", "targets": ["x"], "files": "{target}/{path}" }
+-- src/x/text/render.ts
+import { a } from "../../text/shared.ts";
+export function main(): void { a(); }
+-- src/text/render.ts
+export function main(): void {}
+-- src/text/shared.ts
+export function a(): void {}
+$ check
+> Checked 2 modules
+= 0
+-- src/x/text/render.ts
+import { a } from "./shared.ts";
+export function main(): void { a(); }
+$ check
+! src/x/text/render.ts:1:19 LINK01 "./shared.ts" The module path does not resolve to an available source. Write ../../text/shared.ts, which means the file for the target that is built.
+= 1
+
+== a target file of an installed package uses its own source root
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { read } from "acme/text/read";
+export function main(): void { read(); }
+-- packages/words/tsonic.json
+{ "name": "acme", "source": "code", "targets": ["x"], "files": "{target}/{path}" }
+-- packages/words/code/text/read.ts
+export function read(): void {}
+-- packages/words/code/x/text/read.ts
+import { a } from "../../text/shared.ts";
+export function read(): void { a(); }
+-- packages/words/code/text/shared.ts
+export function a(): void {}
+$ check
+> Checked 3 modules
+= 0
+
 == a module that exists for the target only
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"], "files": "{target}/{path}" }

@@ -499,7 +499,7 @@ export class Types {
     layouts: OriginLayouts;
 }
 export class SourcePaths {
-    private readonly brand: void; constructor(logical: string, diagnostic: string);
+    private readonly brand: void; constructor(logical: string, physical: string, diagnostic: string);
 }
 export class UnitSource {
     private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText, references: null);
@@ -507,6 +507,7 @@ export class UnitSource {
     id(): ModuleId;
     key(): ModuleKey;
     logicalPath(): string;
+    physicalPath(): string;
     diagnosticPath(): string;
 }
 export class ValueBinding {
@@ -523,7 +524,7 @@ export function limitSource(project: mut<SourceProject>, modules: uint32, bytes:
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
 export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void;
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void;
-export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void;
+export function nameModule(project: mut<SourceProject>, logical: string, physical: string, diagnostic: string): void;
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void;

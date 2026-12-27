@@ -120,7 +120,7 @@ export class Collecting {
         if (content === null) return;
         const text = string.fromBytes(content);
         addModule(this.project, instance, module, target.input(move(content)));
-        nameModule(this.project, module, shown(file.path));
+        nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
         if (text !== null) this.rules(new Ruled(instance, module, text), file.path);
         const form = file.form;
         if (form === null) {
@@ -131,7 +131,7 @@ export class Collecting {
         if (common === null) return;
         // No module of a package has a path like this key.
         addForm(this.project, instance, `/${module}`, target.input(move(common)));
-        nameModule(this.project, module, shown(form));
+        nameModule(this.project, module, this.libraries.packages[owner].physical(form), shown(form));
     }
 
     // The ambient modules of a package come with its first module.

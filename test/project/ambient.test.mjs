@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 function add(project, module, source, instance = "app") {
     api.addModule(project, instance, module, Buffer.from(source));
-    api.nameModule(project, module, "src/" + module);
+    api.nameModule(project, module, module, "src/" + module);
 }
 
 function begin(source) {

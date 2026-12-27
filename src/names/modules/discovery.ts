@@ -285,7 +285,7 @@ function addressed(file: ParsedFile, text: string, site: Span, reports: mut<Repo
     const unit = file.unit();
     const owner = unit.key().instance;
     if (relative(text)) {
-        const path = sourcePath(unit.logicalPath(), text);
+        const path = sourcePath(unit.physicalPath(), text);
         if (path !== null) return new Address(owner, path, false);
         reports.report(Finding.named(issueLINK01, site, text, null));
         return null;

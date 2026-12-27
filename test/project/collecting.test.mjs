@@ -43,6 +43,16 @@ export function main(): void { load(); write(); disk.sync(); disk.sync(); const 
     assert.deepEqual(codes(api.checkSource(project)), [["LINK03", "files/read.ts", "all", null]]);
 });
 
+test("the physical importer is independent of its key, logical module and diagnostic path", () => {
+    const project = start('import { read } from "./text/read"; export function main(): void { read(); }');
+    add(project, "entry", 'import { a } from "../../text/shared"; export function read(): void { a(); }');
+    api.nameModule(project, "text/read.ts", "x/text/read.ts", "installed/acme/src/x/text/read.ts");
+    assert.deepEqual(open(project), ["app text/shared.ts: a"]);
+    add(project, "text/shared.ts", "export function a(): void {}");
+    assert.equal(stateOf(project), "complete");
+    assert.deepEqual(codes(api.checkSource(project)), []);
+});
+
 test("a project that was collected in steps is the project that was given at once", () => {
     const files = [["a.ts", 'import { b } from "./b"; export function a(): int32 { return b(); }'], ["b.ts", "export function b(): int32 { return 1; }"]];
     const main = 'import { a } from "./a"; export function main(): int32 { return a(); }';
@@ -161,7 +171,7 @@ test("an answer is final, and what the first question fixed cannot change", () =
     const twice = (first, second) => later(project => { first(project); api.wantedModules(project); second(project); });
     const missing = project => api.answerMissing(project, "app", "a.ts"), unknown = project => api.answerUnknown(project, "app", "x:b", "none");
     const found = project => add(project, "a.ts", "export function a(): void {}");
-    const other = project => { api.addModule(project, "app", "again", Buffer.from("")); api.nameModule(project, "a.ts", "a.ts"); };
+    const other = project => { api.addModule(project, "app", "again", Buffer.from("")); api.nameModule(project, "a.ts", "a.ts", "a.ts"); };
     const mapped = project => api.mapModule(project, "app", "x:b", "app", "main.ts");
     const late = ["IN10", "answer", null];
     for (const [first, second] of [[missing, missing], [unknown, unknown], [found, missing], [mapped, unknown]]) assert.deepEqual(twice(first, second), late);
@@ -171,7 +181,7 @@ test("an answer is final, and what the first question fixed cannot change", () =
     assert.deepEqual(later(project => api.addRoot(project, "app", "main.ts")), ["IN10", "root", null]);
     assert.deepEqual(later(project => api.limitSource(project, 1, 1, 1, 1)), ["IN10", "limits", null]);
     assert.deepEqual(later(project => api.answerUnknown(project, "app", "x:b", "")), ["IN03", "answer", null]);
-    assert.throws(() => later(project => api.nameModule(project, "b.ts", "b.ts")), /Nothing was added/);
+    assert.throws(() => later(project => api.nameModule(project, "b.ts", "b.ts", "b.ts")), /Nothing was added/);
     const project = start("export function main(): void {}");
     assert.ok(api.checkSource(project).program);
     assert.deepEqual(refusedInput(project), ["IN10", "project", null]);
@@ -212,9 +222,9 @@ function inner(x: P): int32 { return x.size; }`);
 test("a common form asks for the names in its header even when an unused name shares the import", () => {
     const project = start('import { read } from "./p"; export function main(): int32 { return read(1); }');
     add(project, "p.t.ts", "export function read(n: int32): int32 { return n; }");
-    api.nameModule(project, "p.ts", "p.t.ts");
+    api.nameModule(project, "p.ts", "p.t.ts", "p.t.ts");
     api.addForm(project, "app", "p.ts", Buffer.from('import { Size, unused } from "types"; export function read(n: Size): int32 { return unused(n); }'));
-    api.nameModule(project, "p.ts", "p.ts");
+    api.nameModule(project, "p.ts", "p.ts", "p.ts");
     assert.deepEqual(open(project), ["app types: Size"]);
     add(project, "types.ts", "export type Size = int32;", "types");
     api.mapModule(project, "app", "types", "types", "types.ts");

@@ -12,7 +12,7 @@ export function build(api, { modules, roots, library, maps, limits, ambients = [
     for (const row of modules) {
         if (row.form) api.addForm(project, row.instance, row.module, row.bytes);
         else api.addModule(project, row.instance, row.module, row.bytes);
-        api.nameModule(project, row.logical, row.path);
+        api.nameModule(project, row.logical, row.logical, row.path);
     }
     for (const [instance, module] of roots) api.addRoot(project, instance, module);
     for (const [owner, specifier, [instance, module]] of maps) api.mapModule(project, owner, specifier, instance, module);

@@ -113,7 +113,7 @@ export class SourceInput {
     constructor(key: ModuleKey, bytes: owned<InputBytes>, form: boolean) {
         this.form = form;
         this.key = key;
-        this.paths = new SourcePaths(key.module, key.module);
+        this.paths = new SourcePaths(key.module, key.module, key.module);
         this.bytes = move(bytes);
     }
 }

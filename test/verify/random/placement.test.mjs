@@ -21,7 +21,7 @@ async function runner() {
         api.limitAnalysis(project, 512, 500000000, 100000);
         api.limitEvaluation(project, 10000000, 256, 33554432);
         api.addModule(project, "app", "entry", Buffer.from(text));
-        api.nameModule(project, "entry.ts", "entry.ts");
+        api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
         api.addRoot(project, "app", "entry");
         const result = api.checkSource(project);
         if (result.diagnostics.length) throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));

@@ -76,6 +76,9 @@ function invalidRow(inputs: List<SourceInput>, start: uint32): InputIssue | null
         if (!validLabel(rowAt(inputs, position).paths.logical)) return InputIssue.row("logicalPath");
     }
     for (let position = start; position < count; position += 1) {
+        if (!validLabel(rowAt(inputs, position).paths.physical)) return InputIssue.row("physicalPath");
+    }
+    for (let position = start; position < count; position += 1) {
         if (!validLabel(rowAt(inputs, position).paths.diagnostic)) return InputIssue.row("diagnosticPath");
     }
     for (let position = start; position < count; position += 1) {
