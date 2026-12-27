@@ -5,6 +5,13 @@ import { compileClient } from "../../bootstrap/client.mjs";
 let client;
 before(async () => { client = await compileClient("test/public/client.tsonic.ts"); });
 
+test("a discarded error cannot hide a nested error or a finding saved for later", () => {
+    for (const ceiling of [0, 1]) {
+        assert.equal(client.nestedTrial(ceiling), true);
+        assert.equal(client.withdrawn(ceiling), ceiling === 0 ? "limit SYN02" : "SYN02");
+    }
+});
+
 test("a limit shows the place and the requests that led there, from the last to the first", () => {
     const check = client.nested();
     assert.deepEqual([check.program, check.issue, check.diagnostics.length], [null, null, 0]);

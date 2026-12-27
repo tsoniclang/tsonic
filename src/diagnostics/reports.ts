@@ -319,7 +319,7 @@ export class Reports {
         if (this.stopped() || this.priorNodes !== null) return false;
         if (finding.span.key().language()) throw new Error("Finding in the source of the language");
         const site = this.made.site(finding.span);
-        if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
+        // An outer trial can discard its whole prefix. A nested check still needs its own findings.
         if (this.flowDepth === 0) {
             this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.span);
             if (this.refusal !== null) return false;
