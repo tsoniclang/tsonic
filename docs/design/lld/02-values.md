@@ -198,7 +198,7 @@ For the granted initial list append, keep suffix elements with their actual duti
 
 Read UTF-8 by scalar boundary. Use part 24, Tables of Unicode, for case and trim. Convert UTF-16 offsets by counting encoded units. Use strict decoding and `char::from_u32`. Apply part 0, Results, for all position and conversion cases.
 
-**`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16` and `at16` are functions of `runtime/text/position`. A local byte offset can replace position storage only for a fixed text already kept alive. Execute all required checks at the original operations, including bounds order.
+**`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16` and `at16` are functions of `runtime/text/position`. Retain both source claims even for two local searches of the same receiver. Check the sources and bounds order at the original operations.
 
 Use `number_text` for Join and Parse under part 0, Results. Keep the original numeric format through formatting and round from digits directly to that format.
 
