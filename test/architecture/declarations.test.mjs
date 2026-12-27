@@ -1,22 +1,20 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { before, test } from "node:test";
-import { createOptions } from "@tsonic/javascript";
-import { load, Project } from "../project/build.mjs";
+import { test } from "node:test";
+import * as api from "@tsonic/javascript";
+import { accepted, collect, prepared } from "../../scripts/project.mjs";
 
-before(load);
-
-// A library whose function adds its input to itself, and calls an external function.
-function program() {
-    const project = new Project(), main = project.module("main.ts"), events = project.module("events.ts");
-    project.external(events, "unused");
-    const run = project.external(events, "run", { start: 40 });
-    project.publish(main, "go", project.function(main, "go", code => {
-        const it = code.input(project.number);
-        code.external(run);
-        code.double(it);
-    }));
-    return { project, run: "run" };
+async function requestForGo() {
+    const text = `declare function unused(): void;
+declare function run(): void;
+export function go(x: int32): int32 { run(); return x + x; }`;
+    const rule = { fails: false, reenters: false, thread: "any", requires: "nothing" };
+    const named = { text, rules: { unused: rule, run: rule } };
+    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named };
+    const program = accepted(api, await collect(api, false, [root], {}));
+    const choices = api.createChoices();
+    api.selectName(choices, 0, "go");
+    return prepared(api, program, choices);
 }
 
 test("the declarations have the functions of the package, with the same inputs", async () => {
@@ -31,31 +29,34 @@ test("the package exposes a writable test flag that defaults to false", async ()
     const types = await readFile("compiler/target.d.ts", "utf8");
     assert.match(types, /export type JavaScriptOptions = Handle<"JavaScriptOptions"> & \{ test: boolean \};/);
     for (const worker of [false, true]) {
-        const options = createOptions(worker);
+        const options = api.createOptions(worker);
         assert.equal(options.test, false);
         options.test = true;
         assert.equal(options.test, true);
-        assert.equal(createOptions(worker).test, false);
+        assert.equal(api.createOptions(worker).test, false);
     }
 });
 
 test("the results have the fields that the declarations name", async () => {
     const types = await readFile("compiler/target.d.ts", "utf8");
     const fields = name => [...types.match(new RegExp("interface " + name + " \\{([^}]*)\\}"))[1].matchAll(/readonly (\w+):/g)].map(([, field]) => field);
-    const { project, run } = program();
-    project.link(run);
-    const output = project.done();
+    const request = await requestForGo();
+    const sites = api.externals(request);
+    assert.deepEqual(sites.map(site => site.name), ["run"]);
+    assert.deepEqual(Object.keys(sites[0]), fields("ExternalSite"));
+    const options = api.createOptions(false);
+    api.linkFunction(options, sites[0].id, "native", "./events.mjs", "named", "run");
+    const { project: output, diagnostic: failure } = api.emitJavaScript(request, options);
+    assert.equal(failure, null);
     assert.deepEqual(Object.keys(output), fields("JavaScriptProject"));
     assert.deepEqual(Object.keys(output.files[0]), fields("JavaScriptFile"));
     assert.deepEqual(Object.keys(output.exports[0]), fields("JavaScriptExport"));
     assert.deepEqual(Object.keys(output.bindings[0]), fields("JavaScriptBinding"));
-    assert.deepEqual(Object.keys(program().project.externals()[0]), fields("ExternalSite"));
-    const { diagnostic } = program().project.emit();
+    const { diagnostic } = api.emitJavaScript(request, api.createOptions(false));
     assert.deepEqual([diagnostic.code, Object.keys(diagnostic.site)], ["JS_PROVIDER", ["instance", "source", "start"]]);
 });
 
 test("native sites preserve the class even when an opaque id suggests a different one", async () => {
-    const api = await import("@tsonic/javascript");
     const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
     const text = `declare class Box { constructor(); static make(): Box; size(): int32; }
 export function run(): int32 { const b = new Box(); return Box.make().size(); }`;
