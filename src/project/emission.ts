@@ -100,7 +100,7 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
     const attribute = checkAttributes(program, request.selection.attributes);
     if (attribute !== null) return refused(attribute);
     const layout = new Layout(program, request.selection, options.profile.same(profileWorker), options.test);
-    const functions = selectLinks(program, layout.shapes, request.externals, request.origins, options.links);
+    const functions = selectLinks(request, layout.shapes, options.links);
     if (is<Refusal>(functions)) return refused(functions);
     const owner = checkOwners(program, layout);
     if (owner !== null) return refused(owner);

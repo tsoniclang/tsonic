@@ -1,20 +1,20 @@
-import type { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { IdList } from "@base/identity/list";
 import type { ExternalId, ExternalKey } from "@core/storage/key";
-import type { Origin } from "@core/storage/origin";
+import type { JavaScriptRequest } from "./request.js";
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import { Supply } from "@program/targets/supply";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { concat } from "../platform/format.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { ObjectShape, replaceable, type Shapes } from "../layout/model/shape.js";
 import type { FloatLiteral, Keyword, TextLiteral, TruthLiteral } from "../tree/literal.js";
 import { type Conversion, ConversionCheck, Conversions, convertSpread, present, unknown } from "./conversion.js";
-import { codeProvider } from "./diagnostic.js";
+import { codeProvider, inBody } from "./diagnostic.js";
 import { NativeValues } from "./native.js";
 
 // How a function without a body is called.
@@ -380,9 +380,10 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
     return false;
 }
 
-// The link of every function without a body that is used. `origins` has the first use of each.
-export function selectLinks(program: Program, shapes: Shapes, used: IdList<ExternalKey>, origins: List<Origin>,
-    supplied: SuppliedLinks): FunctionLinks | Refusal {
+// The link of every function without a body that is used. The demand names the first use.
+export function selectLinks(request: JavaScriptRequest, shapes: Shapes, supplied: SuppliedLinks): FunctionLinks | Refusal {
+    const program: borrow<Program> = request.program;
+    const used: borrow<IdList<ExternalKey>> = request.externals;
     let ids = createList<string>();
     for (let position: uint32 = 0; position < rowCount(supplied.functions); position += 1) appendRow(ids, rowAt(supplied.functions, position).id);
     const supply = new Supply(program, used, ids);
@@ -400,11 +401,12 @@ export function selectLinks(program: Program, shapes: Shapes, used: IdList<Exter
             const count = wanted(program, external, link);
             if (count === null || !links.add(id, supplied, found, count) || !links.fits(program, shapes, external, link, check)) {
                 problem = " has a link that does not fit its inputs";
-            }
-            else if (link.form.native && lendsTask(program, external, links.native)) problem = " gets a task that it does not own";
+            } else if (link.form.native && lendsTask(program, external, links.native)) problem = " gets a task that it does not own";
         }
         if (problem === null) continue;
-        return new Refusal(codeProvider, concat(external.name, problem), siteOf(program, rowAt(origins, position)));
+        const demand = rowAt(request.selection.demand, request.providerUses.at(position));
+        const refusal = new Refusal(codeProvider, concat(external.name, problem), siteOf(program, demand.origin));
+        return demand.body === null ? refusal : inBody(program, demand.body, refusal);
     }
     return move(links);
 }

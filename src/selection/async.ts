@@ -20,7 +20,7 @@ import { kindCallable, kindTask } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
-import { codeTask, codeThen } from "./diagnostic.js";
+import { codeTask, codeThen, inBody } from "./diagnostic.js";
 import type { JavaScriptRequest } from "./request.js";
 
 // A class method is a separate function. Only a property on the result participates in promise resolution.
@@ -179,7 +179,7 @@ export function checkAsync(program: Program, layout: Layout, request: JavaScript
     const fields = taskFields(program, request.selection);
     for (let i: uint32 = 0; i < request.bodies.count(); i += 1) {
         const result = bodyOf(program, layout, request.bodies.at(i), fields);
-        if (result !== null) return result;
+        if (result !== null) return inBody(program, request.bodies.at(i), result);
     }
     return null;
 }

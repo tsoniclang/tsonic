@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Constant, ConstantId } from "@core/storage/constant";
-import type { DeliveryId, DeliveryKey, ExternalId, ExternalKey, InstanceId, ModuleConstantId } from "@core/storage/key";
+import type { DeliveryId, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
 import type { PatternText } from "@patterns/pattern";
@@ -12,11 +12,11 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { concat } from "../../platform/format.js";
 import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
-import { codeLimit } from "../../selection/diagnostic.js";
+import { codeLimit, inInstance } from "../../selection/diagnostic.js";
 import { accessNamed, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
@@ -27,14 +27,20 @@ import { ConstantItem, Import, type ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
 import { invoke, reference } from "./expression.js";
 
-// A helper retains the origin of the function or constant that first requested it.
+// Remember the requesting item itself. Several instances can share a source span.
+type ItemId = InstanceId | ModuleConstantId;
+
+export function itemOrigin(program: Program, item: ItemId): Origin {
+    return is<Id<InstanceKey>>(item) ? program.instance(item).origin : program.constant(item).origin;
+}
+
 class Request implements ImplicitlyCopyable {
     readonly row: uint32;
-    readonly origin: Origin | null;
+    readonly item: ItemId | null;
 
-    constructor(row: uint32, origin: Origin | null) {
+    constructor(row: uint32, item: ItemId | null) {
         this.row = row;
-        this.origin = origin;
+        this.item = item;
     }
 }
 
@@ -61,7 +67,7 @@ class Known {
     }
 
     // Adds the binding of something that the module has to write.
-    request(this: mut<Known>, row: uint32, binding: Id<Binding>, from: Origin | null): void {
+    request(this: mut<Known>, row: uint32, binding: Id<Binding>, from: ItemId | null): void {
         this.add(row, binding);
         appendRow(this.unwritten, new Request(row, from));
     }
@@ -105,12 +111,12 @@ export class Link {
     // By binding: is it never assigned again.
     private unassigned: Uint32Vector;
     private runtimeFiles: List<RuntimeFile>;
-    private origin: Origin | null;
+    private current: ItemId | null;
     // The type whose function is written now, or null.
     subject: TypeId | null;
     // The first limit that is exceeded.
     private problem: string | null;
-    private problemAt: Origin | null;
+    private problemAt: ItemId | null;
 
     constructor(program: Program, links: Links, file: uint32) {
         this.links = links;
@@ -141,7 +147,7 @@ export class Link {
         this.values = new Known();
         this.unassigned = new Uint32Vector(0xffff_ffff);
         this.runtimeFiles = createList<RuntimeFile>();
-        this.origin = null;
+        this.current = null;
         this.subject = null;
         this.problem = null;
         this.problemAt = null;
@@ -166,9 +172,9 @@ export class Link {
     }
 
     // A function or a constant of the program is written next.
-    begin(this: mut<Link>, program: Program, origin: Origin): void {
-        this.origin = origin;
-        this.from(program, origin);
+    begin(this: mut<Link>, program: Program, item: ItemId): void {
+        this.current = item;
+        this.from(program, itemOrigin(program, item));
     }
 
     // What is added to the tree from now on comes from this place. Resolve the path and position in the same module.
@@ -182,20 +188,22 @@ export class Link {
     }
 
     // The function or the constant that is written now, or that asked for what is written now.
-    cause(): Origin | null { return this.origin; }
+    cause(): ItemId | null { return this.current; }
 
     // Remembers that the module cannot be written.
     refuse(this: mut<Link>, message: string): void {
         if (this.problem !== null) return;
         this.problem = message;
-        this.problemAt = this.origin;
+        this.problemAt = this.current;
     }
 
     refusal(program: Program): Refusal | null {
         const message = this.problem;
-        const origin = this.problemAt;
+        const item = this.problemAt;
         if (message === null) return null;
-        return new Refusal(codeLimit, message, origin === null ? null : siteOf(program, origin));
+        const site = item === null ? null : siteOf(program, itemOrigin(program, item));
+        const refusal = new Refusal(codeLimit, message, site);
+        return is<Id<InstanceKey>>(item) ? inInstance(program, item, refusal) : refusal;
     }
 
     private use(this: mut<Link>, name: string, link: ImportLink | null): Id<Binding> {
@@ -292,7 +300,7 @@ export class Link {
             return imported;
         }
         const binding = this.declare(name);
-        this.externals.request(id.position, binding, this.origin);
+        this.externals.request(id.position, binding, this.current);
         return binding;
     }
 
@@ -316,7 +324,7 @@ export class Link {
         const known = this.copies.at(type.position);
         if (known !== null) return known;
         const binding = this.declare("copy");
-        this.copies.request(type.position, binding, this.origin);
+        this.copies.request(type.position, binding, this.current);
         return binding;
     }
 
@@ -325,7 +333,7 @@ export class Link {
         const known = this.releases.at(type.position);
         if (known !== null) return known;
         const binding = this.declare("release");
-        this.releases.request(type.position, binding, this.origin);
+        this.releases.request(type.position, binding, this.current);
         return binding;
     }
 
@@ -334,7 +342,7 @@ export class Link {
         const known = this.steps.at(type.position);
         if (known !== null) return known;
         const binding = this.declare("step");
-        this.steps.request(type.position, binding, this.origin);
+        this.steps.request(type.position, binding, this.current);
         return binding;
     }
 
@@ -343,7 +351,7 @@ export class Link {
         const known = this.loads.at(type.position);
         if (known !== null) return known;
         const binding = this.declare("load");
-        this.loads.request(type.position, binding, this.origin);
+        this.loads.request(type.position, binding, this.current);
         return binding;
     }
 
@@ -351,7 +359,7 @@ export class Link {
         const known = this.stores.at(type.position);
         if (known !== null) return known;
         const binding = this.declare("store");
-        this.stores.request(type.position, binding, this.origin);
+        this.stores.request(type.position, binding, this.current);
         return binding;
     }
 
@@ -360,7 +368,7 @@ export class Link {
         const known = this.views.at(id.position);
         if (known !== null) return known;
         const binding = this.declare(name);
-        this.views.request(id.position, binding, this.origin);
+        this.views.request(id.position, binding, this.current);
         return binding;
     }
 
@@ -369,7 +377,7 @@ export class Link {
         const known = this.objects.at(type.position);
         if (known !== null) return known;
         const binding = this.declare("give");
-        this.objects.request(type.position, binding, this.origin);
+        this.objects.request(type.position, binding, this.current);
         return binding;
     }
 
@@ -378,8 +386,8 @@ export class Link {
         const known = taking ? this.received.at(type.position) : this.given.at(type.position);
         if (known !== null) return known;
         const binding = this.declare(taking ? "receive" : "give");
-        if (taking) this.received.request(type.position, binding, this.origin);
-        else this.given.request(type.position, binding, this.origin);
+        if (taking) this.received.request(type.position, binding, this.current);
+        else this.given.request(type.position, binding, this.current);
         return binding;
     }
 
@@ -388,14 +396,14 @@ export class Link {
         const known = this.values.at(id.position);
         if (known !== null) return known;
         const binding = this.declare("constant");
-        this.values.request(id.position, binding, this.origin);
+        this.values.request(id.position, binding, this.current);
         return binding;
     }
 
     // The next request is written now.
     private start<Row>(this: mut<Link>, request: Request | null): Id<Row> | null {
         if (request === null) return null;
-        this.origin = request.origin;
+        this.current = request.item;
         this.tree.from(0);
         this.subject = null;
         return new Id<Row>(request.row);

@@ -2,7 +2,6 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
-import type { Origin } from "@core/storage/origin";
 import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
@@ -30,7 +29,7 @@ export class JavaScriptRequest {
     readonly program: borrow<Program, program>;
     readonly selection: Selection;
     externals: IdList<ExternalKey>;
-    origins: List<Origin>;
+    providerUses: Uint32Vector;
     bodies: Uint32Vector;
     linkedInstances: Uint32Vector;
     linkedConstants: Uint32Vector;
@@ -38,7 +37,7 @@ export class JavaScriptRequest {
     constructor(program: Program, selection: owned<Selection>) {
         this.program = program;
         this.externals = new IdList<ExternalKey>();
-        this.origins = createList<Origin>();
+        this.providerUses = new Uint32Vector(0xffff_ffff);
         this.bodies = new Uint32Vector(0xffff_ffff);
         this.linkedInstances = zeros(program.instances());
         this.linkedConstants = zeros(program.constants());
@@ -47,7 +46,7 @@ export class JavaScriptRequest {
             const id = row.subject;
             if (row.reason === "External" && is<Id<ExternalKey>>(id)) {
                 this.externals.append(id);
-                appendRow(this.origins, row.origin);
+                this.providerUses.append(i);
             } else if (row.reason === "Code") {
                 if (is<Id<InstanceKey>>(id)) this.bodies.append(selection.bodies.instance(id));
                 if (is<Id<ClosureKey>>(id)) this.bodies.append(selection.bodies.closure(id));

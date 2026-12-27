@@ -488,3 +488,18 @@ test("a conversion must fit each part of the closed callback before emission", a
         assert.equal(site.start, text.lastIndexOf("apply"));
     }
 });
+
+test("a provider refusal names the first demanding application through its closure too", async () => {
+    for (const body of ["missing();", "const run = (): void => { missing(); }; run();"]) {
+        const header = "declare function missing(): void; function relay<T>(n: T): void { " + body + " } ";
+        const run = "export function run(): void { relay<int32>(1); relay<string>('x'); }";
+        const other = "export function other(): void { relay<string>('x'); relay<int32>(1); }";
+        const program = await project({ "main.ts": header + run + other }, { rules: { "main.ts": { missing: quiet } } });
+        for (const [name, argument] of [["run", "int32"], ["other", "string"]]) {
+            const { code, message, site } = diagnostic(program, [name]);
+            assert.equal(code, "JS_PROVIDER");
+            assert.equal(message, "missing has no link in relay<" + argument + ">");
+            assert.equal(site.start, header.lastIndexOf("missing"));
+        }
+    }
+});
