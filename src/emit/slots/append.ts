@@ -5,8 +5,8 @@ import { useTake, usePut } from "@core/bodies/verified";
 import { Site } from "@program/reads/nesting";
 import type { OperationId } from "@core/operations/operation";
 import type { Plan } from "./plan.js";
-import { Binary, Invoke, Cast, Negated, Reference, NumericCall, MemberCall, CollectionCall, TextCall, type Expression } from "../../tree/expression.js";
-import { Assign, If, Line, type Statement } from "../../tree/statement.js";
+import { Aggregate, Binary, Invoke, Cast, Negated, Reference, NumericCall, MemberCall, CollectionCall, TextCall, type Operand, type Expression } from "../../tree/expression.js";
+import { Assign, If, Line, Try, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
 export function location(plan: Plan, id: OperationId): Line {
@@ -112,34 +112,78 @@ function fold(eligible: uint32, previous: Statement, next: mut<Assign | If>): ui
 }
 
 
-function retarget(previous: mut<Statement>, slot: uint32, dest: uint32, claim: boolean): boolean {
-    if (!is<Assign>(previous) || !previous.install || previous.bind) return false;
+// Only physical transfers can be placed inside a call's failure guard.
+// Every other input is already a checked value. No conversion or receiver
+// operation can fail between producing the owner and handing it over.
+function handoff(previous: Statement, slot: uint32, next: mut<Expression>): boolean {
+    if (!is<Assign>(previous) || !previous.install || previous.bind || previous.collect) return false;
     const target: borrow<Reference | null> = previous.target;
     if (target === null || target.constant || target.slot !== slot || target.fields.count !== 0) return false;
-    if (claim) {
-        const value: borrow<Expression> = previous.value;
-        if (!is<Reference>(value) || !value.retain || value.take || value.materialize !== null) return false;
-        previous.install = false;
+    const read: borrow<Expression> = previous.value;
+    if (!is<Reference>(read) || read.take === read.retain || read.lend || read.address ||
+        read.materialize !== null || read.arm !== null || read.descriptor) return false;
+    if (is<Aggregate>(next)) {
+        if (next.armIndex === null || next.armIndex === 0 || next.items.count !== 1) return false;
+        const item = consuming(next.items[0], slot, read);
+        if (item === null) return false;
+        next.items[0] = move(item);
+        return true;
     }
+    if (is<Invoke>(next) && next.callee === null) return argumentsAt(next.arguments, next.modes, slot, read);
+    if (is<CollectionCall>(next)) return argumentsAt(next.arguments, null, slot, read);
+    if (is<MemberCall>(next) && next.receiver.fields.count === 0) return argumentsAt(next.arguments, null, slot, read);
+    return false;
+}
+
+function argumentsAt(inputs: mut<Operand[]>, modes: string[] | null, slot: uint32, read: Reference): boolean {
+    for (const input of inputs) {
+        if (is<Reference>(input) && (input.materialize !== null || input.retain || input.fields.count !== 0)) return false;
+    }
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        if (modes !== null && modes[i] !== "") continue;
+        const item = consuming(inputs[i], slot, read);
+        if (item === null) continue;
+        inputs[i] = move(item);
+        return true;
+    }
+    return false;
+}
+
+function consuming(value: Expression, slot: uint32, read: Reference): Reference | null {
+    if (!is<Reference>(value) || value.constant || value.slot !== slot || value.fields.count !== 0 || !value.take) return null;
+    if (value.lend || value.arm !== null || value.materialize !== null || value.retain || value.address || value.descriptor) return null;
+    let result = new Reference(read.slot);
+    result.constant = read.constant;
+    result.borrowed = read.borrowed;
+    result.retain = read.retain;
+    result.take = read.take;
+    for (const field of read.fields) result.fields.add(field);
+    return move(result);
+}
+
+function retarget(previous: mut<Statement>, slot: uint32, dest: uint32, result: boolean): boolean {
+    if (!is<Assign>(previous) || !previous.install || previous.bind || previous.collect) return false;
+    const target: borrow<Reference | null> = previous.target;
+    if (target === null || target.constant || target.slot !== slot || target.fields.count !== 0) return false;
+    previous.install = result;
     previous.target = new Reference(dest);
     return true;
 }
 
-// FirstStore takes the protected result or a copied Shared descriptor. The
-// producer still runs at its original site, before any outgoing cleanup.
+// FirstStore provides an empty home. Results keep their protection through
+// return and loss. A local is initialized at the original producer site.
 export function forwardStore(plan: Plan, id: OperationId, routine: mut<Routine>, store: Assign): boolean {
     const dest: borrow<Reference | null> = store.target;
     const input: borrow<Expression> = store.value;
-    if (dest === null || dest.constant || dest.fields.count !== 0 || store.bind || routine.outcome !== null) return false;
+    if (dest === null || dest.constant || dest.fields.count !== 0 || !store.install || store.bind || routine.outcome !== null) return false;
     if (!is<Reference>(input) || input.constant || input.fields.count !== 0 || !input.take) return false;
     if (routine.statements.count === 0) return false;
     const from = new Id<Slot>(input.slot);
     const source = plan.code.body.slot(from);
     const result = plan.code.body.slot(new Id<Slot>(dest.slot));
-    if (!isTemporary(source) || !source.type.same(result.type)) return false;
+    if (!isTemporary(source) || !source.content.owned() || !result.content.owned() || !source.type.same(result.type)) return false;
     const target = routine.slots[dest.slot];
-    const claim = target.type.handle === "Shared" && isLocal(result) && target.storage(result.scope.position);
-    if (!claim && (!isResult(result) || !target.type.union)) return false;
+    if (!isResult(result) && (!isLocal(result) || !target.storage(result.scope.position))) return false;
     const uses = plan.code.uses(id);
     for (let i: uint32 = 0; i < uses.count; i += 1) {
         const use = plan.code.use(plan.code.at(uses, i));
@@ -150,7 +194,7 @@ export function forwardStore(plan: Plan, id: OperationId, routine: mut<Routine>,
         let previous = routine.statements.count;
         while (previous !== 0 && is<Line>(routine.statements[previous - 1])) previous -= 1;
         if (previous === 0) return false;
-        if (!retarget(routine.statements[previous - 1], input.slot, dest.slot, claim)) return false;
+        if (!retarget(routine.statements[previous - 1], input.slot, dest.slot, isResult(result))) return false;
         routine.omitted.add(input.slot);
         return true;
     }
@@ -174,6 +218,15 @@ export function append(plan: Plan, id: OperationId, routine: mut<Routine>, item:
         if (slot === null) continue;
         const answer = plan.nesting.at(new Site(id, use.order));
         if (answer === null || !answer.here) continue;
+        if (use.action.same(useTake) && routine.outcome === null && is<Assign>(item) && isTemporary(plan.code.body.slot(slot))) {
+            let before = count;
+            const guard: borrow<Statement> = routine.statements[before - 1];
+            if (is<Try>(guard) && guard.operation !== null && guard.operation === id.position) before -= 1;
+            if (before !== 0 && handoff(routine.statements[before - 1], slot.position, item.value)) {
+                routine.omitted.add(slot.position);
+                break;
+            }
+        }
         const replaced = fold(slot.position, routine.statements[count - 1], item);
         if (replaced === null) continue;
         routine.omitted.add(replaced);

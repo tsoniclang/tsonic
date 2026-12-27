@@ -220,3 +220,57 @@ export function main(): void {
     assert.equal(code.match(/data = Allocation\.Create<byte>\(O\d+\)/g)?.length, 1);
     assert.match(code, /internal readonly ref (T\d+) f0 [^\n]+\n[^\n]+\n    internal readonly ref \1 f1 /);
 });
+
+test("a single owned input moves to the call only after all failing inputs settle", () => {
+    const code = run(`class Tick {
+    ends: Shared<Atomic<int32>>;
+    constructor(ends: Shared<Atomic<int32>>) { this.ends = copy(ends); }
+    @drop end(this: mut<Tick>): void { this.ends.value.store(this.ends.value.load() + 1); }
+}
+function mayFail(fail: boolean): int32 {
+    if (fail) throw new Error("before");
+    return 1;
+}
+function saveFirst(item: owned<Shared<Tick>>, n: int32): void {
+    if (n !== 1) throw new Error("first");
+}
+function saveLast(n: int32, item: owned<Shared<Tick>>): void {
+    if (n !== 1) throw new Error("last");
+}
+function attempt(ends: Shared<Atomic<int32>>, first: boolean, fail: boolean): void {
+    const item = new Shared<Tick>(new Tick(ends));
+    if (first) saveFirst(copy(item), mayFail(fail));
+    else saveLast(mayFail(fail), copy(item));
+}
+export function main(): void {
+    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    for (let i: int32 = 0; i < 4; i += 1) {
+        const fail = i >= 2;
+        try {
+            attempt(ends, i === 0 || i === 2, fail);
+            if (fail) throw new Error("missing");
+        } catch (e) { if (!fail || e.message !== "before") throw move(e); }
+        if (ends.value.load() !== i + 1) throw new Error("release");
+    }
+}`);
+    assert.match(code, /v(\d+)\.Set\(v\d+\.Copy\(\)\);[^]*?v\d+ = F\d+\(v\d+\);[^]*?F\d+\(v\1\.Take\(\), v\d+\);[^]*?v\1\.End\(\);/);
+    assert.match(code, /F\d+\((?:in )?v\d+, v\d+\.Copy\(\)\);/);
+});
+
+test("a local, a result and a tagged arm take a single copy directly", () => {
+    const code = run(`class Row {
+    name: string;
+    constructor(name: string) { this.name = copy(name); }
+}
+function label(row: Row): string { return copy(row.name); }
+function arm(row: Row): string | null { return copy(row.name); }
+export function main(): void {
+    const row = new Row("ok");
+    const local = copy(row.name);
+    const tag = arm(row);
+    if (local !== "ok" || label(row) !== "ok" || tag === null || tag !== "ok") throw new Error("copy");
+}`);
+    assert.match(code, /v\d+ = v\d+\.f0\.Copy\(\);/);
+    assert.match(code, /v(\d+)\.Set\(v\d+\.f0\.Copy\(\)\);\s+goto L\1_give;/);
+    assert.match(code, /\.Payload \{ a\d+ = v\d+\.f0\.Copy\(\) \}/);
+});
