@@ -46,7 +46,9 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): List<Reta
         const root = code.body.place(step.place).root;
         if (!is<Id<Slot>>(root)) continue;
         if (frame.building(root) && frame.assembled) continue;
-        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) appendRow<Retained>(kept, step.place);
+        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual || frame.layout.releasing.has(step.type)) {
+            appendRow<Retained>(kept, step.place);
+        }
     }
     return move(kept);
 }

@@ -405,3 +405,21 @@ test("placement nests the last arithmetic operand without delaying a checked err
     assert.match(body, /match .*div/);
     assert.ok(body.indexOf("div") < body.indexOf("wrapping_add"));
 });
+
+test("a write consumes the old owner before the install, once per assignment", () => {
+    const { project, diagnostic } = emit(`
+        class TicketOwner {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop close(this: mut<this>): void { this.n = 0; }
+        }
+        export function read(n: int32): int32 {
+            let first = new TicketOwner(n);
+            first = new TicketOwner(n + 1);
+            return first.n;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /Release::release\((_v\d+)\);\s+\1 = _v\d+;/);
+});

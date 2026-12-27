@@ -102,7 +102,7 @@ export class Layout {
             if (contents.containsLoan(type) || contents.functions(type) || contents.interfaces(type) ||
                 (row !== null && row.form.external !== null) || kind.same(kindSlice) ||
                 kind.same(kindTask) || steps(kind)) local.replace(i, 1);
-            if (contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
+            if ((row !== null && row.form.external !== null) || contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         contents.named().spread(local);
         this.local = move(local);

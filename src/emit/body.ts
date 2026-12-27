@@ -9,7 +9,7 @@ import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
 import { detach, launch, wait } from "./control/suspend.js";
-import { starts, boundary } from "./control/control.js";
+import { starts, boundary, replacements } from "./control/control.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { Background, Await, Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
@@ -99,6 +99,8 @@ export class Writer {
                 this.ending.flags.declare(tree, this.ending.plan, op.mark, out);
                 const reason = this.write(tree, program, op.body, this.outline.inside(id), out);
                 if (reason !== null) return reason;
+            } else if (is<Write>(op)) {
+                this.ending.paths(tree, replacements(code, id), false, out);
             } else if (is<Begin>(op) && this.frame.assembled && this.frame.building(op.result)) {
                 // The constructor transfers its field locals at the selected Caller.
             } else if (is<Complete>(op)) {
@@ -151,7 +153,7 @@ export class Writer {
         if (is<Widen>(op)) return widen(tree, this.frame, program, code, op);
         if (is<Join>(op)) return join(tree, this.frame, program, code, op);
         if (is<Call>(op)) return call(tree, this.ending, program, code, id);
-        if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op) || is<Write>(op)) return transfer(tree, this.frame, program, code, op);
+        if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op)) return transfer(tree, this.frame, program, code, op);
         if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
         if (is<Protect>(op)) return this.protectedBlock(tree, program, code, id, op);
         if (!is<Choose>(op) && !is<Loop>(op)) return null;

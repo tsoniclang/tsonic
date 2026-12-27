@@ -1,6 +1,6 @@
 import type { ActionId } from "@core/bodies/release";
 import { Edge, type EdgeWay } from "@core/bodies/edge";
-import { type ClosingId, Empty, EnterBody, FailedEnd, Possible, type StartId, Suspend, type WaitingId } from "@core/bodies/ways";
+import { type ClosingId, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Suspend, type WaitingId } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
@@ -19,6 +19,19 @@ export function starts(code: Verified, op: OperationId, way: EdgeWay | null): Id
         if (way === null ? !is<Suspend>(site) : !is<Edge>(site) || !site.way.same(way)) continue;
         if (is<Possible>(code.answer(id))) ids.append(id);
     }
+    return move(ids);
+}
+
+// Replace has a separate route even for a first store. Only its Install
+// consumes the held input. An impossible context has no occupancy.
+export function replacements(code: Verified, op: OperationId): IdList<Start> {
+    let ids = new IdList<Start>();
+    const run = code.starts(op);
+    for (let i: uint32 = 0; i < run.count; i += 1) {
+        const id = code.at(run, i);
+        if (is<Replace>(code.start(id).site) && is<Possible>(code.answer(id))) ids.append(id);
+    }
+    if (ids.count() === 0) throw new Error("Missing checked Replace");
     return move(ids);
 }
 
