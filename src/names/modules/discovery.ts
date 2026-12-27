@@ -31,12 +31,13 @@ export type Request = AddressId | ModuleId | null;
 
 // An entry of the ambient modules of a package. `place` is in its settings.
 export class AmbientRequest implements ImplicitlyCopyable {
-    readonly address: AddressId;
+    // Null for an invalid specifier already reported at its settings.
+    readonly address: AddressId | null;
     readonly owner: string;
     readonly specifier: string;
     readonly place: Span;
 
-    constructor(address: AddressId, owner: string, specifier: string, place: Span) {
+    constructor(address: AddressId | null, owner: string, specifier: string, place: Span) {
         this.address = address;
         this.owner = owner;
         this.specifier = specifier;
@@ -88,6 +89,7 @@ export class Discovery {
     // A module that every file of a package can use. It is asked for even if none does.
     ambient(this: mut<Discovery>, owner: string, specifier: string, place: Span, paths: mut<ModulePaths>, reports: mut<Reports>): void {
         if (!validPackagePath(specifier)) {
+            appendRow(this.ambients, new AmbientRequest(null, owner, specifier, place));
             reports.report(Finding.unavailable(issueLINK07, place, specifier, null));
             return;
         }
@@ -211,9 +213,10 @@ export class Discovery {
         }
         for (let position: uint32 = 0; position < rowCount(this.ambients); position += 1) {
             const row = rowAt(this.ambients, position);
-            const target = paths.destination(row.address);
+            const address = row.address;
+            const target = address === null ? null : paths.destination(address);
             if (target === null) {
-                if (open || paths.answered(row.address)) reports.report(paths.finding(row.address, row.place, row.specifier));
+                if (address !== null && (open || paths.answered(address))) reports.report(paths.finding(address, row.place, row.specifier));
                 closure.ambients.miss(row.owner);
                 continue;
             }

@@ -111,3 +111,24 @@ test("an entry that is no entry is refused", () => {
     api.useAmbient(project, "app", "g", "tsonic.json", 0, 1);
     assert.deepEqual(check(project).issue, ["IN10", "ambient"]);
 });
+
+test("a path in the ambient list has just its settings finding, confined to its package", () => {
+    const project = begin('import { h } from "l"; ' + use);
+    add(project, "l.ts", "export function h(): int32 { return unknown(); }", "lib");
+    api.mapModule(project, "app", "l", "lib", "l.ts");
+    api.useAmbient(project, "app", "./own", "tsonic.json", 3, 10);
+    const { diagnostics } = check(project);
+    assert.deepEqual(diagnostics.map(({ code, site, spelling }) => [code, site.module, spelling]), [
+        ["LINK07", "tsonic.json", "./own"], ["BIND04", "l.ts", "unknown"],
+    ]);
+});
+
+test("a local export asks ambient modules only for a name the whole file cannot explain", () => {
+    const project = begin([
+        'export { now as then, earlier, later, imported, free };',
+        'const now: int32 = 1; type earlier = int32; function later(): void {}',
+        'import { other as imported } from "h";',
+    ].join("\n"));
+    api.useAmbient(project, "app", "g", "tsonic.json", 0, 3);
+    assert.deepEqual(further(api.wantedModules(project).rows.find(row => row.specifier === "g")), ["free"]);
+});
