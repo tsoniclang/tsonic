@@ -203,14 +203,14 @@ export class Blocks {
     }
 }
 
-function edgeKind(way: EdgeWay): uint32 {
+function edgeKey(way: EdgeWay): uint32 | null {
     if (way.same(wayCompleted)) return 1;
     if (way.same(wayFailed)) return 2;
     if (way.same(wayClosed)) return 3;
     if (way.same(wayLeft)) return 4;
     if (way.same(wayYes)) return 5;
     if (way.same(wayNo)) return 6;
-    return way.same(wayEnded) ? 7 : 0;
+    return way.same(wayEnded) ? 7 : null;
 }
 
 function operationOf(site: Site): OperationId | null {
@@ -221,8 +221,8 @@ function operationOf(site: Site): OperationId | null {
     return null;
 }
 
-function siteKind(site: Site): uint32 {
-    if (is<Edge>(site)) return edgeKind(site.way);
+function siteKey(site: Site): uint32 | null {
+    if (is<Edge>(site)) return edgeKey(site.way);
     if (is<Replace>(site)) return 8;
     if (is<Shorten>(site)) return 9;
     if (is<Suspend>(site)) return 10;
@@ -244,7 +244,6 @@ function intern(keys: mut<PairIndex>, a: uint32, b: uint32): uint32 {
     return prior === null ? next : prior;
 }
 
-// Do not identify departures by their release lists or operation alone.
 // The waiting and closing links are both part of the local site key.
 class Starts {
     private sites: PairIndex;
@@ -263,12 +262,13 @@ class Starts {
         const site = start.site;
         const waiting = start.waiting;
         const closing = start.closing;
-        const key = intern(this.sites, siteKind(site), siteIndex(site));
+        const key = siteKey(site);
+        if (key === null) return false;
         const context = intern(this.contexts, waiting === null ? 0 : waiting.position + 1, closing === null ? 0 : closing.position + 1);
-        return this.keys.insert(key, context, index) === null;
+        return this.keys.insert(intern(this.sites, key, siteIndex(site)), context, index) === null;
     }
 
-    has(kind: uint32, position: uint32): boolean { return this.sites.lookup(kind, position) !== null; }
+    has(site: Site): boolean { const key = siteKey(site); return key !== null && this.sites.lookup(key, siteIndex(site)) !== null; }
 
     list(this: mut<Starts>, facts: Facts, blocks: Blocks, run: Run<Start>, owner: OperationId | ScopeId): boolean {
         if (!fits(run.first, run.count, facts.pool.count())) return false;
@@ -292,7 +292,7 @@ class Starts {
 
     complete(): boolean {
         for (let i: uint32 = 0; i < this.listed.count(); i += 1) if (this.listed.at(i) === 0) return false;
-        return this.has(11, 0);
+        return this.has(new EnterBody());
     }
 }
 
@@ -369,7 +369,7 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
     const start = facts.starts.at(id);
     const site = start.site;
     const answer = checked.answer(id);
-    if (!validAnswer(facts, answer) || siteKind(site) === 0) return false;
+    if (!validAnswer(facts, answer)) return false;
     const waiting = start.waiting;
     const closing = start.closing;
     if (waiting !== null && waiting.position >= facts.waiting.count()) return false;
@@ -557,23 +557,23 @@ function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean
         if (!starts.list(facts, blocks, checked.boundaries(id), id)) return false;
     }
     for (let i: uint32 = 0; i < facts.blocks.count(); i += 1) {
-        if (facts.blocks.at(new Id<Block>(i)).count === 0 && !starts.has(12, i)) return false;
+        if (facts.blocks.at(new Id<Block>(i)).count === 0 && !starts.has(new Empty(new Id<Block>(i)))) return false;
     }
     for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
         const action = facts.actions.at(new Id<Action>(i));
-        if (!validWork(checked, action) || (is<Possible>(action.failure) && !starts.has(13, i))) return false;
+        if (!validWork(checked, action) || (is<Possible>(action.failure) && !starts.has(new FailedEnd(new Id<Action>(i))))) return false;
     }
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         if (!starts.list(facts, blocks, checked.starts(id), id)) return false;
         const op = rows.operations.at(id).operation;
-        if (checked.completes(id) && !starts.has(1, i)) return false;
-        if (checked.fails(id) && !is<Leave>(op) && !starts.has(2, i)) return false;
-        if (is<Leave>(op) && !starts.has(4, i)) return false;
-        if (is<Choose>(op) && (!starts.has(5, i) || !starts.has(6, i))) return false;
-        if (is<Advance>(op) && !starts.has(7, i)) return false;
-        if (is<Write>(op) && !starts.has(8, i)) return false;
-        if (suspends(op) && (!starts.has(10, i) || !starts.has(3, i))) return false;
+        if (checked.completes(id) && !starts.has(new Edge(id, wayCompleted))) return false;
+        if (checked.fails(id) && !is<Leave>(op) && !starts.has(new Edge(id, wayFailed))) return false;
+        if (is<Leave>(op) && !starts.has(new Edge(id, wayLeft))) return false;
+        if (is<Choose>(op) && (!starts.has(new Edge(id, wayYes)) || !starts.has(new Edge(id, wayNo)))) return false;
+        if (is<Advance>(op) && !starts.has(new Edge(id, wayEnded))) return false;
+        if (is<Write>(op) && !starts.has(new Replace(id))) return false;
+        if (suspends(op) && (!starts.has(new Suspend(id)) || !starts.has(new Edge(id, wayClosed)))) return false;
     }
     return starts.complete();
 }
