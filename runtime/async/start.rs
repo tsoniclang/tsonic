@@ -13,6 +13,9 @@ pub fn plain(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
 }
 
 pub fn run_task(entry: impl Future<Output = Delivery<()>>) -> ExitCode {
+    // The loop adapters move their argument. Keep the root frame here,
+    // including in debug builds where each move needs its own stack slot.
+    let entry = pin!(entry);
     plain(|| crate::events::program(checked(move || entry, "main")))
 }
 
@@ -95,6 +98,24 @@ async fn entry<T, F: Future<Output = Delivery<T>>>(
 mod tests {
     use super::*;
     use std::{cell::Cell, task::{Context, Poll, Waker}};
+
+    #[test]
+    fn large_root_frame_stays_in_the_entry_thread() {
+        std::thread::Builder::new().stack_size(2 * 1024 * 1024).spawn(|| {
+            let bytes = [42u8; 96 * 1024];
+            let mut first = true;
+            let entry = poll_fn(move |cx| {
+                if std::mem::take(&mut first) {
+                    cx.waker().wake_by_ref();
+                    return Poll::Pending;
+                }
+                assert_eq!(std::hint::black_box(&bytes)[0], 42);
+                Poll::Ready(Delivery::Delivered(()))
+            });
+            assert!(std::mem::size_of_val(&entry) >= bytes.len());
+            assert_eq!(run_task(entry), ExitCode::SUCCESS);
+        }).unwrap().join().unwrap();
+    }
 
     #[test]
     fn only_an_admitted_entry_constructs_the_child() {
