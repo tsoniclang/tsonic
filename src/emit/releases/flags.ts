@@ -12,7 +12,6 @@ import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type ActionId, type Flag, type FlagChange, type FlagId } from "@core/bodies/release";
-import type { Verified } from "@core/bodies/verified";
 import { Possible, type StartId } from "@core/bodies/ways";
 import type { Projection } from "@program/targets/control/releases";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -20,14 +19,14 @@ import { type borrow, is, type mut, type uint32 } from "@platform/core";
 // Read changes at their original start or action. Projection has already
 // put the guarded assignments before the unconditional ones.
 export class Flags {
-    private readonly code: borrow<Verified, code>;
-    private readonly projection: borrow<Projection, projection>;
+    readonly source: borrow<Source, source>;
+    readonly projection: borrow<Projection, projection>;
     private bindings: IdList<Binding>;
     private flags: IdList<Flag>;
     private values: IdList<Expression>;
 
-    constructor(code: Verified, projection: Projection) {
-        this.code = code;
+    constructor(source: Source, projection: Projection) {
+        this.source = source;
         this.projection = projection;
         this.bindings = new IdList<Binding>();
         this.flags = new IdList<Flag>();
@@ -35,16 +34,16 @@ export class Flags {
     }
 
     name(this: mut<Flags>, frame: mut<Frame>): void {
-        for (let i: uint32 = 0; i < this.code.flagCount(); i += 1) {
+        for (let i: uint32 = 0; i < this.source.code.flagCount(); i += 1) {
             this.bindings.append(frame.link.tree.bindings.add(new Binding("flag")));
         }
     }
 
-    declare(frame: mut<Frame>, source: Source, scope: ScopeId): void {
+    declare(frame: mut<Frame>, scope: ScopeId): void {
         const flags: borrow<IdList<Flag>> = this.projection.flags(scope);
         for (let i: uint32 = 0; i < flags.count(); i += 1) {
             const id = flags.at(i);
-            const value = frame.link.tree.expressions.add(new TruthLiteral(source.code.flag(id).start));
+            const value = frame.link.tree.expressions.add(new TruthLiteral(this.source.code.flag(id).start));
             frame.statement(new Variable(this.bindings.at(id.position), value));
         }
     }
@@ -52,11 +51,11 @@ export class Flags {
     value(tree: mut<Tree>, flag: FlagId): ExpressionId { return reference(tree, this.bindings.at(flag.position)); }
 
     on(frame: mut<Frame>, operation: OperationId, way: EdgeWay): void {
-        const starts = this.code.starts(operation);
+        const starts = this.source.code.starts(operation);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
-            const id = this.code.at(starts, i);
-            const site = this.code.start(id).site;
-            if (!is<Edge>(site) || !site.way.same(way) || !is<Possible>(this.code.answer(id))) continue;
+            const id = this.source.code.at(starts, i);
+            const site = this.source.code.start(id).site;
+            if (!is<Edge>(site) || !site.way.same(way) || !is<Possible>(this.source.code.answer(id))) continue;
             this.apply(frame, id);
             return;
         }
@@ -64,13 +63,13 @@ export class Flags {
 
     apply(frame: mut<Frame>, at: StartId | ActionId): void {
         const changes: borrow<IdList<FlagChange>> = this.projection.changes(at);
-        for (let i: uint32 = 0; i < changes.count(); i += 1) this.set(frame, this.code.change(changes.at(i)));
+        for (let i: uint32 = 0; i < changes.count(); i += 1) this.set(frame, this.source.code.change(changes.at(i)));
     }
 
     before(this: mut<Flags>, frame: mut<Frame>, start: StartId): void {
         const changes: borrow<IdList<FlagChange>> = this.projection.changes(start);
         for (let i: uint32 = 0; i < changes.count(); i += 1) {
-            const flag = this.code.change(changes.at(i)).flag;
+            const flag = this.source.code.change(changes.at(i)).flag;
             const binding = frame.link.tree.bindings.add(new Binding(null));
             const old = this.value(frame.link.tree, flag);
             frame.statement(new Constant(binding, old));

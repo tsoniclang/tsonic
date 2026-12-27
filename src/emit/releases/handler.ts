@@ -7,14 +7,12 @@ import type { StartId } from "@core/bodies/ways";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Region } from "@program/targets/control/regions";
-import type { Projection } from "@program/targets/control/releases";
 import type { Binding } from "../../tree/binding.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Finalized, If, Protect, type Statement } from "../../tree/statement.js";
 import { binary, integer, reference } from "../frame/expression.js";
 import type { Flags } from "./flags.js";
 import type { Frame } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
 import { actions } from "./tails.js";
 
 export class Open implements ImplicitlyCopyable {
@@ -56,14 +54,13 @@ export function needsCase(code: Verified, scope: ScopeId, region: Region): boole
     return false;
 }
 
-export function protect(frame: mut<Frame>, source: Source, projection: Projection, flags: Flags, open: Open, region: Region,
-    body: IdList<Statement>): void {
+export function protect(frame: mut<Frame>, flags: Flags, open: Open, region: Region, body: IdList<Statement>): void {
     let end = new IdList<Statement>();
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const row = rowAt(region.cases, i);
-        const exit = interval(source.code, open.scope, row.starts.at(0));
+        const exit = interval(flags.source.code, open.scope, row.starts.at(0));
         if (exit === null || exit.first === null) continue;
-        const work = actions(frame, source, projection, flags, exit.first, exit.after);
+        const work = actions(frame, flags, exit.first, exit.after);
         if (work.count() === 0) continue;
         if (open.state === null) {
             for (let j: uint32 = 0; j < work.count(); j += 1) end.append(work.at(j));

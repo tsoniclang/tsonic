@@ -312,7 +312,7 @@ class Writer {
     }
 
     private scope(this: mut<Writer>, scope: ScopeId, block: Block): void {
-        this.scopes.flags.declare(this.frame, this.source, scope);
+        this.scopes.flags.declare(this.frame, scope);
         const region: borrow<Region | null> = this.projection.region(scope);
         if (region === null) {
             this.block(block);

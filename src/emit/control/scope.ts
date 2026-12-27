@@ -35,7 +35,7 @@ export class Scopes {
     constructor(source: Source, projection: Projection) {
         this.source = source;
         this.projection = projection;
-        this.flags = new Flags(source.code, projection);
+        this.flags = new Flags(source, projection);
         this.open = createList<Open>();
         this.pending = zeros(source.code.body.operationCount());
         this.names = new IdList<Binding>();
@@ -58,7 +58,7 @@ export class Scopes {
         const open = popRow(this.open);
         const region: borrow<Region | null> = this.projection.region(open.scope);
         if (region === null) throw new Error("Missing projected region");
-        protect(frame, this.source, this.projection, this.flags, open, region, body);
+        protect(frame, this.flags, open, region, body);
     }
 
     // The binding belongs to one activation of this Protect. A nested
@@ -205,6 +205,6 @@ export class Scopes {
     previous(frame: mut<Frame>, operation: OperationId): IdList<Statement> {
         const start = this.replaceStart(operation);
         if (start !== null) this.flags.apply(frame, start);
-        return actions(frame, this.source, this.projection, this.flags, this.first(operation), null);
+        return actions(frame, this.flags, this.first(operation), null);
     }
 }
