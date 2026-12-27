@@ -393,34 +393,34 @@ substitution in C# or a serialized signature. Refuse a missing owner.
 
 Give private types, constants, functions, closures, locals and labels
 distinct prefixes. Row numbers disambiguate private implementations only.
-A `static readonly` value belongs to its
-closed owner. Use declaration ids for references, including re-exports.
+Keep static readonly values with their closed owner. Use declaration ids even for re-exports.
 A private name never depends on a public spelling being globally unique.
 
-Keep one internal static partial class M0. Closures, dispatch tables and
-release helpers share private members. Separate classes would require
-wider access and cross-class qualification for the same closed rows.
+Keep closures, dispatch tables and release helpers private in one internal
+static partial class M0 to avoid wider access and cross-class qualification.
 Place methods by their definition module, including specializations.
 For multiple parts derive source names from the package instance and
 module name digest (module id for in-memory emission without a digest).
 M0.cs holds shared declarations or the entire single-part program.
 Split again before the next complete member group would exceed 8,192
 lines including the file wrapper. Keep a larger single group intact.
-Number the continuations within that module. No run-order dependency on C# static
-constructors. Build immutable constants from their known values and
-establish runtime-owned storage before calling user code.
+Number continuations per module. Initialize constants from known values and runtime
+storage before user code, independently of C# static constructor order.
 
-Mark generated C# with the auto-generated header. In the compiler's own
-Command.csproj disable EnableTrimAnalyzer, EnableAotAnalyzer and
-EnableSingleFileAnalyzer. These Roslyn passes duplicate expensive analysis
+Use the auto-generated header. Only the compiler's Command.csproj
+disables EnableTrimAnalyzer, EnableAotAnalyzer and EnableSingleFileAnalyzer. These Roslyn passes duplicate expensive analysis
 of closed generated code. Preserve the IL checks at NativeAOT publication
 and all ordinary compiler diagnostics. New project instructions explain
 these settings. Existing projects retain their analyzer choices.
 
-Read site and position from the supplied origin. Preserve every OriginRole.
-ImplicitCopy alone grants no substitution. A missing SlotName gets a
-synthetic local. For a present name without text retain its origin on
-that local. Otherwise escape the spelling and disambiguate by id.
+Private locals use vN by slot id. Use the supplied origins of operations
+and slots for #line and errors. Keep every role. ImplicitCopy alone grants no substitution.
+Keep authored names on public types, fields, methods and export parameters.
+Escape keywords with @. Encode nonidentifiers and the reserved Encoded_ prefix
+as Encoded followed by decimal scalars prefixed by underscores. Use Encoded_ArgN only for an input without a spelling.
+An export forwards its named arguments and refs to its private Encoded_CallN
+in one expression. Reserve the helper name against its own parameters.
+This keeps names like result, Text and M0 out of the sole conversion body.
 
 Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`.
 Skip pure moves, labels and declarations. For an invalid directive path
