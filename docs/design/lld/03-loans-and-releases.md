@@ -157,7 +157,7 @@ Preserve the hook and part order. Schedule pending work last first on the stack.
 | --- | --- |
 | class, record | the hook, then the parts as above |
 | array, list | if it is not empty: it goes into the list itself, and above it the element that it has popped |
-| map, set | retain the live insertion order. Detach the last entry, advance the cursor, push continuation, then key, then value work. Pop value and all descendants before key, even after failure. A set pushes only key work. |
+| map, set | Take the last live key from a temporary array of keys in insertion order. Detach its cell. Push one continuation retaining that key, then its value work. Finish all descendants before releasing the key and selecting the next, even on failure. Keys have only GC work. A set needs no code. Test remaining map size at each failing child. |
 | union | enqueue the actual payload's step, if any |
 | `Shared` | `if (leave(value))`, the value inside goes into the list |
 | `Mutex` | the value inside goes into the list. The mutex itself needs nothing. |

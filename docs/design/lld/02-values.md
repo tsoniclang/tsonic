@@ -242,7 +242,7 @@ on either side of the threshold.
 | `m.clear()` | `m.clear()`, or `clearMap(m, release)` if the values have something to release. A map releases itself in the same way. |
 | `m.reserve(n)` | Evaluate the receiver and n in order including effects, failures and ends. No capacity call. |
 
-On a hit keep the original cell. Implement P0 `builtPut` with the old end in `try` and assignment in `finally`. Propagate its saved failure after installation. Use the checked key claims of P0 map and set calls for replacement, removal and set membership. Clear saves cells in insertion order and empties the map before reverse disposal. End the value before its key, including after failure.
+On a hit keep the original cell. Implement P0 `builtPut` with the old end in `try` and assignment in `finally`. Propagate its saved failure after installation. Use the checked key claims of P0 map and set calls for replacement, removal and set membership. For visible ends, clear and whole-map disposal use the same reverse traversal as [part 3](03-loans-and-releases.md#9-deep-structures). Save the keys once. Detach one cell at a time. Retain its key until its full value has ended, even on failure.
 
 The loop over a map or a set is in [part 4](04-functions.md#9-loops-over-values).
 
