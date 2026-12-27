@@ -283,14 +283,32 @@ Fail the suffix before Replace and a temporary end after Replace. Check
 old then installed value in catch, exact end order and one release per
 claim. Test `s=s+s` for both reads without a linear bound.
 
-The groups are basics, text growth, lists, operations and waits. Keep a
-matching `Hand.cs` next to each `main.ts`. Select the generated probe by
+The groups are basics, text growth, lists, operations and waits. Read
+the five sources in shared test/cost directly from the host. Keep only
+`Hand.cs` in each group and the native clock in waits. Copy the shared
+clock declaration and rules beside waits in the temporary project. Reject
+missing, extra or duplicate pairs. Select the generated probe by
 its source line. Fail if the binding is missing or ambiguous. The driver
 compiles both sides into one Release application with tiering disabled.
 It first compares results, warms both methods, then alternates order in
 15 pairs. Print the repeat count and raw ticks for each pair. Divide the
 best generated time by the best handwritten time, even when they occur
 in different pairs.
+For the eight extra waits pairs use 100,000 inputs. Compare the ready
+and periodic async generators with C# async iterators and await foreach.
+Use foreach with a wait in its body for the third pair. Use yield return
+inside foreach for delegation and both recursive branches. Pass an
+enumerable by value, store it in a value field, or break early and take
+a fresh sequence for the second loop. Never replay a consumed cursor.
+Both sides use the same dispatcher and clock. Each tick yields once
+and counts its continuation on that loop. Join pending work by pumping
+the loop. Compare both sums and completed turns for each invocation.
+Require zero turns except 98 for asyncWaiting and 65 for bodyWaiting.
+Keep the original items and nested pairs and their inputs.
+
+For labelledBreak use the owners input and the same reference type in
+hand C#. A goto leaves both inner loops and skips the row addition.
+Include the outer loop, both owner selections and the same index checks.
 List spread measurements include setup and consumption on both sides.
 Treat them as whole operations. Inspect the spread itself separately
 before drawing conclusions about bandwidth. The fixture for ordinal

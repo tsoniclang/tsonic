@@ -302,19 +302,15 @@ this list against the checkout in both directions.
         cases.mjs
         cost.test.mjs
         basics/
-          main.ts
           Hand.cs
         growth/
-          main.ts
           Hand.cs
         lists/
-          main.ts
           Hand.cs
         operations/
-          main.ts
           Hand.cs
         waits/
-          main.ts
+          clock.cs
           Hand.cs
       libraries/
         libraries.test.mjs
