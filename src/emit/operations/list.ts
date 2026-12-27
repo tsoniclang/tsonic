@@ -1,5 +1,5 @@
 import { IdList } from "@base/identity/list";
-import type { BuiltInTarget } from "@core/operations/call";
+import { type BuiltInTarget, Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
@@ -7,7 +7,7 @@ import { Error, is, move, type mut } from "@platform/core";
 import { ListShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes, runtimeBounds, runtimeClearBytes, runtimeInsertByte, runtimePopByte, runtimeRemoveByte, runtimeReserveBytes, runtimeResizeBytes,
     runtimeResizeList } from "../../runtime/catalog.js";
-import { Assign, Element, type Expression } from "../../tree/expression.js";
+import { Assign, Choice, Element, type Expression } from "../../tree/expression.js";
 import { operatorGreaterEqual } from "../../tree/operator.js";
 import { binary, type ExpressionId, integer, member, invokeMember, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -15,11 +15,11 @@ import { copierOf } from "../adapters/helper.js";
 import { released, releaser } from "../releases/release.js";
 import { countOf, sliceOf, Whole } from "../values/slice.js";
 import { faultSite, type Source } from "../frame/source.js";
-import { orNothing } from "../values/unknown.js";
+import { inUnion } from "../values/union.js";
 
 // Whether the operation uses the list or another input more than once.
 export function reusesList(operation: BuiltIn): boolean {
-    return operation.same(builtRemove) || operation.same(builtExchange) || lends(operation) || appends(operation);
+    return operation.same(builtPop) || operation.same(builtRemove) || operation.same(builtExchange) || lends(operation) || appends(operation);
 }
 
 function lends(operation: BuiltIn): boolean { return operation.same(builtPart) || operation.same(builtPartToChange); }
@@ -120,7 +120,15 @@ export function listCall(frame: mut<Frame>, source: Source, id: OperationId, tar
     }
     if (operation.same(builtPop)) {
         const last = invokeMember(frame.link.tree, list, "pop", new IdList<Expression>());
-        return orNothing(frame, source, shape.element, last);
+        const call = source.code.body.row(id).operation;
+        if (!is<Call>(call)) throw new Error("Expected a list call");
+        const result = call.result;
+        const union = result === null ? null : source.slot(result).type;
+        const present = union !== null && source.layout.shapes.encloses(union, shape.element)
+            ? inUnion(frame.link.tree, source.layout, union, shape.element, last) : last;
+        const count = member(frame.link.tree, list, "length");
+        const empty = nothing(frame.link.tree);
+        return frame.link.tree.expressions.add(new Choice(count, present, empty));
     }
     if (operation.same(builtClear)) return clear(frame, source, type, list);
     if (operation.same(builtResize)) return resize(frame, source, shape.element, inputs);

@@ -235,3 +235,27 @@ test("a second read of the prefix and a different destination retain all ordinar
         assert.deepEqual(result, which === 1 ? [2, 3, 2, 3] : [2, 3, which === 0 ? 5 : 6]);
     }
 });
+
+test("pop checks length before removal and preserves a present Unknown containing null", async () => {
+    const { api } = await run(`
+        export function last(input: owned<int32[]>): int32 | null {
+            let xs = move(input);
+            return xs.pop();
+        }
+        export function present(): boolean {
+            let xs: Unknown[] = [Unknown.from(null)];
+            const first = xs.pop();
+            return first !== null && first.isAbsent() && xs.pop() === null;
+        }
+    `);
+    let removals = 0;
+    const watch = list => new Proxy(list, { get(target, name) {
+        if (name === "pop") removals++;
+        return target[name];
+    } });
+    assert.equal(api.last(watch([])), null);
+    assert.equal(removals, 0);
+    assert.equal(api.last(watch([0])), 0);
+    assert.equal(removals, 1);
+    assert.equal(api.present(), true);
+});

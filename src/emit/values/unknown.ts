@@ -15,7 +15,7 @@ import type { Frame } from "../frame/frame.js";
 import { appendLimits } from "./number.js";
 import type { Source } from "../frame/source.js";
 
-// An element that is taken out of a list or a map, or null if `value` is `undefined`, because there was none.
+// An element that is taken out of a map, or null if `value` is `undefined`, because there was none.
 export function orNothing(frame: mut<Frame>, source: Source, element: TypeId, value: ExpressionId): ExpressionId {
     if (!source.program.types.kind(element).same(kindUnknown)) {
         const none = nothing(frame.link.tree);
