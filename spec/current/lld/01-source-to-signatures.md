@@ -125,17 +125,17 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | syntax/tokens/terminals | Unique terminal labels for token tests and diagnostics | decoded text |
-| syntax/tokens/token | Terminal, escaped name or quoted string, with token position | interning |
+| syntax/tokens/token | Terminal, escaped name or quoted string | interning |
 | syntax/tokens/escapes | Escape decoding and first invalid range | accepting an invalid name |
 | syntax/tokens/numbers | Radix digits, separators, fractions and exponents | rounding |
 | syntax/tokens/punctuation | Punctuation and contextual angle splitting | expression precedence |
-| syntax/tokens/scan | `Scanner` with current token, trivia line break, the number of open braces and restorable cursor | grammar recovery |
+| syntax/tokens/scan | `Scanner` with current token, its start and end, trivia line break, the number of open braces and restorable cursor | grammar recovery |
 | syntax/grammar/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
 | syntax/grammar/left-out | What to write instead of a form of TypeScript that the language does not have. The expected token, the production and the token there decide | what follows, and names |
 | syntax/grammar/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent after `new`, of an assignment to parts, and of a loop over items | keeping speculative events |
 | syntax/grammar/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
 | syntax/tokens/assignment | Assignment token to assignment operator | desugaring |
-| syntax/tokens/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
+| syntax/tokens/operators | Numeric operations and the overloadable subset. The integer-only set is the shifts, bitwise AND, OR, XOR and complement | resolving overloads |
 | syntax/tokens/modifier | The places of `async` and `*` | validating the result type |
 | syntax/tokens/leaves | Name roles, primitives, static atoms, modifiers, literals, loop exits, and the cases `null` and `default` | universal form tags |
 | syntax/tokens/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
@@ -145,7 +145,7 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/nodes/production | `Production` union, module, identifier with name id, quoted text and path, and the modifier of a function | reverse projection to a tag |
 | syntax/nodes/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
 | syntax/nodes/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
-| syntax/nodes/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal, record literal and arrow | selected operations |
+| syntax/nodes/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal, spread, record literal, field value, template and arrow | selected operations |
 | syntax/nodes/statement | Local, assignment, branch, `switch`, loop, protection, handler, exit and block edges | control-flow facts |
 | syntax/events/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
 | syntax/events/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
@@ -169,6 +169,8 @@ A node has no object of its own. `FileTree` keeps the start and end of its text,
 Closing a production consumes a suffix of roots. For a child ending at postorder position `end`, its relative preorder offset is `end + 1 - width - first + 1`, where `first` starts the parent's child forest. The grammar records optional slots as it consumes them. For a loop it records the initializer, test and update slots independently, including absence. For a call it records the type-argument slot before scanning ordinary arguments. A single-child body of `for (;;) work()` has no initializer. The last child is always the body. No earlier production gets renumbered when a preview is discarded.
 
 `source/cursor` recognizes LF, CR, U+2028 and U+2029 as line breaks. CR followed by LF counts once. The scanner uses the same test in trivia and patterns, and the escape reader uses it for continuations and [templates](18-text-and-maps.md). A physical line break in a template gives one LF. An escape such as `\u2028` gives the scalar it spells.
+
+Before a call trial, the scanner skips a run of comparisons that cannot close with `>` followed by `(`. It restores the cursor after this preview. The grammar commits only if a type argument list parses and `(` follows it.
 
 A member modifier chosen by a same-line preview has a readable token after it. The same holds for the first token inside the parentheses of an arrow. A lexical error there prevents that choice in the first place. Preview makes no claim about later tokens, for example the token after the star of a generator method.
 
