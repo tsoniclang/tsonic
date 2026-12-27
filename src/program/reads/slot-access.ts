@@ -55,6 +55,7 @@ function silent(op: Operation): SlotId | null {
 // End actions and suspension are independent of the syntactic operand count.
 export class SlotAccess {
     reads: SlotNumbers;
+    order: SlotNumbers;
     writes: SlotNumbers;
     kept: SlotNumbers;
     private spared: Uint32Vector;
@@ -62,6 +63,7 @@ export class SlotAccess {
     constructor(code: Verified) {
         const n = code.body.rows.slots.count();
         this.reads = new SlotNumbers(n);
+        this.order = new SlotNumbers(n);
         this.writes = new SlotNumbers(n);
         this.kept = new SlotNumbers(n);
         this.spared = zeros(code.body.rows.operations.count());
@@ -76,7 +78,10 @@ export class SlotAccess {
             } else if (use.action.same(usePut)) {
                 if (whole(code.body, use.subject) !== null) this.writes.add(root);
                 else this.kept.set(root, 1);
-            } else this.reads.add(root);
+            } else {
+                this.reads.add(root);
+                this.order.set(root, use.order);
+            }
         }
         this.frames(code);
         this.prune(code);

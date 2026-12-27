@@ -4,7 +4,7 @@ import type { Block } from "../../core/storage/block.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Call } from "../../core/operations/call.js";
 import { Advance, Await, Choose, Leave, ReturnExit, Loop, Protect, Scope, Yield } from "../../core/operations/control.js";
-import { resultOf } from "../../core/bodies/inputs.js";
+import { Inputs, SlotInput, resultOf } from "../../core/bodies/inputs.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type Action, FirstStore, RunEnd } from "../../core/bodies/release.js";
@@ -12,13 +12,13 @@ import { type Slot, type SlotId, SlotUse, temporarySlot, resultSlot } from "../.
 import { Pin, Unpin, Write } from "../../core/operations/transfer.js";
 import { type Verified, usePut } from "../../core/bodies/verified.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, exchangeRow, type List } from "../../platform/list.js";
 import { LateReads } from "./late-reads.js";
-import { Moment, type ReadRule } from "./read-rule.js";
-import { base, lentSlots, SlotAccess, SlotNumbers } from "./slot-access.js";
+import { Moment, type Original, Sources, type ReadRule } from "./read-rule.js";
+import { lentSlots, SlotAccess, SlotNumbers } from "./slot-access.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Pool } from "../../core/storage/pool.js";
-import { type PlaceId, TargetStep } from "../../core/storage/place.js";
+export { Original } from "./read-rule.js";
 import type { Run } from "../../core/storage/run.js";
 import { Replace } from "../../core/bodies/ways.js";
 import { Begin } from "../../core/operations/build.js";
@@ -38,17 +38,6 @@ export class Site implements ImplicitlyCopyable {
     constructor(operation: OperationId, order: uint32) {
         this.operation = operation;
         this.order = order;
-    }
-}
-
-export class Original implements ImplicitlyCopyable {
-    readonly copy: OperationId;
-    readonly place: PlaceId;
-    readonly via: Run<OperationRow>;
-    constructor(copy: OperationId, place: PlaceId, via: Run<OperationRow>) {
-        this.copy = copy;
-        this.place = place;
-        this.via = via;
     }
 }
 
@@ -150,6 +139,30 @@ class Results {
         appendRow(this.answers, answer);
     }
 
+    // Source substitution is independent of timing. Preserve a grant
+    // even when the input cannot move into its parent's expression.
+    observe(this: mut<Results>, code: Verified, access: SlotAccess): void {
+        let sources = new Sources(code, access);
+        for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            const uses = code.uses(id);
+            if (access.spares(id)) continue;
+            for (let j: uint32 = 0; j < uses.count; j += 1) {
+                const use = code.use(code.at(uses, j));
+                if (use.action.same(usePut)) continue;
+                const original = sources.observe(id, use, this.pool);
+                if (original === null) continue;
+                const previous = this.at(new Site(id, use.order));
+                const producer = original.producer;
+                const answer = new At(producer, previous !== null && previous.here, original.source);
+                const pos = rowCount(this.answers);
+                const prior = this.links.insert(id.position, use.order, pos);
+                if (prior === null) appendRow(this.answers, answer);
+                else exchangeRow(this.answers, prior, answer);
+            }
+        }
+    }
+
     at(site: Site): At | null {
         const index = this.links.lookup(site.operation.position, site.order);
         return index === null ? null : rowAt(this.answers, index);
@@ -163,6 +176,7 @@ class NestingWalk {
     private rule: mut<ReadRule, rule>;
     private readonly working: Uint32Vector;
     private producers: SlotNumbers;
+    private inputs: Inputs;
     private time: uint32;
     // The last operation that can run code with loans of this body.
     private outside: uint32;
@@ -181,6 +195,7 @@ class NestingWalk {
         this.lent = lentSlots(code.body.rows);
         this.rule = rule;
         this.producers = new SlotNumbers(count);
+        this.inputs = new Inputs();
         this.time = 1;
         this.outside = 0;
         this.changed = new SlotNumbers(count);
@@ -203,42 +218,36 @@ class NestingWalk {
         return role.same(resultSlot) && is<Leave>(op) && is<ReturnExit>(op.exit);
     }
 
-    private address(rows: BodyRows, operation: Operation): uint32 {
-        if (!is<Write>(operation)) return 0;
-        const place = rows.places.at(operation.place);
-        const root = place.root;
-        if (place.steps.count === 0 || !is<Id<Slot>>(root)) return 0;
-        if (is<TargetStep>(rows.steps.at(rows.pool.at(place.steps, 0)))) return 0;
-        return this.lastChange(root);
-    }
-
     // The prefix limit accounts for earlier operands that would otherwise
     // observe a change made by an expression grouped on their right.
     private nest(this: mut<NestingWalk>, code: Verified, id: OperationId, begin: uint32, use: Moment): uint32 {
-        const uses = code.uses(id);
         const body: borrow<BodyRows> = code.body.rows;
-        let limits = new Uint32Vector(uses.count);
-        let limit = this.address(body, use.operation);
-        if (begin > limit) limit = begin - 1;
-        for (let position: uint32 = 0; position < uses.count; position += 1) {
+        // Save the base address before evaluating its selectors. Its final
+        // use is numbered after those selectors in the published uses.
+        this.inputs.read(body, use.operation);
+        const op = use.operation;
+        if (is<Leave>(op) && is<ReturnExit>(op.exit) && this.inputs.count() === 0) {
+            const value = op.exit.value;
+            if (value !== null) this.inputs.input(new SlotInput(value, false, true, null));
+        }
+        const count = this.inputs.count();
+        let limits = new Uint32Vector(count);
+        let limit = begin - 1;
+        for (let position: uint32 = 0; position < count; position += 1) {
             limits.append(limit);
-            const input = code.use(code.at(uses, position));
-            if (input.action.same(usePut)) continue;
-            const slot = base(code.body, input.subject);
-            if (slot === null || this.candidate(body, slot, use)) continue;
-            const change = this.lastChange(slot);
+            const input = this.inputs.at(position);
+            if (input.fixed || this.candidate(body, input.slot, use)) continue;
+            const change = this.lastChange(input.slot);
             if (change > limit) limit = change;
         }
         let start = this.time;
-        for (let position = uses.count; position > 0; position -= 1) {
-            const input = code.use(code.at(uses, position - 1));
-            if (input.action.same(usePut)) continue;
-            const slot = base(code.body, input.subject);
-            if (slot === null || !this.candidate(body, slot, use)) continue;
+        for (let position = count; position > 0; position -= 1) {
+            const slot = this.inputs.at(position - 1).slot;
+            if (!this.candidate(body, slot, use)) continue;
             if (this.ends.at(slot) !== start || this.starts.at(slot) <= limits.at(position - 1)) break;
             if (!this.rule.settled(body, slot, use)) break;
             const source = new Id<OperationRow>(this.producers.at(slot));
-            this.nested.set(id, input.order, new At(source, true, null));
+            this.nested.set(id, this.access.order.at(slot), new At(source, true, null));
             this.rule.nest(slot);
             start = this.starts.at(slot);
         }
@@ -387,6 +396,7 @@ export class Nesting {
         this.access = new SlotAccess(code);
         let walk = new NestingWalk(code, rule, output, this.access);
         walk.run(code);
+        output.observe(code, this.access);
         this.answers = move(output);
     }
 

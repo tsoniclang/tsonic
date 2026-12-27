@@ -504,3 +504,19 @@ test("ElementStep uses one bound on its own normal edge", () => {
     assert.equal(following({ proved: true, test: true }), null);
     assert.equal(following({ absent: true }), null);
 });
+
+test("a sole observation may read the original until its source changes", () => {
+    for (const borrow of [false, true]) {
+        assert.equal(client.observation(false, false, borrow), true);
+        assert.equal(client.observation(true, false, borrow), false);
+        assert.equal(client.observation(false, true, borrow), false);
+    }
+});
+
+test("silently unused results are removed through the last not", () => {
+    assert.equal(client.deadTest(), true);
+});
+
+test("a returning Leave keeps its own row at the result handoff", () => {
+    assert.equal(client.returnHandoff(), true);
+});

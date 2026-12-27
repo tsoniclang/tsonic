@@ -11,17 +11,17 @@ import { Block } from "../../src/core/storage/block.js";
 import { Body, BodyRows } from "../../src/core/bodies/body.js";
 import { Call } from "../../src/core/operations/call.js";
 import type { InstanceKey } from "../../src/core/storage/key.js";
-import { below, Bound, Compare } from "../../src/core/operations/compute.js";
+import { below, Bound, Compare, Not, Test } from "../../src/core/operations/compute.js";
 import { compareText, relationEqual } from "../../src/types/domains/operators.js";
-import { Advance, Await, Choose, Produce, Scope } from "../../src/core/operations/control.js";
+import { Advance, Await, Choose, Leave, ReturnExit, Produce, Scope } from "../../src/core/operations/control.js";
 import { ElementUses } from "../../src/core/bodies/element-uses.js";
 import { ScopeMark } from "../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operations/operation.js";
-import { Origin, roleWritten } from "../../src/core/storage/origin.js";
+import { Origin, roleImplicitCopy, roleWritten } from "../../src/core/storage/origin.js";
 import { ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../../src/core/storage/place.js";
 import { Action, always, Occupied, RemainingParts, reverseAcquisition, Whole, type FlagChange, type LivePlace, Release, RunEnd } from "../../src/core/bodies/release.js";
 import { Run } from "../../src/core/storage/run.js";
-import { localSlot, Slot, temporarySlot } from "../../src/core/storage/slot.js";
+import { localSlot, resultSlot, Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
 import { Facts, neverFails, OperationFacts, Outcome, type Support, Use, UseDetails, Verified } from "../../src/core/bodies/verified.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
@@ -246,4 +246,78 @@ export function following(writer: owned<Writer>, root: uint32, position: uint32,
     const uses = new ElementUses(verified);
     const id = uses.following(verified, verified.body.root, position, test);
     return id === null ? null : id.position;
+}
+
+
+function implicit(writer: mut<Writer>, to: uint32, source: uint32): uint32 {
+    const origin = new Origin(new Id<Node>(0), roleImplicitCopy);
+    writer.hooks.append(0);
+    return writer.rows.operations.add(new OperationRow(origin, new Copy(slotAt(to), placeAt(source)))).position;
+}
+
+export function observation(explicit: boolean, change: boolean, borrowInput: boolean): boolean {
+    let w = new Writer();
+    const x = slot(w, false, false);
+    const copySlot = slot(w, true, false);
+    const temp = slot(w, true, false);
+    const out = slot(w, true, false);
+    const source = place(w, x);
+    const stored = place(w, copySlot);
+    const first = explicit ? copy(w, copySlot, source) : implicit(w, copySlot, source);
+    append(w, first);
+    if (change) {
+        const called = call(w, temp);
+        append(w, called);
+        const changed = write(w, source, temp, false);
+        append(w, changed);
+    }
+    let target: uint32;
+    if (borrowInput) {
+        const loan = w.rows.slots.add(new Slot(temporarySlot, type(), readPassing, null, new Id<ScopeMark>(0)));
+        const access = lend(w, loan.position, stored, false);
+        append(w, access);
+        take(w, loan.position);
+        target = call(w, out);
+    } else target = compare(w, out, stored, source);
+    append(w, target);
+    const root = block(w);
+    const checked = code(move(w), root);
+    const choices = nesting(checked, late);
+    const result = choices.at(new Site(new Id<OperationRow>(target), 0));
+    if (result === null) return false;
+    const original = result.original;
+    if (original === null || original.copy.position !== first || original.place.position !== source) return false;
+    if (!borrowInput) return original.via.count === 0;
+    return original.via.count === 1 && choices.via(original.via, 0).position + 1 === target;
+}
+
+export function deadTest(): boolean {
+    let w = new Writer();
+    const input = slot(w, false, false);
+    const first = slot(w, true, false);
+    const second = slot(w, true, false);
+    const subject = place(w, input);
+    const tested = place(w, first);
+    const a = add(w, new Test(slotAt(first), placeAt(subject), new Run<TypeRow>(0, 0), null, type()), false);
+    append(w, a);
+    const b = add(w, new Not(slotAt(second), placeAt(tested)), false);
+    append(w, b);
+    const root = block(w);
+    const checked = code(move(w), root);
+    const choices = nesting(checked, ordered);
+    return choices.spares(new Id<OperationRow>(a)) && choices.spares(new Id<OperationRow>(b));
+}
+
+export function returnHandoff(): boolean {
+    let w = new Writer();
+    const result = w.rows.slots.add(new Slot(resultSlot, type(), ownedPassing, null, new Id<ScopeMark>(0)));
+    const maker = call(w, result.position);
+    append(w, maker);
+    const end = add(w, new Leave(new ReturnExit(result)), false);
+    append(w, end);
+    const root = block(w);
+    const checked = code(move(w), root);
+    const choices = nesting(checked, ordered);
+    const answer = choices.at(new Site(new Id<OperationRow>(end), 0));
+    return answer !== null && answer.here && answer.producer.position === maker && !choices.spares(new Id<OperationRow>(end));
 }
