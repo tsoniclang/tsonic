@@ -53,7 +53,7 @@ TypeScript checks the shape of the arguments. The caller still has to respect nu
 
 This table describes calls into a native file. For a call in the other direction,
 use the declarations of the exported module. For example, an exported function
-that accepts a byte list takes an object with `data` and `count`. For a writable byte list, supply a `Uint8Array` of at most 4,294,967,295 bytes as `data` and an integer `count` from zero through `data.length`.
+that accepts a byte list takes an object with `data` and `count`. For a writable byte list, supply a `Uint8Array` of at most 4,294,967,295 bytes as `data` and an integer `count` from zero through `data.length`. The same capacity limit applies to a `Uint8Array` returned by a native provider.
 
 | At the declaration | In the JavaScript implementation |
 | --- | --- |
