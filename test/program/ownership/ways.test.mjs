@@ -305,6 +305,39 @@ export function two(): int32 { const right = new Point(2); return call(() => use
     assert.deepEqual([...api.selectedOrigins(program, "two")], ["right", "right"]);
 });
 
+test("a device result and a closed argument select layouts without selecting host code", () => {
+    const facts = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
+    const named = [
+        { name: "each", facts: { ...facts, thread: "program", inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }] } },
+        { name: "Cells", facts: { category: "handle", device: true } },
+        { name: "Tag", facts: { category: "value", device: true } },
+        { name: "cells", facts: { ...facts, device: true } },
+        { name: "bind", facts: { ...facts, types: [{ takes: "any" }], device: true } },
+    ].map(row => ({ ...row, id: "test#" + row.name }));
+    const modules = [
+        { instance: "app", module: "entry", logical: "entry.ts", text: `
+            import { each, cells, bind, Tag } from "./edge";
+            type Record = { item: Tag };
+            function work(): void { const xs = cells(); bind<Record>(); }
+            export function run(): void { each(i => { work(); }); }
+            export function idle(): void {}` },
+        { instance: "app", module: "edge", logical: "edge.ts", named, text: `
+            export declare function each(f: (i: uint32) => void): void;
+            export declare class Cells implements ImplicitlyCopyable {}
+            export declare class Tag implements ImplicitlyCopyable {}
+            export declare function cells(): Cells;
+            export declare function bind<T>(): void;` },
+    ];
+    const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
+    const { program, diagnostics } = api.checkSource(build(api, project));
+    assert.deepEqual([...diagnostics].map(d => [d.code, d.reason]), []);
+    assert.ok(program);
+    assert.deepEqual([...api.selectedExternals(program, "entry", "run")], ["Cells", "Tag"]);
+    assert.deepEqual([...api.selectedExternals(program, "entry", "idle")], []);
+    assert.deepEqual(selected(program, "run"), ["run"]);
+    assert.deepEqual([...api.deviceUses(program, "run")], ["External", "each", "Device", "cells", "Device", "bind"]);
+});
+
 test("device demand uses consistent paths from every selected launch", () => {
     const facts = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
     const named = [

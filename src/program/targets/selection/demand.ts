@@ -255,13 +255,16 @@ class Discovery {
         }
     }
 
-    private body(this: mut<Discovery>, context: Context, number: uint32, at: UseSite): void {
-        this.index.select(number);
+    private body(this: mut<Discovery>, context: Context, number: uint32, at: UseSite, onDevice: boolean): void {
         const verified = context.bodies.code(context.program, number);
-        const form = context.bodies.form(context.program, number);
         const body: borrow<Body> = verified.body;
         for (let i: uint32 = 0; i < body.slotCount(); i += 1) this.put(body.slot(new Id<Slot>(i)).type, layout, at);
         for (let i: uint32 = 0; i < body.placeCount(); i += 1) this.put(body.place(new Id<Place>(i)).type, layout, at);
+        // A device body needs its storage types. Only the checked launch plan
+        // selects its calls, and it contributes no host execution or cleanup.
+        if (onDevice) return;
+        this.index.select(number);
+        const form = context.bodies.form(context.program, number);
         const order = written(body, body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
@@ -313,13 +316,13 @@ class Discovery {
             const here = new UseSite(origin, row.home, new Source(origin, 0), context.bodies.instance(id), null);
             this.signature(context, context.program.instance(id).signature, here);
             this.application(context, context.program.instance(id).application, here);
-            this.body(context, context.bodies.instance(id), here);
+            this.body(context, context.bodies.instance(id), here, row.reason === "DeviceCode");
         } else if (is<Id<ClosureKey>>(id)) {
             const origin = context.program.closure(id).origin;
             this.subject(origin);
             const here = new UseSite(origin, row.home, new Source(origin, 0), context.bodies.closure(id), null);
             this.signature(context, context.program.closure(id).signature, here);
-            this.body(context, context.bodies.closure(id), here);
+            this.body(context, context.bodies.closure(id), here, row.reason === "DeviceCode");
         } else if (is<Id<ExternalKey>>(id)) {
             this.subject(context.program.external(id).origin);
             this.signature(context, context.program.external(id).signature, use);
@@ -368,7 +371,11 @@ class Discovery {
             this.subject(row.origin);
             this.put(new Id<ExportedAlias>(i), alias, at);
         }
-        for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
+        this.expandFrom(context, 0);
+    }
+
+    private expandFrom(this: mut<Discovery>, context: Context, first: uint32): void {
+        for (let i = first; i < rowCount(this.rows); i += 1) {
             const row: Demand = rowAt(this.rows, i);
             this.expand(context, row);
         }
@@ -383,10 +390,6 @@ class Discovery {
         if (number < context.program.instances()) this.put(new Id<InstanceKey>(number), kernelFunction, site);
         else this.put(new Id<ClosureKey>(number - context.program.instances()), kernelArrow, site);
         const checked = context.bodies.code(context.program, number);
-        if (this.subjects !== null) {
-            if (number < context.program.instances()) this.subject(context.program.instance(new Id<InstanceKey>(number)).origin);
-            else this.subject(context.program.closure(new Id<ClosureKey>(number - context.program.instances())).origin);
-        }
         const order = written(checked.body, checked.body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
@@ -397,7 +400,6 @@ class Discovery {
             const external = externalOfTarget(op.target);
             if (external === null) throw new Error("Expected an external device call");
             this.subject(row.origin);
-            this.subject(context.program.external(external).origin);
             const rule = context.program.external(external).rules.effects.device;
             if (rule === null) throw new Error("Missing device operation");
             const at = new UseSite(row.origin, site.home, new Source(row.origin, i), number, id);
@@ -409,6 +411,7 @@ class Discovery {
     }
 
     kernels(this: mut<Discovery>, context: Context, selected: mut<SelectedKernels>): void {
+        const first = rowCount(this.rows);
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.hosts); i += 1) {
             const instance: borrow<KernelInstance> = rowAt(context.program.kernels.hosts, i);
             if (instance.bindings === 0 && this.index.selected(instance.body)) this.host(selected, i);
@@ -431,6 +434,7 @@ class Discovery {
                 this.deviceBody(context, launch, index, site);
             }
         }
+        this.expandFrom(context, first);
     }
 }
 
