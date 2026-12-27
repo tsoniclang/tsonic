@@ -62,6 +62,8 @@ Observe stored promises on acquisition, including external transfers, before int
 
 Include fields, elements, captures, conditional results and owned arguments. In `await both(fails(),waits(20))` observe the first promise before the second call. At `async function both(a,b){ await b; await a; }` observe a on entry. A direct return transfers observation.
 
+Use the selected publications for entry from JavaScript, including re-exports. Observe owned Task arguments before body work, in the outer routine before priming or guarding a generator. Do the same for owned promises received in a callback adapter after converting its arguments. Keep the original promise. A weak set of already observed promises prevents repeated handlers on a transfer back through a public function. Internal functions need no extra entry work.
+
 At `Background`, attach one thread-owned continuation. End a delivered owner once. Send rejection or result-end failure to the thread’s uncaught path per P0 “Results”, even after main. Throw from a host microtask outside the caller’s catch. Never turn that throw into another rejected promise.
 
 ## 5. The loop of a thread
@@ -111,6 +113,8 @@ Node runs one activation on its owning thread. Use [part 2](02-values.md#9-share
 Call the selected main once on the first thread. Await a returned Task even from an Ordinary body. Deliver failure per section 5. Libraries need no launcher.
 
 ## 12. Tests
+
+Call `both` from JavaScript with a rejected first argument and a pending second. Catch the returned promise at once. Resolve the second argument in a later turn. Require the first error at delivery and no early unhandled rejection. Delay the first request of a producer the same way. Check that repeated observation attaches just one handler.
 
 1. `test/emit/control/suspension.test.mjs` and `test/runtime/async` exercise the target checks, native output, synchronous and async yield close with a failing finalizer inside an enclosing catch (only the closer gets that error), stored early rejection, a late release that fails, background rejection, a return queued behind a request and failure priority in a loop. See [part 8](08-tests.md#3-shared-cases) for ownership of the tests.
 2. `test/project/start.test.mjs` runs programs with each form of `main`.
