@@ -155,7 +155,7 @@ $ node out/js/start.mjs
 export function either(value: int32 | float64): void {}
 export function every<T>(value: T): void {}
 $ check
-! src/index.ts:1:1 JS_EXPORT Code outside cannot tell the members of float64 | int32 apart
+! src/index.ts:1:17 JS_EXPORT Code outside cannot tell the members of float64 | int32 apart
 = 1
 -- tsonic.json
 { "targets": { "js": { "exports": { "src/index.ts": ["none"] } } } }
