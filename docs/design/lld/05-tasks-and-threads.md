@@ -51,7 +51,10 @@ the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
 Choose backing per slot. Keep addressable records, retained descriptors,
 stored loans and local environments in one stable block. Captures use
 their existing context. Keep CLR locals and fields for independent
-scalars, jobs and ErrorValue even in a body needing that block. Protect
+scalars, jobs, ErrorValue and plain owned records even in a body needing
+that block. A plain record needs neither a checked end nor physical
+storage cleanup. In `const box=new Box(7)` the copied constructor result
+is such a value. Only the lent box needs an address. Protect
 any root lent as an address, including a capture, a support or an origin
 of a live loan. A ref confined to one segment may stay a CLR ref.
 For `next + join(box, await tick())` keep the actual box and the loan
