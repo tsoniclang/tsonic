@@ -41,7 +41,7 @@ panic = "abort"
     return folder;
 }
 
-function target(folder) {
+export function target(folder) {
     return process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_TARGET_DIR) : join(folder, "target");
 }
 
