@@ -309,7 +309,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | selection/diagnostic.ts | codes, refusal with `siteOf(program, origin)`, internal errors | program validity |
 | selection/exports.ts | native export names for published entries | overload resolution |
 | selection/entries.ts | whether the types of an exported function can be used from outside; code JS_EXPORT | which functions are exported |
-| selection/conversion.ts | the conversions, and where each one ends | what they do in the output |
+| selection/conversion.ts | the conversions, their ends, the type each part consumes and the matching union part | what they do in the output |
 | selection/native.ts | the conversions of a native file, from the types of the program ([part 6](06-libraries.md#values-of-a-native-file)) | what a conversion does |
 | selection/async.ts | what native promises and async generators cannot do, with the codes JS_ASYNC01 and JS_ASYNC02 ([part 5](05-tasks-and-threads.md#6-closing)) | ownership: the frontend |
 | selection/library.ts | a function without a body and the export that implements it, with the form of the call; the fields of plain data; code JS_PROVIDER | loading or running it, and which state the library has |
@@ -384,7 +384,7 @@ A static function has a second name behind the access: the class is reached as a
 | `unknown` | 0 | native payload at the boundary, tagged Unknown internally |
 | `union` | any | one of several. The type of the program says which part belongs to which of its types, so two parts of one kind are only possible if they are `same`. |
 
-Read conversion rows in prefix order. Check each used descriptor against its closed signature. A function conversion needs exactly one child per input then one result. For rest the final input must also be a list. Check receiver and result key conventions separately from source arity. A unary callback with only a result is invalid. Reject missing, extra, invalid or wrongly nested parts, a duplicate class id, and a field with no complete conversion or a conversion on a fixed value. For structurally invalid API input throw a caller error. For a well-formed descriptor that cannot implement the selected application report JS_PROVIDER at its first use.
+Read conversion rows in prefix order. Check each used descriptor against its closed signature before emission. In `selection/conversion`, follow each input and result with its own subtree. Use one lookup for union arms and nullable payloads in both checking and writing. Skip the object receiver. Only the last input may spread. In `selection/library`, pair the fields of each reached plain class with their conversions by name. Check a recursive class once per closed type. A function conversion needs exactly one child per input then one result. For rest the final input must also be a list. Check receiver and result key conventions separately from source arity. A unary callback with only a result is invalid. Reject missing, extra, invalid or wrongly nested parts, a duplicate class id, and a field with no complete conversion or a conversion on a fixed value. For structurally invalid API input, including a conversion with no preceding owner, throw a caller error. For a well-formed descriptor that cannot implement the selected application report JS_PROVIDER at its first use.
 
 Report the first bad application at its use. For missing native files or exports use the declaration (part 6).
 
