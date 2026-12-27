@@ -262,6 +262,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         source.mjs            shared source to Rust output helper
         storage.test.mjs      move, replacement and conditional cleanup
       selection/
+        native-owner.test.mjs   native resource transfers and allocation
         selection.test.mjs
       runtime/
         runtime.test.mjs
