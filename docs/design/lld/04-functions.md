@@ -124,6 +124,7 @@ Three places need care:
       }
 
   Rust knows on which way `t_5` has a value and frees it there.
+- **A computed reading argument.** Keep a single-use owned temporary in its declared slot and borrow that slot at its consuming call. The producer still runs before later arguments, including failing vector loads. The slot must have no other use, and its reading loan must have just that synchronous call as a use. Only a whole ordinary slot can stand directly. A projection could require evaluating an address again. Keep the normal address for a retained loan, a frame that can suspend or a slot with manual storage. A sequence such as `load(a).multiplyAdd(load(b), load(c))` therefore names each loaded vector once and passes references in source order. This rule depends on the use of the value and applies to other types too.
 - **A temporary of Rust** ends with its statement. So no address is taken of a value that has no variable. Rust refuses it (E0745).
 
 ## 5. Calls and results
