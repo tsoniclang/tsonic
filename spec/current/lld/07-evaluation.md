@@ -22,7 +22,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/state/machine | `Machine`: what an evaluation keeps while it waits | running it |
 | evaluate/state/location | the step from a place to its location, and reading and writing there; the inputs and the result of a call | |
 | evaluate/operations/transfer | `Move`, `Copy`, `Borrow`, `Write`, `replace value` | releases |
-| evaluate/operations/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
+| evaluate/operations/compute | `Arithmetic` to `Test`, and `Find` | arithmetic itself, which is in `types` |
 | evaluate/operations/lists | the operations of a list, and the release of its elements one by one | releasing one element |
 | evaluate/operations/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/operations/digits | a number as text, with the fewest digits at the selected precision, including the distinct 16-bit formats. Scale the value into its own decimal decade before testing the nearest shorter candidates, also when the rounding interval contains the next power of ten | texts of other values |
@@ -201,7 +201,7 @@ On an error run the remaining work of the failure route. A later error replaces 
 
 `ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. It also answers about types, layouts and cleanups, because a driver cannot lend the same rows as `Source` while they change. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
 
-- **To a constant.** Scalars, texts, absence, regular expressions, arrays, records and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
+- **To a constant.** Scalars, texts, absence, regular expressions, arrays, lists, records and objects of value classes. A list becomes an aggregate in element order. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
 - An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](program/checked-program.md), section 7). How the array was made does not matter.
 - **From a constant.** An operand that is a constant and is taken becomes a value. An aggregate gets new objects.
 - **Copy** makes new objects for everything inside. Texts, errors, functions without an owned capture and loans are the same value again. An error holds an immutable fault, text and trail. Throwing it for the first time makes a new value with the trail. The writer still refuses an error as constant data.
@@ -221,7 +221,7 @@ A constructor neither waits nor yields. Its ordinary call frame has no caller-su
 | Action | Steps | Bytes | Frames |
 | --- | ---: | ---: | ---: |
 | start an operation | 1 | | |
-| start a release step, a hook, a part, an element, or a capture that is owned | 1 | | |
+| start a release action except Install, a hook, an active part, an element or an owned capture | 1 | | |
 | start a further round of a loop | 1 | | |
 | enter a body | | 64 + 16 for each slot | 1 |
 | make an object, an environment | | 32 + 16 for each cell | |
@@ -232,6 +232,10 @@ A constructor neither waits nor yields. Its ordinary call frame has no caller-su
 | go through a text | 1 for every 64 units that are looked at | | |
 | make the list of the bytes of a text; read a number from its digits | 1 for each byte; 1 for each unit | the list as an object | |
 | keep the trail of an error | | 32 + 8 for each origin | |
+
+Install is the store already charged to Write. An inactive union arm is free. An owned capture costs one step even without a hook or parts. Charge a shortened element once before starting its disposal. Removing the emptied cell costs nothing. Clearing a map or set also costs one step per key position, including a gap. A gap has no value to dispose of. Traversal pays one step per skipped gap.
+
+Adding a list cell costs 32 bytes. A new map or set entry has two such cells. Insertion costs one step per shifted element. Removal counts the removed position and the shifted positions. Append and growth by resize cost a step per added element, besides any copy. Joining a list or decoding bytes costs one traversal step per element. Text replacement pays for each retained piece and each replacement separately.
 
 An operation on a text pays for the units that it looks at, in units of the platform that runs the compiler ([part 1](01-source-to-signatures.md#2-base-and-source)), so a walk through a text grows with its length. For the common beginning of two texts, the units of the whole characters that are equal are charged once, and one more if both texts go on. `offset16` and `at16` look at the units from the beginning of the text to the place, and at none on a platform with UTF-16. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A call reserves its frame before it takes its arguments. If an argument runs out of steps or bytes, give this reservation back at once. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
@@ -344,7 +348,7 @@ The functions that the language itself supplies for `Indexed` have written resul
 
 ### Fragments
 
-Check the expression in its declaration context, using the declared type as an expectation if present. Form an ordinary owned return. A request uses a private zero-input signature and has no source-visible callable name. Its lookup key retains the enclosing application for substitution. The private body itself has no applied class owner, even for a request in a constructor or a method. The private group reserves the request first, then follows calls. Each request reserves its reachable callees before evaluation. Verification includes both arms of a branch even when evaluation takes only one. The machine reads module values on demand, and a read of a missing value returns `NeededConstant`. A call whose instance is still missing returns `NeededInstance`. The driver supplies the row before resuming the same machine. Reuse the body queue, effect solver, verifier, retention solver and row writer. The request does not spend a published instance slot. Code used only during evaluation contributes no public entries, constants, layouts or functions. Only a verified request can reach the interpreter.
+Check the expression in its declaration context, using the declared type as an expectation if present. Form an ordinary owned return. A request uses a private zero-input signature and has no source-visible callable name. Its lookup key retains the enclosing application for substitution. The private body itself has no applied class owner, even for a request in a constructor or a method. The private group reserves the request first, then follows calls. Each request reserves its reachable callees before evaluation. Verification includes both arms of a branch even when evaluation takes only one. The machine reads module values on demand, and a read of a missing value returns `NeededConstant`. The driver supplies the constant before resuming the same machine. A machine can also return `NeededInstance`. In the driver all reachable instances have already been reserved and verified, so this answer indicates a compiler error. Reuse the body queue, effect solver, verifier, retention solver and row writer. The request does not spend a published instance slot. Code used only during evaluation contributes no public entries, constants, layouts or functions. Only a verified request can reach the interpreter.
 
 Read all storage through the same `Source` interface. Share one evaluation account across the project. The result of a scalar request keeps its exact bits. Use the constant writer for structured data. A second request for a type on its active inference path is CONST01. A read of an unfinished value on its active evaluation path is CONST02. A typed dependency can provide a type before its value is demanded. An operation that the compiler cannot run is CONST03. An escaping error is CONST04 with its fault, message, operation, call chain and requesting site. Keep the message and trail of the same error through a rethrow. A handler still sees the whole message. Only the detail of a finding bounds it ([part 11](11-interface.md)). A limit has its own report and publishes no partial result.
 
