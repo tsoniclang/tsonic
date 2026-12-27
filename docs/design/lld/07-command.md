@@ -215,6 +215,8 @@ a record of the checked inputs in the manifest.
 
 Use part 1’s manifest, including `types`. Record checked reference origins,
 project or package, role, framework, runtime id, assembly identity and digest.
+For linked Compile items record the project-relative source path, including
+`../` segments. Use the physical file for inspection and output protection.
 Separate compile and runtime rows. Include forwards, packs and selected
 dependencies. Resolve assets within their owners. Local source remains an SDK input.
 
@@ -324,7 +326,8 @@ command. The compiler has no dependency on the working directory for them.
 ### Preparing and checking a command
 
 For the JavaScript bootstrap, set `TSONIC_CSHARP_RUNTIME` to a prepared
-runtime tree including the pattern reader and SDK inspector. Without it the development
+runtime tree including the pattern reader and SDK inspector. Resolve a relative
+override once from the command working directory. Without it the development
 command reads the source runtime and refuses operations needing a missing reader. Check the native source set separately with
 `node scripts/build.mjs check --platform`. This checks the catalog's
 signatures. Generation comparison must still check every source and the
