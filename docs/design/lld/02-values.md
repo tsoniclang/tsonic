@@ -188,6 +188,8 @@ Read `prefix(write)` from part 0, Prefix links. Follow Direct or the executed Ar
 
 With `canGive`, keep the destination intact through suffix evaluation. At Replace substitute the old contents for the named prefix copy and matching disposal only. Check actual uniqueness there, including any copy saved by a callback. Grow unique Text geometrically via `Text::extend`. For a literal or shared buffer copy the prefix once into private storage. Install once.
 
+For a granted read leave the prefix in its original place. Accumulate only the suffix in the incoming text or list. When a choice supplies the prefix, record which source ran in this visit. At Replace extend the destination and swap the buffers so the ordinary install receives the full value. The old end then disposes of the spent suffix storage. Match the checked union arm on both sides if the payload widened.
+
 In `s=s+(p?part():".")` failure or close before Replace leaves s intact. End the prepared operands. Later cleanup sees the installed result. Keep these facts across a wait. For `s=s+indentOf(s)` finish the read first and obey the same grant. `s=s+s` keeps both inputs.
 
 For the granted initial list append, keep suffix elements with their actual duties until Replace. Extend the destination Vec with `push` or `append`, preserving capacity and growing geometrically. Handle a failure before transfer with its supplied cleanup. For both types require linear total work only for the granted chain under part 0, Capacity and cost.
