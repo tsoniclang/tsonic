@@ -135,12 +135,12 @@ A case waits if its text of `failed` begins with a code `<TARGET>_UNSUPPORTED` (
 
 ### The adapter of a target
 
-The caller supplies the public compiler functions as `api`. The target supplies the operations below. They may finish asynchronously. The runner owns the inputs, expectations, comparison, sampling and names of cases. Only the target chooses files of the output, links, representations of values and how many outputs fit in one build.
+The caller supplies the public compiler functions as `api`. The target supplies the operations below. They may finish asynchronously. The runner owns the inputs, expectations, comparison, sampling and names of cases. An adapter never receives an expected answer. Construct an argument that needs a program type in a Tsonic caller shared by all targets. Never change a caller in response to a failed emission. Only the target chooses files of the output, links, representations of values and how many outputs fit in one build.
 
 | Operation and inputs | Result | Excludes |
 | --- | --- | --- |
 | `emit(program, root, names)`, a checked program, index of the first root and names of called exports | an output for `runAll` or `{ failed }` with code and message. An output that `emitted.mjs` can load has `folder`, `exports` with `name` and `module`, and optionally `outcome(value)` to receive a task | checking the source again, choosing an expectation |
-| `runAll(rows)`, rows of `name`, `calls` and `output` | one array per row, in order. Each call gives `{}`, `{ gives }` or `{ throws }` as in [section 2](details/12-case-format.md#calls). A build failure or missing answer fails the test | retries with other expectations, counting a compiler failure as a thrown value |
+| `runAll(rows)`, rows of `name`, `calls` and `output`. Each call has only `call` and optional `with` | one array per row, in order. Each call gives `{}`, `{ gives }` or `{ throws }` as in [section 2](details/12-case-format.md#calls). A build failure or missing answer fails the test | retries with other expectations, counting a compiler failure as a thrown value |
 | `emit(program, positions)`, `single(output)`, `check(output)` for `everyOutput` | output for these entry indices, whether entries need to be tried separately, and a problem text or null | changing entries to fit an output, executing the calls |
 | `runProgram(files, inputs)`, paths and source texts of an application and its arguments | `{ code, output, errors }` with the exit code and the two streams. A failed build has no application result | deciding whether the exit is expected |
 | `command(folder, words, options)`, a fresh package or an earlier step's folder, arguments and the environment and fault selected by the case | `{ code, output, errors }` of the invocation. The adapter supplies the command for the contract and for a real package, and the platform files and build line for the latter | parsing cases, deciding what changed or which failures count |
