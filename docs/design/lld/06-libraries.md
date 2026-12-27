@@ -68,7 +68,7 @@ Pixi also installs native packages imported directly from Mojo.
 
 `libraries/document` reads the tool’s output for imports and native files. Keep the tool’s message for a failed import. For a native link that lacks `std`, give the instruction to use `pixi run` once. Keep the application’s search path unchanged.
 
-Run `mojo doc` once per package path. It gives JSON for a source package and for a compiled `.mojoc` without source. Reading existing JSON is data processing. Asking a tool to create or refresh it can execute third-party code. Use trusted packages and tools. The command does not initialize, restore, build or run the user application. On the small `shapes` package of P16, the runs took about 0.6 s each. The rows give input conventions, parameter bounds, `raises`, conditions, result origins and deprecation information. Cache a failed document as well as a successful one by resolved package path for this invocation while version, search inputs and contents remain unchanged. Invalidate on a changed identity. Preserve the first underlying import error. A wildcard adds no constraint to the other version bounds in §2.
+Run `mojo doc` once per package path. It gives JSON for a source package and for a compiled `.mojoc` without source. Reading existing JSON is data processing. Asking a tool to create or refresh it can execute third-party code. Use trusted packages and tools. The command does not initialize, restore, build or run the user application. On the small `shapes` package of P16, the runs took about 0.6 s each. The rows give input conventions, parameter bounds, `raises`, conditions, result origins and deprecation information. Resolve the packages for the shared question once, before looking up their members. All its imports share one snapshot of each installed package, including its first read failure. A new question starts with fresh search paths, versions and contents. Never carry names, failures or links from another snapshot. For parent and child imports check one invocation on failure and the same first cause at both uses. A wildcard adds no constraint to the other version bounds in §2.
 
 What it does not have, and what follows:
 
@@ -85,7 +85,7 @@ Read the defining package directly. Section 7 describes how the reader resolves 
 
 - A module of the description is a module of the package: `std.math`.
 - Preserve spelling. Escape a reserved Mojo identifier with an underscore.
-- Identity includes the installed package instance, defining module, definition and overload. Two reexports of one definition keep its identity. Distinct definitions remain distinct even with identical displayed signatures. Normalize CRLF and CR when reading condition text.
+- Identity includes the installed package instance, defining module, definition and overload. Group descriptions by defining module before giving the answer. Declare the overloads, facts and links there once. A parent exporting the same name passes the group on once by its first declared id. Keep omissions at the requested spelling with distinct ids. Both import orders give the same definition. Distinct definitions remain distinct even with identical displayed signatures. Normalize CRLF and CR when reading condition text.
 
 ## 5. Forms
 
@@ -157,7 +157,7 @@ Leave container subscripts off the list. A result observed in a probe, such as `
     and that its result may end at any later time.
 
 - The first line gives the defining module, printed signature and version if known.
-- Quote the summary and description when present, trimming outer space and replacing line breaks with spaces.
+- Quote the summary and description when present, trimming outer space and replacing each CRLF, CR or LF with one space. Test decoded control characters separately from condition formatting.
 - The rest follows from the signature.
 - It replaces only the missing evidence about memory. Where a loan goes, whether inputs overlap and threads need their own statement. A function with such a condition is no function value.
 
@@ -173,7 +173,7 @@ Keep the receiver distinct from numbered arguments before adding native loop or 
 
 For `edit(xs.slice(i,j))` a synchronous nonretaining binding can receive a span of the live interval. Match its access and origin. A retained foreign buffer must preserve its specified extent, identity, mutations and lifetime even with spare capacity. Do not copy a view whose writes the caller must observe. A transfer such as `take(move(xs))` gives the binding the storage once by `take(xs^)`. Use the retained flag in the applicable ParameterRule. If a required guarantee cannot be established the binding does not match.
 
-Use shared part 24, Supply over selected closed applications in first provider-use order. Read `at` and `repeated` per position. Report `MOJO_LINK` at the first demanding use for a missing, duplicate or incompatible link. Keep declaration sites for the public field check. Use the supplied applied owner, overload, signature, `constructs` and external id. Never change a mode.
+Use shared part 24, Supply over selected closed applications in first provider-use order. Read `at` and `repeated` per position. Keep the first demand positions for external types and functions in OutputOrder. Pass the same order from selection through command discovery and emission. Resolve the file relative to the declaration. Stop at the first missing, duplicate or incompatible provider and report `MOJO_LINK` at its demanding use. Keep declaration sites for the public field check. Use the supplied applied owner, overload, signature, `constructs` and external id. Never change a mode.
 
 | Row | Native obligation |
 | --- | --- |
@@ -269,7 +269,7 @@ Use the runtime tagged value for `builtUnknown`. Store numeric bits inline and b
 **Backend.** Pass Program, native bindings and ordered entry choices to emission.
 
 1. Pass application or library choices unchanged to shared `select` (part 1 §8).
-2. Catalog queries give ids and signatures to the embedding caller. Supply class bindings by id. Do not use catalog enumeration as output demand. Bind selected uses as in section 7.
+2. Catalog queries give ids and signatures to the embedding caller. Supply class bindings by id. Do not use catalog enumeration as output demand. Test an unused declaration without a file and two missing files used in opposite orders. Only the first call gets the finding. Bind selected uses as in section 7.
 3. For each function call `linkFunction(options, id, module, owner, name)`. The module is a dotted name and the owner is a struct name or the empty text. On the same options, `linkValue` appends the next conversion for this function, one per input in order and then the result. Use `""` for identity or `Int`, `UInt`, `StringSpan` as in section 5. `linkNeeds(options, raises, looped, state)` records whether this function raises, takes the loop, and needs the named state struct (empty for none). `linkCallback(options, input, module, trait)` identifies the native trait of a function input by its zero-based position. A repeated callback position or an invalid parameter path gives MOJO_LINK at the use during emission. Finish these calls before starting the next function. For each closed signature, `linkParameter(options, site, input, path, trait)` supplies a bound. For a parameter to be written on the call, `linkExplicit(options, site, ordinal)` associates the last such bound with the zero-based explicit parameter position. The site is the position in `externals(program)`. Both input and type argument positions in the path are zero-based. The position after the inputs denotes the result.
 4. `emitMojo(program, options)` returns generated files and a manifest, or a diagnostic as in HLD §5. Locate a source failure with site and position. Include the runtime as in part 1.
 
