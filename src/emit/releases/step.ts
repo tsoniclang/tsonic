@@ -5,7 +5,7 @@ import { is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { kindArray, kindList, kindMutex, kindShared, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { fieldAt, fieldRun } from "../../layout/class.js";
+import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched, onlyArm, tagged } from "../../layout/union.js";
@@ -48,7 +48,7 @@ function drops(step: mut<Step>, statements: mut<IdList<Statement>>): void {
         const field: Field = fieldAt(step.link.program, step.type, position);
         if (!field.content.owned() || plainType(step.link.program, field.type) || step.link.layout.releasing.has(field.type)) continue;
         const place = step.place();
-        const inside = member(step.link.tree, place, field.name);
+        const inside = member(step.link.tree, place, fieldName(step.link.program, step.type, field.name));
         step.end(statements, field.type, inside);
     }
 }
@@ -78,7 +78,7 @@ function parts(step: mut<Step>): List<Block> {
         }
         first = false;
         const place = step.place();
-        const inside = member(step.link.tree, place, field.name);
+        const inside = member(step.link.tree, place, fieldName(step.link.program, step.type, field.name));
         step.end(last, type, inside);
     }
     if (last.count() !== 0) appendRow(blocks, step.link.tree.block(last));

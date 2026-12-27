@@ -98,15 +98,18 @@ function loadBase(frame: Frame, row: Load): ExpressionId {
 // The variable that a place is a part of, or null.
 export function variableOf(frame: Frame, value: ExpressionId): Id<Binding> | null {
     let row: Expression = frame.link.tree.expressions.at(value);
-    while (!is<Reference>(row)) {
-        if (is<Member>(row)) row = frame.link.tree.expressions.at(row.value);
+    while (true) {
+        if (is<Reference>(row)) {
+            const base = frame.selections.lookup(row.binding.position, 2);
+            if (base === null) return row.binding;
+            row = frame.link.tree.expressions.at(new Id<Expression>(base));
+        } else if (is<Member>(row)) row = frame.link.tree.expressions.at(row.value);
         else if (is<Subscript>(row)) row = frame.link.tree.expressions.at(row.value);
         else if (is<Load>(row)) row = frame.link.tree.expressions.at(loadBase(frame, row));
         else if (is<Invoke>(row) && is<Member>(frame.link.tree.expressions.at(row.callee))) {
             row = frame.link.tree.expressions.at(row.callee);
         } else return null;
     }
-    return row.binding;
 }
 
 // Whether a call gets a part of the variable, including through a subscript or saved reference.
@@ -115,7 +118,11 @@ function reads(frame: Frame, value: ExpressionId, variable: Id<Binding>): boolea
     if (is<Member>(row)) return reads(frame, row.value, variable);
     if (is<Load>(row)) return reads(frame, loadBase(frame, row), variable);
     if (is<Subscript>(row)) return reads(frame, row.value, variable) || reads(frame, row.index, variable);
-    if (!is<Invoke>(row)) return is<Reference>(row) && row.binding.same(variable);
+    if (is<Reference>(row)) {
+        const base = variableOf(frame, value);
+        return base !== null && base.same(variable);
+    }
+    if (!is<Invoke>(row)) return false;
     for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
         const input = frame.link.tree.expressions.item(row.inputs, position);
         const part = variableOf(frame, input);
@@ -170,6 +177,8 @@ export function lendInput(frame: mut<Frame>, source: Source, slot: SlotId, value
         const address = holding(frame.link, value, heldRead);
         frame.statement(new Variable(binding, type, address));
     } else frame.statement(new Inferred(binding, value, true));
+    // The immutable native name still reads the original destination.
+    frame.selections.insert(binding.position, 2, value.position);
     const held = checked ? heldRead : heldValue;
     if (source.nested(slot)) {
         const name = reference(frame.link.tree, binding);

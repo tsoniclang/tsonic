@@ -6,7 +6,7 @@ import { is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { emptyField, fieldAt, fieldRun } from "../../layout/class.js";
+import { emptyField, fieldAt, fieldRun, fieldName } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure, runtimePlaceas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -32,7 +32,7 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
         const form = contentType(link, field.type, field.content);
-        rows.append(link.tree.fields.add(new StructField(field.name, form)));
+        rows.append(link.tree.fields.add(new StructField(fieldName(link.program, type, field.name), form)));
         const origin = field.origin;
         if (origin === null) continue;
         const old = link.program.attributes.find(origin, attrDeprecated);
@@ -72,7 +72,8 @@ function releasing(link: mut<Link>, type: TypeId): Method {
         const field: Field = fieldAt(link.program, type, position - 1);
         const inside = field.type;
         if (!field.content.owned() || !link.layout.releasing.has(inside)) continue;
-        endField(link, endings, field.name, inside, loop);
+        const name = fieldName(link.program, type, field.name);
+        endField(link, endings, name, inside, loop);
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
@@ -109,12 +110,13 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
         const form = valueType(link, field.type);
-        const binding = link.tree.bindings.add(new Binding(field.name));
+        const name = fieldName(link.program, type, field.name);
+        const binding = link.tree.bindings.add(new Binding(name));
         inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, binding, form)));
         const place = reference(link.tree, binding);
         const value = movedOut(link, field.type, place);
         const object = link.tree.expressions.add(receiver);
-        const target = member(link.tree, object, field.name);
+        const target = member(link.tree, object, name);
         statements.append(link.tree.addStatement(new Assign(target, value)));
     }
     if (count === 0) {

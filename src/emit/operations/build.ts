@@ -4,7 +4,7 @@ import { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import { Copy, type Write } from "@core/operations/transfer";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { emptyField, fieldRun } from "../../layout/class.js";
+import { emptyField, fieldRun, fieldName } from "../../layout/class.js";
 import type { Expression } from "../../tree/expression.js";
 import { kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -59,7 +59,7 @@ export function complete(frame: mut<Frame>, source: Source, variables: Variables
         const field = literals.field(source, frame.current, position);
         let value = frame.next();
         if (field.content.owned()) value = onward(frame.link, field.type, value);
-        inputs.append(named(frame.link.tree, field.name, value));
+        inputs.append(named(frame.link.tree, fieldName(source.program, object, field.name), value));
     }
     const value = newObject(frame.link, object, move(inputs));
     // The shared compiler counts the `Complete` as a use, so it is the only one of an object that could be nested.

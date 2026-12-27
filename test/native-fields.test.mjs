@@ -209,3 +209,32 @@ test("a closed generic choice initializes its result on the only possible edge",
     const { code, errors } = builtBy(at);
     assert.equal(code, 0, errors);
 });
+
+test("generated copy methods, scalar constants and names of input arms survive the self build", () => {
+    const at = placed("native names and reads", "test/command/hello", [], "src/main.ts", () => `
+const afterOperation: uint32 = 1;
+class Original implements ImplicitlyCopyable {
+    copy: uint32;
+    field_copy: uint32;
+    constructor(copy: uint32) { this.copy = copy; this.field_copy = copy + 2; }
+}
+function needsOf(s: string): string | null { return s === "a" ? "b" : null; }
+function point(a: uint32, b: uint32, c: uint32): uint32 { return a + b + c; }
+function run(x: uint32, first: string | null): uint32 {
+    const f = new Original(x);
+    const items: uint32[] = [f.field_copy];
+    let n = point(f.copy, afterOperation, items[0]);
+    let needs = first;
+    while (needs !== null) {
+        n += 1;
+        needs = needsOf(needs);
+    }
+    return n;
+}
+export function main(): void {
+    if (run(2, "a") !== 9 || run(5, null) !== 13) throw new Error("wrong result");
+}
+`.trimStart());
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});

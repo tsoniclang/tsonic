@@ -7,7 +7,7 @@ import { CaptureSlot, type Slot, type SlotId } from "@core/storage/slot";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindGuard, kindShared, kindString } from "@types/domains/domains";
 import { ownedPassing, type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
-import { fieldAt } from "../../layout/class.js";
+import { fieldAt, fieldName } from "../../layout/class.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { type LoanForm, loanForm, loanMaybe, loanPointer, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { absence, armTag, onlyArm } from "../../layout/union.js";
@@ -106,7 +106,7 @@ function after(frame: mut<Frame>, source: Source, spot: Spot, step: Step): Spot 
 
 export function field(link: mut<Link>, source: Source, spot: Spot, position: uint32): Spot {
     const row: Field = fieldAt(source.program, spot.type, position);
-    const value = member(link.tree, spot.value, row.name);
+    const value = member(link.tree, spot.value, fieldName(source.program, spot.type, row.name));
     if (row.content.owned()) return new Spot(value, row.type, ownedPassing);
     const change = row.content.mutable();
     const whole = loanForm(source.program, row.type, change).whole;

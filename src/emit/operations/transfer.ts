@@ -141,7 +141,10 @@ function copy(frame: mut<Frame>, source: Source, variables: Variables, operation
     if (source.named(operation.result) !== null) return;
     const spot = placeSpot(frame, source, operation.place);
     const spare = source.spare(frame.current, operation.result);
-    if (spare && (!source.nested(operation.result) || !frame.late)) {
+    // A scalar module constant has no native storage for a ref binding.
+    const root = source.place(operation.place).root;
+    const immediate = !is<Id<Slot>>(root) && plainType(source.program, spot.type);
+    if (spare && !immediate && (!source.nested(operation.result) || !frame.late)) {
         const read = lendInput(frame, source, operation.result, spot.value, protectedRead);
         if (read !== null) give(frame, source, variables, operation.result, new Result(read, true));
         return;
