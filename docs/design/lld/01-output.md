@@ -104,7 +104,7 @@ The folders have one order, and a folder imports only from earlier ones. No file
 | Folder | Reads of the frontend |
 | --- | --- |
 | tree | `base` and `platform` |
-| runtime | `base`. It has the .mjs files, `catalog.ts` and `files.ts`. |
+| runtime | `base` and type-only imports of `ImplicitlyCopyable`, `mut` and `uint32` from `@platform/core` for `catalog.ts` and `files.ts`. The `.mjs` files have no compiler imports. |
 | printer | `base` and `platform`. Identifier spelling uses the shared Unicode character data exposed for text output. No syntax or checking dependency. |
 | layout | `Program` |
 | selection | `Program` |
@@ -164,7 +164,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | expression.ts | the union `Expression` |
 | statement.ts | the union `Statement` |
 | routine.ts | `Routine { parameters, body }`, `RoutineForm { star, waits }` with the constants plain, generator, async and async generator |
-| module.ts | `ModuleItem`: `Import`, `Export`, `Reexport`, `FunctionItem { binding, form, routine }`, `ConstantItem`, `StartItem { value }` for what runs when the module is loaded: the prototype of a constructor |
+| module.ts | `ModuleItem`: `Import`, `Export`, `Reexport`, `FunctionItem { binding, form, routine }`, `ConstantItem`, `NamedDeprecation { name, message }` for an erased declaration, `StartItem { value }` for what runs when the module is loaded: the prototype of a constructor |
 | mark.ts | `Mark { source, line, column }`, the place in the source of a statement or an expression, and `RowMarks`, the marks of all rows of a table ([part 9](09-source-maps.md#2-marks)) |
 | tree.ts | `Tree`: the rows of every type |
 
@@ -292,7 +292,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 
 `leave` answers whether this was the last owner. The caller then takes the value out of the handle and releases it, because only generated code knows how.
 
-`catalog.ts` lists every function as a constant `RuntimeFunction { file, name }`, and for each file the files it needs. `emit` can only call what is in the list. A test compares the list with the exports of the files.
+`catalog.ts` lists each binding used by the emitter as a `RuntimeFunction { file, name }` and each file's dependencies. No unused binding stays in the catalog. Check the catalog against emitter imports and runtime exports. Account separately for exports used only between runtime files, including the `closeInputs` symbol.
 
 **Code that depends on a type** is not runtime. Copying, releasing and storing a type in shared memory are functions that `layout` describes and `emit` builds as trees, once per type and module. `mutex-worker.mjs` gets the load and store functions of the type as inputs. Each is called as `load(view, offset)` and `store(view, offset, value)`.
 
@@ -500,7 +500,7 @@ For `class Folder { children: Folder[]; }` in a public result with ordinary fiel
 | `linkText`, `linkNumber`, `linkTruth` `(options, name, value)`, `linkNothing(options, name)` | adds a field that the program does not see and that always has this value, or `null` |
 | `emitJavaScript(request, options)` | `JavaScriptEmission` for that program and these JS bindings |
 
-Use empty choices for an application. For a library pass `ById` or `ByName(root, name)` in request order. Only the command supplies all published entries when the filter is absent. Reuse the selection for discovery and emission. Keep `compiler/target.d.ts` in sync. A default export uses named access with `default`.
+Use empty choices for an application. For a library pass `ById` or `ByName(root, name)` in request order. Only the command supplies all published entries when the filter is absent. Reuse the selection for discovery and emission. In `compiler/target.d.ts`, `LinkForm`, `LinkAccess` and `LinkConversion` admit exactly the external rows of section 8. A default export uses named access with the name `default`. Exclude internal native adapters. `TargetCode` lists exactly the public diagnostics including `JS_INTERNAL`. Check these sets as well as the function signatures.
 
 The compiler itself as a project is in [part 7](07-command.md#6-how-the-command-is-built).
 
