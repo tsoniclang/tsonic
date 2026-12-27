@@ -12,7 +12,7 @@ import type { Operation } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
 import type { ClosureId, ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
-import { Cleanup, partType } from "../../../core/storage/layout.js";
+import { Cleanup } from "../../../core/storage/layout.js";
 import type { Origin } from "../../../core/storage/origin.js";
 import type { Place } from "../../../core/storage/place.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
@@ -281,26 +281,25 @@ class Discovery {
     }
 
     private type(this: mut<Discovery>, context: Context, id: TypeId, at: UseSite, ending: boolean): void {
-        if (!ending) {
-            if (this.subjects !== null) {
-                const layout = context.program.classLayout(id);
-                if (layout !== null) this.subject(layout.origin);
-                const contract = context.program.interfaceLayout(id);
-                if (contract !== null) this.subject(contract.origin);
+        if (ending) {
+            this.put(id, layout, at);
+            const plan = context.program.cleanup(id);
+            if (is<Cleanup>(plan)) {
+                const hook = plan.hook;
+                if (hook !== null) this.instance(context, hook, at);
             }
-            for (let cursor = context.contents.first(id); cursor !== 0; cursor = context.contents.next(cursor)) {
-                const edge = context.contents.edge(cursor);
-                if (!is<ImplementationPart>(edge.path) && !is<CapturePart>(edge.path)) this.put(edge.type, layout, at);
-            }
-            return;
+        } else if (this.subjects !== null) {
+            const layout = context.program.classLayout(id);
+            if (layout !== null) this.subject(layout.origin);
+            const contract = context.program.interfaceLayout(id);
+            if (contract !== null) this.subject(contract.origin);
         }
-        this.put(id, layout, at);
-        const plan = context.program.cleanup(id);
-        if (!is<Cleanup>(plan)) return;
-        const hook = plan.hook;
-        if (hook !== null) this.instance(context, hook, at);
-        for (let i: uint32 = 0; i < plan.parts.count; i += 1) {
-            this.put(partType(context.program.part(context.program.at(plan.parts, i))), end, at);
+        // Storage can end without a language hook. Hidden edges are selected
+        // at the corresponding closure or interface construction instead.
+        for (let cursor = context.contents.first(id); cursor !== 0; cursor = context.contents.next(cursor)) {
+            const edge = context.contents.edge(cursor);
+            if (is<ImplementationPart>(edge.path) || is<CapturePart>(edge.path)) continue;
+            if (!ending || edge.owned) this.put(edge.type, ending ? end : layout, at);
         }
     }
 

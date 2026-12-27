@@ -177,6 +177,15 @@ export function reachBoth(program: Program, first: uint32, second: uint32): Sele
     return selected(program, choices);
 }
 
+export function demandsEnd(selection: Selection, type: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const row = rowAt(selection.demand, i);
+        const subject = row.subject;
+        if (row.reason === "End" && is<Id<TypeRow>>(subject) && subject.position === type) return true;
+    }
+    return false;
+}
+
 export function reachedExternals(selection: Selection): uint32 {
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
