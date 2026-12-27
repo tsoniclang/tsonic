@@ -51,6 +51,7 @@ export class ProgramRows {
     pool: Pool;
     descriptions: Descriptions;
     // What the `ast` parameters of its instances stand for.
+    private roots: PairIndex;
     private classOf: PairIndex;
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
@@ -86,6 +87,7 @@ export class ProgramRows {
         this.aliases = new Arena<ExportedAlias>();
         this.pool = new Pool();
         this.descriptions = new Descriptions();
+        this.roots = new PairIndex();
         this.classOf = new PairIndex();
         this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();
@@ -96,6 +98,9 @@ export class ProgramRows {
         this.names = createList<string>();
         this.declarations = createList<Origin | null>();
     }
+
+    addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void { this.roots.insert(id.position, 0, 0); }
+    libraryRoot(id: ModuleId): boolean { return this.roots.lookup(id.position, 0) !== null; }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
@@ -247,6 +252,7 @@ export class Program {
     closure(id: Id<ClosureKey>): borrow<Closure, this> { return this.rows.closures.at(id); }
     external(id: Id<ExternalKey>): borrow<External, this> { return this.rows.externals.at(id); }
     delivery(id: Id<DeliveryKey>): Delivery { return this.rows.deliveries.at(id); }
+    libraryRoot(id: ModuleId): boolean { return this.rows.libraryRoot(id); }
     module(id: Id<ModuleKey>): Module { return this.rows.modules.at(id); }
     constant(id: Id<ModuleConstantKey>): ModuleConstant { return this.rows.moduleConstants.at(id); }
     value(id: Id<Constant>): Constant { return this.rows.constants.at(id); }

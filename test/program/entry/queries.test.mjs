@@ -456,6 +456,19 @@ export function read(input: Fields): int32 { return input.open; }
         ["private", "readonly", "private readonly", "public"]);
 });
 
+test("a generic-only or constant-only library root is distinct from an imported module", () => {
+    const program = compile({
+        "entry.ts": 'import { value } from "./helper.js"; export function run(): int32 { return value(); }',
+        "helper.ts": "export function value(): int32 { return 1; }",
+        "open.ts": "export function id<T>(x: owned<T>): T { return move(x); }",
+        "constants.ts": "export const answer: int32 = 42;",
+    }, ["entry.ts", "open.ts", "constants.ts"]);
+    assert.equal(api.namedEntry(program, "entry.ts", "run"), "Entry");
+    assert.equal(api.namedEntry(program, "open.ts", "id"), "Missing");
+    assert.equal(api.namedEntry(program, "constants.ts", "answer"), "Missing");
+    assert.equal(api.namedEntry(program, "helper.ts", "value"), "InvalidRoot");
+});
+
 test("an otherwise unused forwarded alias publishes copy evidence for its union and both arms", () => {
     const program = compile({
         "types.ts": "export type Variant = { first: int32 } | { second: string };",

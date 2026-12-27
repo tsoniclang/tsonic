@@ -73,19 +73,17 @@ function resolve(program: Program, choice: Choice, position: uint32): Entry | Se
         if (choice.entry.position >= program.entries()) return new SelectionIssue(position, "InvalidId");
         return program.entry(choice.entry.position);
     }
-    let root = false;
+    if (!program.libraryRoot(choice.root)) return new SelectionIssue(position, "InvalidRoot");
     let found: Entry | null = null;
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
         const row = program.entry(i);
         if (!row.root.same(choice.root)) continue;
-        root = true;
         if (row.name !== choice.name) continue;
         if (found !== null && !found.instance.same(row.instance)) return new SelectionIssue(position, "Ambiguous");
         found = row;
     }
     if (found !== null) return found;
-    for (let i: uint32 = 0; !root && i < program.aliases(); i += 1) root = program.alias(i).root.same(choice.root);
-    return new SelectionIssue(position, root ? "Missing" : "InvalidRoot");
+    return new SelectionIssue(position, "Missing");
 }
 
 export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {

@@ -2,6 +2,7 @@ import { validateProgram } from "./validation.js";
 import { checkedAttributes } from "./attributes.js";
 import { checkDevices } from "./device.js";
 import { Id } from "../../base/identity/id.js";
+import type { ModuleKey } from "../../source/project.js";
 import { Constants, Remains } from "../evaluation/constants.js";
 import { Bodies } from "../search/bodies.js";
 import type { ExternalKey, InstanceId, ModuleConstantKey } from "../../core/storage/key.js";
@@ -121,6 +122,9 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         if (entry === null) return null;
         main = demand.reserveDefinition(headers, entry, reports);
     } else {
+        for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
+            rows.addLibraryRoot(new Id<ModuleKey>(bindings.syntax().file(roots.positions.at(i)).position));
+        }
         const entries = library(bindings, headers, roots, demand, reports);
         if (entries === null) return null;
         rows.entries = move(entries);

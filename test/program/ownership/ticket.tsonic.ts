@@ -115,6 +115,7 @@ export function tableForms(): boolean {
     rows.modules.append(new Module("demo", "main", "main.ts"));
     rows.modules.append(new Module("", "", ""));
     const origin = new Origin(new Id<Node>(0), roleWritten);
+    rows.addLibraryRoot(root);
     const a = rows.aliases.add(new ExportedAlias(root, "Names", list, origin));
     const b = rows.aliases.add(new ExportedAlias(root, "Labels", list, origin));
     let sites = new Table<Node, Site>();
@@ -556,6 +557,7 @@ export function addRun(types: Types, t: TicketTypes, rows: mut<ProgramRows>, cod
     const input = rows.inputs.add(new Input(t.ticket, ownedPassing));
     const signature = new CallSignature(rows.pool.single(input), false, t.task, ownedPassing, types.ownedBinding());
     rows.instances.append(new Instance(definition, application, taskForm, signature, move(code)));
+    rows.addLibraryRoot(module);
     rows.entries.add(new PublicEntry(module, "run", new Id<InstanceKey>(0)));
 }
 

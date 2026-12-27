@@ -22,7 +22,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { ById, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { ById, ByName, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
@@ -287,6 +287,18 @@ export function fieldFlags(program: Program, owner: uint32, position: uint32): s
 }
 
 // Observe the same root selection a native emitter makes, without reconstructing alias syntax.
+export function namedEntry(program: Program, module: string, name: string): string {
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const root = new Id<ModuleKey>(i);
+        if (program.module(root).name !== module) continue;
+        let choices = createList<Choice>();
+        appendRow<Choice>(choices, new ByName(root, name));
+        const answer = select(program, choices);
+        return is<SelectionIssue>(answer) ? answer.reason : "Entry";
+    }
+    throw new Error("Expected module in the program");
+}
+
 // No signature in this example mentions the union or its records.
 export function aliasLayout(program: Program): List<boolean> {
     let result = createList<boolean>();
