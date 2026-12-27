@@ -339,17 +339,20 @@ while (true) {
 
 **Synchronous consumer.** Construct part 24 Frames once per selection.
 Read walk for this Loop. Supply running only while delivering to a
-synchronous consumer. With walk, use a CLR local function only for a
-scalar round with local bindings, no calls, no failing operations
-and an empty step. For `for(const n of xs) sum += n;` write
-`bool Take(int n) { sum += n; return true; }`. Only a fresh native
-producer with a relay takes the delegate `xs.Walk(Take)`. Test the
-actual cursor at request, including one from a field or parameter.
-Otherwise use ordinary requests and call Take directly on a delivered
-item. This avoids delegate dispatch per item in a simple loop.
-Retain the checked Advance protection and end block. Deliver into the
-original slot. A normal round or continue completes its actions before
-returning true.
+synchronous consumer. Use part 24 traversal at the making call. Only
+if it names this Loop and the maker emits a native iterator with
+a relay, give it the consuming delegate. For a parameter, a field,
+a maker without a relay or any other unknown placement use ordinary
+requests. A dynamic choice captures the caller's locals on both paths
+even when the producer never takes the delegate.
+
+For the delegate require a scalar round with local bindings, no calls,
+no failing operations and an empty step. For `for(const n of xs)
+sum += n;` write `bool Take(int n) { sum += n; return true; }` and
+`xs.Walk(Take);`. Preserve the Advance protection and end block.
+Deliver into the original slot. A normal round or continue completes
+its actions before returning true. A forwarded child need not have
+a known maker because it reuses the same delegate, even in recursion.
 
 A break for this loop can return false after its round cleanup. The
 cursor remains parked for the consumer's checked RunEnd. Keep the
