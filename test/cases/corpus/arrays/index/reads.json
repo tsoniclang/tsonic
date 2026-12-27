@@ -1,6 +1,42 @@
 {
   "rules": [
     {
+      "rule": "Moving a constant ends its availability. Its initializer still proves an index outside the array.",
+      "cases": [
+        {
+          "name": "moved-index-in-bounds",
+          "source": "export function f(b:boolean): int32 { const a: int32[1] = [5]; const i: uint32 = 0; const keep = move(i); return a[i]; }",
+          "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "i", "start": 115, "end": 116, "related": [{ "at": "i", "start": 69, "end": 70 }] }]
+        },
+        {
+          "name": "moved-index-out-of-bounds",
+          "source": "export function f(b:boolean): int32 { const a: int32[1] = [5]; const i: uint32 = 2; const keep = move(i); return a[i]; }",
+          "library": true,
+          "refused": [{ "code": "INDEX01", "at": "i", "start": 115, "end": 116, "expected": 1, "actual": 2, "related": [{ "at": "a", "start": 113, "end": 114 }] }]
+        },
+        {
+          "name": "index-moved-on-one-edge-in-bounds",
+          "source": "export function f(b:boolean): int32 { const a: int32[1] = [5]; const i: uint32 = 0; if (b) { const keep = move(i); } return a[i]; }",
+          "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "i", "start": 126, "end": 127, "related": [{ "at": "i", "start": 69, "end": 70 }] }]
+        },
+        {
+          "name": "index-moved-on-one-edge-out-of-bounds",
+          "source": "export function f(b:boolean): int32 { const a: int32[1] = [5]; const i: uint32 = 2; if (b) { const keep = move(i); } return a[i]; }",
+          "library": true,
+          "refused": [{ "code": "INDEX01", "at": "i", "start": 126, "end": 127, "expected": 1, "actual": 2, "related": [{ "at": "a", "start": 124, "end": 125 }] }]
+        },
+        {
+          "name": "index-moved-only-on-return",
+          "source": "export function f(b:boolean): int32 { const a: int32[1] = [5]; const i: uint32 = 0; if (b) { const keep = move(i); return 0; } return a[i]; }",
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 0 }, { "call": "f", "with": [false], "gives": 5 }]
+        }
+      ]
+    },
+    {
       "rule": "a literal, a dynamic uint32 and a matching Index all select the declared element",
       "cases": [
         {
