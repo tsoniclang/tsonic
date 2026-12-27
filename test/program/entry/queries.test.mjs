@@ -582,6 +582,7 @@ export ${body}` });
     check(`function run(): Ticket { ${loop} return new Ticket(); return new Ticket(); }`, [true], fails);
     check(`function run(): void { ${loop} throw new Error("body"); }`, [true], fails);
     check(`function run(): void { outer: ${loop} for (const m of items()) { break outer; } }`, [true, true], fails);
+    check(`function run(): void { outer: ${loop} for (const m of items()) { continue outer; } }`, [true, true], fails);
     check("function run(c: boolean): void { const xs = items(); if (c) { for (const n of move(xs)) {} } else { for (const n of move(xs)) {} } }", [false]);
     check(`async function run(): Task<void> { ${loop} { try {} finally { await tick(); } } }`, [false]);
     check(`async function run(): Task<void> { ${loop} {} await tick(); }`, [true]);
