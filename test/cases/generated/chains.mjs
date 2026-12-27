@@ -45,9 +45,9 @@ export const chains = Object.entries(ways).flatMap(([name, { type }]) => [true, 
     name, outside, title: `a long chain through ${type} is released in order, from the ${outside ? "outside" : "inside"}, and the last of two errors arrives`,
 })));
 
-function chain({ name, outside, title }, fixture) {
+function chain({ name, outside, title }, fixture, links) {
     const fields = outside ? [name, "hook"] : ["hook", name], { make } = ways[name];
-    const count = name === "next" ? 1_000_000 : 200_000, places = [count / 2, count / 4];
+    const count = links ?? (name === "next" ? 1_000_000 : 200_000), places = [count / 2, count / 4];
     const node = (id, bad, inside) => `new Node(${fields.map(field => field === "hook" ? `new Hook(copy(log), ${id}, ${bad})` : make(inside)).join(", ")})`;
     const source = program(fixture, fields, `
 function build(log: Shared<Log>, bad: boolean): void {
@@ -62,9 +62,11 @@ export function run(): string { return \`\${released(false)};\${released(true)}\
     return { name: title, source, ...fixture.modules, calls: [{ call: "run", gives }] };
 }
 
-export async function compareChains(compiler, selected, options, fixture = sequences) {
+// An interpreter of the emitted program can ask for fewer links: a multiple of four.
+export async function compareChains(compiler, selected, options, fixture = sequences, links = null) {
+    assert.ok(links === null || links > 0 && links % 4 === 0);
     function* programs() {
-        for (const item of selected) yield chain(item, fixture);
+        for (const item of selected) yield chain(item, fixture, links);
     }
     const { counts } = await runSet(compiler, programs(), options);
     return counts;
