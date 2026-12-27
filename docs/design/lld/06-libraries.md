@@ -335,10 +335,10 @@ id as `render.ts`.
   with both names. Generated public exports retain the encoded namespace
   from part 01. These readable names apply only to native suppliers.
   A copy in another package defines distinct CLR types.
-* Derive a public static class from the logical
-  module path without its extension. Replace each slash and each character
-  outside the C# identifier alphabet by an underscore. Prefix an underscore
-  if the first character requires one. Escape C# keywords with `@` in text.
+* Use one C# identifier alphabet for suppliers, package parts and metadata. In preparation
+  check the compact character ranges in layout/platform.ts against the pinned SDK's SyntaxFacts.
+  Derive a class from the module path without its extension. Replace non-parts by `_`,
+  prefix `_` for a continuation at the start, escape keywords with `@`. Keep `café` distinct from `caf_`.
   Thus `a.cs` and `a/b.cs` supply `a` and `a_b`. Reject collisions within an
   assembly, including `a_b.cs` beside `a/b.cs`. Different package namespaces may reuse the same class name.
 * Functions are public static methods of the same name. A declared class
