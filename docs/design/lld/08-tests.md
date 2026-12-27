@@ -172,9 +172,14 @@ last live descendant exits, even if it redirected both streams. Ignore
 zombies when counting live processes and resident memory. Check that
 a timeout gives one diagnostic and status 124 whether the leader waits
 or exits first. On a normal exit preserve the command's output and status.
-Keep supervisor outcome separate throughout, including installed clients.
-A program that returns 124 has completed. An expired run fails even if the
-program was expected to return 124. Test both with identical output.
+Keep the supervisor outcome separate throughout, including installed clients.
+When using Darwin or inherited Linux timeout, give each launch a fresh
+completion path in the runner's scratch folder. On Darwin pass it as
+`--completed PATH` before the command. Only normal completion of the
+supervised group writes the status there. Under GNU timeout the guarded
+shell writes it when the command returns. Both runners fail before comparing
+output if confirmation is absent or disagrees. Never infer expiry from a
+stream or an exit code. Test a completed 124 and expiry with identical output.
 Use 600 seconds and 8192 MiB by default.
 
 Admit at most two simultaneous native builds and six runs of finished
