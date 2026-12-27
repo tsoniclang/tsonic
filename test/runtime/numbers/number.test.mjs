@@ -3,6 +3,7 @@ import { cp, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { before, test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
+import { accepted, collect, prepared } from "../../../scripts/project.mjs";
 import { target } from "../../../scripts/target.mjs";
 
 const integers = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"], floats = ["float32", "float64"];
@@ -16,8 +17,15 @@ const native = (type, value) => wide(type) ? value : Number(value);
 let functions, text;
 
 before(async () => {
-    const client = await compileClient("test/program/numbers.ts", { contracts: target.contracts });
-    const link = client.createModule(client.createApp());
+    const client = await compileClient("test/program/numbers.ts", {
+        contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
+    });
+    const root = { instance: "app", module: "src/main.ts", bytes: Buffer.from("export function sample(): void {}"), named: null };
+    const program = accepted(client, await collect(client, false, [root], {}));
+    const choices = client.createChoices();
+    client.selectName(choices, 0, "sample");
+    const request = prepared(client, program, choices);
+    const link = client.createModule(request, client.links(request));
     for (const suffix of ["wrapping", "checked", "sure"]) {
         for (const type of integers) for (const operation of [...both, "Negate", "Complement"]) {
             client.add(link, [operation, type, suffix].join("_"), operation, type, suffix);
