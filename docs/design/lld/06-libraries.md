@@ -548,7 +548,8 @@ Use part 1 for required providers, including layout references without calls.
 Inspect evaluated Compile items except prior output. Scope linked sources by project and framework with applicable Using items, language version and effective defines. Read resolved project edges and nearest frameworks from the restored graph. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
 Do not execute targets to manufacture missing facts. Use part 7 for stale inputs. Require the pinned SDK and pack for app and suppliers. Check owner array element types.
 Fieldless copyable values require public unmanaged non-ref structs. Reject positive arrays of unknown stride.
-Check native file, declaration and public field mismatches at the declaration. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. The SDK binds the implementation with generated types.
+Check native file, declaration and public field mismatches at the declaration.
+Keep each demand site with its selected binding through adapter creation and inspection in that order. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. The SDK binds the implementation with generated types.
 
 Read named scalar constructor fields in order. Only a value copy gets independent storage.
 For each exclusive receiver follow the write effect of the selected exit. Free functions returning tuples keep positional mapping.
