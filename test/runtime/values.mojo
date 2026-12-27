@@ -1,4 +1,5 @@
 # Places, lists, slices, maps, blocks, positions and functions of the runtime, with owners that count their releases.
+from std.hash import Hasher
 from std.memory import ArcPointer
 from std.sys import exit
 from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, putbits, takearm, unionarm, widearm
@@ -169,6 +170,52 @@ def failedreleases(mut r: Report) raises Failure:
         releasemap(values^)
     r.ordered("7 ")
 
+@fieldwise_init
+struct Collision(Hashable, Equatable, TrivialRegisterPassable):
+    var id: Int
+
+    def __eq__(self, other: Self) -> Bool:
+        return self.id == other.id
+
+    def __hash__[H: Hasher](self, mut hasher: H):
+        Int(0).__hash__(hasher)
+
+
+def collisions(mut r: Report):
+    var map = OrderedMap[Collision, Int]()
+    var keys = OrderedMap[Collision, Present]()
+    r.same(hash(Collision(0)), hash(Collision(1)))
+    for i in range(6):
+        r.same(map.replace(Collision(i), i) is None, True)
+        r.same(includekey(keys, Collision(i)), True)
+    r.same(len(map.table), 8)
+    r.same(map.replace(Collision(6), 6) is None, True)
+    r.same(includekey(keys, Collision(6)), True)
+    r.same(len(map.table), 16)
+    r.same(map.take(Collision(1)).value(), 1)
+    r.same(excludekey(keys, Collision(1)), True)
+    r.same(map.replace(Collision(6), 16).value(), 6)
+    r.same(includekey(keys, Collision(6)), False)
+    r.same(map.replace(Collision(1), 11) is None, True)
+    r.same(includekey(keys, Collision(1)), True)
+    for i in range(2, 6):
+        r.same(map.take(Collision(i)).value(), i)
+        r.same(excludekey(keys, Collision(i)), True)
+    # The next insertion closes the gaps without growing the table.
+    r.same(map.replace(Collision(7), 17) is None, True)
+    r.same(includekey(keys, Collision(7)), True)
+    r.same(map.gaps, 0)
+    var expected: List[Int] = [0, 6, 1, 7]
+    var entry = map.first()
+    for id in expected:
+        r.same(map.keyat(entry).id, id)
+        r.same(map.find(Collision(id)), entry)
+        r.same(keys.find(Collision(id)), entry)
+        r.same(map.valueat(entry), 0 if id == 0 else id + 10)
+        entry = map.following(entry)
+    r.same(entry, -1)
+
+
 def maps(mut r: Report) raises Failure:
     var map = OrderedMap[String, Int32]()
     for i in range(1000): putentry(map, String(i), Int32(i))
@@ -304,7 +351,7 @@ def blocks(mut r: Report):
 def main():
     var r = Report()
     try:
-        places(r); lists(r); failedreleases(r); maps(r); positions(r); texts(r); unknowns(r); blocks(r)
+        places(r); lists(r); failedreleases(r); maps(r); collisions(r); positions(r); texts(r); unknowns(r); blocks(r)
     except failure:
         print("failed", failure.text, failure.place)
         r.wrong += 1

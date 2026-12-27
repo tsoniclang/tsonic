@@ -15,6 +15,12 @@ def nothingleft[T: AnyType](var value: Optional[T]):
     value^.deinit_assert_empty()
 
 
+@fieldwise_init
+struct _Spot(TrivialRegisterPassable):
+    var at: Int
+    var found: Bool
+
+
 struct OrderedMap[K: MapKey, V: AnyType](
     Movable where conforms_to(V, Movable),
     Copyable where conforms_to(V, Copyable),
@@ -43,27 +49,27 @@ struct OrderedMap[K: MapKey, V: AnyType](
     def count(self) -> UInt32:
         return UInt32(len(self.keys) - self.gaps)
 
-    def spot(self, key: Self.K, code: UInt64) -> Int:
-        """The place in the table that leads to the key, or -1."""
+    def spot(self, key: Self.K, code: UInt64) -> _Spot:
+        """The matching slot or the first free slot past any tombstones."""
         if len(self.table) == 0:
-            return -1
+            return _Spot(0, False)
         var mask = len(self.table) - 1
         var at = Int(code & UInt64(mask))
         while True:
             # The mask bounds the probe and only live entries have nonnegative indices.
             var entry = self.table.unsafe_get(at)
             if entry == free:
-                return -1
+                return _Spot(at, False)
             if entry >= 0 and self.hashes.unsafe_get(Int(entry)) == code:
                 if self.keys.unsafe_get(Int(entry)).unsafe_value() == key:
-                    return at
+                    return _Spot(at, True)
             at = (at + 1) & mask
 
     def find(self, key: Self.K) -> Int32:
         """The number of the entry, or -1."""
-        var at = self.spot(key, hash(key))
+        var slot = self.spot(key, hash(key))
         # A successful probe names a slot in the current table.
-        return -1 if at < 0 else self.table.unsafe_get(at)
+        return self.table.unsafe_get(slot.at) if slot.found else -1
 
     @always_inline
     def first(self) -> Int32:
@@ -108,11 +114,17 @@ struct OrderedMap[K: MapKey, V: AnyType](
         self.table = List[Int32](length=size, fill=free)
         self.used = len(self.keys)
         for entry in range(len(self.keys)):
-            # Parallel columns have equal length and the probe wraps by the new mask.
-            var at = Int(self.hashes.unsafe_get(entry) & UInt64(size - 1))
-            while self.table.unsafe_get(at) != free:
-                at = (at + 1) & (size - 1)
+            # The hash column has one row per key and the new table has space.
+            var at = self._vacant(self.hashes.unsafe_get(entry))
             self.table.unsafe_get(at) = Int32(entry)
+
+    def _vacant(self, code: UInt64) -> Int:
+        var mask = len(self.table) - 1
+        var at = Int(code & UInt64(mask))
+        # A rebuilt table has a free slot and the mask bounds every probe.
+        while self.table.unsafe_get(at) != free:
+            at = (at + 1) & mask
+        return at
 
     def close(mut self) where conforms_to(Self.V, Movable):
         """Moves the entries together."""
@@ -132,18 +144,16 @@ struct OrderedMap[K: MapKey, V: AnyType](
             _ = self.hashes.pop()
         self.gaps = 0
 
-    def add(mut self, var key: Self.K, code: UInt64, var value: Self.V) where conforms_to(Self.V, Movable):
+    def _add(mut self, var at: Int, var key: Self.K, code: UInt64, var value: Self.V) where conforms_to(Self.V, Movable):
         """A key that is not in the map."""
         if (self.used + 1) * 4 > len(self.table) * 3 or self.gaps * 2 > len(self.keys):
             var size = max(len(self.table), 8)
             while (len(self.keys) - self.gaps + 1) * 2 > size:
                 size *= 2
             self.rebuild(size)
-        var mask = len(self.table) - 1
-        var at = Int(code & UInt64(mask))
-        # A reserved table has a free slot and the mask bounds every probe.
-        while self.table.unsafe_get(at) != free:
-            at = (at + 1) & mask
+            # Rebuilding invalidates the slot, including the empty table's placeholder.
+            at = self._vacant(code)
+        # The probe found a free slot and no intervening operation changed the table.
         self.table.unsafe_get(at) = Int32(len(self.keys))
         self.used += 1
         self.keys.append(key^)
@@ -153,24 +163,24 @@ struct OrderedMap[K: MapKey, V: AnyType](
     def replace(mut self, var key: Self.K, var value: Self.V) -> Optional[Self.V] where conforms_to(Self.V, Movable):
         """Stores the value, and gives the old one."""
         var code = hash(key)
-        var at = self.spot(key, code)
-        if at < 0:
-            self.add(key^, code, value^)
+        var slot = self.spot(key, code)
+        if not slot.found:
+            self._add(slot.at, key^, code, value^)
             return None
         # The successful probe selects an initialized value for replacement.
-        ref place = self.values.unsafe_get(Int(self.table.unsafe_get(at))).unsafe_value()
+        ref place = self.values.unsafe_get(Int(self.table.unsafe_get(slot.at))).unsafe_value()
         var old = takefrom(place)
         fillplace(place, value^)
         return old^
 
     def take(mut self, key: Self.K) -> Optional[Self.V] where conforms_to(Self.V, Movable):
         """Removes the key, and gives its value."""
-        var at = self.spot(key, hash(key))
-        if at < 0:
+        var slot = self.spot(key, hash(key))
+        if not slot.found:
             return None
         # The live row is removed from the index before its payload moves.
-        var entry = Int(self.table.unsafe_get(at))
-        self.table.unsafe_get(at) = gone
+        var entry = Int(self.table.unsafe_get(slot.at))
+        self.table.unsafe_get(slot.at) = gone
         self.keys.unsafe_get(entry) = None
         self.gaps += 1
         return self.values.unsafe_get(entry).unsafe_take()
@@ -289,9 +299,10 @@ struct Present(ImplicitlyCopyable, TrivialRegisterPassable):
 def includekey[K: MapKey](mut set: OrderedMap[K, Present], var key: K) -> Bool:
     """Whether the key is new."""
     var code = hash(key)
-    if set.spot(key, code) >= 0:
+    var slot = set.spot(key, code)
+    if slot.found:
         return False
-    set.add(key^, code, Present())
+    set._add(slot.at, key^, code, Present())
     return True
 
 

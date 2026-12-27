@@ -205,6 +205,7 @@ For `float16` and `bfloat16`, `number_text` compares decimal digits against the 
 `OrderedMap[K, V]` keeps parallel lists of keys, values and hashes in insertion order. A table maps hash probes to entry positions. A set uses `Present` as its value.
 
 - `Find` is one search and gives the position of the entry or none. The step to the value uses the position, so there is no second search.
+- Map and set insertion hash the key once. A probe skips removed slots and returns either a match or the first free slot. Use that slot immediately unless the table is empty or rebuilt. After a rebuild probe the new table for a free slot with the saved hash.
 - Removal leaves a gap. Adding a new key rebuilds the table when over half the entries are gaps or the next insertion would take occupancy above three quarters. A rebuild, including one for a larger reservation, closes all gaps in order.
 - `replace`, and `remove` of a map, give the old value by a move, or `None`. `add` and `remove` of a set say whether the key is new or was there. `reserve` asks for room in the list and in the table.
 - An entry is an `Int32`, less than zero if there is none. `has` tests the result of `Find` with `builtFound`. A borrowed `get` uses `Find` and a choice between a loan of the entry and a loan of `null`. A copying `get` uses `getcopy`. The common compiler rules out `get`, `remove` and `replace` when the value type itself admits `null`.
