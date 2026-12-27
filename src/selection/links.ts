@@ -85,6 +85,17 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
             const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
             return new Refusal("CSHARP_LINK", `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`, binding.site);
         }
+        const output = adapter.result;
+        const part = output.taskPart;
+        if (part !== null) {
+            const validates = part.keyword === "Text" || output.conversion === "TextArrays" || output.extent !== null;
+            if (validates && !adapter.executionMayFail) {
+                return new Refusal("CSHARP_LINK", `${external.name} needs failslater for result validation at delivery.`, binding.site);
+            }
+            if (part.keyword === "Foreign" && !external.rules.effects.closeMayFail) {
+                return new Refusal("CSHARP_LINK", `${external.name} needs failsclose for disposal of an unclaimed owner.`, binding.site);
+            }
+        }
         if (link.dispatcher) requests.replace(key.position, 1);
         result.add(move(adapter));
     }

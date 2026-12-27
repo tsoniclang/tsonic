@@ -295,7 +295,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
     const method = names.count === 0 ? link.name : `${link.name}<${names.join(", ")}>`;
     let name = method;
     if (owner !== null && !link.instance) name = link.access === "constructor" ? "new " + owner.spelling : owner.spelling + "." + method;
-    let adapter = new Adapter(id, name, result, row.rules.effects.mayFail);
+    let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     adapter.exclusive = link.exclusive;
     adapter.access = link.access === "constructor" ? "method" : link.instance ? "instance:" + link.access : link.access;
     let types: string[] = [];

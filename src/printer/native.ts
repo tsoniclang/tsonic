@@ -48,15 +48,6 @@ export function returned(output: Transport, call: string): string {
     if (output.type.keyword === "BFloat") return `SmallFloat.ToBFloat((double)${call})`;
     if (output.conversion === "Descriptor") return call;
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
-    if (output.type.runner !== "") {
-        const part = output.taskPart ?? output.scalar;
-        let value = new Transport(output.scalar, part, output.armIndex, "");
-        value.conversion = output.conversion;
-        value.extent = output.extent;
-        const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x") + ", ";
-        const dispose = part.keyword === "Foreign" ? ", static x => x?.Dispose()" : "";
-        return `${output.type.keyword}.Import(${call}, ${convert}true${dispose})`;
-    }
     if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
         const count = output.extent;
         const extent = count === null ? "" : `, ${count}U`;
@@ -211,6 +202,18 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
     return "";
 }
 
+function callResult(row: Adapter, call: string): string {
+    const output = row.result;
+    const part = output.taskPart;
+    if (part === null) return returned(output, call);
+    let value = new Transport(output.scalar, part, output.armIndex, "");
+    value.conversion = output.conversion;
+    value.extent = output.extent;
+    const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x") + ", ";
+    const dispose = part.keyword === "Foreign" ? ", static x => x?.Dispose()" : "";
+    return `${output.type.keyword}.Import(${call}, ${convert}${row.executionMayFail}${dispose})`;
+}
+
 export function adapter(lines: mut<string[]>, row: Adapter): void {
     let signature: string[] = [];
     let inputs: string[] = [];
@@ -234,7 +237,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     const call = row.impossible ? "" : row.access.startsWith("instance") ? instance(row, inputs) :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
-    const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? returned(row.result, call) : collect(row, call, before);
+    const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? callResult(row, call) : collect(row, call, before);
     const statement = row.impossible || result === "void" ? expression : "return " + expression;
     // Only the invocation takes the addresses of static policy functions.
     const action = row.elementPolicy.isEmpty || row.impossible ? statement + ";" :

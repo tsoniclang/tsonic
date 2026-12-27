@@ -51,7 +51,7 @@ internal sealed class Native<T> : Gate
             else if (Operation.IsCompletedSuccessfully)
             {
                 try { dispose(Read()); }
-                catch (Fault error) { Uncaught.Print(error); }
+                catch (Exception error) when (Fault.Capture(error, out var fault)) { Uncaught.Print(fault); }
             }
             else _ = Operation.Exception;
         }
@@ -87,7 +87,7 @@ internal sealed class Native<T> : Gate
     {
         if (!closing) return recipient.Read();
         try { if (!recipient.Detach()) cancel(); }
-        catch (Fault error) { throw new Closed(error); }
+        catch (Exception error) when (Fault.Capture(error, out var fault)) { throw new Closed(fault); }
         throw new Closed();
     }
 }

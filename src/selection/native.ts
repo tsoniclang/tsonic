@@ -71,7 +71,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
     if (generic && !construct) arrayArguments(layout.shapes, row, element, args);
     const target = width !== null ? result.type.keyword : result.native;
     const name = construct ? "new " + target : args.method(method ? className(row.name) : link.name);
-    let adapter = new Adapter(id, name, result, row.rules.effects.mayFail);
+    let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     adapter.delegates = move(calls);
     if ((tuple !== null || result.conversion === "ConstructFields") && !valueFields(program, layout, row, adapter)) return null;
     if (!method && nativeHandle(program, sig.result) && program.types.argumentCount(sig.result) === 1) {

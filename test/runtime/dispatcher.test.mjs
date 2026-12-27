@@ -156,3 +156,54 @@ sealed class Probe : IDisposable {
     }
 }`);
 });
+
+test("an owner ready at close reports its disposal error to the closer exactly once", () => {
+    run([...tasks,"async/Host.cs","async/Imports.cs","async/Publication.cs"],`using System;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+static class Probe {
+    static int calls;
+    static void Main() {
+        Loop.Run(() => {
+            var source = new TaskCompletionSource<int>();
+            var job = Job<int,PlainItems<int>>.Import(source.Task, static _ => throw new Exception("import"), false,
+                static _ => { calls++; throw new InvalidOperationException("disposal"); });
+            source.SetResult(42);
+            try { job.End(); throw new Exception("missing close failure"); }
+            catch (Fault error) when (error.Message == "disposal") {}
+        });
+        if (calls != 1) throw new Exception("disposal count " + calls);
+    }
+}`);
+});
+
+test("a disposal error after detachment is reported once by Uncaught", () => {
+    run([...tasks,"async/Host.cs","async/Imports.cs","async/Publication.cs"],`using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+sealed class Probe : StringWriter {
+    readonly ManualResetEventSlim printed = new();
+    public override void WriteLine(string text, object value) {
+        base.WriteLine(text, value);
+        printed.Set();
+    }
+    static void Main() {
+        var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Loop.Run(() => {
+            var job = Job<int,PlainItems<int>>.Import(source.Task, static _ => throw new Exception("import"), false,
+                static _ => throw new InvalidOperationException("late disposal"));
+            job.End();
+        });
+        var output = new Probe();
+        var previous = Console.Error;
+        Console.SetError(output);
+        try {
+            source.SetResult(42);
+            if (!output.printed.Wait(5000)) throw new Exception("missing late report");
+        } finally { Console.SetError(previous); }
+        if (output.ToString() != "Error: late disposal" + Environment.NewLine) throw new Exception(output.ToString());
+    }
+}`);
+});

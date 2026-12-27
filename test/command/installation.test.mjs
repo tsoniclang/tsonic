@@ -126,3 +126,47 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("portable
     assert.deepEqual(references.filter(row => row.origin === "package/Probe/1.0.0").map(row => [row.role,row.digest]),
         [["compile",compile],["runtime",deployed]]);
 });
+
+test("closed task links distinguish creation, validation on delivery and owner disposal", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"csharp phases "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    const put = (file,text) => writeFileSync(join(cwd,"src",file),text);
+    const op = {thread:"program",requires:"nothing",fails:false,inputs:[]};
+    function link(type,native,body,later,close) {
+        put("main.ts",`import { read } from "./probe";
+export async function main(): Task<void> { const result = await read(); }`);
+        put("probe.ts",`export declare class Item { private constructor(); }
+export declare function read(): Task<${type}>;`);
+        put("probe.rules.json",JSON.stringify({
+            Item:{category:"owner",release:"platform"},"Item.constructor":op,
+            read:{...op,failslater:later,failsclose:close}
+        }));
+        put("probe.cs",`using System.Threading.Tasks;
+public static class probe {
+    public sealed class Item : System.IDisposable { public void Dispose() {} }
+    public static Task<${native}> read() => Task.FromResult(${body});
+}`);
+        const result = spawnSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],
+            {cwd,timeout:60000,encoding:"utf8"});
+        if (result.error) throw result.error;
+        return result;
+    }
+    for (const [type,native,body,edge] of [
+        ["string","string",'"hello"',"failslater"],
+        ["int32[2]","int[]","new int[]{1,2}","failslater"],
+        ["Item","Item","new Item()","failsclose"]
+    ]) {
+        const bad = link(type,native,body,edge === "failsclose",edge === "failslater");
+        assert.equal(bad.status,1,bad.stderr);
+        assert.match(bad.stdout + bad.stderr,new RegExp("main.ts.*CSHARP_LINK.*read.*" + edge));
+    }
+    const ok = link("int32","int","42",false,false);
+    assert.equal(ok.status,0,ok.stderr);
+    const out = join(cwd,"out/csharp");
+    const files = JSON.parse(readFileSync(join(out,"manifest.json"),"utf8")).files;
+    const code = files.filter(path=>path.startsWith("generated/")).map(file=>readFileSync(join(out,file),"utf8")).join("\n");
+    assert.match(code,/\.Import\(.*read\(\), static x => x, false\)/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:60000});
+});
