@@ -325,7 +325,7 @@
             "export async function run(l: string[]): Task<void> { for (const s of l) await pause(); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 110, "end": 123, "related": [{ "at": "l", "start": 107, "end": 108 }], "reason": "Only a loop over a value that this function owns can wait. Take the source as owned<T>." }]
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 110, "end": 123, "related": [{ "at": "l", "start": 107, "end": 108 }], "reason": "Keep the backing in the frame or pass the source as owned<T>." }]
         },
         {
           "name": "one-finding-for-a-loop",
@@ -488,12 +488,28 @@
         {
           "name": "an-arrow-that-borrows-the-item",
           "source": [
-            "async function pause(): Task<void> {}",
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
             "class A { n: int32; constructor(n: int32) { this.n = n; } }",
-            "export async function run(l: owned<A[]>): Task<int32> { let n: int32 = 0; for (const a of l) { const f = (): int32 => a.n; await pause(); n += f(); } return n; }"
+            "async function total(l: owned<A[]>): Task<int32> { let n: int32 = 0; for (const a of l) { const f = (): int32 => a.n; await pause(); n += f(); } return n; }",
+            "export async function run(): Task<int32> { return await total([new A(2), new A(3)]); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "f", "start": 241, "end": 242, "related": [{ "at": "const f = (): int32 => a.n;", "start": 193, "end": 220 }] }]
+          "turn": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "an-arrow-with-a-lent-source",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export async function run(l: A[]): Task<int32> { let n: int32 = 0; for (const a of l) { const f = (): int32 => a.n; await pause(); n += f(); } return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pause()", "start": 214, "end": 227, "related": [{ "at": "l", "start": 181, "end": 182 }], "reason": "Keep the backing in the frame or pass the source as owned<T>." }
+          ]
         },
         {
           "name": "read-the-indexed-item-before-waiting",
