@@ -59,7 +59,7 @@ export declare function consume(f: ((arg0: number) => string)): string;
 export declare function choose(a: null | string | number): void;
 export declare function update<$Key0 extends string | number>(n: globalThis.Record<$Key0, number>, $key0: $Key0): void;
 export declare function later(): globalThis.Promise<number>;
-export declare function values(): globalThis.Generator<number, void, unknown>;
+export declare function values(): globalThis.Omit<globalThis.Generator<number, void, undefined>, "throw">;
 export declare function lines(): globalThis.AsyncIterable<string>;
 export declare function box(): { size: number; };
 export declare function reader(a: import("./handles.js").Reader$code): number;
@@ -84,6 +84,12 @@ const twice: bigint = double(3n);
 const price: Promise<number> = api.later();
 const names: AsyncIterable<string> = api.lines();
 const values: Iterable<number> = api.values();
+function* native() { yield 1; }
+const accept = (items: ReturnType<typeof api.values>) => items;
+accept(native()).return();
+for (const item of api.values()) { const n: number = item; }
+// @ts-expect-error A sequence has no throw request.
+api.values().throw(new Error());
 const size: number = api.box().size;
 const view = api.returned();
 api.reader(view);

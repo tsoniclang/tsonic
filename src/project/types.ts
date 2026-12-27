@@ -307,9 +307,9 @@ export class PublicTypes {
             d.out.text("unknown /* runtime resource */");
             return;
         }
-        d.out.text(task ? "globalThis.Promise<" : sequence ? "globalThis.Generator<" : "globalThis.AsyncIterable<");
+        d.out.text(task ? "globalThis.Promise<" : sequence ? "globalThis.Omit<globalThis.Generator<" : "globalThis.AsyncIterable<");
         this.write(d, item);
-        d.out.text(sequence ? ", void, unknown>" : ">");
+        d.out.text(sequence ? ", void, undefined>, \"throw\">" : ">");
     }
 
     // A key belongs to its own base. In particular two writable arguments can use different keys.
