@@ -3,7 +3,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Body } from "@core/bodies/body";
 import { taskForm } from "@core/bodies/function";
-import { Advance } from "@core/operations/control";
+import { Advance, Await } from "@core/operations/control";
 import type { ClosureKey } from "@core/storage/key";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
@@ -108,14 +108,15 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     return new Method("drop", conventionChange, null, new Routine(parameters, new Outcome(null, error), link.tree.block(statements), false, null));
 }
 
-// Whether a generator asks no other sequence for its items. Its step is written in place of each request, so that Mojo keeps what
-// it stores in registers. A generator that asks another one could come back to itself.
+// A leaf producer can suspend at Start and Yield without stepping another frame.
+// Inline its step so that Mojo need not pass the whole frame out and back per item.
 function innermost(source: Source): boolean {
     const form = source.layout.bodies.form(source.program, source.body);
-    if (form.waits || !form.yields) return false;
+    if (!form.yields) return false;
     const rows: borrow<Body> = source.code.body;
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        if (is<Advance>(rows.row(id).operation)) return false;
+        const operation = rows.row(id).operation;
+        if (is<Advance>(operation) || is<Await>(operation)) return false;
     }
     return true;
 }
