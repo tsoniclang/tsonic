@@ -45,6 +45,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | test/cost/pairs.test.mjs | compare the five shared cost groups and the JavaScript async depths with handwritten implementations | section 6 |
 | test/cost/cost.test.mjs, with `cost/` | results and output checks for local and worker programs | |
 | test/architecture/declarations.test.mjs, test/architecture/dist.test.mjs | package declarations in `compiler/target.d.ts`, the initial and writable `test` flag, and whether `dist` matches the sources | |
+| test/command/exports.test.mjs | static resolution of defining bindings, stars, cycles and class methods | |
 | test/command/command.test.mjs | the cases in `command/contract` of `tsonic`, failures while writing, builds at the same time, limits of settings | |
 | test/command/declarations.test.mjs | library declarations, emitted calls and strict TypeScript clients through package and direct imports | |
 | test/command/command-js.test.mjs, with `command/` | the actual command, JSDoc on functions, parameters, fields and erased types, comment escaping, marker refusals, adjacent acknowledged and ordinary bounds checks with and without `--test`, the JavaScript cases in `test/command/js` and the command that builds itself. The shared fault injector belongs to part 21 of the frontend. | |
@@ -68,7 +69,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | --- | --- |
 | `test/architecture` | `test/architecture/declarations.test.mjs`, `test/architecture/dist.test.mjs`, `test/architecture/install.test.mjs`, `test/architecture/structure.test.mjs` |
 | `test/cases` | `test/cases/async.test.mjs`, `test/cases/cases.test.mjs`, `test/cases/generic-forms.test.mjs`, `test/cases/static.test.mjs`, `test/cases/written.test.mjs` |
-| `test/command` | `test/command/command-js.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/main.ts` |
+| `test/command` | `test/command/command-js.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/main.ts` |
 | `test/command/js` | `test/command/js/new.txt`, `test/command/js/output.txt`, `test/command/js/packages.txt` |
 | `test/cost` | `test/cost/README.md`, `test/cost/cases.mjs`, `test/cost/compiler.mjs`, `test/cost/control.mjs`, `test/cost/cost.test.mjs`, `test/cost/loops.ts`, `test/cost/maps.ts`, `test/cost/pairs.mjs`, `test/cost/pairs.test.mjs`, `test/cost/shared.ts`, `test/cost/worker.ts` |
 | `test/cost/basics` | `test/cost/basics/hand.js` |

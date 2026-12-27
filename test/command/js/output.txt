@@ -36,6 +36,15 @@ $ check
 ! src/clock/bell.ts:6:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
 = 1
 -- src/js/clock/bell.mjs
+export * from "./names.mjs";
+-- src/js/clock/names.mjs
+export class Bell {}
+export default function now() { return 42; }
+throw new Error("must not run");
+$ check
+! src/clock/bell.ts:6:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
+= 1
+-- src/js/clock/bell.mjs
 export class Bell {
     constructor(sound) { this.sound = sound; }
     ring() { console.log(this.sound); }

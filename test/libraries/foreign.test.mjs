@@ -69,7 +69,7 @@ const native = `
     export function register(cb) { saved = cb; }
 `;
 
-test("a native file gets the actual location, keeps an owned function, and its error is not changed", () => {
+test("a native file gets the actual location, keeps an owned function and snapshots its failure", () => {
     const output = foreign(program, names, functions, { native });
     assert.deepEqual(output.manifest.bindings, names.map((_, i) => ["write", "address", "call", "register"][i])
         .map(name => ({ id: "project/foreign.ts#" + name, name, specifier: "../foreign.mjs" })));
@@ -77,7 +77,11 @@ test("a native file gets the actual location, keeps an owned function, and its e
         import { saved, error } from "./foreign.mjs";
         const pair = { a: 40, b: 4 };
         api.amend(pair, false); assert.deepEqual(pair, { a: 41, b: 4 });
-        assert.throws(() => api.amend(pair, true), e => e === error);
+        assert.throws(() => api.amend(pair, true), e => {
+            const text = error.message;
+            error.message = "changed";
+            return e.cause === error && e.message === text;
+        });
         assert.deepEqual(pair, { a: 42, b: 4 });
         api.locate(pair); assert.deepEqual(pair, { a: 42, b: 5 });
         assert.equal(api.now(7), 7);
@@ -156,7 +160,7 @@ test("a class of a native file is made there, and its members are called on its 
             export const open = path => path === "" ? null : new Box(1), far = ({ x, y }) => x * y;`,
     }, { names: ["handle", "names", "point", "fails", "pair"] });
     exercise(output, `import { error } from "./native.mjs"; assert.equal(api.handle(), 154); assert.equal(api.names(), "y+x+z"); assert.equal(api.point(), 217); assert.equal(api.pair(), 710);
-        assert.throws(api.fails, found => found === error);`);
+        assert.throws(api.fails, found => found.cause === error && found.message === error.message);`);
     assert.deepEqual(new Set(output.manifest.bindings.map(row => row.specifier)), new Set(["../native.mjs"]));
 });
 
@@ -182,6 +186,7 @@ test("a method of a class of plain data is a static function of the file", () =>
     const ordinary = "times(by) { return this.x * by; }";
     const fixed = "static times(point, by) { return (point.x + point.y) * by; }";
     const body = "constructor(x, y) { this.x = x; this.y = y; }";
+    make(`export class Point { ${body} }`, invalid);
     make(`export class Point { ${body} ${ordinary} }`, invalid);
     make(`export { Local as Point }; class Local { ${body} ${ordinary} }`, invalid);
     for (const native of [
