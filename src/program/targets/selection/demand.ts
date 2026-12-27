@@ -10,7 +10,7 @@ import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js"
 import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
 import { Yield } from "../../../core/operations/control.js";
 import type { Operation, OperationId } from "../../../core/operations/operation.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, PatternConstant, ScalarConstant, StaticConstant, type ConstantId, FilledConstant, TextConstant } from "../../../core/storage/constant.js";
+import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
 import type { ClosureId, ClosureKey, DeliveryId, DeliveryKey, ExternalId, ExternalKey,
     InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
 import { Cleanup, partType } from "../../../core/storage/layout.js";
@@ -223,25 +223,19 @@ class Discovery {
 
     private constant(this: mut<Discovery>, context: Context, id: ConstantId, at: UseSite): void {
         const row = context.program.value(id);
-        if (is<TextConstant>(row)) return;
+        const type = storedType(row);
+        if (type !== null) this.put(type, layout, at);
         if (is<CallableConstant>(row)) {
-            this.put(row.type, layout, at);
             const target = row.target;
             if (is<Id<InstanceKey>>(target)) this.instance(context, target, at);
             else this.put(target, host, at);
         } else if (is<AggregateConstant>(row)) {
-            this.put(row.type, layout, at);
             for (let i: uint32 = 0; i < row.components.count; i += 1) this.put(context.program.at(row.components, i), value, at);
         } else if (is<FilledConstant>(row)) {
-            this.put(row.type, layout, at);
             for (let i: uint32 = 0; i < row.changes.count; i += 1) {
                 this.put(context.program.component(context.program.at(row.changes, i)).value, value, at);
             }
-        } else if (is<StaticConstant>(row)) this.put(row.type, layout, at);
-        else if (is<ScalarConstant>(row)) this.put(row.type, layout, at);
-        else if (is<PatternConstant>(row)) this.put(row.type, layout, at);
-        else if (is<AbsentConstant>(row)) this.put(row.type, layout, at);
-        else this.put(row.type, layout, at);
+        }
     }
 
     private global(this: mut<Discovery>, context: Context, id: ModuleConstantId, at: UseSite): void {

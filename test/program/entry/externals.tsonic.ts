@@ -1,6 +1,6 @@
 import { appendRow, createList, rowCount } from "../../../src/platform/list.js";
 import { kindString } from "../../../src/types/domains/domains.js";
-import { activeType, bindingType, optionalPayload } from "../../../src/program/types/type-contents.js";
+import { activeType, bindingType, optionalPayload, TypeContents } from "../../../src/program/types/type-contents.js";
 import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Id } from "../../../src/base/identity/id.js";
@@ -68,6 +68,13 @@ export function selectedBody(program: Program): boolean {
     const selected = select(program, choices);
     if (is<SelectionIssue>(selected)) return false;
     return rowCount(selected.entries) === 1 && selected.index.entry(program.entry(0).instance);
+}
+
+export function fallibleInput(program: Program): boolean {
+    const signature = program.instance(program.entry(0).instance).signature;
+    const type = program.input(program.at(signature.inputs, 0)).type;
+    const contents = new TypeContents(program);
+    return contents.visible(type) && contents.throws(type) && !contents.hookThrows(type);
 }
 
 export function activeText(program: Program): boolean {

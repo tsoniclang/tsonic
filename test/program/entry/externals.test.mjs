@@ -156,6 +156,16 @@ test("selection reads an empty body and a scalar return without requiring unused
     }
 });
 
+test("an unknown callable or interface can fail on end even inside an owned part", () => {
+    const cases = [
+        "export function run(x: owned<() => void>): void {}",
+        "interface Shape { area(): int32; } export function run(x: owned<Shape>): void {}",
+        "class Box { fn: () => void; constructor(fn: owned<() => void>) { this.fn = move(fn); } } export function run(x: owned<Box>): void {}",
+    ];
+    for (const source of cases) assert.equal(api.fallibleInput(compile(source, { native: "", named: [] })), true, source);
+    assert.equal(api.fallibleInput(compile("export function run(x: owned<int32>): void {}", { native: "", named: [] })), false);
+});
+
 test("active constant type selects the text component of a union", () => {
     const program = compile('const c: string | int32 = "x"; export function read(): string | int32 { return c; }', { native: "", named: [] });
     assert.equal(api.activeText(program), true);

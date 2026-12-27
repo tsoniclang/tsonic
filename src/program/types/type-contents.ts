@@ -5,13 +5,13 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { neverFails } from "../../core/bodies/verified.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import type { DeliveryKey } from "../../core/storage/key.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, type ConstantId, FilledConstant, PatternConstant, ScalarConstant, TextConstant } from "../../core/storage/constant.js";
+import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
 import { type ClassLayout, type InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
-    kindAbsence, kindSlice, kindString, grows, produces } from "../../types/domains/domains.js";
+    kindAbsence, kindSlice, kindString, fallibleEnd, grows, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
@@ -210,7 +210,7 @@ class Duties {
             if (layout !== null && layout.requiresFinish) this.finish.replace(i, 1);
             const kind = program.types.kind(type);
             if (kind.same(kindShared) && weak.at(program.types.argument(type, 0).position) !== 0) this.visible.replace(i, 1);
-            if (produces(kind)) {
+            if (fallibleEnd(kind)) {
                 this.failures.replace(i, 1);
                 this.visible.replace(i, 1);
             }
@@ -277,15 +277,7 @@ export function activeType(program: Program, type: TypeId, value: ConstantId): T
         if (wrapped.components.count !== 1) return null;
         part = program.at(wrapped.components, 0);
     }
-    const component = program.value(part);
-    let stored: TypeId | null = null;
-    if (is<AggregateConstant>(component)) stored = component.type;
-    else if (is<AbsentConstant>(component)) stored = component.type;
-    else if (is<CallableConstant>(component)) stored = component.type;
-    else if (is<FilledConstant>(component)) stored = component.type;
-    else if (is<PatternConstant>(component)) stored = component.type;
-    else if (is<ScalarConstant>(component)) stored = component.type;
-    else if (!is<TextConstant>(component)) return null;
+    const stored = storedType(program.value(part));
     let found: TypeId | null = null;
     const count: uint32 = union ? types.alternativeCount(type) : 1;
     for (let i: uint32 = 0; i < count; i += 1) {

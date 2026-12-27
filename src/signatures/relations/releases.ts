@@ -4,8 +4,8 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { type Kind, kindApplication, kindArray, kindAtomic, kindCallable, kindInterface, kindMutex, kindNominal, kindSelf,
-    kindShared, kindRecord, kindUnion, kindVariable, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { type Kind, kindApplication, kindArray, kindAtomic, kindMutex, kindNominal, kindSelf,
+    kindShared, kindRecord, kindUnion, kindVariable, grows, insideAt, fallibleEnd } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { implicitCopy, offersCopy } from "../../types/relations/relations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -56,7 +56,6 @@ class Owner {
     }
 }
 
-function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
 function undecided(kind: Kind): boolean { return kind.same(kindApplication) || kind.same(kindSelf); }
 
 // Goes through everything that a value owns. Each class is read once, whatever its type arguments are. A type that was asked
@@ -155,7 +154,7 @@ class Search {
         const answer = part.owner === 0 ? this.answers.lookup(type.position, 0) : null;
         if (answer !== null) return this.takes(new Release(answer));
         const kind = types.kind(type);
-        if (produces(kind) || hidden(kind)) return false;
+        if (fallibleEnd(kind)) return false;
         if (undecided(kind)) this.open = true;
         if (kind.same(kindNominal)) return this.nominal(headers, bindings, part);
         if (kind.same(kindVariable)) this.variable(types, part);
@@ -197,7 +196,7 @@ function ownedAt(types: Types, type: TypeId): uint32 | null {
 
 function plain(kind: Kind): boolean {
     return !kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindRecord) && !kind.same(kindArray) && !grows(kind) && !kind.same(kindVariable) && !kind.same(kindShared)
-        && !kind.same(kindMutex) && !kind.same(kindAtomic) && !produces(kind) && !hidden(kind) && !undecided(kind);
+        && !kind.same(kindMutex) && !kind.same(kindAtomic) && !fallibleEnd(kind) && !undecided(kind);
 }
 
 // The answers for the types that were asked.
