@@ -278,3 +278,40 @@ test("a missing documentation tool or Cargo names that tool", async () => {
         }
     }
 });
+
+test("a source library needs Cargo only for a crate request", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust library "));
+        setupText(commandResult(cmd, root, ["new", "--library", "tools"], 0, withoutTools));
+        assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")),
+            { name: "tools", targets: ["rust"] });
+        const source = join(root, "src/index.ts");
+        assert.equal(readFileSync(source, "utf8"), "");
+        writeFileSync(source, "export function two(): int32 { return 2; }");
+        commandResult(cmd, root, "check", 0, withoutTools);
+        assert.match(commandResult(cmd, root, "build", 2, withoutTools), /nothing to build/);
+        writeFileSync(source, 'import { twice } from "calc"; export function four(): int32 { return twice(2); }');
+        missingCargo(cmd, root);
+        assert.equal(existsSync(join(root, "out")), false);
+        assert.equal(existsSync(join(root, "target")), false);
+    }
+});
+
+function missingCargo(cmd, root) {
+    const message = commandResult(cmd, root, "check", 1, withoutTools);
+    assert.match(message, /tsonic\.json RUST_VERSION .*Cargo\.toml/);
+    assert.equal(message.match(/RUST_VERSION/g)?.length, 1);
+    assert.match(message, /cargo init --bin --name app/);
+    assert.equal(message.split("https://tsonic.org/handbook/rust/build/").length, 2);
+}
+
+test("both kinds of output validate Cargo even with no native imports", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust output "));
+        commandResult(cmd, root, "new", 0, withoutTools);
+        missingCargo(cmd, root);
+        const exports = { "src/main.ts": ["main"] };
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ targets: { rust: { exports } } }));
+        missingCargo(cmd, root);
+    }
+});
