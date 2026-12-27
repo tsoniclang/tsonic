@@ -17,7 +17,7 @@ export function closeStorage(routine: mut<Routine>, scope: uint32): void {
     let count = routine.slots.count;
     while (count !== 0) {
         count -= 1;
-        if (routine.slots[count].storage(scope)) ends.slots.add(count);
+        if (!routine.omitted.has(count) && routine.slots[count].storage(scope)) ends.slots.add(count);
     }
     routine.statements.add(move(ends));
     routine.statements.add(new End());

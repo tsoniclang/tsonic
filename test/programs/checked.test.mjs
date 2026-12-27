@@ -44,7 +44,7 @@ async function* stream(): AsyncSequence<int32> {
         try {
             const pending = child();
             yield 1;
-            await pending;
+            await move(pending);
         } finally {
             appendFileSync("trace","end\\n");
             throw new Error("cleanup");

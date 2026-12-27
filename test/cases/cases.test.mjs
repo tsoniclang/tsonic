@@ -33,7 +33,10 @@ test("the SDK compiles all additional shared roots as internal functions", async
                 }
                 return selected(program, positions);
             },
-            single: output => output === null,
+            // Overloads share a public name. The SDK must still compile every
+            // closed instance, so let the shared runner select each one by id.
+            single: output => output === null || (output.diagnostic?.code === "CSHARP_EXPORT" &&
+                output.diagnostic.message.startsWith("Repeated at entry ")),
             check({ project, diagnostic }) {
                 if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
                 rows.push({ name: row.name, calls: [], output: project });

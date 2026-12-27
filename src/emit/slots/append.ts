@@ -1,5 +1,7 @@
+import { whole } from "@program/reads/slot-access";
 import { Id } from "@base/identity/id";
-import type { Slot } from "@core/storage/slot";
+import { isResult, isTemporary, type Slot } from "@core/storage/slot";
+import { useTake, usePut } from "@core/bodies/verified";
 import { Site } from "@program/reads/nesting";
 import type { OperationId } from "@core/operations/operation";
 import type { Plan } from "./plan.js";
@@ -79,6 +81,43 @@ function fold(eligible: uint32, previous: Statement, next: mut<Assign | If>): ui
 }
 
 
+function retarget(previous: mut<Statement>, slot: uint32, dest: uint32): boolean {
+    if (!is<Assign>(previous) || !previous.install || previous.bind) return false;
+    const target: borrow<Reference | null> = previous.target;
+    if (target === null || target.constant || target.slot !== slot || target.fields.count !== 0) return false;
+    previous.target = new Reference(dest);
+    return true;
+}
+
+// FirstStore into the protected result takes an adjacent temporary. The
+// producer still runs at its original site, before any outgoing cleanup.
+export function forwardResult(plan: Plan, id: OperationId, routine: mut<Routine>, store: Assign): boolean {
+    const dest: borrow<Reference | null> = store.target;
+    const input: borrow<Expression> = store.value;
+    if (dest === null || dest.constant || dest.fields.count !== 0 || store.bind || routine.outcome !== null) return false;
+    if (!is<Reference>(input) || input.constant || input.fields.count !== 0 || !input.take) return false;
+    if (!routine.slots[dest.slot].type.union || routine.statements.count === 0) return false;
+    const from = new Id<Slot>(input.slot);
+    const source = plan.code.body.slot(from);
+    const result = plan.code.body.slot(new Id<Slot>(dest.slot));
+    if (!isTemporary(source) || !isResult(result) || !source.type.same(result.type)) return false;
+    const uses = plan.code.uses(id);
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = plan.code.use(plan.code.at(uses, i));
+        const slot = whole(plan.code.body, use.subject);
+        if (slot === null || !slot.same(from) || !use.action.same(useTake)) continue;
+        const site = plan.nesting.at(new Site(id, use.order));
+        if (site === null || !site.here) return false;
+        let previous = routine.statements.count;
+        while (previous !== 0 && is<Line>(routine.statements[previous - 1])) previous -= 1;
+        if (previous === 0) return false;
+        if (!retarget(routine.statements[previous - 1], input.slot, dest.slot)) return false;
+        routine.omitted.add(input.slot);
+        return true;
+    }
+    return false;
+}
+
 // A placement is keyed by the exact consumer and use order. Line directives
 // do not consume values. Other statements still separate the two operations.
 export function append(plan: Plan, id: OperationId, routine: mut<Routine>, item: owned<Assign | If>): void {
@@ -87,8 +126,9 @@ export function append(plan: Plan, id: OperationId, routine: mut<Routine>, item:
     while (count !== 0 && is<Line>(routine.statements[count - 1])) count -= 1;
     for (let i: uint32 = 0; count !== 0 && i < uses.count; i += 1) {
         const use = plan.code.use(plan.code.at(uses, i));
-        const slot = use.subject;
-        if (!is<Id<Slot>>(slot)) continue;
+        if (use.action.same(usePut)) continue;
+        const slot = whole(plan.code.body, use.subject);
+        if (slot === null) continue;
         const answer = plan.nesting.at(new Site(id, use.order));
         if (answer === null || !answer.here) continue;
         const replaced = fold(slot.position, routine.statements[count - 1], item);

@@ -463,7 +463,7 @@ test("a compiled public client keeps its named result type after an earlier expo
         let client;
         for (const more of [false, true]) {
             const names = more ? ["earlier", "f"] : ["f"];
-            const cwd = library(names, (more ? "export function earlier(){return {other:true};}\n" : "") +
+            const cwd = library(names, (more ? "export function earlier():{other:boolean} {return {other:true};}\n" : "") +
                 "export function f():{n:int32} {return {n:1};}");
             writeFileSync(join(cwd, "package.json"), JSON.stringify({ name:pkg, version:more ? "1.1.0" : "1.0.0" }));
             run(cwd, manifest => {
@@ -531,11 +531,17 @@ test("changing just an empty exit's destination breaks the client trace", () => 
 test("only a selected signature demands the provider of an otherwise unused Holder", () => {
     const cwd = library(["run"], `import { Holder } from "./edge";
 export function run(): int32 { return 42; }
-export function discarded(x: Holder<int32>): void {}`);
+export function discarded(x: Holder<int32>): void {}
+function inside(x: Holder<int32> | null): void {}
+export function reach(): void { inside(null); }`);
     writeFileSync(join(cwd,"src/edge.ts"),"export declare class Holder<T> { private data: T[]; }");
     writeFileSync(join(cwd,"src/edge.rules.json"),JSON.stringify({Holder:{category:"owner",release:"platform"}}));
     run(cwd,`class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
     writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run","discarded"]}}}}));
+    // A public provider-defined class has no boundary form. The same
+    // class in a reached private signature requires the native file.
+    assert.match(command(cwd,"build",1), /CSHARP_EXPORT.*discarded.*parameter x.*Holder/);
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run","reach"]}}}}));
     const result = command(cwd,"build",1);
     assert.match(result,/CSHARP_LINK/);
     assert.match(result,/edge|Holder/);

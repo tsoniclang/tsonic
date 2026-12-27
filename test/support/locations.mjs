@@ -21,11 +21,10 @@ export function read(n:int32): int32 {
     return get();
 }`;
 
-export const provider = `namespace locations {
-    public static class Events {
-        public static System.Action During = () => {};
-        public static void pause() => During();
-    }
+export const provider = `namespace locations;
+public static class Events {
+    public static System.Action During = () => {};
+    public static void pause() => During();
 }`;
 
 export const client = `class Probe {

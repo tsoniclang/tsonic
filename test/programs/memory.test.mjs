@@ -185,9 +185,17 @@ export function main(): void {
 static class Probe {
     public static void Main() {
         Start.Main(); // initialize process-lifetime constants
-        var before = Allocation.Live;
+        var before = Live();
         for (int i = 0; i < 10; i++) Start.Main();
-        if (Allocation.Live != before) throw new System.Exception("live delta " + (Allocation.Live - before));
+        var delta = Live() - before;
+        if (delta != 0) throw new System.Exception("live delta " + delta);
+    }
+    // Each thrown Fault owns a native message until the CLR finalizes it.
+    // Unreachable failed instances have no finalizer to free their fields.
+    static long Live() {
+        System.GC.Collect();
+        System.GC.WaitForPendingFinalizers();
+        return Allocation.Live;
     }
 }`);
         execFileSync("dotnet",["run","--project","Example.csproj","-p:StartupObject=Tsonic.Generated.Probe"],{cwd,timeout:45000});
