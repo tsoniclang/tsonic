@@ -271,6 +271,23 @@ cursor registration pairs each request with a reply. Transfer a ready
 item once. A pending Advance owns the producer in its outstanding home.
 Never infer a loop by tracing a call result to a cursor.
 
+For a consuming round in part 4 use a `Func<T,bool>`. A cursor that
+already started keeps requesting from its current position, including
+one returned by a provider. Test the actual reader. Never restart.
+Only a fresh generated synchronous iterator can take the consumer
+directly. Use its one native iterator body. With no consumer issue
+ordinary yields. With a consumer deliver each owned item once.
+
+For `yield* left(); yield* right();` under relay, drive each child
+with that very consumer. True continues. On false keep the iterator
+parked at the offer until the consumer ends it. Use MoveNext's true
+result for this stop and ignore Current, since the item was already
+taken. Park each forwarding iterator at its named Yield without
+offering again. Dispose then executes the checked close inside out.
+A failure during a request follows that Advance's failed edge. Clear
+the handle on failure or exhaustion. Keep ordinary requests for a
+producer without a direct consumer, including a gated producer.
+
 At a CLR exit return one single-use enumerable of copied public items.
 Transfer the producer to the enumerable and clear the handle target, so
 ordinary result cleanup can still free the handle in a nested value.

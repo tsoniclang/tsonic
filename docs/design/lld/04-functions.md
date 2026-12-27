@@ -291,7 +291,7 @@ files. Keep diagnostics for user and supplier fields enabled.
 ## 9. Loops over values
 
 `emit/control/iteration.ts` writes the loop from the checked operation.
-`request(loop)` alone selects these templates. Null uses the ordinary
+`request(loop)` selects the traversal. Null uses the ordinary
 Loop body and step. Otherwise use the indicated Advance and its Item.
 There is no search for counter, comparison, projection or cursor calls.
 See [part 0, Traversal](../../../../tsonic/spec/current/lld/program/checked-program.md#traversal).
@@ -336,6 +336,28 @@ while (true) {
     Use(y);
 }
 ```
+
+**Synchronous consumer.** Construct part 24 Frames once per selection.
+Read walk for this Loop. Supply running only while delivering to a
+synchronous consumer. With walk and a round expressible as a CLR local
+function, pass that function to the cursor. For `for(const n of xs)
+sum += n;` write `bool Take(int n) { sum += n; return true; }` and
+`xs.Walk(Take);`. Retain the checked Advance protection and end block.
+Deliver into the original slot. A normal round or continue completes
+its actions and step before returning true.
+
+A break for this loop can return false after its round cleanup. The
+cursor remains parked for the consumer's checked RunEnd. Keep the
+selector writes, close failure and remaining transfer in that order.
+Use ordinary requests if a callback would capture a byref, cross a
+protected jump or move a return, error, wait or cleanup over the
+producer end. In particular keep the caller's handler for a failing
+consumer. Never throw the consumer's error into a producer.
+
+Use relay only for its named Yield and only with the same running
+consumer. Pass that consumer unchanged into the child. Preserve the
+closed and failed edges at every level as in [part 5](05-tasks-and-threads.md#7-sequences).
+A transformed item or work between delivery and Yield cannot use relay.
 
 For the synchronous Request use the cursor's actual representation
 at this Advance as in [part 5](05-tasks-and-threads.md#7-sequences).
