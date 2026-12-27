@@ -179,6 +179,15 @@ the generated sources. Never ask for a prior assembly for those sources.
 For missing or stale restore data name the affected assets file and
 `dotnet restore <project>`. For a missing or stale imported project
 assembly name it and `dotnet build <provider.csproj> -c Release`.
+For a CLR namespace question include ordinary project references from the
+application's restored graph. Use the SDK-selected framework and Release
+TargetPath for each referenced project, once per project and framework.
+Read the image as metadata only. A missing image or one older than the
+project, its evaluated imports or Compile inputs needs that build command.
+For example a reference to Lib.csproj supplies `import { Tools } from "Lib"`
+from its current Release image even when the assembly name is different.
+Keep the local project and native npm suppliers of Tsonic sources out of
+this image requirement. Their declarations bind to source as in part 6.
 For a missing package asset restore the consuming project. Never bind a
 stale signature or substitute another assembly with the same simple name.
 
