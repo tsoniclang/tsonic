@@ -1,3 +1,4 @@
+import { compareText, PlainSubject } from "@types/domains/operators";
 import { builtByteCount, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
 import { directSequence, pinTask, readyTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
@@ -114,6 +115,13 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, body: uint32, 
             const read = code.use(code.at(reads, j - 1));
             slots.visit(code, read);
             const at = answers.at(new Site(id, read.order));
+            if (is<Compare>(operation) && at !== null) {
+                const subject = operation.subject;
+                const source = at.original;
+                if (is<PlainSubject>(subject) && subject.same(compareText) && source !== null && source.via.count === 0) {
+                    lend(code, answers, layout.releasing, source, slots.loans);
+                }
+            }
             if (is<Call>(operation) && at !== null) {
                 const target = operation.target;
                 if (at.here && is<BuiltInTarget>(target) && target.operation.same(builtByteCount)) slots.measure(code, answers, at.producer);

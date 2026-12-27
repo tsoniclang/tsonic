@@ -563,3 +563,24 @@ test("both arms enter a finalizer directly with the checked route", () => {
     assert.match(body, /break 'finish\d+ \(\d+u32, None\)/);
     assert.doesNotMatch(body, /break 'done/);
 });
+
+test("a text comparison borrows each granted operand and preserves an explicit copy", () => {
+    const { project, diagnostic } = emit(`
+export function same(a: string, b: string): boolean { return a === b; }
+export function keep(a: string, b: string): boolean { return copy(a) !== b; }
+export function many(xs: string[], name: string): int32 {
+    let count: int32 = 0;
+    for (const row of xs) if (row !== name) count += 1;
+    return count;
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.equal(text.match(/Clone::clone/g)?.length, 2, text);
+    checkClient(project, `
+        let x = Text::from("hello");
+        let y = Text::from("world");
+        assert!(library::same(&x, &x));
+        assert!(!library::same(&x, &y));
+        assert!(library::keep(&x, &y));
+        assert_eq!(library::many(&vec![x.clone(), y.clone(), y], &x), 2);`);
+});

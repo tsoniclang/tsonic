@@ -3,10 +3,11 @@ import type { Verified } from "@core/bodies/verified";
 import { Arithmetic, Compare, Convert, Not, Unary } from "@core/operations/compute";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Place } from "@core/storage/place";
+import type { Slot } from "@core/storage/slot";
+import type { Operand, Place } from "@core/storage/place";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { compareIdentity, PlainSubject, positions, relationEqual, relationLess, relationLessEqual,
+import { compareIdentity, compareText, PlainSubject, positions, relationEqual, relationLess, relationLessEqual,
     relationGreater, relationGreaterEqual, type Relation } from "@types/domains/operators";
 import { Load, Address, Builtin, TextValue, type Expression, Binary, Negated } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
@@ -52,6 +53,13 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
             const value = row.relation.same(relationEqual) ? equal : tree.expressions.add(new Negated(equal));
             return new Assign(frame.name(row.result), value);
         }
+        if (is<PlainSubject>(subject) && subject.same(compareText)) {
+            const op = relation(row.relation);
+            if (op === null) return null;
+            const a = textRead(tree, frame, code, row.left, left);
+            const b = textRead(tree, frame, code, row.right, right);
+            return new Assign(frame.name(row.result), tree.expressions.add(new Binary(a, op, b)));
+        }
         if (positions(subject)) {
             const site = placeText(program, operation.origin);
             return new Assign(frame.name(row.result), ordered(tree, row.relation, left, right, site));
@@ -69,6 +77,14 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
     const operator = is<Arithmetic>(row) ? arithmetic(row) : relation(row.relation);
     if (operator === null) return null;
     return new Assign(frame.name(is<Arithmetic>(row) ? row.result : row.result), tree.expressions.add(new Binary(left, operator, right)));
+}
+
+function textRead(tree: mut<Tree>, frame: Frame, code: Verified, source: Operand, value: Id<Expression>): Id<Expression> {
+    if (is<Id<Place>>(source)) {
+        const root = code.body.place(source).root;
+        if (is<Id<Slot>>(root) && frame.uses.original(root.position)) return reference(tree, value);
+    }
+    return tree.expressions.add(new Address(value, false, true));
 }
 
 function positionFunction(order: Relation): string {
