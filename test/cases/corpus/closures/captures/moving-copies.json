@@ -24,6 +24,16 @@
     {
       "rule": "A copy that the arrow changes belongs to the arrow. The place that is copied cannot be behind a loan.",
       "cases": [
+        { "name": "inner-changing-copy-plain-local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 45453 }] },
+        { "name": "inner-changing-copy-moving-local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 45453 }] },
+        {
+          "name": "inner-changing-copy-plain-input", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "s", "start": 117, "end": 118, "related": [{ "at": "s: mut<int32>", "start": 20, "end": 33 }] }]
+        },
+        {
+          "name": "inner-changing-copy-moving-input", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "s", "start": 122, "end": 123, "related": [{ "at": "s: mut<int32>", "start": 20, "end": 33 }] }]
+        },
         { "name": "changed-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 240 }] },
         { "name": "changed-field", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 21 }] },
         {
