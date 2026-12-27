@@ -1,6 +1,6 @@
 # C# target for Tsonic
 
-[Shared part 0](../../../tsonic/spec/current/lld/00-core-and-program.md) defines meaning.
+[Shared part 0](../../../tsonic/spec/current/lld/program/checked-program.md) defines meaning.
 [Shared part 24](../../../tsonic/spec/current/lld/24-native-targets.md) supplies target queries.
 Other part numbers refer to this design.
 

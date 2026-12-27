@@ -255,7 +255,7 @@ files. Keep diagnostics for user and supplier fields enabled.
 `request(loop)` alone selects these templates. Null uses the ordinary
 Loop body and step. Otherwise use the indicated Advance and its Item.
 There is no search for counter, comparison, projection or cursor calls.
-See [part 0, Traversal](../../../../tsonic/spec/current/lld/00-core-and-program.md#traversal).
+See [part 0, Traversal](../../../../tsonic/spec/current/lld/program/checked-program.md#traversal).
 The fragments show the native loop for a plain body with no additional
 round work. Each loop test implements one request. Initialize the round
 before the test where flags are required. Emit its checked end block on

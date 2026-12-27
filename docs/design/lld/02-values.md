@@ -132,7 +132,7 @@ root owns that result until the last successful exit. A move clears the old stor
 tag remains meaningful for an enclosing value.
 
 Use Test's closed arms even when none match. For `let y:U=x` read the
-Widen conversion, possible arms, payload, absence and access. Translate
+answer of `conversion(id)` for Widen, including the possible arms, payload, absence and access. Translate
 each present arm to its target tag, for example `U.Wrap(Detach(ref x))`.
 Preserve an existing interface delivery. Use the checked optional payload
 only for a genuine two-way optional. Null and undefined share absence.
@@ -220,8 +220,9 @@ the view directly. No view owns or frees its backing block.
   `ReadOnlySpan<T>` or `Span<T>` at compatible synchronous CLR calls. Store
   a typed address and unsigned count in locations requiring persistence,
   where a span cannot be a field or the range exceeds a span. A mutable
-  slice permits element changes alone. Check start, end and their order
-  before computing a subrange. `Split` admits the count and creates two
+  slice permits element changes alone. For `xs.slice(i)` check the start against the count.
+  For `xs.slice(i,j)` check order before the upper bound, as in part 0,
+  builtPart. Add the offset only after the checks. `Split` admits the count and creates two
   disjoint subranges in one operation. Use bounds proofs only for the exact
   closed extent. Moving native data invalidates no live loan in a verified
   program. An opaque CLR array retains its own CLR identity at the boundary.
@@ -454,7 +455,7 @@ expression, callback or right side as a bounds failure.
 
 ## Numbers and conversions
 
-Use [part 0, Scalar operations](../../../../tsonic/spec/current/lld/00-core-and-program.md#scalar-operations).
+Use [part 0, Scalar operations](../../../../tsonic/spec/current/lld/program/checked-program.md#scalar-operations).
 Dispatch on NumericDomain, NumericOperator and ArithmeticPolicy even
 where the SDK would promote or mask operands. Use ConversionRule for
 casts and Relation with CompareSubject for comparisons.

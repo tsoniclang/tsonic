@@ -210,17 +210,14 @@ recipients, hidden accesses and support limits through the last action.
 | RunEnd | Always enters. ByFlag tests its bit. IfReady is confined to Yield.closed and claims the occupied ready home as in part 5. |
 | Select | Branch on the flag once. Join at then only on success. |
 | Install | Store the held value once. The failure suffix can reach this store too. |
-| EndRemaining | Whole uses the complete policy. Fields uses the indicated positions. Range uses the detached interval. Unclaimed uses the saved unpack partition. |
+| EndRemaining | Whole uses the complete policy. Range uses the detached interval of the named call. |
 | Lose | Clear and end a pending Own result, or relinquish Read or Change. Void has no payload. |
 
-Read Fields last to first for ReverseAcquisition. For ReverseDeclaration
-visit present fields by decreasing layout position. Follow Whole as supplied.
-DescendingIndex advances the cursor before each end. Range emits the named
-native call once at Shorten, even when ending an element costs nothing.
-That call detaches, drains and installs before returning or throwing.
-For Unclaimed keep the source until the indicated action frees the shell.
-An Assign that collects end errors saves the last Fault through all
-intervals and enters FailedEnd once. A skipped slot has its own end.
+For partial construction each field has its own RunEnd. Follow the
+published order, including failure after a field has already ended.
+Range emits the named native call once at Shorten, even when ending an
+element costs nothing. Advance the cursor before each end. Detach, drain
+and install before returning or throwing. Use the last Fault on failure.
 
 Normal, Returning, Raising, Breaking, Continuing and ClosingBody use
 respectively ordinary control, a Void or Value result, an error home,
@@ -252,7 +249,7 @@ nor `completes` selects a handler.
   replaces it. A nonreturning operation never proceeds to later cleanup.
   Do not turn resource exhaustion or a compiler defect into a user error.
 
-Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/00-core-and-program.md#language-faults).
+Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/program/checked-program.md#language-faults).
 Use the fixed text verbatim and the shared pattern reader for dynamic
 errors. `xs[i]` uses `throw Fault.At(site,Messages.Bounds);`.
 `builtError` moves one immutable Text into the error. `builtErrorText`
@@ -328,8 +325,9 @@ unused result, end it at the checked result exit. Do not turn it into a
 put. A removed value or a copied lookup result follows its own exit.
 
 Use the part 24 pattern partition from part 4. Move each named position,
-skipped group and tail once. For Unclaimed end only the clipped residual
-intervals in descending order. Zero count before freeing the shell.
+skipped group and tail once. Visit intervals with a null destination in reverse.
+Drain the clipped ranges and free the empty shell at UnpackList.
+A hidden skipped owner ends separately on its own exit.
 Test presence by count even for nullable elements. Preserve the tag
 when widening an element. Use that conversion for pop and table removal,
 evaluating the removing operation once.
