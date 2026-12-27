@@ -471,6 +471,15 @@ function sameId<T>(left: Id<T> | null, right: Id<T> | null): boolean {
     return left === null ? right === null : right !== null && left.same(right);
 }
 
+// An inherited parent is a parameter of the local row. The caller
+// binds its own waiting transfer at that enclosing finalizer.
+function binds(facts: Facts, parent: WaitingId | null, active: WaitingId | null): boolean {
+    if (parent === null || active === null) return parent === null && active === null;
+    const entry = facts.waiting.at(parent);
+    const bound = facts.waiting.at(active);
+    return entry.protect.same(bound.protect) && sameId<Closing>(entry.closing, bound.closing);
+}
+
 function matches(left: Context, right: Context): boolean {
     return sameId<Waiting>(left.waiting, right.waiting) && sameId<Closing>(left.closing, right.closing);
 }
@@ -532,19 +541,9 @@ export function validContext(checked: Verified, blocks: Blocks, start: Start, an
     const parent = pushed.parent;
     const now = arrival.waiting;
     if (now === null || !now.same(to.waiting) || !saved(route.reason, pushed.reason)) return false;
-    if (!sameId<Waiting>(parent, keep.waiting) || !sameId<Closing>(pushed.closing, arrival.closing)) return false;
-    if (!is<ClosingBody>(route.reason) && !sameId<Closing>(pushed.closing, keep.closing)) return false;
+    if (!binds(facts, parent, keep.waiting) || !sameId<Closing>(pushed.closing, arrival.closing)) return false;
+    if (!is<ClosingBody>(route.reason) && !sameId<Closing>(pushed.closing, start.closing)) return false;
     return saved(pushed.reason, facts.routes.at(pushed.resume).reason);
-}
-
-function delivers(checked: Verified, route: Route, to: Caller): boolean {
-    const reason = route.reason;
-    const result = to.result;
-    const declared = checked.body.result;
-    if (is<Void>(result)) return declared === null && (is<Normal>(reason) || (is<Returning>(reason) && is<Void>(reason.result)));
-    if (!is<Returning>(reason) || declared === null || !declared.type.same(result.type) || !declared.content.same(result.mode)) return false;
-    const value = reason.result;
-    return is<Value>(value) && value.type.same(result.type) && value.slot.same(result.slot) && value.mode.same(result.mode);
 }
 
 function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean {
@@ -587,8 +586,7 @@ export function validDepartures(checked: Verified): boolean {
     for (let i: uint32 = 0; i < facts.routes.count(); i += 1) {
         const id = new Id<Route>(i);
         const route = facts.routes.at(id);
-        const to = route.to;
-        if (!validPair(route) || (is<Caller>(to) && !delivers(checked, route, to))) return false;
+        if (!validPair(route)) return false;
     }
     for (let i: uint32 = 0; i < n; i += 1) {
         const id = new Id<Start>(i);

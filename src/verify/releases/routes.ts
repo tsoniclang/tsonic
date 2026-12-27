@@ -45,6 +45,7 @@ class Tree {
     scope: Uint32Vector;
     block: Uint32Vector;
     sibling: Uint32Vector;
+    finalizer: Uint32Vector;
     children: PairIndex;
 
     constructor(body: Body, facts: mut<Facts>) {
@@ -53,6 +54,7 @@ class Tree {
         this.scope = new Uint32Vector(0xffff_ffff);
         this.block = zeros(body.operationCount());
         this.sibling = zeros(body.operationCount());
+        this.finalizer = new Uint32Vector(0xffff_ffff);
         this.children = new PairIndex();
         let walk = new BlockWalk(body);
         while (walk.more()) {
@@ -60,13 +62,17 @@ class Tree {
             const index = facts.blocks.add(item.block).position;
             let scope = rootScope();
             let side: uint32 = 0;
+            let current: uint32 = 0;
             if (item.owner !== 0) {
                 const parent = new Id<OperationRow>(item.owner - 1);
                 const op = body.row(parent).operation;
                 if (!item.first) side = is<Protect>(op) && op.handler !== null && item.last && op.finalizer !== null ? 2 : 1;
                 scope = is<Scope>(op) ? op.mark : new Id<ScopeMark>(this.scope.at(this.block.at(parent.position)));
+                current = is<Protect>(op) && op.finalizer !== null && item.last
+                    ? item.owner : this.finalizer.at(this.block.at(parent.position));
                 this.children.insert(parent.position, side, index);
             }
+            this.finalizer.append(current);
             this.parent.append(item.owner);
             this.arm.append(side);
             this.scope.append(scope.position);
@@ -76,6 +82,20 @@ class Tree {
                 if (j + 1 < item.block.count) this.sibling.replace(id.position, body.operation(item.block, j + 1).position + 1);
             }
         }
+    }
+
+    // A pending activation survives entry to a nested finalizer only
+    // while the latter is inside that activation's own finalizer.
+    enclosing(facts: Facts, id: OperationId, pending: WaitingId | null): WaitingId | null {
+        const enclosing = this.finalizer.at(this.block.at(id.position));
+        if (enclosing === 0) return null;
+        let outer = pending;
+        while (outer !== null) {
+            const waiting = facts.waiting.at(outer);
+            if (waiting.protect.position + 1 === enclosing) return outer;
+            outer = waiting.parent;
+        }
+        throw new Error("Missing enclosing finalizer");
     }
 
     child(id: OperationId, side: uint32): First {
@@ -136,7 +156,7 @@ class Frames {
         }
     }
 
-    allocate(this: mut<Frames>, points: Points, facts: mut<Facts>, waiting: mut<Groups<Waiting>>): void {
+    allocate(this: mut<Frames>, points: Points, tree: Tree, facts: mut<Facts>, waiting: mut<Groups<Waiting>>): void {
         for (let p: uint32 = 0; p < points.count(); p += 1) {
             while (rowCount(this.contexts) <= points.frame(p)) {
                 const frame = points.frameAt(rowCount(this.contexts));
@@ -153,7 +173,8 @@ class Frames {
                     const index = this.resumes.lookup(resume, 0);
                     if (index === null) throw new Error("Undefined resume route");
                     const route = new Id<Route>(index);
-                    const id = facts.waiting.add(new Waiting(protect, reason, route, parent.waiting, parent.closing));
+                    const retained = tree.enclosing(facts, protect, parent.waiting);
+                    const id = facts.waiting.add(new Waiting(protect, reason, route, retained, parent.closing));
                     waiting.add(protect.position, id);
                     appendRow(this.contexts, new Context(id, parent.closing));
                 }
@@ -207,7 +228,7 @@ export class Routes {
         this.scopes = new Groups<Start>(body.scopeCount());
         let frames = new Frames(points);
         let continuations = new Groups<Waiting>(body.operationCount());
-        frames.allocate(points, facts, continuations);
+        frames.allocate(points, this.tree, facts, continuations);
         this.frames = move(frames);
         this.continuations = move(continuations);
         this.needsError = false;

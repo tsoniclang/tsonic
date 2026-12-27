@@ -45,3 +45,14 @@ export async function read(x:int32):Task<int32> {
     return v.n + n;
 }`), "ok");
 });
+
+test("a shared inner finalizer resumes the caller that entered the outer finalizer", () => {
+    assert.equal(source(`
+export function run(c: boolean): int32 {
+    try { if (c) return 1; throw new Error("other"); }
+    finally {
+        try { if (c) return 2; }
+        finally { let local = 3; }
+    }
+}`), "ok");
+});

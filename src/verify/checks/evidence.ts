@@ -8,7 +8,7 @@ import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { type Action, type ActionId, type FlagChange, IfReady, RunEnd } from "../../core/bodies/release.js";
 import { type Facts, type Frame, frameError, frameExhausted, frameRequest, frameValue, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
-import { Paused, Possible, ResumeWaiting, type Start, type StartId, Suspend, type WaitingId } from "../../core/bodies/ways.js";
+import { Caller, Normal, Paused, Possible, ResumeWaiting, Returning, type Route, Value, Void, type Start, type StartId, Suspend, type WaitingId } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Place } from "../../core/storage/place.js";
@@ -167,6 +167,16 @@ function validChanges(facts: Facts): boolean {
     return true;
 }
 
+function delivers(checked: Verified, route: Route, to: Caller): boolean {
+    const reason = route.reason;
+    const result = to.result;
+    const declared = checked.body.result;
+    if (is<Void>(result)) return declared === null && (is<Normal>(reason) || (is<Returning>(reason) && is<Void>(reason.result)));
+    if (!is<Returning>(reason) || declared === null || !declared.type.same(result.type) || !declared.content.same(result.mode)) return false;
+    const value = reason.result;
+    return is<Value>(value) && value.type.same(result.type) && value.slot.same(result.slot) && value.mode.same(result.mode);
+}
+
 function validIntervals(checked: Verified, id: StartId): boolean {
     const facts: borrow<Facts> = checked.facts;
     const spans = checked.exits(id);
@@ -198,8 +208,16 @@ export function validEvidence(checked: Verified): boolean {
         const answer = checked.answer(id);
         if (!is<Possible>(answer)) continue;
         const start = facts.starts.at(id);
-        const to = facts.routes.at(answer.route).to;
-        if (is<ResumeWaiting>(to) && !sameWaiting(start.waiting, to.waiting)) return false;
+        const route = facts.routes.at(answer.route);
+        const to = route.to;
+        if (is<Caller>(to) && !delivers(checked, route, to)) return false;
+        // A pending return can have a different type when the finalizer
+        // always replaces it. Check the delivery only on a real resume.
+        if (is<ResumeWaiting>(to)) {
+            if (!sameWaiting(start.waiting, to.waiting)) return false;
+            const saved = facts.routes.at(facts.waiting.at(to.waiting).resume);
+            if (is<Caller>(saved.to) && !delivers(checked, saved, saved.to)) return false;
+        }
         if (is<Paused>(to)) {
             const frame = facts.frames.at(to.frame);
             if (!is<Suspend>(start.site) || !frame.point.same(to.point) || !sameWaiting(frame.waiting, start.waiting)) return false;
