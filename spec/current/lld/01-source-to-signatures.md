@@ -264,20 +264,24 @@ A binary64 midpoint needs at most 768 significant decimal digits. Even in the sm
 
 `types/domains/numbers` selects the fraction length and exponent bias by domain. These pairs are 10 and 15 for `float16`, 7 and 127 for `bfloat16`, 23 and 127 for `float32` and 52 and 1023 for `float64`. Literals and integer sources use the exact ratio once. For arithmetic, `widen16` preserves every finite value in a binary32 encoding. The evaluator uses its existing binary64 operation and passes the original result bits to `narrow16`. The high word contains every retained digit and the first omitted bit. The other bits, including the low word, distinguish a tie from a value above it. This also handles subnormal carry and conversion from `float64` without an intermediate rounding.
 
-`TypeId = Id<TypeRow>` indexes an interned row with its shape and derived facts about open variables and patterns. The row stores the shape directly. Static values keep the domain id and the exact bits. Class and interface applications have separate keys. A callable's input types determine its overload domain. Passing modes also enter the callable's identity. The parameter mode uses the corresponding access of a local. A result binding has a typed id and an ordered set of providers. Each provider names a parameter or receiver, whether the loan is carried, and the input depth. A substitution uses a retained range of arguments, with a separate key space for substitutions that bind self. `Type` is the union of the following shapes.
+`TypeId = Id<TypeRow>` indexes an interned row with its shape and derived facts about open variables and patterns. The row stores the shape directly. Static values keep the domain id and the exact bits. Class and interface applications have separate keys. A callable's input types determine its overload domain. Passing modes also enter the callable's identity. The parameter mode uses the corresponding access of a local. A result binding has a typed id and an ordered set of providers. Each provider names a parameter or receiver, whether the loan is carried, and the input depth. `Type` is the union of the following shapes.
 
 | Shape | Identity |
 | --- | --- |
 | Primitive or wildcard | Named primitive or the pattern hole |
-| Self, variable, constructor | Owner, with a binder slot for a variable and arity for a constructor |
+| Self, variable, constructor | Owner, with arity for a constructor. A variable adds the binder slot and whether it stands for a missing argument of a call |
 | Static value | Domain and exact scalar bits |
-| Open calculation | Identity of the request in its declaring body and the required domain, resolved by substitution only after evaluation |
+| Open calculation | Request site and required domain, also the receiver if projected. For a conversion, the original term and destination domain |
 | Class or interface application | Declaration and ordered actuals, preserving nominal identity |
 | Library application | Constructor and ordered arguments including static extents |
 | Open application | Head and ordered actuals |
 | Callable | Ordered input type and passing-mode pairs, result type and result binding |
 | Union | Ordered distinct non-bottom alternatives |
 | Record | The set of the names of its fields, and the types of the fields in the order of the names |
+
+In a recursive call `swap(b, a)` inside `swap<A, B>(a: A, b: B)`, the caller knows `A` and `B`. What the call asks for at these two slots can be `B` and `A`. Answering the call must leave the caller’s parameters alone.
+
+For a given owner and ordered arguments, `Environments` keeps separate substitutions for declared parameters, claims with their self type, answers to a call and local calculations of a body. The last have slots of their own starting at zero. Look up the substitution before retaining its argument range. A hit adds no slots.
 
 `Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
 
@@ -356,7 +360,7 @@ module forms requires it on both sides.
 | signatures/inputs/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
 | signatures/inputs/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
 | signatures/inputs/origins | Eligible source positions, which of them count, complete maps and result bindings | inferring an ambiguous source |
-| signatures/types/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
+| signatures/types/storage | Inline field dependencies under actuals and positive extents. A type constructor can change a field and a zero extent can remove it, so `Types` queues those applications for a separate check | rejecting indirection as inline recursion |
 | signatures/relations/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/types/capabilities | Declared capabilities, plain storage, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
