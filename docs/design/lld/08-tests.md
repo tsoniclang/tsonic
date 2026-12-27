@@ -226,6 +226,14 @@ reference needs neither count. Retain this native comparison. Also time
 the same loop with a handwritten Copy and End on the generated runtime
 at 1.10. Both comparisons must pass. Each includes the index check.
 
+Decision for `asyncWaiting` and `bodyWaiting`, limit 1.60 each.
+Each request takes a movable owner. Restore it after successful
+delivery and hold the new outstanding owner separately during a wait.
+In the producer the interrupted move must close through its actual
+wait. In the consumer a body wait must preserve the restored cursor.
+The CLR controls keep one enumerator and never close a pending move.
+Check 98 and 65 real dispatcher turns, respectively, and the sums.
+
 Keep `calls` at 1.10. Check the recursive scalar signature as well as
 the result. Check a read beside a change and a read backing a result
 against part 3 §4. Use these allowances within the ordinary ceiling. The handwritten
@@ -242,6 +250,7 @@ methods keep their native forms. Keep reporting the ratio and reason.
 | caught | 1.50 | A thrown fault keeps an immutable message claim for its entire managed lifetime. Reading and ending the message in the catch preserve that claim. |
 | floatText | 1.50 | Apply the language exponent rules to the shortest digits. Write and release an owned text. The reference uses the CLR round-trip string. |
 | items | 1.40 | Each Advance takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
+| passed, stored | 1.20 | The sequence passed as a parameter or held in a record carries a movable handle. Resolve its actual reader on each request and consume that handle if MoveNext or Current fails. The CLR control keeps one enumerator in a local. |
 
 For changes to map lookup compare successful reads, missing reads and
 insertion separately against the previous runtime. Check simultaneous

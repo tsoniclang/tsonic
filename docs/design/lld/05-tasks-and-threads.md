@@ -313,6 +313,14 @@ duty and no stable backing that would need release before entry.
 Keep the actual wait registrations of §4 on its Flow. One
 `MoveNextAsync` owns one ValueTask. Its result is taken once, by the
 reader or by close. A posted but unread plain item has no end work.
+At each waiting Produce ask the actual cursor for that native iterator.
+When present, test the move once in the request. Read a completed
+ValueTask directly, without storing it in the producer and checking
+availability again. Only an unfinished move needs that slot and the
+Advance gate. On failure or exhaustion remove the handle. Share the
+move and result operations with the published reader. Other producers
+use their existing request interface. Never retain the reader in the
+consumer across a suspension.
 On close between moves set Interrupted before synchronous disposal.
 Disposal executes the Yield close through the enclosing finally.
 
