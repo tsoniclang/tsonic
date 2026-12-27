@@ -164,7 +164,7 @@ function whole(limits) {
         code.write([array, element(position, maybe)], code.widen(code.temporary(maybe), log.owner, log.make(code, place, 60)));
         code.write([held], code.close(code.temporary(call), closure, [[code.move(code.temporary(log.owner), [owner]), [owner]], [code.loan(place, log.type), place]]));
         const copy = code.copy(code.temporary(row), code.constantPlace(known, row));
-        code.callValue(held, [code.copy(code.temporary(int32), [copy, field(1, int32)])]);
+        code.callValue(held, [code.copy(code.temporary(int32), [copy, field(1, int32)])], true);
         code.protect(() => code.call(recursion, [code.loan(place, log.type), { constant: program.number(5) }]), () => log.note(code, place, -1), () => log.note(code, place, -2));
         last = code.last();
     });

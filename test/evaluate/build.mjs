@@ -204,7 +204,7 @@ class Code {
     writeConstant(place, constant) { client.writesConstant(this.draft, this.place(place), constant); }
     // The value of a constant of the module.
     call(target, inputs, result = -1) { this.take(inputs); client.callsInstance(this.draft, result + 1, target); return result; }
-    callValue(callee, inputs, result = -1) { this.take(inputs); client.callsValue(this.draft, result + 1, callee); return result; }
+    callValue(callee, inputs, exclusive, result = -1) { this.take(inputs); client.callsValue(this.draft, result + 1, callee, exclusive); return result; }
     callMember(member, inputs, result = -1) { this.take(inputs); client.callsMember(this.draft, result + 1, member); return result; }
     // `captures` is a list of [value, place].
     close(result, body, captures) {

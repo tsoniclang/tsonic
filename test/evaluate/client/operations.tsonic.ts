@@ -173,10 +173,12 @@ function calls(draft: mut<Draft>, result: uint32, target: Target): void {
 
 // `result` is one more than the position of a slot, or zero.
 export function callsInstance(draft: mut<Draft>, result: uint32, target: uint32): void { calls(draft, result, new Id<InstanceKey>(target)); }
-export function callsValue(draft: mut<Draft>, result: uint32, callee: uint32): void { calls(draft, result, new ValueTarget(slotAt(callee), null)); }
+export function callsValue(draft: mut<Draft>, result: uint32, callee: uint32, exclusive: boolean): void {
+    calls(draft, result, new ValueTarget(slotAt(callee), null, exclusive));
+}
 export function callsExternal(draft: mut<Draft>, result: uint32, target: uint32): void { calls(draft, result, new Id<ExternalKey>(target)); }
 export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32): void {
-    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null));
+    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
 }
 function builtIn(name: string): BuiltIn {
     if (name === "map") return builtMap;

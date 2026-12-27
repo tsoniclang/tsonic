@@ -285,7 +285,7 @@ test("the first function, the first closure, the request and another function ha
     const inner = program.code(), place = [inner.input(log.type, "change"), target(log.type)], finish = write(log, inner, place, "start");
     inner.call(log.first, [inner.loan(place, log.type)]);
     log.note(inner, place, 8);
-    inner.callValue(inner.close(inner.temporary(call), closure, [[inner.loan(place, log.type), place]]), []);
+    inner.callValue(inner.close(inner.temporary(call), closure, [[inner.loan(place, log.type), place]]), [], true);
     log.note(inner, place, 9);
     finish();
     const body = inner.done("start");
