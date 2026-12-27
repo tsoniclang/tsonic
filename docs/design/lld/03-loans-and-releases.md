@@ -159,6 +159,14 @@ of an earlier branch.
 | `ended` | At exhausted `Advance`, after the sequence is gone. |
 | `released` | At failure of cleanup after the old place, shortened collection or abandoned scope has its final state. |
 
+Choose the exceptional edge for the operation before writing its handler.
+When Exits.shortensThrows holds, the operation can throw during release
+even if its own fails bit is false. Use released for this unwind. Otherwise
+use failed for a fallible operation. Use the same edge for deciding whether
+a handler is needed and for updating flags and selecting scope lists inside
+it. Normal completion still follows completed. Replacement and scope-end
+releases retain their own failure points.
+
 Initialize each flag to `start` on entry. Compute all conditional changes
 with `unless` from the values before that operation, then apply them on
 the named edge. `Either` selects one ordered list. `ByFlag` releases only
