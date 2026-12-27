@@ -99,7 +99,7 @@ Arguments independent of context are a common prefix of the candidates' work. Sc
 
 ### Types from claims
 
-The rules are in [Overloads](../OVERLOADS.md#types-from-claims). `typing/calls/candidates` makes up to four choices, in [the order below](#the-order-of-the-choices): for each family first without claims and then with them. The partial call has the mark whether its inference can ask `typing/inference/claims`, and only the second choice of a family sets it. The second choice is made only if it can differ: a candidate has an interface with open arguments in an input or in a bound, or the first choice refused the body of an arrow because the body needs a claim. With one candidate it is the same. CALL06 has the possible claims as further places.
+The rules are in [Overloads](../OVERLOADS.md#types-from-claims). `typing/calls/candidates` makes up to four choices, in [the order below](#the-order-of-the-choices): for each family first without claims and then with them. A mark on the partial call allows inference to ask `typing/inference/claims`. For overloads only the second choice of a family sets it. The second choice is made only if it can differ: a candidate has an interface with open arguments in an input or in a bound, or the first choice refused the body of an arrow because the body needs a claim. With one generic candidate that can ask, try it without claims first and allow them if it fails. If the candidate itself has no question, allow claims straight away so that an inner call can ask. CALL06 has the possible claims as further places.
 
 - **Trials.** A call inside of the body that a trial checks goes through all its choices in order, whatever the choice of the call around it is. So it selects in the trial what it selects in the final check. If it was selected with claims, the answer of the trial says that the body needs a claim. A choice without claims takes this answer as no fit, and one with claims as a fit. Without this rule another overload of the outer call would fit through an inner claim, and a call that is accepted today would become ambiguous. The answer does not depend on the choice of the outer call, so its key in `typing/context/trials` has nothing about it.
 - **Rounds.** All questions of a round see the solution from before the round. After a round with a new type the parts of the parameters that are known are put in, and the arguments are compared again. So `F<A>` says what `A` is as soon as `F` is found. Two answers of one round that disagree rule the candidate out. A round without a new type is the last one, so there is at most one round more than there are open parameters. Each claim that is looked at is charged.
@@ -121,11 +121,9 @@ The next one begins only if no candidate of the one before was applicable. A tie
 ```ts
 interface Source<T> { next(): T; }
 class One implements Source<int32> { next(): int32 { return 1; } }
-
 function outer<T>(s: Source<T>, f: () => int32): int32 { return f(); }
 function inner<T>(s: Source<T>): int32 { return 1; }
 function inner(...s: Slice<One>): int32 { return 2; }
-
 outer(new One(), () => inner(new One()));      // 1
 ```
 
@@ -478,9 +476,11 @@ A bound of `Plain` excludes loans and cleanup hooks, including in the fields of 
 | a task or a sequence | the task or the sequence has to be finished | the instance decides |
 | shared storage: `Shared`, `Mutex`, `Atomic`, an object of a `@reference` class | FINISH02 at the `new`, with the class that has to be finished | the instance decides |
 | an object behind an interface | FINISH02 at the value | the instance decides |
+| a list element or map value | FINISH02 at list construction or the call that stores it | the instance decides |
+| a background task or an owned item that an asynchronous sequence can leave undelivered | FINISH02 at the transfer | the instance decides |
 | a closure | ARROW02 at the first use in the arrow, with the declaration | the instance decides |
 
-A loan, a `Weak` and a `Guard` do not own what they refer to, so they have no duty from it. `program/types/layouts` follows these edges, one set for the known classes and one for the unknown types. `duty` in `Evidence` is the answer for both. `obliged` names the known class, and null means that there is none. A finding of `verify` in an instance names the first request of the instance too, because the template did not have it. `verify/obligations/unfinished` checks shared storage and closures. It asks `stores(target)` whether a call makes shared storage.
+A loan, a `Weak` and a `Guard` do not own what they refer to, so they have no duty from it. `program/types/layouts` follows these edges, one set for the known classes and one for the unknown types. `duty` in `Evidence` is the answer for both. `obliged` names the known class, and null means that there is none. A finding of `verify` in an instance names the first request of the instance too, because the template did not have it. `verify/obligations/unfinished` checks shared storage, closures, list and map elements, background tasks and undelivered items. It asks `stores(target)` whether a call makes shared storage.
 
 ### Lengths and indices
 
@@ -589,24 +589,9 @@ At a completed call, project each bound of the callable in the receiver and call
 
 ### Closed aliases of a library
 
-After the headers are complete, publish an exported type alias of a library
-root when its target is a closed type. An alias that [leads to an AST](22-ast.md#7-where-an-ast-can-be) stays available to Tsonic imports only. Use the resolved export, including
-a renamed or forwarded export. Keep the root, exported spelling, closed
-type and written origin. A type parameter still awaiting substitution gives
-no closed alias. An alias neither creates a new type nor causes an instance
-to be reached. The same closed type can have several names. Selection and
-native spelling follow [part 24](24-native-targets.md#15-public-type-names).
+After the headers are complete, publish an exported type alias of a library root when its target is a closed type. An alias that [leads to an AST](22-ast.md#7-where-an-ast-can-be) stays available to Tsonic imports only. Use the resolved export, including a renamed or forwarded export. Keep the root, exported spelling, closed type and written origin. A type parameter still awaiting substitution gives no closed alias. An alias neither creates a new type nor causes an instance to be reached. The same closed type can have several names. Selection and native spelling follow [part 24](24-native-targets.md#15-public-type-names).
 
-After the executable bodies and the private checks, complete the layouts of
-the aliases in `program/applications/entries`. Follow the ordinary field and
-interface member walk. Stop at a type with published evidence. Private checks
-publish none. Give each missing type, including each union arm, its layout
-and copy evidence once. An alias alone requests no cleanup plan, hook or
-callee. Only a use that needs the cleanup can bring the hook into the program
-([part 3](03-ownership.md#publication-and-evidence)). For a class `Box<T>` with
-a drop hook, `export type A = Box<int32>` alone costs zero instances. An
-exported function that returns a new box still needs the hook, whether
-written before or after the alias.
+After the executable bodies and the private checks, complete the layouts of the aliases in `program/applications/entries`. Follow the ordinary field and interface member walk. Stop at a type with published evidence. Private checks publish none. Give each missing type, including each union arm, its layout and copy evidence once. An alias alone requests no cleanup plan, hook or callee. Only a use that needs the cleanup can bring the hook into the program ([part 3](03-ownership.md#publication-and-evidence)). For a class `Box<T>` with a drop hook, `export type A = Box<int32>` alone costs zero instances. An exported function that returns a new box still needs the hook, whether written before or after the alias.
 
 ## Required results
 
