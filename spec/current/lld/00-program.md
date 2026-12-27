@@ -48,7 +48,6 @@
 | program/targets/selection/selection | `select` resolves entries in request order and returns the common readings | choosing exports for the caller |
 | program/rows/demand | `Demand` with its subject and site, and `DemandIndex` for membership by original program id | discovery and provider policy |
 | program/targets/selection/demand | First uses by reason and home, selected host and device instances | platform provider policy |
-| program/targets/reach | `Reach`: what a list of entries needs from the program | what a target exports |
 | program/loans/nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
 | program/loans/place | the loan at which a place begins, and the loan that a place holds | |
 | program/loans/table | `LoanEdge`, and the edges and uses while they are collected | |
@@ -134,7 +133,7 @@ Prove unchanged observation, support and compatible simultaneous uses through th
 
 **Numbers and order.** `BodyList` gives instances and closures one number, and `SlotSpace` gives each slot of each body one. The result slots of a body share the number of its result. `Outline` numbers the blocks of a body: the root is 0, and a block has a larger number than the one around it. `written(rows, root)` lists the operations in the order of the source.
 
-**Selection and links.** `select(program, choices)` in [part 24](24-native-targets.md#2-selection) supplies demand for instances, closures, constants and external applications. Code rows identify the body at its defining home. Link rows preserve cross-module uses. Follow calls, function values, interface implementations, module constants and ends. Each owned outward result creates end demand from its exporting root. A borrowed result transfers no ownership. Include ends of elements discarded by built-in calls, even without a separate collection end.
+**Selection and links.** Store the project’s library root module ids in `ProgramRows` before discovering entries and aliases. An application has no library roots. Use this membership even for a root whose exports supply no entries or aliases. `select(program, choices)` in [part 24](24-native-targets.md#2-selection) supplies demand for instances, closures, constants and external applications. Code rows identify the body at its defining home. Link rows preserve cross-module uses. Follow calls, function values, interface implementations, module constants and ends. Each owned outward result creates end demand from its exporting root. A borrowed result transfers no ownership. Include ends of elements discarded by built-in calls, even without a separate collection end.
 
 **Grouping by module.** A writer groups the selected functions and module constants by defining module. It can include another module for an export or a struct. Keep module and member order from the program. The writer chooses how to write constructors, closures, names and files. Grouping reads demand without discovering dependencies again.
 

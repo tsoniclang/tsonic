@@ -133,7 +133,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | program/rows | Defines the data of a closed program and how its bodies are addressed | — | attributes body-list boundary demand externals intact kernel-checks kernels made operands order outline program | — | 00 02 09 23 25 27 | program/entry |
 | program/projection | Interprets a choice in a template under a particular application | rows | answers applications decisions deliveries | — | 05 07 | program |
 | program/types | Calculates layouts and type contents used by the closed program | projection rows | contents declarations layouts outside placement public-names type-contents type-text | — | 00 02 03 09 24 | program |
-| program/targets | Determines which operations and storage a target must retain | rows targets/selection types | reach refusal releasing reliances shared-owners supply | callers | 00 09 24 | program/ownership |
+| program/targets | Determines which operations and storage a target must retain | rows targets/selection types | refusal releasing reliances shared-owners supply | callers | 09 24 | program/ownership |
 | program/targets/selection | Select entries and close their demands over checked rows | loans rows types | demand selection | — | 00 | program/ownership |
 | program/targets/control | Projects required work and destinations and proves where frames may live | rows | cases exits flags frames regions releases stays | — | 24 | program/ownership |
 | program/reads | Projects slot access, deferred reads and list pattern intervals | types | nesting pattern | late-reads read-rule slot-access | 00 24 | program |

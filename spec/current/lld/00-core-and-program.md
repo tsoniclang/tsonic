@@ -922,6 +922,7 @@ A copied id, position or `Run` still refers to the same program.
 
 | Query | Answer |
 | --- | --- |
+| `libraryRoot(module): boolean` | True exactly for a declared library root. A library root can expose only constants or open declarations. An imported dependency alone is never a root. |
 | `modules()` | `Module` key and path for display. A target can omit declarations of the language module, identified by an empty `packageInstance` with `name` and `displayPath` also empty. |
 | `types()` | The closed types listed below. Their identities also name applied arguments and static values. |
 | `classLayout(type)` | `ClassLayout { origin, type, name, form, fields, requiresFinish }`, also for a class that only a signature or type argument mentions. `requiresFinish` is true when the declaration itself requires explicit completion. For a closed value including its parts, use requiresFinish in TypeEvidence. `form` records reference identity, the library category and whether objects can be compared. `form.external` is the id the target gave the class or null. |
