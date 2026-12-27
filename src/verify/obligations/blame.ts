@@ -161,7 +161,10 @@ export class Blame {
         const cause = this.search.cause(ledger, held, this.endings, cell, new Window(since, operation));
         if (cause === null) return true;
         const root = ledger.rootOf(cause);
-        if (this.together(ledger, held, cause, since ?? operation)) return false;
+        // A named loan identifies the right lost on the way. A name
+        // for the owner of a loan field does not name that loan.
+        const source = ledger.body.rows.slots.at(root);
+        if ((source.name === null || source.content.owned()) && this.together(ledger, held, cause, since ?? operation)) return false;
         const place = spanOf(ledger, operation);
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);

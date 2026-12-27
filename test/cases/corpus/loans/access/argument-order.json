@@ -1,6 +1,67 @@
 {
   "rules": [
     {
+      "rule": "each independent input conflict keeps its own cause",
+      "cases": [
+        {
+          "name": "two-independent-pairs",
+          "source": [
+            "function both(a: mut<int32>, b: mut<int32>, c: mut<int32>, d: mut<int32>): void {}",
+            "export function run(): void { let x = 1; let y = 2; let z = 3; let w = 4; both(x, x, y, y); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "x", "start": 165, "end": 166, "related": [{ "at": "x", "start": 162, "end": 163 }] },
+            { "code": "ACCESS03", "at": "y", "start": 171, "end": 172, "related": [{ "at": "y", "start": 168, "end": 169 }] }
+          ]
+        },
+        {
+          "name": "two-interleaved-pairs",
+          "source": [
+            "function both(a: mut<int32>, b: mut<int32>, c: mut<int32>, d: mut<int32>): void {}",
+            "export function run(): void { let x = 1; let y = 2; let z = 3; let w = 4; both(x, y, x, y); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "x", "start": 168, "end": 169, "related": [{ "at": "x", "start": 162, "end": 163 }] },
+            { "code": "ACCESS03", "at": "y", "start": 171, "end": 172, "related": [{ "at": "y", "start": 165, "end": 166 }] }
+          ]
+        },
+        {
+          "name": "the-later-pair-alone",
+          "source": [
+            "function both(a: mut<int32>, b: mut<int32>, c: mut<int32>, d: mut<int32>): void {}",
+            "export function run(): void { let x = 1; let y = 2; let z = 3; let w = 4; both(x, z, y, y); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "y", "start": 171, "end": 172, "related": [{ "at": "y", "start": 168, "end": 169 }] }
+          ]
+        },
+        {
+          "name": "four-independent-places",
+          "source": [
+            "function both(a: mut<int32>, b: mut<int32>, c: mut<int32>, d: mut<int32>): void {}",
+            "export function run(): void { let x = 1; let y = 2; let z = 3; let w = 4; both(x, y, z, w); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-required-name-breaks-in-the-next-input",
+          "source": [
+            "class P { n: int32; constructor() { this.n = 0; } }",
+            "function g(a: mut<int32>, b: int32): borrow<int32, b> { return b; }",
+            "export function run(): void { let p = new P(); let q: mut<P> = p; g(q.n, p.n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "q.n", "start": 188, "end": 191, "related": [{ "at": "let q: mut<P> = p;", "start": 167, "end": 185 }] }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "lifetime runs through all arguments of its own call only, in source order",
       "cases": [
         {
