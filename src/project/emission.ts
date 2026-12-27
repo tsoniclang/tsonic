@@ -71,10 +71,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     if (is<Refusal>(layout)) return refused(layout);
     const types = emitTypes(program, reach, layout, structs);
     if (is<Refusal>(types)) return refused(types);
-    for (let i: uint32 = 0; i < types.items.count(); i += 1) {
-        const item = types.items.row(i);
-        if (is<StaticValue>(item) && item.lazy) layout.lazyConstants.replace(item.index, 1);
-    }
+    recordLazy(layout, types);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();
@@ -126,6 +123,13 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const mark = rowAt(layout.attributes, i);
         if (mark.name === "notice") root.items.add(new Notice(program.attributes.at(i).label, mark.text));
+    }
+}
+
+function recordLazy(layout: mut<Layout>, types: Tree): void {
+    for (let i: uint32 = 0; i < types.items.count(); i += 1) {
+        const item = types.items.row(i);
+        if (is<StaticValue>(item) && item.lazy) layout.lazyConstants.replace(item.index, 1);
     }
 }
 

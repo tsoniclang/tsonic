@@ -140,7 +140,7 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /slice::empty\(_v\d+\)/);
+    assert.match(code, /slice::empty\(&raw const \(\*_v\d+\)\)/);
     assert.match(code, /slice::empty_mut\(_v\d+\)/);
 });
 
@@ -274,7 +274,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         // Do not turn that loan into one of an intermediate owned copy.
         if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
         const direct = !expression.startsWith("copy(");
-        assert.equal(/&raw const .*\.field0;/.test(text), direct, expression);
+        assert.equal(/&(?:raw const )?\(\*_v\d+\)\.field0/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
     }
 });

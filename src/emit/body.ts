@@ -232,7 +232,7 @@ export class Writer {
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             const input = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, i));
             if (!is<Id<Slot>>(input) || input.same(loan.result)) continue;
-            const other = this.frame.uses.loan(input.position);
+            const other = this.frame.uses.loan(code, input.position);
             if (other === null) {
                 if (input.same(root) || !code.body.rows.slots.at(input).content.owned()) return false;
                 continue;

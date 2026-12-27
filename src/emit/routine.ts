@@ -127,16 +127,20 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const refused = writer.write(tree, program, instance.code, body.root, statements);
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
-    const block = tree.block(statements);
-    const attributes = marks(tree, program, layout, instance.origin, null);
-    const allOperations = body.rows.operations.count();
-    const inline = instance.signature.receiver && !waits && !yields && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
-    const contract = receiver !== null || callerLoan(program, layout, instance.signature, waits || yields);
-    const effects = new Effects(instance.code.facts.fails, new Convention(waits, yields, contract), attributes, inline);
-    const functionRow = new Routine(instance.name, parameters, result, block, effects);
+    const effects = routineEffects(tree, program, instance, frame, receiver !== null);
+    const functionRow = new Routine(instance.name, parameters, result, tree.block(statements), effects);
     if (!direct) tree.items.add(functionRow);
     else if (!emitCursor(tree, functionRow, locals)) return internal("cursor loop", place);
     return null;
+}
+
+function routineEffects(tree: mut<Tree>, program: Program, instance: Source, frame: Frame, captured: boolean): Effects {
+    const attributes = marks(tree, program, frame.layout, instance.origin, null);
+    const allOperations = instance.code.body.rows.operations.count();
+    const suspended = frame.waits || frame.yields;
+    const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
+    const contract = captured || callerLoan(program, frame.layout, instance.signature, suspended);
+    return new Effects(instance.code.facts.fails, new Convention(frame.waits, frame.yields, contract), attributes, inline);
 }
 
 function declareSlot(tree: mut<Tree>, statements: mut<IdList<Statement>>, variable: Parameter, pending: boolean, input: boolean): void {

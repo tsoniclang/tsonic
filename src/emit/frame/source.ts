@@ -68,15 +68,22 @@ export class Uses {
         this.pairs = copy ? lending(program, code, fillers) : null;
     }
 
-    loan(position: uint32): PlaceId | null {
-        const loan = this.fillers.loan(new Id<Slot>(position));
-        return loan === null ? null : loan.place;
+    loan(code: Verified, position: uint32): PlaceId | null {
+        const slot = new Id<Slot>(position);
+        const loan = this.fillers.loan(slot);
+        if (loan === null) return null;
+        const by = this.fillers.source(slot);
+        const pair = by === null ? 0 : this.pair(by.position);
+        if (pair === 0) return loan.place;
+        // The spare operation forms its loan directly from the copied place.
+        const original = code.body.rows.operations.at(new Id<OperationRow>(pair - 1)).operation;
+        return is<Copy>(original) ? original.place : null;
     }
 
     // A shared input reference outlives the whole body. Only plain fields
     // preserve this origin without going through another address.
     reference(program: Program, code: Verified, signature: CallSignature, position: uint32): boolean {
-        const id = this.loan(position);
+        const id = this.loan(code, position);
         if (id === null) return false;
         const path = code.body.rows.places.at(id);
         const root = path.root;
