@@ -1,3 +1,4 @@
+import { activeType } from "@program/types/type-contents";
 import { internal } from "../../selection/diagnostic.js";
 import { decimal } from "../../platform/format.js";
 import type { Program } from "@program/rows/program";
@@ -14,7 +15,7 @@ import { plain } from "../adapters/plain.js";
 import { literalPattern } from "./pattern.js";
 import { PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type Constant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
-import { kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/domains/domains";
+import { kindArray, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
@@ -46,17 +47,8 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
         if (is<AbsentConstant>(program.value(part))) return tree.expressions.add(new Optional(null));
         const value = constant(tree, forms, part);
         if (value === null) return null;
-        const item = program.value(part);
-        if (is<CallableConstant>(item) || is<PatternConstant>(item) || is<ScalarConstant>(item) || is<AggregateConstant>(item) || is<FilledConstant>(item)) {
-            const arm = constantType(item);
-            return arm === null ? null : pack(tree, forms, row.type, arm, value);
-        }
-        if (!is<TextConstant>(item)) return null;
-        for (let i: uint32 = 0; i < program.types.memberCount(row.type); i += 1) {
-            const arm = program.types.member(row.type, i);
-            if (program.types.kind(arm).same(kindString)) return pack(tree, forms, row.type, arm, value);
-        }
-        return null;
+        const arm = activeType(program, row.type, part);
+        return arm === null ? null : pack(tree, forms, row.type, arm, value);
     }
     const fixed = program.types.kind(row.type).same(kindArray);
     const sequence = fixed || program.types.kind(row.type).same(kindList);

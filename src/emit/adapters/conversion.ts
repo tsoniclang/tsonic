@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { CallbackInput, invokeCallback } from "./callback.js";
 import { localField } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
@@ -5,7 +6,6 @@ import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import type { TypeId } from "@types/rows/type-rows";
-import { onlyArm } from "../../layout/union.js";
 import { structPath } from "../../layout/class.js";
 import { move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
@@ -38,7 +38,7 @@ function incoming(tree: mut<Tree>, forms: Forms, value: Id<Expression>, form: st
         return inner === null ? null : tree.expressions.add(new Address(inner, false, true));
     }
     if (form === "&" && optionalLoan(tree, type)) {
-        const item = onlyArm(forms.program, side.id);
+        const item = optionalPayload(forms.program, side.id);
         if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.copies(item)) return null;
         const copy = tree.expressions.add(new Adapt(value, "optional-copy"));
         return tree.expressions.add(new Address(copy, false, true));
@@ -142,7 +142,7 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
     if (spelling === "vec" && name === "Vec" || spelling === "array" && name === "" ||
         spelling === "iterator" && !side.input && name === "tsonic_runtime::sequence::Sequence" ||
         spelling === "option" && name === "Option") {
-        const item = spelling === "option" ? onlyArm(forms.program, side.id) : forms.program.types.argument(side.id, 0);
+        const item = spelling === "option" ? optionalPayload(forms.program, side.id) : forms.program.types.argument(side.id, 0);
         if (item === null) return null;
         const type = valueType(tree, forms, item);
         if (type === null) return null;

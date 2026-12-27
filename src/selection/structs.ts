@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import type { Entry } from "@program/rows/boundary";
 import { TextIndex } from "@base/text/text-index";
 import { findUnits } from "@platform/strings";
@@ -13,7 +14,7 @@ import type { DeliveryKey } from "@core/storage/key";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
-import { onlyArm, tagged } from "../layout/union.js";
+import { tagged } from "../layout/union.js";
 import { kindInterface, kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindTask, kindSequence, kindAsyncSequence, kindMap, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
@@ -136,7 +137,7 @@ export class OutputStructs {
     private add(this: mut<OutputStructs>, program: Program, type: TypeId): void {
         let id = type;
         for (;;) {
-            const arm = onlyArm(program, id);
+            const arm = optionalPayload(program, id);
             if (arm !== null) id = arm;
             else if (program.types.kind(id).same(kindShared) || program.types.kind(id).same(kindWeak)
                 || program.types.kind(id).same(kindGuard) || program.types.kind(id).same(kindMutex)) id = program.types.argument(id, 0);

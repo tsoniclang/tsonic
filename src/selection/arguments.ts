@@ -8,7 +8,7 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { onlyArm } from "../layout/union.js";
+import { bindingType } from "@program/types/type-contents";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputStructs } from "./structs.js";
 
@@ -64,16 +64,9 @@ function argument(program: Program, row: External, bound: TypeBound): TypeId | n
     }
     const inputs = row.signature.inputs;
     if (bound.position > inputs.count) return null;
-    let type = bound.position === inputs.count ? row.signature.result :
+    const type = bound.position === inputs.count ? row.signature.result :
         program.input(program.at(inputs, bound.position)).type;
-    for (let i: uint32 = 0; i < rowCount(bound.path); i += 1) {
-        const index = rowAt(bound.path, i);
-        const arm = onlyArm(program, type);
-        if (arm !== null && index === 0) type = arm;
-        else if (program.types.applied(type) && index < program.types.argumentCount(type)) type = program.types.argument(type, index);
-        else return null;
-    }
-    return type;
+    return bindingType(program, type, bound.path);
 }
 
 // The language checker owns copy permission. Rust Copy additionally

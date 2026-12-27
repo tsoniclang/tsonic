@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { fieldName } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -8,7 +9,7 @@ import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindCallable } from "@types/domains/domains";
-import { absence, loanArm, onlyArm, armPath, nullable, tagged } from "../../layout/union.js";
+import { absence, loanArm, armPath, nullable, tagged } from "../../layout/union.js";
 import { readPassing } from "@types/rows/type-rows";
 import { pointer } from "../../layout/loan.js";
 import { Common, Field, Extract, Method, Load, Payload, Projection, VariantPath, Builtin, type Expression, Optional } from "../../tree/expression.js";
@@ -74,7 +75,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
     const write = owner.write;
     // The verifier has selected absence. There is no payload to address.
     if (absence(forms.program, arm)) return write ? null : tree.expressions.add(new Optional(null));
-    const only = onlyArm(forms.program, owner.type);
+    const only = optionalPayload(forms.program, owner.type);
     if (only !== null && !only.same(arm)) return null;
     if (owner.loan) {
         // Calling a retained function mutates its environment, never the

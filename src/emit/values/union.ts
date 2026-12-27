@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { readPath } from "../../layout/view.js";
 import { Forms } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
@@ -12,7 +13,7 @@ import { readPassing } from "@types/rows/type-rows";
 import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { pack } from "./arm.js";
-import { absence, armPath, loanArm, nullable, onlyArm, tagged } from "../../layout/union.js";
+import { absence, armPath, loanArm, nullable, tagged } from "../../layout/union.js";
 import { VerifiedAccess, Adapt, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -30,7 +31,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (mode.read()) return widened(tree, frame, program, row, value);
     if (row.from.same(row.to)) return new Assign(result, value);
     if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, false));
-    const arm = onlyArm(program, row.to);
+    const arm = optionalPayload(program, row.to);
     if (arm !== null && !row.from.same(arm)) return null;
     return new Assign(result, pack(tree, new Forms(program, frame.layout), row.to, row.from, value));
 }
@@ -38,7 +39,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Widen, value: Id<Expression>): Assign | null {
     const result = frame.name(row.result);
     if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
-    const arm = onlyArm(program, row.to);
+    const arm = optionalPayload(program, row.to);
     if (row.from.same(row.to)) return new Assign(result, value);
     if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, true));
     if (arm !== null && !row.from.same(arm)) return null;
@@ -83,7 +84,7 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
 
 function tag(program: Program, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
     if (absence(program, arm)) return new VariantPath("", false);
-    if (onlyArm(program, union) !== null) return new VariantPath("Some", false);
+    if (optionalPayload(program, union) !== null) return new VariantPath("Some", false);
     return new VariantPath(loan ? loanArm(union, arm) : armPath(union, arm), nullable(program, union));
 }
 
