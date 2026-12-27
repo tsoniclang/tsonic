@@ -4,7 +4,7 @@ import { Signature, Type } from "./packages/signatures";
 import { Item, Link } from "./links";
 import { scalar } from "./forms";
 import { Omission } from "./reasons";
-import { parameter, methodItem, optional, variadic, packed } from "./signatures";
+import { parameter, methodItem, optional, variadic, Parameters } from "./signatures";
 
 export class Group {
     items: Item[];
@@ -62,9 +62,9 @@ export class Group {
         try {
             const sig = new Signature(source.doc, method);
             const count = optional(source, method, sig.inputs.count);
-            for (let n: uint32 = 0; n <= count; n += 1) { this.add(methodItem(scope, owner, method, sig, n)); }
+            for (let n: uint32 = 0; n <= count; n += 1) { this.add(methodItem(scope, owner, method, sig, new Parameters(n, null))); }
             if (variadic(source, method, sig)) {
-                for (let n: uint32 = 0; n <= 9; n += 1) { this.add(packed(scope, owner, method, sig, n)); }
+                for (let n: uint32 = 0; n <= 9; n += 1) { this.add(methodItem(scope, owner, method, sig, new Parameters(1, n))); }
             }
         } catch (error) {
             const id = source.id + "::" + owner;

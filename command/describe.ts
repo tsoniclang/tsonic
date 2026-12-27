@@ -3,7 +3,7 @@ import { quoted } from "@command/output/json";
 import { Providers } from "./providers";
 import { realpathSync } from "node:fs";
 import { Answer } from "@command/project/answer";
-import { Question } from "@command/project/question";
+import { Question, Use } from "@command/project/question";
 import { Library, Reader } from "../libraries/describe";
 import { Inputs } from "../libraries/packages/record";
 import { projectPath, projectCode, projectIssue } from "./setup";
@@ -75,9 +75,10 @@ export class References {
         }
         publish(this.modules, answer);
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
-            const space = question.uses[i].specifier;
+            const use: borrow<Use> = question.uses[i];
+            const space = use.specifier;
             if (instances.has(space)) answer.found(i, instances[space], space);
-            else answer.missing(i, missing[space]);
+            else answer.missing(i, (use.folder === question.folder ? "" : use.instance + ": ") + missing[space]);
         }
     }
 }

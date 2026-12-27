@@ -369,7 +369,7 @@ public class Box<T> {
     public Box(T value) { Value = value; }
 }
 public class Single<T> {
-    public int Echo(T n) => System.Convert.ToInt32(n);
+    public T Echo(T n) => n;
 }
 public class Pair<T> {}
 public class Pair<T,U> { public int Echo(U n) => System.Convert.ToInt32(n); }
@@ -381,6 +381,7 @@ export function main(): void {
     const first = Box.Make();
     const second = new Box_1<int32>(9);
     if (Box.Read(first) !== 7 || Box.Read(second) !== 9) throw new Error("argument");
+    if (second.Value() !== 9) throw new Error("receiver");
     const pair = new Pair_2<int32, int32>();
     if (pair.Echo(11) !== 11) throw new Error("two");
     if (new Single<int32>().Echo(5) !== 5) throw new Error("member");
@@ -579,4 +580,19 @@ test("an evaluated SDK input inside marked output prevents its replacement", () 
         assert.match(result.stdout+result.stderr,/FILE04.*local\.props/s);
         assert.equal(readFileSync(props,"utf8"),source);
     }
+});
+
+test("an unresolved CLR type names the library requesting it in the application graph", () => {
+    const cwd = project({main:"src/main.ts",targets:["csharp"]});
+    const lib = join(cwd,"node_modules/provider");
+    mkdirSync(join(lib,"src"),{recursive:true});
+    writeFileSync(join(cwd,"package.json"),JSON.stringify({dependencies:{provider:"1.0.0"}}));
+    writeFileSync(join(lib,"package.json"),JSON.stringify({name:"provider",version:"1.0.0"}));
+    writeFileSync(join(lib,"tsonic.json"),JSON.stringify({name:"sample:",targets:["csharp"]}));
+    writeFileSync(join(lib,"src/probe.ts"),`import { Tools } from "Absent";
+export function read(): int32 { return Tools.Read(); }`);
+    execFileSync("dotnet",["restore","Example.csproj","--source",lib],{cwd,timeout:60000});
+    const message = build(cwd,`import { read } from "sample:probe";
+export function main(): void { const n = read(); }`,1);
+    assert.match(message,/LINK07.*provider.*Missing namespace Absent/);
 });

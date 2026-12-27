@@ -37,5 +37,4 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         const message = item.id + " requires safe memory access during the call, for retained inputs and on later uses of returned objects.";
         item.facts.add(new Fact("whole", 0, "requires", "text", message));
     }
-    if (item.link.instance) { item.facts.add(new Fact("receiver", 0, "escapes", "no", "")); }
 }

@@ -8,12 +8,14 @@ export class Type {
     reference: boolean;
     value: boolean;
     definition: uint32;
+    parameter: boolean;
     constructor(name: string) {
         this.name = name;
         this.args = [];
         this.reference = false;
         this.value = false;
         this.definition = 0;
+        this.parameter = false;
     }
 
     native(): string {
@@ -38,7 +40,11 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     if (tag > 0 && tag < primitive.count) { return new Type("System." + primitive[tag]); }
     if (tag === 24 || tag === 25) { return new Type(tag === 24 ? "System.IntPtr" : "System.UIntPtr"); }
     if (tag === 28) { return new Type("System.Object"); }
-    if (tag === 19 || tag === 30) { return new Type((tag === 19 ? "T" : "M") + `${cursor.number()}`); }
+    if (tag === 19 || tag === 30) {
+        let variable = new Type((tag === 19 ? "T" : "M") + `${cursor.number()}`);
+        variable.parameter = true;
+        return move(variable);
+    }
     // Decode pointers so an unavailable overload still has an arity.
     if (tag === 15) {
         let pointer = new Type("*");
