@@ -69,6 +69,14 @@ test("an independent observation checks calls and every additional client", () =
     assert.match(observe([{ ...first, output: '{"gives":2}\n' }, last]), /call 1 f/);
 });
 
+test("an empty call list leaves the first additional client independent", () => {
+    const content = { source: "export function f(): void {}", library: true, accepted: true, calls: [] };
+    assert.equal(judge(observed(content), { outcome: made.outcome }).text, null);
+    const project = observed(content, { "another.mjs": "" });
+    assert.equal(judge(project, made).text, null);
+    assert.match(judge(project, { ...made, runs: [{ status: 1 }] }).text, /client 1 failed/);
+});
+
 test("a wrong acceptance takes precedence over a failing client or missing output", async () => {
     const project = await read(closures(), "closures/2");
     const wrong = { ...made, outcome: { accepted: ["run"] }, runs: [{ status: 1 }] };
