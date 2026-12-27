@@ -50,7 +50,7 @@ Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the d
 
   Use one dependency identity for a common field and its projections through narrowed alternatives. Whole replacement invalidates every such projection on each outcome that can replace it. A later use requires fresh evidence.
 - A loop joins entry and back edges. A `continue` reaches the step before returning to the test. A `break` reaches only the exit. The false edge of the last test joins the breaks. Recheck from a saved mark when a fact at entry weakens. Discard provisional rows and findings, retain spent work. A choice of callee can depend on a fact that the call itself weakens. Keep the dependency from fact to selection and back. A cycle through a selection is LOOP02, with ordered call sites. Part 5 extends this to overloads.
-- A known scalar or index is available only while its source is available on every path. Consuming the source ends the proof. The ownership rule still decides LOCAL01 and MOVE02 on the resulting core.
+- Consuming a local ends the facts that flow proved about its value. A known initializer of a `const` still gives its constant value. A use after the move is refused either way. For `const i: uint32 = 2;` followed by `move(i)`, typing rejects `a[i]` on an array of length one with INDEX01. For `i = 0` the index fits and ownership reports LOCAL01. Ownership decides LOCAL01 and MOVE02 on the resulting core.
 
 ## 5. Lowering and cleanup
 
