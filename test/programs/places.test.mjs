@@ -386,3 +386,72 @@ export async function main(): Task<void> {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd,timeout:60000});
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
 });
+
+test("a walking consumer reaches each leaf once and closes forwarding frames inside out", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp relay "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), relaySource);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    const code = moduleSource(cwd);
+    assert.equal(code.match(/\.Walk\(Take\d+\)/g)?.length, 2);
+    assert.equal(code.match(/\.Walk\(Consumer\)/g)?.length, 3);
+    assert.match(code, /\.MoveNext\(out turn/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});
+
+const relaySource = `
+function* tree(n: owned<int32>): Sequence<int32> {
+    if (n < 3) { yield n; return; }
+    yield* tree(n - 1);
+    yield* tree(n - 2);
+}
+function* changed(): Sequence<int32> {
+    for (const n of tree(3)) yield n + 1;
+}
+function* child(log: owned<Shared<Atomic<int32>>>, fail: owned<boolean>): Sequence<int32> {
+    try { yield 4; yield 5; }
+    finally {
+        log.value.store(log.value.load() * 10 + 1);
+        if (fail) throw new Error("inner");
+    }
+}
+function* relay(log: owned<Shared<Atomic<int32>>>): Sequence<int32> { yield* child(move(log), false); }
+function first(log: Shared<Atomic<int32>>): int32 {
+    let seen: int32 = 0;
+    for (const n of relay(copy(log))) { seen += n; if (n === 4) break; }
+    return seen;
+}
+function* outer(log: owned<Shared<Atomic<int32>>>, fail: owned<boolean>): Sequence<int32> {
+    try { yield* child(copy(log), fail); }
+    finally {
+        log.value.store(log.value.load() * 10 + 2);
+        if (fail) throw new Error("outer");
+    }
+}
+function digits(xs: owned<Sequence<int32>>): int32 {
+    let sum: int32 = 0;
+    for (const n of move(xs)) sum = sum * 10 + n;
+    return sum;
+}
+export function main(): void {
+    let sum: int32 = 0;
+    for (const n of tree(5)) sum = sum * 10 + n;
+    if (sum !== 21221 || digits(tree(5)) !== 21221 || digits(changed()) !== 32) throw new Error("values");
+    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    if (first(log) !== 4 || log.value.load() !== 1) throw new Error("stopped");
+    log.value.store(0);
+    let seen: int32 = 0;
+    try {
+        for (const n of outer(copy(log), true)) { seen += n; if (n === 4) break; }
+        throw new Error("close");
+    } catch (e) { if (e.message !== "outer") throw move(e); }
+    if (seen !== 4 || log.value.load() !== 12) throw new Error("break");
+    log.value.store(0);
+    try {
+        for (const n of outer(copy(log), false)) { if (n === 4) throw new Error("consumer"); }
+        throw new Error("lost");
+    } catch (e) { if (e.message !== "consumer") throw move(e); }
+    if (log.value.load() !== 12) throw new Error("unwind");
+}`;

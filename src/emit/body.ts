@@ -2,7 +2,7 @@ import { internal } from "../selection/diagnostic.js";
 import { bindRead } from "./slots/lending.js";
 import { Produce } from "@core/operations/control";
 import { Start, Yield, Advance, Await, Background } from "@core/operations/control";
-import { begin, scan } from "./control/iteration.js";
+import { begin, maker, round, scan } from "./control/iteration.js";
 import { suspend, request } from "./control/suspend.js";
 import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
@@ -71,7 +71,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
     }
     if (is<Advance>(operation)) return advance(frame, id, operation, routine, guarded);
     if (is<Loop>(operation)) {
-        begin(frame.plan.code, id, routine);
+        begin(frame.plan, id, routine);
         const next = operation.step;
         const loop = operation.mark.position;
         routine.statements.add(new Label(loop, loopTest));
@@ -107,7 +107,7 @@ function advance(frame: Frame, id: OperationId, operation: Advance, routine: mut
     routine.statements.add(new End());
     if (!is<Produce>(item)) return null;
     const result = item.value.position;
-    routine.statements.add(new ReceiveItem(operation.source.position, result, routine.slots[result].type.storage(), item.waits));
+    routine.statements.add(new ReceiveItem(operation.source.position, result, routine.slots[result].type.storage(), item.waits, routine.relays.has(id.position)));
     return null;
 }
 
@@ -116,6 +116,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const rows: borrow<Body> = frame.plan.code.body;
     const row: OperationRow = rows.row(id);
     const operation: borrow<Operation> = row.operation;
+    if (is<Call>(operation) && routine.outcome === null) maker(frame.plan, id, operation, routine);
     if (is<Call>(operation) && is<SlotTarget>(operation.target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));
         // All inputs have already been evaluated. The closed program has
@@ -216,6 +217,7 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
         }
         const completes = frame.plan.code.completes(id);
         const leaves = is<Leave>(frame.plan.code.body.row(id).operation);
+        const start = routine.statements.count;
         let failure = openFailure(frame, id, routine);
         frame.plan.prefixes.prepare(frame.plan.shapes, frame.plan.code, id, routine);
         const installed = before(frame, id, routine);
@@ -223,7 +225,9 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
             const invalid = write(id, routine, frame, failure !== null);
             if (invalid !== null) return invalid;
         }
+        const after = routine.statements.count;
         if (failure !== null) closeFailure(id, failure, routine);
+        if (routine.makers.count !== 0) round(routine, id, start, after);
         if (!completes) {
             if (!leaves) routine.statements.add(new Unreachable());
             break;

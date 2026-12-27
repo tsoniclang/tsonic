@@ -1,4 +1,5 @@
 import { rowAt, rowCount } from "@platform/list";
+import { consumers } from "./control/iteration.js";
 import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
@@ -137,6 +138,7 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     if (missing !== null) return missing;
     stepped(program, layout, tree);
     foldAccessors(tree);
+    consumers(tree);
     selectReady(tree);
     return null;
 }

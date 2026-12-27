@@ -6,6 +6,7 @@ import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import { SharedOwners } from "@program/targets/shared-owners";
+import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
@@ -17,6 +18,7 @@ import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, han
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
     declarations: Map<string, string>;
+    readonly frames: Frames;
     readonly releasing: Releasing;
     readonly sourceRoot: string;
     readonly test: boolean;
@@ -43,6 +45,7 @@ export class Layout {
             if (nativeBlock(program.types.kind(type)) || separate(shapes, type) || (row !== null &&
                 (row.form.reference || wide(shapes, type) || clrHandle(program, type) || platformOwner(program, type)))) own.replace(i, 1);
         }
+        this.frames = new Frames(program, shapes.selected.bodies);
         this.releasing = new Releasing(program, shapes.selected, own);
         this.owners = new SharedOwners(program, shapes.selected);
         this.done = new Set<uint32>();

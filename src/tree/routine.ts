@@ -1,6 +1,6 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import type { Statement } from "./statement.js";
+import type { Round, Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
 export class Routine {
@@ -14,6 +14,8 @@ export class Routine {
     outcome: Type | null;
     iterator: boolean;
     directIterator: boolean;
+    relays: Set<uint32>;
+    makers: Map<uint32, Round>;
     attributes: Attribute[];
     flags: uint32[];
     selectors: Set<uint32>;
@@ -43,6 +45,8 @@ export class Routine {
         this.outcome = null;
         this.iterator = false;
         this.directIterator = false;
+        this.relays = new Set<uint32>();
+        this.makers = new Map<uint32, Round>();
         this.attributes = [];
         this.flags = [];
         this.selectors = new Set<uint32>();

@@ -1,7 +1,7 @@
 import type { Routine } from "../tree/routine.js";
 import { type Symbols, typeName } from "./types.js";
 import { Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
-import { Extend, BeginScan, Scan, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
+import { Extend, BeginScan, Scan, Round, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand, projection } from "./code.js";
 
@@ -39,14 +39,24 @@ function suspension(value: Background | Wait | OnClose): string {
     return leaveWait;
 }
 
-function producer(symbols: Symbols, value: Park | EndPark, iterator: boolean): string {
+function producer(symbols: Symbols, value: Park | EndPark, row: Routine): string {
+    if (row.directIterator) {
+        if (is<EndPark>(value)) return "";
+        const offer: borrow<Operand | null> = value.item;
+        return offer === null ? "" : `yield return ${operand(symbols, offer)};`;
+    }
+    const iterator = row.iterator;
     if (is<EndPark>(value)) {
         if (!iterator) return "} } }";
         return value.start ? "yield break; }" : "} }";
     }
     const item: borrow<Operand | null> = value.item;
     if (item === null) return iterator ? "if (Interrupted) {" : enterWait + "await Open(); " + leaveWait;
-    if (iterator) return `try { yield return ${operand(symbols, item)}; } finally { if (Interrupted) {`;
+    if (iterator) {
+        const offered = operand(symbols, item);
+        const stop = value.relay ? "" : `if (!Consumer(${offered})) `;
+        return `try { if (Consumer == null) yield return ${offered}; else ${stop}yield return default; } finally { if (Interrupted) {`;
+    }
     return enterWait + `await Offer(${operand(symbols, item)}); ` + leaveWait;
 }
 
@@ -64,19 +74,22 @@ function scan(value: BeginScan | Scan): string {
 
 // Use the reader at this request only. Step succeeds after Current,
 // so failure in either CLR call consumes the cursor before unwinding.
-function synchronous(value: RequestItem): string {
+function synchronous(value: RequestItem, iterator: boolean): string {
     const id = value.result;
     const cursor = `v${value.cursor}`;
-    return `${value.item} turn${id}; bool more${id} = false; ` +
+    if (value.walk) return `bool more${id} = ${cursor}.Walk(Take${id});`;
+    const relay = iterator && value.relay ? `if (Consumer != null) { turn${id} = default; more${id} = ${cursor}.Walk(Consumer); } else ` : "";
+    return `${value.item} turn${id}; bool more${id} = false; ` + relay +
         `if (${cursor}.Reader is { } reader${id}) { ` +
         `try { more${id} = reader${id}.Step(out turn${id}); } ` +
-        `finally { if (!more${id}) ${cursor}.End(); } ` +
-        `} else more${id} = ${cursor}.MoveNext(out turn${id});`;
+        `finally { if (!more${id}) ${cursor}.End(); } } ` +
+        `else more${id} = ${cursor}.MoveNext(out turn${id});`;
 }
 
-function advance(value: RequestItem | IfEnded | ReceiveItem): string {
+function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem | Round): string {
     const target = value.result;
     const turn = `turn${target}`;
+    if (is<Round>(value)) return value.walk ? `bool Take${target}(${typeName(row.slots[target].type)} ${turn}) { v${target} = ${turn};` : "";
     if (is<IfEnded>(value)) {
         const id = value.operation;
         // Exhaustion leaves the protected region by a jump before item delivery.
@@ -85,11 +98,13 @@ function advance(value: RequestItem | IfEnded | ReceiveItem): string {
     }
     const cursor = `v${value.cursor}`;
     if (is<RequestItem>(value)) {
-        if (!value.waits) return synchronous(value);
+        if (!value.waits) return synchronous(value, row.iterator);
         return `Turn<${value.item}> ${turn}; ${enterWait}${turn} = await ${cursor}.Take().Next(this);`;
     }
     const item = value.waits ? turn + ".Item" : turn;
     const take = value.install ? `v${target}.Set(${item});` : `v${target} = ${item};`;
+    if (value.walk) return "";
+    if (row.iterator && value.relay) return "if (Consumer == null) " + take;
     return value.waits ? `${cursor} = ${turn}.Rest; ${take}` : take;
 }
 
@@ -133,14 +148,9 @@ function extend(symbols: Symbols, step: Extend): string {
 export function statement(symbols: Symbols, row: Routine, value: Statement, named: boolean): string {
     const waits = row.outcome !== null && row.immediate === null && !row.directIterator;
     const iterator = row.iterator;
-    if (iterator && !waits && is<EndPark>(value)) return "";
-    if (iterator && !waits && is<Park>(value)) {
-        const item: borrow<Operand | null> = value.item;
-        return item === null ? "" : `yield return ${operand(symbols, item)};`;
-    }
-    if (is<Park | EndPark>(value)) return producer(symbols, value, iterator);
+    if (is<Park | EndPark>(value)) return producer(symbols, value, row);
     if (is<BeginScan | Scan>(value)) return scan(value);
-    if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
+    if (is<RequestItem | ReceiveItem | IfEnded | Round>(value)) return advance(row, value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
     if (is<BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
     if (is<Extend>(value)) return extend(symbols, value);
@@ -187,6 +197,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     if (is<If>(value)) return `if (${expression(symbols, value.test)}) {`;
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
+    if (is<Goto>(value) && value.round) return value.target.part.suffix === loopTest.suffix ? "return true; }" : "return false;";
     if (is<Goto>(value)) return `goto ${label(value.target)};`;
     return destination(value, waits, named);
 }

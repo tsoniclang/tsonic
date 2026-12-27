@@ -8,6 +8,7 @@ import { Outline } from "@program/rows/outline";
 import type { Program } from "@program/rows/program";
 import { Stays } from "@program/targets/control/stays";
 import { project, type Projection, type Retained } from "@program/targets/control/releases";
+import type { Frames } from "@program/targets/control/frames";
 import type { Releasing } from "@program/targets/releasing";
 import type { Shapes } from "../../layout/size.js";
 import type { Layout } from "../../layout/layout.js";
@@ -21,6 +22,7 @@ export class Plan {
     readonly counts: TextCounts;
     readonly prefixes: Prefixes;
     readonly shapes: borrow<Shapes, layout>;
+    readonly frames: borrow<Frames, layout>;
     readonly releasing: borrow<Releasing, layout>;
     readonly sourceRoot: string;
     readonly test: boolean;
@@ -35,6 +37,7 @@ export class Plan {
 
     constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives, routine: mut<Routine>) {
         this.shapes = layout.shapes;
+        this.frames = layout.frames;
         this.releasing = layout.releasing;
         this.sourceRoot = layout.sourceRoot;
         this.test = layout.test;

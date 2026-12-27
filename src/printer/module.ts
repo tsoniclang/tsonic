@@ -171,7 +171,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine, tail: uint32
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
     let targets = new Set<string>();
     for (const item of row.statements) {
-        if (is<Goto>(item)) targets.add(label(item.target));
+        if (is<Goto>(item) && !item.round) targets.add(label(item.target));
         if (is<Passage>(item)) targets.add(`finish${item.guard}`);
     }
     let mapping = new Mapping();

@@ -83,7 +83,8 @@ export class Label implements ImplicitlyCopyable {
 
 export class Goto implements ImplicitlyCopyable {
     readonly target: Label;
-    constructor(target: Label) { this.target = target; }
+    round: boolean;
+    constructor(target: Label) { this.target = target; this.round = false; }
 }
 
 export class Wait implements ImplicitlyCopyable {
@@ -109,7 +110,8 @@ export class Background implements ImplicitlyCopyable {
 // A producer parks at its implicit start and after each offered item.
 export class Park {
     readonly item: Operand | null;
-    constructor(item: owned<Operand | null>) { this.item = move(item); }
+    readonly relay: boolean;
+    constructor(item: owned<Operand | null>, relay: boolean) { this.item = move(item); this.relay = relay; }
 }
 
 export class EndPark implements ImplicitlyCopyable {
@@ -135,12 +137,35 @@ export class Scan implements ImplicitlyCopyable {
     }
 }
 
+// The local function starts after the Advance guard. Keep distances
+// from here so removing an empty outer storage block changes no index.
+export class Round implements ImplicitlyCopyable {
+    readonly loop: uint32;
+    readonly maker: uint32;
+    readonly result: uint32;
+    request: uint32;
+    delivery: uint32;
+    walk: boolean;
+    constructor(loop: uint32, maker: uint32, result: uint32) {
+        this.loop = loop;
+        this.maker = maker;
+        this.result = result;
+        this.request = 0;
+        this.delivery = 0;
+        this.walk = false;
+    }
+}
+
 export class RequestItem implements ImplicitlyCopyable {
     readonly cursor: uint32;
     readonly result: uint32;
     readonly item: string;
     readonly waits: boolean;
-    constructor(cursor: uint32, result: uint32, item: string, waits: boolean) {
+    readonly relay: boolean;
+    walk: boolean;
+    constructor(cursor: uint32, result: uint32, item: string, waits: boolean, relay: boolean) {
+        this.relay = relay;
+        this.walk = false;
         this.cursor = cursor;
         this.result = result;
         this.item = item;
@@ -160,14 +185,19 @@ export class ReceiveItem implements ImplicitlyCopyable {
     readonly waits: boolean;
     readonly result: uint32;
     readonly install: boolean;
-    constructor(cursor: uint32, result: uint32, install: boolean, waits: boolean) { this.waits = waits;
+    readonly relay: boolean;
+    walk: boolean;
+    constructor(cursor: uint32, result: uint32, install: boolean, waits: boolean, relay: boolean) {
+        this.relay = relay;
+        this.walk = false;
+        this.waits = waits;
         this.cursor = cursor;
         this.result = result;
         this.install = install;
     }
 }
 
-export type Statement = Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = Round | Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     operation: uint32 | null;
@@ -307,9 +337,11 @@ export class BindWaiting implements ImplicitlyCopyable {
 }
 
 export function closesBlock(item: Statement): boolean {
+    if (is<Goto>(item) && item.round && item.target.part.suffix === loopTest.suffix) return true;
     return is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item);
 }
 
 export function opensBlock(item: Statement): boolean {
+    if (is<Round>(item) && item.walk) return true;
     return is<Wait>(item) || is<RememberFailure | IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item);
 }

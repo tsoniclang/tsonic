@@ -21,12 +21,12 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
         return true;
     }
     if (is<Start>(operation) || is<Yield>(operation)) {
-        if (is<Start>(operation)) routine.statements.add(new Park(null));
+        if (is<Start>(operation)) routine.statements.add(new Park(null, false));
         else {
             let item = whole(frame.plan.shapes, operation.value);
             if (item === null) return false;
             if (is<Reference>(item) && routine.slots[item.slot].type.storage()) item.take = true;
-            routine.statements.add(new Park(move(item)));
+            routine.statements.add(new Park(move(item), routine.relays.has(id.position)));
         }
         edge(frame, id, wayClosed, routine);
         routine.statements.add(new EndPark(is<Start>(operation)));
@@ -48,7 +48,7 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
     const item = op.item;
     if (!is<Produce>(item)) throw new Error("Only a producer makes a request");
     const cursor = op.source.position;
-    routine.statements.add(new RequestItem(cursor, item.value.position, routine.slots[cursor].type.item, item.waits));
+    routine.statements.add(new RequestItem(cursor, item.value.position, routine.slots[cursor].type.item, item.waits, routine.relays.has(id.position)));
     if (item.waits) {
         routine.statements.add(new OnClose());
         edge(frame, id, wayClosed, routine);

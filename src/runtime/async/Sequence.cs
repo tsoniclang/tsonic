@@ -25,6 +25,15 @@ internal abstract class Iterator<T> : Source<T> where T : unmanaged
     private IEnumerator<T>? iterator;
     private bool more;
     protected bool Interrupted;
+    protected Func<T, bool>? Consumer;
+
+    internal bool BeginWalk(Func<T, bool> consume)
+    {
+        if (iterator != null) return false;
+        Consumer = consume;
+        return true;
+    }
+
     public Flow? Worker => null;
     protected abstract IEnumerator<T> Produce();
 
@@ -178,6 +187,28 @@ internal struct Cursor<T> where T : unmanaged
         bool more = false;
         try { return more = Source.MoveNext(out item); }
         finally { if (!more) root.Dispose(); }
+    }
+
+    // True leaves a live offer for the caller's close edge. Current was
+    // already consumed, even for a stop forwarded through several yields.
+    internal bool Walk(Func<T, bool> consume)
+    {
+        if (Source is Iterator<T> producer && producer.BeginWalk(consume))
+            return MoveNext(out _);
+        if (Source is Imported)
+        {
+            bool stopped = false;
+            try
+            {
+                while (Reader!.Step(out var item))
+                    if (!consume(item)) return stopped = true;
+                return false;
+            }
+            finally { if (!stopped) End(); }
+        }
+        // Started and gated producers keep their current request protocol.
+        while (MoveNext(out var item)) if (!consume(item)) return true;
+        return false;
     }
 
     internal Turn<T> Next() => MoveNext(out var item) ? new(Take(), item) : default;
