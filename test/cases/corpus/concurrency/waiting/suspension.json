@@ -1,6 +1,32 @@
 {
   "rules": [
     {
+      "rule": "a finalizer restores the owner before release on close",
+      "cases": [
+        {
+          "name": "repair-on-every-exit",
+          "source": [
+            "class P { n: int32; constructor() { this.n = 1; } }",
+            "async function step(): Task<int32> { return 3; }",
+            "export async function f(): Task<int32> { let p = new P(); const n = move(p.n); try { await step(); } finally { p.n = n; } return p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "repair-only-after-await",
+          "source": [
+            "class P { n: int32; constructor() { this.n = 1; } }",
+            "async function step(): Task<int32> { return 3; }",
+            "export async function f(): Task<int32> { let p = new P(); const n = move(p.n); await step(); p.n = n; return p.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "MOVE02", "at": "await step()", "start": 180, "end": 192, "related": [{ "at": "n", "start": 10, "end": 11 }] }]
+        }
+      ]
+    },
+    {
       "rule": "generator inputs require an owner before the first resume",
       "cases": [
         {
