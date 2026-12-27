@@ -441,8 +441,8 @@ Use `Tsonic.Exports.Package` followed by each package name scalar encoded
 as an underscore and decimal digits. For unnamed libraries use the fixed
 `Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
 Use the file stem with an initial capital for the module class. On a module
-collision or a method matching its class name use Module, the encoded package instance, a double underscore
-and the encoded module name. Compare both fields of the root. Escape keywords. Refuse incompatible fixed names with CSHARP_EXPORT.
+collision or a method matching its class name use Module and the encoded module path. Only for a path shared by
+distinct packages add a double underscore and the encoded instance. Escape keywords. Refuse incompatible fixed names with CSHARP_EXPORT.
 Include part 5’s Host in this namespace only where required.
 
 ## 7. Runtime
