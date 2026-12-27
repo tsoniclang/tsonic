@@ -454,7 +454,7 @@ test("a library selects the named entries and has no launcher", () => {
 for (const [reason, names, wanted] of [
     ["empty", [], /At least one function has to be named/],
     ["missing", ["thrice"], /MOJO_EXPORT .*does not export a function thrice/],
-    ["repeated", ["twice", "twice"], /MOJO_EXPORT .*Several selected functions are exported as twice/],
+    ["repeated", ["twice", "twice"], /MOJO_EXPORT .*index 1 in .*twice\.ts.*Several selected functions are exported as twice/],
 ]) test("a library refuses " + reason + " export names", () => {
     const at = exporting("export-" + reason, { "src/twice.ts": names });
     const { code, errors } = run(at, "check");

@@ -7,8 +7,8 @@ import { type borrow, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ById, select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
-import { concat } from "../platform/format.js";
-import { Refusal, siteOf } from "@program/targets/refusal";
+import { concat, decimal } from "../platform/format.js";
+import { Refusal } from "@program/targets/refusal";
 import type { ModuleKey } from "@source/project";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { MojoOptions } from "./options.js";
@@ -21,16 +21,16 @@ export function selectExports(program: Program, options: MojoOptions): Selection
         const message = result.reason === "NoLibraryEntry" ? "Nothing of the library was selected." : "An application selects its own entry.";
         return new Refusal("MOJO_EXPORT", message, null);
     }
-    if (result.reason === "InvalidId") return new Refusal("MOJO_EXPORT", "The selected position belongs to another program.", null);
+    const index = concat("Export request at index ", decimal(position));
+    if (result.reason === "InvalidId") return new Refusal("MOJO_EXPORT", concat(index, ". The selected position belongs to another program."), null);
     const choice = rowAt(options.entries, position);
-    const entry = is<ById>(choice) ? program.entry(choice.entry.position) : null;
     const name = is<ById>(choice) ? program.entry(choice.entry.position).name : choice.name;
-    if (result.reason === "Repeated") {
-        const site = entry === null ? null : siteOf(program, program.instance(entry.instance).origin);
-        return new Refusal("MOJO_EXPORT", concat("Several selected functions are exported as ", name), site);
-    }
-    if (result.reason === "Missing") return new Refusal("MOJO_EXPORT", concat("This module does not export a function ", name), null);
-    return new Refusal("MOJO_EXPORT", concat(concat(result.reason, " export "), name), null);
+    if (result.reason === "InvalidRoot") return new Refusal("MOJO_EXPORT", concat(index, concat(". InvalidRoot export ", name)), null);
+    const root = is<ById>(choice) ? program.entry(choice.entry.position).root : choice.root;
+    const prefix = concat(index, concat(" in ", program.module(root).path));
+    const reason = result.reason === "Repeated" ? ". Several selected functions are exported as " :
+        result.reason === "Missing" ? ". This module does not export a function " : ". Ambiguous export ";
+    return new Refusal("MOJO_EXPORT", concat(prefix, concat(reason, name)), null);
 }
 
 // Indices for Mojo file and binding order. A definition with several demand reasons is written once.

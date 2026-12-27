@@ -311,6 +311,28 @@ test("mixed entry requests keep name order and reject a repeated id", () => {
     assert.match(diagnostic.message, /Several selected functions are exported as two/);
 });
 
+test("a repeated request names its position and root without blaming the exported source", () => {
+    const direct = "export function open(): int32 { return 1; }";
+    const alias = 'export type acquire = int32;\nexport { open as acquire } from "./lib";';
+    const star = '\n\nexport * from "./lib";';
+    for (const source of [alias, star]) {
+        const program = checked(source, input("lib", direct));
+        const [{ root, name }] = api.programEntries(program);
+        for (const byId of [true, false]) {
+            const options = api.createOptions();
+            api.selectName(options, root, name);
+            if (byId) api.selectEntry(options, 0);
+            else api.selectName(options, root, name);
+            const { project, diagnostic } = api.emitMojo(program, options);
+            assert.equal(project, null);
+            assert.equal(diagnostic.code, "MOJO_EXPORT");
+            assert.equal(diagnostic.site, null);
+            assert.match(diagnostic.message, /index 1 in entry\.ts/);
+            assert.ok(diagnostic.message.endsWith(name));
+        }
+    }
+});
+
 test("unselected attributes do not constrain the selected symbols", () => {
     const program = checked('attr(cname("main")); export function other(): int32 { return 1; } export function run(): int32 { return 2; }');
     emit(program, select(program));
