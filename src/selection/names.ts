@@ -1,6 +1,6 @@
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import { className } from "../layout/platform.js";
+import { className, identifierKind, identifierStart, invalidIdentifierUnit } from "../layout/platform.js";
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
 export class Supplier {
@@ -57,8 +57,8 @@ export class OutputNames {
 export function identifier(name: string): boolean {
     let first = true;
     for (const code of name) {
-        if (code !== 95 && !(code >= 65 && code <= 90) && !(code >= 97 && code <= 122) &&
-            (first || code < 48 || code > 57)) return false;
+        const kind = identifierKind(code);
+        if (kind === invalidIdentifierUnit || (first && kind !== identifierStart)) return false;
         first = false;
     }
     return !first;

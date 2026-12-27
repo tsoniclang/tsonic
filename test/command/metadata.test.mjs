@@ -525,3 +525,21 @@ test("a missing SDK project gives the same setup with and without a CLR import",
         assert.match(report,/CSHARP_PROJECT.*dotnet new classlib.*Class1\.cs/s);
     }
 });
+
+test("the SDK alphabet distinguishes café from caf_ and keeps Unicode member names", () => {
+    const cwd = project({main:"src/main.ts",targets:["csharp"]});
+    for (const [name,value] of [["café",1],["caf_",2],["1café",3],["class",4]]) {
+        const owner = name === "class" ? "@class" : name === "1café" ? "_1café" : name;
+        writeFileSync(join(cwd,"src",name+".ts"),"export declare function 幅(): int32;");
+        writeFileSync(join(cwd,"src",name+".rules.json"),JSON.stringify({幅:{
+            thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]
+        }}));
+        writeFileSync(join(cwd,"src",name+".cs"),`public static class ${owner} { public static int 幅() => ${value}; }`);
+    }
+    build(cwd,`import { 幅 as a } from "./café";
+import { 幅 as b } from "./caf_";
+import { 幅 as c } from "./1café";
+import { 幅 as d } from "./class";
+export function main(): void { if(a()+b()+c()+d() !== 10) throw new Error("names"); }`);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:60000});
+});

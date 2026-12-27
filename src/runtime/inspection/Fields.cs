@@ -14,6 +14,15 @@ internal sealed class Fields(SemanticModel model, int position)
 
     static void Main(string[] paths)
     {
+        if (paths is ["--identifiers"])
+        {
+            var chars = new char[char.MaxValue + 1];
+            for (int i = 0; i < chars.Length; i++)
+                chars[i] = SyntaxFacts.IsIdentifierStartCharacter((char)i) ? '1' :
+                    SyntaxFacts.IsIdentifierPartCharacter((char)i) ? '2' : '0';
+            Console.Write(chars);
+            return;
+        }
         var request = Console.In.ReadToEnd().Split('\0');
         var projects = request[..^2].Select(text => new Scope(text)).ToArray();
         var references = Directory.GetFiles(paths[0], "*.dll")

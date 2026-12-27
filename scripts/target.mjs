@@ -72,4 +72,13 @@ async function inspector(folder) {
         "-out:" + join(folder,"Fields.dll"), "-r:" + join(roslyn,"Microsoft.CodeAnalysis.dll"),
         "-r:" + join(roslyn,"Microsoft.CodeAnalysis.CSharp.dll"),
         ...references.map(file => "-r:" + join(pack,file)),join(folder,"Fields.cs")],options);
+    const kinds = execFileSync("dotnet",["exec","--runtimeconfig",join(roslyn,"csc.runtimeconfig.json"),
+        "--depsfile",join(roslyn,"csc.deps.json"),join(folder,"Fields.dll"),"--identifiers"],options);
+    let rows = "";
+    for (let i = 0; i < kinds.length; i++) {
+        if (kinds[i] !== kinds[i-1]) rows += i.toString(36).padStart(4,"0") + kinds[i];
+    }
+    const source = await readFile(join(root,"src/layout/platform.ts"),"utf8");
+    if (!source.includes(`const identifierRows: string = "${rows}";`))
+        throw Error("The Roslyn identifier table changed. Expected identifierRows = " + rows);
 }
