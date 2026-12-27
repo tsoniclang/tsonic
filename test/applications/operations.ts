@@ -53,6 +53,7 @@ class Inputs {
         this.result = op === "not" || op === "less" ? truth : op === "narrow" ? byte : number;
         this.arity = bounds || op === "add" || op === "less" ? 2 : 1;
         rows.modules.append(new Module("cases", "main", "main.ts"));
+        rows.addLibraryRoot(new Id<ModuleKey>(0));
         rows.modules.append(new Module("", "", ""));
         this.rows = move(rows);
         this.types = move(types);

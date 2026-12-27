@@ -47,8 +47,13 @@ test("only a callable property of the emitted object participates in promise res
         plain + 'export async function run(): Task<Task<int32>> { return save(); }',
         plain + 'export async function* run(): AsyncSequence<Task<int32>> { yield save(); }',
         'class Box { then: () => int32; constructor() { this.then = () => 7; } } export async function run(): Task<Box> { return new Box(); }',
-        'interface View { then(): int32; } class Box implements View { then(): int32 { return 7; } } export async function run(): Task<View> { return new Box(); }',
     ]) build(source, { reject: /JS_ASYNC02/ });
+    // The interface dispatch slot is $m0. Promise resolution only sees properties named then.
+    const view = build(`interface View { then(): int32; }
+        class Box implements View { then(): int32 { return 7; } }
+        export async function run(): Task<View> { return new Box(); }
+        export async function use(): Task<int32> { const x = await run(); return x.then(); }`, { names: ["run", "use"] });
+    exercise(view, 'assert.equal((await api.run()).then, undefined); assert.equal(await api.use(), 7);');
     const output = build('class Plain { then(): int32 { return 7; } } async function make(): Task<Plain> { return new Plain(); } export async function run(): Task<int32> { const p = await make(); return p.then(); }');
     exercise(output, 'assert.equal(await api.run(), 7);');
 });
@@ -243,7 +248,7 @@ test("a required task field in a whole owner is lost at ordinary release", () =>
     for (const type of ["Item", "Box"]) {
         const { stderr } = build(plain + item + box + "export function run(): void {\n    const owner = new " + type + "();\n}", { reject: /JS_ASYNC01/ });
         assert.match(stderr, /make field 'job' nullable, move the task out and restore null before awaiting it/);
-        assert.match(stderr, /main.ts:8:/);
+        assert.match(stderr, /main.ts:9:1 JS_ASYNC01/);
         assert.match(stderr, /related .*main.ts:3:/);
     }
     const record = build(plain + "export function run(): void { const r: { job: Task<int32> } = { job: save() }; }", { reject: /JS_ASYNC01/ });

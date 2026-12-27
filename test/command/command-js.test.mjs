@@ -149,9 +149,8 @@ if (native) test("the native host needs Node only for JavaScript and identifies 
 });
 
 test("the shared two-arrows case emits host calls without a device or kernel function", async () => {
-    const url = new URL("../test/cases/corpus/modules/kernels/calls.json", import.meta.resolve("@tsonic/host/build"));
-    const { rules } = JSON.parse(await readFile(url, "utf8"));
-    const { modules } = rules.flatMap(rule => rule.cases).find(item => item.name === "two-arrows");
+    const { readCases } = await shared("../read.mjs");
+    const [{ content: { modules } }] = await readCases(["modules/kernels/calls:two-arrows"]);
     const entry = modules.find(item => item.module === "entry.ts");
     const host = modules.find(item => item.module === "native.ts");
     const at = await sourceProject("two-arrows", [
