@@ -74,3 +74,31 @@ export function constructionTrace(program: Program): string {
     }
     return finishText(result);
 }
+
+import type { Slot } from "../../../src/core/storage/slot.js";
+import { Possible, Replace } from "../../../src/core/bodies/ways.js";
+import { FirstStore, Occupied } from "../../../src/core/bodies/release.js";
+
+// Only source writes to x. A synthetic copy, pending result or temporary is
+// independent of the occupancy of the storage under test.
+export function stores(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let result = createText();
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = code.body.row(id).operation;
+        if (!is<Write>(op)) continue;
+        const root = code.body.place(op.place).root;
+        if (!is<Id<Slot>>(root)) continue;
+        const name = code.body.slot(root).name;
+        if (name === null || name.text === null || name.text !== "x") continue;
+        const starts = code.starts(id);
+        for (let j: uint32 = 0; j < starts.count; j += 1) {
+            const start = code.at(starts, j);
+            if (!is<Replace>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+            const prior = code.replaced(start);
+            appendText(result, is<FirstStore>(prior) ? "F" : is<Occupied>(prior) ? "O" : "C");
+        }
+    }
+    return finishText(result);
+}

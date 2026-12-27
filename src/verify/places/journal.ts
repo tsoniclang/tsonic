@@ -59,14 +59,19 @@ export class Departure implements ImplicitlyCopyable {
     }
 }
 
-// What a write releases before it stores.
+// Settled presence before replacement is independent of the work of
+// ending the old value. An indirect destination has no tracked subject.
 export class Replacement implements ImplicitlyCopyable {
     readonly operation: OperationId;
     readonly releases: ListId;
+    readonly before: StateId;
+    readonly subject: SubjectId | null;
 
-    constructor(operation: OperationId, releases: ListId) {
+    constructor(operation: OperationId, releases: ListId, before: StateId, subject: SubjectId | null) {
         this.operation = operation;
         this.releases = releases;
+        this.before = before;
+        this.subject = subject;
     }
 }
 

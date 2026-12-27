@@ -10,9 +10,12 @@ test("Ticket places the test at Choose and keeps the request in its own frame", 
     }
 });
 
-test("only a supplying read of an unchanged destination can give storage at Replace", async () => {
-    const api = await compileClient("src/index.ts", { roots: ["test/verify/random/placement.tsonic.ts"] });
-    function trace(text) {
+const source = () => compileClient("src/index.ts", { roots: ["test/verify/random/placement.tsonic.ts"] });
+let client;
+
+async function runner() {
+    const api = await (client ??= source());
+    return function trace(text, inspect = api.constructionTrace) {
         const project = api.createProject(false);
         api.limitSource(project, 10, 10000, 10000, 100);
         api.limitAnalysis(project, 512, 500000000, 100000);
@@ -23,8 +26,25 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         const result = api.checkSource(project);
         if (result.diagnostics.length) throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));
         assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
-        return api.constructionTrace(result.program);
-    }
+        return inspect(result.program);
+    };
+}
+
+test("FirstStore is exact across branches, loop visits, moves and a failed old end", async () => {
+    const trace = await runner();
+    const { stores } = await client;
+    const owner = "class Box { constructor() {} @drop close(this: mut<Box>): void {} } ";
+    for (const [text, expected] of [
+        ['export function f():void { let x = "a"; x = "b"; }', "FO"],
+        ['export function f(b:boolean):void { let x:string; if (b) x = "a"; x = "b"; }', "FO"],
+        ['export function f(b:boolean):void { let x:int32; while (b) x = 1; }', "O"],
+        [owner + 'export function f():void { let x = new Box(); let prior = move(x); x = new Box(); }', "FF"],
+        [owner + 'export function f():void { let x = new Box(); try { x = new Box(); } catch { x = new Box(); } }', "FOO"],
+    ]) assert.equal(trace(text, stores), expected, text);
+});
+
+test("only a supplying read of an unchanged destination can give storage at Replace", async () => {
+    const trace = await runner();
     const cases = [
         ['export function f(v:string):string { let x = v; x = x + "!"; return x; }', "[join:copy copy+ ]"],
         ['export function f(v:string):string { let x = v; x += "!"; return x; }', "[join:copy copy+ ]"],

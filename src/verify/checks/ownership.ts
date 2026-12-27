@@ -282,10 +282,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         if (!target.whole) {
             const releases = replacedPart(this.records, row, operation);
-            this.supersede(operation, releases);
+            this.supersede(new Replacement(operation, releases, full(), null));
             return;
         }
-        const missing = present(stateOf(this.records.subjects, held, target.subject))
+        const before = stateOf(this.records.subjects, held, target.subject);
+        const missing = present(before)
             ? hole(this.records.subjects, held, target.subject) : null;
         if (missing !== null) {
             const site = this.records.evidence.place(this.body.rows.operations.at(operation).origin);
@@ -294,7 +295,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             return;
         }
         const releases = replaced(this.records, held, target.subject, operation);
-        this.supersede(operation, releases);
+        this.supersede(new Replacement(operation, releases, before, target.subject));
     }
 
     // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
@@ -304,10 +305,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         else this.spillAt(operation);
     }
 
-    private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {
-        this.records.note(new Replacement(operation, releases));
-        if (releases.same(noReleases())) return;
-        if (this.fallible.list(this.records, releases)) this.spillAt(operation);
+    private supersede(this: mut<Ownership>, entry: Replacement): void {
+        this.records.note(entry);
+        if (entry.releases.same(noReleases())) return;
+        if (this.fallible.list(this.records, entry.releases)) this.spillAt(entry.operation);
     }
 
     // Elements of a list are released when the operation is complete otherwise.
@@ -408,7 +409,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return true;
     }
 
-    // Nobody asks later how a slot was filled that owes nothing.
+    // Replacement already records occupancy. Only a tracked duty or field needs a separate change.
     private recorded(subject: SubjectId): boolean {
         return is<FieldSubject>(this.records.subjects.at(subject)) || !this.records.subjects.duty(subject).same(dutyNothing);
     }
