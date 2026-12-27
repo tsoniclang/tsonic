@@ -64,6 +64,21 @@ test("a forward alias waits for its actual dependency and rejects early or repla
     assert.equal(result.typeAt(extent.site())?.position, size.position);
 });
 
+test("the same task, position and site cannot identify a different header prerequisite", () => {
+    const { bindings, key, request, answer, term } = prepare();
+    const outer = key(0), inner = key(1);
+    const alias = request(outer), extent = request(inner);
+    const size = bindings.declarationAt(2), value = term(4);
+    for (const wrong of [extent.withConstant(bindings.declarationAt(3)), extent.withDependency(outer)]) {
+        assert.throws(() => answer(inner, PrerequisiteAnswer.constant(wrong, size, value)), /Stale/);
+    }
+    assert.equal(answer(inner, PrerequisiteAnswer.constant(extent, size, value)).finished()?.position, 1);
+    for (const wrong of [alias.withDependency(outer), alias.withConstant(size)]) {
+        assert.throws(() => answer(outer, PrerequisiteAnswer.dependency(wrong, inner)), /Stale/);
+    }
+    assert.equal(answer(outer, PrerequisiteAnswer.dependency(alias, inner)).finished()?.position, 0);
+});
+
 test("a known int32 fits the uint32 input by its value", () => {
     const { bindings, reports, key, request, answer, term, publish } = prepare(chainFor("int32=4"));
     const outer = key(0), inner = key(1);

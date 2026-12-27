@@ -3,6 +3,8 @@ const queries = new Map([
     ["numericTerm", "return types.constant(Scalar.number(domain, bits));"],
     ["Pending.constant", "const need = view.input; return is<NeedConstant>(need) ? need.constant : null;"],
     ["Pending.dependency", "const need = view.input; return is<NeedHeader>(need) ? need.header : null;"],
+    ["Pending.withDependency", "return new Pending(view.task, view.position, new NeedHeader(view.site(), key));"],
+    ["Pending.withConstant", "return new Pending(view.task, view.position, new NeedConstant(view.site(), id));"],
     ["HeaderState.pending", "return is<Pending>(view) ? view : null;"],
     ["HeaderState.finished", "return is<Finished>(view) ? view.header.declaration : null;"],
     ["HeaderState.failure", "return is<Failed>(view) ? view.site : null;"],

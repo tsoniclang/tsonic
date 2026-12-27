@@ -17,6 +17,8 @@ export class Pending {
     site(): NodeId;
     constant(): DeclarationId | null;
     dependency(): HeaderId | null;
+    withDependency(key: HeaderId): Pending;
+    withConstant(id: DeclarationId): Pending;
 }
 export class HeaderState {
     private constructor(); private readonly brand: void;

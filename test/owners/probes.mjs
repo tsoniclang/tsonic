@@ -169,7 +169,7 @@ export async function probes() {
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
         "issueBIND01", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
-        "ConstantAnswer", "Scalar",
+        "ConstantAnswer", "Scalar", "Pending", "NeedHeader", "NeedConstant",
     ]);
     const declarations = new Set(["client.d.mts"]);
     await readDeclarations(declarations, values, methods, fields);

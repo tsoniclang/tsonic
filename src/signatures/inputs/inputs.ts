@@ -198,7 +198,14 @@ export class HeaderInputs {
         if (!is<Pending>(current) || current.position !== request.position || !current.site().same(request.site())) {
             throw new Error("Stale header answer");
         }
-        return current.input;
+        const expected = current.input;
+        const supplied = request.input;
+        if (is<NeedHeader>(expected)) {
+            if (!is<NeedHeader>(supplied) || !expected.header.same(supplied.header)) throw new Error("Stale header answer");
+        } else if (!is<NeedConstant>(supplied) || !expected.constant.same(supplied.constant)) {
+            throw new Error("Stale header answer");
+        }
+        return expected;
     }
 
     fail(this: mut<HeaderInputs>, request: Pending, cause: Failed): Failed {
