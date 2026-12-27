@@ -71,6 +71,10 @@
           "refused": [{ "code": "SUSPEND03", "at": "yield* inner();", "start": 141, "end": 156, "related": [{ "at": "using held = lock.lock();", "start": 115, "end": 140 }] }]
         },
         {
+          "name": "yield-star-continues-a-started-sequence", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 211, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 2311, "evaluation": "CONST03" }]
+        },
+        {
           "name": "yield-star-passes-all-recursive-items", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [1], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [3], "gives": 321, "evaluation": "CONST03" }]
         }

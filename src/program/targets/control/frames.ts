@@ -1,5 +1,6 @@
 import { Circles } from "../../../base/order/circles.js";
 import { Graph } from "../../../base/order/graph.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { Body } from "../../../core/bodies/body.js";
@@ -9,8 +10,10 @@ import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { InstanceKey } from "../../../core/storage/key.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { Taken } from "../../../core/storage/place.js";
+import { Edge, wayCompleted } from "../../../core/bodies/edge.js";
+import { Empty, FlagChange, Possible, Start } from "../../../core/bodies/release.js";
 import { suspends } from "../../../core/bodies/walk.js";
-import { Advance, Await, Loop, Produce } from "../../../core/operations/control.js";
+import { Advance, Await, Loop, Produce, Scope, Yield } from "../../../core/operations/control.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -77,36 +80,85 @@ function placed(stays: Stays, fillers: Fillers, live: Uint32Vector | null, slot:
     return true;
 }
 
-// Mark each containing operation once, including across a nested loop or finalizer.
-function waitingRounds(code: Verified, stays: Stays): Uint32Vector {
+// A yield in a running producer can deliver to a consumer. A wait always
+// wins over a yield, including across a nested loop or finalizer.
+const delivers: uint32 = 1;
+const pauses: uint32 = 2;
+function waitingRounds(code: Verified, stays: Stays, producer: boolean): Uint32Vector {
     let waits = zeros(code.body.operationCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!suspends(code.body.row(id).operation)) continue;
+        const operation = code.body.row(id).operation;
+        if (!suspends(operation)) continue;
+        const demand = producer && is<Yield>(operation) ? delivers : pauses;
         let block = stays.outline.spot(id).block;
         while (block !== 0) {
             const owner = stays.outline.owner(block) - 1;
-            if (waits.at(owner) !== 0) break;
-            waits.replace(owner, 1);
+            if (waits.at(owner) >= demand) break;
+            waits.replace(owner, demand);
             block = stays.outline.spot(new Id<OperationRow>(owner)).block;
         }
     }
     return move(waits);
 }
 
+// Only the paths to delivery and back to the request are elided. Work
+// on exhaustion, failure and close keeps its original checked route.
+function roundWork(code: Verified, stays: Stays): Uint32Vector {
+    let changed = zeros(code.startCount());
+    for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
+        const at = code.change(new Id<FlagChange>(i)).at;
+        if (is<Id<Start>>(at)) changed.replace(at.position, 1);
+    }
+    let work = zeros(code.body.operationCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<Start>(i);
+        const answer = code.answer(start);
+        if (!is<Possible>(answer)) continue;
+        if (code.route(answer.route).first === null && changed.at(i) === 0) continue;
+        const site = code.start(start).site;
+        if (is<Edge>(site) && site.way.same(wayCompleted)) work.replace(site.operation.position, 1);
+        if (is<Empty>(site) && site.block.position !== 0) work.replace(stays.outline.owner(site.block.position) - 1, 1);
+    }
+    return move(work);
+}
+
+// A bare request followed by a yield of the very slot it filled.
+function forwarded(code: Verified, id: OperationId, work: Uint32Vector): OperationId | null {
+    const body: borrow<Body> = code.body;
+    const loop = body.row(id).operation;
+    if (!is<Loop>(loop) || loop.body.count !== 1 || loop.step.count !== 0 || work.at(id.position) !== 0) return null;
+    const scope = body.operation(loop.body, 0);
+    const round = body.row(scope).operation;
+    if (!is<Scope>(round) || round.body.count !== 2 || work.at(scope.position) !== 0) return null;
+    const request = body.operation(round.body, 0);
+    const offer = body.operation(round.body, 1);
+    if (work.at(request.position) !== 0 || work.at(offer.position) !== 0 || !code.reached(offer)) return null;
+    const advance = body.row(request).operation;
+    const yieldItem = body.row(offer).operation;
+    if (!is<Advance>(advance) || !is<Produce>(advance.item) || !is<Yield>(yieldItem)) return null;
+    const value = yieldItem.value;
+    return is<Id<Slot>>(value) && value.same(advance.item.value) ? offer : null;
+}
+
 class Placements {
     // One more than the contained body or the unique consumer loop. Zero means neither is known for that column.
     inner: Uint32Vector;
     loops: Uint32Vector;
+    // Only eligible loops have a row. Zero is an ordinary round, one
+    // requires a running producer, and a forwarded Yield is two plus its id.
+    rounds: PairIndex;
 
     constructor() {
         this.inner = new Uint32Vector(0xffff_ffff);
         this.loops = new Uint32Vector(0xffff_ffff);
+        this.rounds = new PairIndex();
     }
 
     // Count requests even if one of their rounds is ineligible. Two loops
     // on disjoint branches still leave the maker with no single traversal.
-    traversals(this: mut<Placements>, code: Verified, stays: Stays, fillers: Fillers, start: uint32): void {
-        const waits = waitingRounds(code, stays);
+    traversals(this: mut<Placements>, code: Verified, stays: Stays, fillers: Fillers, start: uint32, producer: boolean): void {
+        const waits = waitingRounds(code, stays, producer);
+        const work = producer ? roundWork(code, stays) : null;
         let seen = zeros(code.body.operationCount());
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (!is<Loop>(code.body.row(id).operation)) continue;
@@ -114,9 +166,16 @@ class Placements {
             if (request === null || !code.reached(request)) continue;
             const advance = code.body.row(request).operation;
             if (!is<Advance>(advance) || !is<Produce>(advance.item)) continue;
+            if (advance.item.waits) continue;
+            const demand = waits.at(id.position);
+            if (demand === 0) this.rounds.insert(start, id.position, 0);
+            else if (demand === delivers && work !== null) {
+                const offer = forwarded(code, id, work);
+                this.rounds.insert(start, id.position, offer === null ? 1 : 2 + offer.position);
+            }
             const maker = makerOf(code.body, fillers, advance.source);
             if (maker === null || this.inner.at(start + maker.position) === 0) continue;
-            const single = seen.at(maker.position) === 0 && waits.at(id.position) === 0;
+            const single = seen.at(maker.position) === 0 && demand === 0;
             this.loops.replace(start + maker.position, single ? id.position + 1 : 0);
             seen.replace(maker.position, 1);
         }
@@ -124,18 +183,20 @@ class Placements {
 }
 
 // Marks the calls of a body whose callee can have its frame there. The operations of the body begin at `start`.
-function place(program: Program, bodies: BodyList, code: Verified, start: uint32, placements: mut<Placements>): void {
+function place(program: Program, bodies: BodyList, body: uint32, start: uint32, placements: mut<Placements>): void {
+    const code = bodies.code(program, body);
     const rows: borrow<Body> = code.body;
     let calls = new Uint32Vector(0xffff_ffff);
+    let consumes = false;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = rows.row(id).operation;
+        if (is<Advance>(operation) && is<Produce>(operation.item) && !operation.item.waits) consumes = true;
         if (is<Call>(operation) && operation.result !== null && frameBody(program, bodies, operation) !== null) calls.append(id.position);
     }
-    if (calls.count() === 0) return;
+    if (calls.count() === 0 && !consumes) return;
     const stays = new Stays(code);
     const fillers = new Fillers(rows);
     const live = crossing(code);
-    let produces = false;
     for (let position: uint32 = 0; position < calls.count(); position += 1) {
         const id = new Id<OperationRow>(calls.at(position));
         const call = rows.row(id).operation;
@@ -146,9 +207,11 @@ function place(program: Program, bodies: BodyList, code: Verified, start: uint32
         const form = bodies.form(program, callee);
         if (!placed(stays, fillers, form.yields ? null : live, call.result, id)) continue;
         placements.inner.replace(start + id.position, callee + 1);
-        if (form.yields && !form.waits) produces = true;
     }
-    if (produces) placements.traversals(code, stays, fillers, start);
+    if (consumes) {
+        const form = bodies.form(program, body);
+        placements.traversals(code, stays, fillers, start, form.yields && !form.waits);
+    }
 }
 
 // Which calls of an async function or a generator can have the frame of what they call in that of the caller.
@@ -170,7 +233,7 @@ export class Frames {
             const allOperations = code.body.operationCount();
             placements.inner.extend(start + allOperations);
             placements.loops.extend(start + allOperations);
-            place(program, bodies, code, start, placements);
+            place(program, bodies, body, start, placements);
             for (let position = start; position < placements.inner.count(); position += 1) {
                 const callee = placements.inner.at(position);
                 if (callee !== 0) graph.connect(body, callee - 1);
@@ -181,17 +244,33 @@ export class Frames {
         this.placements = move(placements);
     }
 
-    // Whether the frame lies in that of the body with the call. A frame that contains itself has no size.
-    inside(body: uint32, call: OperationId): boolean {
+    private offset(body: uint32, operation: OperationId): uint32 {
         const first = this.starts.at(body);
         const after = body + 1 === this.starts.count() ? this.placements.inner.count() : this.starts.at(body + 1);
-        if (call.position >= after - first) invalidRange("Operation outside its frame body");
-        const callee = this.placements.inner.at(first + call.position);
+        if (operation.position >= after - first) invalidRange("Operation outside its frame body");
+        return first;
+    }
+
+    // Whether the frame lies in that of the body with the call. A frame that contains itself has no size.
+    inside(body: uint32, call: OperationId): boolean {
+        const callee = this.placements.inner.at(this.offset(body, call) + call.position);
         if (callee === 0) return false;
         const circle = this.circle(body);
         if (circle === null) return true;
         const inner = this.circle(callee - 1);
         return inner === null || inner !== circle;
+    }
+
+    // The target knows whether this enclosing producer is running with a
+    // consumer. A handle already started by requests still uses requests.
+    walk(body: uint32, loop: OperationId, running: boolean): boolean {
+        const round = this.placements.rounds.lookup(this.offset(body, loop), loop.position);
+        return round !== null && (round === 0 || running);
+    }
+
+    relay(body: uint32, loop: OperationId): OperationId | null {
+        const round = this.placements.rounds.lookup(this.offset(body, loop), loop.position);
+        return round === null || round < 2 ? null : new Id<OperationRow>(round - 2);
     }
 
     traversal(body: uint32, call: OperationId): OperationId | null {

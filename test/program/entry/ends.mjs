@@ -141,4 +141,37 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
             assert.equal(api.reachedBodies(reach), 3);
         }
     });
+
+    test("walking takes a synchronous sequence regardless of where it came from", () => {
+        const api = client();
+        const check = (body, expected) => {
+            const program = compile({ "entry.ts": `
+function* items(): Sequence<int32> { yield 1; yield 2; }
+function result(): Sequence<int32> { return items(); }
+async function tick(): Task<void> {}
+class Holder {
+        items: Sequence<int32>;
+        constructor(items: owned<Sequence<int32>>) { this.items = move(items); }
+    }
+export ${body}` });
+            assert.deepEqual([...api.rounds(program)], expected, body);
+        };
+        const always = [true, true, false], never = [false, false, false];
+        const running = [false, true, false], forward = [false, true, true];
+        check("function run(xs: owned<Sequence<int32>>): void { for (const n of move(xs)) {} }", always);
+        check("function run(): void { const box = new Holder(items()); const { items: xs } = move(box); for (const n of move(xs)) {} }", always);
+        check("function run(): void { for (const n of result()) { break; } }", always);
+        check("function run(): void { for (const n of [1, 2]) {} }", never);
+        check("async function run(): Task<void> { for (const n of items()) { await tick(); } }", never);
+        check("async function run(): Task<void> { for (const n of items()) { try {} finally { await tick(); } } }", never);
+        check("async function run(): Task<void> { for (const n of items()) {} await tick(); }", always);
+        check("function* run(xs: owned<Sequence<int32>>): Sequence<int32> { yield* move(xs); }", forward);
+        check("function* run(): Sequence<int32> { try { yield* items(); } finally {} }", forward);
+        check("function* run(): Sequence<int32> { for (const n of result()) yield n + 1; }", running);
+        check("function* run(): Sequence<int32> { let count = 0; for (const n of items()) { yield n; count += 1; } }", running);
+        check("function* run(): Sequence<int32> { for (const n of items()) { try { yield n; } finally {} } }", running);
+        check("function* run(): Sequence<int32> { for (const n of items()) { yield* items(); } }", [...forward, ...running]);
+        check("function* run(n: owned<int32>): Sequence<int32> { if (n > 0) yield* run(n - 1); else yield 0; }", forward);
+        check("async function* run(): AsyncSequence<int32> { yield* items(); }", never);
+    });
 }
