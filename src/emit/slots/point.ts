@@ -71,6 +71,13 @@ export class Points {
 
     within(id: OperationId): PointRange { return new PointRange(this.firsts.at(id.position), this.lasts.at(id.position)); }
     follows(id: OperationId): boolean { return this.followed.at(id.position) !== 0; }
+    // Is the first use hidden by the entry test of a later group? The input of the
+    // boundary operation still belongs to the preceding group.
+    separates(first: OperationId, position: uint32, after: boolean): boolean {
+        const next = this.followed.at(first.position);
+        return next !== 0 && (next <= position || (after && next === position + 1));
+    }
+
     inside(body: Body, block: Block): PointRange {
         let first: uint32 = 0;
         let last: uint32 = 0;

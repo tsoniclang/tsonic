@@ -11,6 +11,20 @@ const { combinations, compareCombinations } = await fromHost("cases/generated/co
 const { runSet } = await fromHost("cases/generated/run");
 const { printing } = await fromHost("applications/run");
 
+test("a step local is visible on both sides of a resume group", async () => {
+    const cases = [{
+        name: "a branch returns before a wait",
+        source: `async function make(): Task<int32> { return 9; }
+export async function run(early: boolean): Task<int32> {
+    if (early) return 2;
+    return await make();
+}`,
+        calls: [{ call: "run", with: [true], gives: 2 }, { call: "run", with: [false], gives: 9 }],
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+});
+
 test("a direct call reads the function only when it needs an environment", () => {
     const folder = scratch("direct");
     write(folder, "main.ts", `function twice(f: (n: int32) => int32): int32 { return f(f(1)); }

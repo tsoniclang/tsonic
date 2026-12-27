@@ -12,6 +12,8 @@ import type { Slot, SlotId } from "@core/storage/slot";
 import { Move, Write } from "@core/operations/transfer";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
+import type { Mentions } from "./mention.js";
+import type { Points } from "./point.js";
 import type { Levels } from "./level.js";
 import type { Source } from "../frame/source.js";
 import type { Spaces } from "./space.js";
@@ -37,12 +39,14 @@ export class Homes {
     // One for a slot in a `Space`, two for one in a `Keep`.
     private stores: Uint32Vector;
     private fields: Uint32Vector;
+    private locals: Uint32Vector;
 
     constructor(source: Source, outline: Outline, levels: Levels, variables: Variables) {
         const known = new Known(source, outline, levels, variables);
         const count = source.code.body.slotCount();
         this.stores = zeros(count);
         this.fields = zeros(count);
+        this.locals = zeros(0);
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
             this.moved(known, id);
             if (source.suspends()) this.suspended(source, id);
@@ -56,6 +60,26 @@ export class Homes {
             if (this.fields.at(position) !== 0 || variables.outlasts(new Id<Slot>(position))) this.stores.replace(position, 2);
         }
     }
+
+    // A variable can be needed in another entry group of this step without being
+    // live at a suspension. Only its native declaration changes scope.
+    groups(this: mut<Homes>, levels: Levels, variables: Variables, points: Points): void {
+        if (points.count === 0) return;
+        this.locals = zeros(this.fields.count());
+        const uses: borrow<Mentions> = variables.mentions;
+        for (let index: uint32 = 0; index < uses.count(); index += 1) {
+            const slot = uses.slot(index);
+            if (this.field(slot) || this.local(slot)) continue;
+            const home = variables.home(slot);
+            const at = uses.spot(index);
+            const use = levels.project(at, home.block);
+            if (!points.separates(levels.at(home), use.position, at.block !== home.block || uses.behind(index))) continue;
+            this.locals.replace(slot.position, 1);
+            this.stores.replace(slot.position, 2);
+        }
+    }
+
+    local(slot: SlotId): boolean { return this.locals.count() !== 0 && this.locals.at(slot.position) !== 0; }
 
     // The slots of which the plan knows whether they are full.
     join(this: mut<Homes>, spaces: Spaces): void {

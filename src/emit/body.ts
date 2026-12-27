@@ -86,7 +86,12 @@ export class Writer {
         this.scopes.close(this.frame);
         this.depart(block);
     }
-    private arrive(this: mut<Writer>, block: Block): void { if (this.points(block).any()) this.resume.enter(this.frame); }
+    private arrive(this: mut<Writer>, block: Block): void {
+        if (!this.points(block).any()) return;
+        const first = this.source.code.body.operation(block, 0);
+        this.declarations.enter(this.frame, this.source, this.plan, first);
+        this.resume.enter(this.frame);
+    }
     private depart(this: mut<Writer>, block: Block): void { if (this.points(block).any()) this.resume.leave(); }
     private points(block: Block): PointRange { return this.plan.points.inside(this.source.code.body, block); }
     private block(this: mut<Writer>, block: Block): void {
