@@ -5,7 +5,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, wayYes } from "../../core/bodies/edge.js";
 import type { Facts, Frame, Outcome } from "../../core/bodies/verified.js";
-import { BlockWalk, suspends } from "../../core/bodies/walk.js";
+import { afterLoop, BlockWalk, enterStep, loopBody, loopStep, suspends } from "../../core/bodies/walk.js";
 import { AfterLoop, Breaking, Caller, CallerError, Closer, Closing, ClosingBody, Completed, Context, Continuing,
     type Destination, Empty, EnterBody, ExcludedArm, Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next, Normal,
     NoSuchOutcome, Paused, Possible, ResolvedEffect, type Proof, type Reason, Raising, Replace, ResumeWaiting, Returning, type Route,
@@ -121,6 +121,11 @@ export class Transfer implements ImplicitlyCopyable {
         this.arrival = arrival;
         this.start = start;
     }
+}
+
+function nextPhase(loop: Loop, side: uint32): Destination {
+    const next = afterLoop(loop, side === 0 ? loopBody : loopStep, null);
+    return next.same(enterStep) ? new LoopStep(loop.mark) : new LoopBody(loop.mark);
 }
 
 function base(): Context { return new Context(null, null); }
@@ -261,7 +266,7 @@ export class Routes {
         const id = opAt(owner - 1);
         const op = this.body.row(id).operation;
         const side = this.tree.arm.at(block);
-        if (is<Loop>(op)) return side === 0 ? new LoopStep(op.mark) : new LoopBody(op.mark);
+        if (is<Loop>(op)) return nextPhase(op, side);
         if (is<Protect>(op) && op.finalizer !== null) {
             const last: uint32 = op.handler === null ? 1 : 2;
             if (side !== last) return new Finalizer(this.pushed(point));
@@ -272,15 +277,22 @@ export class Routes {
         return new Completed(id);
     }
 
-    private delivery(point: uint32, reason: Reason, target: uint32 | null): Destination {
+    private delivery(point: uint32, source: OperationId, reason: Reason, target: uint32 | null): Destination {
         if (this.frames.waiting(point) !== null) return new Finalizer(this.pushed(point));
         if (is<Returning>(reason)) return new Caller(reason.result);
         if (is<ClosingBody>(reason)) return new Closer(reason.error);
         if (is<Breaking>(reason)) return new AfterLoop(reason.loop);
         if (is<Continuing>(reason)) {
-            if (target === null) throw new Error("Unmatched continue");
-            const block = this.blockAt(target);
-            return this.tree.arm.at(block) === 0 ? new LoopBody(reason.loop) : new LoopStep(reason.loop);
+            // The finalizer may always displace this transfer. Its saved destination
+            // still follows the phase containing the original continue.
+            let block = this.tree.block.at(source.position);
+            while (this.tree.parent.at(block) !== 0) {
+                const parent = opAt(this.tree.parent.at(block) - 1);
+                const op = this.body.row(parent).operation;
+                if (is<Loop>(op) && op.mark.same(reason.loop)) return nextPhase(op, this.tree.arm.at(block));
+                block = this.tree.block.at(parent.position);
+            }
+            throw new Error("Unmatched continue");
         }
         if (!is<Raising>(reason)) throw new Error("No outward transfer");
         if (target === null || this.points.phase(target) === leavingBody) return new CallerError(reason.error);
@@ -333,7 +345,7 @@ export class Routes {
             if (this.context(point).closing !== null && (target === null || this.points.phase(target) === leavingBody
                 || this.frames.waiting(point) !== null)) reason = new ClosingBody(this.error);
         }
-        const to = this.delivery(point, reason, target);
+        const to = this.delivery(point, id, reason, target);
         this.route(facts, new Transfer(point, reason, to, arrival, start));
     }
 

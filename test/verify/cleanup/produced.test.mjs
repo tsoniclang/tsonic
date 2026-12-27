@@ -56,3 +56,13 @@ export function run(c: boolean): int32 {
     }
 }`), "ok");
 });
+
+test("a continue displaced by an unconditional break still names the update phase", () => {
+    assert.equal(source(`
+export function run(): int32 {
+    for (let i = 0; i < 3; i += 1) {
+        try { continue; } finally { break; }
+    }
+    return 1;
+}`), "ok");
+});
