@@ -1,3 +1,5 @@
+import { useTake } from "@core/bodies/verified";
+import { readSlot } from "./access.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
@@ -252,4 +254,40 @@ export function inputType(source: Source, operation: Call, position: uint32): Ty
     const constant = source.program.value(value);
     if (!is<CallableConstant>(constant)) throw new Error("Expected a value with a slot or a function");
     return constant.type;
+}
+
+// Take the ordered suffix of expressions left open for this operation.
+export function takeInputs(frame: mut<Frame>, source: Source, native: boolean): void {
+    const inputs = source.code.uses(frame.current);
+    let count: uint32 = 0;
+    let takes = false;
+    let compute = native;
+    for (let position: uint32 = 0; position < inputs.count; position += 1) {
+        const input = source.code.use(source.code.at(inputs, position));
+        const slot = readSlot(source.code, input);
+        if (slot === null) continue;
+        if (source.nested(slot)) {
+            if (takes) compute = true;
+            count += 1;
+        } else if (input.action.same(useTake) && source.slot(slot).content.owned()) {
+            if (source.layout.releasing.has(source.slot(slot).type) || frame.space(slot) !== null) takes = true;
+        }
+    }
+    // An error in a later input must still find the earlier owner in its place.
+    if (compute) frame.flush();
+    frame.take(count);
+}
+
+export function resultValue(frame: mut<Frame>, source: Source, variables: Variables, result: SlotId): ExpressionId {
+    const row = source.slot(result);
+    const output = source.code.body.result;
+    if (output === null || !output.type.same(row.type)) throw new Error("Expected a result of the type that the body gives");
+    const held = heldAs(frame.link, row.type, row.content);
+    if (variables.returned(result)) {
+        const last = frame.pop();
+        const whole = row.content.owned() ? onward(frame.link, row.type, last.value) : last.value;
+        return holding(frame.link, whole, held);
+    }
+    const kept = whole(frame, source, result);
+    return holding(frame.link, kept, held);
 }

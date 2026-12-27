@@ -1,3 +1,5 @@
+import type { OperationId } from "@core/operations/operation";
+import type { Block } from "@core/storage/block";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
@@ -26,6 +28,23 @@ export class Part {
     }
 }
 
+// Keep the yes arm while walking the next test without recursing.
+export class Arm {
+    readonly id: OperationId;
+    readonly test: ExpressionId;
+    readonly height: uint32;
+    readonly no: Block;
+    yes: Part;
+
+    constructor(id: OperationId, test: ExpressionId, height: uint32, no: Block, yes: owned<Part>) {
+        this.id = id;
+        this.test = test;
+        this.height = height;
+        this.no = no;
+        this.yes = move(yes);
+    }
+}
+
 // The block that ends here.
 export function ended(frame: mut<Frame>): Part {
     const value = frame.pending() === 0 ? null : frame.pop();
@@ -34,14 +53,14 @@ export function ended(frame: mut<Frame>): Part {
     return new Part(move(statements), value, height);
 }
 
-export function goOn(frame: mut<Frame>, part: owned<Part>): void {
+export function goOn(frame: mut<Frame>, part: Part): void {
     for (let position: uint32 = 0; position < part.statements.count(); position += 1) frame.include(part.statements.at(position));
     const value = part.value;
     if (value !== null) frame.push(value);
 }
 
 // A branch with the values of its sides. If only one side has a value, the other one leaves, and this one goes on without a block.
-export function merge(frame: mut<Frame>, test: ExpressionId, before: uint32, yes: owned<Part>, no: owned<Part>): void {
+export function merge(frame: mut<Frame>, test: ExpressionId, before: uint32, yes: mut<Part>, no: mut<Part>): void {
     const first = yes.value;
     const second = no.value;
     if (first === null && second === null) return branch(frame, test, yes.statements, no.statements);
@@ -49,11 +68,11 @@ export function merge(frame: mut<Frame>, test: ExpressionId, before: uint32, yes
     if (no.height > frame.height) frame.height = no.height;
     if (first === null) {
         branch(frame, test, yes.statements, new IdList<Statement>());
-        return goOn(frame, move(no));
+        return goOn(frame, no);
     }
     if (second === null) {
         branch(frame, test, new IdList<Statement>(), no.statements);
-        return goOn(frame, move(yes));
+        return goOn(frame, yes);
     }
     const left = holding(frame.link, first.value, first.held);
     const right = holding(frame.link, second.value, first.held);

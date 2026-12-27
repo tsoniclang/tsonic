@@ -590,3 +590,10 @@ test("the frame cell of a synchronous caller lives through release and failure",
     assert.ok(cell);
     assert.ok(text.includes("finally:\n        _ = " + cell[1] + "^"));
 });
+
+test("a comparison written into the next test stays in a flat switch", () => {
+    const arms = Array.from({ length: 24 }, (_, i) => "case " + i + ": return " + (24 - i) + ";").join("\n");
+    const program = checked("export function run(key: int32): int32 { switch (key) {" + arms + "default: return -1; } }");
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(text.match(/^    elif /gm)?.length, 23);
+});

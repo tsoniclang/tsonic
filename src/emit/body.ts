@@ -7,8 +7,8 @@ import { Bound, Compute } from "@core/operations/compute";
 import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit,
     Yield } from "@core/operations/control";
 import { type EdgeWay, wayClosed, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
-import { useTake } from "@core/bodies/verified";
-import { leavesClosing, readSlot } from "./slots/access.js";
+import { appendRow, createList, popRow, rowCount } from "@platform/list";
+import { leavesClosing } from "./slots/access.js";
 import { type LoopId, rootScope, type ScopeId } from "@core/storage/marks";
 import type { Operation, OperationId } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
@@ -34,13 +34,12 @@ import { compute } from "./operations/compute.js";
 import { branch, repeat } from "./control/control.js";
 import { binary, type ExpressionId, integer, invoke0, method0, reference, take, truth } from "./frame/expression.js";
 import { exitOf, type Guard, roundOf } from "./control/finalizer.js";
-import { type Frame, heldAs, holding } from "./frame/frame.js";
+import type { Frame } from "./frame/frame.js";
 import { guardedBody, waiting } from "./values/guard.js";
 import { Jumps, OpenLoop } from "./control/jump.js";
-import { onward } from "./slots/moved.js";
 import { nativeHandler } from "./adapters/library.js";
-import { operand, taken, whole } from "./slots/operand.js";
-import { ended, goOn, merge, type Part } from "./control/part.js";
+import { operand, resultValue, takeInputs, taken } from "./slots/operand.js";
+import { Arm, ended, goOn, merge, type Part } from "./control/part.js";
 import { takeApart } from "./operations/parts.js";
 import type { Plan } from "./slots/plan.js";
 import { PointRange } from "./slots/point.js";
@@ -97,12 +96,13 @@ export class Writer {
     }
     private depart(this: mut<Writer>, block: Block): void { if (this.points(block).any()) this.resume.leave(); }
     private points(block: Block): PointRange { return this.plan.points.inside(this.source.code.body, block); }
-    private block(this: mut<Writer>, block: Block): void {
+    private block(this: mut<Writer>, block: Block): void { this.walk(block, false); }
+    private walk(this: mut<Writer>, block: Block, chain: boolean): OperationId | null {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const id = this.source.code.body.operation(block, position);
             if (!this.source.code.reached(id)) {
                 while (this.frame.pending() !== 0) this.frame.pop();
-                return;
+                return null;
             }
             if (this.source.spared(id)) continue;
             const operation = this.source.code.body.row(id).operation;
@@ -111,32 +111,17 @@ export class Writer {
             else {
                 this.declarations.write(this.frame, this.source, this.plan.homes, id);
                 if (is<Bound>(operation)) this.frame.following = following(this.source, this.plan, id);
+                if (chain && position + 1 === block.count && is<Choose>(operation)) return id;
                 this.operation(id);
             }
         }
+        return null;
     }
     private ends(block: Block, position: uint32): boolean { return this.source.completes(this.source.code.body.operation(block, position)); }
     private completes(block: Block): boolean { return block.count === 0 || this.ends(block, block.count - 1); }
     private take(this: mut<Writer>, operation: Operation): void {
-        const source: borrow<Source> = this.source;
-        const inputs = source.code.uses(this.frame.current);
-        let count: uint32 = 0;
-        let takes = false;
-        let compute = is<Call>(operation) && nativeHandler(this.frame.link, operation);
-        for (let position: uint32 = 0; position < inputs.count; position += 1) {
-            const input = source.code.use(source.code.at(inputs, position));
-            const slot = readSlot(source.code, input);
-            if (slot === null) continue;
-            if (source.nested(slot)) {
-                if (takes) compute = true;
-                count += 1;
-            } else if (input.action.same(useTake) && source.slot(slot).content.owned()) {
-                if (source.layout.releasing.has(source.slot(slot).type) || this.frame.space(slot) !== null) takes = true;
-            }
-        }
-        // An error in a later input must still find the earlier owner in its place.
-        if (compute) this.frame.flush();
-        this.frame.take(count);
+        const native = is<Call>(operation) && nativeHandler(this.frame.link, operation);
+        takeInputs(this.frame, this.source, native);
     }
     private operation(this: mut<Writer>, id: OperationId): void {
         const operation = this.source.code.body.row(id).operation;
@@ -226,6 +211,9 @@ export class Writer {
         this.arrive(block);
         this.scopes.on(this.frame, id, way);
         this.block(block);
+        return this.finishPart(id, block);
+    }
+    private finishPart(this: mut<Writer>, id: OperationId, block: Block): Part {
         // Such a way cannot be taken, and Mojo does not see that.
         if (this.completes(block) && !this.source.completes(id)) this.unreached();
         this.scopes.close(this.frame);
@@ -245,16 +233,41 @@ export class Writer {
         if (device === null) this.frame.statement(new Evaluate(test, false));
         this.group(id, null);
         const part = yes ? this.part(id, wayYes, choose.yes) : this.part(id, wayNo, choose.no);
-        goOn(this.frame, move(part));
+        goOn(this.frame, part);
         return true;
     }
-    private choose(this: mut<Writer>, id: OperationId, choose: Choose): void {
-        const test = operand(this.frame, this.source, choose.test);
-        if (this.selected(id, choose, test)) return;
-        const height = this.frame.height;
-        const yes = this.part(id, wayYes, choose.yes);
-        const no = this.part(id, wayNo, choose.no);
-        merge(this.frame, test, height, move(yes), move(no));
+    private choose(this: mut<Writer>, first: OperationId, choice: Choose): void {
+        let pending = createList<Arm>();
+        let id = first;
+        let current = choice;
+        while (true) {
+            const test = operand(this.frame, this.source, current.test);
+            if (this.selected(id, current, test)) {
+                if (!id.same(first)) this.scopes.completed(this.frame, id);
+                break;
+            }
+            const height = this.frame.height;
+            const yes = this.part(id, wayYes, current.yes);
+            appendRow(pending, new Arm(id, test, height, current.no, move(yes)));
+            this.frame.enter();
+            this.arrive(current.no);
+            this.scopes.on(this.frame, id, wayNo);
+            const next = this.walk(current.no, true);
+            if (next === null) break;
+            const op = this.source.code.body.row(next).operation;
+            if (!is<Choose>(op)) throw new Error("Expected the next choice");
+            id = next;
+            current = op;
+            this.frame.current = id;
+            this.scopes.close(this.frame);
+            this.take(current);
+        }
+        while (rowCount(pending) !== 0) {
+            let arm = popRow(pending);
+            let no = this.finishPart(arm.id, arm.no);
+            merge(this.frame, arm.test, arm.height, arm.yes, no);
+            if (!arm.id.same(first)) this.scopes.completed(this.frame, arm.id);
+        }
     }
     private statements(this: mut<Writer>, block: Block): IdList<Statement> {
         this.frame.enter();
@@ -563,7 +576,7 @@ export class Writer {
     }
     private leaveBody(this: mut<Writer>, id: OperationId, result: SlotId | null): void {
         if (this.frame.suspends()) {
-            const value = result === null ? null : this.result(result);
+            const value = result === null ? null : resultValue(this.frame, this.source, this.plan.variables, result);
             conclude(this.frame, this.source, value);
             return;
         }
@@ -575,20 +588,7 @@ export class Writer {
             if (!end) this.frame.statement(new Return(null));
             return;
         }
-        const value = this.result(result);
+        const value = resultValue(this.frame, this.source, this.plan.variables, result);
         this.frame.statement(new Return(value));
-    }
-    private result(this: mut<Writer>, result: SlotId): ExpressionId {
-        const row = this.source.slot(result);
-        const output = this.source.code.body.result;
-        if (output === null || !output.type.same(row.type)) throw new Error("Expected a result of the type that the body gives");
-        const held = heldAs(this.frame.link, row.type, row.content);
-        if (this.plan.variables.returned(result)) {
-            const last = this.frame.pop();
-            const whole = row.content.owned() ? onward(this.frame.link, row.type, last.value) : last.value;
-            return holding(this.frame.link, whole, held);
-        }
-        const kept = whole(this.frame, this.source, result);
-        return holding(this.frame.link, kept, held);
     }
 }

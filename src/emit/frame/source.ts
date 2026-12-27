@@ -1,5 +1,6 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { readSlot } from "../slots/access.js";
 import { Handlers } from "../../layout/raising.js";
 import { NoEnd } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
@@ -8,7 +9,7 @@ import { Widen } from "@core/operations/build";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { frameBody, makerOf } from "@program/targets/control/frames";
-import { Advance, Await, Element, Entry, Protect } from "@core/operations/control";
+import { Advance, Await, Choose, Element, Entry, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId } from "@core/operations/operation";
@@ -55,7 +56,8 @@ class Placements {
                     }
                 }
                 if (!at.here) continue;
-                const slot = resultOf(code.body.row(at.producer).operation);
+                // A switch test can come from Write, which has no result member.
+                const slot = is<Choose>(code.body.row(id).operation) ? readSlot(code, use) : resultOf(code.body.row(at.producer).operation);
                 if (slot !== null && temporary(code.body, slot)) this.nested.replace(slot.position, 1);
             }
         }
