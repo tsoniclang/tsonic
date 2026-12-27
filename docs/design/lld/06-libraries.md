@@ -188,13 +188,13 @@ This table describes Rust provider discovery before checking. It is not input to
 
 | Fact | From |
 | --- | --- |
-| `requires` | `nothing` for a safe function. For an `unsafe fn` a text with the part "Safety" of its documentation. The program acknowledges it locally. Without complete evidence, name the operation and the obligation to uphold its safety contract including any retained values and later uses. Keep the documented conditions. This cannot substitute for a missing loan or callback proof. |
+| `requires` | `nothing` for a safe function. For an `unsafe fn` retain the Safety section with the missing thread evidence. A native declaration with a thread contract must also state the obligation for the program to acknowledge. Without complete evidence, name the operation and the obligation to uphold its safety contract including any retained values and later uses. Keep the documented conditions. This cannot substitute for a missing loan or callback proof. |
 | `fails` | `yes` for `Result`, otherwise `no`. A panic is no error: it ends the program. |
 | `ends` | `no` for the result `!` |
 | `writes` | Omit the ordinary mutable input fact. Shared part 14 supplies `contents` for `&mut [T]` and `replace` for other `&mut T` on each possible exit. A field setter states `contents` for the receiver. |
 | `keeps` of an owned input | `yes` unless a stronger contract rules out retention |
 | `escapes` of a loan | `lifetimes`: `no` if its lifetime stands in nothing else; `result` if it stands in the result. If it stands in another input or the receiver, or is `'static`, the function is left out. A lifetime with a bound counts as those that it outlives. |
-| `thread` | `any` where justified by the platform contract. Keep thread affinity independent of `Send`. Missing evidence in a source declaration gives EXTERNAL02. Preserve an unsupported requirement in a crate description for LINK10 at use. |
+| `thread` | Use `any` for safe Rust function items and safe field or value operations. Check Send and Sync of transported values separately. A native declaration supplies its own thread fact. A missing one there gives EXTERNAL02. |
 | `sendable`, `shareable` | `Send`, `Sync`, which `rustdoc` gives for each struct also if the compiler has derived them: `yes`, `no`, or `if` with a bound |
 | `takes` | `any` |
 | `calls` of a function | Fn permits overlap, FnMut repeated use, FnOnce at most one. None proves timing. Use the declared contract or conservative effects, including possible retention. |
@@ -202,6 +202,8 @@ This table describes Rust provider discovery before checking. It is not input to
 | `reenters` | `yes` unless a stronger contract rules out reentry |
 
 Neither a missing `'static` bound nor a plain result proves timing. Require evidence for retention, reentry, thread and failure propagation. Use conservative shared effects otherwise. Missing Send cannot prove same-thread invocation.
+
+[Function items](https://doc.rust-lang.org/reference/types/function-item.html) implement Send and Sync. Safe calls impose no additional safety obligation on a caller with valid arguments. An [unsafe function](https://doc.rust-lang.org/reference/unsafe-keyword.html) can require a particular thread even with no arguments. Rustdoc gives no thread guarantee for that call. Keep the native signature for comparison with written rules. For automatic discovery report that missing guarantee with the safety condition as an omission for LINK10 at use. Do not interpret prose as a thread grant.
 
 ## 7. Links and calls
 
@@ -380,6 +382,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | part 0 origin extents and roots, `slot(&mut x)` writes through, retained callbacks, failed ends, Drop and explicit close, one link for two applications | libraries |
 | two versions of one crate in one program; a crate under another name; a crate with features | command |
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
+| safe Rust item, unsafe main-thread operation with no thread evidence, and a native declaration carrying its own condition and thread | libraries, command |
 | a crate changing a lent slice and an ordinary mutable value in the same client | command |
 | a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
 | a native file with a wrong input, result or error, and one that is missing | command |
