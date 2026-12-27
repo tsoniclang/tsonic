@@ -54,7 +54,8 @@ export class Rounds {
     run(this: mut<Rounds>, reader: string, reports: mut<Reports>): boolean {
         let progress = new Progress(reader);
         const ready = this.constants.requests.ready();
-        for (let round: uint32 = 0; ; round += 1) {
+        let round: uint32 = 0;
+        while (true) {
             let headers = this.tasks.view();
             const empty: Source | null = null;
             const roots = new Roots(this.bindings, this.constants.requests, ready, empty);
@@ -66,7 +67,11 @@ export class Rounds {
                 if (rowCount(waiting) === 0) continue;
             }
             if (rowCount(waiting) === 0) return true;
-            if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
+            const first = rowAt(waiting, 0);
+            if (first.text) {
+                if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().calleeSpan(first.place))) return false;
+                round += 1;
+            }
             if (!this.round(waiting, progress, reports) || reports.hasErrors()) return false;
         }
     }
@@ -79,10 +84,13 @@ export class Rounds {
         let headers = this.tasks.view();
         const texts = this.constants.texts(this.bindings, headers, this.bodies, reached, reports);
         if (texts === null) return false;
-        for (let i: uint32 = 0; i < rowCount(texts); i += 1) {
-            const request = rowAt(waiting, i);
-            const application = request.application;
-            if (!request.text && application !== null && bind(headers, application.key, application.site, reports) === null) return false;
+        if (!rowAt(waiting, 0).text) {
+            for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
+                const application = rowAt(waiting, i).application;
+                if (application === null) throw new Error("Missing application of a size");
+                if (bind(headers, application.key, application.site, reports) === null) return false;
+            }
+            return true;
         }
         let added = new IdList<Declaration>();
         for (let i: uint32 = 0; i < rowCount(texts); i += 1) {

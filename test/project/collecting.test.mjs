@@ -43,6 +43,26 @@ test("two code sites pay for their texts in source order", () => {
     assert.ok(check(14).program);
 });
 
+test("an array size or a class constant does not move an earlier code site to a later round", () => {
+    const first = 'code<() => int32>({ text: "() => 1", types: [] })()';
+    const last = 'code<() => int32>({ text: "() => 222", types: [] })()';
+    for (const [definition, call] of [
+        ['function f<N extends comptime<uint32>>(): int32 { const items = new int32[N * 2](); return ' + first + ' + items[0]; }', 'f<2>()'],
+        ['class F<N extends comptime<uint32>> { static readonly n: uint32 = N * 2; f(): int32 { return ' + first + ' + int32(F.n); } }', 'new F<2>().f()'],
+        ['function twice(n: uint32):uint32 {return n * 2;} function f<N extends comptime<uint32>>(): int32 { const items = new int32[twice(N)](); return ' + first + ' + items[0]; }', 'f<2>()'],
+    ]) {
+        const text = definition + ' export function run(): int32 { return ' + call + ' + ' + last + '; }';
+        const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+        for (const [extra, requested, place] of [[0, 7n, text.indexOf("code")], [7, 9n, text.lastIndexOf("code")]]) {
+            assert.deepEqual(check(extra).limit, {
+                kind: "budget", dimension: "bytes", used: text.length + extra, requested, ceiling: text.length + extra, operation: "function",
+                trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
+            });
+        }
+        assert.ok(check(16).program);
+    }
+});
+
 // The rows as "package path-or-name: names".
 function open(project) {
     const { state, rows } = api.wantedModules(project);

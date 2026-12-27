@@ -30,7 +30,11 @@ export class Waiting implements ImplicitlyCopyable {
     // Null if the function around is not generic.
     readonly application: Applied | null;
 
-    constructor(place: NodeId, owner: DeclarationId, application: Applied | null, text: boolean) {
+    // First demand, even if expansion waited for a size. Zero for an ordinary definition.
+    readonly instance: uint32;
+
+    constructor(place: NodeId, owner: DeclarationId, application: Applied | null, text: boolean, instance: uint32) {
+        this.instance = instance;
         this.text = text;
         this.place = place;
         this.owner = owner;
@@ -49,16 +53,15 @@ class Found {
         this.seen = new PairIndex();
     }
 
-    // `instance` has the number of the instance after 0, which stands for a function that is not generic.
-    add(this: mut<Found>, row: Waiting, instance: uint32): void {
-        if (this.seen.insert(row.place.position, instance, 0) === null) appendRow(this.rows, row);
+    add(this: mut<Found>, row: Waiting): void {
+        if (this.seen.insert(row.place.position, row.instance, 0) === null) appendRow(this.rows, row);
     }
 
     direct(this: mut<Found>, owner: DeclarationId, rows: TypedRows): void {
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const meaning = row.meaning;
-            if (is<Required>(meaning) && meaning.made) this.add(new Waiting(row.node, owner, null, true), 0);
+            if (is<Required>(meaning) && meaning.made) this.add(new Waiting(row.node, owner, null, true, 0));
         }
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) this.direct(owner, rowAt(rows.arrows, i).rows);
     }
@@ -76,6 +79,7 @@ export class Progress {
     // There is always one row, so that a search can take it.
     followed: List<Followed>;
     pending: List<uint32>;
+    texts: Found;
     seeded: boolean;
     instances: uint32;
     claimed: uint32;
@@ -88,10 +92,17 @@ export class Progress {
         this.followed = createList<Followed>();
         appendRow(this.followed, new Followed());
         this.pending = createList<uint32>();
+        this.texts = new Found();
         this.seeded = false;
         this.instances = 0;
         this.claimed = 0;
         this.definitions = 0;
+    }
+
+    takeTexts(this: mut<Progress>): List<Waiting> {
+        const result = ordered(this.texts.rows);
+        this.texts = new Found();
+        return move(result);
     }
 
     // The applications that lead to this one, from itself to the one that a function without type parameters asks for.
@@ -140,7 +151,7 @@ export class Roots {
 // new functions and instances have such places. They have the order of the source, and at one place that of the search.
 export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Templates>, progress: mut<Progress>,
     reports: mut<Reports>): List<Waiting> {
-    let found = new Found();
+    let sizes = createList<Waiting>();
     const bindings: borrow<Bindings> = roots.bindings;
     let search = new Search(bindings);
     search.resume(exchangeRow(progress.followed, 0, new Followed()), progress.claimed);
@@ -166,7 +177,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         if (bindings.hasAssociated() && waitingForOwner(headers, application)) { appendRow(resume, position); continue; }
         const site = missing(headers, application.key);
         if (site !== null) {
-            found.add(new Waiting(site, application.key.declaration, application, false), position + 1);
+            appendRow(sizes, new Waiting(site, application.key.declaration, application, false, position + 1));
             appendRow(resume, position);
             continue;
         }
@@ -181,7 +192,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         }
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const target = rowAt(requests, i);
-            if (target.made) found.add(new Waiting(target.fragment, application.key.declaration, application, true), position + 1);
+            if (target.made) progress.texts.add(new Waiting(target.fragment, application.key.declaration, application, true, position + 1));
         }
     }
     progress.pending = move(resume);
@@ -192,9 +203,9 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
     for (let i = first; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
         if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) continue;
-        found.direct(id, templates.sources.at(id).rows());
+        progress.texts.direct(id, templates.sources.at(id).rows());
     }
-    return ordered(found);
+    return rowCount(sizes) !== 0 || headers.types().calculations.waiting() ? ordered(sizes) : progress.takeTexts();
 }
 
 function waitingForOwner(headers: mut<Headers>, application: Applied): boolean {
@@ -205,15 +216,16 @@ function waitingForOwner(headers: mut<Headers>, application: Applied): boolean {
     return headers.types().calculations.waiting();
 }
 
-function ordered(found: Found): List<Waiting> {
-    const count = rowCount(found.rows);
+function ordered(rows: List<Waiting>): List<Waiting> {
+    const count = rowCount(rows);
     const order = new OrderedPositions(count, (left, right) => {
-        const before = rowAt(found.rows, left).place.position;
-        const after = rowAt(found.rows, right).place.position;
-        return before === after ? 0 : before < after ? -1 : 1;
+        const before = rowAt(rows, left);
+        const after = rowAt(rows, right);
+        if (!before.place.same(after.place)) return before.place.position < after.place.position ? -1 : 1;
+        return before.instance === after.instance ? 0 : before.instance < after.instance ? -1 : 1;
     });
     let result = createList<Waiting>();
-    for (let i: uint32 = 0; i < count; i += 1) appendRow(result, rowAt(found.rows, order.at(i)));
+    for (let i: uint32 = 0; i < count; i += 1) appendRow(result, rowAt(rows, order.at(i)));
     return move(result);
 }
 
