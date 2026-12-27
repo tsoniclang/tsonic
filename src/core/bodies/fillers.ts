@@ -8,6 +8,7 @@ import type { Operation, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import { type Place, type PlaceId, type Step, TargetStep } from "../storage/place.js";
 import { CaptureSlot, InputSlot, isTemporary, type Slot, type SlotId } from "../storage/slot.js";
+import { roleImplicitCopy } from "../storage/origin.js";
 import { Widen } from "../operations/build.js";
 import { Borrow, Copy, Write } from "../operations/transfer.js";
 
@@ -98,8 +99,12 @@ export class Fillers {
         const loan = this.loan(input);
         let slot = loan === null ? null : wholeSlot(this.rows, loan.place);
         while (slot !== null) {
-            const operation = this.rows.slots.at(slot).name === null ? this.only(slot) : null;
-            if (is<Copy>(operation)) return operation.written ? null : slot;
+            if (this.rows.slots.at(slot).name !== null) return null;
+            const source = this.source(slot);
+            if (source === null) return null;
+            const row = this.rows.operations.at(source);
+            const operation = row.operation;
+            if (is<Copy>(operation)) return row.origin.role.same(roleImplicitCopy) ? slot : null;
             const value = is<Widen>(operation) ? operation.value : null;
             slot = is<Id<Slot>>(value) ? value : null;
         }

@@ -5,7 +5,7 @@ import type { Body } from "./body.js";
 import type { Build } from "../operations/build.js";
 import type { Call } from "../operations/call.js";
 import type { Compute } from "../operations/compute.js";
-import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
+import { Background, Advance, Produce, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
     Yield } from "../operations/control.js";
 import { Edge, wayLeft, wayReleased } from "./edge.js";
 import type { ScopeId } from "../storage/marks.js";
@@ -61,7 +61,9 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
 
 // Whether the body can wait in this operation, and can be closed while it waits.
 export function suspends(operation: Operation): boolean {
-    return is<Advance>(operation) ? operation.waits : is<Start | Await | Yield>(operation);
+    if (!is<Advance>(operation)) return is<Start | Await | Yield>(operation);
+    const item = operation.item;
+    return is<Produce>(item) && item.waits;
 }
 
 // The blocks of an operation as they are written.

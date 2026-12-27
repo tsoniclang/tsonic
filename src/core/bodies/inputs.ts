@@ -6,7 +6,7 @@ import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "../operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
-import { Background, Advance, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "../operations/control.js";
+import { Background, Advance, Element, Entry, Produce, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "../operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../operations/parts.js";
 import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "../storage/place.js";
@@ -140,8 +140,10 @@ export class Inputs {
         if (is<Await>(operation)) this.taken(operation.task);
         else if (is<Yield>(operation)) this.taken(operation.value);
         else if (is<Background>(operation)) this.taken(operation.value);
-        else if (is<Advance>(operation)) this.taken(operation.sequence);
-        else if (is<Choose>(operation)) this.operand(body, operation.test);
+        else if (is<Advance>(operation)) {
+            if (is<Produce>(operation.item)) this.consume(operation.source);
+            else this.slot(operation.source);
+        } else if (is<Choose>(operation)) this.operand(body, operation.test);
         else if (is<Leave>(operation)) {
             const exit = operation.exit;
             if (is<ThrowExit>(exit)) this.taken(exit.error);
@@ -242,13 +244,20 @@ export function resultOf(operation: Operation): SlotId | null {
     if (is<Pin>(operation)) return operation.result;
     if (is<Call>(operation)) return operation.result;
     if (is<Await>(operation)) return operation.result;
-    if (is<Advance>(operation)) return operation.result;
+    if (is<Advance>(operation)) {
+        const item = operation.item;
+        if (is<Element>(item)) return item.at;
+        if (is<Entry>(item)) return item.at;
+        return is<Produce>(item) ? item.value : item.value;
+    }
     if (is<Compute>(operation)) return computedSlot(operation);
     return is<Build>(operation) ? builtSlot(operation) : withoutResult(operation);
 }
 
 // The slot that an operation takes and fills again when it completes.
-export function returnedTo(operation: Operation): SlotId | null { return is<Advance>(operation) ? operation.sequence : null; }
+export function returnedTo(operation: Operation): SlotId | null {
+    return is<Advance>(operation) && is<Produce>(operation.item) ? operation.source : null;
+}
 
 // The slots that the operation fills. What is still in them is released from the last one to the first one.
 export function partSlots(rows: BodyRows, operation: Parts): IdList<Slot> {

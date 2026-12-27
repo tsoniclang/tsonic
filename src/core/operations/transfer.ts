@@ -14,16 +14,14 @@ export class Move implements ImplicitlyCopyable {
     }
 }
 
-// `written` is true for `copy(x)`. It needs less of the type than an implicit copy.
+// The origin distinguishes explicit copy from an implicit value transfer.
 export class Copy implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
-    readonly written: boolean;
 
-    constructor(result: SlotId, place: PlaceId, written: boolean) {
+    constructor(result: SlotId, place: PlaceId) {
         this.result = result;
         this.place = place;
-        this.written = written;
     }
 }
 

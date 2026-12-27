@@ -138,6 +138,22 @@ export function checkCatalog(extra = "") {
         assert.equal(new Set(names).size, count, header);
         assert.deepEqual(actual.sort(), names.sort(), "Published catalog differs from " + header);
     }
+    const { classes, unions } = readDefinitions("");
+    assert.deepEqual(unions.get("Item")?.toSorted(), ["Element", "Entry", "Produce", "Scalar"]);
+    const fields = new Map([
+        ["Advance", ["source", "item", "end"]], ["Element", ["at"]], ["Entry", ["at"]],
+        ["Scalar", ["value"]], ["Produce", ["value", "waits"]], ["Copy", ["result", "place"]],
+        ["Bound", ["index", "length", "comparison", "fails", "acknowledged"]],
+        ["Split", ["first", "second", "source", "at", "fails"]],
+        ["Find", ["result", "map", "key", "fails", "misses"]],
+    ]);
+    for (const [name, expected] of fields) {
+        const file = classes.get(name);
+        assert.ok(file, name);
+        const tree = ts.createSourceFile(file + ".ts", read(file), ts.ScriptTarget.Latest);
+        const row = tree.statements.find(item => ts.isClassDeclaration(item) && item.name.text === name);
+        assert.deepEqual(row.members.filter(ts.isPropertyDeclaration).map(field => field.name.text), expected, name);
+    }
     const keys = [...definitions().required].filter(key => key.startsWith("Operation/"));
     exact("| Operation | Fields | Steps and ownership |", 36, keys.map(key => key.slice("Operation/".length)));
     exact("| Constant | Inputs taken at call entry |", 84, executableBuiltins(extra));

@@ -1,5 +1,5 @@
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
-import type { ImplicitlyCopyable } from "../../platform/core.js";
+import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import { conversionRule, type ConversionRule } from "../../types/domains/domains.js";
 import type { ArithmeticPolicy, CompareSubject, NumericConversion, NumericOperation, Relation } from "../../types/domains/operators.js";
 import type { OpenOperation } from "../../types/builtins/open-numbers.js";
@@ -8,7 +8,6 @@ import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { Operand, PlaceId } from "../storage/place.js";
 import type { Run } from "../storage/run.js";
 import type { SlotId } from "../storage/slot.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
 
 // `fails` says whether the operation can fail with what is known about its operands. The decision is in types/builtins/faults.
 // The count of a shift is a uint32. Every other pair of operands has the domain of the result.
@@ -114,23 +113,35 @@ export class OpenCompute implements ImplicitlyCopyable {
     }
 }
 
+class Comparison implements ImplicitlyCopyable {
+    private readonly inclusive: boolean;
+
+    constructor(inclusive: boolean) { this.inclusive = inclusive; }
+
+    same(other: Comparison): boolean { return this.inclusive === other.inclusive; }
+    permits(index: uint32, length: uint32): boolean { return this.inclusive ? index <= length : index < length; }
+}
+
+export type { Comparison };
+export const below = new Comparison(false);
+export const through = new Comparison(true);
+
 // An acknowledged range is a precondition. It is never a proof.
 export class Bound implements ImplicitlyCopyable {
     readonly index: Operand;
     readonly length: Operand;
-    // The expression whose elements are counted, for a message about an instance.
-    readonly source: NodeId;
+    readonly comparison: Comparison;
 
     readonly fails: boolean;
 
     readonly acknowledged: boolean;
 
-    constructor(index: Operand, length: Operand, source: NodeId, fails: boolean, acknowledged: boolean) {
+    constructor(index: Operand, length: Operand, comparison: Comparison, fails: boolean, acknowledged: boolean) {
         this.acknowledged = acknowledged;
         this.fails = fails;
         this.index = index;
         this.length = length;
-        this.source = source;
+        this.comparison = comparison;
     }
 
     check(test: boolean): boolean { return this.fails && (test || !this.acknowledged); }

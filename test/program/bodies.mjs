@@ -1,3 +1,13 @@
+import assert from "node:assert/strict";
+import { compileClient } from "./build.mjs";
+
+// Exercise the closed forms without compiling a source program into the expected rows.
+export async function checkBodyForms() {
+    const api = await compileClient("test/program/ownership/ticket.tsonic.ts");
+    assert.equal(api.traversalForms(), true);
+    assert.equal(api.boundaryForms(), true);
+}
+
 // Random bodies as plain objects. A seed always gives the same body.
 function randomBits(seed) {
     let state = seed >>> 0;

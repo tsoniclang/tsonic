@@ -37,5 +37,7 @@ export class Pool {
         return new Run<Row>(first, count);
     }
 
+    count(): uint32 { return this.positions.count(); }
+
     at<Row>(run: Run<Row>, position: uint32): Id<Row> { return new Id<Row>(this.positions.at(run.first + position)); }
 }
