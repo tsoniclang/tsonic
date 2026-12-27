@@ -289,6 +289,8 @@ Part 0, Different field orders, supplies the order. Leave d missing in `if(c) th
 
 Keep supplied order flags across a replacement. No permutation table or Rust arrival counter is needed. For a constructor keep its receiver through returns, local catches and finalizers. Render escaping partial cleanup from the route. After the last field, escaping failure uses whole cleanup including the hook. Successful handoff assembles the result without another Complete.
 
+A move before a shared finalizer can leave a slot initialized on only some resumed arms. Rust does not relate its discriminator to the earlier move. Keep storage for the affected places as for guarded ends. Consume them only on their checked arm.
+
 Use Space only for genuinely addressable partial storage that cannot use separate Rust locals or Options. Its MaybeUninit payload has no automatic end. Track exactly the initialized pieces, including storage-only claims, through every commit, transfer and destruction. Use write into an empty address. Never call assume_init until fully initialized. No reference may cover an unwritten field. If a Rust-only claim has no checked action, honor its physical lifetime in its holder without inventing a source action.
 
 **A call that never ends** has the type `!`, and Rust knows that nothing follows it. An owner that is still there is not an error.
@@ -314,7 +316,7 @@ The helper consumes one detached entry per step. A handler observes an empty map
 
 A chain of any length can be released: the release of a type that can contain itself uses no native stack that grows with the depth. Order, "exactly once" and errors are those of nested releases. The rule holds for every target. Rust's own `Drop` ends the stack at 1,000,000 nodes (R5).
 
-Use part 24's ownership group even for plain ends. Keep erased dispatch on the same stack. A representation-only recursive allocation must also end iteratively.
+Use part 24's ownership group even for plain ends. Visit a child through Step only when that child has selected release work in this group. A zero-extent wrapper with no such work uses ordinary native drop. Keep erased dispatch on the same stack. A representation-only recursive allocation must also end iteratively.
 
 **The form.** Each recursive struct or enum implements `Step`. The
 runtime owns a stack of addresses, callbacks and sequence cursors. Its
