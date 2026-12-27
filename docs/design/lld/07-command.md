@@ -164,7 +164,11 @@ Never run build targets or infer evaluated values from raw XML.
    Preserve asset-read failures with their originating project for this diagnosis.
 3. Give [part 1](01-output.md) Program and the ordered choices. Use its
    selection for links and files. For `export {f as g}` only g needs a CLR entry.
-   Declare all private file dependencies with `output.uses`.
+   Tell `output.uses` every project, import named by the SDK, Compile file
+   read and assembly opened, even if no type from it was selected. Keep each
+   original path before deduplication by physical file. The pinned SDK can
+   return only the newest import in MSBuildAllProjects, so an older import
+   can be absent from this check.
 4. `check` validates the same destination and drops the generated files.
    A source-only
    library checks all its modules without emission. Its `build` exits 2.
