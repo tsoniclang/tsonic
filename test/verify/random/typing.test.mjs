@@ -115,3 +115,38 @@ test("each borrowed field of a constructor names its own declared source", async
     }
     export function f(x: Pair): void {}`, 2);
 });
+
+test("published layouts cover signature-only types, deliveries and nested ends", async () => {
+    const api = await compileClient("src/index.ts", { roots: ["test/verify/random/typing.tsonic.ts"] });
+    function checkProgram(text, inspect) {
+        const project = api.createProject(false);
+        api.limitSource(project, 10, 10000, 10000, 100);
+        api.limitAnalysis(project, 512, 500000000, 100000);
+        api.limitEvaluation(project, 10000000, 256, 33554432);
+        api.addModule(project, "app", "entry", Buffer.from(text));
+        api.nameModule(project, "entry.ts", "entry.ts");
+        api.addRoot(project, "app", "entry");
+        const result = api.checkSource(project);
+        assert.deepEqual(result.diagnostics.map(d => d.code + "@" + d.site.start), [], text);
+        assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
+        assert.equal(inspect(result.program), "ok", text);
+    }
+    checkProgram(`class Token {}
+        class Tag<T> {}
+        interface Cell<T> { get(): T; }
+        export function f(x: Tag<Token>, y: Cell<Token>): void {}`, api.signatureOnly);
+    checkProgram(`interface Cell<T> { last(): T; first(): T; }
+        class Box<T> implements Cell<T[]> {
+            constructor() {}
+            first(): T[] { return []; }
+            last(): T[] { return []; }
+        }
+        export function f(): Cell<int32[]> { return new Box<int32>(); }`, api.publishedDelivery);
+    checkProgram(`class Handle<T> { @drop close(this: mut<Handle<T>>): void {} }
+        class Pair { a: Handle<int32>; n: int32; b: Handle<string>;
+            constructor(a: owned<Handle<int32>>, b: owned<Handle<string>>) {
+                this.a = move(a); this.n = 0; this.b = move(b);
+            }
+        }
+        export function f(x: Pair): void {}`, api.nestedEnds);
+});

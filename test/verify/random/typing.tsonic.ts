@@ -186,3 +186,65 @@ export function inspectLayout(bytes: owned<InputBytes>, kind: uint32): string {
     if (source.reports.hasErrors()) return source.reports.latestCode().name;
     return layoutOf(bindings, headers, kind, source.reports);
 }
+
+import type { Program } from "../../../src/program/rows/program.js";
+import type { DeliveryKey } from "../../../src/core/storage/key.js";
+import { Cleanup, FieldPart, Storage } from "../../../src/core/storage/layout.js";
+
+export function publishedDelivery(program: Program): string {
+    if (program.deliveries() !== 1) return "delivery count";
+    const delivery = program.delivery(new Id<DeliveryKey>(0));
+    const face = program.interfaceLayout(delivery.seen);
+    const owner = program.classLayout(delivery.concrete);
+    if (face === null || face.name !== "Cell" || owner === null || owner.name !== "Box") return "types";
+    if (delivery.functions.count !== 2 || face.requirements.count !== 2) return "slot count";
+    const actual = program.types.argument(delivery.concrete, 0);
+    const result = program.types.argument(delivery.seen, 0);
+    if (!program.types.argument(result, 0).same(actual)) return "application";
+    for (let slot: uint32 = 0; slot < 2; slot += 1) {
+        const method = program.instance(program.at(delivery.functions, slot));
+        if (method.name !== (slot === 0 ? "last" : "first")) return "order";
+        const receiver = method.application.owner;
+        if (receiver === null || !receiver.same(delivery.concrete)) return "instance";
+        const required = program.requirement(program.at(face.requirements, slot)).signature;
+        if (!required.result.same(result) || !method.signature.result.same(result)) return "result";
+        if (!required.receiver || !method.signature.receiver) return "no receiver";
+        const concrete = program.input(program.at(method.signature.inputs, 0));
+        const seen = program.input(program.at(required.inputs, 0));
+        if (!seen.type.same(delivery.seen) || !concrete.type.same(receiver)) return "receiver";
+    }
+    return "ok";
+}
+
+export function signatureOnly(program: Program): string {
+    const main = program.instance(new Id<InstanceKey>(0));
+    const tag = program.input(program.at(main.signature.inputs, 0)).type;
+    const argument = program.types.argument(tag, 0);
+    const layout = program.classLayout(argument);
+    if (layout === null || layout.name !== "Token" || program.copies(argument)) return "type argument";
+    if (!is<Storage>(program.cleanup(argument)) || !is<Storage>(program.cleanup(tag))) return "storage";
+    const cell = program.input(program.at(main.signature.inputs, 1)).type;
+    const face = program.interfaceLayout(cell);
+    if (face === null || face.requirements.count !== 1 || program.deliveries() !== 0) return "unused requirement";
+    const signature = program.requirement(program.at(face.requirements, 0)).signature;
+    if (!signature.result.same(argument) || !signature.receiver) return "closed requirement";
+    if (!program.input(program.at(signature.inputs, 0)).type.same(cell)) return "applied";
+    if (!is<Cleanup>(program.cleanup(cell))) return "interface end";
+    return "ok";
+}
+
+export function nestedEnds(program: Program): string {
+    const main = program.instance(new Id<InstanceKey>(0));
+    const type = program.input(program.at(main.signature.inputs, 0)).type;
+    const plan = program.cleanup(type);
+    if (!is<Cleanup>(plan) || plan.parts.count !== 2 || plan.hook !== null) return "cleanup";
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const item = program.part(program.at(plan.parts, i));
+        if (!is<FieldPart>(item) || item.position !== 2 - 2 * i) return "field order";
+        const part = program.cleanup(item.type);
+        if (!is<Cleanup>(part) || part.hook === null) return "hook";
+        const owner = program.instance(part.hook).application.owner;
+        if (owner === null || !owner.same(item.type)) return "applied hook";
+    }
+    return "ok";
+}
