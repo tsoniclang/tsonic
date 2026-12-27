@@ -46,6 +46,7 @@
 | program/rows/outline | `Outline`: the blocks of a body as a tree | |
 | program/rows/operands | the constants that one operation reads | the slots, which are in `core/bodies/inputs` |
 | program/targets/selection/selection | `select` resolves entries in request order and returns the common readings | choosing exports for the caller |
+| program/rows/demand | `Demand` with its subject and site, and `DemandIndex` for membership by original program id | discovery and provider policy |
 | program/targets/selection/demand | First uses by reason and home, selected host and device instances | platform provider policy |
 | program/targets/reach | `Reach`: what a list of entries needs from the program | what a target exports |
 | program/loans/nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |

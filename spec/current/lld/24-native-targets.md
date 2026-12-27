@@ -9,8 +9,8 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 | File | Owns | Excludes |
 | --- | --- | --- |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
-| program/targets/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
-| program/targets/type-names | Stable names of selected public types and aliases | Native spelling |
+| program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
+| program/types/type-names | Stable names of selected public types and aliases | Native spelling |
 | program/targets/supply | Match external demands with available links | Loading a package |
 | program/targets/refusal | Attribute a refusal to the selected source site | Language checking |
 | program/targets/releasing | Combine end facts with the storage work of a writer | Choosing the checked end |
@@ -92,7 +92,7 @@ Read the exact entries and the may closure of their uses. Each subject keeps one
 
 An outside caller can release an owned result. Selection includes the hooks of that result and its parts from each selected export module, including a module that re-exports the function. Several exports can use one definition. This is a link dependency. The returning body transfers the result without adding a release or a failure edge.
 
-For selection, `Callers` and the checked control view, `program/targets/releasing` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
+For selection, `Callers` and the checked control view, `releasedElement` in `program/types/type-contents` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
 
 **Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.
 
@@ -120,7 +120,7 @@ For selection, `Callers` and the checked control view, `program/targets/releasin
 
 The program is closed, and a function type never becomes another one, so all function values of a type and all classes behind an interface are known. The one who calls a value does not know which of them it is. So the answer that both sides use is that of the type: `value` for all functions of this type, and `requirement` for all functions at this position. A function whose own answer is no gets a small function of the backend in front where the answer of the type is yes.
 
-**What comes from outside** (`program/targets/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. For an interface given to outside code, follow every declared slot. For an interface received from outside, follow a slot when the program reaches a call to it. In both cases use the closed requirement signature, skipping the receiver. A slot needs no local implementation to carry a value. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
+**What comes from outside** (`program/types/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. For an interface given to outside code, follow every declared slot. For an interface received from outside, follow a slot when the program reaches a call to it. In both cases use the closed requirement signature, skipping the receiver. A slot needs no local implementation to carry a value. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
 
 The received and supplied sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](00-program.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
 
