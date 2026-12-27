@@ -3,55 +3,21 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Edge, wayClosed, wayCompleted, wayFailed } from "../../core/bodies/edge.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { Action, type ActionId, ByFlag, FlagChange, Install, Lose, RunEnd, Select } from "../../core/bodies/release.js";
+import { Action, type ActionId, ByFlag, Install, Lose, RunEnd, Select } from "../../core/bodies/release.js";
 import { type Subject, usePut, useTake, type Verified } from "../../core/bodies/verified.js";
 import { BlockWalk } from "../../core/bodies/walk.js";
 import { AfterLoop, Caller, Completed, type Context, Empty, EnterBody, Finalizer, First, Handler, LoopBody,
-    LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Returning, Shorten, Start,
+    LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start,
     type StartId, Suspend, Value } from "../../core/bodies/ways.js";
-import { Advance, Choose, Leave, Loop, Protect, Scope } from "../../core/operations/control.js";
+import { Choose, Leave, Loop, Protect, Scope } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Place } from "../../core/storage/place.js";
-import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
+import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 
-// Canonical sparse sets of occupied slots. One edit changes at most 32
-// links. Identical sets have the same root even after a loop or a jump.
-class States {
-    private pairs: PairIndex;
-    readonly width: uint32;
-
-    constructor(count: uint32) {
-        this.pairs = new PairIndex();
-        let width: uint32 = 1;
-        while (width < count && width < 0x8000_0000) width *= 2;
-        this.width = width;
-    }
-
-    has(root: uint32, slot: uint32): boolean {
-        let at = root;
-        let bit = this.width;
-        while (at !== 0 && bit > 1) {
-            bit /= 2;
-            at = (slot & bit) === 0 ? this.pairs.leftAt(at - 1) : this.pairs.rightAt(at - 1);
-        }
-        return at !== 0;
-    }
-
-    set(this: mut<States>, root: uint32, width: uint32, slot: uint32, filled: boolean): uint32 {
-        if (width === 1) return filled ? 1 : 0;
-        let left: uint32 = root === 0 ? 0 : this.pairs.leftAt(root - 1);
-        let right: uint32 = root === 0 ? 0 : this.pairs.rightAt(root - 1);
-        const bit = width / 2;
-        if ((slot & bit) === 0) left = this.set(left, bit, slot, filled);
-        else right = this.set(right, bit, slot, filled);
-        if (left === 0 && right === 0) return 0;
-        const next = this.pairs.count() + 1;
-        return this.pairs.insert(left, right, next) ?? next;
-    }
-}
+import { Occupants } from "./occupants.js";
 
 function same(code: Verified, id: StartId, context: Context): boolean {
     const start = code.start(id);
@@ -73,11 +39,12 @@ class Replay {
     private readonly duties: borrow<Uint32Vector, duties>;
     private children: PairIndex;
     private loops: Uint32Vector;
-    private empty: PairIndex;
-    private seen: PairIndex;
-    private bits: PairIndex;
-    private changes: PairIndex;
-    private states: States;
+    private empty: Uint32Vector;
+    private link: Uint32Vector;
+    private seen: Uint32Vector;
+    private memo: PairIndex;
+    private routes: PairIndex;
+    private states: Occupants;
     private queue: Uint32Vector;
     private before: Uint32Vector;
     private state: uint32;
@@ -88,11 +55,12 @@ class Replay {
         this.duties = duties;
         this.children = new PairIndex();
         this.loops = zeros(code.body.loopCount());
-        this.empty = new PairIndex();
-        this.seen = new PairIndex();
-        this.bits = new PairIndex();
-        this.changes = new PairIndex();
-        this.states = new States(code.body.slotCount());
+        this.empty = zeros(code.blockCount());
+        this.link = zeros(code.startCount());
+        this.seen = zeros(code.startCount());
+        this.memo = new PairIndex();
+        this.routes = new PairIndex();
+        this.states = new Occupants(code);
         this.queue = new Uint32Vector(0xffff_ffff);
         this.before = new Uint32Vector(0xffff_ffff);
         this.state = 0;
@@ -114,49 +82,30 @@ class Replay {
         }
         for (let i: uint32 = 0; i < this.code.startCount(); i += 1) {
             const site = this.code.start(new Id<Start>(i)).site;
-            if (is<Empty>(site)) this.empty.insert(site.block.position, i, i);
+            if (!is<Empty>(site)) continue;
+            this.link.replace(i, this.empty.at(site.block.position));
+            this.empty.replace(site.block.position, i + 1);
         }
-        for (let i: uint32 = 0; i < this.code.changeCount(); i += 1) {
-            const row = this.code.change(new Id<FlagChange>(i));
-            const at = row.at;
-            const cut = is<Id<Action>>(at) ? this.code.startCount() + at.position : at.position;
-            if (row.unless === null) this.changes.insert(cut, row.flag.position, row.value ? 1 : 0);
-        }
-        for (let i: uint32 = 0; i < this.code.actionCount(); i += 1) {
-            const work = this.code.action(new Id<Action>(i)).work;
-            if (!is<RunEnd>(work)) continue;
-            const release = this.code.release(work.step);
-            const slot = wholeSlot(this.code.body, release.place);
-            if (slot === null || !is<ByFlag>(release.when)) continue;
-            const bit = release.when.flag.position;
-            const known = this.bits.insert(slot.position, 0, bit);
-            if (known !== null && known !== bit) this.valid = false;
-        }
+        this.state = this.states.initial(this.code, this.duties);
     }
 
-    private change(this: mut<Replay>, slot: SlotId | null, filled: boolean, cut: uint32, replace: boolean): void {
+    private change(this: mut<Replay>, slot: SlotId | null, filled: boolean, cut: uint32, conditional: boolean): void {
         if (slot === null || this.duties.at(slot.position) === 0) return;
-        const bit = this.bits.lookup(slot.position, 0);
-        if (bit !== null) {
-            const expected: uint32 = filled ? 1 : 0;
-            const assigned = this.changes.lookup(cut, bit);
-            if (assigned === null || assigned !== expected) this.valid = false;
-            return;
-        }
-        if (!replace && this.states.has(this.state, slot.position) === filled) this.valid = false;
-        const width = this.states.width;
-        this.state = this.states.set(this.state, width, slot.position, filled);
+        const before = this.state;
+        this.state = this.states.change(before, slot.position, filled, cut, conditional);
     }
 
     private enqueue(this: mut<Replay>, id: StartId): void {
         if (!is<Possible>(this.code.answer(id))) return;
-        const old = this.seen.insert(id.position, 0, this.state);
-        if (old !== null) {
-            if (old !== this.state) this.valid = false;
-            return;
+        const old = this.seen.at(id.position);
+        let next = this.state;
+        if (old !== 0) {
+            next = this.states.join(old - 1, next);
+            if (old === next + 1) return;
         }
+        this.seen.replace(id.position, next + 1);
         this.queue.append(id.position);
-        this.before.append(this.state);
+        this.before.append(next);
     }
 
     private enter(this: mut<Replay>, block: uint32 | null, context: Context): void {
@@ -164,9 +113,10 @@ class Replay {
         while (index !== null) {
             const row = this.code.block(new Id<Block>(index));
             if (row.count === 0) {
-                for (let i: uint32 = 0; i < this.empty.count(); i += 1) {
-                    if (this.empty.leftAt(i) !== index) continue;
-                    const start = new Id<Start>(this.empty.valueAt(i));
+                let at = this.empty.at(index);
+                while (at !== 0) {
+                    const start = new Id<Start>(at - 1);
+                    at = this.link.at(at - 1);
                     if (same(this.code, start, context)) this.enqueue(start);
                 }
                 return;
@@ -214,20 +164,26 @@ class Replay {
 
     private actions(this: mut<Replay>, first: ActionId | null): void {
         let id = first;
-        let count: uint32 = 0;
+        let path = new Uint32Vector(0xffff_ffff);
         while (id !== null && this.valid) {
-            count += 1;
-            if (count > this.code.actionCount()) { this.valid = false; return; }
+            const index = this.memo.count();
+            const known = this.memo.insert(id.position, this.state, 0);
+            if (known !== null) {
+                if (known === 0) this.valid = false;
+                else this.state = known - 1;
+                break;
+            }
+            path.append(index);
             const action = this.code.action(id);
             const cut = this.code.startCount() + id.position;
             const work = action.work;
             if (is<RunEnd>(work)) {
-                const place = this.code.release(work.step).place;
-                const slot = wholeSlot(this.code.body, place);
-                this.change(slot, false, cut, false);
+                const step = this.code.release(work.step);
+                const slot = wholeSlot(this.code.body, step.place);
+                this.change(slot, false, cut, is<ByFlag>(step.when));
             } else if (is<Install>(work)) {
                 const slot = wholeSlot(this.code.body, work.place);
-                this.change(slot, true, cut, true);
+                this.change(slot, true, cut, false);
             } else if (is<Lose>(work) && is<Value>(work.result)) this.change(work.result.slot, false, cut, false);
             else if (is<Select>(work)) {
                 const before = this.state;
@@ -235,7 +191,8 @@ class Replay {
                 const after = this.state;
                 this.state = before;
                 this.actions(work.no);
-                if (this.state !== after) this.valid = false;
+                const other = this.state;
+                this.state = this.states.join(after, other);
             }
             const failure = action.failure;
             if (is<Possible>(failure)) {
@@ -245,9 +202,21 @@ class Replay {
             }
             id = action.then;
         }
+        while (path.count() !== 0) this.memo.replaceAt(path.pop(), this.state + 1);
     }
 
     private follow(this: mut<Replay>, route: RouteId): void {
+        const index = this.routes.count();
+        const known = this.routes.insert(route.position, this.state, 0);
+        if (known !== null) {
+            if (known === 0) this.valid = false;
+            return;
+        }
+        this.arrive(route);
+        this.routes.replaceAt(index, 1);
+    }
+
+    private arrive(this: mut<Replay>, route: RouteId): void {
         const row = this.code.route(route);
         this.actions(row.first);
         if (!this.valid) return;
@@ -285,14 +254,6 @@ class Replay {
 
     run(this: mut<Replay>): boolean {
         this.prepare();
-        for (let i: uint32 = 0; i < this.code.body.slotCount(); i += 1) {
-            const slot = new Id<Slot>(i);
-            const input = is<InputSlot | CaptureSlot>(this.code.body.slot(slot).role);
-            if (this.duties.at(i) !== 0 && input && this.bits.lookup(i, 0) === null) {
-                const width = this.states.width;
-                this.state = this.states.set(this.state, width, i, true);
-            }
-        }
         for (let i: uint32 = 0; i < this.code.startCount(); i += 1) {
             const start = new Id<Start>(i);
             if (is<EnterBody>(this.code.start(start).site)) this.enqueue(start);
@@ -311,7 +272,7 @@ class Replay {
             const answer = this.code.answer(id);
             if (is<Possible>(answer)) this.follow(answer.route);
         }
-        return this.valid;
+        return this.valid && this.states.valid;
     }
 }
 
