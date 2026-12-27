@@ -1,26 +1,44 @@
-import { before } from "node:test";
-import { fromBits, load } from "../program/build.mjs";
+import { compileClient } from "@tsonic/host/build";
+import { accepted, collect, emitted, prepared } from "../../scripts/project.mjs";
+import { target } from "../../scripts/target.mjs";
+import { store } from "../project/build.mjs";
 
-let client;
-before(async () => { client = await load(); });
-const names = ["int32", "uint64", "float64"], plenty = 4_000_000_000;
+export function compiler() {
+    return compileClient("test/evaluate/session.ts", {
+        contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
+    });
+}
 
-// Evaluates a function without inputs in the compiler. The program can still be printed.
-export function evaluate(program, body) {
-    const session = client.begin(program.builder, body, client.createAccount(plenty, plenty, plenty));
-    const outcome = client.go(session), fault = client.fault(session), steps = client.usedSteps(session);
-    if (outcome !== "produced") return { outcome: outcome + ": " + fault, value: null, steps };
-    if (client.store(session) !== "stored") throw new Error("The result is not a constant");
-    return { outcome, value: read(client.stored(session)), steps };
+export async function compareWith(client, text) {
+    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named: null };
+    const program = accepted(client, await collect(client, false, [root], {}));
+    const choices = client.createChoices(), entries = client.programEntries(program);
+    for (const [i] of entries.entries()) client.selectEntry(choices, i);
+    const request = prepared(client, program, choices);
+    const start = performance.now();
+    const expected = entries.map((_, index) => evaluate(client, request, index));
+    const time = performance.now() - start;
+    const project = emitted(client, request, client.createOptions(false));
+    const locate = await store(project);
+    const path = locate(project.exports[0].module);
+    return { api: await import(path), path, expected, time };
+}
 
-    // An array that is filled is { filled: { position: value } }.
-    function read(id) {
-        const form = client.form(session, id), type = client.typeOf(session, id);
-        const parts = () => Array.from({ length: client.partCount(session, id) }, (_, at) => read(client.partAt(session, id, at)));
-        if (form === "aggregate") return parts();
-        if (form === "filled") return { filled: Object.fromEntries(parts().map((value, at) => [client.changeAt(session, id, at), value])) };
-        const name = names.find(name => program[name] === type);
-        if (form !== "scalar" || name === undefined) throw new Error("Unexpected part " + form);
-        return fromBits(name, client.high(session, id), client.low(session, id));
+// Read number bits without calling the emitter or the target runtime.
+function evaluate(client, request, index) {
+    const answer = client.evaluateEntry(request, index);
+    const { name, steps, fault } = answer;
+    if (fault !== null) return { name, steps, value: "escaped: " + fault };
+    const view = new DataView(new ArrayBuffer(8));
+    function scalar(field, position = null) {
+        const { high, low } = client.eventBits(answer, field, position);
+        if (field === 4 || field === 6) {
+            view.setUint32(0, high);
+            view.setUint32(4, low);
+            return field === 4 ? view.getBigUint64(0) : view.getFloat64(0);
+        }
+        return low | 0;
     }
+    const events = i => Array.from({ length: scalar(i) }, (_, at) => scalar(i + 1, at));
+    return { name, steps, value: [scalar(0), ...events(1), "longs", ...events(3), "floats", ...events(5)] };
 }
