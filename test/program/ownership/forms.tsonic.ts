@@ -1,16 +1,20 @@
+import { rowAt, rowCount } from "../../../src/platform/list.js";
+import type { Action } from "../../../src/core/bodies/release.js";
+import { orderedActionUses, orderedUses } from "../../../src/core/bodies/uses.js";
+import { Callee, type Verified, useEnd, usePut, useRead, useTake } from "../../../src/core/bodies/verified.js";
 import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import { ticketProgram } from "./ticket.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { type Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Inputs, partSlots, resultOf } from "../../../src/core/bodies/inputs.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call, ValueTarget } from "../../../src/core/operations/call.js";
 import { Arithmetic, below, Bound, Compare, Convert, Find, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import { Advance, Await, Background, BreakExit, Choose, Element, Finalizer, Leave, Loop, Protect, Scope, Start, Yield } from "../../../src/core/operations/control.js";
-import type { Operation } from "../../../src/core/operations/operation.js";
+import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../../src/core/operations/parts.js";
 import { Split } from "../../../src/core/operations/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/operations/transfer.js";
@@ -21,7 +25,7 @@ import type { LoopMark, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
-import type { Slot } from "../../../src/core/storage/slot.js";
+import { Slot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { domainInt32, domainInt64 } from "../../../src/names/declarations/standard.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { Operands } from "../../../src/program/rows/operands.js";
@@ -317,4 +321,52 @@ export function bodyReaders(): boolean {
     const ticket = wholeSlot(body, new Id<Place>(0));
     const maker = makers.source(new Id<Slot>(4));
     return ticket !== null && ticket.position === 0 && maker !== null && maker.position === 10;
+}
+
+export function exactUses(): boolean {
+    const program = ticketProgram();
+    const code: borrow<Verified> = program.instance(new Id<InstanceKey>(0)).code;
+    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const uses = orderedUses(code.body, id);
+        const expected = code.uses(id);
+        if (rowCount(uses) !== expected.count) return false;
+        for (let j: uint32 = 0; j < expected.count; j += 1) {
+            const actual = rowAt(uses, j);
+            const known = code.use(code.at(expected, j));
+            if (!actual.action.same(known.action) || !actual.access.same(known.access)) return false;
+        }
+    }
+    const end = orderedActionUses(code.body, code.facts, new Id<Action>(0));
+    return rowCount(end) === 1 && rowAt(end, 0).action.same(useEnd);
+}
+
+export function indexedUses(): boolean {
+    let rows = operands();
+    const at = new Id<Constant>(3);
+    const mark = new Id<ScopeMark>(0);
+    for (let i: uint32 = 0; i < 4; i += 1) rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, mark));
+    let path = new IdList<Step>();
+    path.append(rows.steps.add(new ElementStep(right, type, null)));
+    path.append(rows.steps.add(new ElementStep(at, type, null)));
+    const steps = rows.pool.run(path);
+    const nested = rows.places.add(new Place(left, steps, type));
+    const origin = new Origin(new Id<Node>(0), roleWritten);
+    const write = rows.operations.add(new OperationRow(origin, new Write(nested, second, null)));
+    const arg = rows.taken.add(second);
+    const args = rows.pool.single(arg);
+    const call = rows.operations.add(new OperationRow(origin, new Call(result, new ValueTarget(left, null), args)));
+    const empty = new Run<Slot>(0, 0);
+    const body = new Body(move(rows), empty, empty, null, new Block(0, 0));
+    const store = orderedUses(body, write);
+    if (rowCount(store) !== 4 || !rowAt(store, 0).action.same(useRead) || !rowAt(store, 1).action.same(useRead)) return false;
+    const key = rowAt(store, 0).subject;
+    const index = rowAt(store, 1).subject;
+    if (!is<Id<Slot>>(key) || !key.same(right) || !is<Id<Constant>>(index) || !index.same(at)) return false;
+    const put = rowAt(store, 3).subject;
+    if (!rowAt(store, 2).action.same(useTake) || !rowAt(store, 3).action.same(usePut)) return false;
+    if (!is<Id<Place>>(put) || !put.same(nested)) return false;
+    const invoke = orderedUses(body, call);
+    return rowCount(invoke) === 3 && rowAt(invoke, 0).action.same(useRead) && rowAt(invoke, 1).action.same(useTake)
+        && is<Callee>(rowAt(invoke, 1).recipient) && rowAt(invoke, 2).action.same(usePut);
 }

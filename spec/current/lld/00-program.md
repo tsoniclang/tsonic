@@ -24,7 +24,8 @@
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/bodies/builder | helpers of lowering that write common rows | |
 | core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
-| core/bodies/inputs | Ordered accesses for each operation and cleanup action, including implicit accesses | effect classification |
+| core/bodies/inputs | Single visit of the operands of an operation, including address inputs | access rights |
+| core/bodies/uses | Ordered uses of operations and cleanup actions from their operands and destinations | support and duration |
 | core/bodies/element-uses | the one access that directly follows its bound, for a target that joins both | how a target writes it |
 | core/bodies/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/bodies/edge | `Edge { operation, way }` | |

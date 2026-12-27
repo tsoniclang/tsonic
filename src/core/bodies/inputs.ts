@@ -38,7 +38,8 @@ export class SlotInput implements ImplicitlyCopyable {
 // One evaluation order for the slot, constant and module dependencies of an operation.
 export interface InputSink {
     input(this: mut<this>, value: SlotInput): void;
-    constant(this: mut<this>, id: ConstantId): void;
+    constant(this: mut<this>, id: ConstantId, take: boolean): void;
+    path(this: mut<this>, id: PlaceId): void;
     global(this: mut<this>, id: ModuleConstantId): void;
 }
 
@@ -53,7 +54,8 @@ export class Inputs implements InputSink {
     at(position: uint32): SlotInput { return rowAt(this.rows, position); }
 
     input(this: mut<Inputs>, value: SlotInput): void { appendRow(this.rows, value); }
-    constant(this: mut<Inputs>, _id: ConstantId): void {}
+    constant(this: mut<Inputs>, _id: ConstantId, _take: boolean): void {}
+    path(this: mut<Inputs>, _id: PlaceId): void {}
     global(this: mut<Inputs>, _id: ModuleConstantId): void {}
 
     read(this: mut<Inputs>, body: BodyRows, operation: Operation): void {
@@ -72,7 +74,7 @@ function consume<S extends InputSink>(out: mut<S>, slot: SlotId): void { out.inp
 
 function taken<S extends InputSink>(out: mut<S>, value: Taken): void {
     if (is<Id<Slot>>(value)) consume(out, value);
-    else out.constant(value);
+    else out.constant(value, true);
 }
 
 function list<S extends InputSink>(out: mut<S>, body: BodyRows, values: Run<Taken>): void {
@@ -87,25 +89,36 @@ function place<S extends InputSink>(out: mut<S>, body: BodyRows, id: PlaceId, ad
     const root = place.root;
     if (is<Id<Slot>>(root)) out.input(new SlotInput(root, identity || (addressed && referent(body, place)), false, id));
     else out.global(root);
+    visitIndices(out, body, id);
+    out.path(id);
+}
+
+// Address operands are evaluated once before reading or installing the value.
+export function visitIndices<S extends InputSink>(out: mut<S>, body: BodyRows, id: PlaceId): void {
+    const place = body.places.at(id);
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
         const step = body.steps.at(body.pool.at(place.steps, position));
         const part = selector(step);
         if (part !== null) slot(out, part);
         else if (is<ElementStep>(step)) {
             const index = step.index;
-            if (is<Id<Constant>>(index)) out.constant(index);
+            if (is<Id<Constant>>(index)) out.constant(index, false);
         }
     }
 }
 
 function operand<S extends InputSink>(out: mut<S>, body: BodyRows, value: Operand): void {
-    if (is<Id<Constant>>(value)) { out.constant(value); return; }
+    if (is<Id<Constant>>(value)) { out.constant(value, false); return; }
     place(out, body, value, false, false);
 }
 
 function call<S extends InputSink>(out: mut<S>, body: BodyRows, call: Call): void {
     const target = call.target;
-    if (is<ValueTarget>(target)) taken(out, target.callee);
+    if (is<ValueTarget>(target)) {
+        const callee = target.callee;
+        if (is<Id<Slot>>(callee)) slot(out, callee);
+        else out.constant(callee, false);
+    }
     list(out, body, call.inputs);
 }
 
