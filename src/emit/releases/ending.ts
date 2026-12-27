@@ -143,21 +143,27 @@ export class Endings {
     count(): uint32 { return this.statements.count(); }
 
     // Whether something follows a step that can fail.
-    private protects(): boolean {
-        for (let position: uint32 = 0; position + 1 < this.throwing.count(); position += 1) if (this.throwing.at(position) !== 0) return true;
+    private protects(routed: boolean): boolean {
+        for (let position: uint32 = 0; position < this.throwing.count(); position += 1) {
+            if (this.throwing.at(position) !== 0) return routed || position + 1 < this.throwing.count();
+        }
         return false;
     }
 
-    finish(link: mut<Link>): IdList<Statement> { return this.run(link, null); }
+    finish(link: mut<Link>): IdList<Statement> { return this.run(link, null, null); }
 
     // In a handler the incoming failure continues unless a later release fails.
-    failed(link: mut<Link>, failure: Id<Binding>): IdList<Statement> { return this.run(link, failure); }
+    failed(link: mut<Link>, failure: Id<Binding>): IdList<Statement> { return this.run(link, failure, null); }
 
-    private run(link: mut<Link>, failure: Id<Binding> | null): IdList<Statement> {
+    routed(link: mut<Link>, passing: IdList<Statement>): IdList<Statement> {
+        return this.run(link, null, passing);
+    }
+
+    private run(link: mut<Link>, failure: Id<Binding> | null, passing: IdList<Statement> | null): IdList<Statement> {
         let result = new IdList<Statement>();
         const caught = failure === null ? null : reference(link.tree, failure);
         const incoming = caught === null ? null : take(link.tree, caught);
-        if (!this.protects()) {
+        if (!this.protects(passing !== null && passing.count() !== 0)) {
             for (let position: uint32 = 0; position < this.statements.count(); position += 1) result.append(this.statements.at(position));
             if (incoming !== null) result.append(link.tree.addStatement(new Raise(incoming)));
             return move(result);
@@ -183,6 +189,9 @@ export class Endings {
         // Only the nonempty branch rethrows the pending error.
         const last = method0(link.tree, again, "unsafe_take");
         let raise = new IdList<Statement>();
+        if (passing !== null) {
+            for (let i: uint32 = 0; i < passing.count(); i += 1) raise.append(passing.at(i));
+        }
         raise.append(link.tree.addStatement(new Raise(last)));
         const yes = link.tree.block(raise);
         result.append(link.tree.addStatement(new If(test, yes, null)));

@@ -18,7 +18,7 @@ import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, method0, reference, take, truth } from "../frame/expression.js";
-import { Finalizers, Guard, type Passage } from "./finalizer.js";
+import { Finalizers, Guard, type Passage, sameFailure } from "./finalizer.js";
 import { Endings } from "../releases/ending.js";
 import { Flags } from "../releases/flags.js";
 import type { Frame } from "../frame/frame.js";
@@ -403,11 +403,14 @@ export class Scopes {
     }
 
     private actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null, store: Id<Statement> | null): void {
-        if (child === null && first !== null && this.common(first)) return this.sequence(frame, first);
         let current = first;
         let pending = child;
         while (current !== null) {
             const id: ActionId = current;
+            if (pending === null && this.plan.projection.fails(id)) {
+                const failure = this.common(id);
+                if (failure !== null) return this.sequence(frame, id, failure);
+            }
             const action = this.source.code.action(id);
             const work = action.work;
             current = action.then;
@@ -438,29 +441,31 @@ export class Scopes {
         }
     }
 
-    // A pending failure may travel down the success chain only if each
-    // failed end uses the identical next action and an ordinary native raise.
-    private common(first: ActionId): boolean {
+    // The failed edge of every end must have exactly the same remaining
+    // actions as the normal edge. The last error wins at one destination.
+    private common(first: ActionId): RouteId | null {
+        const code: borrow<Verified> = this.source.code;
         let current: ActionId | null = first;
+        let failure: RouteId | null = null;
         let joined = false;
         while (current !== null) {
             const id: ActionId = current;
-            const action = this.source.code.action(id);
+            const action = code.action(id);
             current = action.then;
             if (!this.plan.projection.work(id)) continue;
-            if (!is<RunEnd>(action.work)) return false;
-            const failure = action.failure;
-            if (!is<Possible>(failure)) continue;
-            const next = this.source.code.route(failure.route);
-            if (is<Finalizer>(next.to) || this.escapes(next.to) !== this.handlers.count()) return false;
-            const rest = next.first;
-            if (current === null ? rest !== null : rest === null || !current.same(rest)) return false;
+            if (!is<RunEnd>(action.work)) return null;
+            const answer = action.failure;
+            if (!is<Possible>(answer)) continue;
+            const rest = code.route(answer.route).first;
+            if (current === null ? rest !== null : rest === null || !current.same(rest)) return null;
+            if (failure !== null && !sameFailure(code, failure, answer.route)) return null;
+            failure = answer.route;
             if (current !== null) joined = true;
         }
-        return joined;
+        return joined ? failure : null;
     }
 
-    private sequence(this: mut<Scopes>, frame: mut<Frame>, first: ActionId): void {
+    private sequence(this: mut<Scopes>, frame: mut<Frame>, first: ActionId, failure: RouteId): void {
         let endings = new Endings();
         let current: ActionId | null = first;
         while (current !== null) {
@@ -481,7 +486,12 @@ export class Scopes {
             const emitted = frame.leave();
             for (let i: uint32 = 0; i < emitted.count(); i += 1) endings.include(emitted.at(i), throws && i + 1 === emitted.count());
         }
-        const rows = endings.finish(frame.link);
+        frame.enter();
+        const to = this.source.code.route(failure).to;
+        this.pass(frame, to);
+        this.defer(frame, failure, null);
+        const passing = frame.leave();
+        const rows = endings.routed(frame.link, passing);
         for (let i: uint32 = 0; i < rows.count(); i += 1) frame.include(rows.at(i));
     }
 

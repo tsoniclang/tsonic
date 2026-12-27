@@ -241,6 +241,22 @@ test("an owner with only native storage remaining is reclaimed once at a wait or
     assert.match(text, /box\.empty\(\)/);
 });
 
+test("closing inside a try shares the remaining sequence ends and escapes the local handler", () => {
+    const params = Array.from({ length: 7 }, (_, i) => "x" + i + ": owned<Sequence<int32>>");
+    const program = checked([
+        'async function tick(): Task<void> { throw new Error("caught"); }',
+        'export async function run(' + params.join(", ") + '): Task<void> {',
+        '    try { await tick(); } catch (e) { if (e.message === "caught") return; }',
+        '}'
+    ].join("\n"));
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    const closing = text.split("if frame.base.head.closing:")[1].split("return stepends")[0];
+    for (let i = 0; i < params.length; i += 1) {
+        assert.equal(closing.split("frame.x" + i + ".take().release(loop)").length - 1, 1);
+    }
+    assert.match(closing, /leaving = True\s+raise /);
+});
+
 test("a conditional move cannot leave a plain end reading an empty cell on resume", () => {
     const program = checked('import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } '
         + 'async function tick(): Task<void> {} function use(box: owned<Box>): void {} '

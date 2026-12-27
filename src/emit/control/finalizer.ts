@@ -1,7 +1,8 @@
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import { type Exit, Leave } from "@core/operations/control";
-import type { WaitingId } from "@core/bodies/release";
+import { CallerError, Closer, Finalizer, Handler, type RouteId, type WaitingId } from "@core/bodies/release";
+import type { Verified } from "@core/bodies/verified";
 import { type Edge } from "@core/bodies/edge";
 import type { LoopId, LoopMark } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";
@@ -10,6 +11,28 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@plat
 import type { Outline } from "@program/rows/outline";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Source } from "../frame/source.js";
+
+// A shared native raise must also set the same bypass and waiting state.
+// Equal action tails alone say nothing about where their failure arrives.
+export function sameFailure(code: Verified, left: RouteId, right: RouteId): boolean {
+    const before = code.arrival(left);
+    const after = code.arrival(right);
+    const first = before.waiting;
+    const second = after.waiting;
+    if (first === null ? second !== null : second === null || !first.same(second)) return false;
+    const closing = before.closing;
+    const other = after.closing;
+    if (closing === null ? other !== null : other === null || !closing.same(other)) return false;
+    const a = code.route(left).to;
+    const b = code.route(right).to;
+    if (is<Handler>(a) && is<Handler>(b)) return a.protect.same(b.protect) && a.error.same(b.error);
+    if (is<Finalizer>(a) && is<Finalizer>(b)) return a.waiting.same(b.waiting);
+    if (is<CallerError>(a) && is<CallerError>(b)) return a.error.same(b.error);
+    if (!is<Closer>(a) || !is<Closer>(b)) return false;
+    const x = a.error;
+    const y = b.error;
+    return x !== null && y !== null && x.same(y);
+}
 
 // A way through a finalizer, and its number in the variable `way`.
 export class Passage implements ImplicitlyCopyable {
