@@ -219,6 +219,50 @@
       ]
     },
     {
+      "rule": "A reversed explicit slice fails before the end is compared with the count. A single start is checked against the count.",
+      "cases": [
+        {
+          "name": "slice-fault-priority",
+          "library": true,
+          "source": [
+            "export function readRange(start: uint32, end: uint32): uint32 {",
+            "    const xs: int32[] = [1];",
+            "    return xs.slice(start, end).count;",
+            "}",
+            "export function changeRange(start: uint32, end: uint32): uint32 {",
+            "    let xs: int32[] = [1];",
+            "    let part: mut<Slice<int32>> = xs.slice(start, end);",
+            "    return part.count;",
+            "}",
+            "export function readFrom(start: uint32): uint32 {",
+            "    const xs: int32[] = [1];",
+            "    return xs.slice(start).count;",
+            "}",
+            "export function changeFrom(start: uint32): uint32 {",
+            "    let xs: int32[] = [1];",
+            "    let part: mut<Slice<int32>> = xs.slice(start);",
+            "    return part.count;",
+            "}"
+          ],
+          "accepted": ["readRange", "changeRange", "readFrom", "changeFrom"],
+          "calls": [
+            {"call": "readRange", "with": [2, 1], "throws": "The end is before the start"},
+            {"call": "readRange", "with": [3, 2], "throws": "The end is before the start"},
+            {"call": "readRange", "with": [0, 2], "throws": "The index is out of range"},
+            {"call": "readRange", "with": [2, 2], "throws": "The index is out of range"},
+            {"call": "readFrom", "with": [2], "throws": "The index is out of range"},
+            {"call": "changeRange", "with": [2, 1], "throws": "The end is before the start"},
+            {"call": "changeRange", "with": [3, 2], "throws": "The end is before the start"},
+            {"call": "changeRange", "with": [0, 2], "throws": "The index is out of range"},
+            {"call": "changeRange", "with": [2, 2], "throws": "The index is out of range"},
+            {"call": "changeFrom", "with": [2], "throws": "The index is out of range"},
+            {"call": "readRange", "with": [1, 1], "gives": 0},
+            {"call": "changeRange", "with": [0, 1], "gives": 1}
+          ]
+        }
+      ]
+    },
+    {
       "rule": "A slice ends before the second offset. Splitting a list places the element at the split in the second half.",
       "cases": [
         {

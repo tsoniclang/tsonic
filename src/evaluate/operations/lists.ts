@@ -145,15 +145,17 @@ export class ListCall {
         return null;
     }
 
-    // A loan of a part. The end is checked first.
+    // A reversed explicit interval takes precedence over an end outside the source.
     private part(machine: mut<Machine>, source: Source, place: Location): Fault | null {
         const count = countAt(machine, source, place);
         const written = this.call.inputs.count;
         const none: uint32 = 0;
         const start = written < 2 ? none : this.number(machine, source, 1);
         const end = written < 3 ? count : this.number(machine, source, 2);
-        if (end > count || (written === 2 && start > count)) return faultBounds;
-        if (end < start) return faultOrder;
+        if (written === 3) {
+            if (start > end) return faultOrder;
+            if (end > count) return faultBounds;
+        } else if (start > count) return faultBounds;
         const whole = is<SlicePlace>(place) ? place.whole : place;
         const first = is<SlicePlace>(place) ? place.start : none;
         this.result(machine, plainCell(new SlicePlace(whole, first + start, end - start)));
