@@ -7,7 +7,7 @@ import { addedTo } from "./added.mjs";
 import { compare } from "./comparison/compare.mjs";
 import { formOf } from "./comparison/forms.mjs";
 import { projectOf, readCases, readFileOfCases } from "./read.mjs";
-import { comparableFields } from "./released.mjs";
+import { comparable, comparableFields } from "./released.mjs";
 import { textOf } from "./text.mjs";
 import { called } from "./values.mjs";
 
@@ -165,4 +165,29 @@ test("a current result must give every requested diagnostic detail", () => {
     assert.equal(compare(project, old, { refused: [rejected] }).length, 1);
     assert.equal(expected.refused[0].actualSource, "X<-1>");
     assert.deepEqual(compare(project, expected, expected), []);
+});
+
+test("only a missing module defaults to the first root, also for related places", () => {
+    const other = ["app", "other"], first = ["app", "first"];
+    const modules = [other, first].map(([instance, module]) => ({ instance, module, text: "x" }));
+    const project = projectOf({ modules, roots: [first, other] });
+    const place = { start: 0, end: 1 };
+    const row = { ...place, code: "BODY04", related: [place] };
+    const expected = { refused: [row] };
+    const view = (module, related) => compare(project, expected, { refused: [{ ...row, module, related: [{ ...place, module: related }] }] });
+    assert.deepEqual(view(first, first), []);
+    assert.equal(view(other, first).length, 1);
+    assert.equal(view(first, other).length, 1);
+});
+
+test("a second module with a new contract or form and a project-wide description have no old reference", () => {
+    const entry = { instance: "app", module: "entry", text: "export function main(): void {}" };
+    const extra = { instance: "app", module: "extra", text: "" };
+    const project = projectOf({ modules: [entry, extra] });
+    assert.equal(comparable(project), true);
+    for (const addition of [{ named: [] }, { form: true }]) {
+        assert.equal(comparable(projectOf({ modules: [entry, { ...extra, ...addition }] })), false);
+    }
+    assert.equal(comparable({ ...project, libraries: [{}] }), false);
+    assert.equal(comparable({ ...project, ambients: [{}] }), false);
 });

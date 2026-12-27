@@ -245,6 +245,7 @@ test("generated programs use the pending list and have exactly one answer per ca
     const compiler = { ...current, emit: () => ({}) };
     const output = { runAll: rows => rows.map(() => [{ gives: 1 }]) };
     const listed = { ...output, pending: ["two"] };
+    await assert.rejects(runSet(compiler, [...cases, cases[0]], output), /duplicate program one/);
     await assert.rejects(runSet(compiler, cases, listed), /two is in the list and does not wait/);
     let next = 0;
     const waiting = { ...current, emit: () => ++next === 2 ? { failed: "TEST_UNSUPPORTED missing" } : {} };
