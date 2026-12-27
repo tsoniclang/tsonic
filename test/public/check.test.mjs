@@ -48,7 +48,7 @@ test("a type mismatch covers the written value including grouping", () => {
 });
 
 // A check of one module, whose other rows `state` adds.
-function invalid(text, state) {
+function described(text, state) {
     const project = api.createProject(false);
     api.limitSource(project, 4, 100000, 10000, 100);
     api.limitAnalysis(project, 128, 1000000, 100);
@@ -56,7 +56,11 @@ function invalid(text, state) {
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     api.addRoot(project, "app", "entry.ts");
     state(project);
-    const { issue } = api.checkSource(project);
+    return api.checkSource(project);
+}
+
+function invalid(text, state) {
+    const { issue } = described(text, state);
     return issue && [issue.code, issue.field, issue.item];
 }
 
@@ -131,4 +135,46 @@ test("a limit that is reached in a text of code has the place in the text", asyn
     const [{ start, end, text }] = limit.trail;
     assert.deepEqual([start, end], [finding.start, finding.end]);
     assert.deepEqual([text.text.slice(text.start, text.end), text.start, text.end], ["absent", 28, 34]);
+});
+
+test("a zero significand admits either exponent letter but no extra integer digit", () => {
+    for (const value of ["0e2", "-0E+1", "0.0e-2", "00e2", "-01.2", "0e"]) {
+        const result = described('import {f} from "m"; export function run():void { f(0.0); }', p => {
+            api.describeModule(p, "lib", "m", "m", "v");
+            api.declareItem(p, "f", "f", "f", "export declare function f(x:float64):void;");
+            api.stateThread(p, "f", "any", 0);
+            api.stateRequires(p, "f", "whole", 0, "nothing", null);
+            api.stateNumber(p, "f", 0, value);
+            api.mapModule(p, "app", "m", "lib", "m");
+        });
+        if (["0e2", "-0E+1", "0.0e-2"].includes(value)) assert.ok(result.program, value);
+        else {
+            const { code, field, item } = result.issue;
+            assert.deepEqual([code, field, item], ["IN10", "values", "f"], value);
+        }
+    }
+});
+
+test("JavaScript cannot pass invalid counts, positions or truth values through a description", () => {
+    const issue = provide => invalid("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        api.declareItem(p, "f", "f", "f", "export declare function f(x:boolean):void;");
+        api.stateRequires(p, "f", "whole", 0, "nothing", null);
+        api.omitItem(p, "g", null, "g", 1, "other overload");
+        provide(p);
+    });
+    for (const n of [-1, 0.5, NaN, Infinity, 2 ** 32, "0"]) {
+        assert.deepEqual(issue(p => api.omitItem(p, "h", null, "h", n, "reason")), ["IN10", "count", "h"]);
+        assert.deepEqual(issue(p => api.omittedKind(p, "g", n, "truth")), ["IN10", "input", "g"]);
+        assert.deepEqual(issue(p => api.omittedInput(p, "g", n, "boolean")), ["IN10", "input", "g"]);
+        assert.deepEqual(issue(p => api.stateTruth(p, "f", n, true)), ["IN10", "values", "f"]);
+        assert.deepEqual(issue(p => api.stateThread(p, "f", "input", n)), ["IN10", "thread", "f"]);
+    }
+    for (const value of [0, 1, null, "false"]) {
+        assert.deepEqual(issue(p => api.stateTruth(p, "f", 0, value)), ["IN10", "values", "f"]);
+        assert.deepEqual(issue(p => {
+            api.omittedKind(p, "g", 0, "truth");
+            api.stateTruth(p, "g", 0, value);
+        }), ["IN10", "values", "g"]);
+    }
 });

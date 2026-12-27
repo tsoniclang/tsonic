@@ -181,7 +181,8 @@ export class ProjectInput {
     descriptions: List<DescribedInput>;
     statements: List<StatementInput>;
     omitted: List<OmittedRow>;
-    described: boolean;
+    // The first mapping made after native descriptions began.
+    firstDescription: uint32 | null;
     // Modules before this position were read already. Then roots and limits are fixed.
     private settled: uint32;
     private begun: boolean;
@@ -200,7 +201,7 @@ export class ProjectInput {
         this.descriptions = createList<DescribedInput>();
         this.statements = createList<StatementInput>();
         this.omitted = createList<OmittedRow>();
-        this.described = false;
+        this.firstDescription = null;
         this.settled = 0;
         this.begun = false;
         this.late = null;
@@ -220,7 +221,7 @@ export class ProjectInput {
 
     // A question or a source after the first description.
     source(this: mut<ProjectInput>, field: string): void {
-        if (this.described && this.late === null) this.late = field;
+        if (this.firstDescription !== null && this.late === null) this.late = field;
     }
 
     module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>, form: boolean): void {
@@ -250,7 +251,10 @@ export class ProjectInput {
         appendRow(this.ambients, move(row));
     }
 
-    refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void { appendRow(this.refusals, move(refusal)); }
+    refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void {
+        if (!refusal.library) this.source("path");
+        appendRow(this.refusals, move(refusal));
+    }
 
     // The next functions add to what was added last.
     lastModule(this: mut<ProjectInput>): mut<SourceInput, this> {
@@ -260,7 +264,7 @@ export class ProjectInput {
 
     // From the first description on nothing can be added to the sources.
     describe(this: mut<ProjectInput>, module: owned<DescribedInput>): void {
-        if (module.native !== null) this.described = true;
+        if (module.native !== null && this.firstDescription === null) this.firstDescription = rowCount(this.mappings);
         appendRow(this.descriptions, move(module));
     }
 

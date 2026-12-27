@@ -226,7 +226,10 @@ export class AllowedNumber implements ImplicitlyCopyable {
         const begin: uint32 = text.hasScalar(0, 0x2d) ? 1 : 0;
         const end = numberEnd(text, begin, true);
         if (end === null || end !== text.length) return null;
-        if (text.hasScalar(begin, 0x30) && begin + 1 < text.length && !text.hasScalar(begin + 1, 0x2e)) return null;
+        if (text.hasScalar(begin, 0x30)) {
+            const next = text.scalarAt(begin + 1);
+            if (next !== null && next >= 0x30 && next <= 0x39) return null;
+        }
         return new AllowedNumber(value);
     }
 }

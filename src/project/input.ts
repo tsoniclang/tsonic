@@ -9,7 +9,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Address, ModulePaths } from "../names/modules/paths.js";
 import { validPackagePath } from "../names/modules/relative.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/strings.js";
@@ -153,7 +153,7 @@ export class Admitted {
         // The description of a target is read once, and a mapping can lead to one of its modules.
         if (last) appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
         if (problems.stopped()) return false;
-        return this.readMappings(input.mappings, problems) && this.readRestrictions(input.restrictions, problems, reports)
+        return this.readMappings(input, problems) && this.readRestrictions(input.restrictions, problems, reports)
             && this.readRefusals(input, problems, reports) && this.readAmbients(input.ambients, last, problems, reports);
     }
 
@@ -225,7 +225,9 @@ export class Admitted {
     }
 
     // Two mappings of one name in one round are two owners, unless they say the same.
-    private readMappings(this: mut<Admitted>, routes: List<Route>, problems: mut<Problems>): boolean {
+    private readMappings(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>): boolean {
+        const routes: borrow<List<Route>> = input.mappings;
+        const boundary = input.firstDescription;
         const start = this.mappings;
         const round = this.round;
         for (let position = start; position < rowCount(routes); position += 1) {
@@ -234,6 +236,10 @@ export class Admitted {
             const destination = this.catalog.module(key);
             if (destination === null || !this.catalog.hasPackage(route.owner)
                 || !validPackagePath(route.specifier)) return this.refused(InputIssue.mapping(key), problems);
+            // The catalog contains all files before the described modules, even if discovery took a file.
+            if (boundary !== null && position >= boundary && destination.position < rowCount(input.inputs)) {
+                return this.refused(InputIssue.late("mapping", key), problems);
+            }
             const address = this.paths.address(new Address(route.owner, route.specifier, true));
             if (this.routes.insert(address.position, destination.position, position) !== null) {
                 return this.refused(InputIssue.mapping(key), problems);

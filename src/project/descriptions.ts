@@ -9,16 +9,16 @@ import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { definitionName, spelling } from "../names/declarations/declaration.js";
 import { parameters } from "../names/bindings/inputs.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { requestWidth } from "../platform/input.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import { findUnits, scalarAt, unitLength, validLabel } from "../platform/strings.js";
 import { SourceText, unitWidth, width8 } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { Catalog } from "../source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
+import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, type Statement } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
-import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
+import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
 import { Constructor, Contract, externalOperation, Field, Parameter, Routine } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
@@ -147,6 +147,7 @@ function register(row: DescribedInput, position: uint32, batch: mut<Batch>, item
         if (!validLabel(omission.id)) return invalid(row, null, "id");
         if (!validLabel(omission.name)) return invalid(row, omission.id, "name");
         if (!validLabel(omission.reason)) return invalid(row, omission.id, "reason");
+        if (omission.count !== null && !isUint32(omission.count)) return invalid(row, omission.id, "count");
         const name = omittedName(row, omission, items);
         if (name === null) return invalid(row, omission.id, "owner");
         const left = new Omission(omission.id, row.key, name, omission.count, omission.reason);
@@ -160,6 +161,7 @@ function known(row: OmittedRow, items: mut<Items>): InputIssue | null {
     const position = items.findOmission(row.id);
     if (position === null) return InputIssue.description(null, row.id, "id");
     const key = items.omission(position).module;
+    if (!isUint32(row.position)) return InputIssue.description(key, row.id, "input");
     let valid = false;
     if (row.typed) {
         const alias = aliasName(position, row.position);
@@ -171,8 +173,16 @@ function known(row: OmittedRow, items: mut<Items>): InputIssue | null {
     return valid ? null : InputIssue.description(key, row.id, "input");
 }
 
+function admitted(row: Statement | null): Statement | null {
+    if (row === null || !isUint32(row.position)) return null;
+    const fact = row.fact;
+    if (is<InputThread>(fact) && !isUint32(fact.position)) return null;
+    if (is<AllowedTruth>(fact) && !validFlag(fact.value)) return null;
+    return row;
+}
+
 function state(row: StatementInput, items: mut<Items>): InputIssue | null {
-    const statement = row.row;
+    const statement = admitted(row.row);
     const position = items.find(row.id);
     if (position !== null) {
         if (statement !== null && items.edit(position).state(statement)) return null;

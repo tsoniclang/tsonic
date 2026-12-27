@@ -231,3 +231,42 @@ test("a common form asks for the names in its header even when an unused name sh
     assert.equal(stateOf(project), "complete");
     assert.deepEqual(codes(api.checkSource(project)), []);
 });
+
+test("the first native description closes file mappings, even in a single batch", () => {
+    for (const late of [true, false]) {
+        const p = start('import {x} from "misc"; export function f():void { x(); }');
+        add(p, "misc", "export function x():void {}", "lib");
+        const map = () => api.mapModule(p, "app", "misc", "lib", "misc");
+        if (!late) map();
+        api.describeModule(p, "lib", "math", "math", "v");
+        api.describeModule(p, "lib", "other", "other", "v");
+        if (late) map();
+        if (late) assert.deepEqual(refusedInput(p), ["IN10", "mapping", "misc"]);
+        else assert.ok(api.checkSource(p).program);
+    }
+});
+
+test("descriptions require resolved source paths and may themselves be mapped later", () => {
+    const describe = p => api.describeModule(p, "lib", "math", "math", "v");
+    const local = () => start('import {x} from "./misc"; export function f():void { x(); }');
+    const pending = local();
+    describe(pending);
+    assert.deepEqual(refusedInput(pending), ["IN10", "path", null]);
+    const early = local();
+    add(early, "misc.ts", "export function x():void {}");
+    describe(early);
+    assert.ok(api.checkSource(early).program);
+    const missing = local();
+    api.answerMissing(missing, "app", "misc.ts");
+    describe(missing);
+    assert.deepEqual(api.checkSource(missing).diagnostics.map(d => d.code), ["LINK01"]);
+    const late = local();
+    describe(late);
+    api.answerMissing(late, "app", "misc.ts");
+    assert.deepEqual(refusedInput(late), ["IN10", "path", null]);
+    const target = start('import {N} from "math"; export function f():int32 { return N; }');
+    describe(target);
+    api.declareItem(target, "N", "N", "N", "export const N:int32 = 1;");
+    api.mapModule(target, "app", "math", "lib", "math");
+    assert.ok(api.checkSource(target).program);
+});
