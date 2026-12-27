@@ -448,7 +448,7 @@ Every removal renumbers the retained operations and their `Ways` together. This 
 
 ### Requests
 
-1. `reserve(key, site, reports)` interns a **closed** key, charges a new key once and puts it on the demand queue before any descendant. Repeated requests, including recursion, see the same id. A growing family of distinct applications consumes the instance budget with the request trail. Checking an ordinary private definition or an open template consumes no instance. New concrete applications count even when a private body requests them. Only the published prefix reaches the backend.
+1. `Demand.request(key, site, reports)` interns a **closed** key, charges a new key once and puts it on the demand queue before any descendant. Repeated requests, including recursion, see the same id. A growing family of distinct applications consumes the instance budget with the request trail. Checking an ordinary private definition or an open template consumes no instance. New concrete applications count even when a private body requests them. Only the published prefix reaches the backend.
 2. The blocks that can run are selected first, as above, from the template and the closed types. `substitute(fields, body, map, ways, selected)` then produces a core body from what is left and the keys that this needs. Traverse the flat tables and regions with explicit work lists. Project all types including nested callable signatures, capture types, implicit receivers, fields, built-ins, static values and callable constants. Translate ids of targets and constants into the new environment. Request a concrete implementation for a requirement and an answer for an evaluation site. When a result becomes `void` or `never`, keep the call or wait and all its effects. Give it no result slot, as for that type written in source. Omit transfers of this absent result and give the body and any return of it no result slot either. A type in a position that requires a value is still checked when forming the application. A closed body cannot keep an open target. No syntax or selection is needed here.
 3. Normalize unions with the type interner. Compare projected arms before removing duplicates, including when an argument itself becomes a union. Repartition tests and presence, remove redundant arm steps and identity conversions, and keep the original order, storage access and origins. For `T | U` with both arguments `A`, a test for `T` succeeds for the whole value. A test that becomes constant still evaluates the operand.
 4. Revisit extents including zero, construction, fixed indices and shift counts using actual static inputs. Keep the comparison of each `Bound` (part 0, Checks). The length itself is a valid insertion point and an invalid element index. Project storage, layouts, loan positions, declared origins, replacement contracts, hooks and child duties on the actual owner. Feed closed targets to the existing effect solver. When a previously unknown operand becomes constant, recompute a possible numeric fault with `types/builtins/faults`. An operation already proved safe stays safe. Verify the normalized body in full even when all union arms stay distinct. Report a finding with the same code, primary site and related sites once across instances of a declaration. A template error prevents instantiation.
@@ -456,7 +456,7 @@ Every removal renumbers the retained operations and their `Ways` together. This 
 
 ### Explicit evaluation
 
-A selected `comptime` operand belongs to its checked body. The template keeps each request with its original source site and operand. Instances answers each request once in the applied environment, using the private verified evaluation in part 7. A closed body follows the same path with an empty substitution. Typing checks the operand and its expected type once. No candidate trial or scalar query runs the operand. Resolve nested requests before the containing request, even when ordinary evaluation would skip them.
+A selected `comptime` operand belongs to its checked body. The template keeps each request with its original source site and operand. Each instance answers each request once in the applied environment, using the private verified evaluation in part 7. A closed body follows the same path with an empty substitution. Typing checks the operand and its expected type once. No candidate trial or scalar query runs the operand. Resolve nested requests before the containing request, even when ordinary evaluation would skip them.
 
 In a proof, represent the use of a required value as a zero-input call with an `EvaluationTarget` naming the written node. The call stands for a read of the answer. Reserve a temporary for that read even when the operand has type `void` or `never`. There is then no value to pass on, but a private evaluation can still reach the read and find a cycle. In all other cases the transfer into the surrounding expression follows the ordinary rules for a result. The answer has no runtime effect. Failure to produce one is a compile-time finding. Keep each operand as its own private body with its own range of closures and constants. Verify these bodies against the symbolic inputs even when their owner has no concrete application.
 
@@ -597,11 +597,16 @@ no closed alias. An alias neither creates a new type nor causes an instance
 to be reached. The same closed type can have several names. Selection and
 native spelling follow [part 24](24-native-targets.md#15-public-type-names).
 
-Before closing the layout tables, include the target of every published
-alias in layout demand. Expand its components with the same rules as a
-closed signature, including copy evidence for every laid-out arm. Do this
-even if no function mentions the alias. Multiple spellings of one type
-share its evidence. A layout alone selects no executable body or end.
+After the executable bodies and the private checks, complete the layouts of
+the aliases in `program/applications/entries`. Follow the ordinary field and
+interface member walk. Stop at a type with published evidence. Private checks
+publish none. Give each missing type, including each union arm, its layout
+and copy evidence once. An alias alone requests no cleanup plan, hook or
+callee. Only a use that needs the cleanup can bring the hook into the program
+([part 3](03-ownership.md#publication-and-evidence)). For a class `Box<T>` with
+a drop hook, `export type A = Box<int32>` alone costs zero instances. An
+exported function that returns a new box still needs the hook, whether
+written before or after the alias.
 
 ## Required results
 
