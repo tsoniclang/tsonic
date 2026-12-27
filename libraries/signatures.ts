@@ -1,5 +1,6 @@
 import { Nulls } from "./packages/attributes";
-import { simple } from "./packages/identity";
+import { Scope } from "./find";
+import { Spellings } from "./packages/identity";
 import { iteration } from "./iteration";
 import { valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
@@ -49,7 +50,8 @@ class Parameters {
         this.outputs = [];
     }
 
-    add(this: mut<Parameters>, item: mut<Item>, source: Assembly, type: Type, index: uint32): void {
+    add(this: mut<Parameters>, item: mut<Item>, scope: Scope, type: Type, index: uint32): void {
+        const source: borrow<Assembly> = scope.source;
         const method = item.link.method;
         const row = parameter(source.doc, method, index + 1);
         const flags: uint32 = row === 0 ? 0 : source.doc.get(8, row, 0);
@@ -58,14 +60,14 @@ class Parameters {
         let flagsOfType = annotations(source, method, row);
         if (callback(type)) {
             const position = this.text.count;
-            const signature = delegate(type, flagsOfType, item, position);
-            for (const arg of type.args) { references(item.link, arg); }
+            const signature = delegate(type, flagsOfType, item, position, scope.names);
+            for (const arg of type.args) { references(item.link, arg, scope.names); }
             this.text.add(`arg${position}: ${signature}`);
             this.forms.add(signature);
             return;
         }
-        references(item.link, type);
-        const form = annotated(type, output, flagsOfType, false);
+        references(item.link, type, scope.names);
+        const form = annotated(type, output, flagsOfType, false, scope.names);
         if (output) {
             if (name.isEmpty || name === "returned") { throw new Error("Ambiguous out name"); }
             this.outputs.add(name + ": " + form.text);
@@ -100,7 +102,8 @@ function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: s
     }
 }
 
-export function methodItem(source: Assembly, owner: string, method: uint32, sig: Signature, defaults: uint32): Item {
+export function methodItem(scope: Scope, owner: string, method: uint32, sig: Signature, defaults: uint32): Item {
+    const source: borrow<Assembly> = scope.source;
     const name = source.doc.text(6, method, 3);
     for (const attr of ["RequiresDynamicCodeAttribute", "RequiresUnreferencedCodeAttribute"]) {
         if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis." + attr)) { throw new Error(attr); }
@@ -115,13 +118,13 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     let native: string[] = [];
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         native.add(sig.inputs[i].native());
-        if (i < sig.inputs.count - defaults) { params.add(item, source, sig.inputs[i], i); }
+        if (i < sig.inputs.count - defaults) { params.add(item, scope, sig.inputs[i], i); }
     }
     const row = parameter(source.doc, method, 0);
     if (callback(sig.result)) { throw new Error("Unknown callback result lifetime"); }
-    references(item.link, sig.result);
+    references(item.link, sig.result, scope.names);
     let flags = annotations(source, method, row);
-    const result = annotated(sig.result, true, flags, true);
+    const result = annotated(sig.result, true, flags, true, scope.names);
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
     item.id += `:${item.link.signature}:${defaults}`;
     item.link.result = result.conversion;
@@ -134,7 +137,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         text = "{ " + params.outputs.join("; ") + " }";
     }
     if (name === "GetEnumerator" && sig.inputs.count === 0 && sig.result.definition !== 0 && (sig.result.definition & 3) === 0) {
-        text = iteration(source, sig.result.definition >> 2);
+        text = iteration(source, sig.result.definition >> 2, scope.names);
         item.link.result = "sequence:MoveNext:Current:Dispose";
     }
     const prefix = item.link.instance ? "" : "static ";
@@ -148,7 +151,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         if (count > 256) { throw new Error("Invalid receiver arity"); }
         for (let i: uint32 = 0; i < count; i += 1) { types.add(`T${i}`); }
         const suffix = count === 0 ? "" : "<" + types.join(", ") + ">";
-        receiver = "this: mut<" + simple(owner) + suffix + ">" + (params.text.count === 0 ? "" : ", ");
+        receiver = "this: mut<" + scope.names.name(owner) + suffix + ">" + (params.text.count === 0 ? "" : ", ");
         item.link.exclusive = true;
         item.facts.add(new Fact("receiver", 0, "writes", "replace", "replace"));
     }
@@ -183,11 +186,11 @@ export function variadic(source: Assembly, method: uint32, sig: Signature): bool
     return row !== 0 && source.attrs.has(row * 32 + 4, "System.ParamArrayAttribute");
 }
 
-export function packed(source: Assembly, owner: string, method: uint32, sig: Signature, count: uint32): Item {
-    let item = methodItem(source, owner, method, sig, 1);
+export function packed(scope: Scope, owner: string, method: uint32, sig: Signature, count: uint32): Item {
+    let item = methodItem(scope, owner, method, sig, 1);
     item.link.defaults = 0;
     item.rank = item.link.outputs.count === 0 ? 4 : 5;
-    const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3);
+    const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3, scope.names);
     const end = item.text.findLast(")");
     const close = item.key.findLast(")");
     if (end === null || close === null) throw new Error("Missing variadic parameter list");
@@ -211,16 +214,17 @@ export function packed(source: Assembly, owner: string, method: uint32, sig: Sig
     return move(item);
 }
 
-function references(link: mut<Link>, type: Type): void {
-    for (const arg of type.args) { references(link, arg); }
+function references(link: mut<Link>, type: Type, names: Spellings): void {
+    for (const arg of type.args) { references(link, arg, names); }
     const name = type.name;
     if (name === "Array") { link.references.add("Array"); return; }
     if (type.definition === 0 || !scalar(name).isEmpty || name.startsWith("System.ValueTuple\u0060")) { return; }
-    const form = project(type, false, 1);
+    const form = project(type, false, 1, names);
     if (form.conversion === "value" || form.conversion === "handle") { link.references.add(name); }
 }
 
-export function fieldItem(source: Assembly, owner: string, row: uint32): Item {
+export function fieldItem(scope: Scope, owner: string, row: uint32): Item {
+    const source: borrow<Assembly> = scope.source;
     const doc: borrow<Document> = source.doc;
     const flags = doc.get(4, row, 0);
     const name = doc.text(4, row, 1);
@@ -235,9 +239,9 @@ export function fieldItem(source: Assembly, owner: string, row: uint32): Item {
     const parent = source.members.names.get(owner) ?? 0;
     let flagsOfType = new Nulls(source.attrs.context(doc, parent * 32 + 3));
     flagsOfType.read(doc, source.attrs.index(row * 32 + 1, "System.Runtime.CompilerServices.NullableAttribute"));
-    const form = annotated(type, true, flagsOfType, true);
+    const form = annotated(type, true, flagsOfType, true, scope.names);
     item.link.result = form.conversion;
-    references(item.link, type);
+    references(item.link, type, scope.names);
     item.key = (item.link.instance ? "" : "static ") + name + "()";
     item.text = item.key + ": " + form.text + ";";
     operation(item, source, type, []);

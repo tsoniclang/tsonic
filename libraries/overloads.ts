@@ -1,3 +1,4 @@
+import { Scope } from "./find";
 import { Assembly } from "./packages/assemblies";
 import { Signature, Type } from "./packages/signatures";
 import { Item, Link } from "./links";
@@ -55,14 +56,15 @@ export class Group {
         this.items = move(kept);
     }
 
-    read(this: mut<Group>, source: Assembly, owner: string, method: uint32): void {
+    read(this: mut<Group>, scope: Scope, owner: string, method: uint32): void {
+        const source: borrow<Assembly> = scope.source;
         const name = source.doc.text(6, method, 3);
         try {
             const sig = new Signature(source.doc, method);
             const count = optional(source, method, sig.inputs.count);
-            for (let n: uint32 = 0; n <= count; n += 1) { this.add(methodItem(source, owner, method, sig, n)); }
+            for (let n: uint32 = 0; n <= count; n += 1) { this.add(methodItem(scope, owner, method, sig, n)); }
             if (variadic(source, method, sig)) {
-                for (let n: uint32 = 0; n <= 9; n += 1) { this.add(packed(source, owner, method, sig, n)); }
+                for (let n: uint32 = 0; n <= 9; n += 1) { this.add(packed(scope, owner, method, sig, n)); }
             }
         } catch (error) {
             const id = source.id + "::" + owner;

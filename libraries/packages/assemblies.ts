@@ -2,7 +2,7 @@ import { Document } from "./document";
 import { Members } from "./members";
 import { Attributes } from "./attributes";
 import { forwards } from "./forwards";
-import { assembly } from "./identity";
+import { assembly, Spellings } from "./identity";
 import { content } from "./digest";
 import { image } from "./assets";
 
@@ -34,10 +34,12 @@ export class Assembly {
 
 export class Assemblies {
     rows: Assembly[];
+    spellings: Spellings;
     remaining: uint32;
     work: uint32;
     constructor(bytes: uint32, work: uint32) {
         this.rows = [];
+        this.spellings = new Spellings();
         this.remaining = bytes;
         this.work = work;
     }
@@ -53,6 +55,7 @@ export class Assemblies {
             }
             if (row.doc.count(2) > this.work) { throw new Error("Type index exceeds work limit"); }
             this.work -= row.doc.count(2);
+            for (const name of row.members.paths) this.spellings.add(name);
             this.rows.add(move(row));
         } catch (error) { throw new Error(path + ": " + error.message); }
     }

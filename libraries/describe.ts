@@ -7,8 +7,7 @@ import { Group } from "./overloads";
 import { head, arrayHead, arrayMember } from "./homes";
 import { base, valueType } from "./interfaces";
 import { fieldItem } from "./signatures";
-import { simple } from "./packages/identity";
-import { locate, resolve } from "./find";
+import { locate, Scope } from "./find";
 
 // The private alias of an omitted input names its type. The outer
 // parameter mode belongs only to the published member and its key.
@@ -42,7 +41,8 @@ export class Library {
         this.error = "";
     }
 
-    include(this: mut<Library>, source: Assembly, path: string, names: string[], owner: string): void {
+    include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string): void {
+        const source: borrow<Assembly> = scope.source;
         const row = source.members.names.get(path);
         if (row === null) { throw new Error("Missing " + path); }
         if (source.attrs.has(row * 32 + 3, "System.Runtime.CompilerServices.IsByRefLikeAttribute")) {
@@ -55,13 +55,13 @@ export class Library {
         this.files.add(source.path);
         this.content += source.content;
         const inherited = owner !== source.id + "::" + path;
-        if (!inherited) { this.declare(source, path, owner, row); }
+        if (!inherited) { this.declare(scope, path, owner, row); }
         let group = new Group();
         const fields = source.doc.limit(2, row, 4, 4);
         for (let i = source.doc.get(2, row, 4); i < fields; i += 1) {
             const name = source.doc.text(4, i, 1);
             if ((source.doc.get(4, i, 0) & 7) !== 6 || !selected(names, name) || name === "value__") { continue; }
-            try { group.add(fieldItem(source, path, i)); }
+            try { group.add(fieldItem(scope, path, i)); }
             catch (error) { this.omissions.add(new Omission(owner + "::" + name, owner, name, error.message)); }
         }
         const end = source.doc.limit(2, row, 5, 6);
@@ -70,7 +70,7 @@ export class Library {
             const name = source.doc.text(6, i, 3);
             if (inherited && name === ".ctor") { continue; }
             if (!selected(names, name)) { continue; }
-            group.read(source, path, i);
+            group.read(scope, path, i);
         }
         if (!inherited && valueType(source.doc, row) && base(source.doc, row) !== "System.Enum") {
             group.defaultConstructor(source, path);
@@ -99,8 +99,9 @@ export class Library {
             if (row !== null) { this.omissions.add(move(row)); }
         }
     }
-    private declare(this: mut<Library>, source: Assembly, path: string, owner: string, row: uint32): void {
-        this.items.add(head(source, path));
+    private declare(this: mut<Library>, scope: Scope, path: string, owner: string, row: uint32): void {
+        const source: borrow<Assembly> = scope.source;
+        this.items.add(head(source, path, scope.names));
         this.known.add(path);
         const parent = base(source.doc, row);
         if (!parent.isEmpty && parent !== "System.Object" && parent !== "System.ValueType" && parent !== "System.Enum") {
@@ -109,7 +110,7 @@ export class Library {
             cast.link.instance = true;
             cast.link.references.add(parent);
             cast.link.result = "base";
-            cast.text = "asBase(): " + simple(parent) + ";";
+            cast.text = "asBase(): " + scope.names.name(parent) + ";";
             cast.whole("requires", "nothing");
             cast.whole("thread", "program");
             this.items.add(move(cast));
@@ -160,7 +161,7 @@ export class Library {
                     this.references.add(arrayMember("length", "length(): int32;"));
                 } else {
                     const index = this.dependency(set, path);
-                    this.references.add(head(set.rows[index], path));
+                    this.references.add(head(set.rows[index], path, set.spellings));
                     this.files.add(set.rows[index].path);
                     this.content += set.rows[index].content;
                 }
@@ -197,7 +198,7 @@ export class Reader {
         for (const name of types) {
             const requested = space + "." + name;
             try {
-                const path = resolve(this.assemblies, requested);
+                const path = this.assemblies.spellings.resolve(requested);
                 const index = locate(this.assemblies, path);
                 if (index === null) {
                     const attribute = path + "Attribute";
@@ -217,7 +218,7 @@ export class Reader {
                 let current = path;
                 let seen = new Set<string>();
                 while (seen.add(current)) {
-                    lib.include(this.assemblies.rows[at], current, members, owner);
+                    lib.include(new Scope(this.assemblies.rows[at], this.assemblies.spellings), current, members, owner);
                     const row = this.assemblies.rows[at].members.names.get(current) ?? 0;
                     current = base(this.assemblies.rows[at].doc, row);
                     if (current.isEmpty || current === "System.Object" || current === "System.ValueType" || current === "System.Enum") { break; }

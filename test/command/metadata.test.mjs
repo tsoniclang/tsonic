@@ -355,3 +355,37 @@ export function main(): void {
     assert.match(generated, /@Sum\(Arrays.Export\(a0\)\)/);
     execFileSync("dotnet", ["run","--no-restore","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
 });
+
+test("a CLR name and its generic arity stay distinct in declarations, parameters and results", () => {
+    const cwd = assembly(`#nullable enable
+namespace Probe;
+public class Box {
+    public static Box<int> Make() => new Box<int>(7);
+    public static int Read(Box<int> value) => value.Value;
+}
+public class Box<T> {
+    public T Value { get; }
+    public Box(T value) { Value = value; }
+}
+public class Single<T> {
+    public int Echo(T n) => System.Convert.ToInt32(n);
+}
+public class Pair<T> {}
+public class Pair<T,U> { public int Echo(U n) => System.Convert.ToInt32(n); }
+public class Name {}
+public class Name<T> {}
+public class Name_1 {}`);
+    build(cwd, `import { Box, Box_1, Single, Pair_2 } from "Probe";
+export function main(): void {
+    const first = Box.Make();
+    const second = new Box_1<int32>(9);
+    if (Box.Read(first) !== 7 || Box.Read(second) !== 9) throw new Error("argument");
+    const pair = new Pair_2<int32, int32>();
+    if (pair.Echo(11) !== 11) throw new Error("two");
+    if (new Single<int32>().Echo(5) !== 5) throw new Error("member");
+}`);
+    execFileSync("dotnet", ["run","--no-restore","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
+    const collision = build(cwd, `import { Name_1 } from "Probe";
+export function main(): void { const n = new Name_1(); }`, 1);
+    assert.match(collision, /Projected spelling collides for Probe.Name_1/);
+});

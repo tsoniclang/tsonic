@@ -2,13 +2,13 @@ import { targetFramework } from "./packages/sdk";
 import { base, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Fact, Item, Link } from "./links";
-import { simple } from "./packages/identity";
+import { Spellings } from "./packages/identity";
 
-export function head(source: Assembly, path: string): Item {
+export function head(source: Assembly, path: string, names: Spellings): Item {
     let item = new Item(new Link(source.id, path, "", 0));
     item.id = source.id + "::" + path;
     item.type = true;
-    item.name = simple(path);
+    item.name = names.name(path);
     const parts = path.split("\u0060");
     const arity: uint32 = parts.count === 1 ? 0 : uint32.parse(parts[1]) ?? 0;
     if (arity > 256) { throw new Error("Unsupported type arity"); }

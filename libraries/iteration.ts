@@ -1,10 +1,11 @@
 import { Document } from "./packages/document";
+import { Spellings } from "./packages/identity";
 import { Assembly } from "./packages/assemblies";
 import { Signature } from "./packages/signatures";
 import { project } from "./forms";
 import { noCondition } from "./guarantees";
 
-export function iteration(source: Assembly, type: uint32): string {
+export function iteration(source: Assembly, type: uint32, names: Spellings): string {
     const doc: borrow<Document> = source.doc;
     const owner = source.members.publicName(doc, type);
     let advance = false;
@@ -23,7 +24,7 @@ export function iteration(source: Assembly, type: uint32): string {
             throw new Error("Implicit step " + owner + "." + name + " needs a memory safety condition");
         }
         if (name === "MoveNext" && sig.result.name === "System.Boolean") advance = true;
-        if (name === "get_Current") current = project(sig.result, true, 3).text;
+        if (name === "get_Current") current = project(sig.result, true, 3, names).text;
         if ((name === "Dispose" || explicit) && sig.result.name === "System.Void") disposable = true;
     }
     if (!advance || current.isEmpty || !disposable) throw new Error("Missing iteration or disposal contract");

@@ -1,6 +1,6 @@
 import { Nulls } from "./packages/attributes";
 import { Type } from "./packages/signatures";
-import { simple } from "./packages/identity";
+import { Spellings } from "./packages/identity";
 
 export function scalar(name: string): string {
     const native: string[] = ["Void","Boolean","Char","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64",
@@ -28,18 +28,18 @@ export class Form {
     }
 }
 
-export function project(type: Type, output: boolean, nullable: uint32): Form {
+export function project(type: Type, output: boolean, nullable: uint32, names: Spellings): Form {
     let flags = new Nulls(nullable);
-    return annotated(type, output, flags, true);
+    return annotated(type, output, flags, true, names);
 }
 
-export function annotated(type: Type, output: boolean, flags: mut<Nulls>, returned: boolean): Form {
+export function annotated(type: Type, output: boolean, flags: mut<Nulls>, returned: boolean, names: Spellings): Form {
     if (type.name === "*") throw new Error("Unmanaged pointer signature");
     const basic = scalar(type.name);
     const skip = type.name === "System.Nullable\u00601" || type.value && type.args.count === 0 ||
         !basic.isEmpty && basic !== "string" && basic !== "Unknown";
     const nullable: uint32 = skip ? 0 : flags.next();
-    let value = plain(type, output, flags);
+    let value = plain(type, output, flags, names);
     if (value.reference && (nullable === 2 || output && nullable !== 1)) { value.text += " | null"; }
     if (returned && type.reference && output && (value.reference || basic.isEmpty) && basic !== "string") {
         throw new Error("No stable origin for a returned reference");
@@ -47,7 +47,7 @@ export function annotated(type: Type, output: boolean, flags: mut<Nulls>, return
     return move(value);
 }
 
-function plain(type: Type, output: boolean, flags: mut<Nulls>): Form {
+function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings): Form {
     const name = type.name;
     const basic = scalar(name);
     if (!basic.isEmpty) {
@@ -58,7 +58,7 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>): Form {
     let args: string[] = [];
     let conversions: string[] = [];
     for (const arg of type.args) {
-        const part = annotated(arg, output, flags, false);
+        const part = annotated(arg, output, flags, false, names);
         args.add(part.text);
         conversions.add(part.conversion);
     }
@@ -87,5 +87,5 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>): Form {
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")", false);
     }
     const suffix = args.count === 0 ? "" : "<" + args.join(", ") + ">";
-    return new Form(simple(name) + suffix, type.value ? "value" : "handle", !type.value);
+    return new Form(names.name(name) + suffix, type.value ? "value" : "handle", !type.value);
 }
