@@ -14,7 +14,7 @@ import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
 import { AggregateConstant, type Constant, type ConstantId, ScalarConstant, FilledConstant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
-import type { ClosureKey, DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
@@ -157,6 +157,10 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
 export function validateProgram(program: Program): boolean {
     const rows: borrow<ProgramRows> = program.rows;
     if (!validValueGraph(rows)) return false;
+    // The language declares ast for evaluation only. A user external can have the same spelling.
+    for (let i: uint32 = 0; i < rows.externals.count(); i += 1) {
+        if (program.module(rows.externals.at(new Id<ExternalKey>(i)).module).language()) return false;
+    }
     const contents = new TypeContents(program);
     for (let i: uint32 = 0; i < rows.deliveries.count(); i += 1) {
         if (!validDelivery(program, rows.deliveries.at(new Id<DeliveryKey>(i)))) return false;

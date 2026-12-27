@@ -5,6 +5,7 @@ import { behind } from "../../core/bodies/fillers.js";
 import { Inputs, partSlots } from "../../core/bodies/inputs.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { blocksOf } from "../../core/bodies/walk.js";
+import { Quoted } from "../../core/operations/build.js";
 import { BreakExit, ContinueExit, Leave, Loop, Scope } from "../../core/operations/control.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
@@ -92,6 +93,7 @@ export function validOperands(rows: BodyRows): boolean {
     let marks = zeros(rows.slots.count());
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const op = rows.operations.at(new Id<OperationRow>(i)).operation;
+        if (is<Quoted>(op)) return false;
         if (is<Split>(op) && (!isTemporary(rows.slots.at(op.first)) || !isTemporary(rows.slots.at(op.second)))) return false;
         if (is<Borrow>(op)) {
             if (!op.access.same(rows.slots.at(op.result).content)) return false;
