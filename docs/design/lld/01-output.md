@@ -330,7 +330,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | JS_LIMIT | Constant is nested too deep | the constant or function requesting a value beyond 256 nested aggregates or filled arrays |
 | JS_EXPORT | Code outside cannot tell the members of T apart | an input or the result has a union whose members look the same, such as `int32 \| float64` or two record types |
 
-Name the export for a public JS conflict. Use `siteOf` at a failed use. Locate disposal at the originating departure or named owner, falling back to the containing declaration at an empty boundary. Give the marker site for a rejected attribute.
+Report a public JS conflict at `Entry.origin`, the name of the exported declaration or its exported spelling at a re-export. Use `siteOf` at a failed use. Locate disposal at the originating departure or named owner, falling back to the containing declaration at an empty boundary. Give the marker site for a rejected attribute.
 
 **Entries.** Reject an exposed hidden tag with `JS_EXPORT` at the export. Check transparent fields, elements, keys, values, tasks, sequences and callable signatures. `Shared` and `Mutex` are opaque. A class whose fields would expose a tag becomes opaque in every public declaration, including nested uses. Keep internal field checks. For `Box.x: int32 | float64`, declare a branded Box without x.
 
