@@ -293,7 +293,10 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
       cost.test.mjs           ours against Mojo written by hand
       cost/
         pairs.mjs             shared inputs, native controls, turns, times and allocations for the five groups
-        basics/               one group of functions, in Tsonic and by hand
+        basics/               arithmetic, text and call controls
+        growth/               text growth controls
+        lists/                list controls and the native spread
+        operations/           operation controls
         waits/                native cursors, task frames and the shared clock binding
         probes/               the programs of the measurements
           storage/            ownership, loans and release
