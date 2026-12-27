@@ -523,6 +523,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (this.records.scopes.builds) return true;
         const subject = this.records.subjects.slot(slot);
         if (!present(stateOf(this.records.subjects, held, subject))) return true;
+        if (!this.charge(1 + this.records.subjects.parts(subject), edge.operation, reports)) return false;
         const kept = this.records.recording;
         if (!this.readable(held, slot)) this.records.recording = kept.withoutFindings();
         const own = abandoning(this.records, held, subject, edge);
@@ -531,7 +532,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (!own.same(noReleases())) this.records.note(new Departure(scope, edge, own));
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);
-        return this.charge(1 + this.records.subjects.parts(subject), edge.operation, reports);
+        return true;
     }
 
     end(key: SubjectId): OperationId | null {
@@ -546,14 +547,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     forget(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
         const count = this.records.scopes.count(scope);
-        let work = count;
+        if (!this.charge(count + this.records.subjects.scopeParts(scope), operation, reports)) return false;
         for (let position: uint32 = 0; position < count; position += 1) {
             const subject = this.records.scopes.at(scope, position);
             held.set(subject, null);
             settle(this.records.subjects, held, subject);
-            work += this.records.subjects.parts(subject);
         }
-        return this.charge(work, operation, reports);
+        return true;
     }
 
     enter(this: mut<Ownership>, held: mut<Holdings>, choice: OperationId, taken: boolean): void {

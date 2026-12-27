@@ -125,3 +125,16 @@ test("prefix reuse accounts for the common suffix of a cleanup choice", async ()
     assert.equal(api.prefixAfterSelect(false), true);
     assert.equal(api.prefixAfterSelect(true), false);
 });
+
+test("ownership charges a scope end or lost result before any journal change", async () => {
+    const trace = await runner();
+    trace("export function f(): int32 { { const a = 1; const b = 2; } return 3; }", () => true);
+    const { chargeEnd } = await client;
+    for (const loss of [false, true]) for (const part of [false, true]) {
+        const cost = (loss ? 1 : 2) + Number(part);
+        for (let left = 0; left < cost; left++) {
+            assert.equal(chargeEnd(left, loss, part, 0), true, JSON.stringify({ left, loss, part }));
+        }
+        assert.equal(chargeEnd(cost, loss, part, cost), true, JSON.stringify({ cost, loss, part }));
+    }
+});

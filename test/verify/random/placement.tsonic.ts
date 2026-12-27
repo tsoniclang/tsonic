@@ -1,6 +1,6 @@
 import { ArrayBuild, Join, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
-import { Choose } from "../../../src/core/operations/control.js";
+import { Choose, Scope } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
 import { Arm, Facts, neverFails, type Verified, None, OperationFacts, Outcome, Use, UseDetails,
     useEnd } from "../../../src/core/bodies/verified.js";
@@ -75,7 +75,7 @@ export function constructionTrace(program: Program): string {
     return finishText(result);
 }
 
-import { InputSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
+import { InputSlot, localSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { Normal, ResolvedEffect } from "../../../src/core/bodies/ways.js";
 import { Possible, Replace, FirstStore, Occupied, Action, type ActionId, Flag, type FlagChange, type LivePlace, Release,
     RemainingParts, RunEnd, Select, Whole, always, reverseDeclaration, Completed, Impossible, Next, Route, Start, type Waiting,
@@ -118,7 +118,7 @@ import { solveComparisons } from "../../../src/verify/places/overlap.js";
 import { Records } from "../../../src/verify/places/records.js";
 import { verifyComparisons } from "../../../src/verify/state/evidence.js";
 import { afterOperation, beforeOperation, completedRoute, enteringBody, Points } from "../../../src/verify/state/recording.js";
-import { addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
+import { addField, addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
 
 function copiedInputs(size: uint32): Body {
     let rows = new BodyRows();
@@ -247,7 +247,7 @@ export function unrecordedPredecessors(): uint32 {
     return points.incoming(entry);
 }
 
-import { Edge, wayCompleted } from "../../../src/core/bodies/edge.js";
+import { Edge, wayCompleted, wayFailed } from "../../../src/core/bodies/edge.js";
 import { Origin, roleImplicitCopy } from "../../../src/core/storage/origin.js";
 
 // The suffix ends an owner that carries a mutable grant to the tested
@@ -336,4 +336,60 @@ export function distinctQuestions(): boolean {
         && table.request(7, 1, 1, compareGuard).same(c) && table.request(7, 1, 1, compareParent).same(d)
         && table.request(7, 1, 1, compareAccess).same(e) && table.request(7, 1, 1, compareLock).same(f)
         && table.paired(f, 1, 1) && !table.paired(d, 1, 1);
+}
+
+import { Counter } from "../../../src/diagnostics/counter.js";
+import { budgetWork } from "../../../src/diagnostics/dimensions.js";
+import { Reports } from "../../../src/diagnostics/reports.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
+import { Forward } from "../../../src/verify/checks/forward.js";
+import { Ownership } from "../../../src/verify/checks/ownership.js";
+import { Suppliers } from "../../../src/verify/effects/suppliers.js";
+import { Fallible } from "../../../src/verify/obligations/fallible.js";
+import { conditionsOf } from "../../../src/verify/places/conditions.js";
+import { empty, full, type State } from "../../../src/verify/state/state.js";
+import type { Subject } from "../../../src/verify/state/subjects.js";
+
+// Two live locals, one with a known field. A failed result loses only
+// its slot and field. A normal scope end also clears the other local.
+export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes: uint32): boolean {
+    let rows = new BodyRows();
+    rows.scopes.add(new ScopeMark());
+    const scope = rows.scopes.add(new ScopeMark());
+    const first = rows.slots.add(new Slot(localSlot, typeAt(0), ownedPassing, null, scope));
+    const second = rows.slots.add(new Slot(localSlot, typeAt(1), ownedPassing, null, scope));
+    let ids = new IdList<OperationRow>();
+    const inner = rows.block(ids);
+    const end = rows.operations.add(new OperationRow(at(3), new Scope(scope, inner)));
+    ids.append(end);
+    const block = rows.block(ids);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    let types = new Types();
+    addType(types, "nothing", false, "");
+    addField(types, 1, "owned");
+    addType(types, "nothing", false, "");
+    const evidence = new Answers("", types, "");
+    const effects = new Effects(0);
+    const course = new Course(body, effects, evidence, askRight);
+    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 100), new AnalysisLimits(128, 10000, 100),
+        new EvaluationLimits(100, 100, 1000));
+    let setup = new Reports(limits, new Counter(budgetWork, 10000));
+    const conditions = conditionsOf(course, course.fillers, setup);
+    if (conditions === null) return false;
+    const suppliers = new Suppliers(course.body.rows, course.fillers);
+    let fallible = new Fallible(course, suppliers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let walk = new Forward<Subject, State>(body, conditions, true);
+    const slot = rule.records.subjects.slot(first);
+    walk.facts.set(slot, full());
+    walk.facts.set(rule.records.subjects.slot(second), full());
+    if (part) walk.facts.set(rule.records.subjects.field(slot, 0), empty());
+    const before = walk.facts.mark();
+    let reports = new Reports(limits, new Counter(budgetWork, budget));
+    const ok = loss ? rule.lose(walk.facts, scope, new Edge(end, wayFailed), first, reports)
+        : rule.forget(walk.facts, scope, end, reports);
+    if (ok !== (changes !== 0) || ok === reports.stopped()) return false;
+    if (rule.records.returns.loses(end) !== (loss && ok)) return false;
+    if (ok && reports.spend(1)) return false;
+    return walk.facts.logged() === before + changes && walk.facts.mark() === before + changes;
 }
