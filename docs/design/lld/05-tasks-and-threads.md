@@ -88,7 +88,7 @@ On unread loss mark closed, detach each duty before its checked end and execute 
 
 A synchronous sequence uses a generator. Check done separately from value. For a retained input end at Start, prime exactly once at a private empty yield inside its protection, before the first user operation. That yield implements Start. It never becomes an item. A generator without such work needs no priming. Early close uses return once. If a body error and a synchronous close error must leave by the close error route, write the checked next loop with explicit close in finally. Do not silently use native for-of precedence.
 
-A native yield starts with no escaping error. Return enters finally. An injected throw uses ordinary handling. Use [part 4](04-functions.md#8-control-flow) for each transfer, including a failed end on close. No search from yield to enclosing handlers or loops.
+A native yield starts with no escaping error. Return enters finally. The sequence contract covers `next` and `return`. Programs cannot rely on `throw` of a native generator. Leave the generator unwrapped. Use [part 4](04-functions.md#8-control-flow) for each transfer, including a failed end on close. No search from yield to enclosing handlers or loops.
 
 ## 8. Async sequences
 

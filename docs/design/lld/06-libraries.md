@@ -422,7 +422,7 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 | a record type | an object with these fields |
 | a function | a function |
 | `Task<T>` | a `Promise` |
-| `Sequence<T>` | a generator: an iterator with `next` and `return` |
+| `Sequence<T>` | a generator with `next` and `return`. Declare `globalThis.Omit<globalThis.Generator<T, void, undefined>, "throw">`. Check a native generator as input and `for…of` as consumer. |
 | `AsyncSequence<T>` | an async iterable. Preserve identity for unchanged items. For changed items forward unread return and all opened requests as in [part 5](05-tasks-and-threads.md#8-async-sequences). |
 | a class without a body, of the category `handle` or `owner` | the object that the file made |
 | a class without a body, of the category `value` | an object with the declared fields |
