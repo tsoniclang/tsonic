@@ -146,7 +146,7 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
     Evidence     = (ordered uses, conversions, control answers, effects,
                     reach and completion, live places, supports, frames, permissions)
 
-**Typed reads.** In the compiler, `at(run, position)` on Program, Body or Verified gives the typed id from the run of that owner. `Body.operation(block, position)` gives an operation id. The logical `row(id)` query has one typed name per table, so a caller gets the indicated row without a cast.
+**Typed reads.** In the compiler, `at(run, position)` on Program, Body or Verified gives the typed id from the run of that owner. The entire run must fit in its pool and the position must be less than the count of the run. Check the extent before adding offsets, including when copying a run. An adjacent identity cannot satisfy an invalid position. `Body.operation(block, position)` gives an operation id. The logical `row(id)` query has one typed name per table, so a caller gets the indicated row without a cast.
 
 - Body uses `row`, `slot`, `place`, `step`, `taken`, `member`, `capture`, `element`. The first gives the operation row. Use `slotCount`, `operationCount`, `scopeCount`, `loopCount` and `placeCount` for their extents.
 - Verified uses `block`, `start`, `route`, `action`, `release`, `remaining`, `replacement`, `flag`, `change`, `exit`, `proof`, `closing`, `waiting`, `support`, `livePlace`, `frameRow`, `delivery`, `use`, `prefixRow`, `source`. Append `Count` to each of these names for the table size. For example, `startCount()` includes FailedEnd starts and `frameRowCount()` counts frames. The `frame(start)` and `prefix(write)` queries have their separate meanings in section 6.
