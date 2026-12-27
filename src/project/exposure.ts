@@ -109,7 +109,14 @@ export class Spellings {
         else this.seen.intern(name);
     }
     get(name: string, path: string): string {
-        return this.repeated.lookup(name) === null ? publicIdentifier(name) : qualified(path, name);
+        const word = publicIdentifier(name);
+        return this.repeated.lookup(name) === null ? word : qualified(path, word);
+    }
+    helper(name: string, path: string, suffix: string): string {
+        const proposed = concat(name, suffix);
+        const used = this.seen.lookup(proposed) !== null;
+        const chosen = used ? concat("ts0_helper_", publicIdentifier(proposed)) : publicIdentifier(proposed);
+        return this.repeated.lookup(name) === null ? chosen : qualified(path, chosen);
     }
 }
 
@@ -159,8 +166,8 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
             root.publicNames.add(new PublicName(row.target, second, representation));
             appendRow(item.aliases, second);
         }
-        if (layout.sliced(row.type)) root.publicNames.add(new PublicName(concat(row.target, "_Read"), concat(name, "_Read"), null));
-        if (tagged(program, row.type)) root.publicNames.add(new PublicName(loanName(row.type), concat(name, "_Loan"), null));
+        if (layout.sliced(row.type)) root.publicNames.add(new PublicName(concat(row.target, "_Read"), spellings.helper(row.source, row.path, "_Read"), null));
+        if (tagged(program, row.type)) root.publicNames.add(new PublicName(loanName(row.type), spellings.helper(row.source, row.path, "_Loan"), null));
         appendRow(result, move(item));
     }
     return move(result);

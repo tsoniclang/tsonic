@@ -74,7 +74,7 @@ export function publicIdentifier(text: string): string {
     return findUnits(keywords, concat(" ", concat(word, " ")), 0) === null ? word : concat("r#", word);
 }
 
-export function qualified(path: string, name: string): string {
+export function qualified(path: string, identifier: string): string {
     let result = "";
     let start: uint32 = 0;
     for (;;) {
@@ -83,7 +83,7 @@ export function qualified(path: string, name: string): string {
         const suffix = end === null && limit >= start + 3 && startsAt(path, limit - 3, ".ts");
         const part = sliceUnits(path, start, suffix ? limit - 3 : limit);
         if (part !== null) result = concat(result, concat(publicIdentifier(part), "::"));
-        if (end === null) return concat(result, publicIdentifier(name));
+        if (end === null) return concat(result, identifier);
         start = end + 1;
     }
 }
