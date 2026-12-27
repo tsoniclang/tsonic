@@ -32,6 +32,7 @@ test("every permutation and subset consumes each winner once", () => {
 });
 
 test("fixed order has no selection, variable order shares the round", () => {
+    assert.equal(size(2, true), 3); // two guarded owners and one comparison
     for (const width of [2, 4, 12, 30]) {
         assert.equal(size(width, false), width);
         assert.ok(size(width, true) <= 2 * width * width + width);

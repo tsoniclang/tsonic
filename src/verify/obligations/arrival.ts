@@ -69,9 +69,35 @@ export class Remaining {
         return lists.fork(field, win, skip);
     }
 
+    // Both orders share the owner steps. With only one occupant the
+    // comparison can have either value. The absent owner skips its end.
+    private pair(lists: mut<Lists>): ListId | null {
+        let first: uint32 | null = null;
+        let second: uint32 | null = null;
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            if (!this.open(i)) continue;
+            if (first === null) first = i;
+            else if (second === null) second = i;
+            else return null;
+        }
+        if (first === null || second === null) return null;
+        const flag = this.earlier.lookup(first, second);
+        if (flag === null) return null;
+        const a = lists.owner(this.field(first), this.sure.at(first) === 0);
+        const b = lists.owner(this.field(second), this.sure.at(second) === 0);
+        const newer = lists.append(b, a);
+        const older = lists.append(a, b);
+        return lists.fork(new Id<Subject>(flag), newer, older);
+    }
+
     // Use the same decision graph after success and after a failed end.
     // The winner's presence flag is cleared before its release starts.
     rounds(lists: mut<Lists>, result: mut<IdList<ListRow>>): void {
+        const pair = this.pair(lists);
+        if (pair !== null) {
+            result.append(pair);
+            return;
+        }
         let round = noReleases();
         for (let n = this.count(); n > 0; n -= 1) {
             if (this.open(n - 1)) round = this.candidate(lists, n - 1, round);
