@@ -1,6 +1,6 @@
-import { ArrayBuild, Join, Widen } from "../../../src/core/operations/build.js";
+import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
-import { Choose, Scope } from "../../../src/core/operations/control.js";
+import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
 import { Arm, Facts, neverFails, type Verified, None, OperationFacts, Outcome, Use, UseDetails,
     useEnd } from "../../../src/core/bodies/verified.js";
@@ -75,7 +75,7 @@ export function constructionTrace(program: Program): string {
     return finishText(result);
 }
 
-import { InputSlot, localSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
+import { InputSlot, localSlot, resultSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { Normal, ResolvedEffect } from "../../../src/core/bodies/ways.js";
 import { Possible, Replace, FirstStore, Occupied, Action, type ActionId, Flag, type FlagChange, type LivePlace, Release,
     RemainingParts, RunEnd, Select, Whole, always, reverseDeclaration, Completed, Impossible, Next, Route, Start, type Waiting,
@@ -106,7 +106,7 @@ export function stores(program: Program): string {
 }
 
 import { IdList } from "../../../src/base/identity/list.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type PlaceId, type Step } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
@@ -392,4 +392,59 @@ export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes:
     if (rule.records.returns.loses(end) !== (loss && ok)) return false;
     if (ok && reports.spend(1)) return false;
     return walk.facts.logged() === before + changes && walk.facts.mark() === before + changes;
+}
+
+import { OwnerStep } from "../../../src/verify/places/lists.js";
+import { Departure } from "../../../src/verify/places/journal.js";
+
+// A constructor with a whole receiver (no fields) and one owned input.
+// If input cleanup fails, the receiver has not reached the caller.
+export function receiverOnFailure(fails: boolean): boolean {
+    let rows = new BodyRows();
+    const root = rows.scopes.add(new ScopeMark());
+    const input = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, root));
+    const result = rows.slots.add(new Slot(resultSlot, typeAt(1), ownedPassing, null, root));
+    let ids = new IdList<OperationRow>();
+    ids.append(rows.operations.add(new OperationRow(at(0), new Begin(result, typeAt(1)))));
+    const leave = rows.operations.add(new OperationRow(at(1), new Leave(new ReturnExit(result))));
+    ids.append(leave);
+    const block = rows.block(ids);
+    const inputs = rows.pool.single(input);
+    const body = new Body(move(rows), inputs, new Run<Slot>(0, 0), new Result(typeAt(1), ownedPassing), block);
+    let types = new Types();
+    addType(types, "release", false, fails ? "unreliable" : "");
+    addType(types, "release", false, "");
+    const evidence = new Answers("", types, "");
+    const effects = new Effects(0);
+    const course = new Course(body, effects, evidence, askRight);
+    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 100), new AnalysisLimits(128, 10000, 100),
+        new EvaluationLimits(100, 100, 1000));
+    let reports = new Reports(limits, new Counter(budgetWork, 10000));
+    const conditions = conditionsOf(course, course.fillers, reports);
+    if (conditions === null) return false;
+    const suppliers = new Suppliers(course.body.rows, course.fillers);
+    let fallible = new Fallible(course, suppliers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let walk = new Forward<Subject, State>(body, conditions, true);
+    rule.begin(walk.facts);
+    if (!walk.run(course, rule, reports) || reports.stopped() || rule.records.returns.loses(leave)) return false;
+    let ended = false;
+    let delivered = false;
+    for (let i: uint32 = 0; i < rule.records.journal.count(); i += 1) {
+        const row = rule.records.journal.at(i);
+        if (!is<Departure>(row) || !row.edge.operation.same(leave)) continue;
+        const list = rule.records.lists.at(row.releases);
+        const id = list.step;
+        if (id === null || list.rest === null || list.rest.position !== 0 || !row.scope.same(root)) return false;
+        const step = rule.records.lists.step(id);
+        if (!is<OwnerStep>(step) || step.flagged) return false;
+        if (row.edge.way.same(wayFailed)) {
+            if (ended || !step.subject.same(rule.records.subjects.slot(result))) return false;
+            ended = true;
+        } else {
+            if (delivered || !step.subject.same(rule.records.subjects.slot(input))) return false;
+            delivered = true;
+        }
+    }
+    return delivered && ended === fails;
 }

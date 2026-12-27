@@ -34,7 +34,7 @@ import { Escapes } from "../effects/escapes.js";
 import { type ListId, noReleases } from "../places/lists.js";
 import type { Recording } from "../state/recording.js";
 import { type Holdings, Records } from "../places/records.js";
-import { abandoning, replaced, replacedPart, Request } from "../releases/release.js";
+import { abandoning, contribution, replaced, replacedPart, Request } from "../releases/release.js";
 import { givenBy } from "../state/returns.js";
 import type { Rule } from "../effects/rule.js";
 import { Standing } from "../releases/standing.js";
@@ -516,19 +516,27 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return true;
     }
 
-    // The exit of the scope releases what is left after its own list, as that of the root scope does without a region. An error can
-    // also come from further out, when the result has gone through the region, so the release asks a flag. An object that the body
-    // builds is still there.
+    // A constructor keeps its receiver through handlers and finalizers.
+    // A failed root end prevents delivery and ends it as on any escaping error.
     lose(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
-        if (this.records.scopes.builds) return true;
+        const building = this.records.scopes.builds;
+        if (building && !scope.same(rootScope())) return true;
         const subject = this.records.subjects.slot(slot);
         if (!present(stateOf(this.records.subjects, held, subject))) return true;
         if (!this.charge(1 + this.records.subjects.parts(subject), edge.operation, reports)) return false;
-        const kept = this.records.recording;
-        if (!this.readable(held, slot)) this.records.recording = kept.withoutFindings();
-        const own = abandoning(this.records, held, subject, edge);
-        this.records.recording = kept;
-        this.records.returns.lose(edge.operation);
+        let own: ListId;
+        if (building) {
+            let call = new Request(scope, edge, reports, true);
+            const end = contribution(this.records, held, subject, call);
+            if (end === null) return false;
+            own = end;
+        } else {
+            const kept = this.records.recording;
+            if (!this.readable(held, slot)) this.records.recording = kept.withoutFindings();
+            own = abandoning(this.records, held, subject, edge);
+            this.records.recording = kept;
+            this.records.returns.lose(edge.operation);
+        }
         if (!own.same(noReleases())) this.records.note(new Departure(scope, edge, own));
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);

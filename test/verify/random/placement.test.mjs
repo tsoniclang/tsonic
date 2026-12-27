@@ -138,3 +138,9 @@ test("ownership charges a scope end or lost result before any journal change", a
         assert.equal(chargeEnd(cost, loss, part, cost), true, JSON.stringify({ cost, loss, part }));
     }
 });
+
+test("the failed root end of a constructor input releases the receiver exactly once", async () => {
+    const api = await compileClient("test/verify/random/placement.tsonic.ts");
+    assert.equal(api.receiverOnFailure(false), true);
+    assert.equal(api.receiverOnFailure(true), true);
+});
