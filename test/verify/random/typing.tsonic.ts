@@ -248,3 +248,25 @@ export function nestedEnds(program: Program): string {
     }
     return "ok";
 }
+
+import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import type { Entry } from "../../../src/program/rows/boundary.js";
+import { appendRow, createList } from "../../../src/platform/list.js";
+import { laidOut } from "../../../src/core/storage/layout.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+
+export function demandEvidence(program: Program): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) return "selection";
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const demand = rowAt(selected.demand, i);
+        const type = demand.subject;
+        if (!is<Id<TypeRow>>(type) || !laidOut(program.types.kind(type))) continue;
+        if (!program.rows.hasEvidence(type)) return demand.reason;
+        program.copies(type);
+        program.cleanup(type);
+    }
+    return "ok";
+}
