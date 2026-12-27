@@ -1,3 +1,4 @@
+import { assemblyInstance } from "./platform.js";
 import { kindStaticValue, kindUInt32 } from "@types/domains/domains";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Run } from "@core/storage/run";
@@ -19,6 +20,12 @@ export function platformOwner(program: Program, type: TypeId): boolean {
     if (row === null || row.form.device || row.form.reference) return false;
     const category = row.form.category;
     return category !== null && category.called("owner") && !program.copies(type);
+}
+
+export function clrHandle(program: Program, id: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
+    return program.types.argumentCount(id) === 0 || program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
 }
 
 export function nativeHandle(program: Program, type: TypeId): boolean {

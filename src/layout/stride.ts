@@ -4,8 +4,8 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindArray, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindFloat16, kindBFloat16,
     kindInt32, kindUInt32, kindFloat32, kindInt64, kindUInt64, kindFloat64, kindString, kindError, kindList,
-    kindSlice, kindCallable, kindInterface, kindMap, kindSet, kindUnion, kindAbsence, kindNever } from "@types/domains/domains";
-import { opaqueValue, fieldAt, inlineCount, ownStruct } from "./class.js";
+    kindSlice, kindCallable, kindInterface, kindMap, kindSet, kindUnion, kindAbsence, kindNever, kindUnknown } from "@types/domains/domains";
+import { clrHandle, opaqueValue, fieldAt, inlineCount, ownStruct } from "./class.js";
 import { type Shapes, separate } from "./size.js";
 
 class Stride implements ImplicitlyCopyable {
@@ -48,6 +48,7 @@ function shape(shapes: Shapes, id: TypeId): Stride {
     const width = scalar(program, id);
     if (width !== 0) return new Stride(width, width, false);
     const k = program.types.kind(id);
+    if (k.same(kindUnknown) || clrHandle(program, id)) return new Stride(24, 8, true);
     if (k.same(kindList) || k.same(kindString) || k.same(kindError)) return new Stride(16, 8, true);
     if (k.same(kindSlice)) return new Stride(16, 8, false);
     if (k.same(kindCallable) || k.same(kindInterface)) return new Stride(40, 8, true);

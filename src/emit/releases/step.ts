@@ -1,9 +1,9 @@
 import { type Shapes, separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
-import { fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
+import { clrHandle, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { wide, clrHandle, nativeBlock, storage } from "../../layout/shape.js";
+import { wide, nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, type Field, type Cleanup, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";

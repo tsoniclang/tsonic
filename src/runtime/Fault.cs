@@ -1,9 +1,32 @@
 #nullable enable
+using System;
+
 namespace Tsonic.Generated;
 
-internal sealed class Fault : global::System.Exception
+// One immutable claim belongs to the exception throughout its managed
+// lifetime. Reads may outlive the exception, so each receives a claim.
+internal sealed class Fault : Exception
 {
-    internal readonly string[]? Chunks;
-    internal Fault(string message) : base(message) {}
-    internal Fault(string[] parts) : base(parts[0]) { Chunks = parts; }
+    private Text message;
+
+    internal Fault(Text owned, Exception? cause = null) : base(null, cause) { message = owned; }
+    internal Fault(string value) : this(Text.Import(value)) {}
+    ~Fault() { message.End(); }
+
+    internal Text Read()
+    {
+        var value = message.Copy();
+        GC.KeepAlive(this);
+        return value;
+    }
+
+    public override string Message
+    {
+        get
+        {
+            var value = Text.Export(message);
+            GC.KeepAlive(this);
+            return value;
+        }
+    }
 }

@@ -2,10 +2,10 @@ import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { assemblyInstance, className } from "./platform.js";
+import { className } from "./platform.js";
 import { fits, tracked } from "./stride.js";
 import { Shapes, ShapeTable, separate } from "./size.js";
-import { opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
+import { clrHandle, opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
@@ -320,12 +320,6 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
     result.smallElement = part.small();
     result.textElement = text || part.textElement;
     return result;
-}
-
-export function clrHandle(program: Program, id: TypeId): boolean {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
-    if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
-    return program.types.argumentCount(id) === 0 || program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
 }
 
 export function managedType(): Type {

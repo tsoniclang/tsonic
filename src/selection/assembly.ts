@@ -1,11 +1,11 @@
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { fieldAt, fieldRun } from "../layout/class.js";
+import { clrHandle, fieldAt, fieldRun } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
 import { kindUnknown } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
-import { clrHandle, managedType } from "../layout/shape.js";
+import { managedType } from "../layout/shape.js";
 import { tagged, absence, armTag } from "../layout/union.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";

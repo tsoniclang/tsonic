@@ -370,6 +370,7 @@ this list against the checkout in both directions.
         dispatcher.test.mjs
         probe.mjs
         runtime.test.mjs
+        values.test.mjs
       support/
         project.mjs
         adapter.mjs
