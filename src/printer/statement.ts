@@ -487,7 +487,7 @@ function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     if (forwarded !== null) return relay(out, tree, row, forwarded);
     const label = decimal(row.loop.label);
     const request = row.request;
-    out.text("match tsonic_runtime::sequence::walk(&mut ");
+    out.text(row.routes.count === 0 ? "match tsonic_runtime::sequence::relay(&mut " : "match tsonic_runtime::sequence::walk(&mut ");
     out.text(binding(tree, request.source));
     out.text(", &mut |value| {");
     out.depth += 1;
