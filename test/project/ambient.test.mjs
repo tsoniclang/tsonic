@@ -166,3 +166,10 @@ test("an ambient type-only route cannot make the constructor available", () => {
         assert.deepEqual(forwarded(order, "export type Fixed = int32[C.size];").codes, ["LINK09"]);
     }
 });
+
+test("an ambient module never asks itself to explain a local export", () => {
+    const project = begin("export { now };");
+    api.mapModule(project, "app", "g", "app", "a.ts");
+    api.useAmbient(project, "app", "g", "tsonic.json", 0, 3);
+    assert.deepEqual(check(project).codes, ["LINK03"]);
+});
