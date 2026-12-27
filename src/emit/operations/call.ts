@@ -12,7 +12,7 @@ import type { Slot } from "@core/storage/slot";
 import { sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake, builtUnknown } from "@types/builtins/operations";
+import { builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction } from "../values/text.js";
@@ -143,11 +143,11 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         return new Assign(frame.name(slot), tree.expressions.add(error));
     }
     if (is<BuiltInTarget>(target)) {
-        if (target.operation.family.same(builtUnknown.family)) {
-            const result = row.result;
-            const op = unknownCall(tree, program, target, args);
-            if (result === null || op === null) return null;
-            return new Assign(frame.name(result), tree.expressions.add(op));
+        const unknown = unknownCall(tree, program, target, args);
+        if (unknown !== null) {
+            const slot = row.result;
+            if (slot === null) return null;
+            return new Assign(frame.name(slot), tree.expressions.add(unknown));
         }
         if (target.operation.same(builtRewrite) || target.operation.same(builtRewriteAll)) {
             const result = row.result;

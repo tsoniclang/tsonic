@@ -243,14 +243,14 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     let names = new IdList<Binding>();
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const field = forms.program.types.input(type, i);
-        const expected = contentType(tree, forms, field.type, field.access, true);
+        const field = forms.program.types.parameterType(type, i);
+        const expected = contentType(tree, forms, field, forms.program.types.parameterAccess(type, i), true);
         if (expected === null) return null;
         const name = tree.bindings.add(new Binding(0, "arg", false, null));
         names.append(name);
         const variable = tree.expressions.add(new Variable(name));
         const conversion = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, i);
-        const part = argument(tree, forms, variable, conversion, new Side(field.type, expected, false, true));
+        const part = argument(tree, forms, variable, conversion, new Side(field, expected, false, true));
         if (part === null) return null;
         args.append(part);
     }

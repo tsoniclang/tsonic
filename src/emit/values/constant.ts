@@ -12,7 +12,7 @@ import { type Forms, valueType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { plain } from "../adapters/plain.js";
 import { literalPattern } from "./pattern.js";
-import { StaticConstant, PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type Constant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import { PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type Constant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -31,8 +31,8 @@ export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expr
     if (is<PatternConstant>(row)) return literalPattern(tree, program, id, row);
     if (is<CallableConstant>(row)) return tree.expressions.add(plain(forms, row));
     if (is<AggregateConstant>(row)) return aggregate(tree, forms, row);
-    if (is<FilledConstant>(row)) return zeros(tree, forms, row.type, row);
     if (is<TextConstant>(row)) return tree.expressions.add(new TextValue(row.value, true));
+    if (is<FilledConstant>(row)) return zeros(tree, forms, row.type, row);
     if (!is<ScalarConstant>(row)) return null;
     const type = scalarType(row.value.kind);
     if (type === null) return null;
@@ -154,6 +154,7 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): St
 export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
     const row = forms.program.value(id);
     const stored = constantType(row);
+    if (stored === null && !is<TextConstant>(row)) return null;
     const type = stored === null ? new Type("tsonic_runtime::Text", null, null, null) : valueType(tree, forms, stored);
     if (type === null) return null;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
@@ -172,7 +173,6 @@ function constantType(row: Constant): TypeId | null {
     if (is<AbsentConstant>(row)) return row.type;
     if (is<AggregateConstant>(row)) return row.type;
     if (is<FilledConstant>(row)) return row.type;
-    if (is<StaticConstant>(row)) return row.type;
     if (is<PatternConstant>(row)) return row.type;
-    return row.type;
+    return null;
 }

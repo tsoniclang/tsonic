@@ -35,8 +35,7 @@ export class Layout {
     private readonly clones: Uint32Vector;
     bitwise(type: TypeId): boolean { return this.clones.at(type.position) === 0; }
 
-    private readonly loans: Uint32Vector;
-    carriesLoan(type: TypeId): boolean { return this.loans.at(type.position) !== 0; }
+    carriesLoan(type: TypeId): boolean { return this.selection.contents.containsLoan(type); }
 
     private readonly local: Uint32Vector;
     independent(type: TypeId): boolean { return this.local.at(type.position) === 0; }
@@ -76,7 +75,7 @@ export class Layout {
             if (program.types.kind(row.concrete).same(kindSlice)) slices.replace(row.seen.position, 1);
         }
         this.slices = move(slices);
-        const places = placesOf(program);
+        const places = placesOf(program, selection.contents);
         this.boxes = new Boxes(places);
         this.clones = needsClone(program, places, this.boxes);
         this.test = context.test;
@@ -91,25 +90,22 @@ export class Layout {
         this.owners = new SharedOwners(program, selection);
         const contents: borrow<TypeContents> = selection.contents;
         let local = zeros(program.types.count());
-        let loans = zeros(program.types.count());
         let native = zeros(program.types.count());
         // Unlock and make a last-owner transition at the exact planned edge,
         // including when the payload has no hook of its own.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
-            if (contents.reads(type) || contents.changes(type)) loans.replace(i, 1);
             // A native lifetime bound needs a proof even for an erased
             // pointer. An external type can supply its own explicit marker.
             const row: borrow<ClassLayout | null> = program.classLayout(type);
-            if (loans.at(i) !== 0 || contents.functions(type) || contents.interfaces(type) ||
+            if (contents.containsLoan(type) || contents.functions(type) || contents.interfaces(type) ||
                 (row !== null && row.form.external !== null) || kind.same(kindSlice) ||
                 kind.same(kindTask) || steps(kind)) local.replace(i, 1);
             if (contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         contents.named().spread(local);
         this.local = move(local);
-        this.loans = move(loans);
         this.releasing = new Releasing(program, selection, native);
         this.selection = selection;
     }

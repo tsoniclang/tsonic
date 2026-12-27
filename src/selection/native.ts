@@ -7,7 +7,7 @@ import { appendRow, createList, type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList } from "@types/domains/domains";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { PassingMode, TypeId, TypeRow } from "@types/rows/type-rows";
 import { pointer } from "../layout/loan.js";
 import { scalarType } from "../layout/shape.js";
 import { concat, decimal } from "../platform/format.js";
@@ -109,8 +109,9 @@ export function externalSites(program: Program): List<ExternalSite> {
 
 export function externalTypes(program: Program): List<ExternalType> {
     let result = createList<ExternalType>();
-    for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
-        const layout = program.rows.classes.at(new Id<ClassLayout>(i));
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
+        if (layout === null) continue;
         const id = layout.form.external;
         if (id !== null) appendRow(result, new ExternalType(program, id, layout));
     }

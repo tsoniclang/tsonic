@@ -20,8 +20,9 @@ function operation(program: Program, target: BuiltInTarget): string | null {
     if (op.same(builtIsAbsent)) return "tsonic_runtime::Unknown::is_absent";
     if (op.same(builtAsTruth)) return "tsonic_runtime::Unknown::truth";
     if (op.same(builtAsText)) return "tsonic_runtime::Unknown::text";
+    if (!op.same(builtAsNumber)) return null;
     const type = scalarType(kind);
-    if (!op.same(builtAsNumber) || type === null) return null;
+    if (type === null) return null;
     return concat("tsonic_runtime::Unknown::number::<", concat(type.name, ">"));
 }
 

@@ -1,7 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { mut } from "@platform/core";
-import { scalarType } from "../../layout/shape.js";
+import { numericType } from "../../layout/shape.js";
 import { concat, decimal } from "../../platform/format.js";
 import { Binary, Builtin, Cast, Method, Minus, Negated, type Expression, TextValue } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
@@ -9,7 +9,7 @@ import type { Arithmetic, Convert, Unary } from "@core/operations/compute";
 import { opPower, opShiftLeft, opShiftRight, opShiftRightUnsigned, opNegate, opPositive, opAdd, opSubtract, opMultiply, opBitAnd, opBitOr, opBitXor, opDivide, opRemainder } from "@syntax/tokens/operators";
 import { signedInteger, widthOf } from "@types/domains/numbers";
 import { domainBFloat16, domainFloat16, type NumericDomain } from "@names/declarations/standard";
-import { floating, Kind } from "@types/domains/domains";
+import { floating } from "@types/domains/domains";
 import { modeChecked, type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "@types/domains/operators";
 import { type BinaryOperator,
@@ -56,7 +56,7 @@ export function checked(tree: mut<Tree>, row: Arithmetic, left: Id<Expression>, 
     let args = new IdList<Expression>();
     let path = "tsonic_runtime::number::checked";
     if (op.same(opDivide) || op.same(opRemainder) || op.same(opShiftLeft) || op.same(opShiftRight) || op.same(opShiftRightUnsigned)) {
-        const type = scalarType(new Kind(row.domain));
+        const type = numericType(row.domain);
         if (type === null) return null;
         const name = operationName(row);
         path = concat("tsonic_runtime::number::", concat(type.name, name));
@@ -102,7 +102,7 @@ export function single(tree: mut<Tree>, row: Unary, value: Id<Expression>, place
 
 export function convert(tree: mut<Tree>, row: Convert, value: Id<Expression>, place: string): Id<Expression> | null {
     if (row.from.same(row.to)) return value;
-    const to = scalarType(new Kind(row.to));
+    const to = numericType(row.to);
     if (to === null) return null;
     let source = value;
     if (small(row.from)) source = tree.expressions.add(new Method(value, "to_f64"));

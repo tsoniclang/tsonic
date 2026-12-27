@@ -34,17 +34,6 @@ export class Position implements ImplicitlyCopyable {
 
 function parameter(program: Program, code: Verified, at: Position): Input | null {
     const target = at.call.target;
-    if (is<ValueTarget>(target)) {
-        const callee = target.callee;
-        if (is<Id<Slot>>(callee)) {
-            const row = program.types.input(code.body.slot(callee).type, at.index);
-            return new Input(row.type, row.access);
-        }
-        const fn = program.value(callee);
-        if (!is<CallableConstant>(fn)) return null;
-        const row = program.types.input(fn.type, at.index);
-        return new Input(row.type, row.access);
-    }
     if (is<SlotTarget>(target)) {
         const receiver = code.body.taken(code.body.at(at.call.inputs, 0));
         if (!is<Id<Slot>>(receiver)) return null;
@@ -69,6 +58,15 @@ export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: 
         }
         if (!target.operation.inputs.at(at.index).read()) return constant(tree, new Forms(program, frame.layout), at.id);
         return addressOfConstant(tree, frame, program, at.id, !at.waits);
+    }
+    if (is<ValueTarget>(target)) {
+        const type = callableType(program, code, target);
+        if (type === null) return null;
+        const access = program.types.parameterAccess(type, at.index);
+        if (access.mutable()) return null;
+        if (access.owned()) return constant(tree, new Forms(program, frame.layout), at.id);
+        const parameterType = program.types.parameterType(type, at.index);
+        return readConstant(tree, frame, program, new ConstantRead(parameterType, at.id, !at.waits));
     }
     const input = parameter(program, code, at);
     if (input === null || input.content.mutable()) return null;
@@ -106,14 +104,19 @@ function addressOfConstant(tree: mut<Tree>, frame: Frame, program: Program, id: 
     return tree.expressions.add(new Address(place, false, reference));
 }
 
+function callableType(program: Program, code: Verified, target: ValueTarget): TypeId | null {
+    const callee = target.callee;
+    if (is<Id<Slot>>(callee)) return code.body.slot(callee).type;
+    const fn = program.value(callee);
+    return is<CallableConstant>(fn) ? fn.type : null;
+}
+
 export function returnsInput(program: Program, code: Verified, call: Call, index: uint32): boolean {
     const target = call.target;
     if (is<Id<InstanceKey>>(target)) return lendsInput(program, program.instance(target).signature, index);
     if (is<ValueTarget>(target)) {
-        const callee = target.callee;
-        if (is<Id<Slot>>(callee)) return lends(program.types.resultBinding(code.body.slot(callee).type), false, index);
-        const fn = program.value(callee);
-        return is<CallableConstant>(fn) && lends(program.types.resultBinding(fn.type), false, index);
+        const type = callableType(program, code, target);
+        return type !== null && lends(program.types.resultBinding(type), false, index);
     }
     if (is<SlotTarget>(target) && index !== 0) {
         const receiver = code.body.taken(code.body.at(call.inputs, 0));
