@@ -416,4 +416,4 @@ Include a specialized waiter with a different target frame, ready and delayed fa
 | a sender that goes away, two waits for one descriptor, a closed pipe, interruption before and after collection, both directions and one side still open, a number of a descriptor that is used again, a regular file, six failed worker creations under Linux `RLIMIT_NPROC` (Darwin limits processes only), 200 results of threads, work that fails, work that is closed while it runs, work that runs when the loop ends, a handler that fails, also during a wait, or cancels itself, a state | runtime: `loop` |
 | idle time off until requested, unchanged on repeated requests, excluding zero-time polls and active work, including a 20 ms wait | runtime: `poller` |
 | interruption before the first wait, invalid descriptors, a reader still waiting after a writer completes or is cancelled, and a private kqueue on Darwin | runtime: `poller` |
-| items of a sequence, five nested awaits | cost |
+| items, five nested awaits, delegation, recursion, passing, storage, restart after break, ready and suspended iteration | part 8 §6, cost |
