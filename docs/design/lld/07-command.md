@@ -20,7 +20,10 @@ package folder, even when several paths identify the same installation.
 | `manifest.ts` | Supply C# manifest fields with the shared command JSON functions. |
 | `settings.ts` | Read requested public names. No .NET options. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
-| `links.ts` | Translate member and native file references into backend links by declaration id. |
+| `links.ts` | Publish assembly descriptions, omissions and their metadata to Answer. |
+| `native.ts` | Bind the selected native source and transfer assembly spellings and conversions. |
+| `providers.ts` | Own SDK evaluations, project references, package paths and supplier identities. |
+| `fields.ts` | Check closed native signatures, visible fields and supplier namespaces with the SDK inspector. |
 | `setup.ts` | Supply the XML block and https://tsonic.org/handbook/csharp/build/ for `new csharp`, `help csharp` and project findings. |
 | `build.ts` | Print the next command as text. |
 
@@ -151,7 +154,7 @@ Never run build targets or infer evaluated values from raw XML.
 2. Evaluate the SDK and target framework once per check or build, including
    projects without imports. The MSBuild property query needs no restore.
    For assembly imports `describe` reads the pack and assets and answers platform
-   names from installed metadata. No compiler invocation. A missing prerequisite for
+   names from installed metadata. No compilation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.
    Preserve asset-read failures with their originating project for this diagnosis.
 3. Give [part 1](01-output.md) Program and the ordered choices. Use its
@@ -162,18 +165,21 @@ Never run build targets or infer evaluated values from raw XML.
    library checks all its modules without emission. Its `build` exits 2.
    Otherwise `build` replaces the marked folder using shared staging and
    recovery. Never update selected files in place. A refusal leaves the old
-   output intact. A later successful build replaces even `bin`, `obj` and
+   output intact. The entire folder belongs to Tsonic. Keep hand-written inputs elsewhere.
+   A later successful build replaces even `bin`, `obj` and
    `publish` inside it. Move a binary to be kept elsewhere.
-5. Print `dotnet build -c Release` as text. The only SDK invocation is
-   the MSBuild evaluation above. No project, targets or props file is written.
+5. Print `dotnet build -c Release` as text. Use the SDK only for evaluation
+   and declaration inspection. No project, targets or props file is written.
 
 ### Existing inputs and SDK evaluation
 
 Evaluate project configuration only on trusted projects, imports and SDKs.
 Reading existing PE bytes is passive. Evaluating a project can execute
 imported logic. Producing metadata can run third-party code. An offline
-cache supplies no isolation. The command requests properties and items
-without a target. It never refreshes the data. Local C# compiles alongside
+cache supplies no isolation. For properties and items, MSBuild runs only
+`PrepareProjectReferences` and `AddImplicitDefineConstants` as inspection
+targets. They select project frameworks and symbols without a build.
+Imported hooks may run. Skip package asset resolution. Never refresh input data. Local C# compiles alongside
 the generated sources. Never ask for a prior assembly for those sources.
 
 Before accepting package assets, compare the evaluated direct PackageReference
