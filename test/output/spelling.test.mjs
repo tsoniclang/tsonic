@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { emit } from "./source.mjs";
+import { runClient } from "../support/build.mjs";
+
+const keywords = [
+    "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match",
+    "mod move mut pub ref return self Self static struct super trait true type unsafe use where while",
+    "abstract become box do final gen macro override priv try typeof unsized virtual yield",
+].join(" ").split(" ");
+const unusual = ["_", "$x", "ts0_36_120_"];
+const words = [...keywords, ...unusual];
+const restricted = new Set("await break const continue else enum false for if in let return static super true while do try typeof yield".split(" "));
+
+function external(name) {
+    if (["crate", "Self", "self", "super", ...unusual].includes(name)) {
+        return "ts0_" + [...name].map(c => c.codePointAt(0) + "_").join("");
+    }
+    return "r#" + name;
+}
+
+test("Rust reserved words remain distinct as exports and as fields of one type", () => {
+    const fields = words.map(k => k + ": int32").join("; ");
+    // The constructor follows RecordLayout (part 2 §3). Exercise a different source order.
+    const values = words.toSorted().map(k => words.indexOf(k) + 1);
+    const aliases = words.map((k, i) => `function f${i}(x: Keys): int32 { return x.${k}; } export { f${i} as ${k} };`);
+    const { project, diagnostic } = emit("export type Keys = {" + fields + "};\n" + aliases.join("\n"));
+    assert.equal(diagnostic, null);
+    const calls = words.map((k, i) => `
+        assert_eq!(library::${external(k)}(&keys), ${i + 1});
+        assert_eq!(*keys.get_${external(k).replace(/^r#/, "")}(), ${i + 1});`);
+    runClient(project, `fn main() {
+        let keys = library::types::Keys::new(${values.join(", ")});
+        ${calls.join("\n")}
+    }`);
+});
+
+test("every legal binding survives in a parameter and local, illegal ones stop before emission", () => {
+    const functions = [], calls = [];
+    for (const [i, name] of words.entries()) {
+        const parameter = `export function arg${i}(${name}: int32): int32 { return ${name}; }`;
+        const local = `export function val${i}(x: int32): int32 { const ${name} = x; return ${name}; }`;
+        if (restricted.has(name)) {
+            assert.throws(() => emit(parameter), /SYN05/);
+            assert.throws(() => emit(local), /SYN05/);
+        } else {
+            functions.push(parameter, local);
+            calls.push(`assert_eq!(library::arg${i}(library::val${i}(${i})), ${i});`);
+        }
+    }
+    const { project, diagnostic } = emit(functions.join("\n"));
+    assert.equal(diagnostic, null);
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+});
+
+test("classes named like Rust prelude types coexist with generated uses of those types", () => {
+    const types = ["Vec", "Option", "String", "Result"];
+    const functions = types.map(t => `
+export class ${t} { n: int32; constructor(n: int32) { this.n = n; } }
+export function make${t}(x: int32[]): ${t} { return new ${t}(x[0]); }
+export function read${t}(x: ${t}): int32 | null { return x.n; }`);
+    const { project, diagnostic } = emit(functions.join("\n"));
+    assert.equal(diagnostic, null);
+    const calls = types.map(t => `
+        let item: library::types::${t} = library::make${t}(&vec![7]).unwrap();
+        assert_eq!(library::read${t}(&item), Some(7));`);
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+});
+
+const arithmetic = {
+    "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b,
+    "/": (a, b) => a / b, "%": (a, b) => a % b, "**": (a, b) => a ** b,
+};
+const whole = {
+    ...arithmetic, "&": (a, b) => a & b, "|": (a, b) => a | b, "^": (a, b) => a ^ b,
+    "<<": (a, b) => a << b, ">>": (a, b) => a >> b, ">>>": (a, b) => a >> b,
+};
+const compare = {
+    "<": (a, b) => a < b, "<=": (a, b) => a <= b, ">": (a, b) => a > b,
+    ">=": (a, b) => a >= b, "===": (a, b) => a === b, "!==": (a, b) => a !== b,
+};
+
+function pairs(type, operations) {
+    const integral = type === "uint32";
+    const rows = [];
+    const domain = n => integral && typeof n === "bigint" ? BigInt.asUintN(32, n) : n;
+    for (const [inside, inner] of Object.entries(operations)) {
+        for (const [outside, outer] of Object.entries({ ...operations, ...compare })) {
+            // The nested shift counts stay below 32. Neither divisor is zero.
+            const args = integral ? [9n, inside === "&" ? 7n : 5n, 2n] : [4, 3, 2];
+            const [a, b, c] = args;
+            rows.push({ args, body: `(a ${inside} b) ${outside} c`, value: domain(outer(domain(inner(a, b)), c)) });
+            rows.push({ args, body: `a ${outside} (b ${inside} c)`, value: domain(outer(a, domain(inner(b, c)))) });
+        }
+    }
+    return rows;
+}
+
+function operators(type, rows) {
+    const declarations = rows.map(({ body, value }, i) => {
+        const result = typeof value === "boolean" ? "boolean" : type;
+        return `export function f${i}(a:${type}, b:${type}, c:${type}): ${result} { return ${body}; }`;
+    });
+    const { project, diagnostic } = emit(declarations.join("\n"));
+    assert.equal(diagnostic, null);
+    const calls = rows.map(({ body, value, args }, i) => {
+        const suffix = type === "float64" ? "f64" : "u32";
+        const inputs = args.map(n => n + suffix).join(", ");
+        const actual = `library::f${i}(${inputs})` + (project.manifest.exports[i].fails ? ".unwrap()" : "");
+        if (type === "float64" && typeof value === "number") {
+            return `assert!((${actual} - (${value}f64)).abs() <= 1e-10, "${body}");`;
+        }
+        return `assert_eq!(${actual}, ${value}, "${body}");`;
+    });
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+}
+
+test("both nestings of integer arithmetic, bitwise operations, shifts and comparisons", () => {
+    operators("uint32", pairs("uint32", whole));
+});
+test("both nestings of floating operations and comparisons", () => {
+    operators("float64", pairs("float64", arithmetic));
+});
+
+test("nested checked integer methods keep both operands and each group", () => {
+    const rows = [];
+    const checked = ["+", "-", "*", "**"];
+    for (const left of checked) {
+        for (const right of checked) {
+            const l = whole[left], r = whole[right], args = [5n, 2n, 1n];
+            rows.push({ args, body: `checked((a ${left} b) ${right} c)`, value: r(l(...args), args[2]) });
+            rows.push({ args, body: `checked(a ${left} (b ${right} c))`, value: l(args[0], r(args[1], args[2])) });
+        }
+    }
+    operators("uint32", rows);
+});
+
+test("literal bits survive negative zero, a decimal tie and a large integer", () => {
+    const { project, diagnostic } = emit(`
+export function negative(): float64 { return -0.0; }
+export function tie(): float64 { return 1000000000000000.25; }
+export function large(): uint64 { return 18446744073709551615; }`);
+    assert.equal(diagnostic, null);
+    runClient(project, `fn main() {
+        assert_eq!(library::negative().to_bits(), 1u64 << 63);
+        assert_eq!(library::tie().to_bits(), 1000000000000000.25_f64.to_bits());
+        assert_eq!(library::large(), u64::MAX);
+    }`);
+});
+
+test("comparisons compose on either side of a boolean operator", () => {
+    const functions = [], calls = [];
+    const combine = { "===": compare["==="], "!==": compare["!=="], "&&": (a, b) => a && b, "||": (a, b) => a || b };
+    for (const [relation, evaluate] of Object.entries(compare)) {
+        for (const [op, apply] of Object.entries(combine)) {
+            for (const left of [true, false]) {
+                const name = "compare" + functions.length;
+                const body = left ? `(a ${relation} b) ${op} c` : `c ${op} (a ${relation} b)`;
+                functions.push(`export function ${name}(a:int32, b:int32, c:boolean):boolean {return ${body};}`);
+                for (const [a, b] of [[1, 2], [1, 1], [2, 1]]) {
+                    for (const c of [true, false]) {
+                        const result = left ? apply(evaluate(a, b), c) : apply(c, evaluate(a, b));
+                        calls.push(`assert_eq!(library::${name}(${a}, ${b}, ${c}), ${result});`);
+                    }
+                }
+            }
+        }
+    }
+    const { project, diagnostic } = emit(functions.join("\n"));
+    assert.equal(diagnostic, null);
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+});
+
+test("a warning in a generated public library fails the client check", () => {
+    const { project, diagnostic } = emit("export function read(): int32 { return 1; }");
+    assert.equal(diagnostic, null);
+    const files = project.files.map(file => file.path === "lib.rs"
+        ? { ...file, text: file.text + "\nuse core::fmt::Write;\n" } : file);
+    assert.throws(() => runClient({ ...project, files }, "fn main() {}"), /unused import/);
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -561,5 +561,32 @@ node-rust = { path = "node_modules/@tsonic/node-rust" }
         assert.equal(readFileSync(join(dir, "trace"), "utf8"), item.trace, item.name);
         if (item.error) assert.ok(run.stderr.split("\n").includes(item.error), run.stderr);
         else assert.equal(run.stderr, "", item.name);
+    }
+});
+
+test("a native file beside a folder and two paths with one Rust spelling keep their own calls", async () => {
+    const facts = { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [] };
+    for (const command of await commandsForInputs()) {
+        const dir = mkdtempSync(join(tmpdir(), "rust paths "));
+        const write = project(dir);
+        cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
+        const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
+        assert.equal(lock.status, 0, lock.stderr);
+        const imports = [];
+        for (const [i, path] of ["pair", "pair/item", "pair_item"].entries()) {
+            write(`src/${path}.ts`, "export declare function read(): int32;");
+            write(`src/${path}.rules.json`, JSON.stringify({ read: facts }));
+            write(`src/${path}.rs`, `pub fn read() -> i32 { ${i} }`);
+            imports.push(`import { read as read${i} } from "./${path}";`);
+        }
+        write("src/main.ts", imports.join("\n") + `
+export function main(): void {
+    if (read0() !== 0 || read1() !== 1 || read2() !== 2) throw new Error("wrong native file");
+}`);
+        commandResult(command, dir, "check", 0);
+        commandResult(command, dir, "build", 0);
+        const run = execute(dir, "cargo", ["run", "--quiet", "--offline", "--locked"]);
+        assert.equal(run.status, 0, run.stderr);
+        assert.equal(run.stderr, "");
     }
 });

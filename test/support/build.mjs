@@ -114,6 +114,6 @@ library = { path = "library" }
 ${dependency}
 `);
     write("src/main.rs", client);
-    const result = execute(dir, "cargo", ["run", "--quiet", "--offline"]);
+    const result = execute(dir, build(dir, false, "public_client"), []);
     assert.equal(result.status, 0, result.stderr);
 }
