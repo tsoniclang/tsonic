@@ -124,6 +124,10 @@ Prove unchanged observation, support and compatible simultaneous uses through th
 
 For an input, distinguish the right used to read from a loan carried by the copy. The placement query must recognize a field read covered by the incoming right, even on a receiver lent for change, when the checks above hold. Reading a sibling leaves that right intact. Following a borrowed field also requires read support for the referent. If the read would depend on extending a local reborrow, keep the copy.
 
+The same incoming right covers the payload of a proven active arm. In `if (is<A>(x)) return equal(a, x);` use the payload for the read of x while that arm and its backing stay unchanged. Keep the copy if a later operand can replace the union. Never repeat the test.
+
+Distinguish the destination of a loan from its backing. Filling another slot with a read loan changes that slot alone. For `unit(this.source, this.index())` a read of this by index is compatible with the field read. Check the intervening call and its effects separately. A change through any alias, or a result that would keep the field borrowed beyond the proof, still requires the snapshot.
+
 For an element protected by the incoming read right, prove stability using the saved index and its checked container. Keep the index evaluation and the bounds check in their original order. In `read(xs[index(j)], shift(j))` changing j after saving the index does not prevent using the original element. If a later operand can resize xs or replace the element, keep the copy.
 
 **Unused results.** `spares(operation)` permits omission of a silent, infallible Test, Not or read Borrow only if no operation, action or frame needs it except other omitted operations. Preserve ids, operand evaluation, bounds checks, calls and ends.
