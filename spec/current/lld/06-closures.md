@@ -14,7 +14,7 @@ This part covers arrows with their captured places, calls of function values, an
 | verify/places/demands | The graph over all bodies: nodes, edges, findings that wait for a node, and the solver. `verify/releases/handover` (03) and `verify/releases/retention` use it. | What a node stands for |
 | verify/releases/retention | What one body stores in a persistent place, and which inputs it keeps | The state of loans |
 | verify/effects/course | The callee and the inputs of a call in one body | What the call does |
-| program/templates/groups | Verifies a function together with its arrows, and adds the conversions of declared functions to the graph | The order of the groups |
+| program/templates/groups | Verify a function and its arrows, check closed outcomes against their renumbered template and register conversions of declared functions | The order of the groups |
 
 `typing/bodies/check` checks the body of an arrow with the same `Checker` as a function. The expression walk reaches it through the interface `Bodies` in `typing/context/context`, because `typing/bodies/check` already imports the walk. Each arrow gets its own `Context`. `names/declarations/captures` already gives the occurrences of outer names for each arrow, also through arrows in between.
 

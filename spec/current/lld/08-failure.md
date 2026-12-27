@@ -8,6 +8,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| typing/bodies/handlers | Check the handler and finalizer of a protected statement with their incoming flow | Choosing a runtime destination |
 | types/builtins/faults | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
 | flow/routes | The open scopes, loops and protected regions, where each way out arrives, which way out is also a way to a handler, and what waits for a finalizer | Meaning of a fact |
 | signatures/relations/releases | Whether the release of a value of a type can fail | Which values are released |

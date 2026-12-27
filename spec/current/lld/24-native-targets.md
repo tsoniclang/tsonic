@@ -6,12 +6,34 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 
 ## 1. Files
 
-| Program reader | Files under program/targets and their responsibilities |
-| --- | --- |
-| Selection | callers closes demand in both directions, outside supplies crossings, type-names public names, supply link matching, refusal diagnostics |
-| Structure | releasing interprets the labelled edges of program/types/type-contents, shared-owners answers the thread question |
-| Control | In control/, releases exposes the projection, exits and flags mark required work and changes, regions and cases group starts by answer |
-| State | verify owns occupancy, support and progress. control/stays and control/frames prove storage permissions over those same facts |
+| File | Owns | Excludes |
+| --- | --- | --- |
+| program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
+| program/targets/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
+| program/targets/type-names | Stable names of selected public types and aliases | Native spelling |
+| program/targets/supply | Match external demands with available links | Loading a package |
+| program/targets/refusal | Attribute a refusal to the selected source site | Language checking |
+| program/targets/releasing | Combine end facts with the storage work of a writer | Choosing the checked end |
+| program/targets/shared-owners | Derive exposure and possible thread crossings for selected payloads | Choosing physical counts |
+| program/targets/control/releases | Project the verified starts and their actions for a writer | Deciding control |
+| program/targets/control/exits | Mark retained actions and outgoing work for each projection | Inventing additional transfers |
+| program/targets/control/flags | Retain observed flags and their changes | Deciding occupancy |
+| program/targets/control/regions | Group starts by the checked destinations they share | Inferring destinations from cleanups |
+| program/targets/control/cases | Classify retained answers for a region | Changing the selected answer |
+| program/targets/control/stays | Prove when a value stays within an activation | Selecting a native allocation |
+| program/targets/control/frames | Prove when a producer frame can use local storage | Determining producer progress |
+
+The following earlier readers still have clients during the move to checked control. They own no decision for the new interface. Remove each when its final client moves.
+
+| File | Earlier responsibility | Excludes |
+| --- | --- | --- |
+| program/targets/cases | Number restored exits | Checked projections |
+| program/targets/exits | Index outgoing edges | Checked projections |
+| program/targets/flags | Collect changes on outgoing edges | Checked projections |
+| program/targets/frames | Trace frame makers on the earlier bodies | Checked projections |
+| program/targets/regions | Group earlier protected regions | Checked projections |
+| program/targets/releases | Read earlier release chains | Checked projections |
+| program/targets/stays | Trace escapes on the earlier bodies | Checked projections |
 
 These are internal interfaces between shared and the writers. They are not a public package API. A writer receives an immutable Program and requests a selection for its chosen entries. Builders and checker state stay private. The following list is closed for reading program meaning. Private helper and platform code in a target still belongs to that target.
 
@@ -194,6 +216,8 @@ A field, element, key, mapped value, union member, owned capture, possible imple
 | Native storage | The writer may spread a private set of required part types to all owning containers. A private mark cannot change any language mark. |
 
 These are may properties of closed values. End demand in section 2 instead starts only from selected uses. A type can require Finish even when there is no End demand. The strong end of Shared can be visible with either an atomic or a local count. For each closed type publish its ordered part edges, all five language marks (Finish, Visible, hook failure, end failure and Contains loan), recursive group if any, exposure and payload crossing. Publish the active type of a constant, the optional payload if unique and the terminal type of each binding path if valid as projections on these edges.
+
+The projections in `program/types/type-contents` return `TypeId | null`. Use `activeType(program, type, value: ConstantId)`, `optionalPayload(program, type)` and `bindingType(program, type, path: List<uint32>)`. A constant with a union wrapper has one component. Match that component against the declared type. The hook query reads the published cleanup plan directly. An interned type outside the program's layouts has no such plan and requires no storage decision. A missing required layout still prevents publication.
 
 Resolve a constant against its stored component type or matching text arm. Require exactly one closed arm. For `const c:string | int32="x"` it is string.
 

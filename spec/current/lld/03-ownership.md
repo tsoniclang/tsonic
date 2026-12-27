@@ -10,6 +10,12 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | --- | --- | --- |
 | verify/state/subjects | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
 | verify/state/state | `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Loose`, `Spent`, `Left`, and how two of them are joined | Subjects |
+| verify/checks/continuations | Intern suspended transfers and recover their reason while checking protected regions | Choosing releases |
+| verify/checks/departures | Validate control destinations, pending transfers, installations and cleanup outcomes in context | Constructing routes |
+| verify/checks/evidence | Check ordered uses, backing, access and lifetime evidence against the actual operations and actions | Solving loan constraints |
+| verify/checks/handoffs | Check simultaneous transfers for loans into the moved owner and conflicting rights | Choosing the caller's storage |
+| verify/checks/replacements | Vacate and acquire places and maintain field arrival order across replacement | Choosing cleanup destinations |
+| verify/places/overlap | Resolve comparisons of place paths, backing storage and lock identity | Deciding which observations to request |
 | verify/checks/coverage | Check the well-formedness and evidence of a candidate body, including each departure and crossing | Production of the evidence |
 | verify/checks/ownership | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. | Releases |
 | verify/obligations/arrival | The release order of the fields of an unfinished object | Named owners |

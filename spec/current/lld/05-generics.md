@@ -54,7 +54,6 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | program/projection/applications | Bind selected keys and project the owner and actuals of nested applications | Source selection |
 | program/applications/translation | Check a source once and lower it for a given table of targets | Choosing the roots |
 | program/applications/pending | Keep an applied group with the selected Ways of each retained body, align bodies with effects and constants, solve the call graph | Selecting an instance |
-| program/templates/groups | Verify each body and check the closed outcomes against its renumbered Ways before publishing the group | Selecting a template |
 | program/applications/requirements | Publish interface requirements with closed signatures in declaration order | Choosing implementations |
 | program/projection/decisions | Divide the members that are left at a test with the types of one application | Demanding a layout or an instance |
 | program/applications/instantiate | Reserve the projected calls of a template, and in a second step materialize its closed rows | Typing its syntax |
