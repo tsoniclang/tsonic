@@ -29,13 +29,16 @@
             "async function pause():Task<int32>{ return 42; }",
             "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
             "    const x:int32=1;",
-            "    try { if(b) return 1; v=new View(x); } finally { } await pause();",
+            "    try { if(b) return 2; v=new View(x); } finally { } await pause();",
             "    return v.n;",
-            "}"
+            "}",
+            "export async function run(b: boolean): Task<int32> { const n: int32 = 7; return await f(new View(n), b); }"
           ],
           "library": true,
-          "accepted": [
-            "f"
+          "accepted": ["f", "run"],
+          "calls": [
+            {"call": "run", "with": [true], "gives": 2, "evaluation": "CONST03"},
+            {"call": "run", "with": [false], "gives": 1, "evaluation": "CONST03"}
           ]
         },
         {
@@ -45,13 +48,16 @@
             "async function pause():Task<int32>{ return 42; }",
             "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
             "    const x:int32=1;",
-            "    try { if(b) return 1; v=new View(x); } finally { await pause(); }",
+            "    try { if(b) return 2; v=new View(x); } finally { await pause(); }",
             "    return 42;",
-            "}"
+            "}",
+            "export async function run(b: boolean): Task<int32> { const n: int32 = 7; return await f(new View(n), b); }"
           ],
           "library": true,
-          "accepted": [
-            "f"
+          "accepted": ["f", "run"],
+          "calls": [
+            {"call": "run", "with": [true], "gives": 2, "evaluation": "CONST03"},
+            {"call": "run", "with": [false], "gives": 42, "evaluation": "CONST03"}
           ]
         },
         {
@@ -89,13 +95,16 @@
             "async function pause():Task<int32>{ return 42; }",
             "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
             "    const x:int32=1;",
-            "    try { if(b) return 1; v=new View(x); } finally { try { const a:int32=0; } finally { await pause(); } }",
+            "    try { if(b) return 2; v=new View(x); } finally { try { const a:int32=0; } finally { await pause(); } }",
             "    return v.n;",
-            "}"
+            "}",
+            "export async function run(b: boolean): Task<int32> { const n: int32 = 7; return await f(new View(n), b); }"
           ],
           "library": true,
-          "accepted": [
-            "f"
+          "accepted": ["f", "run"],
+          "calls": [
+            {"call": "run", "with": [true], "gives": 2, "evaluation": "CONST03"},
+            {"call": "run", "with": [false], "gives": 1, "evaluation": "CONST03"}
           ]
         },
         {
@@ -133,13 +142,16 @@
             "async function pause():Task<int32>{ return 42; }",
             "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
             "    const x:int32=1;",
-            "    try { if(b) return 1; } finally { try { const a:int32=0; } finally { await pause(); } }",
+            "    try { if(b) return 2; } finally { try { const a:int32=0; } finally { await pause(); } }",
             "    v = new View(x); return v.n;",
-            "}"
+            "}",
+            "export async function run(b: boolean): Task<int32> { const n: int32 = 7; return await f(new View(n), b); }"
           ],
           "library": true,
-          "accepted": [
-            "f"
+          "accepted": ["f", "run"],
+          "calls": [
+            {"call": "run", "with": [true], "gives": 2, "evaluation": "CONST03"},
+            {"call": "run", "with": [false], "gives": 1, "evaluation": "CONST03"}
           ]
         },
         {
