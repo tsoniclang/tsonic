@@ -222,3 +222,19 @@ export function run(c: boolean): void {
     if (!c) look(o.h.k);
 }`, api.nestedInstall), true);
 });
+
+test("a producer's failing finally follows the pending transfer at the consumer end", () => {
+    const producer = `
+class Ticket { constructor() {} @drop end(this: mut<Ticket>): void {} }
+function* items(): Sequence<int32> { try { yield 1; } finally { throw new Error("close"); } }
+`;
+    const loop = "for (const item of items())";
+    assert.equal(observed(producer + `export function run(): Ticket {
+        ${loop} return new Ticket();
+        return new Ticket();
+    }`, api.rootLoss), true);
+    assert.equal(observed(producer + `export function run(): void { ${loop} throw new Error("body"); }`), "fails");
+    assert.equal(observed(producer + `export function run(): void {
+        outer: ${loop} for (const other of items()) break outer;
+    }`, api.uniqueEnds), true);
+});

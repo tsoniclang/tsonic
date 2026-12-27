@@ -10,7 +10,9 @@ import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { ClosureBuild } from "../../../src/core/operations/build.js";
-import { Yield } from "../../../src/core/operations/control.js";
+import { Fillers } from "../../../src/core/bodies/fillers.js";
+import { Call } from "../../../src/core/operations/call.js";
+import { Advance, Yield } from "../../../src/core/operations/control.js";
 import { Copy } from "../../../src/core/operations/transfer.js";
 import { allOf } from "../../../src/instances/kept.js";
 import { tidy } from "../../../src/instances/tidy.js";
@@ -25,6 +27,7 @@ import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { ById, ByName, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { frameBody, Frames, makerOf } from "../../../src/program/targets/control/frames.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
@@ -391,4 +394,32 @@ export function nestedArrows(program: Program): List<uint32> {
         }
     }
     return move(result);
+}
+
+// For every reached producer, verify that a proposed loop requests the
+// exact value made at the call, including a transfer through a named local.
+export function traversals(program: Program): List<boolean> {
+    const bodies = new BodyList(program);
+    const frames = new Frames(program, bodies);
+    const body = bodies.instance(program.entry(0).instance);
+    const code = bodies.code(program, body);
+    const fillers = new Fillers(code.body);
+    let found = createList<boolean>();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (!is<Call>(op)) continue;
+        const callee = frameBody(program, bodies, op);
+        if (callee === null || !bodies.form(program, callee).yields) continue;
+        const loop = frames.traversal(body, id);
+        appendRow(found, loop !== null);
+        if (loop === null) continue;
+        if (!frames.inside(body, id)) throw new Error("Producer escapes");
+        const request = code.request(loop);
+        if (request === null) throw new Error("Missing request");
+        const advance = code.body.row(request).operation;
+        if (!is<Advance>(advance)) throw new Error("Missing advance");
+        const maker = makerOf(code.body, fillers, advance.source);
+        if (maker === null || !maker.same(id)) throw new Error("Different producer");
+    }
+    return move(found);
 }

@@ -229,3 +229,9 @@ test("a target reads the selected duty without recomputing it from shared seeds"
     assert.throws(() => check(imports + 'function f(s: Selection, t: TypeId) {return s.contents.directDuty(t);}'), /directDuty/);
     assert.throws(() => check(imports + 'function f(s: Selection) {return s.index.ownsDelivery;}'), /ownsDelivery/);
 });
+
+test("the target reads the contained loop while frame analysis owns the traversal proof", () => {
+    const imports = 'import type { Frames } from "@program/targets/control/frames"; import type { Stays } from "@program/targets/control/stays"; import type { OperationId } from "@core/operations/operation";';
+    check(imports + 'function read(f: Frames, call: OperationId) { return f.traversal(0, call); }');
+    assert.throws(() => check(imports + 'function f(s: Stays) {return s.outline;}'), /outline/);
+});

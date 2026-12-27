@@ -21,7 +21,7 @@ import type { Program } from "../../rows/program.js";
 // it escape and no older occurrence survives the next iteration.
 export class Stays {
     private readonly verified: borrow<Verified, code>;
-    private readonly outline: Outline;
+    readonly outline: Outline;
     private moves: Graph;
     private sources: Graph;
     private leaving: Uint32Vector;

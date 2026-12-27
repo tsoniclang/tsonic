@@ -565,3 +565,26 @@ test("entry and first demand point to the exporting value in each root", () => {
     const main = "\nexport function main(): void {}";
     api.selectedOrigin(compile({ "entry.ts": main }, ["entry.ts"], {}, {}, 1000, true), 0);
 });
+
+test("one contained producer has one nonwaiting traversal, independent of the consumer exit", () => {
+    const check = (body, expected, producer = "yield 1;") => {
+        const program = compile({ "entry.ts": `
+function* items(): Sequence<int32> { ${producer} }
+async function tick(): Task<void> {}
+class Ticket { constructor() {} @drop release(this: mut<Ticket>): void {} }
+export ${body}` });
+        assert.deepEqual([...api.traversals(program)], expected, body);
+    };
+    const fails = 'try { yield 1; } finally { throw new Error("close"); }';
+    const loop = "for (const n of items())";
+    check(`function run(): void { ${loop} {} }`, [true]);
+    check("function run(): void { const xs = items(); for (const n of move(xs)) { break; } }", [true], "yield 1; yield 2;");
+    check(`function run(): Ticket { ${loop} return new Ticket(); return new Ticket(); }`, [true], fails);
+    check(`function run(): void { ${loop} throw new Error("body"); }`, [true], fails);
+    check(`function run(): void { outer: ${loop} for (const m of items()) { break outer; } }`, [true, true], fails);
+    check("function run(c: boolean): void { const xs = items(); if (c) { for (const n of move(xs)) {} } else { for (const n of move(xs)) {} } }", [false]);
+    check(`async function run(): Task<void> { ${loop} { try {} finally { await tick(); } } }`, [false]);
+    check(`async function run(): Task<void> { ${loop} {} await tick(); }`, [true]);
+    check(`function* run(): Sequence<int32> { ${loop} yield n; }`, [false]);
+    check("function run(): Sequence<int32> { return items(); }", [false]);
+});
