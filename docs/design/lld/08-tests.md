@@ -250,7 +250,8 @@ methods keep their native forms. Keep reporting the ratio and reason.
 | caught | 1.50 | A thrown fault keeps an immutable message claim for its entire managed lifetime. Reading and ending the message in the catch preserve that claim. |
 | floatText | 1.50 | Apply the language exponent rules to the shortest digits. Write and release an owned text. The reference uses the CLR round-trip string. |
 | items | 1.40 | Each Advance takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
-| passed, stored | 1.20 | The sequence passed as a parameter or held in a record carries a movable handle. Resolve its actual reader on each request and consume that handle if MoveNext or Current fails. The CLR control keeps one enumerator in a local. |
+| stored | 1.20 | The sequence held in a record carries a movable handle. Resolve its reader on each request and consume it if MoveNext or Current fails. The CLR control keeps one enumerator in a local. |
+| passed, repeated | 1.25 | Resolve the movable parameter or each fresh cursor on every request. Restore the owner only after Current and keep the first cursor live for a possible early break. The CLR control retains a fixed enumerator per loop. |
 
 For changes to map lookup compare successful reads, missing reads and
 insertion separately against the previous runtime. Check simultaneous
