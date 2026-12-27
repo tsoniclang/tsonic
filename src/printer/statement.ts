@@ -4,12 +4,12 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
 import { quote } from "./words.js";
-import { Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { PinnedTask, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
 import { rawPlace } from "./access.js";
-import { expression, plain, printExpression } from "./code.js";
+import { expression, plain, printExpression, taskResult } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -33,6 +33,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<PinnedTask>(row)) return pinned(out, tree, row);
     if (is<Grow>(row)) return grow(out, tree, row);
     if (is<ReadNext>(row)) return readNext(out, tree, row);
     if (is<Group>(row)) return sequence(out, tree, row.body);
@@ -564,4 +565,30 @@ function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
     if (row.list) out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
     else out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
     out.text("core::mem::swap(prefix, suffix); }");
+}
+
+function pinned(out: mut<Writer>, tree: Tree, row: PinnedTask): void {
+    const future = row.future;
+    const index = decimal(row.target.position);
+    if (future === null) {
+        out.text("let mut pin");
+        out.text(index);
+        out.text(" = core::pin::pin!(None);");
+        return;
+    }
+    out.text("pin");
+    out.text(index);
+    out.text(".set(Some(");
+    expression(out, tree, future);
+    out.text(")); ");
+    const manual = tree.bindings.at(row.target).manual;
+    if (manual) out.text("unsafe { ");
+    out.text(binding(tree, row.target));
+    out.text(manual ? ".write(" : " = ");
+    out.text("tsonic_runtime::task::local(pin");
+    out.text(index);
+    out.text(".as_mut().as_pin_mut().unwrap()");
+    taskResult(out, row.release, null);
+    if (manual) out.text(") }");
+    out.text(";");
 }

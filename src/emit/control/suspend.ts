@@ -14,7 +14,7 @@ import type { Program } from "@program/rows/program";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 import { Launch } from "../../tree/expression.js";
-import { Assign, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
+import { Assign, PinnedTask, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { starts } from "./control.js";
@@ -28,6 +28,10 @@ export function launch(tree: mut<Tree>, ending: Ending, program: Program, id: Op
     if (!is<Assign>(statement)) throw new Error("Missing task destination");
     const type = program.types.argument(instance.signature.result, 0);
     const release = ending.frame.layout.releasePolicy(type);
+    const result = op.result;
+    if (result !== null && ending.frame.uses.localTask(result.position) === 2) {
+        return new PinnedTask(statement.target, statement.value, release);
+    }
     const task = new Launch(statement.value, placeText(program, row.origin), release, false, null);
     return new Assign(statement.target, tree.expressions.add(task));
 }

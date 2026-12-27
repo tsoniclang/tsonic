@@ -337,7 +337,20 @@ export class Grow implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+// A null future reserves the pin. Its maker fills it at the actual call.
+export class PinnedTask implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly future: Id<Expression> | null;
+    readonly release: uint32;
+
+    constructor(target: Id<Binding>, future: Id<Expression> | null, release: uint32) {
+        this.target = target;
+        this.future = future;
+        this.release = release;
+    }
+}
+
+export type Statement = PinnedTask | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

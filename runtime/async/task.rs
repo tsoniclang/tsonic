@@ -92,6 +92,14 @@ impl<F: Future<Output = Delivery<T>>, T> Local<'_, F, T> {
     }
 }
 
+impl<F: Future<Output = Delivery<T>>, T> crate::Release for Local<'_, F, T> {
+    fn release(self) { self.close().expect("infallible task close"); }
+}
+
+impl<F: Future<Output = Delivery<T>>, T> crate::TryRelease for Local<'_, F, T> {
+    fn try_release(self) -> Result<(), Failure> { self.close() }
+}
+
 struct Frame<F: Future, C, T> {
     future: RefCell<Option<F>>,
     output: RefCell<Option<F::Output>>,

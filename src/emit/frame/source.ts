@@ -1,3 +1,6 @@
+import { Stays } from "@program/targets/control/stays";
+import type { InstanceKey } from "@core/storage/key";
+import type { Layout } from "../../layout/layout.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { late, nesting, Site, type Original, type Nesting } from "@program/reads/nesting";
 import type { OperationId, Operation } from "@core/operations/operation";
@@ -15,7 +18,7 @@ import { InputSlot, type Slot } from "@core/storage/slot";
 import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
-import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
+import { is, move, type borrow, type origins, type mut, type uint32 } from "@platform/core";
 
 // A grant is per operand. The Rust tree records its inverse only for a
 // single-use result whose storage is a scalar expression. Other values
@@ -67,7 +70,33 @@ function inputs(code: Verified, answers: Nesting, ends: Releasing, producers: mu
     return move(sites);
 }
 
+// A tagged holder has a fixed Rust payload type. Only a whole chain of
+// ordinary handles can infer the local future type of a contained maker.
+function tasks(program: Program, layout: Layout, body: uint32, code: Verified, stays: Stays): Uint32Vector {
+    if (!layout.selection.bodies.form(program, body).waits) return zeros(0);
+    let slots = zeros(code.body.slotCount());
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!layout.frames.inside(body, id)) continue;
+        const call = code.body.row(id).operation;
+        if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) continue;
+        const result = call.result;
+        if (result === null || program.instance(call.target).form.yields) continue;
+        const type = code.body.slot(result).type;
+        const holders = stays.holders(result);
+        let direct = true;
+        for (let i: uint32 = 0; i < holders.count(); i += 1) {
+            if (!code.body.slot(holders.at(i)).type.same(type)) direct = false;
+        }
+        if (!direct) continue;
+        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, 1);
+        slots.replace(result.position, 2);
+    }
+    return move(slots);
+}
+
 export class Uses {
+    readonly stays: origins<Stays, code>;
+    private readonly tasks: Uint32Vector;
     private readonly fillers: borrow<Fillers, fillers>;
 
     private readonly placement: Nesting;
@@ -76,16 +105,21 @@ export class Uses {
 
     private readonly loans: Uint32Vector;
 
-    constructor(fillers: Fillers, code: Verified, ends: Releasing) {
+    constructor(fillers: Fillers, code: Verified, program: Program, layout: Layout, body: uint32) {
+        const stays = new Stays(code);
+        this.tasks = tasks(program, layout, body, code, stays);
+        this.stays = move(stays);
         this.fillers = fillers;
         const placement = nesting(code, late);
         let producers = zeros(code.body.slotCount());
         let loans = zeros(code.body.slotCount());
-        this.consumers = inputs(code, placement, ends, producers, loans);
+        this.consumers = inputs(code, placement, layout.releasing, producers, loans);
         this.loans = move(loans);
         this.producers = move(producers);
         this.placement = move(placement);
     }
+
+    localTask(position: uint32): uint32 { return this.tasks.count() === 0 ? 0 : this.tasks.at(position); }
 
     producer(slot: Id<Slot>): boolean { return this.producers.at(slot.position) !== 0; }
 

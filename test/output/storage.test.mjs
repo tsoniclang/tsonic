@@ -562,3 +562,36 @@ test("two stored loans tie their providers but leave a third read independent", 
     assert.equal(diagnostic, null);
     assert.match(project.files.find(file => file.path === "lib.rs").text, /a0: &'a tsonic_runtime::Text, a1: &'a tsonic_runtime::Text, a2: &\s*tsonic_runtime::Text.*Borrowed<'a,/);
 });
+
+test("only contained task frames use the caller pin through moves, close and a loop", async () => {
+    const { runClient } = await import("../support/build.mjs");
+    const { project, diagnostic } = emit(`
+async function one(): Task<int32> { return 1; }
+async function recur(n: int32): Task<int32> {
+    if (n === 0) return 0;
+    return 1 + await recur(n - 1);
+}
+export async function run(): Task<int32> {
+    { const unused = one(); }
+    let sum: int32 = 0;
+    for (let i: int32 = 0; i < 3; i += 1) {
+        const pending = one();
+        sum += await move(pending);
+    }
+    return sum + await recur(4);
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.equal(text.match(/task::local\(/g)?.length, 3, text);
+    assert.equal(text.match(/task::begin\(/g)?.length, 1, text);
+    runClient(project, `
+fn main() {
+    let answer = tsonic_runtime::start::finish(async {
+        match library::run()?.wait().await {
+            tsonic_runtime::task::Delivery::Delivered(n) => Ok(n),
+            _ => panic!("undelivered task")
+        }
+    }).unwrap();
+    assert_eq!(answer, 7);
+}`);
+});

@@ -512,10 +512,11 @@ export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
     else if (!effect) out.text(")");
 }
-
-export function taskResult(out: mut<Writer>, release: uint32, place: string): void {
-    if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release, ");
-    else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
+export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
+    if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
+    else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
+    if (place === null) return out.text(").await");
+    out.text(", ");
     quote(out, place);
     out.text(")");
 }

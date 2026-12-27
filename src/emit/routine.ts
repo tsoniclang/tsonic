@@ -30,7 +30,7 @@ import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
 import { Convention, Effects, Routine } from "../tree/routine.js";
-import { Assign, Declare, Storage, type Statement } from "../tree/statement.js";
+import { Assign, Declare, PinnedTask, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { attrCname, attrInline } from "@program/rows/attributes";
@@ -91,14 +91,15 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const plan = new ConstructionPlan(body, program, layout.releasing, form.receiver);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
-    const uses = new Uses(fillers, instance.code, layout.releasing);
+    const uses = new Uses(fillers, instance.code, program, layout, bodyId);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
         const reference = !waits && !yields && mode.read() && pointer(program, slot.type, mode, layout)
             && uses.reference(program, instance.code, instance.signature, i);
-        const type = contentType(tree, forms, slot.type, mode, reference);
+        const local = uses.localTask(i);
+        const type = local === 0 ? contentType(tree, forms, slot.type, mode, reference) : new Type("_", null, null, null);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
@@ -111,6 +112,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
+        if (local === 2) statements.append(tree.addStatement(new PinnedTask(binding, null, 0)));
         if (reference) tree.markReference(binding);
         if (building && frame.assembled) continue;
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
