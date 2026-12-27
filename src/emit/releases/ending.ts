@@ -5,7 +5,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { type Verified, neverFails } from "@core/bodies/verified";
-import { Value } from "@core/bodies/ways";
+import { Value, Raising, ClosingBody } from "@core/bodies/ways";
 import { Yield } from "@core/operations/control";
 import { Edge } from "@core/bodies/edge";
 import type { OperationId } from "@core/operations/operation";
@@ -205,13 +205,50 @@ export class Ending {
     }
 
     private route(tree: mut<Tree>, id: RouteId, at: Position, out: mut<IdList<Statement>>): void {
-        const first = this.code.route(id).first;
+        this.rest(tree, id, this.code.route(id).first, at, out);
+    }
+
+    // A consumer crossing a generator cannot branch to a Rust label
+    // outside its FnMut. Split the existing route exactly at its RunEnd.
+    private boundary(first: ActionId | null, source: uint32): ActionId | null {
+        let current = first;
+        while (current !== null) {
+            const action = this.code.action(current);
+            const work = action.work;
+            if (is<RunEnd>(work)) {
+                const end = this.code.release(work.step);
+                const path = this.code.body.place(end.place);
+                const root = path.root;
+                if (is<Id<Slot>>(root) && path.steps.count === 0 && this.frame.name(root).position === source) return current;
+            }
+            current = action.then;
+        }
+        return null;
+    }
+
+    private rest(tree: mut<Tree>, id: RouteId, first: ActionId | null, at: Position, out: mut<IdList<Statement>>): void {
+        const source = tree.walking();
+        if (source !== null) {
+            const split = this.boundary(first, source);
+            if (split !== null) {
+                this.actions(tree, first, at, out, split);
+                let suffix = new IdList<Statement>();
+                tree.leave();
+                this.rest(tree, id, split, new Position(at.context, false, at.held, false), suffix);
+                tree.enter(source);
+                const reason = this.code.route(id).reason;
+                const error = is<Raising>(reason) || (is<ClosingBody>(reason) && reason.error !== null);
+                const rest = tree.block(suffix);
+                out.append(tree.depart(source, rest, error));
+                return;
+            }
+        }
         const failure = this.common(first);
-        if (failure === null) this.actions(tree, first, at, out);
+        if (failure === null) this.actions(tree, first, at, out, null);
         else {
             let rows = new IdList<Statement>();
             let failed = new IdList<Statement>();
-            this.actions(tree, first, new Position(at.context, at.closed, at.held, true), rows);
+            this.actions(tree, first, new Position(at.context, at.closed, at.held, true), rows, null);
             this.destination(tree, failure, failed);
             const ends = new Endings(tree.block(rows), tree.block(failed));
             out.append(tree.addStatement(ends));
@@ -278,9 +315,10 @@ export class Ending {
         return tree.expressions.add(new Method(held, "unwrap"));
     }
 
-    private actions(tree: mut<Tree>, first: ActionId | null, at: Position, out: mut<IdList<Statement>>): void {
+    private actions(tree: mut<Tree>, first: ActionId | null, at: Position, out: mut<IdList<Statement>>, until: ActionId | null): void {
         let current = first;
         while (current !== null) {
+            if (until !== null && current.same(until)) return;
             const id = current;
             const action = this.code.action(id);
             const work = action.work;
@@ -289,8 +327,8 @@ export class Ending {
                 let yes = new IdList<Statement>();
                 let no = new IdList<Statement>();
                 const arm = new Position(at.context, false, at.held, false);
-                this.actions(tree, work.yes, arm, yes);
-                this.actions(tree, work.no, arm, no);
+                this.actions(tree, work.yes, arm, yes, null);
+                this.actions(tree, work.no, arm, no, null);
                 const test = this.flags.value(tree, work.flag);
                 const branch = new Branch(test, tree.block(yes), tree.block(no));
                 out.append(tree.addStatement(branch));
@@ -367,7 +405,7 @@ export class Ending {
         const value = place(tree, this.frame, this.program, code, new Access(release.place, false, false));
         if (value === null) throw new Error("Missing checked end place");
         if (separate || !is<Id<Slot>>(root)) return value;
-        if (this.frame.uses.producer(root)) {
+        if (this.frame.pending(code, root)) {
             const held = tree.expressions.add(new Method(value, "take"));
             return tree.expressions.add(new Method(held, "unwrap"));
         }

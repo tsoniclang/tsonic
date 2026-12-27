@@ -120,8 +120,10 @@ export function request(tree: mut<Tree>, ending: Ending, op: Advance, paths: Out
     const closed = ending.block(tree, paths.closed, true);
     const exits = new RequestExits(exhausted, failed, closed);
     const row = new Request(ending.frame.name(op.source), ending.frame.name(item.value), item.waits, exits);
-    if (ending.frame.layout.rounds.source(ending.frame.uses.body, paths.operation) !== 0) tree.requests.add(row);
-    else out.append(tree.addStatement(row));
+    if (ending.frame.layout.rounds.source(ending.frame.uses.body, paths.operation) !== 0) {
+        tree.requests.add(row);
+        tree.enter(row.source.position);
+    } else out.append(tree.addStatement(row));
     ending.paths(tree, paths.completed, false, out);
     return new Group(tree.block(out));
 }

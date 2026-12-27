@@ -28,7 +28,7 @@ const pairs = {
         countedWords: [sample, name], removals: [sample], choices: [sample], optional: [sample],
         caught: [sample], owners: [sample, "17"], floatText: ["12345.625f64"],
     },
-    waits: { items: [sample], early: [sample], nested: [sample] },
+    waits: { items: [sample], early: [sample], nested: [sample], returned: [sample], throwing: [sample], continued: [sample] },
 };
 const checked = new Set(["divisions", "sieve", "matrix", "sorted", "points", "middle", "cuts", "largeCut", "countedWords", "owners"]);
 const repeats = { spread: 512, transfer: 512, middle: 512, copyWords: 32, floatText: 4096 };

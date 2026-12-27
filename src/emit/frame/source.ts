@@ -10,8 +10,8 @@ import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compu
 import { Advance, Choose, Produce } from "@core/operations/control";
 import { Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
-import { Copy, Write } from "@core/operations/transfer";
-import { Call } from "@core/operations/call";
+import { Borrow, Copy, Write } from "@core/operations/transfer";
+import { BuiltInTarget, Call } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
 import { usePut, type Verified } from "@core/bodies/verified";
@@ -43,6 +43,7 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
     for (let i: uint32 = 0; i < source.via.count; i += 1) {
         const op = code.body.row(answers.via(source.via, i)).operation;
         if (is<Widen>(op)) slots.replace(op.result.position, origin);
+        if (is<Borrow>(op)) slots.replace(op.result.position, origin);
     }
 }
 
@@ -62,7 +63,9 @@ function inputs(code: Verified, answers: Nesting, ends: Releasing, producers: mu
             }
             if (read.action.same(usePut) || !suffix || at === null || !at.here) continue;
             const producer = at.producer;
-            if (!scalar(code.body.row(producer).operation) || code.fails(producer)) {
+            const made = code.body.row(producer).operation;
+            const address = is<Call>(operation) && !is<BuiltInTarget>(operation.target) && is<Borrow>(made);
+            if ((!address && !scalar(made)) || code.fails(producer)) {
                 suffix = false;
                 continue;
             }

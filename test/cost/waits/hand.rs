@@ -22,3 +22,34 @@ pub async fn nested(count: i32) -> i32 {
     for i in 0..count { sum = sum % 1000 + fifth(i).await; }
     sum
 }
+
+pub fn returned(count: i32) -> i64 {
+    let mut sum = 0;
+    for item in (0..count).filter(|i| i % 3 != 0) {
+        if item > count >> 1 { return sum; }
+        sum += i64::from(item);
+    }
+    -1
+}
+
+pub fn throwing(count: i32) -> i64 {
+    let mut sum = 0;
+    let stop = (count >> 1) + 1;
+    for item in (0..count).filter(|i| i % 3 != 0) {
+        let Some(value) = 100000i32.checked_div(item - stop) else { return sum; };
+        sum += i64::from(value);
+    }
+    -1
+}
+
+pub fn continued(count: i32) -> i64 {
+    let mut sum = 0;
+    'outer: for _ in 0..2 {
+        for item in (0..count).filter(|i| i % 3 != 0) {
+            if item > count >> 1 { continue 'outer; }
+            sum += i64::from(item);
+        }
+        return -1;
+    }
+    sum
+}

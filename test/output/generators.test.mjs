@@ -240,3 +240,63 @@ fn main() {
     }).unwrap();
 }`);
 });
+
+test("direct rounds resume return, error and labelled continue after the matching close", () => {
+    const { project, diagnostic } = emit(`
+        class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
+        function record(log: Shared<Log>, n: int32): void {
+            log.value.n.store(log.value.n.load() * 10 + n);
+        }
+        class ResultOwner {
+            log: Shared<Log>;
+            constructor(log: Shared<Log>) { this.log = copy(log); }
+            @drop end(this: mut<ResultOwner>): void { record(this.log, 3); }
+        }
+        function* rows(log: owned<Shared<Log>>, n: owned<int32>, fail: owned<boolean>): Sequence<int32> {
+            try { yield 1; yield 2; }
+            catch (e) { record(log, 9); }
+            finally { record(log, n); if (fail) throw new Error("close"); }
+        }
+        function first(log: Shared<Log>, fail: boolean): ResultOwner {
+            for (const item of rows(copy(log), 2, fail)) {
+                try { return new ResultOwner(log); }
+                finally { record(log, 1); }
+            }
+            throw new Error("empty");
+        }
+        export function run(mode: int32, fail: boolean): int32 {
+            const log = new Shared<Log>(new Log());
+            try {
+                if (mode === 0) { const result = first(log, fail); }
+                if (mode === 1) {
+                    for (const item of rows(copy(log), 2, fail)) throw new Error("body");
+                }
+                if (mode === 2) {
+                    outer: for (const item of rows(copy(log), 4, false)) {
+                        for (const inner of rows(copy(log), 2, fail)) {
+                            record(log, item);
+                            continue outer;
+                        }
+                    }
+                }
+            } catch (e) { record(log, e.message === "close" ? 5 : e.message === "body" ? 6 : 7); }
+            return log.value.n.load();
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.equal(code.match(/sequence::walk\(/g)?.length, 4);
+    assert.doesNotMatch(code, /sequence::local::/);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        assert_eq!(library::run(0, false)?, 123);
+        assert_eq!(library::run(0, true)?, 1235);
+        assert_eq!(library::run(1, false)?, 26);
+        assert_eq!(library::run(1, true)?, 25);
+        assert_eq!(library::run(2, false)?, 12224);
+        assert_eq!(library::run(2, true)?, 1245);
+        Ok(())
+    }).unwrap();
+}`);
+});

@@ -360,12 +360,24 @@ export const pinSequence: uint32 = 4;
 export const pinAsyncSequence: uint32 = 5;
 export const directSequence: uint32 = 6;
 
+export class Depart implements ImplicitlyCopyable {
+    readonly number: uint32;
+    readonly error: boolean;
+    constructor(number: uint32, error: boolean) {
+        this.number = number;
+        this.error = error;
+    }
+}
+
 export class Visit implements ImplicitlyCopyable {
     readonly loop: Repeat;
     readonly request: Request;
     readonly locals: Block;
 
-    constructor(loop: Repeat, request: Request, locals: Block) {
+    readonly routes: Run<Resume>;
+
+    constructor(loop: Repeat, request: Request, locals: Block, routes: Run<Resume>) {
+        this.routes = routes;
         this.loop = loop;
         this.request = request;
         this.locals = locals;
@@ -386,7 +398,7 @@ export class PinnedFrame implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = Depart | Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

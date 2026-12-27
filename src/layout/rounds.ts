@@ -4,12 +4,12 @@ import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
-import { Advance, Leave, Loop, Produce, BreakExit, ContinueExit, Yield } from "@core/operations/control";
+import { Advance, Loop, Produce } from "@core/operations/control";
 import { type OperationId, type OperationRow } from "@core/operations/operation";
 import type { InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import { is, move, type uint32 } from "@platform/core";
-import { Outline } from "@program/rows/outline";
+import type { Outline } from "@program/rows/outline";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { Frames } from "@program/targets/control/frames";
@@ -20,27 +20,6 @@ export function uniform(code: Verified, result: Id<Slot>, holders: IdList<Slot>)
     const type = code.body.slot(result).type;
     for (let i: uint32 = 0; i < holders.count(); i += 1) {
         if (!code.body.slot(holders.at(i)).type.same(type)) return false;
-    }
-    return true;
-}
-
-// Rust's FnMut cannot transfer control to a surrounding label. A round
-// requiring that control stays in the caller with a pinned producer.
-function callable(code: Verified, loop: OperationId, request: OperationId, outline: Outline): boolean {
-    const row = code.body.row(loop).operation;
-    if (!is<Loop>(row)) return false;
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (id.same(request) || !outline.contains(loop, id)) continue;
-        const op = code.body.row(id).operation;
-        if (is<Yield | Advance>(op) || code.fails(id)) return false;
-        if (is<Leave>(op)) {
-            const exit = op.exit;
-            if (is<BreakExit>(exit)) {
-                if (!exit.loop.same(row.mark)) return false;
-            } else if (is<ContinueExit>(exit)) {
-                if (!exit.loop.same(row.mark)) return false;
-            } else return false;
-        }
     }
     return true;
 }
@@ -72,7 +51,7 @@ export class Rounds {
                 const stays = new Stays(code);
                 if (!uniform(code, result, stays.holders(result))) continue;
                 const step = code.request(loop);
-                if (step === null || !callable(code, loop, step, new Outline(code.body))) continue;
+                if (step === null) continue;
                 const advance = code.body.row(step).operation;
                 if (!is<Advance>(advance) || !is<Produce>(advance.item)) continue;
                 if (start === sources.count()) {
@@ -92,6 +71,8 @@ export class Rounds {
         this.producers = move(producers);
     }
 
+    consumer(body: uint32): boolean { return this.starts.at(body) !== 0; }
+
     producer(body: uint32): boolean { return this.producers.at(body) !== 0; }
 
     source(body: uint32, id: OperationId): uint32 {
@@ -99,26 +80,29 @@ export class Rounds {
         return start === 0 ? 0 : this.sources.at(start - 1 + id.position);
     }
 
-    locals(body: uint32, code: Verified): Uint32Vector {
+    locals(body: uint32, code: Verified, outline: Outline): Uint32Vector {
         if (this.starts.at(body) === 0) return zeros(0);
         let slots = zeros(code.body.slotCount());
-        const outline = new Outline(code.body);
+        // Bind in the innermost callback. A nested traversal still owns
+        // its source in the outer one. The item itself arrives as a parameter.
+        for (let n: uint32 = 0; n < code.body.slotCount(); n += 1) {
+            const slot = code.body.slot(new Id<Slot>(n));
+            let block = outline.scope(slot.scope);
+            while (block !== 0) {
+                const id = new Id<OperationRow>(outline.owner(block) - 1);
+                const source = this.source(body, id);
+                if (source !== 0 && is<Loop>(code.body.row(id).operation)) {
+                    slots.replace(n, source);
+                    break;
+                }
+                block = outline.spot(id).block;
+            }
+        }
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const source = this.source(body, id);
-            if (source === 0 || !is<Loop>(code.body.row(id).operation)) continue;
-            const step = code.request(id);
-            if (step === null) continue;
-            const op = code.body.row(step).operation;
-            if (!is<Advance>(op) || !is<Produce>(op.item)) continue;
-
-            slots.replace(op.item.value.position, source);
-            for (let n: uint32 = 0; n < code.body.slotCount(); n += 1) {
-                const slot = code.body.slot(new Id<Slot>(n));
-                const owner = outline.owner(outline.scope(slot.scope));
-                if (owner === 0) continue;
-                const at = new Id<OperationRow>(owner - 1);
-                if (at.same(id) || outline.contains(id, at)) slots.replace(n, source);
-            }
+            if (source === 0) continue;
+            const op = code.body.row(id).operation;
+            if (is<Advance>(op) && is<Produce>(op.item)) slots.replace(op.item.value.position, source);
         }
         return move(slots);
     }

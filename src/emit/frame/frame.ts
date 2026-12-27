@@ -46,7 +46,9 @@ export class Frame implements ImplicitlyCopyable {
         // The traversal source is absent during a request, after exhaustion
         // and on failure. Only an Item restores it before executing the body.
         if (this.uses.producer(slot)) return true;
-        if (code.waitingCount() === 0 || this.building(slot)) return false;
+        if (this.building(slot)) return false;
+        if (this.layout.rounds.consumer(this.uses.body) && isResult(code.body.slot(slot))) return true;
+        if (code.waitingCount() === 0) return false;
         const row = code.body.slot(slot);
         return isResult(row) && !this.layout.releasing.has(row.type);
     }

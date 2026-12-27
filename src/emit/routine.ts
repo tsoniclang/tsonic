@@ -85,7 +85,6 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     if (result === null) return internal("result representation", place);
     const body: borrow<Body> = instance.code.body;
     const manual = manualSlots(instance.code, layout);
-    const locals = layout.rounds.locals(bodyId, instance.code);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     const receiver = environmentInput(tree, inputs, instance.captures);
@@ -93,6 +92,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
     const uses = new Uses(fillers, instance.code, program, layout, bodyId);
+    const locals = layout.rounds.locals(bodyId, instance.code, uses.stays.outline);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));

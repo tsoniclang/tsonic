@@ -5,7 +5,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose, initialize, install, hold } from "./parts.js";
 import { quote } from "./words.js";
-import { Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -34,6 +34,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<Depart>(row)) return depart(out, row);
     if (is<Visit>(row)) return visit(out, tree, row);
     if (is<PinnedFrame>(row)) return pinned(out, tree, row);
     if (is<Grow>(row)) return grow(out, tree, row);
@@ -539,7 +540,7 @@ function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     out.line();
     out.text("return core::ops::ControlFlow::Continue(()); }");
     out.line();
-    out.text("core::ops::ControlFlow::Break(())");
+    out.text(row.routes.count === 0 ? "core::ops::ControlFlow::Break(())" : "core::ops::ControlFlow::Break((0u32, None::<tsonic_runtime::Failure>))");
     out.depth -= 1;
     out.line();
     out.text("}) {");
@@ -551,11 +552,33 @@ function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     block(out, tree, request.exits.exhausted);
     out.text(",");
     out.line();
-    out.text("Ok(core::ops::ControlFlow::Break(())) => (),");
+    if (row.routes.count === 0) out.text("Ok(core::ops::ControlFlow::Break(())) => (),");
+    else exits(out, tree, row);
     out.line();
     out.text("Err(error) => ");
     failureExit(out, tree, request.exits.failed);
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+function exits(out: mut<Writer>, tree: Tree, row: Visit): void {
+    out.text("Ok(core::ops::ControlFlow::Break((0, None))) => (),");
+    for (let i: uint32 = 0; i < row.routes.count; i += 1) {
+        const transfer = tree.transfers.at(tree.transfers.item(row.routes, i));
+        out.line();
+        out.text("Ok(core::ops::ControlFlow::Break((");
+        out.text(decimal(transfer.number));
+        out.text(transfer.error ? ", Some(error)))) => " : ", None))) => ");
+        block(out, tree, transfer.body);
+        out.text(",");
+    }
+    out.line();
+    out.text("Ok(core::ops::ControlFlow::Break(_)) => unreachable!(),");
+}
+
+function depart(out: mut<Writer>, row: Depart): void {
+    out.text("return core::ops::ControlFlow::Break((");
+    out.text(decimal(row.number));
+    out.text(row.error ? "u32, Some(error)))" : "u32, None))");
 }

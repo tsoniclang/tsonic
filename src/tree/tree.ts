@@ -11,7 +11,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Visit, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Visit, Depart, Resume, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -35,6 +35,23 @@ export class Tree {
     tags: Rows<VariantPath>;
 
     requests: Rows<Request>;
+    transfers: Rows<Resume>;
+    private targets: Uint32Vector;
+    private active: Uint32Vector;
+
+    enter(this: mut<Tree>, source: uint32): void { this.active.append(source); }
+    leave(this: mut<Tree>): uint32 { return this.active.pop(); }
+    walking(): uint32 | null {
+        const n = this.active.count();
+        return n === 0 ? null : this.active.at(n - 1);
+    }
+
+    depart(this: mut<Tree>, source: uint32, rest: Block, error: boolean): Id<Statement> {
+        const number = this.transfers.count() + 1;
+        this.targets.append(source);
+        this.transfers.add(new Resume(number, rest, error));
+        return this.addStatement(new Depart(number, error));
+    }
     private localKeys: Uint32Vector;
     private declarations: IdList<Statement>;
 
@@ -51,9 +68,15 @@ export class Tree {
             if (this.localKeys.at(i) === source) locals.append(this.declarations.at(i));
         }
         const block = this.block(locals);
+        if (this.leave() !== source) throw new Error("Traversal nesting disagrees with the request");
+        let exits = new IdList<Resume>();
+        for (let j: uint32 = 0; j < this.targets.count(); j += 1) {
+            if (this.targets.at(j) === source) exits.append(new Id<Resume>(j));
+        }
+        const routes = this.transfers.run(exits);
         for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
             const request = this.requests.row(i);
-            if (request.source.position === source) return new Visit(loop, request, block);
+            if (request.source.position === source) return new Visit(loop, request, block, routes);
         }
         throw new Error("Missing synchronous traversal request");
     }
@@ -75,6 +98,8 @@ export class Tree {
     }
 
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
+        const source = this.expressions.at(pointer);
+        if (is<Address>(source)) return source.place;
         return this.expressions.add(new Load(pointer, false));
     }
 
@@ -97,6 +122,9 @@ export class Tree {
 
     constructor() {
         this.requests = new Rows<Request>();
+        this.active = new Uint32Vector(0xffff_ffff);
+        this.targets = new Uint32Vector(0xffff_ffff);
+        this.transfers = new Rows<Resume>();
         this.localKeys = new Uint32Vector(0xffff_ffff);
         this.declarations = new IdList<Statement>();
         this.nested = new Uint32Vector(0xffff_ffff);
