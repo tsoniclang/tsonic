@@ -118,3 +118,9 @@ test("one failing edge still reports distinct owners that require finish", async
     const at = text.indexOf("throw");
     assert.throws(() => trace(text), {message: "FINISH02@" + at + ",FINISH02@" + at});
 });
+
+test("prefix reuse accounts for the common suffix of a cleanup choice", async () => {
+    const api = await compileClient("test/verify/random/placement.tsonic.ts");
+    assert.equal(api.prefixAfterSelect(false), true);
+    assert.equal(api.prefixAfterSelect(true), false);
+});

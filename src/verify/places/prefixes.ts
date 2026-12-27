@@ -162,7 +162,8 @@ function cleanupChanges(body: Body, facts: Facts, source: PlaceId, id: Operation
             if (is<Select>(choice)) {
                 if (choice.yes !== null) todo.append(choice.yes);
                 if (choice.no !== null) todo.append(choice.no);
-            } else if (row.then !== null) todo.append(row.then);
+            }
+            if (row.then !== null) todo.append(row.then);
         }
     }
     return false;

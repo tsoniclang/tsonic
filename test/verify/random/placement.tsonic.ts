@@ -8,7 +8,7 @@ import type { Program } from "../../../src/program/rows/program.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import { Facts, neverFails, type Verified } from "../../../src/core/bodies/verified.js";
-import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
+import { is, move, type borrow, type mut, type uint32 } from "../../../src/platform/core.js";
 import { nesting, ordered, late, Site } from "../../../src/program/reads/nesting.js";
 import { fillPrefixes } from "../../../src/verify/places/prefixes.js";
 import { ticketProgram } from "../../program/ownership/ticket.tsonic.js";
@@ -106,9 +106,9 @@ export function stores(program: Program): string {
 import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
-import { Place, type Step } from "../../../src/core/storage/place.js";
+import { Place, type PlaceId, type Step } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
-import { ownedPassing } from "../../../src/types/rows/type-rows.js";
+import { mutablePassing, ownedPassing } from "../../../src/types/rows/type-rows.js";
 import { askRight, Course } from "../../../src/verify/effects/course.js";
 import { Effects } from "../../../src/verify/effects/effects.js";
 import { compareParent, Comparisons } from "../../../src/verify/places/demands.js";
@@ -243,4 +243,72 @@ export function unrecordedPredecessors(): uint32 {
     let points = new Points(false);
     const entry = points.point(0, enteringBody, 0);
     return points.incoming(entry);
+}
+
+import { Action, type ActionId, Flag, type FlagChange, type LivePlace, Release, RemainingParts, RunEnd, Select, Whole, always, reverseDeclaration } from "../../../src/core/bodies/release.js";
+import { Edge, wayCompleted } from "../../../src/core/bodies/edge.js";
+import { Completed, Impossible, Next, Normal, ResolvedEffect, Route, Start, type Waiting } from "../../../src/core/bodies/ways.js";
+import { None, OperationFacts, Outcome, Support, SupportDetails, Use, UseDetails, useEnd } from "../../../src/core/bodies/verified.js";
+import { Origin, roleImplicitCopy } from "../../../src/core/storage/origin.js";
+
+// The suffix ends an owner that carries a mutable grant to the tested
+// backing. Its own place is disjoint from the supplying read.
+function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
+    const scope = rootScope();
+    const flags = new Run<FlagChange>(0, 0);
+    const flag = facts.flags.add(new Flag(scope, true, flags));
+    const none = new Impossible(facts.proofs.add(new ResolvedEffect()));
+    const finish = facts.releases.add(new Release(owner, typeAt(0), always, false));
+    const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
+    const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
+    const details = new SupportDetails(null, new Run<Step>(0, 0), false);
+    const support = facts.supports.add(new Support(owner, backing, mutablePassing, details));
+    const access = new UseDetails(new None(), ownedPassing, facts.pool.single(support), new Run<Start>(0, 0));
+    const use = facts.uses.add(new Use(end, 0, useEnd, owner, access));
+    facts.actionUses.append(facts.pool.single(use));
+    facts.actionUses.append(new Run<Use>(0, 0));
+    return choice;
+}
+
+// A Select on the completed edge has a common suffix after either arm.
+// Only its last end touches the prefix when the stored place is selected.
+export function prefixAfterSelect(same: boolean): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const value = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, scope));
+    const other = rows.slots.add(new Slot(new InputSlot(1), typeAt(0), ownedPassing, null, scope));
+    const copy = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, scope));
+    const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, scope));
+    const place = rows.places.add(new Place(value, new Run<Step>(0, 0), typeAt(0)));
+    const sibling = rows.places.add(new Place(other, new Run<Step>(0, 0), typeAt(0)));
+    const changed = same ? place : sibling;
+    const read = rows.operations.add(new OperationRow(new Origin(at(0).node, roleImplicitCopy), new Copy(copy, place)));
+    const item = rows.taken.add(copy);
+    const parts = rows.pool.single(item);
+    const join = rows.operations.add(new OperationRow(at(1), new Join(result, parts)));
+    const write = rows.operations.add(new OperationRow(at(2), new Write(place, result, null)));
+    let ids = new IdList<OperationRow>();
+    ids.append(read);
+    ids.append(join);
+    ids.append(write);
+    const block = rows.block(ids);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    let facts = new Facts(neverFails);
+    const choice = suffix(facts, sibling, changed);
+    const first = facts.starts.add(new Start(new Edge(read, wayCompleted), null, null));
+    const last = facts.starts.add(new Start(new Replace(write), null, null));
+    facts.answers.append(new Possible(facts.routes.add(new Route(new Normal(), choice, new Next(join)))));
+    facts.answers.append(new Possible(facts.routes.add(new Route(new Normal(), null, new Completed(write)))));
+    const occupied = facts.parts.add(new RemainingParts(value, new Whole(), reverseDeclaration));
+    facts.replaced.append(null);
+    facts.replaced.append(facts.replacements.add(new Occupied(occupied)));
+    const reached = new Outcome(true, false, true);
+    const live = new Run<LivePlace>(0, 0);
+    const waits = new Run<Waiting>(0, 0);
+    const empty = new Run<Use>(0, 0);
+    facts.operations.append(new OperationFacts(reached, facts.pool.single(first), live, waits, empty));
+    facts.operations.append(new OperationFacts(reached, new Run<Start>(0, 0), live, waits, empty));
+    facts.operations.append(new OperationFacts(reached, facts.pool.single(last), live, waits, empty));
+    fillPrefixes(body, facts);
+    return facts.prefixes.at(facts.pool.at(facts.prefix.at(write), 1)).canGive;
 }
