@@ -88,3 +88,30 @@ test("a sibling write on the right of a conjunction preserves the empty arm", as
             move(o).end();
         }`, "ok");
 });
+
+async function layout(source, kind) {
+    assert.equal((await client).inspectLayout(Buffer.from(source), kind), "ok", source);
+}
+
+test("a recursive layout records a closed owner once and publishes its field order", async () => {
+    await layout(`class Link {
+        next: Link[];
+        readonly number: int32;
+        constructor() { this.next = []; this.number = 0; }
+    }
+    export function f(x: Link): void {}`, 0);
+});
+
+test("interface methods keep declaration order and use the applied receiver in slot zero", async () => {
+    await layout(`interface Cell<T> { last(): T; first(): T; }
+        export function f(x: Cell<int32>): void {}`, 1);
+});
+
+test("each borrowed field of a constructor names its own declared source", async () => {
+    await layout(`class Pair {
+        right: borrow<int32, b>;
+        left: borrow<int32, a>;
+        constructor(a: int32, b: int32) { this.right = b; this.left = a; }
+    }
+    export function f(x: Pair): void {}`, 2);
+});

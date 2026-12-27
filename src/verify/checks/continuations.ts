@@ -12,7 +12,7 @@ import { Matches } from "../../flow/routes.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Departing } from "../effects/waiting.js";
 import { afterOperation, beforeOperation, closedRoute, completedRoute, ControlFrame, departing, emptyBlock, enteringBody,
-    everything, failedEnd, failedRoute, leavingBody, leftRoute, Points, type Recording, replacing, resuming, shortening, suspended } from "../state/recording.js";
+    everything, failedRoute, leavingBody, leftRoute, Points, type Recording, replacing, resuming, shortening, suspended } from "../state/recording.js";
 
 // The child number is in written order, even for siblings whose blocks
 // both contain zero operations and share the same empty pool run.
@@ -82,7 +82,6 @@ export class Continuations {
     points: Points;
     private callers: Matches;
     private sources: PairIndex;
-    private releases: PairIndex;
     private labels: PairIndex;
     private extents: PairIndex;
     here: uint32;
@@ -98,7 +97,6 @@ export class Continuations {
         this.points = move(points);
         this.callers = new Matches();
         this.sources = new PairIndex();
-        this.releases = new PairIndex();
         this.labels = new PairIndex();
         this.extents = new PairIndex();
     }
@@ -165,9 +163,7 @@ export class Continuations {
 
     failed(this: mut<Continuations>, scope: uint32): void {
         const frame = this.frame();
-        const next = this.releases.count();
-        const failure = this.releases.insert(this.here, scope, next) ?? next;
-        const to = this.points.point(failure, failedEnd, frame);
+        const to = this.points.failure(this.here, scope, frame);
         this.link(to, failedRoute);
     }
 

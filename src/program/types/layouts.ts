@@ -291,7 +291,8 @@ export class Layouts {
         const at = insideAt(kind);
         if (at !== null) {
             const element = types.argument(type, at);
-            if (kind.same(kindMap)) this.include(headers, types.argument(type, 0));
+            // A live entry owns the retained key as well as the value.
+            if (kind.same(kindMap)) this.contain(headers, type, types.argument(type, 0));
             if (grows(kind)) this.contain(headers, type, element);
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
@@ -353,6 +354,8 @@ export class Layouts {
     }
 
     publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
+        if (this.positions.lookup(type.position, 0) === null) throw new Error("Unrequested layout");
+        rows.addEvidence(type, this.copies(type), this.owners.lookup(type.position, 0) === null);
         const types = headers.types();
         const kind = types.kind(type);
         if (kind.same(kindRecord)) {

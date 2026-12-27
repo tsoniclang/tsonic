@@ -111,6 +111,8 @@ export interface Evidence {
     hook(): boolean;
     // The whole declaration of the function.
     routine(): Span;
+    // The closed Library(Error) used for an escaping failure.
+    errorType(): TypeId;
     // Whether the body waits, and whether it gives a sequence.
     form(): BodyForm;
     isNever(type: TypeId): boolean;

@@ -19,6 +19,12 @@ import { Id } from "../../base/identity/id.js";
 import { ClosedTypes, type Quotation, type Quotes } from "../../types/formation/quotations.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 
+// Static members have no applied owner. Only constructors have an
+// applied owner and no receiver among their caller-supplied inputs.
+export function constructedType(target: Selected): TypeId | null {
+    return target.header.receiver === null ? target.owner : null;
+}
+
 // `quotes` is the first arrow that the call gives to an `ast` parameter.
 export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKey {
     return new InstanceKey(target.declaration, target.owner, target.actuals, quotes);

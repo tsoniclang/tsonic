@@ -62,6 +62,7 @@ export class Points {
     private contexts: List<ControlFrame>;
     private callers: PairIndex;
     private sites: PairIndex;
+    private releases: PairIndex;
     private points: PairIndex;
     private incomingEdges: List<Uint32Vector>;
     private paths: PairIndex;
@@ -72,6 +73,7 @@ export class Points {
         this.contexts = createList<ControlFrame>();
         this.callers = new PairIndex();
         this.sites = new PairIndex();
+        this.releases = new PairIndex();
         this.points = new PairIndex();
         this.incomingEdges = createList<Uint32Vector>();
         this.paths = new PairIndex();
@@ -87,6 +89,18 @@ export class Points {
         if (prior !== null) return prior;
         appendRow(this.incomingEdges, new Uint32Vector(0xffff_ffff));
         return position;
+    }
+
+    failure(this: mut<Points>, source: uint32, scope: uint32, frame: uint32): uint32 {
+        const next = this.releases.count();
+        const label = this.releases.insert(source, scope, next) ?? next;
+        return this.point(label, failedEnd, frame);
+    }
+
+    // Zero for a replacement or a shortening, otherwise the leaving scope plus one.
+    failureScope(point: uint32): uint32 {
+        if (this.phase(point) !== failedEnd) throw new Error("Expected a failing end");
+        return this.releases.rightAt(this.site(point));
     }
 
     // The frame describes the local site. Its outer and resume fields
