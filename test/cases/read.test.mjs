@@ -40,6 +40,7 @@ test("the case reader rejects unknown fields and requires one input and one expe
         [{ modules: [] }, /needs a source or modules/],
         [{ calls: [] }, /calls need an accepted library/],
         [{ library: true, calls: [{ call: "absent" }] }, /calls absent/],
+        [{ accepted: ["f"], library: true, calls: [{ call: "f", evaluation: "other" }] }, /unknown evaluation code other/],
     ]) await assert.rejects(readRules([{ ...base, ...fields }]), reason);
 });
 
@@ -53,6 +54,17 @@ test("the case reader checks excerpts of the finding, related places and applica
     await assert.rejects(read({ at: "a".repeat(41) }), /wrong text at 2/);
     await assert.rejects(read({ related: [{ ...site, at: "?" }] }), /wrong text at 43/);
     await assert.rejects(read({ applications: [{ ...site, name: "make", at: "?" }] }), /wrong text at 43/);
+});
+
+test("turn and boundary add a module only to a single source", async () => {
+    const modules = [{ instance: "app", module: "entry", text: "" }, { instance: "app", module: "extra", text: "" }];
+    for (const field of ["turn", "boundary"]) {
+        const base = { name: field, accepted: [], [field]: true };
+        const [row] = await readRules([{ ...base, source: "" }]);
+        const project = projectOf(row.content);
+        assert.deepEqual(project.modules.map(m => [m.instance, m.module]), [["app", "entry"], ["app", field]]);
+        await assert.rejects(readRules([{ ...base, modules }]), /needs true and a single source/);
+    }
 });
 
 test("a repeated part accepts source lines and substitutes the position in each", () => {
