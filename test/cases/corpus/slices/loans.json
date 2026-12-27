@@ -70,15 +70,17 @@
           "calls": [{"call":"run","gives":5}]
         },
         {
-          "name": "not-over-a-suspension",
+          "name": "a-slice-of-an-owned-list-over-a-suspension",
           "source": [
-            "async function wait(): Task<void> {}",
-            "export async function run(items: owned<int32[]>): Task<int32> { const part = items.slice(0); await wait(); return part[0]; }"
+            "import { later } from \"./turn\";",
+            "async function wait(): Task<void> { await later(); }",
+            "async function first(items: owned<int32[]>): Task<int32> { const part = items.slice(0); await wait(); return part[0]; }",
+            "export async function run(): Task<int32> { return await first([9, 8]); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SUSPEND03", "at": "part[0]", "start": 151, "end": 158, "related": [{ "at": "const part = items.slice(0);", "start": 101, "end": 129 }] }
-          ]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 9, "evaluation": "CONST03"}]
         }
       ]
     },

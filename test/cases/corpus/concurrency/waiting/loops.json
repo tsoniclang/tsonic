@@ -353,11 +353,15 @@
         {
           "name": "a-slice",
           "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(l: owned<string[]>): Task<void> { for (const s of l.slice(1)) await pause(); }"
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
+            "async function total(l: owned<string[]>): Task<uint32> { let sum: uint32 = 0; for (const s of l.slice(1)) { await pause(); sum += s.byteCount; } return sum; }",
+            "export async function run(): Task<uint32> { return await total([\"skip\", \"one\", \"ab\"]); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 126, "end": 139, "related": [{ "at": "l.slice(1)", "start": 114, "end": 124 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         },
         {
           "name": "a-borrowed-receiver",
@@ -380,12 +384,16 @@
         {
           "name": "a-loan-that-a-call-gives",
           "source": [
-            "async function pause(): Task<void> {}",
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
             "class B { items: int32[]; constructor() { this.items = [1]; } all(): borrow<int32[]> { return this.items; } }",
-            "export async function run(b: owned<B>): Task<void> { for (const n of b.all()) await pause(); }"
+            "async function total(b: owned<B>): Task<int32> { let sum: int32 = 0; for (const n of b.all()) { await pause(); sum += n; } return sum; }",
+            "export async function run(): Task<int32> { return await total(new B()); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 226, "end": 239, "related": [{ "at": "b.all()", "start": 217, "end": 224 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "a-name-for-a-loan-before",
@@ -416,11 +424,15 @@
         {
           "name": "one-of-two-sources",
           "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(a: owned<int32[]>, b: owned<int32[]>, c: owned<boolean>): Task<void> { for (const n of c ? a : b) await pause(); }"
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
+            "async function total(a: owned<int32[]>, b: owned<int32[]>, c: owned<boolean>): Task<int32> { let sum: int32 = 0; for (const n of c ? a : b) { await pause(); sum += n; } return sum; }",
+            "export async function run(): Task<int32> { const a = await total([2, 3], [9], true); const b = await total([6], [3, 4], false); return a * 10 + b; }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 162, "end": 175, "related": [{ "at": "c ? a : b", "start": 151, "end": 160 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 57, "evaluation": "CONST03"}]
         },
         {
           "name": "a-shared-source",
