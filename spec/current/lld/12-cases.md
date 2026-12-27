@@ -47,6 +47,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/evidence/reached.tsonic.ts` | the operations, exits, conversions, statements and value types of the invoked bodies | which alternatives are required |
 | `test/cases/evidence/check.mjs` | the exact set of called cases, comparison with the definitions and controls against false marks | executing the calls |
 | `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
+| `test/support/reference.mjs` | [all cases with a target](#all-cases-with-a-target) | save and compare emitted files for shared cases, generated programs and library clients without running them |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/uses.tsonic.ts` | [declarations used by a library client](#declarations-used-by-a-library-client) in its checked program | deciding which declarations the library promises |
@@ -371,7 +372,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `ownership/fields` | `calls.json`, `faults.json`, `grants.json`, `joins.json`, `loops.json`, `nested-fields.json`, `retry.json`, `whole.json` |
 | `ownership/finish` | `arrival.json`, `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
 | `ownership/places` | `exchange-through-places.json`, `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
-| `ownership/transfers` | `advice.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `transfer.json` |
+| `ownership/transfers` | `advice.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `spare-text.json`, `transfer.json` |
 | `records/instances` | `creation.json`, `handlers.json`, `members.json`, `values.json` |
 | `slices/split` | `forms.json`, `instances.json`, `loops.json`, `positions.json` |
 
