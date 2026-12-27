@@ -108,6 +108,8 @@ export const sources = [
     "typing/rows/statements.ts", "typing/inputs/static.ts", "typing/resources/suspension.ts", "typing/statements/switches.ts", "typing/rows/targets.ts", "typing/expressions/tasks.ts",
     "typing/places/transfers.ts", "typing/context/trials.ts", "typing/inference/unions.ts", "typing/resources/unknowns.ts", "typing/statements/updates.ts", "typing/statements/value-cases.ts",
     "typing/calls/waiting.ts",
+    "verify/places/chains.ts",
+    "verify/places/limits.ts",
     "verify/places/prefixes.ts",
     "verify/releases/changes.ts",
     "verify/releases/routes.ts",
