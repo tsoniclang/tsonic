@@ -209,7 +209,11 @@ Preserve is an exact conversion within a domain. IntegerModulo converts between 
 
 ### Well-formedness
 
-The publication validator accepts exactly the rows and evidence satisfying the following checks. Run them on the closed tables alone, taking declared external contracts as premises. Check all rows for shape and identity, including unreachable rows. Check execution obligations at every possible entry, step and exit. P1 through P8 cover values, ownership, backing, access, order, departures, suspension and threads respectively.
+Publication requires all the following checks. Take declared external contracts as premises. Check all rows for shape and identity, including unreachable rows. Check execution obligations at every possible entry, step and exit. P1 through P8 cover values, ownership, backing, access, order, departures, suspension and threads respectively.
+
+Only `verify` constructs a `Verified` body. It proves P4 and P8 on each closed body, including each closure and each closed application. Complete the joint loan and thread checks across bodies before publication. Assembly takes the same bodies and evidence without changing them. A change to a body or to a premise of its proof requires verification again.
+
+Check P1, P2, P3, P5, P6 and P7 on the closed tables before delivery. In particular check that each read, borrow or take has a present source and that each saved loan has exactly the supports established for it. A target may rely on all eight promises.
 
 | Promise | Check on the program |
 | --- | --- |
@@ -821,7 +825,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 
 `Body.result` specifies a possible result type and mode. `Leave` identifies the actual slot of a pending return. The Result of section 5 describes the transfer.
 
-A `Verified` body satisfies the [publication checks](#well-formedness).
+Every `Verified` body in a published program satisfies the [publication checks](#well-formedness).
 
 An answer marked **may** includes every possible case. An answer marked **must** is a guarantee on every applicable path. **Exact** describes the published rows or the result of a specified test on them. A may answer of false excludes the event. A must answer of false grants no permission. Every query requires a checked body and an id of the indicated kind in that body. A missing answer, wrong kind, wrong body or unresolved required type prevents publication. Null or an empty run has only the meaning given here. It never stands for an omitted check.
 

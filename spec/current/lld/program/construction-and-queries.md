@@ -251,7 +251,7 @@ Who reaches the loop of the thread or a constant that is made once, what can lie
 ## Tests
 
 1. A test client writes bodies by hand through the builder. Lowering is not needed for it. Verify is tested with the smallest body for each rule, and a backend with the smallest body for each operation.
-2. Independently corrupt each class of evidence in the [publication obligations](checked-program.md#well-formedness). Include an invalid step, a mismatched version, an impossible arrival, a missing empty boundary and a failing end with the wrong suffix. Publication must reject each mutation.
+2. Independently corrupt each class of evidence in the [publication obligations](checked-program.md#well-formedness). Include an invalid step, a mismatched version, an impossible arrival, a missing empty boundary and a failing end with the wrong suffix. For P4 and P8 change the closed body before verification. For the other checks change the closed tables before delivery. Publication must reject each mutation.
 
    A test constructs the expected order and destinations independently of the implementation. Test-only comparisons never authorize publication.
 3. Compare bodies in the [executable subset](checked-program.md#execution) against independent expectations both in the evaluator and as emitted JavaScript. Use native tests for the remaining obligations.
