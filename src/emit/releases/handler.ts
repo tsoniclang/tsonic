@@ -1,6 +1,6 @@
 import type { Plan } from "../slots/plan.js";
 import { Edge, type EdgeWay, wayFailed, wayLeft, wayClosed, wayEnded, wayCompleted } from "@core/bodies/edge";
-import { Empty, EnterBody, Possible, Replace, frameError, frameExhausted, frameRequest, frameValue, type FrameSignal, Shorten, type StartId, Suspend } from "@core/bodies/release";
+import { Empty, EnterBody, Possible, Replace, frameError, frameExhausted, frameRequest, frameValue, type FrameSignal, Shorten, type ScopeExit, type StartId, Suspend } from "@core/bodies/release";
 import { Returning, Breaking, Continuing } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
@@ -113,6 +113,14 @@ export function closeFailure(id: OperationId, saved: mut<Statement[]>, routine: 
     routine.statements.add(new End());
 }
 
+// A non-null first can be the first action of the enclosing scope.
+// The checked interval excludes after, even on an outward transfer.
+function localWork(exit: ScopeExit): boolean {
+    const first = exit.first;
+    const after = exit.after;
+    return first !== null && (after === null || !first.same(after));
+}
+
 // A region may distinguish several destinations without a single
 // action here. Each start still emits its own transfer through arrive.
 // Only the native finally and its write-only selector can disappear.
@@ -121,7 +129,7 @@ export function protects(plan: Plan, scope: ScopeId, region: Region): boolean {
         const exits = plan.code.exits(rowAt(region.cases, i).starts.at(0));
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = plan.code.exit(plan.code.at(exits, j));
-            if (exit.scope.same(scope) && exit.first !== null) return true;
+            if (exit.scope.same(scope) && localWork(exit)) return true;
         }
     }
     return false;
@@ -135,7 +143,7 @@ export function handler(frame: Frame, scope: ScopeId, region: Region, routine: m
         const exits = frame.plan.code.exits(start);
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = frame.plan.code.exit(frame.plan.code.at(exits, j));
-            if (!exit.scope.same(scope) || exit.first === null) continue;
+            if (!exit.scope.same(scope) || !localWork(exit)) continue;
             routine.statements.add(new SelectCase(scope.position, item.number, true));
             release(frame.plan, scope, exit.first, exit.after, routine);
             routine.statements.add(new End());

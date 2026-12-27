@@ -263,3 +263,36 @@ export function main(): void {
     assert.doesNotMatch(find("int v0, ref int v1"), hint);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
+
+test("a labelled break skips empty release intervals and still ends the outer owner", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp labelled release "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `
+class Counted {
+    ends: Shared<Atomic<int32>>;
+    constructor(ends: owned<Shared<Atomic<int32>>>) { this.ends = move(ends); }
+    @drop end(this: mut<Counted>): void { this.ends.value.store(this.ends.value.load() + 1); }
+}
+function run(stop: int32, ends: Shared<Atomic<int32>>): int32 {
+    let sum: int32 = 0;
+    rows: for (let i: int32 = 0; i < 2; i += 1) {
+        const item = new Counted(copy(ends));
+        for (let j: int32 = 0; j < 3; j += 1) {
+            sum += 1;
+            if (sum === stop) break rows;
+        }
+        sum += 10;
+    }
+    return sum;
+}
+export function main(): void {
+    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    if (run(2,ends) !== 2 || ends.value.load() !== 1) throw new Error("early release");
+    if (run(9,ends) !== 26 || ends.value.load() !== 3) throw new Error("normal release");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    assert.doesNotMatch(moduleSource(cwd), /if \(case\d+ == \d+\) \{\s*\}/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});
