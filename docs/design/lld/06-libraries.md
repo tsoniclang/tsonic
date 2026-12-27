@@ -513,7 +513,10 @@ out parameters. The latter owes its inputs and result to the projection,
 so it cannot displace an operation that already has those inputs.
 For example, Math.DivRem on two int32 values gives the direct tuple.
 Two direct forms that tie remain unavailable (LINK10). Keep both native
-signatures in the reason. For a direct Action, Func, Predicate or compatible
+signatures in the reason. Send only the exact input type to the omission
+alias under shared part 14. For BitConverter.TryWriteBytes use `Slice<uint8>`
+there and keep `mut<Slice<uint8>>` on the supplied overloads.
+For a direct Action, Func, Predicate or compatible
 delegate, expose an owned function and assume retention, reentry, later,
 foreign, repeated and overlapping invocation unless a narrower contract
 is established. Accept native handling of failures. Keep unsupported
