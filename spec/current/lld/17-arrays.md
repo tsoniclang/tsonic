@@ -147,7 +147,7 @@ List and slice methods lower to a `Call` with a `BuiltInTarget`, except for `spl
 | `builtPart` | loan for reading of an array, a list or a slice; start; end | loan for reading of a `Slice<T>` | a start and a count in the same elements. Without the end up to the last element, without both everything. |
 | `builtPartToChange` | loan for change of the same, start, end | loan for change of a `Slice<T>` | the same |
 
-- `fails(inputs)` of the constant says for one call whether it can fail. A part with one input cannot. With a start or an end it fails with the text of `faultBounds` if the end, or the start without an end, is greater than the count, and otherwise with `faultOrder` if the end is before the start.
+- `fails(inputs)` of the constant says for one call whether it can fail. A part with one input cannot. With only a start, fail with `faultBounds` if the start exceeds the count. With both endpoints, first fail with `faultOrder` if the start exceeds the end, then with `faultBounds` if the end exceeds the count. Apply these tests before lending, for both read and change access ([part 0](00-core-and-program.md#steps-of-built-in-calls)).
 - A slot or a field with a loan of a `Slice<T>` holds the view itself, never the address of a variable with a view. So `Borrow` of a place whose type is a slice gives the same view again, and a `TargetStep` to a slice does nothing. A `Slice<T>` is never the type of a slot with an owned value.
 - An `ElementStep` below a slice has an index from the start of the slice, which was compared with its count.
 - `clear` and shrinking `resize` detach the removed range. Shorten ends the range last first. On a failing end continue from the saved cursor. Deliver the last failure through FailedEnd.

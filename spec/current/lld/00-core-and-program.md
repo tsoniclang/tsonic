@@ -321,7 +321,7 @@ At the first failing check create an owned Error with the exact message below. T
 | Checked integer arithmetic or integer conversion | `The result does not fit the type` |
 | Lock reentry by its owner | `The lock is already held` |
 | Position from another text | `The position belongs to another text` |
-| End before start after checking both positions | `The end is before the start` |
+| End before start under the operation’s checks below | `The end is before the start` |
 | Empty split separator or empty search text for replace-all | `The separator is empty` |
 | Unknown group name or number | `The pattern has no such group` |
 | Invalid dynamic pattern or flags | Exact reason of the first mistake from the shared pattern reader, without a host prefix |
@@ -469,8 +469,8 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | `builtClear` | edit collection | Detach the live parts and leave the collection empty. End them from last to first as in section 5. Retain capacity where the target controls it. | FailedEnd after all ends if one fails. The collection stays empty. |
 | `builtReserve` | edit collection, own capacity | Change backing if needed. Keep every element and its duties. Invalidate dependent addresses if relocation is possible. | none |
 | `builtResize` | edit list, own size, read fill | Change length. On growth put copies of fill in order. On shrink detach suffix and end last first. | FailedEnd on failure after all ends. New length remains |
-| `builtPart` | read source, own start?, own limit? | Default start to zero and limit to count. Check both against count before checking start ≤ limit. Lend the selected interval for reading. Give slice. | failed with index error for either excess, then order error for reversal, before lend |
-| `builtPartToChange` | edit source, own start?, own limit? | Default start to zero and limit to count. Check both against count before checking start ≤ limit. Lend the selected interval for change. Give slice, restricting the parent. | failed as for builtPart before lend |
+| `builtPart` | read source, own start?, own limit? | With no bounds lend the whole source. With only start, require start ≤ count and use count as the limit. With both, require start ≤ limit first, then limit ≤ count. Lend the selected interval for reading. Give slice. | before lending, fail with Order for a reversed explicit interval or Bounds for a checked endpoint above count |
+| `builtPartToChange` | edit source, own start?, own limit? | Apply the same defaults and ordered checks as `builtPart`. Lend the selected interval for change. Give slice, restricting the parent. | failed as for builtPart before lend |
 | `builtMap` | none | Give new empty map. | none |
 | `builtSet` | none | Give new empty set. | none |
 | `builtGet` | read map, read key | Read matching entry. Give a permitted copy of its value or null. | none |
