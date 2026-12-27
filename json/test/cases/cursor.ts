@@ -26,6 +26,12 @@ function reject(source: string, expected: string): void {
 }
 
 export function main(): void {
+    const mixed = parse<Row[]>('[{"id2":[{}], "id" : 3, "text":"start😀\\tend"},'
+        + '{"id":4,"tag":null,"te\\u0078t" : "tail"}, {"é😀":0,"id": 5,"text":""}]');
+    if (stringify<Row[]>(mixed) !== '[{"id":3,"tag":null,"text":"start😀\\tend"},'
+        + '{"id":4,"tag":null,"text":"tail"},{"id":5,"tag":null,"text":""}]') throw new Error("member cursor");
+    reject('[{"id":1,"text":"prefix😀\\q"}]', '$[0].text at UTF-16 offset 27 — invalid escape');
+
     const rows = parse<Row[]>('[{"text":"é茶😀","id":1},{"\\u0069d":2,"tag":"a","text":"b\\nc"}]');
     if (rows.count !== 2 || rows[0].tag !== null || rows[0].text !== "é茶😀") throw new Error("offsets");
     if (stringify<Row[]>(rows) !== '[{"id":1,"tag":null,"text":"é茶😀"},{"id":2,"tag":"a","text":"b\\nc"}]') {

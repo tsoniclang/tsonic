@@ -62,10 +62,12 @@ export class Writer {
 
     label(this: mut<Writer>, compact: string, indented: string, first: boolean): void {
         if (this.indent === 0) {
-            this.put(compact);
+            if (first) this.begin(compact);
+            else this.put(compact);
             return;
         }
-        if (!first) this.put(",");
+        if (first) this.begin("{");
+        else this.put(",");
         this.line();
         this.put(indented);
     }

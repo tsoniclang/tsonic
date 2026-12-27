@@ -34,3 +34,8 @@ pub fn plainEnd(text: &str, offset: u32) -> u32 {
 pub fn same(a: &str, first: u32, b: &str, second: u32, length: u32) -> bool {
     a[first as usize..(first + length) as usize] == b[second as usize..(second + length) as usize]
 }
+
+#[inline]
+pub fn starts(text: &str, offset: u32, prefix: &str) -> bool {
+    text[offset as usize..].starts_with(prefix)
+}

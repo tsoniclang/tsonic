@@ -25,25 +25,29 @@ function equal(source: string, left: Name, right: Name): boolean {
 // Only the open containers need storage for duplicate detection.
 class Names {
     small: Name[];
+    used: uint32;
     large: Set<string>[];
 
     constructor() {
         this.small = [];
+        this.used = 0;
         this.large = [];
     }
 
     insert(this: mut<Names>, source: string, count: uint32, key: owned<Name>): void {
         if (count < 8) {
-            const base = this.small.count - count;
-            for (let i = base; i < this.small.count; i += 1) {
+            const base = this.used - count;
+            for (let i = base; i < this.used; i += 1) {
                 if (equal(source, this.small[i], key)) throw new Error("duplicate name");
             }
-            this.small.add(move(key));
+            if (this.used === this.small.count) this.small.add(move(key));
+            else this.small[this.used] = move(key);
+            this.used += 1;
             return;
         }
         if (count === 8) {
             let names = new Set<string>();
-            for (let i = this.small.count - 8; i < this.small.count; i += 1) {
+            for (let i = this.used - 8; i < this.used; i += 1) {
                 names.add(decoded(source, this.small[i].start));
             }
             this.large.add(move(names));
@@ -57,7 +61,7 @@ class Names {
     close(this: mut<Names>, count: uint32): void {
         if (count > 8) this.large.pop();
         const n: uint32 = count > 8 ? 8 : count;
-        for (let i: uint32 = 0; i < n; i += 1) this.small.pop();
+        this.used -= n;
     }
 }
 
@@ -84,13 +88,14 @@ class Scanner {
         if (this.open.count === 0) return;
         const p = this.open.count - 1;
         this.open[p].count += 1;
-        this.open[p].name = 0;
+        if (this.stop !== null) this.open[p].name = 0;
     }
 
     value(this: mut<Scanner>): void {
         const c = this.token.current;
         if (c !== 123 && c !== 91) {
-            this.token.scalar();
+            if (c === 34) this.token.text(false);
+            else this.token.word();
             this.done();
             return;
         }
@@ -117,8 +122,8 @@ class Scanner {
         const start = this.token.at;
         this.token.text(false);
         // A malformed key still belongs to the enclosing object.
-        this.open[p].name = start;
-        if (this.stop === null) {
+        if (this.stop !== null) this.open[p].name = start;
+        else {
             const key: Name = { start, end: this.token.at, escaped: this.token.escaped };
             this.names.insert(this.token.source, this.open[p].count, move(key));
         }

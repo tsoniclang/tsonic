@@ -30,3 +30,7 @@ export function same(a, first, b, second, length) {
     }
     return true;
 }
+
+export function starts(text, offset, prefix) {
+    return text.startsWith(prefix, offset);
+}

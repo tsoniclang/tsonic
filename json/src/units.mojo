@@ -37,3 +37,12 @@ def plainEnd(text: String, offset: UInt32) -> UInt32:
 @inline(.always)
 def same(a: String, first: UInt32, b: String, second: UInt32, length: UInt32) -> Bool:
     return a.as_bytes()[Int(first):Int(first + length)] == b.as_bytes()[Int(second):Int(second + length)]
+
+
+@inline(.always)
+def starts(text: String, offset: UInt32, prefix: String) -> Bool:
+    var first = Int(offset)
+    var size = len(prefix.as_bytes())
+    if size > len(text.as_bytes()) - first:
+        return False
+    return text.as_bytes()[first:first + size] == prefix.as_bytes()

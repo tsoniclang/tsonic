@@ -55,9 +55,9 @@ function integer(name: string, mode: string): string {
     const signed = name.startsWith("int");
     const limit = cutoff(name);
     const reject = mode === "match" ? "return 0;" : `throw d.error(i,"expected ${name}");`;
-    let body = 'let at=i.at;const minus=d.code(at)===45;if(minus)at+=1;';
-    if (!signed) body += 'if(minus&&d.code(at)!==48){' + reject + '}';
-    body += `let value:${name}=0;while(true){const c=d.code(at);`;
+    let body = 'let at=i.at;let c=d.code(at);const minus=c===45;if(minus){at+=1;c=d.code(at);}';
+    if (!signed) body += 'if(minus&&c!==48){' + reject + '}';
+    body += `let value:${name}=0;while(true){`;
     body += 'if(c<48||c>57){if(c===46||c===69||c===101){' + reject + '}break;}';
     body += `const x=${name}(c-48);`;
     if (signed) {
@@ -66,7 +66,7 @@ function integer(name: string, mode: string): string {
     const last = signed ? "7" : "5";
     body += `if(value>${limit}||(value===${limit}&&x>${last})){${reject}}value=value*10+x;`;
     if (signed) body += "}";
-    return body + "at+=1;}" + (mode === "match" ? "return 2;" : "i.at=at;return value;");
+    return body + "at+=1;c=d.code(at);}" + (mode === "match" ? "return 2;" : "i.at=at;return value;");
 }
 
 function scalar(name: string, mode: string): string {
@@ -106,10 +106,10 @@ function sequence(t: ListType | ArrayType, mode: string, refs: mut<TypeReference
     body += "let p=d.first(i);";
     if (mode === "match") return body + "let matched=2;while(d.more(p)){"
         + matchChild(element, "p") + "p=d.next(p);}return matched;";
-    if (is<ListType>(t)) return body + `let a:${element}[]=[];while(d.more(p)){a.add(decode<${element}>(d,p));p=d.after(p);}return move(a);`;
+    if (is<ListType>(t)) return body + `let a:${element}[]=[];while(d.more(p)){a.add(decode<${element}>(d,p));d.after(p);}return move(a);`;
     let values: string[] = [];
     for (let k: uint32 = 0; k < t.length; k += 1) {
-        if (k !== 0) body += "p=d.after(p);";
+        if (k !== 0) body += "d.after(p);";
         body += `const v${k}=decode<${element}>(d,p);`;
         values.add(`move(v${k})`);
     }
@@ -139,15 +139,15 @@ function dictionary(t: MapType, mode: string, refs: mut<TypeReference[]>): strin
         body += `if(d.kind(p)!==${arrayKind}||d.size(p)!==2)${bad}let key=d.first(p);`;
         if (mode === "match") body += "const val=d.next(key);" + matchChild(k, "key") + matchChild(v, "val")
             + `const a=decode<${k}>(d,key);if(seen.has(a))return 0;seen.add(a);`;
-        else body += `let a=decode<${k}>(d,key);if(m.has(a))throw d.error(d.first(p),"duplicate map key");let val=d.after(key);m.set(move(a),decode<${v}>(d,val));`;
+        else body += `let a=decode<${k}>(d,key);if(m.has(a))throw d.error(d.first(p),"duplicate map key");d.after(key);m.set(move(a),decode<${v}>(d,key));`;
     }
-    body += keyed && mode === "read" ? 'p=d.after(p);}' : 'p=d.next(p);}';
+    body += keyed && mode === "read" ? 'd.after(p);}' : 'p=d.next(p);}';
     return body + (mode === "match" ? "return matched;" : "return move(m);");
 }
 
 function object(t: RecordType | ClassType, mode: string, refs: mut<TypeReference[]>): string {
     if (is<ClassType>(t) && t.hidden) throw new Error("JSON cannot expose hidden fields");
-    let body = mode === "write" ? 'w.begin("{");' : kind("object", mode);
+    let body = mode === "write" ? "" : kind("object", mode);
     if (mode === "match") body += 'let matched=2;let known:uint32=0;';
     let args: string[] = [];
     if (mode !== "write") body += "let next=d.first(i);";
@@ -159,8 +159,9 @@ function object(t: RecordType | ClassType, mode: string, refs: mut<TypeReference
             const a = child(refs, input.type);
             const value = "v" + a;
             const get = nullable(ast(input.type)) ? "find" : "required";
-            body += `let p${a}=d.${get}(i,${quote(input.name)},next);let ${value}=decode<${a}>(d,p${a});`;
-            if (refs.count < ctor.inputs.count) body += `if(d.present(p${a}))next=d.after(p${a});`;
+            const key = quote(input.name);
+            body += `d.${get}(i,${key},${quote(key + ":")},next);let ${value}=decode<${a}>(d,next);`;
+            if (refs.count < ctor.inputs.count) body += `if(d.present(next))d.after(next);`;
             const arg = input.owned ? "move(" + value + ")" : value;
             args.add((input.rest ? "..." : "") + arg);
         }
@@ -171,23 +172,22 @@ function object(t: RecordType | ClassType, mode: string, refs: mut<TypeReference
         const key = quote(f.name);
         if (mode === "write") {
             const first = refs.count === 1 ? "true" : "false";
-            const compact = quote((refs.count === 1 ? "" : ",") + key + ":");
+            const compact = quote((refs.count === 1 ? "{" : ",") + key + ":");
             const indented = quote(key + ": ");
             body += `w.label(${compact},${indented},${first});emit<${a}>(w,x.${f.name});`;
         } else if (mode === "match") {
-            body += `const p${a}=d.find(i,${key},next);if(d.present(p${a}))known+=1;` + matchChild(a, "p" + a);
+            body += `d.find(i,${key},${quote(key + ":")},next);if(d.present(next))known+=1;` + matchChild(a, "next");
         } else {
             const get = nullable(ast(f.type)) ? "find" : "required";
-            body += `let p${a}=d.${get}(i,${key},next);`;
-            body += `let v${a}=decode<${a}>(d,p${a});`;
+            body += `d.${get}(i,${key},${quote(key + ":")},next);`;
+            body += `let v${a}=decode<${a}>(d,next);`;
             args.add(`${f.name}:move(v${a})`);
         }
         if (mode !== "write" && refs.count < t.fields.count) {
-            const advance = mode === "read" ? "after" : "next";
-            body += `if(d.present(p${a}))next=d.${advance}(p${a});`;
+            body += mode === "read" ? "if(d.present(next))d.after(next);" : "if(d.present(next))next=d.next(next);";
         }
     }
-    if (mode === "write") return body + (refs.count === 0 ? 'w.end("}",true);' : 'w.end("}",false);');
+    if (mode === "write") return refs.count === 0 ? 'w.begin("{");w.end("}",true);' : body + 'w.end("}",false);';
     if (mode === "match") return body + 'return known===d.size(i)?matched:1;';
     return body + 'return {' + args.join(",") + '};';
 }

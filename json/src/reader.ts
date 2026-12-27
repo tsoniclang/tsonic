@@ -1,5 +1,5 @@
-import { unitCount, unit, part, same } from "./units";
-import { blank, decoded, Token } from "./token";
+import { unitCount, unit, part, plainEnd, same, starts } from "./units";
+import { Token } from "./token";
 import { Jump, validate, locate } from "./scan";
 import { field } from "./path";
 
@@ -27,9 +27,10 @@ export class Document {
         return unsafe(() => unit(this.source, at));
     }
 
+    // Outside validated strings, only whitespace has a code at most 32.
     space(at: uint32): uint32 {
         let p = at;
-        while (blank(this.code(p))) p += 1;
+        while (this.code(p) <= 32) p += 1;
         return p;
     }
 
@@ -47,8 +48,14 @@ export class Document {
     }
 
     text(p: mut<Place>): string {
-        let t = new Token(this.source, p.at);
-        const value = t.text(true);
+        const start = p.at + 1;
+        const end = unsafe(() => plainEnd(this.source, start));
+        if (this.code(end) === 34) {
+            p.at = end + 1;
+            return unsafe(() => part(this.source, start, end));
+        }
+        let t = new Token(this.source, end);
+        const value = t.rest(start, true);
         p.at = t.at;
         return value;
     }
@@ -63,10 +70,14 @@ export class Document {
         return move(start);
     }
 
-    after(p: Place): Place {
-        let at = this.space(p.at);
-        if (this.code(at) === 44) at = this.space(at + 1);
-        return { at, id: p.id };
+    after(p: mut<Place>): void {
+        let at = p.at;
+        let c = this.code(at);
+        while (c <= 32) {
+            at += 1;
+            c = this.code(at);
+        }
+        p.at = c === 44 ? this.space(at + 1) : at;
     }
 
     colon(p: Place): Place {
@@ -106,7 +117,9 @@ export class Document {
             t.text(false);
             end = t.at;
         } else end = this.endOfWord(p.at);
-        return this.after({ at: end, id });
+        let next: Place = { at: end, id };
+        this.after(next);
+        return move(next);
     }
 
     // p points at a member name. The following colon is known to be present.
@@ -130,28 +143,43 @@ export class Document {
 
     present(p: Place): boolean { return p.at !== missing; }
 
-    find(parent: Place, key: string, next: Place): Place {
-        const length = unitCount(key);
-        let p: Place = { at: next.at, id: next.id };
-        let hint = true;
-        while (true) {
-            if (this.more(p)) {
-                let t = new Token(this.source, p.at);
-                t.text(false);
-                const first = p.at + 1;
-                const n = t.at - first - 1;
-                const matches = t.escaped ? decoded(this.source, p.at) === key
-                    : n === length && unsafe(() => same(this.source, first, key, 0, n));
-                const at = this.space(this.space(t.at) + 1);
-                if (matches) return { at, id: p.id };
-                if (!hint) p = this.next({ at, id: p.id });
-            } else if (!hint) break;
-            if (hint) {
-                hint = false;
-                p = this.first(parent);
-            }
+    // Compare the raw range when the name is plain. The syntax pass
+    // proved that the colon and value follow the closing quote.
+    private matches(p: mut<Place>, key: string): boolean {
+        const start = p.at + 1;
+        const end = unsafe(() => plainEnd(this.source, start));
+        let matches = false;
+        if (this.code(end) === 34) {
+            const n = end - start;
+            matches = n === unitCount(key) && unsafe(() => same(this.source, start, key, 0, n));
+            p.at = end + 1;
+        } else {
+            let t = new Token(this.source, end);
+            matches = t.rest(start, true) === key;
+            p.at = t.at;
         }
-        return { at: missing, id: 0 };
+        p.at = this.space(this.space(p.at) + 1);
+        return matches;
+    }
+
+    find(parent: Place, key: string, label: string, p: mut<Place>): void {
+        if (this.present(p)) {
+            if (unsafe(() => starts(this.source, p.at, label))) {
+                p.at = this.space(p.at + unitCount(label));
+                return;
+            }
+            if (this.more(p) && this.matches(p, key)) return;
+        }
+        let child = this.first(parent);
+        while (this.more(child)) {
+            if (this.matches(child, key)) {
+                p.at = child.at;
+                p.id = child.id;
+                return;
+            }
+            child = this.next(child);
+        }
+        p.at = missing;
     }
 
     error(p: Place, message: string): Error {
@@ -163,13 +191,12 @@ export class Document {
         if (this.kind(p) !== kind) throw this.error(p, "expected " + name);
     }
 
-    required(parent: Place, key: string, next: Place): Place {
-        const child = this.find(parent, key, next);
+    required(parent: Place, key: string, label: string, child: mut<Place>): void {
+        this.find(parent, key, label, child);
         if (!this.present(child)) {
             const here = locate(this.source, parent.at);
             throw new Error(here.path + field(key) + " — missing required field");
         }
-        return move(child);
     }
 }
 

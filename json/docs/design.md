@@ -140,23 +140,41 @@ Count immediate children this way for a fixed length, a key and value
 pair or a union rank. Reject an incorrect length before converting any
 child. Variable lists and maps can consume the children in order.
 
-For classes visit constructor inputs in order. For records visit the
-declared fields in order. Try the next member first. On a mismatch
-search the immediate members of this object, jumping over nested
-containers. A missing nullable member supplies null and leaves the next
-member available. The missing marker cannot be a token start. Ranking
-uses the same places and does not construct the alternatives.
+Reuse one mutable child place while reading consecutive elements or
+members. A missing member marks that place absent. Restart the next lookup
+at the object's first name if the hint is absent or does not match. A
+container still has an independent place for its children, so a nested
+read cannot move the enclosing cursor.
 
-Compare unescaped names by range. Decode an escaped key for comparison.
-While validating, keep up to eight name ranges per open object. At its
+For classes visit constructor inputs in order. For records visit the
+declared fields in order. Try the next member first. The generator
+provides its exact compact label including quotes and colon. A prefix
+match at a validated member boundary locates the value without scanning
+that name again. On a different spelling compare the decoded name,
+allowing whitespace and escapes. On a mismatch
+search the immediate members of this object, jumping over nested
+containers. A missing nullable member supplies null. The missing marker
+cannot be a token start. Ranking uses the same places and does not
+construct the alternatives.
+
+For duplicate checks compare unescaped names by range. Decode an
+escaped key for comparison.
+The scanner keeps a stack of name ranges for duplicate checks. Reuse
+its slots as sibling objects open and close. Only the replay for a
+diagnostic needs the current name in each open object. While validating,
+keep up to eight active name ranges per open object. At its
 ninth member put the decoded names in a set and keep that set until
 the object closes. A duplicate fails immediately after the closing
 quote of the second name, before its colon. Check all unknown fields too.
 Validation consumes string runs and number digits without building values.
-Typed conversion creates each requested string from its runs, keeping
-the original range for a plain string. Accumulate integer digits with
-a check before each multiply and add. Reject fractions and exponents
-for integer types. All eight widths accept `-0` as zero. Pass the original spelling to the floating conversion.
+At a validated opening quote, examine the first plain run. If it ends
+at the closing quote, compare a name directly by range or copy a requested
+value from that range. Otherwise continue with the same token routine at
+the first exceptional character. It owns escape handling and scalar widths
+in both passes. Accumulate integer digits with a check before each
+multiply and add. Reject fractions and exponents for integer types.
+All eight widths accept `-0` as zero. Pass the original spelling to the
+floating conversion.
 
 ### Text access
 
@@ -182,8 +200,11 @@ rejects unpaired JSON surrogate escapes.
 `plainEnd` skips ASCII 32 through 127 inclusive except for quotes and
 backslashes. The two positions advance equally across that run. The
 writer uses the same check. `part` copies a range of the source. `same`
-compares equal-length ranges without constructing text. All operations
-run on any thread without callbacks or retention of the input. A range
+compares equal-length ranges without constructing text. `starts` compares
+a complete prefix at a scalar boundary. A short tail or a mismatch inside a
+scalar is a failed match. Only a successful match permits advancing by the
+prefix length. All operations run on any thread without callbacks or
+retention of the input. A range
 must stay within its immutable text and its endpoints must be scalar
 boundaries. C# borrows a span and Rust borrows a string slice.
 
@@ -204,7 +225,7 @@ delimiter of the constructed object.
 
 Append to a single string. A depth counter checks the same limit as
 input before any opening delimiter, including a map pair. Quoted names
-and the colon, with a leading comma when needed, are constants for
+and the colon, including the opening brace or leading comma, are constants for
 declared fields in compact output. Indented output adds the comma
 before a line break and a space after the colon. For dynamic keys quote the actual
 name. Escape controls and copy unchanged runs directly into the result.

@@ -26,6 +26,9 @@ public static class units
         return (uint)text.Length;
     }
 
+    public static bool starts(ReadOnlySpan<char> text, uint offset, ReadOnlySpan<char> prefix) =>
+        text[(int)offset..].StartsWith(prefix, StringComparison.Ordinal);
+
     public static bool same(ReadOnlySpan<char> a, uint first, ReadOnlySpan<char> b, uint second, uint length) =>
         a.Slice((int)first, (int)length).SequenceEqual(b.Slice((int)second, (int)length));
 }

@@ -45,7 +45,7 @@ export class Token {
     space(this: mut<Token>): void {
         while (true) {
             const c = this.current;
-            if (!blank(c)) return;
+            if (c > 32 || !blank(c)) return;
             this.take();
         }
     }
@@ -80,19 +80,26 @@ export class Token {
     }
     text(this: mut<Token>, read: boolean): string {
         if (this.current !== 34) throw new Error("unexpected token");
-        // plainEnd reads the first unit after the quote.
-        this.at += 1;
+        const start = this.at + 1;
         this.escaped = false;
+        this.at = unsafe(() => plainEnd(this.source, start));
+        this.current = unsafe(() => unit(this.source, this.at));
+        if (this.current !== 34) return this.rest(start, read);
+        const end = this.at;
+        this.take();
+        return read ? unsafe(() => part(this.source, start, end)) : "";
+    }
+
+    // The first plain run ends at the current unit. Resume at that unit
+    // without scanning the prefix again, including for a malformed token.
+    rest(this: mut<Token>, begin: uint32, read: boolean): string {
         let value = "";
-        let start = this.at;
+        let start = begin;
         while (true) {
-            const end = unsafe(() => plainEnd(this.source, this.at));
-            this.at = end;
-            this.current = unsafe(() => unit(this.source, end));
             const c = this.current;
             if (c === 34 || c === 92) {
-                if (read && end !== start) {
-                    const run = unsafe(() => part(this.source, start, end));
+                if (read && this.at !== start) {
+                    const run = unsafe(() => part(this.source, start, this.at));
                     if (value === "") value = run;
                     else value += run;
                 }
@@ -111,8 +118,11 @@ export class Token {
                 if (c < 32) throw new Error("unescaped control");
                 this.take();
             }
+            this.at = unsafe(() => plainEnd(this.source, this.at));
+            this.current = unsafe(() => unit(this.source, this.at));
         }
     }
+
     digits(this: mut<Token>): void {
         if (!digit(this.current)) throw new Error("expected digit");
         let i = this.at + 1;
@@ -139,10 +149,9 @@ export class Token {
         }
     }
 
-    scalar(this: mut<Token>): void {
+    word(this: mut<Token>): void {
         const c = this.current;
-        if (c === 34) this.text(false);
-        else if (c === 110 || c === 116 || c === 102) {
+        if (c === 110 || c === 116 || c === 102) {
             const value = c === 110 ? "null" : c === 116 ? "true" : "false";
             for (const letter of value) this.expect(letter);
         } else this.number();
