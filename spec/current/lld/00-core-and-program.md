@@ -950,7 +950,7 @@ A copied id, position or `Run` still refers to the same program.
 | array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
 
 EndKind is NoEnd for an implicitly copyable value such as string, Storage for a plain end that only returns storage, and Cleanup for a language end, including a possible effect through a payload. The cleanup query supplies this distinction. A Release has plain=true exactly for Storage. NoEnd has no Release. The permission to copy explicitly does not decide any of these cases.
-Layouts cover every class, interface and record reached through slots, places, signatures, declarations, other layouts and cleanup. This includes types used only by an old end on a replacement path. The applicable duty supplies the type. A primitive needs no layout.
+Layouts cover every class, interface and record reached through slots, places, signatures, declarations, other layouts and cleanup. For each closed application, ordinary or external, `program/types/layouts` includes the owner and each type argument in order before expanding components. This applies even when neither the signature nor the body mentions the argument. Type demand alone imposes no end. This includes types used only by an old end on a replacement path. The applicable duty supplies the type. A primitive needs no layout.
 
 A signature is the closed one that callers see. Its types can be missing in the body: with `class Box {}` and `function* run(): Sequence<Box> {}`, the body of `run` gives no value and names no `Box`, and that of an `async` function has the type inside the task as its result. Every signature type has its layout even if no operation mentions it.
 
