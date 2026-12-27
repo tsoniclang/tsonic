@@ -1,38 +1,31 @@
 import { Id } from "../../base/identity/id.js";
-import type { IdList } from "../../base/identity/list.js";
-import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { BodyRows } from "../../core/bodies/body.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { Body, BodyRows } from "../../core/bodies/body.js";
+import { wholeSlot } from "../../core/bodies/fillers.js";
+import { type Action, type LivePlace, RunEnd } from "../../core/bodies/release.js";
+import { type Frame, type Subject, type Use, usePut, type Verified } from "../../core/bodies/verified.js";
 import { Not, Test } from "../../core/operations/compute.js";
-import { Inputs, resultOf, partSlots } from "../../core/bodies/inputs.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
-import type { Parts } from "../../core/operations/parts.js";
-import { type PlaceId, selector } from "../../core/storage/place.js";
-import { type Continuation, type LivePlace, Release, type ReleaseStep } from "../../core/bodies/release.js";
+import { Borrow } from "../../core/operations/transfer.js";
+import { type Place, type PlaceId, selector } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
-import { Borrow, Write } from "../../core/operations/transfer.js";
-import type { Facts } from "../../core/bodies/verified.js";
 import { is, move, type mut, type uint32 } from "../../platform/core.js";
-import { mutablePassing } from "../../types/rows/type-rows.js";
 
-// The slots of which the body makes a loan for change: somebody else can change them.
 export function lentSlots(body: BodyRows): Uint32Vector {
     let result = zeros(body.slots.count());
-    const allOperations = body.operations.count();
-    for (let row: uint32 = 0; row < allOperations; row += 1) {
-        const operation = body.operations.at(new Id<OperationRow>(row)).operation;
-        if (!is<Borrow>(operation) || !operation.access.same(mutablePassing)) continue;
-        const root = body.places.at(operation.place).root;
+    for (let row: uint32 = 0; row < body.operations.count(); row += 1) {
+        const op = body.operations.at(new Id<OperationRow>(row)).operation;
+        if (!is<Borrow>(op) || !op.access.mutable()) continue;
+        const root = body.places.at(op.place).root;
         if (is<Id<Slot>>(root)) result.replace(root.position, 1);
     }
     return move(result);
 }
 
-// One number for each slot of a body.
 export class SlotNumbers {
     private values: Uint32Vector;
 
     constructor(count: uint32) { this.values = zeros(count); }
-
     at(slot: SlotId): uint32 { return this.values.at(slot.position); }
     set(this: mut<SlotNumbers>, slot: SlotId, value: uint32): void { this.values.replace(slot.position, value); }
     add(this: mut<SlotNumbers>, slot: SlotId): void {
@@ -41,94 +34,98 @@ export class SlotNumbers {
     }
 }
 
-// The slot that the operation fills if it has no effect and cannot fail: a test, its opposite, and a loan for reading.
-function silent(operation: Operation): SlotId | null {
-    if (is<Test>(operation)) return operation.result;
-    if (is<Not>(operation)) return operation.result;
-    return is<Borrow>(operation) && !operation.access.mutable() ? operation.result : null;
+export function whole(body: Body, subject: Subject): SlotId | null {
+    if (is<Id<Slot>>(subject)) return subject;
+    return is<Id<Place>>(subject) ? wholeSlot(body, subject) : null;
 }
 
-// How often each slot is written and read, and which slots something outside the operations refers to.
+export function base(body: Body, subject: Subject): SlotId | null {
+    if (!is<Id<Place>>(subject)) return is<Id<Slot>>(subject) ? subject : null;
+    const root = body.place(subject).root;
+    return is<Id<Slot>>(root) ? root : null;
+}
+
+function silent(op: Operation): SlotId | null {
+    if (is<Test>(op)) return op.result;
+    if (is<Not>(op)) return op.result;
+    return is<Borrow>(op) && !op.access.mutable() ? op.result : null;
+}
+
+// Count ordered occurrences. An indexed path contributes its selectors separately.
+// End actions and suspension are independent of the syntactic operand count.
 export class SlotAccess {
-    writes: SlotNumbers;
     reads: SlotNumbers;
-    // A release, a suspension or a finalizer needs the slot.
+    writes: SlotNumbers;
     kept: SlotNumbers;
-    // One for each operation that computes what nobody uses. A backend writes nothing for it.
     private spared: Uint32Vector;
 
-    constructor(count: uint32) {
-        this.spared = zeros(0);
-        this.writes = new SlotNumbers(count);
-        this.reads = new SlotNumbers(count);
-        this.kept = new SlotNumbers(count);
+    constructor(code: Verified) {
+        const n = code.body.rows.slots.count();
+        this.reads = new SlotNumbers(n);
+        this.writes = new SlotNumbers(n);
+        this.kept = new SlotNumbers(n);
+        this.spared = zeros(code.body.rows.operations.count());
+        for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+            const use = code.use(new Id<Use>(i));
+            const root = base(code.body, use.subject);
+            if (root === null) continue;
+            const site = use.site;
+            if (is<Id<Action>>(site)) {
+                const work = code.action(site).work;
+                if (!is<RunEnd>(work) || !code.release(work.step).plain) this.kept.set(root, 1);
+            } else if (use.action.same(usePut)) {
+                if (whole(code.body, use.subject) !== null) this.writes.add(root);
+                else this.kept.set(root, 1);
+            } else this.reads.add(root);
+        }
+        this.frames(code);
+        this.prune(code);
     }
 
-    private keep(this: mut<SlotAccess>, body: BodyRows, place: PlaceId): void {
-        const row = body.places.at(place);
-        const root = row.root;
+    private keep(this: mut<SlotAccess>, body: Body, id: PlaceId): void {
+        const place = body.place(id);
+        const root = place.root;
         if (is<Id<Slot>>(root)) this.kept.set(root, 1);
-        for (let position: uint32 = 0; position < row.steps.count; position += 1) {
-            const step = body.steps.at(body.pool.at(row.steps, position));
-            const part = selector(step);
-            if (part !== null) this.kept.set(part, 1);
+        for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+            const index = selector(body.rows.steps.at(body.rows.pool.at(place.steps, i)));
+            if (index !== null) this.kept.set(index, 1);
         }
     }
 
-    private fill(this: mut<SlotAccess>, slots: IdList<Slot>): void {
-        for (let position: uint32 = 0; position < slots.count(); position += 1) this.writes.add(slots.at(position));
+    private frames(this: mut<SlotAccess>, code: Verified): void {
+        for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
+            const frame = code.frameRow(new Id<Frame>(i));
+            const outstanding = frame.outstanding;
+            const ready = frame.ready;
+            if (outstanding !== null) this.kept.set(outstanding, 1);
+            if (ready !== null) this.kept.set(ready, 1);
+        }
+        for (let i: uint32 = 0; i < code.livePlaceCount(); i += 1) {
+            const live = code.livePlace(new Id<LivePlace>(i));
+            this.keep(code.body, live.place);
+            for (let j: uint32 = 0; j < live.indices.count; j += 1) this.kept.set(code.at(live.indices, j), 1);
+        }
     }
 
-    operations(this: mut<SlotAccess>, body: BodyRows): void {
-        let inputs = new Inputs();
-        const allOperations = body.operations.count();
-        for (let row: uint32 = 0; row < allOperations; row += 1) {
-            const operation = body.operations.at(new Id<OperationRow>(row)).operation;
-            inputs.read(body, operation);
-            for (let position: uint32 = 0; position < inputs.count(); position += 1) this.reads.add(inputs.at(position).slot);
-            const result = resultOf(operation);
-            if (result !== null) this.writes.add(result);
-            if (is<Parts>(operation)) this.fill(partSlots(body, operation));
-            if (is<Write>(operation)) {
-                const place = body.places.at(operation.place);
-                const root = place.root;
-                if (is<Id<Slot>>(root) && place.steps.count === 0) this.writes.add(root);
+    private prune(this: mut<SlotAccess>, code: Verified): void {
+        for (let i = this.spared.count(); i !== 0; i -= 1) {
+            const id = new Id<OperationRow>(i - 1);
+            const op = code.body.row(id).operation;
+            const result = silent(op);
+            if (result === null || this.reads.at(result) !== 0 || this.kept.at(result) !== 0 || code.fails(id)) continue;
+            this.spared.replace(id.position, 1);
+            const uses = code.uses(id);
+            for (let j: uint32 = 0; j < uses.count; j += 1) {
+                const use = code.use(code.at(uses, j));
+                if (use.action.same(usePut)) continue;
+                const root = base(code.body, use.subject);
+                if (root === null) continue;
+                const left = this.reads.at(root) - 1;
+                this.reads.set(root, left);
             }
         }
     }
 
-    facts(this: mut<SlotAccess>, body: BodyRows, facts: Facts): void {
-        for (let row: uint32 = 0; row < facts.releases.count(); row += 1) {
-            const step = facts.releases.at(new Id<ReleaseStep>(row));
-            if (!is<Release>(step) || step.plain) continue;
-            this.keep(body, step.place);
-        }
-        for (let row: uint32 = 0; row < facts.live.count(); row += 1) this.keep(body, facts.live.at(new Id<LivePlace>(row)).place);
-        for (let row: uint32 = 0; row < facts.continuations.count(); row += 1) {
-            const value = facts.continuations.at(new Id<Continuation>(row)).value;
-            if (value !== null) this.kept.set(value, 1);
-        }
-    }
-
-    // After both of the others. What only such an operation reads is not read at all. An operation is numbered before those
-    // that read its result.
-    spare(this: mut<SlotAccess>, body: BodyRows): void {
-        const allOperations = body.operations.count();
-        let inputs = new Inputs();
-        this.spared = zeros(allOperations);
-        for (let row = allOperations; row > 0; row -= 1) {
-            const operation = body.operations.at(new Id<OperationRow>(row - 1)).operation;
-            const result = silent(operation);
-            if (result === null || this.reads.at(result) !== 0 || this.kept.at(result) !== 0) continue;
-            this.spared.replace(row - 1, 1);
-            inputs.read(body, operation);
-            for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-                const slot = inputs.at(position).slot;
-                const left = this.reads.at(slot) - 1;
-                this.reads.set(slot, left);
-            }
-        }
-    }
-
+    sole(slot: SlotId): boolean { return this.reads.at(slot) === 1 && this.kept.at(slot) === 0; }
     spares(id: OperationId): boolean { return this.spared.at(id.position) !== 0; }
 }
