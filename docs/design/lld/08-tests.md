@@ -27,7 +27,8 @@ for each mode. A passing default run alone cannot establish full coverage.
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
 | `support/build.mjs` | `cargo` and `rustc` with the limits of section 7, one target folder for each group | |
-| `libraries/libraries.test.mjs` | building and running a client of an installed library, section 8 | the clients |
+| `libraries/libraries.test.mjs` | native signature reader, Cargo projects and configuration | installed client programs |
+| `libraries/client.mjs` | the importable driver of section 8 | the client sources and expected answers |
 | `command/cli.mjs` | stage the bootstrap once per process or use the supplied one. Run matching commands with the native executable when supplied | programs and expected output |
 | `command/command.test.mjs`, `command/manifest.test.mjs` | commands, setup and packages from part 7 §7 | staging |
 | `support/emission.mjs` | client arguments, invocation and result observation for called cases | accepted entry selection |
@@ -221,7 +222,8 @@ Every build and every program runs with a limit for memory (8 GB), without swap,
 
 ## 8. Clients of installed libraries
 
-`await runClient(folder, provider, options = [])` has the form of that of the Mojo target. The driver writes `Cargo.toml` with the provider as a crate from its folder, runs the command, the printed line, and the program. Its result has `ok`, `code`, `output` and `errors`. The clients, their servers and expected results belong to the library.
+The library runner supplies a fresh folder with `src/main.ts`. Import `runClient(folder, provider, options = [])` from `test/libraries/client.mjs`. Install the provider package files and prepared runtime into this client. Use the installed Cargo package name and path. Create the client manifests and lock offline, then invoke the Rust command, Cargo and the program. The ordinary optimized run uses release. `memoryCheck()` requests both Miri models with identical observations.
+Return `ok`, `code`, `output` and `errors`. On a build failure use `ok: false`, `code: "build"` and the failing status in `buildCode`. Preserve both streams. Timeout, signal or a failed interpreter check fails the test. The client, servers and expected results belong to the library.
 
 ## 9. Handbook examples
 

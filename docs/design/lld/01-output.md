@@ -285,6 +285,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         memory.test.mjs
       libraries/
         libraries.test.mjs
+        client.mjs             installed Tsonic library client driver
       command/
         cli.mjs                 stage the command and run the same inputs on each host
         command.test.mjs
@@ -312,7 +313,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           links.mjs           select native test declarations by shared identity
           native.rs           native operations and callbacks for the shared tests
         build.mjs             cargo and rustc with limits
-        emission.mjs          every accepted case with its output
+        emission.mjs          client arguments and result observations
         heap.rs               the allocator that counts
         join.mjs              many cases as one crate
         miri.mjs              runs in Miri
