@@ -256,7 +256,10 @@ export async function main(): Task<void> {
 }`);
     invoke(cwd,"build",0);
     const code = moduleSource(cwd);
-    assert.match(code,/private static int Ready\d+\([\s\S]*?v\d+ = Ready\d+\(/);
+    // Both links in three -> two -> one must be direct. The outer wait
+    // can have a failure edge even when its handler has no work to do.
+    assert.equal(code.match(/private static int Ready\d+\(in int /g)?.length, 3);
+    assert.equal(code.match(/v\d+ = Ready\d+\(v\d+\)/g)?.length, 2);
     assert.match(code,/await v\d+\.Wait\(this\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });

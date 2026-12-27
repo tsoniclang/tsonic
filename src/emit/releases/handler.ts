@@ -7,7 +7,7 @@ import type { ScopeId } from "@core/storage/marks";
 import { rowAt, rowCount } from "@platform/list";
 import type { Region } from "@program/targets/control/regions";
 import type { Routine } from "../../tree/routine.js";
-import { Cleanup, End, SelectCase, When } from "../../tree/statement.js";
+import { Cleanup, End, EndCondition, SelectCase, type Statement, Try, When } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { binding, depart } from "../control/finalizer.js";
 import { selectCases } from "../control/scope.js";
@@ -85,8 +85,32 @@ export function enter(frame: Frame, block: uint32 | null, routine: mut<Routine>)
     }
 }
 
-export function failed(frame: Frame, id: OperationId, routine: mut<Routine>): void {
+function transferLast(source: mut<Statement[]>, destination: mut<Statement[]>): void {
+    const item = source.pop();
+    if (item === null) throw new Error("Missing failure statement");
+    destination.add(move(item));
+}
+
+// Emit the checked edge once. A throw already reaches the enclosing CLR
+// handler. Only local work needs a guard around the failing operation.
+export function openFailure(frame: Frame, id: OperationId, routine: mut<Routine>): Statement[] | null {
+    if (!frame.plan.code.fails(id)) return null;
+    const first = routine.statements.count;
     edge(frame, id, wayFailed, routine);
+    if (first === routine.statements.count) return null;
+    let saved: Statement[] = [];
+    while (routine.statements.count > first) transferLast(routine.statements, saved);
+    let start = new Try(null);
+    start.operation = id.position;
+    routine.statements.add(start);
+    return move(saved);
+}
+
+export function closeFailure(id: OperationId, saved: mut<Statement[]>, routine: mut<Routine>): void {
+    routine.statements.add(new Cleanup(id.position));
+    while (saved.count !== 0) transferLast(saved, routine.statements);
+    routine.statements.add(new EndCondition(false));
+    routine.statements.add(new End());
 }
 
 // A region may distinguish several destinations without a single

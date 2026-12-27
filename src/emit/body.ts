@@ -36,8 +36,8 @@ import type { Plan } from "./slots/plan.js";
 import { Frame } from "./frame/frame.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
-import { before, edge, handler, enter, failed, protects } from "./releases/handler.js";
-import { Assign, Cleanup, ReceiveItem, EndCondition } from "../tree/statement.js";
+import { before, closeFailure, edge, handler, enter, openFailure, protects } from "./releases/handler.js";
+import { Assign, ReceiveItem } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 import { operand } from "./slots/operand.js";
@@ -220,24 +220,14 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
         }
         const completes = frame.plan.code.completes(id);
         const leaves = is<Leave>(frame.plan.code.body.row(id).operation);
-        const catches = frame.plan.code.fails(id);
-        if (catches) {
-            let start = new Try(null);
-            start.operation = id.position;
-            routine.statements.add(start);
-        }
+        let failure = openFailure(frame, id, routine);
         frame.plan.prefixes.prepare(frame.plan.shapes, frame.plan.code, id, routine);
         const installed = before(frame, id, routine);
         if (!installed && !frame.plan.nesting.spares(id)) {
-            const invalid = write(id, routine, frame, catches);
+            const invalid = write(id, routine, frame, failure !== null);
             if (invalid !== null) return invalid;
         }
-        if (catches) {
-            routine.statements.add(new Cleanup(id.position));
-            failed(frame, id, routine);
-            routine.statements.add(new EndCondition(false));
-            routine.statements.add(new End());
-        }
+        if (failure !== null) closeFailure(id, failure, routine);
         if (!completes) {
             if (!leaves) routine.statements.add(new Unreachable());
             break;
