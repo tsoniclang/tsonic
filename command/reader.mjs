@@ -219,8 +219,8 @@ export class Reader {
     member(name) { this.#members.push(name); }
 
     read(folder) {
-        const { find } = load("../libraries/find.mjs");
-        const found = this.#uses.map(row => find(row.specifier, row.folder));
+        const { findAll } = load("../libraries/find.mjs");
+        const found = findAll(this.#uses);
         const uses = this.#uses.map(({ names }, position) => ({ library: found[position], names })).filter(row => row.library.found);
         if (uses.length > 0) this.#modules = supported(load("../libraries/describe.mjs").describe(folder, uses, this.#members), support);
         this.#start(answerSteps(this.#modules, found));
@@ -231,7 +231,11 @@ export class Reader {
     link(folder) {
         if (this.#modules.length === 0) return this.#start([]);
         const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
-        this.#start(linkSteps(this.#sites, this.#modules, { loads: loadsFrom(folder), contentOf }));
+        const selected = new Set(this.#sites.map(site => site.id)), imports = [];
+        for (const row of this.#modules) for (const link of row.links) {
+            if (selected.has(link.id) && link.access != null) imports.push(link.access.module);
+        }
+        this.#start(linkSteps(this.#sites, this.#modules, { loads: loadsFrom(folder, imports), contentOf }));
     }
 
     #start(steps) {

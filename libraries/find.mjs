@@ -25,33 +25,51 @@ function formatOf(file) {
     return ts.isExternalModule(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest)) ? "module" : "commonjs";
 }
 
-// Keep the lookup local to this link pass. A shared declaration is
-// insufficient when callers saw different installations of the same name.
-export function loadsFrom(folder) {
-    const answers = new Map();
+// One isolated query for the distinct runtime imports in one folder.
+function executables(folder, imports) {
+    const names = [...new Set(imports)].filter(name => !isBuiltin(name));
+    if (names.length === 0) return new Map();
+    const urls = lookedUp(names, folder);
+    return new Map(names.map((name, i) => [name, executable(urls[i])]));
+}
+
+// The output gets a fresh answer, even if it sits beside a requester.
+export function loadsFrom(folder, imports) {
+    const paths = executables(folder, imports), declarations = new Map();
     return ({ module, types, files }) => {
         if (isBuiltin(module)) return true;
-        if (!answers.has(module)) {
-            const declared = resolve(module, folder)?.resolvedFileName;
-            answers.set(module, { types: declared && realpathSync(declared), file: executable(lookedUp([module], folder)[0]) });
+        if (!declarations.has(module)) {
+            const found = resolve(module, folder)?.resolvedFileName;
+            declarations.set(module, found && realpathSync(found));
         }
-        const found = answers.get(module);
-        return found.types === types && found.file !== null && files.size === 1 && files.has(found.file);
+        const path = paths.get(module);
+        return declarations.get(module) === types && path != null && files.size === 1 && files.has(path);
     };
 }
 
-// The executable and its format have one source, including package subpaths.
+export function findAll(uses) {
+    const rows = uses.map(row => declared(row.specifier, row.folder));
+    for (const [folder, group] of Map.groupBy(rows.filter(row => row.found), row => row.from)) {
+        const paths = executables(folder, group.map(row => row.native));
+        for (const row of group) {
+            const builtin = isBuiltin(row.native);
+            row.runtime = builtin ? row.native : paths.get(row.native);
+            row.format = builtin ? "module" : formatOf(row.runtime);
+        }
+    }
+    return rows;
+}
+
+export function find(specifier, folder) { return findAll([{ specifier, folder }])[0]; }
+
 function library(name, native, types, from) {
-    const builtin = isBuiltin(native);
-    const runtime = builtin ? native : executable(lookedUp([native], from)[0]);
-    const format = builtin ? "module" : formatOf(runtime);
     const file = realpathSync(types), owner = packageOf(file);
     if (owner === null) return missing("The types in " + file + " belong to no package.");
-    return { found: true, name, native, types: file, from, runtime, format, folder: owner.folder, package: owner.name, version: owner.version };
+    return { found: true, name, native, types: file, from, folder: owner.folder, package: owner.name, version: owner.version };
 }
 
 // Finds the package that `import … from name` means in a module of `folder`. Nothing of the package is run.
-export function find(name, folder) {
+function declared(name, folder) {
     // A name with `node:` belongs to the library that declares it.
     if (!name.startsWith("node:") && isBuiltin(name)) {
         const types = resolve("@types/node/package.json", folder)?.resolvedFileName

@@ -182,8 +182,8 @@ test("functions of files get no link, and a repeated link is left to the backend
 
 test("a library in another state or in another copy is refused", () => {
     const at = installed("export declare function f(): string;"), modules = read(at, [["sample", ["f"]]]);
-    assert.deepEqual(linked(modules, undefined, loadsFrom(at)).findings, []);
-    assert.deepEqual(linked(modules, undefined, loadsFrom(installed())), { calls: [], findings: ["f of it is in a copy of sample that the output cannot load."] });
+    assert.deepEqual(linked(modules, undefined, loadsFrom(at, ["sample"])).findings, []);
+    assert.deepEqual(linked(modules, undefined, loadsFrom(installed(), ["sample"])), { calls: [], findings: ["f of it is in a copy of sample that the output cannot load."] });
     writeFileSync(join(at, "node_modules/sample/index.d.ts"), "export declare function f(): number;");
     assert.deepEqual(linked(modules), { calls: [], findings: ["f of it is described from another state of the library."] });
 });
