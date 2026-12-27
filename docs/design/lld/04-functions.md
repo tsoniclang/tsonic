@@ -292,7 +292,7 @@ while True:
     use(c)
 ```
 
-**Produce.** For `for (const row of rows) use(row)` test presence of the answer even when Row can be absent. Take the item through the single occupancy of part 5.
+**Produce.** Apply part 5 §7 to a synchronous sequence. In a consuming round the callback takes the place of the request and receives the actual item. Keep the checked item bindings, round, step, changes and departures. The following is the request form. For `for (const row of rows) use(row)` test presence of the answer even when Row can be absent. Take the item through the single occupancy of part 5.
 
 ```mojo
 while True:

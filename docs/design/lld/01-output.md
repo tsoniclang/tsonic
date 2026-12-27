@@ -134,6 +134,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           jump.ts               ways out of an outer loop
           part.ts               a complete block with the value that it ends with
           resume.ts             the way back to a point of suspension
+          round.ts              native round callbacks, outward transfers and delivery
           scope.ts              native blocks for checked destinations
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
@@ -142,6 +143,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the imports they need
           source.ts             the body that is translated, with the answers about its slots
+          placement.ts          shared frame and traversal answers for the selected calls
         operations/           operations of the checked body
           build.ts              classes, records, absence
           call.ts               calls: inputs, conventions, results
@@ -190,6 +192,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           view.ts               interface values
         types/                native types, function values and frames
           activation.ts         the frame of a body that waits, its step, and the function that makes it
+          traversal.ts          run entry, relay and one erased consumer bridge
           arrow.ts              the code of an arrow
           callbacks.ts          thin method addresses for native callbacks, taken when a loop is made
           dispatch.ts           the structs of function types and interfaces, with their branches
@@ -353,12 +356,12 @@ forms one package from its source folders as described in section 7.
 | `src` | `index.ts` |
 | `src/emit` | `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `slice.ts`, `view.ts` |
-| `src/emit/control` | `control.ts`, `finalizer.ts`, `jump.ts`, `part.ts`, `resume.ts`, `scope.ts`, `suspend.ts` |
-| `src/emit/frame` | `expression.ts`, `frame.ts`, `link.ts`, `source.ts` |
+| `src/emit/control` | `control.ts`, `finalizer.ts`, `jump.ts`, `part.ts`, `resume.ts`, `round.ts`, `scope.ts`, `suspend.ts` |
+| `src/emit/frame` | `expression.ts`, `frame.ts`, `link.ts`, `placement.ts`, `source.ts` |
 | `src/emit/operations` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `element.ts`, `parts.ts`, `transfer.ts` |
 | `src/emit/releases` | `ending.ts`, `flags.ts`, `handler.ts`, `release.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `access.ts`, `field.ts`, `incoming.ts`, `literal.ts`, `moved.ts`, `operand.ts`, `plan.ts`, `point.ts`, `store.ts`, `variable.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `constant.ts`, `guard.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
@@ -422,6 +425,8 @@ Each output module has one `Tree`. Rows refer to each other by position. Lists o
 A function value uses its named dispatch struct as described in [part 4](04-functions.md#6-function-values). A computed count such as `unionwords[A, B]()` uses a named binding and a list of type arguments.
 
 **A struct** is `StructItem(binding, form, fields, methods)` with a run of `StructField(name, type)` in `Tree.fields`. The run follows the order of the fields also if other rows come between them in the pool. The name of a field is that of the member and takes no name of the module. The emitter supplies one byte for a class without fields ([part 2](02-values.md#3-classes-and-records)), so an empty run is an internal error. The other parts of a struct are its form (`StructForm`: origin parameters, whether it can be copied, whether its release is planned and the single trait for a frame or a native callback, if any) and a run of `Method` entries. Generated methods include constructors, release, dispatch and callback methods. Ordinary methods of a Tsonic class become module functions.
+
+Represent the optional caller slot, a callable parameter and a typed nested function with its capture conventions in the tree. Part 5 §§2,7 owns their choice. A nested function has its own binding scope. Print a read capture for an immutable input, change access only where permitted. Never store fragments of native code.
 
 ## 5. Printer
 

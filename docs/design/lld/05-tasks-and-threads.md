@@ -58,7 +58,7 @@ Each body that waits or yields has a frame and a function that performs one step
         runframe[load_frame](at, loop)
         return Task[String](at)
 
-- **A fixed frame.** The example shows independent storage. For containment (shared part 24, Tasks and sequences) pass a stable caller slot, in its frame if it waits. Otherwise allocate a block. Initialize and run the same frame in either place. Keep the storage kind in the frame header and return only independent storage to the allocator. Read the supplied frame body and recursion group. A known maker and frame body permit a direct end independently of placement. Start a Task inside the call. For sequences save inputs at Start. Ordinary functions and constructors have no frame.
+- **A fixed frame.** Read shared Frames once for the program. Ask inside at the actual call in the caller body. For a positive answer supply the selected maker with one stable uninitialized cell of the exact frame type. Keep it in the caller frame when it must survive a pause, otherwise in a local. Never move, overwrite or reuse it while the old handle or a dependent address can still be used. The native call takes a trailing optional address, absent at independent and public calls. Pass it to makeframe. One constructor and one freeframe serve both forms. End in either place, free only an independent block. A background call, a recursive containment cycle and a task spanning another wait cannot take this grant. Do not compute containment here. Keep the storage kind in the frame header and return only independent storage to the allocator. Read the supplied frame body and recursion group. A known maker and frame body permit a direct end independently of placement. Start a Task inside the call. For sequences save inputs at Start. Ordinary functions and constructors have no frame.
 - **Field selection.** Read `frame(start)` only for a possible Suspend. Lay out the union of storage needed across points. Save that point's live places and remaining parts, supports, indices, cursor, persistent flags and bound waiting transfer. Honor stableAddress and pin any additional backing a native pointer needs. Keep outstanding and ready separately from Frame.live. The body can still use ordinary locals within a step.
 - Apply shared part 0, Suspension, equally to named, reassigned, temporary and loop loans. For `use(rows()[at],await step())` save the backing, rights and evaluated index. Pin or reproject with the same authority, parents first, without repeating any effect or check. Keep support through the last use or end on immediate or delayed delivery, failure, loss and close.
 - A saved function descriptor retains its environment by the native convention in [part 4 §6](04-functions.md#6-function-values).
@@ -212,9 +212,39 @@ Use `Frame.close` on the owning thread. Close and resume are mutually exclusive.
 
 ## 7. Sequences
 
+### Consuming a synchronous sequence
+
+Use shared part 24, What lives across a suspension. At each reached Produce ask `Frames.walk(body, loop, running)`. Only the run entry of a synchronous producer sets running. A negative answer, an already requested handle, and a provider offering requests alone use the request form below. A positive answer on an unopened program producer uses its run entry. Read the handle state to distinguish unopened inputs from a producer already serving requests. Do not restart a sequence returned by a provider.
+
+Keep one owner and one set of inputs. Evaluate the call and transfer inputs at its checked position. Reach Start, doing no work beyond that gate. A close before the first request follows Start.closed. Only at Advance may a consumer start running the producer. Use the same verified blocks and exits for both entries. Generate only entries that selected uses and the public boundary can require.
+
+- With a positive `Stays.inside(program, call)` a fixed-size record of unopened inputs may stay in the caller through its actual end, even in a recursive run. Otherwise an escaping producer owns its record independently. This record contains no embedded child frame. Use makerOf and frameBody for the known creator. Storage grants neither transfer nor a proof of state. A first individual request moves the inputs once into request storage under §2. Keep the started distinction on every later handoff.
+- With `Frames.traversal(body, call)` keep the known maker’s inputs at the caller. Pass the actual round as a typed function parameter. No run-time choice of producer or round belongs in the item loop. Adding another maker of the same sequence type cannot change that. For a request keep the frame placement of §2.
+- For a handle in a field, a parameter or a choice, dispatch to the unopened producer once per traversal. Pass the callback as a thin function with the context of part 3 §5. This boundary carries the loop, the item by ownership and a Boolean answer. It carries neither the caller’s exception nor its return type. Do not allocate a closure or an item box.
+- At Yield, deliver the prepared item once. The consumer runs the checked item bindings, body and step, including all local cleanup. True continues at Yield.completed. False takes Yield.closed. Normal producer completion takes Advance.ended. A failure of production takes Advance.failed. A failure during close belongs to the corresponding producer end.
+- Only `Frames.relay(body, loop)` names unchanged forwarding. In run, pass the very same consumer through each such producer, even in a recursive call. On a stop take the identified Yield.closed at each level. Deliver an inner failed end to its checked route. For `yield x + 1` emit the intervening round. Request entry always suspends at Yield.
+
+For `for (const i of numbers(n)) { if (i == stop) return sum; sum += i; }` the round has this shape.
+
+    def visit(mut current: Loop, var i: Int32) {imm stop, mut} -> Bool:
+        if i == stop:
+            saved = sum
+            route = 1
+            return False
+        sum += Int64(i)
+        return True
+
+### Leaving a round
+
+A round consumes its item before releasing the producer. Keep a continue of this loop inside the round and execute its step once. A local handler or finalizer still has its checked effect. At an exit crossing the producer, emit the checked action prefix up to its RunEnd. Keep the exact continuation there in the caller, including the current error, jump or pending return. Settle local temporaries before returning False. A body failure can use typed raises inside the round. Catch an escaping failure at its boundary and carry it in the caller. The producer cannot catch it.
+
+Run the producer’s closed path once. Consume its result at the saved RunEnd. Honor its guard and apply its changes. On a failed end take its actual failure route including Lose of a displaced return. Otherwise continue the saved route. Preserve enclosing handlers, finalizers and targets. Repeat at each enclosing consumer. Never synthesize a second release from the fact that the loop stopped.
+
+### Requests
+
 Hand a waiting producer to the request by consuming its handle. Restore it only on an item. If the native request signature can raise but Advance has no failure edge, confine that impossible native error to the request and report an invariant violation. It cannot start a language unwind.
 
-- Generate the sequence handle with one frame address. Dispatch to the corresponding generator, to the runtime match source for `Sequence<Match>`, or to a native producer if a demanded external returns this sequence type. The ordinary Produce loop is in [part 4 §9](04-functions.md#9-loops-over-values).
+- The started handle owns one frame address. Dispatch to the corresponding generator, to the runtime match source for `Sequence<Match>`, or to a native producer if a demanded external returns this sequence type. The ordinary Produce loop is in [part 4 §9](04-functions.md#9-loops-over-values).
 - Start and Yield wait for Request, which leads to completed. Yield places the prepared item in the exact ready home, including the temporary given for a constant. Keep the home identity after handoff. `takeitem` tests and clears that same occupied home before transferring it. An absent payload is a full home. Claim and IfReady share this one occupancy, without a FlagChange.
 - Use the native inline hint for a synchronous leaf step where the emitted calls permit it (P35). Consume the frame on exhaustion or failure. A delegated item uses the supplied Advance, bindings and Yield.
 - A native producer occupies one frame with the ordinary Base, a typed step function and the source. Reserve UInt32.max for it. Dispatch a sole source directly. On exhaustion, failure or early release consume the source by calling close once. A failed close replaces the earlier failure. Free the frame on both paths.
@@ -396,6 +426,8 @@ The loop keeps at most one `Called` for each of two hooks in `tsonic_runtime.eve
 - A library as output has no start file.
 
 ## 12. Tests
+
+Verify a fixed caller slot against an independent frame, including a recursive pair and a second task active across a wait. Compare one producer alone and alongside two others. Exercise direct, passed, stored and forwarded rounds, a changed item, a callback error caught outside the producer, break, continue, return and an inner failed close. Check that a provider consuming one item before delegation yields only the remaining items. The shared boundary case gives 211 on break and 2311 on exhaustion. Measure with part 8 §6.
 
 Run all immediate-close cases in `test/cases` with the original calls and trace order. Use named owners to test immediate close. Stand-alone background calls belong to the shared cases ([test design](08-tests.md)). Exercise already completed, suspended and failing tasks, worker and entry drain, release after the last turn, explicit exit and failure shutdown. Compare known and indirect producers with the same results and cleanup. Compare allocations of `await load(i)` with escaping and recursive tasks. Test an idle handler whose captured owner starts a task at end, on both entry outcomes.
 
