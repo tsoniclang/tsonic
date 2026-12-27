@@ -4,6 +4,7 @@ import { before, test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
+import { build as closeBody, compileChecker } from "../../verify/bodies.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
@@ -361,4 +362,47 @@ export async function run(wait: boolean): Task<int32> {
     assert.deepEqual(trace("before"), ["storage", "retained"]);
     assert.deepEqual(trace("owner.n"), ["live", "storage", "retained"]);
     assert.deepEqual(trace("before", "@drop close(this: mut<Box>): void {}"), ["live", "cleanup", "required", "retained"]);
+});
+
+// P4 and P8 are checked on each closed body before it enters the program.
+// Redirect exactly one borrow after construction. Keep slot modes, types and operations intact.
+test("closed bodies with redirected inputs lose access or take an already held lock", async () => {
+    const client = await compileChecker(), types = client.createTypes();
+    const int = 0, mutex = 1, guard = 2;
+    client.addType(types, "nothing", false, "");
+    client.addType(types, "plain", false, "");
+    client.addType(types, "release", false, "guard");
+    const summaries = client.createSummaries(1, types);
+    client.declare(summaries, true, false);
+    const effects = client.solveAll(summaries);
+    const input = type => ({ kind: "input", type });
+    const loan = (type, content) => ({ kind: "loan", type, content });
+    const lend = (from, to, access) => ({ kind: "lend", from, to, access });
+
+    function verify(slots, operations, second, expected) {
+        for (const damage of [false, true]) {
+            const body = closeBody(client, types, { slots, operations });
+            const places = body.rows.places.rows;
+            assert.notDeepEqual(places[second].root, places[0].root);
+            if (damage) places[second].root = places[0].root;
+            const answer = client.check(body, effects, client.answersFor(" ".repeat(20000), types, ""), 0xffff_ffff);
+            assert.equal(client.stopped(answer), false);
+            assert.equal(client.accepted(answer), !damage);
+            const found = range(client.findings(answer)).map(i =>
+                [client.codeAt(answer, i), client.foundAt(answer, i), client.declaredAt(answer, i)]);
+            assert.deepEqual(found, damage ? [expected] : []);
+        }
+    }
+
+    // pair(a, b) becomes pair(a, a). The second borrow conflicts with the first.
+    verify([input(int), input(int), loan(int, "mut"), loan(int, "mut")],
+        [lend(0, 2, "mut"), lend(1, 3, "mut"), { kind: "call", instance: 0, inputs: [2, 3] }],
+        1, ["ACCESS03", 1, 0]);
+
+    // using g = m.lock(); using h = n.lock(); redirect n to m. Report h with g as the related site.
+    const temporary = { kind: "temporary", type: guard }, local = { kind: "local", type: guard };
+    verify([input(mutex), input(mutex), loan(mutex, "read"), temporary, local, loan(mutex, "read"), temporary, local],
+        [lend(0, 2, "read"), { kind: "lock", to: 3, inputs: [2] }, { kind: "write", to: 4, value: 3 },
+            lend(1, 5, "read"), { kind: "lock", to: 6, inputs: [5] }, { kind: "write", to: 7, value: 6 }],
+        2, ["LOCK02", 10007, 10004]);
 });
