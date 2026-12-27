@@ -3,6 +3,7 @@ import { Id } from "@base/identity/id";
 import { OutputOrder, selectExports } from "../../../src/selection/exports.js";
 import { MojoOptions } from "../../../src/selection/options.js";
 import { Refusal } from "@program/targets/refusal";
+import { late, nesting, Site } from "@program/reads/nesting";
 import { project, type Retained } from "@program/targets/control/releases";
 import { createList, rowAt, rowCount } from "@platform/list";
 import { type Action, RunEnd } from "@core/bodies/release";
@@ -51,6 +52,10 @@ export function effects(program: Program, expected: uint32): boolean {
     const next = following(code, tick);
     if (next === null || !next.same(wait) || pauses(code, tick) || !pauses(code, wait)) return false;
     const uses = code.uses(wait);
+    const placements = nesting(code, late);
+    if (placements.spares(tick) || placements.spares(wait)) return false;
+    const input = placements.at(new Site(wait, 0));
+    if (input !== null && !input.producer.same(tick)) return false;
     const operand = readSlot(code, code.use(code.at(uses, 0)));
     if (operand === null || operand.position !== 4) return false;
     return stores(code, expected) && raises(code) && code.fails(new Id<OperationRow>(8)) && !code.fails(new Id<OperationRow>(10))

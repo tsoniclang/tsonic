@@ -9,13 +9,13 @@ import type { PlaceId, Taken } from "@core/storage/place";
 import { domainBFloat16, domainFloat16, domainFloat32 } from "@names/declarations/standard";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { floating, kindBoolean, kindString, numeric } from "@types/domains/domains";
-import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains, builtEnd,
+import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains, builtEnd,
     builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, type BuiltIn, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
-    builtUnits, builtUpper, builtWidth } from "@types/builtins/operations";
+    builtUpper } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAfterpart, runtimeCharacterat, runtimeCharacterwidth, runtimeCodeatplace, runtimeComparetexts, runtimeContainstext,
+import { runtimeAfterpart, runtimeCodeatplace, runtimeComparetexts, runtimeContainstext,
     runtimeCountbytes, runtimeCountcharacters, runtimeDigits, runtimeEndstext, runtimeFindlastplace, runtimeFindplace, runtimeFindplacefrom,
     runtimeJoin, runtimeJointexts, runtimeLowertext, type RuntimeName, runtimeNextplace, runtimeOffset16, runtimeParsenumber, runtimePiece,
     runtimePlace16, runtimePreviousplace, runtimeReplaceevery, runtimeSlicefrom, runtimeSliceto, runtimeSplittext, runtimeStartstext,
@@ -138,7 +138,6 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
     if (operation.same(builtEndsWith)) return runtimeEndstext;
     if (operation.same(builtSplit)) return runtimeSplittext;
     if (operation.same(builtReplaceAll)) return runtimeReplaceevery;
-    if (operation.same(builtUnits)) return runtimeCountbytes;
     if (operation.same(builtTrim)) return runtimeTrimtext;
     if (operation.same(builtUpper)) return runtimeUppertext;
     if (operation.same(builtLower)) return runtimeLowertext;
@@ -153,8 +152,7 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
     if (operation.same(builtPrevious)) return runtimePreviousplace;
     if (operation.same(builtCode)) return runtimeCodeatplace;
     if (operation.same(builtFromCode)) return runtimeTextfromcode;
-    if (operation.same(builtCodeAt)) return runtimeCharacterat;
-    return operation.same(builtWidth) ? runtimeCharacterwidth : null;
+    return null;
 }
 
 // The operations of a text: positions, parts, searches, replacements, numbers and back.

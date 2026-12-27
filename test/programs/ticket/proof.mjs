@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { compileClient, targetInputs } from "@tsonic/host/build";
 import { buildMojo, limited, memoryCheck, scratch } from "../../support/build.mjs";
@@ -55,7 +55,12 @@ function client(at, project) {
         mkdirSync(dirname(join(at, path)), { recursive: true });
         writeFileSync(join(at, path), text);
     }
-    cpSync("dist/mojo/tsonic_runtime", join(at, "tsonic_runtime"), { recursive: true });
+    const runtime = join(at, "tsonic_runtime");
+    mkdirSync(runtime);
+    for (const file of readdirSync("src/runtime", { recursive: true })) {
+        if (file.endsWith(".mojo")) copyFileSync(join("src/runtime", file), join(runtime, basename(file)));
+    }
+    writeFileSync(join(runtime, "__init__.mojo"), "");
     copyFileSync(join(import.meta.dirname, "steps.mojo"), join(at, "steps.mojo"));
     const source = readFileSync(join(import.meta.dirname, "client.mojo"), "utf8");
     const start = join(at, "client.mojo");

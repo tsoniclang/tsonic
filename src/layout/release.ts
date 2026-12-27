@@ -1,11 +1,10 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, move, type uint32 } from "@platform/core";
-import type { BodyList } from "@program/rows/body-list";
+import { type borrow, move, type origins, type uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
-import type { TypeContents } from "@program/types/type-contents";
 import { kindGuard, kindInterface, kindShared, kindWeak, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Environments } from "./environment.js";
@@ -47,21 +46,21 @@ function countedTypes(program: Program, environments: Environments): Uint32Vecto
 // Which types have a planned release. Mojo releases all others by itself.
 export class Releasing {
     // What the choice of the releases in the shared compiler asks.
-    readonly owners: Owners;
+    readonly owners: origins<Owners, selection>;
     // By type: one if its destructor is right, and the plan says when it runs.
     private readonly own: Uint32Vector;
     // A native container can call a destructor, but has no way to run a release of the program.
     private readonly needsPlan: Uint32Vector;
 
-    constructor(program: Program, bodies: BodyList, contents: TypeContents, environments: Environments) {
+    constructor(program: Program, selection: Selection, environments: Environments) {
         let own = countedTypes(program, environments);
         // Types that can own themselves are planned too, because the destructors of Mojo would call each other, and so is what owns them.
-        const first = new Owners(program, bodies, own);
+        const first = new Owners(program, selection, own);
         let deep = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             if (first.group(new Id<TypeRow>(position)) !== null) deep.replace(position, 1);
         }
-        contents.owned().spread(deep);
+        selection.contents.owned().spread(deep);
         for (let position: uint32 = 0; position < deep.count(); position += 1) if (deep.at(position) !== 0) own.replace(position, 1);
         // Native destructors are scheduled by the plan when Tsonic owns the value. They do not
         // require the plan when the containing value belongs to a native library.
@@ -74,7 +73,7 @@ export class Releasing {
             if (layout === null) continue;
             if (layout.form.external !== null) own.replace(layout.type.position, 1);
         }
-        const owners = new Owners(program, bodies, own);
+        const owners = new Owners(program, selection, own);
         let ended = zeros(program.types.count());
         const seen = watched(program);
         for (let position: uint32 = 0; position < ended.count(); position += 1) {

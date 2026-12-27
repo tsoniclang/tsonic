@@ -3,7 +3,7 @@ import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Find } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import { Error, type mut } from "@platform/core";
-import { builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude, builtMap, builtPut, builtReplace,
+import { builtExclude, builtFound, builtGet, builtInclude, builtMap, builtPut, builtReplace,
     builtSet, builtTake } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
@@ -144,8 +144,6 @@ export function mapCall(frame: mut<Frame>, source: Source, id: OperationId, oper
         const entry = input(frame, source, operation, 0);
         return present(frame.link, entry);
     }
-    if (built.same(builtFirst)) return onMap(frame, source, operation, "first");
-    if (built.same(builtFollowing)) return onMap(frame, source, operation, "following");
     if (built.same(builtInclude)) return plainCall(frame, source, id, operation, runtimeIncludekey);
     if (built.same(builtExclude)) return plainCall(frame, source, id, operation, runtimeExcludekey);
     if (built.same(builtPut)) return put(frame, source, id, operation, target.type);

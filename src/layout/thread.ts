@@ -1,4 +1,4 @@
-import type { BodyList } from "@program/rows/body-list";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { SharedOwners } from "@program/targets/shared-owners";
 import type { TypeId } from "@types/rows/type-rows";
@@ -7,7 +7,7 @@ import type { TypeId } from "@types/rows/type-rows";
 export class Threads {
     private readonly owners: SharedOwners;
 
-    constructor(program: Program, bodies: BodyList) { this.owners = new SharedOwners(program, bodies); }
+    constructor(program: Program, selection: Selection) { this.owners = new SharedOwners(program, selection); }
 
     // Whether an owner of a block with this payload can reach another thread.
     atomic(payload: TypeId): boolean { return this.owners.cross(payload); }

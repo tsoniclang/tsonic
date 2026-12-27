@@ -1,4 +1,3 @@
-import { ElementUses } from "@core/bodies/element-uses";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -19,7 +18,7 @@ import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "@core
 import { Borrow, Copy, Move, Pin } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
-import { lateNesting, type Nesting } from "@program/reads/nesting";
+import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList } from "@types/domains/domains";
 import type { Layout } from "../../layout/layout.js";
@@ -47,6 +46,34 @@ function sameField(rows: Body, one: PlaceId, other: PlaceId): boolean {
 }
 
 // The body that is translated, with the answers about its slots. Nothing here changes.
+class Placements {
+    readonly nesting: Nesting;
+    private nested: Uint32Vector;
+    private places: Uint32Vector;
+
+    constructor(code: Verified) {
+        this.nesting = nesting(code, late);
+        this.nested = zeros(code.body.slotCount());
+        this.places = zeros(code.body.operationCount());
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const inputs = code.uses(id);
+            for (let i: uint32 = 0; i < inputs.count; i += 1) {
+                const use = code.use(code.at(inputs, i));
+                const at = this.nesting.at(new Site(id, use.order));
+                if (at === null) continue;
+                const original = at.original;
+                if (original !== null && original.via.count === 0) this.places.replace(original.copy.position, 1);
+                if (!at.here) continue;
+                const slot = resultOf(code.body.row(at.producer).operation);
+                if (slot !== null && temporary(code.body, slot)) this.nested.replace(slot.position, 1);
+            }
+        }
+    }
+
+    here(slot: SlotId): boolean { return this.nested.at(slot.position) !== 0; }
+    original(id: OperationId): boolean { return this.places.at(id.position) !== 0; }
+}
+
 export class Source {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
@@ -59,8 +86,7 @@ export class Source {
     private readonly tasks: Uint32Vector;
     // The object that a constructor makes, or null.
     readonly object: SlotId | null;
-    readonly elements: ElementUses;
-    private readonly nesting: Nesting;
+    private readonly placements: Placements;
     // One more than the place named by a loan or an implicit copy that the call only reads, or zero.
     private names: Uint32Vector;
     // Temporaries in such places.
@@ -87,8 +113,7 @@ export class Source {
         this.form = layout.bodies.form(program, body);
         this.tasks = this.form.waits ? producers(program, layout, code) : zeros(0);
         this.object = constructed(code.body);
-        this.elements = new ElementUses(code);
-        this.nesting = lateNesting(layout.contents, code);
+        this.placements = new Placements(code);
         this.names = zeros(count);
         this.kept = zeros(count);
         this.arms = zeros(count);
@@ -105,7 +130,7 @@ export class Source {
             if (is<Borrow>(operation)) this.stand(operation.place, false);
             else if (is<Copy>(operation)) {
                 this.stand(operation.place, true);
-                if (code.facts.spare.at(id)) this.name(code.body, operation.place, operation.result, true);
+                if (this.placements.original(id)) this.name(code.body, operation.place, operation.result, true);
             }
             if (is<Widen>(operation) && is<Id<Slot>>(operation.value)) this.widen(operation, operation.value);
             // A sequence comes back into its slot.
@@ -128,7 +153,7 @@ export class Source {
     private name(this: mut<Source>, rows: Body, place: PlaceId, result: SlotId, copied: boolean): void {
         const root = rows.place(place).root;
         if (!is<Id<Slot>>(root) || !temporary(rows, result) || !this.fixed(rows, place, root, copied)) return;
-        if (!copied && this.nesting.nests(result)) {
+        if (!copied && this.placements.here(result)) {
             // A call can address the function directly. Keep its loan as a name until the call decides.
             if (rows.place(place).steps.count !== 0 || !this.program.types.kind(this.slot(result).type).same(kindCallable)) return;
         }
@@ -231,7 +256,7 @@ export class Source {
 
     // Whether the value of a temporary is written where it is used.
     nested(id: SlotId): boolean {
-        return this.nesting.nests(id) && this.kept.at(id.position) === 0 && this.names.at(id.position) === 0
+        return this.placements.here(id) && this.kept.at(id.position) === 0 && this.names.at(id.position) === 0
             && this.pins.at(id.position) === 0 && this.nulls.at(id.position) === 0;
     }
 
@@ -245,10 +270,10 @@ export class Source {
     pin(id: SlotId): boolean { return this.pins.at(id.position) !== 0; }
     // An owned union takes its payload by value. Otherwise the verifier decides.
     spare(id: OperationId, result: SlotId): boolean {
-        return this.code.facts.spare.at(id) && this.arms.at(result.position) === 0;
+        return this.placements.original(id) && this.arms.at(result.position) === 0;
     }
     // Whether nobody uses what the operation computes.
-    spared(id: OperationId): boolean { return this.nesting.spares(id); }
+    spared(id: OperationId): boolean { return this.placements.nesting.spares(id); }
     fails(id: OperationId): boolean { return this.code.fails(id); }
     completes(id: OperationId): boolean { return this.code.completes(id); }
 }

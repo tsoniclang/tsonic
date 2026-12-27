@@ -395,7 +395,7 @@ Use SlotName text as a suggestion. A name without text retains its declaration o
 
 A Function, Method or Constructor attribute names its routine. Class and Record identify declarations, Field and Parameter use the indicated member or input. Read CoreMarker in §8. A native marker without a core tag must have a matching target interpretation or raise MOJO_ATTRIBUTE at its site.
 
-For `x=move(y)` read `replaced` and `state(start,action,place)`. Emit Install once, even after a failed old end.
+For `x=move(y)` read `replaced(start)` and follow its checked action guards. Emit Install once, even after a failed old end.
 
 **Loop ABI.** Mark runtime constants and bindings needing the loop. Use the disjunction of shared `startsTask` and `uses(constants,externals)` for each body, release, value and requirement. Use the type answer for indirect calls, including outside code. Adapt direct entries that omit the parameter. No target dependency search.
 
