@@ -189,18 +189,26 @@ function judge(ctx, steps, state, wanted, where) {
 }
 
 // Changes at the same site all consult its incoming flags.
-function changeFlags(answer, flags, operation, way) {
+function changeFlags(answer, flags, operation, way, context = null) {
     const before = [...flags];
     answer.flags.forEach(({ changes }, flag) => {
         for (const change of changes) {
-            if (change.operation !== operation || change.way !== way || (change.unless !== null && before[change.unless])) continue;
+            if (change.operation !== operation || change.way !== way || change.context !== context || (change.unless !== null && before[change.unless])) continue;
             flags[flag] = change.value;
         }
     });
 }
 function pass(ctx, states, row, way) {
     if (ctx.answer === null) return states;
-    return eachState(states, state => changeFlags(ctx.answer, state.flags, row.id, way));
+    // The same write can have different installations in different finalizer
+    // visits. Changes belong to the selected action, then to its own edge.
+    const store = row.kind === "write" || row.kind === "set";
+    const install = store ? ctx.answer.install(row.id, ctx.active) : null;
+    const context = ctx.answer.contextKey(ctx.active);
+    return eachState(states, state => {
+        if (install !== null) changeFlags(ctx.answer, state.flags, install, "install");
+        changeFlags(ctx.answer, state.flags, row.id, way, context);
+    });
 }
 function enter(ctx, states, scope) {
     if (ctx.answer === null) return states;

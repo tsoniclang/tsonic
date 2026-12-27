@@ -303,7 +303,12 @@ export function finalizerContext(answer: Answer, operation: uint32, way: string,
 export class Steps {
     readonly steps: IdList<Action>;
 
-    constructor(steps: owned<IdList<Action>>) { this.steps = move(steps); }
+    readonly install: uint32 | null;
+
+    constructor(steps: owned<IdList<Action>>, install: uint32 | null) {
+        this.steps = move(steps);
+        this.install = install;
+    }
 }
 
 // An exit stops before the enclosing scope. A replacement stops at Install.
@@ -313,11 +318,11 @@ function stepsOf(answer: Answer, first: ActionId | null, after: ActionId | null)
     let next = first;
     while (next !== null && (after === null || !next.same(after))) {
         const row = facts(answer).actions.at(next);
-        if (is<Install>(row.work)) break;
+        if (is<Install>(row.work)) return new Steps(move(steps), next.position);
         steps.append(next);
         next = row.then;
     }
-    return new Steps(move(steps));
+    return new Steps(move(steps), null);
 }
 
 export function exitSteps(answer: Answer, scope: uint32, position: uint32): Steps {
@@ -340,6 +345,11 @@ export function previousSteps(answer: Answer, operation: uint32, current: Contex
     }
     if (result === null) throw new Error("No possible replacement");
     return move(result);
+}
+
+export function installation(steps: Steps): uint32 {
+    if (steps.install === null) throw new Error("Replacement without installation");
+    return steps.install;
 }
 
 export function waitCount(answer: Answer, protect: uint32): uint32 { return factsAt(answer, protect).continuations.count; }
@@ -476,12 +486,16 @@ export function changeCount(answer: Answer, flag: uint32, set: boolean): uint32 
     return count;
 }
 
+export function changeContext(answer: Answer, flag: uint32, set: boolean, position: uint32): Context | null {
+    const at = changeAt(answer, flag, set, position).at;
+    if (is<Id<Action>>(at)) return null;
+    const start = facts(answer).starts.at(at);
+    return new Context(start.waiting, start.closing);
+}
+
 export function changeOperation(answer: Answer, flag: uint32, set: boolean, position: uint32): uint32 {
     const at = changeAt(answer, flag, set, position).at;
-    if (is<Id<Action>>(at)) {
-        const item = facts(answer).actions.at(at).work;
-        return is<Install>(item) ? item.write.position : at.position;
-    }
+    if (is<Id<Action>>(at)) return at.position;
     const site = facts(answer).starts.at(at).site;
     if (!is<Edge>(site)) throw new Error("Expected change at an edge");
     return site.operation.position;
@@ -489,12 +503,7 @@ export function changeOperation(answer: Answer, flag: uint32, set: boolean, posi
 
 export function changeWay(answer: Answer, flag: uint32, set: boolean, position: uint32): string {
     const at = changeAt(answer, flag, set, position).at;
-    if (is<Id<Action>>(at)) {
-        // The enumerator observes the state after the store, then leaves
-        // the scope. A consuming action has its own identity.
-        const item = facts(answer).actions.at(at).work;
-        return is<Install>(item) ? "completed" : "end";
-    }
+    if (is<Id<Action>>(at)) return is<Install>(facts(answer).actions.at(at).work) ? "install" : "end";
     const site = facts(answer).starts.at(at).site;
     if (!is<Edge>(site)) throw new Error("Expected change at an edge");
     return site.way.label;

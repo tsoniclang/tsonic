@@ -55,7 +55,7 @@ export function check(body, instances = [], work = most) {
     return result;
 }
 
-const contextKey = context => [client.waitingKey(context), client.closingKey(context)].join(" ");
+const contextKey = context => context === null ? null : [client.waitingKey(context), client.closingKey(context)].join(" ");
 
 export function exitsOf(answer, body) {
     const result = new Map();
@@ -121,12 +121,13 @@ export function plain(answer, body) {
     }
     const changes = (flag, value) => count(client.changeCount(answer, flag, value), i => ({
         value, operation: client.changeOperation(answer, flag, value, i), way: client.changeWay(answer, flag, value, i),
-        unless: client.changeUnless(answer, flag, value, i),
+        context: contextKey(client.changeContext(answer, flag, value, i)), unless: client.changeUnless(answer, flag, value, i),
     }));
     return {
         action: step => actions.get(step),
-        exit, unvisited, root: client.rootContext(),
+        exit, unvisited, contextKey, root: client.rootContext(),
         enter: (guard, source) => client.finalizerContext(answer, source.operation, source.way, source.context, guard),
+        install: (operation, context) => client.installation(client.previousSteps(answer, operation, context)),
         previous: (operation, context = null) => read(client.previousSteps(answer, operation, context)),
         flags: count(client.flags(answer), flag => ({
             scope: client.flagScope(answer, flag), start: client.flagStart(answer, flag), changes: [...changes(flag, true), ...changes(flag, false)],

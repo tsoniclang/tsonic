@@ -38,3 +38,20 @@ test("a finalizer completes with the owner present on failure and gone on return
     assert.throws(() => facts.exit(0, resume, "completed"), /ambiguous/);
     compare(body, {}, "two ways through the finalizer");
 });
+
+test("a finalizer preserves the arrival of a replaced field only on the route that already owns it", () => {
+    const slots = [{ kind: "result", type: 10 }, { kind: "input", type: 0 }, { kind: "pending", type: failure }];
+    const fill = (field, scope) => {
+        const value = slots.push({ kind: "temporary", type: 1, scope }) - 1;
+        return [{ kind: "call", to: value, instance: 0, inputs: [] }, { kind: "write", to: [0, field], value }];
+    };
+    // Early failure reaches the finalizer with neither field. Otherwise 1
+    // may have arrived before 0. In that case the final failure ends 0 first.
+    const inside = [{ kind: "call", instance: 1, inputs: [] }, { kind: "choose", test: 1, yes: fill(1, 1), no: [] }, ...fill(0, 1)];
+    const guard = { kind: "protect", pending: 2, body: [{ kind: "scope", mark: 1, body: inside }],
+        finalizer: [{ kind: "scope", mark: 2, body: fill(1, 2) }] };
+    const operations = [{ kind: "begin", to: 0 }, guard, { kind: "call", instance: 2, inputs: [] }];
+    const seen = {};
+    compare({ slots, operations, scopes: 3, building: true }, seen, "one store with two installations");
+    assert.equal(seen.accepted, 1);
+});
