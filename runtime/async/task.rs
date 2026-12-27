@@ -359,6 +359,52 @@ mod tests {
     }
 
     #[test]
+    fn four_foreign_wakers_race_one_close_and_cannot_resume_it() {
+        let polls = Rc::new(Cell::new((0, 0)));
+        let observed = polls.clone();
+        drive(async move {
+            let waker = Rc::new(RefCell::new(None));
+            let published = waker.clone();
+            let task = begin(poll_fn(move |cx| {
+                let (ordinary, ends) = observed.get();
+                if closing(cx) {
+                    observed.set((ordinary, ends + 1));
+                    return Poll::Ready(Closed(Ok(())));
+                }
+                observed.set((ordinary + 1, ends));
+                published.replace(Some(cx.waker().clone()));
+                Poll::Pending
+            }), |_: ()| Ok(()), "race")?;
+            let barrier = std::sync::Barrier::new(5);
+            std::thread::scope(|threads| {
+                for _ in 0..4 {
+                    let gate = &barrier;
+                    let token = waker.borrow().as_ref().unwrap().clone();
+                    threads.spawn(move || {
+                        gate.wait();
+                        token.wake_by_ref();
+                        gate.wait();
+                        token.wake();
+                    });
+                }
+                barrier.wait();
+                let ended = task.close();
+                barrier.wait();
+                ended
+            })?;
+            // Drain the inbox before the root ends, including stale wake ids.
+            let mut first = true;
+            poll_fn(|cx| {
+                if std::mem::take(&mut first) {
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                } else { Poll::Ready(Ok(())) }
+            }).await
+        }).unwrap();
+        assert_eq!(polls.get(), (1, 1));
+    }
+
+    #[test]
     fn unread_value_ends_once_before_a_queued_wake() {
         let ended = Rc::new(Cell::new(0));
         drive(async {

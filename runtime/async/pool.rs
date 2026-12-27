@@ -192,6 +192,19 @@ mod tests {
     }
 
     #[test]
+    fn two_hundred_worker_answers_keep_their_own_receivers() {
+        let _group = test_workers();
+        finish(async {
+            let mut answers = Vec::new();
+            for id in 0..200 { answers.push(work(move || id)?); }
+            for (id, answer) in answers.into_iter().enumerate().rev() {
+                assert_eq!(answer.await, id);
+            }
+            Ok(())
+        }).unwrap();
+    }
+
+    #[test]
     fn worker_wakes_original_thread_and_preserves_nested_result() {
         let _group = test_workers();
         let owner = thread::current().id();
