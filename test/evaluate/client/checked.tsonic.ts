@@ -129,7 +129,7 @@ class Answers implements Evidence {
 // Whether something in the body can fail.
 function failing(code: Verified): boolean {
     for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
-        if (code.facts.operations.at(new Id<OperationRow>(position)).fails) return true;
+        if (code.fails(new Id<OperationRow>(position))) return true;
     }
     return false;
 }

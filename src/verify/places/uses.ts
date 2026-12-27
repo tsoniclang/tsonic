@@ -1,15 +1,14 @@
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type OperandUse, orderedUses } from "../../core/bodies/uses.js";
-import { type Facts, type Subject, Support, SupportDetails, useLend, usePut } from "../../core/bodies/verified.js";
+import { type Facts, type Subject, type Support, useLend, usePut } from "../../core/bodies/verified.js";
 import type { Start, StartId } from "../../core/bodies/ways.js";
-import { Borrow, Pin } from "../../core/operations/transfer.js";
-import { Place, type PlaceId, type Step, TargetStep } from "../../core/storage/place.js";
+import { Limits } from "./limits.js";
+import { Place, type PlaceId } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { mutablePassing, type PassingMode, readPassing } from "../../types/rows/type-rows.js";
-import type { Entry } from "../state/entries.js";
+import { Chains, collect, Link, type Path, Trace } from "./chains.js";
 import { NewPlace } from "./journal.js";
 import type { Records } from "./records.js";
 import { IdList } from "../../base/identity/list.js";
@@ -255,38 +254,6 @@ export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, fo
     }
 }
 
-// Captured only at settled visits. The arena of rights belongs to the
-// loan walk. Keep body identities here so it can be discarded afterwards.
-type Path = PlaceId | SlotId;
-
-class Link implements ImplicitlyCopyable {
-    readonly place: Path;
-    readonly access: PassingMode;
-    readonly grant: OperationId | null;
-    readonly required: boolean;
-
-    constructor(place: Path, access: PassingMode, grant: OperationId | null, required: boolean) {
-        this.place = place;
-        this.access = access;
-        this.grant = grant;
-        this.required = required;
-    }
-}
-
-class Trace implements ImplicitlyCopyable {
-    readonly at: Path;
-    readonly source: Link;
-    readonly parent: Link | null;
-    readonly point: uint32;
-
-    constructor(at: Path, source: Link, parent: Link | null, point: uint32) {
-        this.at = at;
-        this.source = source;
-        this.parent = parent;
-        this.point = point;
-    }
-}
-
 export class UseRights implements ImplicitlyCopyable {
     readonly support: Run<Support>;
     readonly until: Run<Start>;
@@ -297,81 +264,25 @@ export class UseRights implements ImplicitlyCopyable {
     }
 }
 
-// Slot operands have no place row in the instruction. Intern a whole
-// place once when a right actually refers to one of them.
-class Paths {
-    private known: PairIndex;
-    constructor() { this.known = new PairIndex(); }
-
-    place(this: mut<Paths>, records: Records, places: mut<List<NewPlace>>, path: Path): PlaceId {
-        if (is<Id<Place>>(path)) return path;
-        const next = records.body.rows.places.count() + rowCount(places);
-        const before = this.known.insert(path.position, 0, next);
-        if (before !== null) return new Id<Place>(before);
-        const slot = records.body.slot(path);
-        appendRow(places, new NewPlace(path, createList<Step>(), slot.type));
-        return new Id<Place>(next);
-    }
-}
-
-function projection(records: Records, facts: mut<Facts>, path: Path): Run<Step> {
-    if (!is<Id<Place>>(path)) return new Run<Step>(0, 0);
-    const steps = records.body.place(path).steps;
-    for (let i: uint32 = steps.count; i > 0; i -= 1) {
-        if (!is<TargetStep>(records.body.step(records.body.at(steps, i - 1)))) continue;
-        const tail = new Run<Step>(steps.first + i, steps.count - i);
-        return facts.pool.copyRun(records.body.rows.pool, tail);
-    }
-    return new Run<Step>(0, 0);
-}
-
-function publishPath(paths: mut<Paths>, records: Records, places: mut<List<NewPlace>>, facts: mut<Facts>, trace: Trace): Id<Support> {
-    const at = paths.place(records, places, trace.at);
-    const via = paths.place(records, places, trace.source.place);
-    const parent = trace.parent;
-    if (parent === null) {
-        const direct = new SupportDetails(null, new Run<Step>(0, 0), false);
-        return facts.supports.add(new Support(at, via, trace.source.access, direct));
-    }
-    const backing = paths.place(records, places, parent.place);
-    const direct = new SupportDetails(null, new Run<Step>(0, 0), false);
-    const ancestor = facts.supports.add(new Support(via, backing, parent.access, direct));
-    const through = projection(records, facts, trace.source.place);
-    const details = new SupportDetails(ancestor, through, parent.required);
-    return facts.supports.add(new Support(at, backing, trace.source.access, details));
-}
-
 export class UseEvidence {
     private rows: List<List<Trace>>;
     private operations: PairIndex;
     private actions: PairIndex;
     private live: PairIndex;
-    private paths: Paths;
-    private starts: PairIndex;
-    private ends: PairIndex;
-    private points: List<Uint32Vector>;
+    chains: Chains;
+    private limits: Limits;
 
     constructor() {
         this.rows = createList<List<Trace>>();
         this.operations = new PairIndex();
         this.actions = new PairIndex();
         this.live = new PairIndex();
-        this.paths = new Paths();
-        this.starts = new PairIndex();
-        this.ends = new PairIndex();
-        this.points = createList<Uint32Vector>();
+        this.chains = new Chains();
+        this.limits = new Limits();
     }
 
     start(this: mut<UseEvidence>, point: uint32, id: StartId): void {
-        this.starts.insert(point, 0, id.position);
-    }
-
-    private used(this: mut<UseEvidence>, link: Link, point: uint32): void {
-        const grant = link.grant;
-        if (grant === null || this.ends.insert(grant.position, point, 0) !== null) return;
-        while (rowCount(this.points) <= grant.position) appendRow(this.points, new Uint32Vector(0xffff_ffff));
-        let row: mut<Uint32Vector> = editRow(this.points, grant.position);
-        row.append(point);
+        this.limits.start(point, id);
     }
 
     note(this: mut<UseEvidence>, operation: OperationId | null, index: uint32, row: Trace, waiting: boolean): void {
@@ -382,20 +293,12 @@ export class UseEvidence {
         let traces: mut<List<Trace>> = editRow(this.rows, prior ?? count);
         appendRow(traces, row);
         if (waiting) return;
-        this.used(row.source, row.point);
-        const parent = row.parent;
-        if (parent !== null && parent.required) this.used(parent, row.point);
-    }
-
-    private limits(row: Trace, found: mut<IdList<Start>>, seen: mut<PairIndex>): void {
-        const grant = row.source.grant;
-        if (grant === null || grant.position >= rowCount(this.points)) return;
-        const points: borrow<Uint32Vector> = rowAt(this.points, grant.position);
-        for (let i: uint32 = 0; i < points.count(); i += 1) {
-            const point = points.at(i);
-            if (point === row.point) continue;
-            const name = this.starts.lookup(point, 0);
-            if (name !== null && seen.insert(name, 0, 0) === null) found.append(new Id<Start>(name));
+        let link = this.chains.at(row.root);
+        while (true) {
+            const child = link.child;
+            if (link.required || child === null) this.limits.use(link.grant, row.point);
+            if (child === null) break;
+            link = this.chains.at(child);
         }
     }
 
@@ -408,8 +311,11 @@ export class UseEvidence {
             const rows: borrow<List<Trace>> = rowAt(this.rows, index);
             for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
                 const trace: Trace = rowAt(rows, i);
-                rights.append(publishPath(this.paths, records, places, facts, trace));
-                this.limits(trace, limits, seen);
+                rights.append(this.chains.publish(records, places, facts, trace));
+                let link = this.chains.at(trace.root);
+                while (link.child !== null) link = this.chains.at(link.child);
+                const work = this.limits.find(records.points, facts, link.grant, trace.point);
+                work.append(limits, seen);
             }
         }
         const support = facts.pool.run(rights);
@@ -461,41 +367,14 @@ class Occurrence implements ImplicitlyCopyable {
     }
 }
 
-function link(ledger: Ledger, entry: Entry, required: boolean): Link {
-    const grant = entry.status.grant;
-    const access = entry.access.changes ? mutablePassing : readPassing;
-    if (grant !== null) {
-        const op = ledger.body.row(grant).operation;
-        if (is<Borrow>(op)) return new Link(op.place, access, grant, required);
-        if (is<Pin>(op)) return new Link(op.place, access, grant, required);
-    }
-    return new Link(ledger.rootOf(entry.region), access, grant, required);
-}
-
 function traceCell(ledger: mut<Ledger>, held: Lending, site: Occurrence, cell: RegionId): void {
     const point = ledger.observing;
     if (point === null) return;
-    const support = ledger.supportOf(held, cell);
-    for (let i: uint32 = 0; i < ledger.supports.entryCount(support); i += 1) {
-        const entry = ledger.supports.entryAt(support, i);
-        if (entry.status.cut !== null) continue;
-        const source = link(ledger, entry, false);
-        let found = false;
-        const parents = entry.way.through;
-        for (let j: uint32 = 0; j < ledger.supports.cells.count(parents); j += 1) {
-            const parent = ledger.supports.cells.at(parents, j);
-            const required = ledger.supports.cells.contains(entry.way.needs, parent);
-            const previous = ledger.supportOf(held, parent);
-            for (let k: uint32 = 0; k < ledger.supports.entryCount(previous); k += 1) {
-                const item = ledger.supports.entryAt(previous, k);
-                if (!ledger.storage.regions.overlaps(item.region, entry.region) || item.status.cut !== null) continue;
-                const ancestor = link(ledger, item, required);
-                const path = new Trace(site.at, source, ancestor, point);
-                ledger.uses.note(site.operation, site.order, path, site.waiting);
-                found = true;
-            }
-        }
-        if (!found) ledger.uses.note(site.operation, site.order, new Trace(site.at, source, null, point), site.waiting);
+    let roots = createList<uint32>();
+    collect(ledger, held, cell, roots);
+    for (let i: uint32 = 0; i < rowCount(roots); i += 1) {
+        const trace = new Trace(site.at, rowAt(roots, i), point);
+        ledger.uses.note(site.operation, site.order, trace, site.waiting);
     }
 }
 
@@ -524,8 +403,8 @@ function tracePlace(ledger: mut<Ledger>, held: Lending, site: Occurrence, place:
     }
     const point = ledger.observing;
     if (use.action.same(useLend) && point !== null && rowCount(reach.crossed) === 0) {
-        const direct = new Link(place, use.access, site.operation, false);
-        ledger.uses.note(site.operation, site.order, new Trace(place, direct, null, point), false);
+        const direct = ledger.uses.chains.add(new Link(place, use.access, site.operation, false, null));
+        ledger.uses.note(site.operation, site.order, new Trace(place, direct, point), false);
     }
     if (use.action.same(usePut) && !reach.content.owned()) return;
     for (let i: uint32 = 0; i < rowCount(reach.ends); i += 1) {
