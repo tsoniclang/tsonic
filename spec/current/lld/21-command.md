@@ -536,6 +536,10 @@ including the generated reader. The Rust wrapper carries the runtime crate
 with its versioned `Cargo.toml` and generated `pattern_reader.rs`. Each command
 package includes the frontend licence, its own `LICENSE` and the corresponding
 `NOTICE-dotnet.txt` or `NOTICE-rust.txt`. Verify the installed version.
+
+Before staging a library, run `npm run prepack` if its package declares that
+script, except for `node-rust`, whose HTTP/2 preparation runs once in the
+fresh staging directory described below.
 The C# Node and globals archives include their project files, `docs/differences.md`,
 licences and runtime files. Use the provider checks against the pinned releases
 before packing. Under `runtimes/<system>/native`, Node supplies c-ares and
