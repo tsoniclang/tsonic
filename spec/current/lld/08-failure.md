@@ -194,12 +194,14 @@ the ordinary abandonment of a known pending task.
 **How it is found.** The answer for one body depends on those for the bodies that it calls and for the cleanup methods that its releases run. So it is a fixed point:
 
 1. `link` notes once for each body what it names: the bodies of its calls, and the cleanup methods of every type that it can release. These are the types of its owned slots, of the places that a `Write` changes, and of the elements that a call removes, also behind a loan: `x.clear()` and `x = null` release something that no slot of the body owns. A link says nothing about the way that leads there.
-2. `solve` walks every body with what is known so far. At first nothing fails except by itself. `scan` walks one body along all its edges and gives an `Escaped`: `written`, if an error of an operation gets out, here or in something that is called, and `fails`, if that or the error of a release does.
-3. If the answer for a body grows, all that name it are walked again. An answer only grows, from nothing to a release and then to an operation, so each body changes at most twice.
+2. `solve` walks every body with what is known so far. At first nothing fails except by itself. `scan` walks one body along all its edges and gives an `Escaped`: `written`, if an error of an operation gets out, here or in something that is called, `fails`, if that or the error of a release does, and independently `closes`, if a close can deliver an error to its caller.
+3. If the answer for a body grows, all that name it are walked again. An answer only grows, from nothing to a release and then to an operation, plus the independent close bit. Each body changes at most three times.
 
 `scan` is the walk for ownership without findings, because only that one knows what a release still finds. If nothing that the body can release fails, there is no such edge, and a walk without facts gives the same answer for less work. The choice is made from the same `Course` in each round.
 
-At an edge out of the root scope the operation decides. The error of a release counts as `fails`. A `throw`, and an operation that fails and is no call of a known body, count as `written`. The call of a known body has the answer of that body. An edge that closes the body does not count, because nobody inside of the program gets its error.
+At an edge out of the root scope the operation decides. The error of a release counts as `fails`. A `throw`, and an operation that fails and is no call of a known body, count as `written`. The call of a known body has the answer of that body. An error delivered only to the closer sets `closes` alone. Apply the same rule to a sequence, an asynchronous sequence and a task.
+
+A jump out of a closing finalizer restores ordinary handler selection on arrival (part 0, section 5). It does not erase the origin of that execution. For each escaping failure, include the close effect if a closed edge can lead to it, including through a loop step, a handler or a further release. For example, in `for (...; test; step()) { try { yield item; } finally { continue; } }`, an error from `step()` can reach the closer even when the step never returns. Follow the recorded predecessors of escaping failures, sharing visited points and matching finalizer returns with their own callers. An ordinary failure before the first suspension alone contributes no close effect.
 
 **What is not known yet.** The walks before the end of `solve` ask with `askEffects`. Two things follow:
 
