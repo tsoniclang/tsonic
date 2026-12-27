@@ -82,8 +82,6 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(mixed ? ")) }) }" : ")) } }");
     out.line();
-    out.text("#[inline]");
-    out.line();
     out.text(row.effects.contract ? "pub(crate) async unsafe fn produce_" : "pub(crate) async fn produce_");
     out.text(row.name);
     out.text("(items: tsonic_runtime::sequence::Items<");

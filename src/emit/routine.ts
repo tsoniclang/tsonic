@@ -140,7 +140,7 @@ function routineEffects(tree: mut<Tree>, program: Program, instance: Source, fra
     const attributes = marks(tree, program, frame.layout, instance.origin, null);
     const allOperations = instance.code.body.operationCount();
     const suspended = frame.waits || frame.yields;
-    const inline = ((instance.signature.receiver && !suspended) || (frame.waits && !frame.yields)) && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
+    const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
     const contract = captured || callerLoan(program, frame.layout, instance.signature, suspended);
     return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
 }

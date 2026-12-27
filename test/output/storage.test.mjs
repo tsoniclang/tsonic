@@ -476,14 +476,16 @@ test("the program rejects duplicate exported symbols across library roots", () =
     assert.deepEqual(new Set([issue.site.instance, issue.related[0].instance]), new Set(["one", "two"]));
 });
 
-test("a small receiver gets an inline hint and the free entry stays unmarked", () => {
+test("only the small receiver gets an automatic hint beside a task, a generator and a free entry", () => {
     const { project, diagnostic } = emit(`
 class Item { next(n: int32): int32 { return n + 1; } }
+export async function work(): Task<int32> { return 3; }
+export function* nums(): Sequence<int32> { yield 2; }
 export function run(n: int32): int32 { return new Item().next(n); }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /#\[inline\]\s+pub fn f\d+\(mut _v\d+: &/);
-    assert.doesNotMatch(code, /inline\(always\)|#\[inline\]\s+pub fn entry_/);
+    assert.equal(code.match(/#\[inline(?:\(always\))?\]\s+pub\b/g)?.length, 1);
 });
 
 test("a single integer and the byte count of a temporary slice use direct runtime paths", () => {
