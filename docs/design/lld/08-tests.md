@@ -61,12 +61,12 @@ for each mode. A passing default run alone cannot establish full coverage.
 
 Run the same generator with a throwing inner finalizer and an enclosing catch twice. Exhaustion enters the catch. Early break reports the failure to the closer. Add a local handler inside the finalizer as a control. Compare an owning first argument followed by failure with failure after entry to the callee.
 
-- **Every accepted inline case with an entry has an output.** In addition to called cases, use shared part 12's `everyOutput` on all cases. Select all its closed entry positions. Only a repeated name in a group asks for individual selections. An empty selection supplies no library. Report other refusals, including any singleton failure. Build the emitted libraries in the usual batches with native support and without invented calls. Check Cargo warnings and errors as for called cases.
+- **Every accepted inline case with an entry has an output.** For accepted libraries without calls, first check the original projects and all their closed entries, including module forests and declared native providers. Also use shared part 12's `everyOutput` on all inline sources. Select all its closed entry positions. Only a repeated name in a group asks for individual selections. An empty selection supplies no library. Report other refusals, including any singleton failure. Build the emitted libraries with `cargo check` in the usual batches with native support and without invented calls. Check Cargo warnings and errors as for called cases.
 - **Each kind of type in each place of a signature** comes from the shared generator. Each has to be accepted, emitted and built.
 - Compare calls under dev, release and both Miri models as applicable (section 4).
 - Batch cases in a crate with separate modules for types and functions. Print one line per call.
 - **A case that Rust refuses** is taken out with its first error, and the others are built again. So one run shows every failure. The messages of `rustc --error-format json` name the module.
-- **No list of exceptions.** The shared pending list is empty. Every callable case must run. A compiler failure, warning, unexpected refusal or incorrect result fails the run.
+- **No list of exceptions.** The shared pending list is empty. Every callable case must run. After the answers match, pass exactly the original shared called rows to `checkForms`. Keep Rust-only controls out of the form inventory. A compiler failure, warning, unexpected refusal or incorrect result fails the run.
 - **The boundary module** has a native file in Rust. `support/boundary/links.mjs` supplies the bindings for `support/boundary/native.rs`.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
 - Check ready waits inline, immediate disposal and close error precedence under part 0, Where targets may differ.
