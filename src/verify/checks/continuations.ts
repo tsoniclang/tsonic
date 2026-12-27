@@ -10,7 +10,7 @@ import { Write } from "../../core/operations/transfer.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Matches } from "../../flow/routes.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
-import type { Departing } from "../effects/waiting.js";
+import type { Callers, Departing } from "../effects/waiting.js";
 import { afterOperation, beforeOperation, closedRoute, completedRoute, ControlFrame, departing, emptyBlock, enteringBody,
     everything, failedRoute, leavingBody, leftRoute, Points, type Recording, replacing, resuming, shortening, suspended } from "../state/recording.js";
 
@@ -207,6 +207,11 @@ export class Continuations {
         return this.extents.insert(label, close, count) ?? count;
     }
 
+    local(this: mut<Continuations>): uint32 {
+        const outer = this.frame();
+        return this.extent(outer);
+    }
+
     wait(this: mut<Continuations>, id: OperationId, reason: Reason, resume: uint32, outer: uint32): uint32 {
         const saved = new ControlFrame(id, reason, resume, outer, null);
         const local = this.extent(outer);
@@ -215,27 +220,33 @@ export class Continuations {
 
     // Enter with the exact caller and control input. Returning to another
     // continuation with the same body is not a legal successor.
-    enter(this: mut<Continuations>, id: OperationId, ordinal: uint32, reason: Reason, route: uint32): void {
+    enter(this: mut<Continuations>, id: OperationId, ordinal: uint32, reason: Reason, route: uint32, calls: Callers): void {
+        this.here = calls.continuation;
         const outer = this.frame();
-        const source = this.here;
-        const resume = this.points.point(source, resuming, outer);
+        const resume = this.points.point(this.here, resuming, outer);
         const frame = this.wait(id, reason, resume, outer);
         const entry = this.child(id, ordinal, frame);
         const key = this.callers.entry(entry, route);
-        this.callers.call(key, source);
-        this.sources.insert(frame, source, key);
-        if (this.points.predecessors) this.points.edge(source, entry, route, source);
+        for (let i: uint32 = 0; i < calls.count(); i += 1) {
+            const source = calls.at(i);
+            this.callers.call(key, source);
+            this.sources.insert(frame, source, key);
+            if (this.points.predecessors) this.points.edge(source, entry, route, source);
+        }
         this.here = entry;
     }
 
-    resume(this: mut<Continuations>, caller: uint32, route: uint32): void {
+    resume(this: mut<Continuations>, calls: Callers, route: uint32): void {
         const frame = this.frame();
-        const key = this.sources.lookup(frame, caller);
-        if (key === null) throw new Error("Unmatched finalizer return");
-        const outer = this.points.frame(caller);
-        const destination = this.points.point(caller, resuming, outer);
-        this.callers.deliver(key, destination, route);
-        if (this.points.predecessors) this.points.edge(this.here, destination, route, caller);
+        const outer = this.points.frame(calls.continuation);
+        const destination = this.points.point(calls.continuation, resuming, outer);
+        for (let i: uint32 = 0; i < calls.count(); i += 1) {
+            const caller = calls.at(i);
+            const key = this.sources.lookup(frame, caller);
+            if (key === null) throw new Error("Unmatched finalizer return");
+            this.callers.deliver(key, destination, route);
+            if (this.points.predecessors) this.points.edge(this.here, destination, route, caller);
+        }
         this.here = destination;
     }
 

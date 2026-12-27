@@ -1,9 +1,11 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type Exit, Leave, ThrowExit } from "../../core/operations/control.js";
 import { Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, popRow, rowCount } from "../../platform/list.js";
 import type { Recording } from "../state/recording.js";
 
 // An edge on its way out.
@@ -64,8 +66,10 @@ export class Wait implements ImplicitlyCopyable {
     readonly departing: Departing;
     readonly recording: Recording;
     readonly state: uint32;
+    readonly local: uint32;
 
-    constructor(guard: uint32, departing: Departing, recording: Recording, state: uint32) {
+    constructor(guard: uint32, departing: Departing, recording: Recording, state: uint32, local: uint32) {
+        this.local = local;
         this.guard = guard;
         this.departing = departing;
         this.recording = recording;
@@ -79,16 +83,55 @@ export class Wait implements ImplicitlyCopyable {
     }
 }
 
-// Extract just the transfers which have reached this protected statement.
-// Other transfers may cross it without entering its finalizer.
-export function gather(all: mut<List<Wait>>, guard: uint32, start: uint32): List<Wait> {
+// All calls in one visit have the same local transfer and input facts.
+// Every call edge keeps its own mate, even when a displaced frame no longer
+// distinguishes the continuation reached on ordinary completion.
+export class Callers {
+    readonly continuation: uint32;
+    private sources: Uint32Vector;
+
+    constructor(continuation: uint32, caller: uint32) {
+        this.continuation = continuation;
+        this.sources = new Uint32Vector(0xffff_ffff);
+        this.sources.append(caller);
+    }
+
+    add(this: mut<Callers>, caller: uint32): void { this.sources.append(caller); }
+    count(): uint32 { return this.sources.count(); }
+    at(i: uint32): uint32 { return this.sources.at(i); }
+}
+
+export class Arrival {
+    readonly wait: Wait;
+    callers: Callers;
+
+    constructor(wait: Wait, continuation: uint32) {
+        this.wait = wait;
+        this.callers = new Callers(continuation, wait.caller());
+    }
+}
+
+// The protected statement is still open. All its arrivals retain the same
+// enclosing activation. A new transfer out of an inner finalizer has already
+// accounted for the frame it displaced. Keep different incoming duties apart,
+// but join their return edges at the one outward continuation of this transfer.
+export function gather(all: mut<List<Wait>>, guard: uint32, start: uint32): List<Arrival> {
     let later = createList<Wait>();
     while (rowCount(all) > start) appendRow(later, popRow(all));
-    let result = createList<Wait>();
+    let result = createList<Arrival>();
+    let continuations = new PairIndex();
+    let entries = new PairIndex();
     while (rowCount(later) !== 0) {
         const wait = popRow(later);
-        if (wait.guard === guard) appendRow(result, wait);
-        else appendRow(all, wait);
+        if (wait.guard !== guard) {
+            appendRow(all, wait);
+            continue;
+        }
+        const caller = wait.caller();
+        const continuation = continuations.insert(wait.local, 0, caller) ?? caller;
+        const prior = entries.insert(wait.local, wait.state, rowCount(result));
+        if (prior === null) appendRow(result, new Arrival(wait, continuation));
+        else editRow(result, prior).callers.add(caller);
     }
     return move(result);
 }

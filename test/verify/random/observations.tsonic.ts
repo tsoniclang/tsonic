@@ -1,7 +1,6 @@
 import { Observations } from "../../../src/flow/facts.js";
 import { Matches } from "../../../src/flow/routes.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
-
 export function observations(): Observations { return new Observations(); }
 export function enter(o: mut<Observations>, point: uint32): boolean { return o.enter(point); }
 export function observe(o: mut<Observations>, point: uint32, fact: uint32): boolean { return o.observe(point, fact); }
@@ -18,7 +17,6 @@ export function single(o: Observations, point: uint32, index: uint32): uint32 { 
 export function pairs(o: Observations, point: uint32): uint32 { return o.pairCount(point); }
 export function left(o: Observations, point: uint32, index: uint32): uint32 { return o.leftAt(point, index); }
 export function right(o: Observations, point: uint32, index: uint32): uint32 { return o.rightAt(point, index); }
-
 export function matches(): Matches { return new Matches(); }
 export function entry(m: mut<Matches>, site: uint32, input: uint32): uint32 { return m.entry(site, input); }
 export function call(m: mut<Matches>, key: uint32, caller: uint32): boolean { return m.call(key, caller); }
@@ -36,7 +34,6 @@ import { Facts } from "../../../src/flow/facts.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Merge, Paths } from "../../../src/flow/paths.js";
 import { changes, seed } from "../../../src/flow/seeds.js";
-
 export function affected(write: uint32, read: uint32, contents: boolean): boolean {
     let r = new Regions();
     const root = r.root(0);
@@ -103,13 +100,10 @@ function alternative(i: uint32): StateId {
 function visits(a: uint32, b: uint32, c: uint32): StateId {
     return joined(joined(alternative(a), alternative(b)), alternative(c));
 }
-
 export function may(a: uint32, b: uint32, c: uint32, k: uint32): boolean {
     return includes(visits(a, b, c), alternative(k));
 }
-
 export function mustRead(a: uint32, b: uint32, c: uint32): boolean { return whole(visits(a, b, c)); }
-
 export function grants(reverse: boolean): boolean {
     let supports = new Supports();
     const source = new Id<Region>(0);
@@ -134,7 +128,6 @@ export function grants(reverse: boolean): boolean {
     const cases = supports.union(one, both);
     return restored.same(both) && supports.entryCount(cases) === 3;
 }
-
 export function pointHistory(): boolean {
     let points = new Points(true);
     const from = points.point(0, 0, 0);
@@ -174,7 +167,6 @@ class Checked implements ComparisonAnswers {
     settledAt(_index: uint32): boolean { return this.settled; }
     complete(): boolean { return this.completeSet; }
 }
-
 export function evidenced(caller: boolean, settled: boolean, completeSet: boolean): boolean {
     let points = new Points(true);
     const from = points.point(0, 0, 0);
@@ -184,7 +176,6 @@ export function evidenced(caller: boolean, settled: boolean, completeSet: boolea
     verifyComparisons(points, new Checked(caller, settled, completeSet));
     return true;
 }
-
 export function returnDispositions(): boolean {
     let results = new Dispositions();
     const slot = new Id<Slot>(0);
@@ -195,7 +186,6 @@ export function returnDispositions(): boolean {
     if (!results.consume(1, slot, false)) return false;
     return results.lost(0, slot) && !results.lost(1, slot);
 }
-
 export function partStates(): boolean {
     let rest = new Remaining();
     const slot = new Id<Slot>(1);
@@ -427,6 +417,7 @@ export function testBasis(change: uint32): boolean {
     return invalidates(body, left, changed);
 }
 
+import { Callers } from "../../../src/verify/effects/waiting.js";
 import { Normal } from "../../../src/core/bodies/ways.js";
 import { completedRoute, resuming } from "../../../src/verify/state/recording.js";
 
@@ -435,21 +426,29 @@ export function localContinuation(): boolean {
     let graph = new Continuations(body, true);
     const id = new Id<OperationRow>(0);
     const first = graph.child(id, 0, 0);
-    graph.here = first;
-    graph.enter(id, 1, new Normal(), completedRoute);
+    const a = new Callers(first, first);
+    graph.enter(id, 1, new Normal(), completedRoute, a);
     const inner = graph.here;
-    graph.resume(first, completedRoute);
+    graph.resume(a, completedRoute);
     if (graph.points.phase(graph.here) !== resuming || graph.points.site(graph.here) !== first) return false;
     const destination = graph.here;
     const outer = graph.wait(id, new Returning(new Void()), destination, 0);
     const second = graph.child(id, 0, outer);
-    graph.here = second;
-    graph.enter(id, 1, new Normal(), completedRoute);
+    const b = new Callers(second, second);
+    graph.enter(id, 1, new Normal(), completedRoute, b);
     if (graph.here !== inner) return false;
-    graph.resume(second, completedRoute);
+    graph.resume(b, completedRoute);
     const incoming = graph.points.predecessor(graph.here, 0);
     const mate = graph.points.mate(incoming);
-    return graph.frame() === outer && graph.points.site(graph.here) === second && mate !== null && mate === second;
+    if (graph.frame() !== outer || graph.points.site(graph.here) !== second || mate === null || mate !== second) return false;
+    // After displacement, the same local transfer has only one continuation.
+    let both = new Callers(first, first);
+    both.add(second);
+    graph.enter(id, 1, new Normal(), completedRoute, both);
+    graph.resume(both, completedRoute);
+    if (graph.here !== destination || graph.points.incoming(destination) !== 2) return false;
+    const other = graph.points.mate(graph.points.predecessor(destination, 1));
+    return other !== null && other === second;
 }
 
 import { Ways } from "../../../src/core/bodies/ways.js";

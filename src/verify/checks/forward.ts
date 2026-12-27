@@ -389,7 +389,7 @@ export class Forward<K, V> {
         const exit = way.exit;
         const returned = is<ReturnExit>(exit) ? exit.value : null;
         const departing = new Departing(way.edge, way.failing ? finalizer.pending : returned, way.failing, way.closing, true);
-        appendRow(this.waits, new Wait(position, departing, this.graph.record(way.failedEnd, way.closing), state));
+        appendRow(this.waits, new Wait(position, departing, this.graph.record(way.failedEnd, way.closing), state, this.graph.local()));
         return true;
     }
 
@@ -527,10 +527,11 @@ export class Forward<K, V> {
             this.reopen(move(frame), handler.body);
             return true;
         }
+        const work = rowCount(this.waits) - frame.waits;
         const waiting = gather(this.waits, rowCount(this.frames), frame.waits);
         frame.waiting = move(waiting);
         frame.part = guardFinalizer;
-        if (!admitted(course, frame.operation, rowCount(frame.waiting), reports)) return false;
+        if (!admitted(course, frame.operation, work, reports)) return false;
         return this.finalize(course, move(frame), rule, reports);
     }
 
@@ -547,7 +548,7 @@ export class Forward<K, V> {
         if (state === null) return false;
         const departing = new Departing(null, null, false, false, true);
         const position = rowCount(this.frames);
-        appendRow(this.waits, new Wait(position, departing, this.graph.record(false, false), state));
+        appendRow(this.waits, new Wait(position, departing, this.graph.record(false, false), state, this.graph.local()));
         return true;
     }
 
@@ -565,11 +566,10 @@ export class Forward<K, V> {
         const wait = frame.current();
         const active = wait.departing;
         rowAt(frame.states, wait.state).apply(this.facts);
-        this.graph.here = wait.caller();
         rule.record(wait.recording);
         if (active.edge !== null && !rule.arrive(this.facts, frame.operation, active, reports)) return false;
         const ordinal: uint32 = frame.protect.handler === null ? 1 : 2;
-        this.graph.enter(frame.operation, ordinal, waitingReason(course.body, active), routeOf(active.edge));
+        this.graph.enter(frame.operation, ordinal, waitingReason(course.body, active), routeOf(active.edge), rowAt(frame.waiting, frame.group).callers);
         this.visits += 1;
         this.purpose = new Purpose(this.graph.record(false, false), this.visits);
         rule.record(this.purpose.recording);
@@ -584,7 +584,7 @@ export class Forward<K, V> {
         const wait = frame.current();
         const active = wait.departing;
         const edge = active.edge;
-        this.graph.resume(wait.caller(), routeOf(edge));
+        this.graph.resume(rowAt(frame.waiting, frame.group).callers, routeOf(edge));
         rule.record(this.graph.record(wait.recording.failedEnd, active.closing));
         if (edge === null) {
             if (!admitted(course, frame.operation, frame.after.cost(this.facts), reports)) return false;

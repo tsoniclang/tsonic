@@ -10,7 +10,7 @@ import { type Merge, Paths, pathsOutside } from "../../flow/paths.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Recording } from "../state/recording.js";
-import type { Wait } from "./waiting.js";
+import type { Arrival, Wait } from "./waiting.js";
 
 // An operation with blocks, and where control goes on after it.
 export class Position implements ImplicitlyCopyable {
@@ -157,7 +157,7 @@ export class GuardFrame<K, V> {
     part: GuardPart;
     handler: Paths<K, V>;
     after: Paths<K, V>;
-    waiting: List<Wait>;
+    waiting: List<Arrival>;
     // The different states of the edges that wait, and the length of the log at the last one.
     states: List<Delta<K, V>>;
     private seen: uint32;
@@ -178,13 +178,13 @@ export class GuardFrame<K, V> {
         this.part = guardBody;
         this.handler = pathsOutside<K, V>(mark, entry.inner);
         this.after = pathsOutside<K, V>(mark, place.operation.position);
-        this.waiting = createList<Wait>();
+        this.waiting = createList<Arrival>();
         this.states = createList<Delta<K, V>>();
         this.seen = 0;
         this.group = 0;
     }
 
-    current(): Wait { return rowAt(this.waiting, this.group); }
+    current(): Wait { return rowAt(this.waiting, this.group).wait; }
 
     closes(): boolean {
         return this.part.same(guardFinalizer) && this.current().departing.closing;
