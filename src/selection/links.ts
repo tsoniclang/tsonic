@@ -241,8 +241,15 @@ function checked(program: Program, external: External, links: Links, link: Link 
     }
     const completion = link.completion;
     if (!errorMode(link.error) || (completion !== null && !errorMode(completion))) return new Refusal("RUST_LINK", "Invalid native error conversion", site);
-    if (link.error !== "none" && !external.rules.effects.mayFail) {
+    const effects = external.rules.effects;
+    if (link.error !== "none" && !effects.mayFail) {
         return new Refusal("RUST_LINK", "A fallible native call needs a failure edge", site);
+    }
+    if (completion !== null && completion !== "none" && !effects.executionMayFail) {
+        return new Refusal("RUST_LINK", "A fallible native completion needs an execution failure edge", site);
+    }
+    if (close !== null && !effects.closeMayFail) {
+        return new Refusal("RUST_LINK", "A native close adapter needs a close failure edge", site);
     }
     return link;
 }

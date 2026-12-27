@@ -133,6 +133,37 @@ test("a native future starts under the loop and propagates close", () => {
     }
 });
 
+test("native task delivery and explicit close need their own failure edges", () => {
+    function emitTask(failslater, failsclose, completion, close) {
+        const edge = input("edge", "export declare function later(): Task<int32>;");
+        const facts = { fails: false, failslater, failsclose, thread: "program", requires: "nothing", inputs: [] };
+        edge.named = [{ name: "later", id: "edge#later", facts }];
+        const entry = input("entry", 'import { later } from "./edge"; export function run(): Task<int32> { return later(); }');
+        const app = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+        const checked = api.checkSource(build(api, app));
+        assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        api.linkFunction(options, "edge#later", "native::later");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", completion, close, "safe");
+        return api.emitRust(checked.program, options);
+    }
+    for (const [result, phase] of [
+        [emitTask(false, true, "failure", null), "completion"],
+        [emitTask(true, false, "none", "native::close"), "close"],
+    ]) {
+        assert.equal(result.project, null);
+        assert.equal(result.diagnostic.code, "RUST_LINK");
+        assert.equal(result.diagnostic.site.source, "edge");
+        assert.match(result.diagnostic.message, new RegExp(phase));
+    }
+    assert.ok(emitTask(false, false, "none", null).project);
+    assert.ok(emitTask(true, true, "none", null).project);
+    assert.ok(emitTask(true, false, "display", null).project);
+    assert.ok(emitTask(false, true, "none", "native::close").project);
+});
+
 test("a reached native class has exactly one Rust type path", () => {
     const edge = input("edge", "export declare class Pair implements ImplicitlyCopyable {}");
     edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "handle", identity: true } }];
