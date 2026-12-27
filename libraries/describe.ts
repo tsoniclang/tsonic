@@ -24,7 +24,6 @@ export class Library {
     content: string;
     items: Item[];
     omissions: Omission[];
-    files: string[];
     references: Item[];
     private known: Set<string>;
     private signatures: Set<string>;
@@ -34,7 +33,6 @@ export class Library {
         this.content = "";
         this.items = [];
         this.omissions = [];
-        this.files = [];
         this.references = [];
         this.known = new Set<string>();
         this.signatures = new Set<string>();
@@ -52,7 +50,6 @@ export class Library {
         if ((parentId & 3) === 2) {
             this.omissions.add(new Omission(owner + "::asBase", owner, "asBase", "Constructed base requires substitution"));
         }
-        this.files.add(source.path);
         this.content += source.content;
         const inherited = owner !== source.id + "::" + path;
         if (!inherited) { this.declare(scope, path, owner, row); }
@@ -162,7 +159,6 @@ export class Library {
                 } else {
                     const index = this.dependency(set, path);
                     this.references.add(head(set.rows[index], path, set.spellings));
-                    this.files.add(set.rows[index].path);
                     this.content += set.rows[index].content;
                 }
                 this.known.add(path);
@@ -206,7 +202,6 @@ export class Reader {
                     if (actual === null) { throw new Error("Missing public type " + path); }
                     const choices = this.marker(space, name);
                     for (const marker of choices) { lib.items.add(marker.describe(name)); }
-                    lib.files.add(this.assemblies.rows[actual].path);
                     lib.content += this.assemblies.rows[actual].content;
                     continue;
                 }
@@ -235,7 +230,6 @@ export class Reader {
                 for (const path of source.members.paths) {
                     if (path.startsWith(space + ".")) {
                         present = true;
-                        lib.files.add(source.path);
                         lib.content += source.content;
                         break;
                     }

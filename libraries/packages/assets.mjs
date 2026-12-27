@@ -30,7 +30,8 @@ export function evaluated(project, framework) {
     return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot, p.MSBuildToolsPath,
         p.AllowUnsafeBlocks, p.Features, join(dirname(resolve(project)), "node_modules"), text, ...Items.Compile.map(row => row.FullPath), "",
         ...Items._MSBuildProjectReferenceExistent.filter(row => row.ReferenceOutputAssembly?.toLowerCase() !== "false")
-            .flatMap(row => [row.FullPath, row.NearestTargetFramework ?? ""])];
+            .flatMap(row => [row.FullPath, row.NearestTargetFramework ?? ""]), "",
+        ...p.MSBuildAllProjects.split(";").filter(Boolean).map(path => resolve(dirname(project),path))];
 }
 
 export function projectImage(evaluation) {

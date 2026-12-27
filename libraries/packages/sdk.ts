@@ -47,7 +47,8 @@ export class ProjectReference implements ImplicitlyCopyable {
 
 // Evaluate imports, conditions and global.json in the project's directory.
 // Metadata reading and provider validation reuse this selected pack.
-export function selectedPack(project: string, sources: mut<string[]>, references: mut<ProjectReference[]>, nearest: string | null): Project {
+export function selectedPack(project: string, sources: mut<string[]>, references: mut<ProjectReference[]>, nearest: string | null, inputs: mut<Set<string>>): Project {
+    inputs.add(project);
     const values = evaluated(project, nearest ?? "");
     if (values[0].isEmpty) throw new Error("Missing TargetFramework");
     if (nearest === null && (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion)) {
@@ -58,7 +59,13 @@ export function selectedPack(project: string, sources: mut<string[]>, references
         sources.add(values[index]);
         index += 1;
     }
-    for (let i: uint32 = index + 1; i < values.count; i += 2) references.add(new ProjectReference(values[i], values[i + 1]));
+    index += 1;
+    while (index < values.count && !values[index].isEmpty) {
+        inputs.add(values[index]);
+        references.add(new ProjectReference(values[index], values[index + 1]));
+        index += 2;
+    }
+    for (let i: uint32 = index + 1; i < values.count; i += 1) inputs.add(values[i]);
     return new Project(values);
 }
 

@@ -31,6 +31,7 @@ export class ProjectFiles {
 // resolve npm names a second time or guess the package from its directory.
 export class Providers {
     roots: string[];
+    inputs: Set<string>;
     private pending: ProjectReference[];
     private paths: Map<string, string>;
     private packages: Map<string, string>;
@@ -43,6 +44,7 @@ export class Providers {
 
     constructor() {
         this.roots = [];
+        this.inputs = new Set<string>();
         this.pending = [];
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
@@ -79,8 +81,11 @@ export class Providers {
             if (this.parts.has(key)) continue;
             let files: string[] = [];
             let references: ProjectReference[] = [];
-            const selected = selectedPack(project, files, references, edge.framework);
-            if (metadata && !this.sourceProject(project)) images.add(projectImage(selected.evaluation));
+            const selected = selectedPack(project, files, references, edge.framework, this.inputs);
+            if (metadata && !this.sourceProject(project)) {
+                images.add(projectImage(selected.evaluation));
+                for (const path of files) this.inputs.add(path);
+            }
             this.scope(key, selected, references, move(files));
         }
         return move(images);
@@ -92,11 +97,12 @@ export class Providers {
         }
         const images = this.expand(true);
         for (const path of images) inputs.files.add(path);
+        this.inputs.add(inputs.manifest);
+        for (const path of inputs.files) this.inputs.add(path);
     }
 
-    dependencies(this: mut<Providers>, output: mut<Output>): void {
+    dependencies(this: mut<Providers>): void {
         this.expand(false);
-        for (const edge of this.pending) output.uses(edge.path);
     }
 
     select(this: mut<Providers>, project: string): Project {
@@ -104,7 +110,7 @@ export class Providers {
         if (cached !== null) return cached;
         let references: ProjectReference[] = [];
         let parts: string[] = [];
-        const selected = selectedPack(project, parts, references, null);
+        const selected = selectedPack(project, parts, references, null, this.inputs);
         if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
         const path = realpathSync(project);
         this.scope(targetFramework + ":" + path, selected, references, move(parts));
@@ -172,7 +178,7 @@ export class Providers {
                 if (!this.parts.has(key)) {
                     let files: string[] = [];
                     let references: ProjectReference[] = [];
-                    const provider = selectedPack(project, files, references, null);
+                    const provider = selectedPack(project, files, references, null, this.inputs);
                     this.scope(key, provider, references, move(files));
                 }
             } catch (error) {
@@ -180,6 +186,7 @@ export class Providers {
                 return null;
             }
             for (const part of this.parts[key].files) {
+                this.inputs.add(part);
                 remember(this.identities, name + "/" + relative(folder, part).replaceAll("\\", "/"), part);
             }
             output.uses(manifest);

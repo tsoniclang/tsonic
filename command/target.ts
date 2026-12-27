@@ -46,10 +46,6 @@ export class CSharp implements Target {
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
         if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) return;
-        if (!this.references.assets.isEmpty) output.uses(this.references.assets);
-        for (const module of this.references.modules) {
-            for (const file of module.files) output.uses(file);
-        }
         let options = createOptions();
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
@@ -87,6 +83,7 @@ export class CSharp implements Target {
         const files = new NativeFiles(plan, selection, options.identity);
         let checks = local(program, files, this.references.providers, options.names, output);
         if (checks === null) return;
+        for (const path of this.references.providers.inputs) output.uses(path);
         const emission = emitProject(program, options, selection);
         const refused = emission.diagnostic;
         if (refused !== null) report(refused, output);

@@ -13,8 +13,7 @@ import { publish } from "./links";
 export class References {
     modules: Library[];
     providers: Providers;
-    assets: string;
-    constructor() { this.providers = new Providers(); this.modules = []; this.assets = ""; }
+    constructor() { this.providers = new Providers(); this.modules = []; }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
         for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
@@ -26,7 +25,6 @@ export class References {
             if (question.uses.count === 0) return;
             let inputs = new Inputs(sdk, path);
             this.providers.imports(inputs);
-            this.assets = inputs.manifest;
             this.read(inputs, question, answer);
             this.providers.record(move(inputs));
         } catch (error) {

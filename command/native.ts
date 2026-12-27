@@ -141,7 +141,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         }
     }
     if (providers.parts.count > 1 || hasExternal) {
-        try { providers.dependencies(output); }
+        try { providers.dependencies(); }
         catch (error) { output.refuse(projectCode(error.message), projectIssue(error.message)); return null; }
     }
     checks.include(providers, plan.output, output);

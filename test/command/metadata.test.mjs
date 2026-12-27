@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -542,4 +542,26 @@ import { 幅 as c } from "./1café";
 import { 幅 as d } from "./class";
 export function main(): void { if(a()+b()+c()+d() !== 10) throw new Error("names"); }`);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:60000});
+});
+
+test("an evaluated SDK input inside marked output prevents its replacement", () => {
+    const cwd = project({main:"src/main.ts",targets:["csharp"]});
+    const client = "export function main(): void {}";
+    build(cwd,client);
+    const app = join(cwd,"Example.csproj");
+    const props = join(cwd,"out/csharp/local.props");
+    const setting = "<AllowUnsafeBlocks>true</AllowUnsafeBlocks>";
+    writeFileSync(app,readFileSync(app,"utf8").replace(setting,"").replace("</Project>",
+        '<Import Project="out/csharp/local.props"/></Project>'));
+    const source = "<Project><PropertyGroup>"+setting+"</PropertyGroup></Project>";
+    writeFileSync(props,source);
+    const newest = new Date(Date.now()+3000);
+    utimesSync(props,newest,newest);
+    for (const action of ["check","build"]) {
+        const result = spawnSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),action],
+            {cwd,encoding:"utf8",timeout:60000});
+        assert.equal(result.status,1,result.stdout+result.stderr);
+        assert.match(result.stdout+result.stderr,/FILE04.*local\.props/s);
+        assert.equal(readFileSync(props,"utf8"),source);
+    }
 });

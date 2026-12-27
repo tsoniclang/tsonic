@@ -70,7 +70,9 @@ public static class backend_libraries_packages_assets
                 .Where(row => !row.TryGetProperty("ReferenceOutputAssembly", out var flag) ||
                     !string.Equals(flag.GetString(), "false", StringComparison.OrdinalIgnoreCase))
                 .SelectMany(row => new[] { Name(row, "FullPath"),
-                    row.TryGetProperty("NearestTargetFramework", out var nearest) ? nearest.GetString() ?? "" : "" })];
+                    row.TryGetProperty("NearestTargetFramework", out var nearest) ? nearest.GetString() ?? "" : "" }), "",
+            ..Name(properties, "MSBuildAllProjects").Split(';', StringSplitOptions.RemoveEmptyEntries)
+                .Select(path => Path.GetFullPath(path, start.WorkingDirectory))];
     }
 
     public static string projectImage(string evaluation)

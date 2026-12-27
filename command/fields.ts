@@ -124,11 +124,11 @@ export class FieldChecks {
             let inputs: string[] = [];
             for (const path of scope.value.files) {
                 if (holds(generated, path)) continue;
+                output.uses(path);
                 const actual = realpathSync(path);
                 inputs.add(quoted(actual));
                 if (!this.seen.add(actual)) continue;
                 this.paths.add(actual);
-                output.uses(path);
             }
             this.evaluations.add(scope.value.describe(scope.key, inputs));
         }
