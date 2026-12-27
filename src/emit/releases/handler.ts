@@ -15,8 +15,8 @@ export function guardsFailure(frame: Frame, id: OperationId): boolean {
         (frame.plan.exits.shortensThrows(id) && needsHandler(frame, id, wayReleased));
 }
 
-// A collection operation can fail itself and release elements. The CLR
-// unwinds once. Select all affected regions before their handlers run.
+// The built-ins that release elements have no direct failure. Failure
+// releasing a taken result belongs to scope completion below.
 export function failed(frame: Frame, id: OperationId, routine: mut<Routine>): void {
     if (frame.plan.exits.shortensThrows(id)) released(frame, id, routine);
     if (frame.plan.code.facts.operations.at(id).fails) edge(frame, id, wayFailed, routine);

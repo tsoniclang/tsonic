@@ -159,12 +159,16 @@ of an earlier branch.
 | `ended` | At exhausted `Advance`, after the sequence is gone. |
 | `released` | At failure of cleanup after the old place, shortened collection or abandoned scope has its final state. |
 
-A CLR unwind can represent both failed and released. Check the ordinary
-failure and Exits.shortensThrows independently. Apply the applicable flag
-changes and select all affected scopes before unwinding. Execute a given
-scope list once. Replacement (replacedThrows) and scope completion
-(endThrows) have their own release points and use released there. A normal
-collection operation follows completed without taking a release failure.
+Check ordinary failure and Exits.shortensThrows independently. The current
+built-ins that release elements (clear, resize and map set) have no direct
+failure. Fallible remove takes its result. A failure releasing that result
+comes after the successful call, when the list no longer owns it. Never
+merge changes or selectors across those two points. A future built-in
+that can fail both before and during element release needs distinct
+failure sites before it can share this lowering. Select the applicable
+flags and scopes at each site and execute each scope list once. Replacement
+(replacedThrows) and scope completion (endThrows) use released at their
+own cleanup points.
 
 Initialize each flag to `start` on entry. Compute all conditional changes
 with `unless` from the values before that operation, then apply them on
