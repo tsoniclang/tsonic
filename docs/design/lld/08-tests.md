@@ -118,7 +118,10 @@ Call each entry with the declared types. Return one
 ordered answer per call, empty for void or with `gives` or `throws`. Keep
 integer precision, signed zero, Unicode and special number spellings in
 the test transport. A crash, missing answer or failed build fails that
-case. Never retry with a changed expected result. Exercise `everyOutput`
+case. A failed process fails its invocation even after its last answer. Keep
+the answers for diagnosis. Report the exit status or signal and the group.
+Test the direct and reflective clients returning 11, with exits 0 and 7.
+Never retry with a changed expected result. Exercise `everyOutput`
 with `emit(program, positions)`, `single` and `check` for all additional
 library roots. If two closed entries share a public name, selection
 must still refuse the repeated name. Exercise each entry separately by
