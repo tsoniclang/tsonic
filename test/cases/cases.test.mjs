@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { adapter, engine, runAll } from "../support/adapter.mjs";
+import { joined } from "../support/build.mjs";
 
 const load = file => import(new URL("../test/cases/" + file, import.meta.resolve("@tsonic/host/build")));
 const { compiler } = await load("current.mjs");
@@ -8,6 +9,29 @@ const { readCases } = await load("read.mjs");
 const { calledCases, everyOutput, runCalls } = await load("runner.mjs");
 const api = await engine();
 const { selected, emit } = adapter(api);
+
+for (const direct of [false, true]) {
+    test(`the ${direct ? "direct" : "reflective"} client must exit successfully after the final answer`, () => {
+        for (const status of [0, 7]) {
+            const row = {
+                id: 0, name: "exit status", calls: [{ call: "run", with: [status] }],
+                output: {
+                    host: null, runtime: [],
+                    exports: [{ name: "run", owner: "Tsonic.Exports.Example.Probe", method: "run" }],
+                    files: [{ path: "generated/Exports.cs", text: `namespace Tsonic.Exports.Example {
+public static class Probe {
+    public static int run(int status) { global::System.Environment.ExitCode = status; return 11; }
+}
+}` }]
+                }
+            };
+            const result = joined([row], () => {}, direct).get(row.id);
+            assert.deepEqual(result.answers, [{ gives: 11 }]);
+            if (status === 0) assert.equal(result.error, undefined);
+            else assert.match(result.error, /C0: exit 7/);
+        }
+    });
+}
 
 test("the published C# entries answer every shared call", async context => {
     const cases = await calledCases();

@@ -86,7 +86,9 @@ function execute(cwd,args,seconds,command="dotnet") {
     const result=spawnSync(command,args,{cwd,encoding:"utf8",timeout:seconds*1000,maxBuffer:48*1024*1024});
     const log=(result.stdout??"")+(result.stderr??"")+(result.error?.message??"");
     writeFileSync(join(cwd,["build","publish"].includes(args[0])?"build.log":"run.log"),log);
-    return result.status===0?null:log||"exit "+result.status;
+    if(result.status===0 && !result.error)return null;
+    const reason=result.signal ? "signal "+result.signal : result.status===null ? "could not run" : "exit "+result.status;
+    return reason+"\n"+log;
 }
 
 function batch(rows,results,generated) {
@@ -135,10 +137,16 @@ function batch(rows,results,generated) {
         const args=todo.map(row=>"C"+row.id);
         const error=aot ? execute(cwd,args,180,join(cwd,"native/Example"))
             : execute(cwd,["bin/Debug/net11.0/Example.dll",...args],generated ? 180 : 60);
+        // The process can fail after writing its final answer. Keep the
+        // observations for diagnosis, but fail that invocation independently.
+        const failure=error===null ? undefined : args.join(",")+": "+error.slice(0,500);
         while(todo.length){
             const row=todo.shift();
-            try{results.set(row.id,{cwd,answers:JSON.parse(readFileSync(join(cwd,"C"+row.id,"answers.json"),"utf8"))});}
-            catch{results.set(row.id,{cwd,error:error?.slice(0,500)??"missing answers"});break;}
+            try{
+                const answers=JSON.parse(readFileSync(join(cwd,"C"+row.id,"answers.json"),"utf8"));
+                results.set(row.id,{cwd,answers,error:failure});
+            }
+            catch{results.set(row.id,{cwd,error:failure??"missing answers"});break;}
         }
     }
 }
