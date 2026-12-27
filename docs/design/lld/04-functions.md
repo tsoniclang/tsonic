@@ -240,19 +240,21 @@ results in `Ok`. The implementation selects the call convention for its slot, ju
 | Operation | Rust |
 | --- | --- |
 | `Choose` | `if`, `else`; `if c { a } else { b }` as a value if both sides are short expressions |
-| a chain of `Choose`, each in the block `no` of the one before | `else if`. It is followed in a loop, so a `switch` with many cases needs no deep stack here and no deep nesting in the output. |
+| two or more `Choose` linked by a final `Choose` in the `no` block | Follow the chain iteratively. Emit one labelled block of successive `if` statements. A taken arm that finishes locally leaves this block. Keep the false edge and preparation for the next test after that `if`. |
 | Test | evaluate the place even for an always true or false match |
 | ordinary Loop | `loop { … }` |
 | `Loop` with a step | `loop { 'next: { … } step }`. A body continue uses `break 'next`. A continue in the step goes directly to the loop head. |
 | `do … while (c)` | the same, with the test in the step |
 | `Leave` of a loop | `break`, `continue`, with the label if it is not the innermost one: `break 'loop_2` |
-| `switch` | save the operand once and follow the ordered `Choose` tests with `if`, `else if` and `else` |
+| `switch` | save the operand once and follow the ordered `Choose` tests by the same rule |
 | Caller | `return value;` or `return Ok(value);` |
 | CallerError or Handler | `return Err(e);` or `break 'handler e;` |
 
-A label is written only where a way needs it. Labels have the names `loop`, `next`, `ok`, `failed` and `finally` with a number. Names of labels are apart from all others in Rust.
+A label is written only where a way needs it. Labels have the names `loop`, `next`, `ok`, `failed`, `choice` and `finally` with a number. Names of labels are apart from all others in Rust.
 
 For `switch(f()){case 1: return a; default: return b}` Rust may emit `let n=f(); if n==1 {return a} else {return b}`. Keep each test of a union and its own reborrow. A compiler might combine comparisons. No shared threshold or optimizer behavior is assumed.
+
+For a chain assigning `x`, emit `'choice0: { if a { x = 1; break 'choice0; } let b = test(); if b { x = 2; break 'choice0; } x = 3; }`. Keep every edge action and outward transfer. Test 1,000 integer cases and 1,000 text cases with ordinary Rust stack settings. Neither writer recursion nor Rust nesting grows with the number of arms.
 
 ## 9. Loops over values
 
