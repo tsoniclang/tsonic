@@ -30,16 +30,15 @@ function conversion(target, input) {
 export function boundary(program, options) {
     const used = new Set();
     let source = native;
-    for (const site of api.externals(program)) {
-        if (used.has(site.id)) continue;
+    for (const [i, site] of api.externals(program).entries()) {
         if (site.id === "turn#later") {
-            api.linkFunction(options, site.id, "crate::boundary::later");
+            api.linkApplication(options, program, i, "crate::boundary::later");
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", "failure", null, "safe");
             used.add(site.id);
             continue;
         }
-        if (site.id === "boundary#reset") {
+        if (site.id === "boundary#reset" && !used.has(site.id)) {
             source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.field0 += 1; }\n";
         }
         if (!site.id.startsWith("boundary#")) continue;
@@ -47,7 +46,7 @@ export function boundary(program, options) {
         if (target === undefined) continue;
         if (target === "cell" && !site.inputs.length) target = "blank";
         if (target === "consumer" && site.name === "get") target = "generic_consumer";
-        api.linkFunction(options, site.id, "crate::boundary::" + target);
+        api.linkApplication(options, program, i, "crate::boundary::" + target);
         for (const input of site.inputs) api.linkValue(options, conversion(target, input));
         api.linkValue(options, target === "same" ? conversion(target, site.result) : "direct");
         const fails = ["apply", "invoke", "map", "next", "call_kept", "stop", "fail_close"];

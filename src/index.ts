@@ -1,3 +1,5 @@
+import { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
 import { type ExternalSite, type ExternalType, externalSites, externalTypes } from "./selection/native.js";
 import { move, invalidRange, isUint32, type mut, type uint32 } from "@platform/core";
@@ -44,6 +46,11 @@ export function linkClass(options: mut<RustOptions>, id: string, path: string): 
 
 export function linkFunction(options: mut<RustOptions>, id: string, path: string): void {
     options.links.begin(id, path);
+}
+
+export function linkApplication(options: mut<RustOptions>, program: Program, site: uint32, path: string): void {
+    if (!isUint32(site) || site >= program.externals()) invalidRange("Invalid external position");
+    options.links.bind(program.external(new Id<ExternalKey>(site)).rules.id, site, path);
 }
 
 export function linkValue(options: mut<RustOptions>, conversion: string): void {

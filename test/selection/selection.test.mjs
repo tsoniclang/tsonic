@@ -231,6 +231,35 @@ test("qualified trait paths allow exactly one member and no expression", () => {
     }
 });
 
+test("one provider keeps conversions per closed application regardless of binding order", () => {
+    const edge = input("edge", "export declare function same<T>(x: owned<T>): T;");
+    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
+    edge.named = [{ name: "same", id: "edge#same", facts }];
+    const entry = input("entry", 'import { same } from "./edge"; export function run(): string { same<int32>(1); return same<string>("ok"); }');
+    const project = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+    const { program, diagnostics } = api.checkSource(build(api, project));
+    assert.ok(program, JSON.stringify(diagnostics));
+    const sites = api.externals(program);
+    assert.deepEqual(sites.map(site => site.id), ["edge#same", "edge#same"]);
+    const bind = (options, i) => {
+        api.linkApplication(options, program, i, "native::same");
+        const conversion = sites[i].result.type === "i32" ? "direct" : "string";
+        api.linkValue(options, conversion);
+        api.linkValue(options, conversion);
+        api.linkNeeds(options, "none", null, null, "safe");
+    };
+    for (const first of [0, 1]) {
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        assert.throws(() => bind(options, 2), /Invalid external position/);
+        bind(options, first);
+        assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
+        bind(options, 1 - first);
+        assert.equal(api.emitRust(program, options).diagnostic, null);
+        assert.throws(() => bind(options, first), /Repeated native application/);
+    }
+});
+
 test("the selected closed external site owns its native bound", () => {
     for (const bound of ["core::clone::Clone", "missing::Trait"]) {
         const { program, options } = example();

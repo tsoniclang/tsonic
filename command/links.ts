@@ -24,7 +24,7 @@ import { OutputStructs } from "../src/selection/structs";
 import { internalCode } from "../src/selection/diagnostic";
 import { Selected, selectExports } from "../src/selection/exports";
 import { RustOptions } from "../src/selection/options";
-import { linkClass, linkField, linkTrait, linkCloneOn, linkMarker, linkLoop, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
+import { linkApplication, linkClass, linkField, linkTrait, linkCloneOn, linkMarker, linkLoop, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
 
 export function reportEmission(output: mut<Output>, reason: Refusal): void {
     const site = reason.site;
@@ -374,7 +374,7 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
             }
         }
     }
-    options.links.bind(program.external(key).rules.id, key.position, link.path);
+    linkApplication(options, program, key.position, link.path);
     if (link.requiresLoop) linkLoop(options, key.position);
     for (const value of link.conversions) linkValue(options, value);
     linkNeeds(options, link.immediate, link.waits ? link.error : null, null, link.unsafe ? "unsafe" : "safe");

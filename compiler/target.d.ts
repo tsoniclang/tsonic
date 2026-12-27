@@ -73,6 +73,7 @@ export function externals(program: Program): readonly ExternalSite[];
 export function externalClasses(program: Program): readonly ExternalType[];
 export function linkClass(options: RustOptions, id: string, path: string): void;
 export function linkFunction(options: RustOptions, id: string, path: string): void;
+export function linkApplication(options: RustOptions, program: Program, site: number, path: string): void;
 export function linkValue(options: RustOptions, conversion: string): void;
 export function linkCallback(options: RustOptions, input: number, bound: "Fn" | "FnMut" | "FnOnce"): void;
 export function linkNeeds(options: RustOptions, error: string, completion: string | null, close: string | null, safety: string): void;
