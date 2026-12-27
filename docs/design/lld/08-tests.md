@@ -80,7 +80,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/cost/growth` | `test/cost/growth/hand.js` |
 | `test/cost/lists` | `test/cost/lists/hand.js` |
 | `test/cost/operations` | `test/cost/operations/hand.js` |
-| `test/cost/waits` | `test/cost/waits/hand.js` |
+| `test/cost/waits` | `test/cost/waits/clock.mjs`, `test/cost/waits/hand.js` |
 | `test/emit` | `test/emit/body.test.mjs`, `test/emit/module.test.mjs` |
 | `test/emit/adapters` | `test/emit/adapters/dispatch.test.mjs`, `test/emit/adapters/library-links.test.mjs`, `test/emit/adapters/native-values.test.mjs` |
 | `test/emit/control` | `test/emit/control/advance.test.mjs`, `test/emit/control/cleanup.test.mjs`, `test/emit/control/combinations.test.mjs`, `test/emit/control/conditions.test.mjs`, `test/emit/control/pairs.test.mjs`, `test/emit/control/scope.test.mjs`, `test/emit/control/suspension.test.mjs` |
@@ -251,7 +251,7 @@ Enforce the [module map and limits](01-output.md#modules) both ways. Check subje
 
 ## 6. Cost
 
-Use the same runner for the 29 shared comparisons, a JavaScript constructor and two recursive async calls.
+Use the same runner for the 37 shared comparisons, a JavaScript constructor and two recursive async calls.
 In `test/cost/construction` build a four-field class in a loop and read all fields. Compare with handwritten `new C(a, b, c, d)` under the ordinary 1.10 limit. Check the same allocation count in the emitted function, key order and partial release on failure in the object tests.
 The recursive calls use `test/cost/depth/input.ts` and `test/cost/depth/hand.js`, with 60,000 calls at depth 2
 and 12,000 calls at depth 12. The controls check that the output uses native async functions.
@@ -263,7 +263,7 @@ ordinary and worker versions of retaining and upgrading a shared reference. It d
 The shared release tests exercise long chains in both field orders through
 `test/emit/releases/chains.test.mjs`.
 
-`test/cost/compiler.mjs` asks the frontend comparison catalog for the backend project in the form of the compiler being timed. This includes the frontend and the same target sources for both. The bindings of 0.2.0 use its contract declarations. A sample checks, emits and writes the project, one process per sample. The compilers alternate first place by round.
+`test/cost/compiler.mjs` measures two builds that accept the current compiler project. Read the same `compilers/backend` input for both through the shared catalog. Use one adapter and the same publication function. Alternate the first build each round in fresh processes. Report the median and range of check time, emission time, whole process time through writing and peak memory. A refusal or failed process fails the measurement.
 
 ### Time against JavaScript written by hand
 
@@ -275,7 +275,9 @@ Node has no native vector instructions for this API.
 as libraries with the installed JavaScript command. For each group the file `hand.js` implements the same
 algorithms in JavaScript. The basic operations include 64-bit chains, the list group includes heapsort and
 matrix multiplication, and the growth group appends text to a local or a field. The other operations include
-map removal, a caught exception and shared references. The waits compare a generator and five nested calls.
+map removal, a caught exception and shared references. The waits group takes its sources and clock declaration from shared part 12. Keep the generator and five nested calls.
+Compare immediate and periodic async sequences, a synchronous sequence with a waiting body, delegation, recursive traversal, consumption through a parameter and a field, and a break followed by a fresh sequence.
+Use native `function*`, `async function*`, `yield*` and the corresponding JS loops. Bind `tick` to one `setImmediate` turn on both sides. In addition to the sums, check 0, 98 and 65 turns at 100,000 inputs for `asyncReady`, `asyncWaiting` and `bodyWaiting`. Use the ordinary limit for each new pair.
 Use the same integer widths, checked failures, UTF-8 byte counts and inputs on both sides.
 
 `test/cost/pairs.test.mjs` compares results on small inputs. Run `node test/cost/pairs.mjs` for timing, with
