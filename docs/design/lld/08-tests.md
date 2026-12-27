@@ -213,15 +213,16 @@ then counts UTF-8 bytes directly. The C# control uses two integer
 offsets into one managed string and a span. Neither side copies the
 substring. Keep the ordinary limit for `largeCut`.
 
-Use these allowances within the ordinary ceiling. The handwritten
+Keep `calls` at 1.10. Check the recursive scalar signature as well as
+the result. Check a read beside a change and a read backing a result
+against part 3 §4. Use these allowances within the ordinary ceiling. The handwritten
 methods keep their native forms. Keep reporting the ratio and reason.
 
 | Case | Limit | Additional work |
 | --- | --- | --- |
 | chains | 1.20 | The branch writes one common result slot. The x64 JIT emits an extra move on signed halving compared with the handwritten conditional expression. |
-| calls | 1.50 | Recursive calls pass the address of each prepared read argument under part 3. The CLR reference takes integer bits. |
 | sorted | 1.30 | Sift reads the current size through a mutable list, checks unsigned bounds and exchanges two checked places. The reference passes one fixed span. |
-| texts | 1.40 | Each label owns native text storage with a claim that ends after the comparison. The CLR string has managed storage. |
+| texts | 1.25 | Each label owns native text storage with a claim that ends after the comparison. The CLR string has managed storage. |
 | words | 1.40 | Each list element owns a text claim. End them in reverse before returning the block. The reference leaves the list and strings to the collector. |
 | removals | 1.50 | Keep insertion order, mix each integer key with the process seed and retain gaps until compaction. The CLR dictionary uses integer hashes and reusable slots. |
 | optional | 1.20 | Test the checked arm tag and move the selected payload into the join slot. The reference tests the CLR nullable presence bit. |

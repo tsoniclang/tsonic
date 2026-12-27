@@ -105,6 +105,17 @@ the copied bits of n. For a loan observing the backing on use, carry the
 actual location under the rules above. A scalar arm descriptor may carry
 bits where the same proof holds. No pointer to a returned temporary.
 
+For a read of a number or boolean, shared part 3, Places and transfers
+in a checked body, prepares a copy, a constant or a computed value when no result
+origin names this parameter. Pass those bits by value. Read the closed
+result binding, counting parameters after the receiver. Use the same
+rule for functions, closures, interface dispatch and the call from a
+public wrapper. A receiver or a named origin keeps its address. A
+mutable scalar always uses `ref`. Native signatures keep their own ABI.
+In `fib(n-1)` pass an int. In `pair(p.n,p)` with a mutable second input,
+pass the value prepared before the edit. A returned view lending `p.n`
+must keep the original address. Shared rejects overlapping changes.
+
 Other lent arms use an arm descriptor and the actual payload address. A lent
 interface or callable arm also carries its dispatch id. A slice additionally
 has a count. A whole mutable union loan instead points at the tag and
@@ -119,7 +130,7 @@ keeps that id even if the underlying object moves by moving its owner.
 
 A loan for change names the real place even when the type is small. A
 loan for reading may use a by-value parameter only when the physical representation is an equivalent view with no observable
-identity. Initially use direct `in` or `ref` for synchronous calls within
+identity. Use direct `in` or `ref` for other synchronous calls within
 C#'s lifetime rules. A local that can be rebound to a stack variable uses
 `scoped ref` or `scoped ref readonly`. Its initial null reference occupies
 storage only. Verified writes precede all reads. An unscoped declaration
