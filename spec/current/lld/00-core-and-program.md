@@ -938,7 +938,7 @@ A copied id, position or `Run` still refers to the same program.
 | `constants()`, `constant(id)` | module, `owner`, name, type and value of a module constant. `owner` is the declaration of the class in which it stands, as in the key of an instance, and null for one of the module itself. Two of one module can have the same name if their owners differ |
 | `value(id)` | scalar with domain and bits, text, pattern with its text and its flags, absence, aggregate with components, filled array, or the target of a function |
 | `instances()`, `instance(id)` | `Instance { origin, module, name, application, form, signature, code: Verified }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form fixes entry, suspension and result delivery. Only Constructor carries the construction slot. |
-| `closure(id)` | origin, owner, signature, form and `code: Verified` of an arrow. The owner is the instance that the arrow is written in, also for an arrow inside of an arrow. A closure never has Constructor form. |
+| `closure(id)` | origin, owner, signature, form and `code: Verified` of an arrow. The owner is the instance that the arrow is written in, also for an arrow inside of an arrow. A closure has neither Constructor nor Terminal form. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
 | `externals()`, `external(id)` | module, `declaringClass`, name, `overload`, `application`, signature and rules. One row per closed application. `overload` is the zero-based position in the complete source family in the declaring module or class, including unused declarations. A sole declaration has position zero. A free function has no declaring class. For a class member, `declaringClass` names its declaration even when no application of that class needs a layout. Read the name with `Program.name(declaringClass)`. Only instance methods and constructors have an applied owner. Only instance methods have a receiver. `constructs()` identifies a constructor. A static method has neither an applied owner nor a receiver and keeps its declared result. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. An interface slot leads to an instance. A library supplier has a forwarding body with the same call contract. The rules have the id, the effects of the operation, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
@@ -965,7 +965,7 @@ Layouts cover every class, interface and record reached through slots, places, s
 
 A signature is the closed one that callers see. Its types can be missing in the body: with `class Box {}` and `function* run(): Sequence<Box> {}`, the body of `run` gives no value and names no `Box`, and that of an `async` function has the type inside the task as its result. Every signature type has its layout even if no operation mentions it.
 
-Ordinary and Constructor neither wait nor yield. Task can wait. Sequence yields. AsyncSequence can do both. A yielding body has no body result and exhausts with Caller(Void), delivering Exhausted to its requester. Its public signature gives the producer. A task body delivers its inner result.
+Ordinary, Terminal and Constructor neither wait nor yield. Terminal identifies a synchronous `@finish` method. Only it discharges its owned receiver at input zero by ending its fields. See [Published body forms](00-program.md#order-selection-and-support). Task can wait. Sequence yields. AsyncSequence can do both. A yielding body has no body result and exhausts with Caller(Void), delivering Exhausted to its requester. Its public signature gives the producer. A task body delivers its inner result.
 
 Constructor(receiver: SlotId) identifies the root owned resultSlot of the applied class, initialized by Begin. It is the object under construction, never a caller-supplied receiver. Return keeps this slot through finalizers. Successful delivery completes it without a separate Complete. An internal catch keeps the receiver. Only an escaping loss ends it, with the duties then present.
 
@@ -998,7 +998,7 @@ The following are logical fields. A relation is a finite mapping from the stated
 Module       = (packageInstance, name, displayPath)
 Origin       = (module, start, end, role: OriginRole)
 Application  = (owner: TypeId?, arguments: [TypeId])
-Form         = Ordinary | Constructor(receiver: SlotId) | Task | Sequence | AsyncSequence
+Form         = Ordinary | Terminal | Constructor(receiver: SlotId) | Task | Sequence | AsyncSequence
 PassingMode  = Own | Read | Change
 ClosedType   = Primitive(kind: PrimitiveKind) | StaticValue(domain,bits)
              | Class(declaration,arguments,fixed) | InterfaceType(declaration,arguments)
