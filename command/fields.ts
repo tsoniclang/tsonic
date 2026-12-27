@@ -1,5 +1,4 @@
-import { Id } from "@base/identity/id";
-import type { ExternalKey } from "@core/storage/key";
+import type { Link } from "../src/selection/links";
 import type { CSharpProject } from "../src/project/emission";
 import type { Adapter, Transport } from "../src/tree/binding";
 import type { Program } from "@program/rows/program";
@@ -132,11 +131,12 @@ export class FieldChecks {
         for (const file of project.files) {
             if (file.path === "generated/Types0.cs") this.declarations = file.text;
         }
-        for (const adapter of project.adapters) {
-            const row = program.external(new Id<ExternalKey>(adapter.id));
+        for (let i: uint32 = 0; i < project.bindings.count; i += 1) {
+            const binding: borrow<Link> = project.bindings[i];
+            const row = program.external(binding.key);
             if (row.rules.described) continue;
-            this.rows.add(contract(adapter));
-            this.sites.add(siteOf(program, row.origin));
+            this.rows.add(contract(project.adapters[i]));
+            this.sites.add(binding.site);
             this.labels.add(row.name);
         }
     }

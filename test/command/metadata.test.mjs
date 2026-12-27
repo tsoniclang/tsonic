@@ -389,3 +389,25 @@ export function main(): void {
 export function main(): void { const n = new Name_1(); }`, 1);
     assert.match(collision, /Projected spelling collides for Probe.Name_1/);
 });
+
+function genericClient(signature) {
+    const cwd = project({main:"src/main.ts",targets:["csharp"]});
+    writeFileSync(join(cwd, "src/Native.ts"), "export declare function id<T extends Plain>(value: T): T;");
+    writeFileSync(join(cwd, "src/Native.rules.json"), JSON.stringify({id:{
+        types:[{takes:"any"}], thread:"any", requires:"nothing", fails:false, reenters:false, inputs:[{escapes:"no"}]
+    }}));
+    writeFileSync(join(cwd, "src/Native.cs"), `public static class Native { public static ${signature} => value; }`);
+    execFileSync("dotnet", ["restore","Example.csproj"], {cwd, timeout:60000});
+    return cwd;
+}
+
+test("a bad closed ABI names the first use of that application", () => {
+    const cwd = genericClient("int id<T>(int value)");
+    const report = build(cwd, `import { id } from "./Native";
+export function main(): void {
+    const first = id<int32>(1);
+    const second = id<uint32>(2);
+    const third = id<uint32>(3);
+}`, 1);
+    assert.match(report, /main\.ts:4:.*CSHARP_LINK.*id.*expected/);
+});

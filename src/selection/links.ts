@@ -11,16 +11,18 @@ import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { Supply } from "@program/targets/supply";
-import { Refusal, siteOf } from "@program/targets/refusal";
+import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import type { OutputNames, Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
 import { plainAdapter } from "./native.js";
 
-class Link {
+export class Link {
     readonly key: Id<ExternalKey>;
     readonly supplier: uint32;
-    constructor(key: Id<ExternalKey>, supplier: uint32) {
+    readonly site: SourceSite;
+    constructor(key: Id<ExternalKey>, supplier: uint32, site: SourceSite) {
+        this.site = site;
         this.key = key;
         this.supplier = supplier;
     }
@@ -65,7 +67,7 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const at = siteOf(program, rowAt(origins, i));
         if (found === null) return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}. Add a matching supplier.`, at);
         if (supply.repeated(i)) return new Refusal("CSHARP_LINK", `Multiple suppliers for ${external.rules.id}. Remove duplicate suppliers.`, at);
-        result.add(new Link(key, found));
+        result.add(new Link(key, found, at));
     }
     return move(result);
 }
@@ -81,7 +83,7 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
         const adapter = plainAdapter(program, layout, external, key.position, link);
         if (adapter === null) {
             const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
-            return new Refusal("CSHARP_LINK", `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`, siteOf(program, external.origin));
+            return new Refusal("CSHARP_LINK", `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`, binding.site);
         }
         if (link.dispatcher) requests.replace(key.position, 1);
         result.add(move(adapter));

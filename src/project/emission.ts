@@ -21,7 +21,7 @@ import { printTypes } from "../printer/struct.js";
 import { emitTypes } from "../emit/types/struct.js";
 import { prepareShapes } from "../layout/shape.js";
 import { publications } from "../selection/publication.js";
-import { buildAdapters, selectLinks } from "../selection/links.js";
+import { buildAdapters, selectLinks, type Link } from "../selection/links.js";
 import type { CSharpSelection } from "../selection/modules.js";
 import { emitModule, reserveModule } from "../emit/module.js";
 import { printModule } from "../printer/module.js";
@@ -49,13 +49,22 @@ export class Exported implements ImplicitlyCopyable {
 }
 
 export class CSharpProject {
+    readonly bindings: Link[];
     adapters: Adapter[];
     host: string | null;
     types: PublicType[];
     exports: Exported[];
     files: CSharpFile[];
     runtime: string[];
-    constructor(runtime: owned<string[]>) { this.types = []; this.host = null; this.adapters = []; this.exports = []; this.files = []; this.runtime = move(runtime); }
+    constructor(runtime: owned<string[]>, bindings: owned<Link[]>) {
+        this.bindings = move(bindings);
+        this.types = [];
+        this.host = null;
+        this.adapters = [];
+        this.exports = [];
+        this.files = [];
+        this.runtime = move(runtime);
+    }
 }
 
 export class CSharpEmission {
@@ -99,7 +108,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     publicRuntime(exports, used);
     if (selection.main === null && used.text) used.boundary = true;
     if (handles) { used.records = true; used.objects = true; }
-    let project = new CSharpProject(runtimeFiles(used));
+    let project = new CSharpProject(runtimeFiles(used), move(links));
     if (handles) addHandles(project, exports);
     if (used.reader) {
         if (options.reader.count === 0) return refused(new Refusal("CSHARP_PROJECT", "Missing dynamic pattern reader. Reinstall the C# command or set TSONIC_CSHARP_RUNTIME to a prepared runtime containing reader/files.txt.", null));
