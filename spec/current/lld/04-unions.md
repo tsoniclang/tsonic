@@ -29,7 +29,7 @@ The typed rows in `typing/rows/expressions` carry the types of roots and project
 
 A test of `A | B | C` can create `B | C` even when no declaration names it. Use the one intern table in `Types`. Keep the declarations, annotations and member evidence immutable after header publication. Hand the checker exclusive access to interning for the duration of a body. A type query borrows that table only until the next operation that can add a type. Store ids across such operations.
 
-`Demand` keeps the instance queue, type ids and layout facts between bodies. It must not hold an active loan of the types during checking. Bind the read-only headers for collection, lowering and verification after the checked body is available. Use the same field descriptions for all three. The table that ends up in `Program` is the table that assigned every id. No secondary numbering or reconstruction from syntax.
+`Demand` keeps the instance queue, type ids and layout facts between bodies. It must not hold an active loan of the types during checking. After checking a body, collect its calls and request their layouts. Collection can intern types. It reads the same published field descriptions as lowering and verification. Lowering and verification take read-only views. The table that ends up in `Program` is the table that assigned every id. No secondary numbering or reconstruction from syntax.
 
 ## 3. A place and its current type
 
@@ -43,7 +43,7 @@ A typed test records the subject id, matching and remaining types and each activ
 
 Both the checker and lowering use their shared expression stacks for forks, including `a && b && c`, nested conditionals and coalescing. A continuation keeps the edge and the pending expression until its arm has finished.
 
-Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the declared storage type. Joining reachable edges unions the possible arms. The whole declared type removes the row. The impossible edge is unreachable. Check both bodies for source errors even when only one contributes facts.
+Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the declared storage type. Joining reachable edges unions the possible arms. The whole declared type gives no narrowing. Independent facts such as the availability of a callable local survive the join only if present on every contributing edge. The impossible edge is unreachable. Check both bodies for source errors even when only one contributes facts.
 
 - Enter the right side of `&&` with the true facts and the right side of `||` with the false facts. Join the edges with the same answer. A conditional and an `if` use the same rule. Only continuing edges contribute after the choice.
 - Check the receiver before the inputs. A store, move or exclusive use invalidates the affected path and overlapping projections. Siblings keep their facts. After an assignment the place has the arms of the value, except behind an index that is not known. Taking the address of an arm for mutation cannot replace the wrapper with a different arm. Use the selected input mode and the actual destination for invalidation.
