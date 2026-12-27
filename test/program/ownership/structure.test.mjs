@@ -5,9 +5,13 @@ import { compileClient } from "../build.mjs";
 let api;
 before(async () => { api = await compileClient("test/program/ownership/structure.tsonic.ts"); });
 
-test("ending the ticket is active and only the hook variant can fail", () => {
-    assert.equal(api.ticketEnd(false), "active");
+test("only a hook or a native mark activates the ticket and only the hook can fail", () => {
+    assert.equal(api.ticketEnd(false), "inactive");
     assert.equal(api.ticketEnd(true), "throws");
+});
+
+test("plans alone do not require work and native storage propagates only through ownership", () => {
+    assert.equal(api.nativeEnds(), true);
 });
 
 test("the erased task policy permits failure while closing the imported tick cannot fail", () => {

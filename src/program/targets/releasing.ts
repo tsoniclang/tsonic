@@ -29,7 +29,7 @@ export class Releasing {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             if (program.types.open(type)) continue;
-            if (own.at(i) !== 0 || this.contents.visible(type) || program.rows.cleanup(type) !== null) {
+            if (own.at(i) !== 0 || this.contents.visible(type)) {
                 this.active.replace(i, 1);
             }
         }

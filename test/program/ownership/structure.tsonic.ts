@@ -1,3 +1,4 @@
+import { Run } from "../../../src/core/storage/run.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -5,7 +6,7 @@ import { Application } from "../../../src/core/bodies/function.js";
 import type { Action } from "../../../src/core/bodies/release.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
 import type { ExternalKey } from "../../../src/core/storage/key.js";
-import { ClassForm, ClassLayout, Field } from "../../../src/core/storage/layout.js";
+import { Cleanup, type CleanupPart, ClassForm, ClassLayout, Field } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { Definition } from "../../../src/core/storage/signature.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
@@ -19,7 +20,7 @@ import { ById, type Choice, select, type Selection, SelectionIssue } from "../..
 import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
 import { ExternalRules, InputRules, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { kindInt32, kindList, kindNominal, kindShared } from "../../../src/types/domains/domains.js";
+import { kindWeak, kindAtomic, kindMutex, kindInt32, kindList, kindNominal, kindShared } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
@@ -38,7 +39,8 @@ function ending(program: owned<Program>): string {
     const code = selected.bodies.code(program, 0);
     const ticket = code.body.slot(code.body.at(code.body.inputs, 0)).type;
     const end = new Releasing(program, selected, zeros(program.types.count()));
-    if (!end.has(ticket) || end.group(ticket) !== null) return "missing";
+    if (end.group(ticket) !== null) return "unexpected group";
+    if (!end.has(ticket)) return "inactive";
     if (end.throws(ticket) !== end.hookThrows(ticket)) return "wrong hook effect";
     return end.throws(ticket) ? "throws" : "active";
 }
@@ -46,6 +48,41 @@ function ending(program: owned<Program>): string {
 export function ticketEnd(fails: boolean): string {
     if (fails) return ending(failingTicketProgram());
     return ending(ticketProgram());
+}
+
+export function nativeEnds(): boolean {
+    let types = new Types();
+    const t = new TicketTypes(types);
+    let rows = ticketRows(types, t, null);
+    let number = new IdList<TypeRow>();
+    number.append(types.primitive(kindInt32));
+    const atomic = types.library(kindAtomic, number);
+    const plain = types.library(kindMutex, number);
+    let owner = new IdList<TypeRow>();
+    owner.append(t.ticket);
+    const weak = types.library(kindWeak, owner);
+    const mutex = types.library(kindMutex, owner);
+    let item = new IdList<TypeRow>();
+    item.append(weak);
+    const list = types.library(kindList, item);
+    const parts = new Run<CleanupPart>(0, 0);
+    rows.addCleanup(new Cleanup(weak, null, parts));
+    rows.addCleanup(new Cleanup(atomic, null, parts));
+    rows.addCleanup(new Cleanup(plain, null, parts));
+    rows.addCleanup(new Cleanup(list, null, parts));
+    rows.addCleanup(new Cleanup(mutex, null, parts));
+    addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
+    const program = ticketSites(move(types), move(rows));
+    const selected = choose(program);
+    let own = zeros(program.types.count());
+    const empty = new Releasing(program, selected, own);
+    if (empty.has(weak) || empty.has(atomic) || empty.has(plain) || empty.has(mutex) || empty.has(list)) return false;
+    own.replace(t.ticket.position, 1);
+    const native = new Releasing(program, selected, own);
+    if (!native.has(t.ticket) || !native.has(mutex) || native.has(weak) || native.has(list)) return false;
+    own.replace(weak.position, 1);
+    const stored = new Releasing(program, selected, own);
+    return stored.has(weak) && stored.has(list) && !stored.has(plain) && !stored.has(atomic);
 }
 
 export function taskClose(): boolean {
