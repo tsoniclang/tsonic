@@ -48,14 +48,17 @@ Never combine alternatives into an invented alias or permission.
 
 ## 3. Which form a loan gets
 
-1. Read LoanFlow, LoanSources and part 0 ordered uses, supports,
-   parents and projection steps. Use Use.until and LivePlace.last to
-   protect the backing through each inclusive limit.
-   An empty limit covers the current operation. A dependency
-   through a view may need storage even where ownership stops. Include
-   external receivers, public parameters, stored fields and hidden uses.
-   Stop only at storage that provides the required independent address.
-   A mutable or compared place cannot be replaced by a private copy.
+1. Protect the backing through the inclusive limits Use.until and
+   LivePlace.last. An empty limit covers the current operation. Include
+   hidden uses, external receivers, public parameters, stored fields and
+   cleanup on every way out. Keep a synchronous address valid for the
+   entire call, including writeback. Retain suspended backing through
+   terminal cleanup. Neither rule needs an earlier last use.
+   Use LoanSources with the checked live places and supports for local
+   origins across waits. Use the selected LoanFlow for any decision that
+   depends on how a loan travels between bodies. Never infer nonretention
+   from a single body. A mutable or compared place requires the actual
+   cell. A view may require that cell after the owner's last direct read.
 2. Keep a value local when its entire native use fits the activation. A stack slot is stable only until its activation ends.
    Retain one stable native cell when the backing must outlive that slot.
    For each crossing preserve the live parts, supports, parents, cursor and
@@ -264,7 +267,8 @@ Normal, Returning, Raising, Breaking, Continuing and ClosingBody use
 respectively ordinary control, a Void or Value result, an error home,
 the named break or continue target, and the active close with optional
 error. Bind each Waiting to its actual parent, close and payload. Save
-Raising in the finalizer pending slot. Use `arrival(route)` after success.
+Raising in that finalizer's pending exception (§10). Use `arrival(route)`
+after success.
 
 | Destination | C# form |
 | --- | --- |
