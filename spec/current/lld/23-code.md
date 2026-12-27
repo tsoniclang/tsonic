@@ -144,7 +144,7 @@ So in
 
 ## 7. Rounds
 
-The driver has them between the check of all headers and the program. A project in whose sources no name leads to `code` has no search and no round.
+The driver has them between the check of all headers and the program. A project in whose sources no name leads to `code` has no text round. The search may still have sizes to compute.
 
     declarations, headers, storage, constructors, constants of headers      as today
     rounds                                                                  new
@@ -152,8 +152,8 @@ The driver has them between the check of all headers and the program. A project 
 
 One round:
 
-1. **Search.** It starts from the definitions that are not generic, in the order of the path of their module and their position, and from the made functions of the last round. It follows the instances that these need, as the search for `comptime` does. Blocks that a closed type rules out are left out by the same function as in the program. Each `Made` that it meets, and that has no key yet, is waiting. The claims about threads belong to the search: a new claim of a header or of a body can ask for a method that nothing calls ([part 9](09-concurrency.md)). So the search answers the claims, follows the methods, and goes on until neither an instance nor a claim is new. Only then it decides that nothing is waiting.
-2. **Order.** The waiting applications are sorted by the path of the home, then the position of the place. At one place they have the order in which the search met them (section 11).
+1. **Search.** It starts from the definitions that are not generic, in the order of the path of their module and their position, and from the made functions of the last round. It follows the instances that these need, as the search for `comptime` does. Blocks that a closed type rules out are left out by the same function as in the program. Each `Made` that it meets, and that has no key yet, is waiting. The claims about threads belong to the search: a new claim of a header or of a body can ask for a method that nothing calls ([part 9](09-concurrency.md)). So the search answers the claims, follows the methods, and goes on until neither an instance nor a claim is new. When an application needs a size or an associated constant, keep the texts already found, compute the outstanding prerequisites and resume the same search. These steps do not count as text rounds. Only when no prerequisite is left does the search hand over the texts or decide that nothing is waiting.
+2. **Order.** The waiting applications are sorted by the path of the home, then the position of the place. At one place they have the order in which the search first asked for their instances (section 11), even when a prerequisite delayed one of them.
 3. **Compute.** All of them run in one private group ([part 7](07-evaluation.md)), in this order. So a `writer` is verified once for each round, and not once for each type. The text of an application is the answer to the request at its place. The argument can have other requests, also in an arrow, and their numbers can come before or after.
 4. **Append.** Each text is parsed and gets its nodes, names and header, in the same order.
 5. **Check.** The bodies of the new functions are checked and verified as definitions.
