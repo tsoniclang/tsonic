@@ -224,6 +224,47 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A search needs text and only at16 takes a numeric position",
+      "cases": [
+        {
+          "name": "find-a-number",
+          "source": "export function run(x: string): Position | null { return x.find(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 64, "end": 65, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "find-last-number",
+          "source": "export function run(x: string): Position | null { return x.findLast(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 68, "end": 69, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "after-a-number",
+          "source": "export function run(x: Position): Position | null { return x.after(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 67, "end": 68, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "search-from-a-number",
+          "source": "export function run(x: string): Position | null { return x.find(x, 1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 67, "end": 68, "expected": "Position", "actual": "Integer" }]
+        },
+        {
+          "name": "end-at-a-number",
+          "source": "export function run(x: string): string { return x.slice(x.start, 1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 65, "end": 66, "expected": "Position", "actual": "Integer" }]
+        },
+        {
+          "name": "offset-of-a-number",
+          "source": "export function run(x: string): uint32 { return x.offset16(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 59, "end": 60, "expected": "Position", "actual": "Integer" }]
+        }
+      ]
     }
   ]
 }

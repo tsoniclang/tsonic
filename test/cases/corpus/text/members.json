@@ -217,6 +217,47 @@
           "calls": [{ "call": "run", "gives": "STRASSE ʼN \ud81b\udea0 οδος i\u0307 \ud81b\udebb" }]
         }
       ]
+    },
+    {
+      "rule": "A number does not become the second text of an operation",
+      "cases": [
+        {
+          "name": "compare-with-a-number",
+          "source": "export function run(x: string): int32 { return x.compare(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 57, "end": 58, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "starts-with-a-number",
+          "source": "export function run(x: string): boolean { return x.startsWith(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 62, "end": 63, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "ends-with-a-number",
+          "source": "export function run(x: string): boolean { return x.endsWith(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 60, "end": 61, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "split-on-a-number",
+          "source": "export function run(x: string): string[] { return x.split(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 58, "end": 59, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "join-with-a-number",
+          "source": "export function run(x: string[]): string { return x.join(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 57, "end": 58, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "join-view-with-a-number",
+          "source": "export function run(x: Slice<string>): string { return x.join(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 62, "end": 63, "expected": "String", "actual": "Integer" }]
+        }
+      ]
     }
   ]
 }
