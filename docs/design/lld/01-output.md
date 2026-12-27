@@ -37,7 +37,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         types.ts              types, conventions, the growing text with the names in it
         words.ts              reserved words, identifiers in backticks, quoting
         writer.ts             the growing text with its indentation
-      runtime/                the complete package copied into each output (fixtures)
+      runtime/                the complete package copied into each output
         catalog.ts            the list of all functions and types of the runtime
         fault.mojo            the error of the language
         files.ts              module names used by the catalog
@@ -290,7 +290,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         libraries.test.mjs
         native-fields.test.mjs  native fields, public record aliases and the caller of a library
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card
-      command/
+      command/                package inputs and native bindings (fixtures)
         command.test.mjs        packages that the command builds
         contract.test.mjs       shared checks with the invented and actual targets
       cost/
