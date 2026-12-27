@@ -414,9 +414,12 @@ and slots for #line and errors. Keep every role. ImplicitCopy alone grants no su
 Keep authored names on public types, fields, methods and export parameters.
 Escape keywords with @. Encode nonidentifiers and the reserved Encoded_ prefix
 as Encoded followed by decimal scalars prefixed by underscores. Use Encoded_ArgN only for an input without a spelling.
-An export forwards its named arguments and refs to its private Encoded_CallN
-in one expression. Reserve the helper name against its own parameters.
-This keeps names like result, Text and M0 out of the sole conversion body.
+In Exports.cs keep public declarations in the export namespace. Forward
+arguments and refs in one expression to internal ExportCalls.Encoded_CallN
+in Tsonic.Generated. Put all conversion bodies and projection helpers there.
+Qualify references across these namespaces. A public Text, M0 or Projection0
+then keeps its name without hiding internal types. Relocate both namespaces
+together in the embedded reader and case batches. Test Text with a string field.
 
 Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`.
 Skip pure moves, labels and declarations. For an invalid directive path
