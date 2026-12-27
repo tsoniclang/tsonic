@@ -117,7 +117,15 @@ The function table holds the closed body of each
 A binding maps a formal or capture slot to a function and links to the
 remaining bindings. Zero denotes the empty environment. A `KernelLaunch`
 names its host instance, operation, input, function, device entry and list
-of reached device instances. Its ordered `KernelCapture` rows identify
+of reached device instances. Record each device once in the order of the
+first checked visit from this launch, entry first. A path requiring opposite
+answers to one feature query cannot reach a device or demand an operation.
+The launch plan records each external call by device instance and operation
+if at least one checked visit reaches it under consistent feature tests.
+Use the actual visits of the device checker for both answers. Ordinary
+body reach alone cannot distinguish these paths.
+
+Its ordered `KernelCapture` rows identify
 the producing function and capture position, source slot, type and site.
 The existing verified body supplies all values. No runtime address or
 target-specific handle is part of a key.
