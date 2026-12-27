@@ -8,9 +8,9 @@ import type { SlotId } from "../../core/storage/slot.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Run } from "../../core/storage/run.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Departure, Replacement } from "../places/journal.js";
-import type { ListId } from "../places/lists.js";
+import { type ListId, noReleases } from "../places/lists.js";
 import type { Records } from "../places/records.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import type { Routes } from "./routes.js";
@@ -39,9 +39,18 @@ export class WorkAt {
                 // A local finalizer can be visited once per enclosing caller.
                 // The same scope and interned list denote one local exit.
                 // A distinct loss at this boundary is still separate work.
-                const next = local.count();
+                const next = rowCount(this.exits);
                 const at = local.insert(point, row.scope.position, next) ?? next;
                 if (crossed.insert(at, row.releases.position, 1) !== null) continue;
+                // A caller with no pending value still crosses the scope.
+                // Keep the work at that crossing, before outer scopes.
+                if (at !== next) {
+                    if (row.releases.same(noReleases())) continue;
+                    if (rowAt(this.exits, at).releases.same(noReleases())) {
+                        exchangeRow(this.exits, at, row);
+                        continue;
+                    }
+                }
                 this.previous.append(this.heads.at(point));
                 appendRow(this.exits, row);
                 this.heads.replace(point, rowCount(this.exits));
@@ -129,7 +138,11 @@ export class Intervals {
     }
 
     enter(this: mut<Intervals>, scope: ScopeId, first: ActionId | null, rest: Chain): Chain {
-        appendRow(this.links, new Interval(scope, first, rest));
+        // A failed end may lose the pending return in the very scope
+        // it was leaving. The suffix and that loss share one crossing.
+        const outside = rest.link === 0 ? null : rowAt(this.links, rest.link - 1);
+        const next = outside !== null && outside.scope.same(scope) ? outside.rest : rest;
+        appendRow(this.links, new Interval(scope, first, next));
         return new Chain(first, rowCount(this.links));
     }
 

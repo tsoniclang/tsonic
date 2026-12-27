@@ -1,6 +1,6 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
-import { type Action, Always, RunEnd, type Frame, FailedEnd, Possible, type Start } from "../../../src/core/bodies/release.js";
+import { type Action, Always, Lose, RunEnd, Select, type Frame, FailedEnd, Possible, type Start } from "../../../src/core/bodies/release.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Raising, Returning, Value } from "../../../src/core/bodies/ways.js";
@@ -72,4 +72,26 @@ export function exactWaits(program: Program): boolean {
         if (is<Returning>(reason) && is<Value>(reason.result)) value = root.same(reason.result.slot);
     }
     return error && value;
+}
+
+export function rootLoss(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let found = false;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<Start>(i);
+        if (!is<FailedEnd>(code.start(start).site)) continue;
+        const rows = code.exits(start);
+        let crossed = false;
+        for (let j: uint32 = 0; j < rows.count; j += 1) {
+            const span = code.exit(code.at(rows, j));
+            if (span.scope.position !== 0) continue;
+            if (crossed) return false;
+            crossed = true;
+            if (span.first === null || span.after !== null) continue;
+            const work = code.action(span.first).work;
+            if (is<Lose>(work)) found = true;
+            if (is<Select>(work) && work.yes !== null && is<Lose>(code.action(work.yes).work)) found = true;
+        }
+    }
+    return found;
 }

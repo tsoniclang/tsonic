@@ -1,4 +1,5 @@
 import { fits } from "../../base/order/range.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
@@ -17,7 +18,7 @@ import { Advance, Await, Start as Initial, Yield } from "../../core/operations/c
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { FieldStep, type Place } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
-import { type borrow, is, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 
 export function validShortening(code: Verified, id: OperationId, first: ActionId | null): boolean {
     const op = code.body.row(id).operation;
@@ -96,7 +97,6 @@ function deliveries(checked: Verified, frame: Frame): boolean {
     }
     return true;
 }
-
 function present(checked: Verified, frame: Frame, slot: SlotId): boolean {
     const facts: borrow<Facts> = checked.facts;
     for (let i: uint32 = 0; i < frame.live.count; i += 1) {
@@ -159,7 +159,6 @@ function sameSite(a: OperationId | ActionId, b: OperationId | ActionId): boolean
     if (is<Id<Action>>(a)) return is<Id<Action>>(b) && a.same(b);
     return is<Id<OperationRow>>(b) && a.same(b);
 }
-
 function sameSubject(a: Subject, b: Subject): boolean {
     if (is<Id<Place>>(a)) return is<Id<Place>>(b) && a.same(b);
     if (is<Id<Slot>>(a)) return is<Id<Slot>>(b) && a.same(b);
@@ -216,8 +215,7 @@ function delivers(checked: Verified, route: Route, to: Caller): boolean {
     const value = reason.result;
     return is<Value>(value) && value.type.same(result.type) && value.slot.same(result.slot) && value.mode.same(result.mode);
 }
-
-function validIntervals(checked: Verified, id: StartId): boolean {
+function validIntervals(checked: Verified, id: StartId, crossed: mut<Uint32Vector>): boolean {
     const facts: borrow<Facts> = checked.facts;
     const spans = checked.exits(id);
     if (!fits(spans.first, spans.count, facts.pool.count())) return false;
@@ -226,6 +224,8 @@ function validIntervals(checked: Verified, id: StartId): boolean {
         if (exit.position >= facts.exits.count()) return false;
         const row = facts.exits.at(exit);
         if (!row.start.same(id) || row.scope.position >= checked.body.rows.scopes.count()) return false;
+        if (crossed.at(row.scope.position) === id.position + 1) return false;
+        crossed.replace(row.scope.position, id.position + 1);
         let at = row.first;
         let limit = facts.actions.count();
         while (at !== null && (row.after === null || !at.same(row.after))) {
@@ -251,9 +251,10 @@ export function validEvidence(checked: Verified): boolean {
     for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
         if (!ordered(checked, new Id<Action>(i))) return false;
     }
+    let crossed = zeros(checked.body.scopeCount());
     for (let i: uint32 = 0; i < facts.starts.count(); i += 1) {
         const id = new Id<Start>(i);
-        if (!validIntervals(checked, id)) return false;
+        if (!validIntervals(checked, id, crossed)) return false;
         const answer = checked.answer(id);
         if (!is<Possible>(answer)) continue;
         const start = facts.starts.at(id);

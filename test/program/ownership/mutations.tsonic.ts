@@ -417,6 +417,15 @@ export function ticketMutation(change: string): boolean {
     let facts = ticketFacts();
     let body = ticketBody();
     if (change === "missing error") body.error = null;
+    if (change === "duplicate scope") {
+        const last = new Id<ScopeExit>(facts.exits.count() - 1);
+        const row: ScopeExit = facts.exits.at(last);
+        const empty = facts.exits.add(new ScopeExit(row.scope, row.start, row.first, row.first));
+        let exits = new IdList<ScopeExit>();
+        exits.append(empty);
+        exits.append(last);
+        facts.spans.exchange(row.start, facts.pool.run(exits));
+    }
     if (change === "wrong interval") {
         const exit = facts.exits.pop();
         const rootEnd = new Id<Action>(1);
