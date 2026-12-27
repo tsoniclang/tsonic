@@ -74,6 +74,17 @@ export function main(): void {
             && item.link.method !== 0 && item.link.conversions[0] === "text";
     }
     if (!found || library.references.count === 0) { throw new Error("missing method or array"); }
+    const spans = reader.read("System", ["BitConverter"], ["TryWriteBytes"]);
+    let changed = false;
+    for (const entry of spans.items) {
+        if (!entry.text.contains("mut<Slice<uint8>>")) { continue; }
+        for (const fact of entry.facts) {
+            if (fact.subject !== "input" || fact.position !== 0 || fact.name !== "writes") { continue; }
+            if (fact.value !== "contents" || fact.other !== "contents") { throw new Error("span replaced"); }
+            changed = true;
+        }
+    }
+    if (!changed) { throw new Error("missing span writes"); }
     const schema = "System.ComponentModel.DataAnnotations.Schema";
     const tables = reader.marker(schema, "Table");
     const columns = reader.marker(schema, "Column");

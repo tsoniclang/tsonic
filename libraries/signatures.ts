@@ -85,7 +85,10 @@ class Parameters {
         this.forms.add(text);
         item.link.conversions.add(mode + form.conversion);
         if (!text.startsWith("owned<")) { item.facts.add(new Fact("input", slot, "escapes", "no", "")); }
-        if (write || text.startsWith("mut<")) { item.facts.add(new Fact("input", slot, "writes", "replace", "replace")); }
+        if (write || text.startsWith("mut<")) {
+            const effect = form.conversion === "span" ? "contents" : "replace";
+            item.facts.add(new Fact("input", slot, "writes", effect, effect));
+        }
     }
 }
 

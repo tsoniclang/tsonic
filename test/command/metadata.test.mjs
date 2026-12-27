@@ -160,3 +160,16 @@ export function main(): void {
 }`);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {cwd, timeout:60000});
 });
+
+test("a framework span writes the caller's bytes without replacing the range", () => {
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 60000 });
+    build(cwd, `import { Guid } from "System";
+export function main(): void {
+    const value = new Guid();
+    let data: uint8[] = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16];
+    const written = value.TryWriteBytes(data);
+    if (!written || data[0] !== 0 || data[15] !== 0) throw new Error("span contents");
+}`);
+    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+});
