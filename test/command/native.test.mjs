@@ -415,3 +415,57 @@ export function main(): void { const value = fresh(); }`);
     execFileSync("dotnet", ["build",app,"-m:1"], {cwd,timeout:120000,encoding:"utf8"});
     execFileSync("dotnet", ["run","--project",app,"--no-build"], {cwd,timeout:30000,encoding:"utf8"});
 });
+
+test("unchanged field arguments borrow native storage until the reader returns", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "spare text "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/native.ts"), "export declare function unit(text:string, at:uint32):uint32;");
+    writeFileSync(join(cwd, "src/native.rules.json"), JSON.stringify({
+        unit: { fails:false, reenters:false, thread:"any", requires:"nothing", inputs:[{escapes:"no"},{}] }
+    }));
+    writeFileSync(join(cwd, "src/native.cs"), `public static class native {
+    public static uint unit(string text, uint at) => text[(int)at];
+}`);
+    writeFileSync(join(cwd, "src/main.ts"), `import { unit } from "./native";
+function local(text: string, at: uint32): uint32 { return text.byteCount + at; }
+class Kept {
+    readonly source: string;
+    at: uint32;
+    constructor(source: string) { this.source = source; this.at = 0; }
+    readNative(): uint32 { return unit(this.source, this.at); }
+    mutNative(this: mut<Kept>): uint32 { return unit(this.source, this.at); }
+    readPlain(): uint32 { return local(this.source, this.at); }
+    mutPlain(this: mut<Kept>): uint32 { return local(this.source, this.at); }
+}
+class View {
+    readonly source: borrow<string, source>;
+    at: uint32;
+    constructor(source: string) { this.source = source; this.at = 0; }
+    readNative(): uint32 { return unit(this.source, this.at); }
+    mutNative(this: mut<View>): uint32 { return unit(this.source, this.at); }
+    readPlain(): uint32 { return local(this.source, this.at); }
+    mutPlain(this: mut<View>): uint32 { return local(this.source, this.at); }
+}
+@reference class Ticket {
+    source: string;
+    constructor(source: string) { this.source = source; }
+    read(): uint32 { return local(this.source, 1); }
+}
+export function main(): void {
+    let kept = new Kept("a");
+    if (kept.readNative() !== 97 || kept.mutNative() !== 97) throw new Error("native");
+    if (kept.readPlain() !== 1 || kept.mutPlain() !== 1) throw new Error("plain");
+    let view = new View("a");
+    if (view.readNative() !== 97 || view.mutNative() !== 97) throw new Error("native view");
+    if (view.readPlain() !== 1 || view.mutPlain() !== 1) throw new Error("plain view");
+    const ticket = new Ticket("a" + kept.source);
+    if (ticket.read() !== 3) throw new Error("object");
+}`);
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.ok((code.match(/\bv\d+\.f0\b/g) ?? []).length >= 8);
+    assert.match(code, /\.Data<T\d+>\(\)\.f0/);
+    assert.doesNotMatch(code, /\.f0(?:\.Value)?\.Copy\(\)/);
+    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
+});
