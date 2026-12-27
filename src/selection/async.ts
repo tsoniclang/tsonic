@@ -2,9 +2,9 @@ import { Id } from "@base/identity/id";
 import { Graph } from "@base/order/graph";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Edge } from "@core/bodies/edge";
-import { Always, EndRemaining, Lose, RunEnd, Whole } from "@core/bodies/release";
+import { Always, EndRemaining, Lose, Possible, Replace, RunEnd, Shorten, Start, Whole } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import { ClosingBody, Possible, Raising, Replace, Shorten, Start, Value } from "@core/bodies/ways";
+import { ClosingBody, Raising, Value } from "@core/bodies/ways";
 import { Await, Yield } from "@core/operations/control";
 import { Cleanup, type Field } from "@core/storage/layout";
 import type { Slot } from "@core/storage/slot";
@@ -12,6 +12,7 @@ import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Selection } from "@program/targets/selection/selection";
+import { FieldPart } from "@program/types/type-contents";
 import { kindCallable, kindTask } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
@@ -50,14 +51,15 @@ function taskFields(program: Program, selection: Selection): Uint32Vector {
         if (!is<Cleanup>(cleanup) || cleanup.hook !== null) continue;
         for (let cursor = selection.contents.first(type); cursor !== 0; cursor = selection.contents.next(cursor)) {
             const part = selection.contents.edge(cursor);
-            if (!part.owned || part.path.kind !== "Field") continue;
+            const path = part.path;
+            if (!part.owned || !is<FieldPart>(path)) continue;
             if (!program.types.kind(part.type).same(kindTask)) {
                 parents.connect(part.type.position, owner);
                 continue;
             }
             const members = program.fieldsOf(type);
             if (members !== null) {
-                fields.replace(owner, program.at(members, part.path.position).position + 1);
+                fields.replace(owner, program.at(members, path.position).position + 1);
                 pending.append(owner);
             }
             break;

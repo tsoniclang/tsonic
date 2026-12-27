@@ -1,8 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
-import { Install, type ActionId } from "@core/bodies/release";
-import { Empty, Possible, Replace, type StartId } from "@core/bodies/ways";
+import { type ActionId, Empty, Install, Possible, Replace, type StartId } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
 import { Start, Yield } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";

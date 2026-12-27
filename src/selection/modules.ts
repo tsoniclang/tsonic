@@ -71,7 +71,8 @@ export class OutputModules {
                 editRow(this.rows, file).constants.append(subject);
             }
         }
-        for (let index: uint32 = 0; index < program.attributes.count(); index += 1) {
+        for (let i: uint32 = 0; i < rowCount(selection.attributes); i += 1) {
+            const index = rowAt(selection.attributes, i);
             const row = program.attributes.at(index);
             if (row.core === null || !row.core.same(attrDeprecated)) continue;
             if (!row.place.same(attrClass) && !row.place.same(attrRecord) && !row.place.same(attrField)) continue;

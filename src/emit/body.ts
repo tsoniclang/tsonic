@@ -22,7 +22,7 @@ import { Binding, type Label } from "../tree/binding.js";
 import { Arrow, Element, type FieldValue } from "../tree/expression.js";
 import { Routine } from "../tree/routine.js";
 import { Caught, Constant, Finalized, ForOf, If, Protect as Guarded, Raise, Return, type Statement, Variable } from "../tree/statement.js";
-import { build, finish, reusesValue } from "./operations/build.js";
+import { build, reusesValue } from "./operations/build.js";
 import { call, reusesInput } from "./operations/call.js";
 import type { Block as NativeBlock } from "../tree/block.js";
 import { Closing, unopened } from "./control/closing.js";
@@ -199,9 +199,9 @@ class Writer {
     private leaves(id: OperationId): boolean { return is<Leave>(this.source.code.body.row(id).operation); }
 
     // Whether the operation uses a value that it takes more than once.
-    private reuses(operation: Operation): boolean {
+    private reuses(id: OperationId, operation: Operation): boolean {
         if (is<Transfer>(operation)) return reusesObject(this.source, operation);
-        if (is<Build>(operation)) return reusesValue(this.source, operation);
+        if (is<Build>(operation)) return reusesValue(this.source, id, operation);
         return is<Split>(operation) || (is<Call>(operation) && reusesInput(this.source, operation));
     }
 
@@ -209,7 +209,7 @@ class Writer {
         if (this.homes.done(id)) return;
         const row = this.source.code.body.row(id);
         const operation = row.operation;
-        if (this.reuses(operation)) this.frame.flush();
+        if (this.reuses(id, operation)) this.frame.flush();
         this.take(id);
         if (is<Write>(operation) && this.replaces(id)) {
             const value = writtenValue(this.frame, this.source, operation);
@@ -483,7 +483,6 @@ class Writer {
             if (!end) this.frame.statement(new Return(null));
             return;
         }
-        if (this.homes.literal(id)) finish(this.frame, this.source, this.homes, id, result);
         const direct = this.homes.returned(result) && !this.source.nested(result);
         const out = this.out;
         let key: ExpressionId | null = null;

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, portable } from "@tsonic/host/build";
 import { firstCommand, startText } from "./first-command.mjs";
+import { compilerIndex } from "./compiler/load-compiler.mjs";
 import { patternReader } from "./pattern-reader.mjs";
 import { runtimeFiles } from "./project.mjs";
 import { target } from "./target.mjs";
@@ -14,8 +15,7 @@ async function compiled(api, directory) {
     await rename(whole, first);
     const entries = await firstCommand(api, whole, resolve("dist/compiler"));
     for (const name of ["platform.mjs", "platform"]) await cp(join(first, name), join(whole, name), { recursive: true });
-    const lines = entries.filter(({ name }) => name !== "main").map(({ module, name }) => `export { ${name} } from "./compiler/${module}";\n`);
-    await writeFile(join(directory, "index.js"), lines.join(""));
+    await writeFile(join(directory, "index.js"), compilerIndex(entries));
     await writeFile(join(directory, "start.mjs"), startText(entries, "./compiler"));
 }
 

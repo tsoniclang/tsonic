@@ -26,9 +26,9 @@ import { Link } from "./frame/link.js";
 import { Plan } from "./slots/plan.js";
 import { Source } from "./frame/source.js";
 
-export function checkAttributes(program: Program): Refusal | null {
-    for (let index: uint32 = 0; index < program.attributes.count(); index += 1) {
-        const row = program.attributes.at(index);
+export function checkAttributes(program: Program, attributes: List<uint32>): Refusal | null {
+    for (let index: uint32 = 0; index < rowCount(attributes); index += 1) {
+        const row = program.attributes.at(rowAt(attributes, index));
         if (!row.library && (row.core === null || !row.core.same(attrCname))) continue;
         const message = concat("JavaScript does not support attribute ", row.marker);
         return new Refusal(codeAttribute, message, siteOf(program, row.site));

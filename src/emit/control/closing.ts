@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { asyncSequenceForm } from "@core/bodies/function";
 import { BreakExit, ContinueExit, Leave, Loop, Protect, Scope, Start, Yield } from "@core/operations/control";
-import { Possible, type StartId, Suspend } from "@core/bodies/ways";
+import { Possible, type StartId, Suspend } from "@core/bodies/release";
 import { type LoopId, rootScope } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import type { Verified } from "@core/bodies/verified";

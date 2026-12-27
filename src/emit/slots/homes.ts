@@ -7,12 +7,13 @@ import { Protect } from "@core/operations/control";
 import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
 import type { Parts } from "@core/operations/parts";
 import { type Place, type PlaceId, selector, TargetStep } from "@core/storage/place";
-import { Returning, Value, type Waiting } from "@core/bodies/ways";
+import type { Waiting } from "@core/bodies/release";
+import { Returning, Value } from "@core/bodies/ways";
 import { isLocal, isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
 import { partSlots, resultOf } from "@core/bodies/inputs";
-import { inputSlot } from "../../layout/model/input.js";
+import { inputSlot, replaces } from "../../layout/model/input.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { replacedBy } from "../../layout/loans/place.js";
 import { wholeSlot } from "@core/bodies/fillers";
@@ -22,7 +23,7 @@ import { type Levels, Spot } from "./levels.js";
 import { same } from "../adapters/helper.js";
 import { finished, Literals } from "./literal.js";
 import type { Outline } from "@program/rows/outline";
-import { ActionReads, replaces } from "./actions.js";
+import { ActionReads } from "./actions.js";
 import { directNext } from "../control/next.js";
 import type { Source } from "../frame/source.js";
 
@@ -53,8 +54,7 @@ function assigned(source: Source, id: PlaceId): SlotId | null {
     return depth === 1 && named !== null ? assigned(source, named) : null;
 }
 
-// The slots with a write that is not followed by the return of this slot, or with a finalizer in between. A literal ends at
-// the return.
+// The slots with a write that is not followed by the return of this slot, or with a finalizer in between.
 function delayed(code: Verified, literals: Literals): Uint32Vector {
     const rows: borrow<Body> = code.body;
     let result = zeros(rows.slotCount());
@@ -121,7 +121,7 @@ export class Homes {
         this.reads = zeros(slots);
         this.starts = zeros(slots);
         const uses = new ActionReads(code, projection, outline);
-        this.literals = new Literals(source, uses, levels);
+        this.literals = new Literals(source, uses, levels, outline);
         this.direct = zeros(slots);
         this.errors = zeros(slots);
         this.takers = zeros(slots);
@@ -201,7 +201,7 @@ export class Homes {
 
     // Whether the operation is a part of an object that is written as one literal.
     reordered(end: OperationId): boolean { return this.literals.reordered(end); }
-    priorWrite(id: OperationId): OperationId { return this.literals.previous(id); }
+    fieldAt(end: OperationId, index: uint32): uint32 { return this.literals.fieldAt(end, index); }
     literal(id: OperationId): boolean { return this.literals.has(id); }
 
     // Whether something uses the value after it was written.

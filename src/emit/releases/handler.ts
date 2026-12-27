@@ -1,9 +1,8 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ScopeExit } from "@core/bodies/release";
+import type { ScopeExit, StartId } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
 import type { Verified } from "@core/bodies/verified";
-import type { StartId } from "@core/bodies/ways";
 import { type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Region } from "@program/targets/control/regions";

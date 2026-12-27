@@ -7,7 +7,7 @@ import * as maps from "../../../dist/runtime/map.mjs";
 import * as patterns from "../../../dist/runtime/pattern.mjs";
 import { createPattern } from "../../../dist/runtime/pattern-text.mjs";
 import * as place from "../../../dist/runtime/position.mjs";
-import { checkPart, joinPart } from "../../../dist/runtime/slice.mjs";
+import { checkPart, exchange, joinPart } from "../../../dist/runtime/slice.mjs";
 import { expandBFloat, roundBFloat } from "../../../dist/runtime/round.mjs";
 import * as text from "../../../dist/runtime/text.mjs";
 import { random } from "../../output/generate.mjs";
@@ -48,10 +48,16 @@ test("bytes for a library are a copy in a plain Uint8Array", () => {
     assert.deepEqual([copy.constructor, copy.byteOffset, [...copy]], [Uint8Array, 0, [99, 100]]);
 });
 
-test("the ends of a part are checked together", () => {
+test("equal exchange indices are checked and cause no writes", () => {
+    const data = Object.freeze([3, 4]);
+    exchange(data, 1, 1, 0, 0, ...at);
+    fails("Bounds", () => exchange(data, 1, 1, 1, 1, ...at));
+});
+
+test("a reversed part reports order even with out-of-range endpoints", () => {
     for (const [from, to] of [[0, 0], [0, 4], [4, 4], [2, 3]]) checkPart(4, from, to, ...at);
-    for (const [from, to] of [[6, 5], [5, 4], [0, 5], [5, 5]]) fails("Bounds", () => checkPart(4, from, to, ...at));
-    for (const [from, to] of [[3, 2], [4, 1]]) fails("Order", () => checkPart(4, from, to, ...at));
+    for (const [from, to] of [[0, 5], [5, 5]]) fails("Bounds", () => checkPart(4, from, to, ...at));
+    for (const [from, to] of [[3, 2], [4, 1], [6, 5], [5, 4]]) fails("Order", () => checkPart(4, from, to, ...at));
     const data = ["a", "b", "c"];
     assert.deepEqual([[0, 3], [1, 2], [3, 0]].map(([start, count]) => joinPart({ data, start, count }, "-")), ["a-b-c", "b-c", ""]);
 });

@@ -1,6 +1,7 @@
 import type { Types } from "@types/formation/formation";
 import { TextIndex } from "@base/text/text-index";
-import { PairIndex } from "@base/identity/pair-index";
+import type { TypeNames } from "@program/types/public-names";
+import type { OutputModules } from "../selection/modules.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -55,18 +56,21 @@ export function property(out: mut<Writer>, name: string): void {
 export class PublicTypes {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
-    private names: PairIndex;
+    private readonly names: borrow<TypeNames, names>;
+    private readonly modules: borrow<OutputModules, modules>;
+    private readonly root: ModuleId;
     private indirect: TextIndex;
 
-    constructor(program: Program, layout: Layout, root: ModuleId) {
+    constructor(program: Program, layout: Layout, root: ModuleId, names: TypeNames, modules: OutputModules) {
         this.program = program;
         this.layout = layout;
-        this.names = new PairIndex();
+        this.names = names;
+        this.modules = modules;
+        this.root = root;
         this.indirect = new TextIndex(program.aliases());
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const row = program.alias(i);
             if (!row.root.same(root)) continue;
-            this.names.insert(row.type.position, 0, i);
             if (!aliasName(row.name)) this.indirect.intern(row.name);
         }
     }
@@ -77,9 +81,16 @@ export class PublicTypes {
     }
 
     write(d: mut<Declaration>, type: TypeId): void {
-        const name = this.names.lookup(type.position, 0);
-        if (name === null) this.expand(d, type);
-        else d.out.text(this.local(d.prefix, this.program.alias(name).name));
+        const alias = this.names.alias(type);
+        if (alias === null) this.expand(d, type);
+        else if (alias.root.same(this.root)) d.out.text(this.local(d.prefix, alias.name));
+        else if (memberName(alias.name)) {
+            const home = this.modules.at(this.modules.position(alias.root));
+            d.out.text("import(\"./");
+            d.out.text(home.stem);
+            d.out.text(".js\").");
+            d.out.text(alias.name);
+        } else this.expand(d, type);
     }
 
     expand(d: mut<Declaration>, type: TypeId): void {
@@ -277,7 +288,7 @@ export class PublicTypes {
     }
 
     private brand(d: mut<Declaration>, type: TypeId, name: string): void {
-        const id = decimal(type.position);
+        const id = this.names.code(type);
         const local = concat(concat(name, "$"), id);
         if (!d.hasBrands) {
             d.brands.text("export {};");
@@ -291,7 +302,7 @@ export class PublicTypes {
             d.brands.text("export interface ");
             d.brands.text(local);
             d.brands.text(" { readonly [identity]: ");
-            d.brands.text(id);
+            quote(d.brands, id);
             d.brands.text(" }");
             d.brands.line();
         }

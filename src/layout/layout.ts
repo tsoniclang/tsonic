@@ -2,6 +2,7 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type Library, libraryAtomic, libraryError, libraryMutex, libraryWeak } from "@names/declarations/standard";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
+import { SharedOwners } from "@program/targets/shared-owners";
 import type { Selection } from "@program/targets/selection/selection";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -47,11 +48,12 @@ export class Layout {
         const bodies: borrow<BodyList> = selection.bodies;
         const shapes = new Shapes(program);
         this.tags = new Tags(program, shapes);
-        this.fixed = new FixedTypes(program, shapes, bodies);
+        const owners = new SharedOwners(program, selection);
+        this.fixed = new FixedTypes(program, shapes, selection, owners);
         const own = countedTypes(program, shapes);
         this.releasing = new Releasing(program, selection, own);
         this.memory = new SharedMemory(program, shapes);
-        this.threads = new Threads(program, shapes, this.memory, selection, worker);
+        this.threads = new Threads(program, shapes, this.memory, owners, worker);
         this.bodies = bodies;
         this.shapes = move(shapes);
     }

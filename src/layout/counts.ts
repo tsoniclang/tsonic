@@ -3,9 +3,8 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { libraryAtomic, libraryGuard, libraryMutex, libraryShared, libraryWeak } from "@names/declarations/standard";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
-import { SharedOwners } from "@program/targets/shared-owners";
+import type { SharedOwners } from "@program/targets/shared-owners";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { SharedMemory } from "./model/memory.js";
@@ -36,13 +35,12 @@ export class Threads {
     // By the type inside: one for a `Mutex` that code outside can have.
     private locked: Uint32Vector;
 
-    constructor(program: Program, shapes: Shapes, memory: SharedMemory, selected: Selection, worker: boolean) {
+    constructor(program: Program, shapes: Shapes, memory: SharedMemory, owners: SharedOwners, worker: boolean) {
         const count = program.types.count();
         this.ways = createList<Way>();
         this.bound = zeros(count);
         this.locked = zeros(count);
         if (!worker) return;
-        const owners = new SharedOwners(program, selected);
         // From a type to those that contain it.
         let around = new Graph(count);
         for (let position: uint32 = 0; position < count; position += 1) {

@@ -2,26 +2,14 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { type Action, type ActionId, FirstStore, Select } from "@core/bodies/release";
+import { type Action, type ActionId, type Answer, Empty, Possible, ResumeWaiting, type RouteId, Select, type Start } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import { type Answer, Empty, Possible, Replace, ResumeWaiting, type RouteId, type Start } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { SlotId } from "@core/storage/slot";
 import type { Outline } from "@program/rows/outline";
 import type { Projection } from "@program/targets/control/releases";
 import { is, type mut, type uint32 } from "@platform/core";
 import { inputSlot } from "../../layout/model/input.js";
-
-// The previous contents require their own binding even when ending them needs no JS.
-export function replaces(code: Verified, id: OperationId): boolean {
-    const starts = code.starts(id);
-    for (let i: uint32 = 0; i < starts.count; i += 1) {
-        const at = code.at(starts, i);
-        if (!is<Replace>(code.start(at).site) || !is<Possible>(code.answer(at))) continue;
-        if (!is<FirstStore>(code.replaced(at))) return true;
-    }
-    return false;
-}
 
 // A literal cannot hide a binding still needed by a projected action. Keep
 // the original action id for placing that binding outside its JS handler.

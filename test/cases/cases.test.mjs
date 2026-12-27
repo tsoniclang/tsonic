@@ -8,7 +8,7 @@ import { parsed } from "../output/shape.mjs";
 // The cases of the frontend belong to its repository. Their calls run there with no backend.
 const cases = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));
 const load = name => import(new URL(name, cases));
-const [{ addedTo, takes }, { compiler }, { readCases }, { calledCases, everyOutput, runCalls }] =
+const [{ addedTo, takes }, { build, compiler }, { projectOf, readCases }, { calledCases, everyOutput, runCalls }] =
     await Promise.all(["added.mjs", "current.mjs", "read.mjs", "runner.mjs"].map(load));
 
 async function agrees(current, cases) {
@@ -54,6 +54,34 @@ function output(program, positions) {
     links(request, options);
     return api.emitJavaScript(request, options);
 }
+
+test("only selected declarations supply markers, even when two aliases share a layout", () => {
+    const source = [
+        'attr(deprecated("old storage"));',
+        "type Old = { x: int32 };",
+        "type New = { x: int32 };",
+        "export function current(row: New): int32 { return row.x; }",
+        "export function prior(row: Old): int32 { return row.x; }",
+        'attr(cname("foreign"));',
+        "export function foreign(): int32 { return 1; }",
+    ].join("\n");
+    const { program } = api.checkSource(build(api, projectOf({ source, library: true })));
+    assert.ok(program);
+    const entry = name => api.programEntries(program).findIndex(row => row.name === name);
+    const current = entry("current"), prior = entry("prior"), foreign = entry("foreign");
+    for (const positions of [[current], [prior], [prior, current], [current, prior]]) {
+        const { diagnostic, project } = output(program, positions);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        assert.equal(text.split("@deprecated old storage").length - 1, Number(positions.includes(prior)));
+    }
+    for (const positions of [[foreign], [foreign, current], [current, foreign]]) {
+        const { diagnostic, project } = output(program, positions);
+        assert.equal(project, null);
+        assert.equal(diagnostic.code, "JS_ATTR");
+        assert.equal(diagnostic.site.start, source.indexOf("cname"));
+    }
+});
 
 const failingHook = "failure/results/replaced-values:a-failing-instance-that-nobody-asks-for";
 

@@ -1,7 +1,7 @@
 import { IdList } from "@base/identity/list";
-import { type ActionId, ByFlag, EndRemaining, Fields, IfReady, Lose, type RemainingParts, RunEnd, Select, Whole } from "@core/bodies/release";
+import { type ActionId, ByFlag, EndRemaining, IfReady, Lose, Possible, type RemainingParts, RunEnd, Select, type StartId, Whole } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
-import { ClosingBody, Possible, Raising, type Reason, type StartId, Value } from "@core/bodies/ways";
+import { ClosingBody, Raising, type Reason, Value } from "@core/bodies/ways";
 import type { Projection } from "@program/targets/control/releases";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -9,36 +9,20 @@ import { Binding } from "../../tree/binding.js";
 import { Caught, Evaluate, Group, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { fieldRow, slotValue } from "../values/place.js";
-import { member, reference } from "../frame/expression.js";
+import { slotValue } from "../values/place.js";
+import { reference } from "../frame/expression.js";
 import type { Routes } from "./routes.js";
 import type { Flags } from "./flags.js";
-import { Chain, release, released } from "./release.js";
+import { release, released } from "./release.js";
 
-// The partition of an unpack and the detached interval of a collection
-// operation are owned by that operation's native helper.
+// The collection operation handles a detached range. Partial fields have individual RunEnd actions.
 function remaining(frame: mut<Frame>, source: Source, parts: RemainingParts): void {
-    const live = parts.live;
-    if (!is<Whole | Fields>(live)) return;
+    if (!is<Whole>(parts.live)) return;
     const type = source.slot(parts.source).type;
     if (!source.layout.releasing.has(type)) return;
     const value = slotValue(frame, source, parts.source);
-    if (is<Whole>(live)) {
-        const end = released(frame.link, source.program, source.layout, type, value);
-        frame.statement(new Evaluate(end));
-        return;
-    }
-    let chain = new Chain();
-    for (let i: uint32 = 0; i < live.positions.count; i += 1) {
-        const index = source.code.field(source.code.at(live.positions, i)).position;
-        const field = fieldRow(source, type, index);
-        if (!source.layout.releasing.has(field.type)) continue;
-        const item = member(frame.link.tree, value, field.name);
-        const end = released(frame.link, source.program, source.layout, field.type, item);
-        chain.add(frame.link.tree, new Evaluate(end), source.layout.releasing.throws(field.type));
-    }
-    const statements = chain.finish(frame.link.tree);
-    for (let i: uint32 = 0; i < statements.count(); i += 1) frame.include(statements.at(i));
+    const end = released(frame.link, source.program, source.layout, type, value);
+    frame.statement(new Evaluate(end));
 }
 
 // One start can cross an empty interval and then lose a payload at

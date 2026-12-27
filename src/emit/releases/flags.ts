@@ -11,8 +11,7 @@ import type { Tree } from "../../tree/tree.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type ActionId, type Flag, type FlagChange, type FlagId } from "@core/bodies/release";
-import { Possible, type StartId } from "@core/bodies/ways";
+import { type ActionId, type Flag, type FlagChange, type FlagId, Possible, type StartId } from "@core/bodies/release";
 import type { Projection } from "@program/targets/control/releases";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 

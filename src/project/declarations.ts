@@ -4,6 +4,7 @@ import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import type { Entry } from "@program/rows/boundary";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { concat, decimal } from "../platform/format.js";
@@ -26,10 +27,12 @@ function reserve(prefix: string, name: string): string {
     return concat(sliceUnits(name, 0, i) ?? "", "$");
 }
 
-function prefixOf(program: Program, entries: List<Entry>): string {
+function prefixOf(program: Program, selection: Selection): string {
+    const entries: borrow<List<Entry>> = selection.entries;
     let prefix = "$";
     for (let i: uint32 = 0; i < program.aliases(); i += 1) {
-        prefix = reserve(prefix, program.alias(i).name);
+        const alias = program.alias(i);
+        if (selection.names.selected(alias.root)) prefix = reserve(prefix, alias.name);
     }
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);
@@ -138,10 +141,11 @@ function root(d: mut<Declaration>, types: PublicTypes, module: OutputModule, ent
     return hasDefault ? concat(forward, concat("export { default }", target)) : forward;
 }
 
-export function declarations(program: Program, layout: Layout, modules: OutputModules, entries: List<Entry>,
+export function declarations(program: Program, layout: Layout, modules: OutputModules, selection: Selection,
     rows: List<JavaScriptExport>): List<JavaScriptFile> {
+    const entries: borrow<List<Entry>> = selection.entries;
     let files = createList<JavaScriptFile>();
-    let d = new Declaration(program.types.count(), prefixOf(program, entries));
+    let d = new Declaration(program.types.count(), prefixOf(program, selection));
     let seen = zeros(modules.count());
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const home = rowAt(entries, i).root;
@@ -149,7 +153,7 @@ export function declarations(program: Program, layout: Layout, modules: OutputMo
         if (seen.at(position) !== 0) continue;
         seen.replace(position, 1);
         const module = modules.at(position);
-        const types = new PublicTypes(program, layout, home);
+        const types = new PublicTypes(program, layout, home, selection.names, modules);
         const forward = root(d, types, module, entries, rows);
         appendRow(files, new JavaScriptFile(module.types, d.out.finish(), null, ""));
         appendRow(files, new JavaScriptFile(concat(module.stem, ".d.mts"), forward, null, ""));

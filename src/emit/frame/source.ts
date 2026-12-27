@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import { Edge, wayFailed } from "@core/bodies/edge";
-import { Possible } from "@core/bodies/ways";
+import { Possible } from "@core/bodies/release";
 import { Advance, Produce } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";

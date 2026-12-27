@@ -1,6 +1,6 @@
 import { Edge, wayCompleted } from "@core/bodies/edge";
+import { Next, Possible } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import { Next, Possible } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import { is, type uint32 } from "@platform/core";
 

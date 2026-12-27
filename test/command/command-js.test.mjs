@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { compilerIndex, loadCompiler } from "../../scripts/compiler/load-compiler.mjs";
 import { commandPackage } from "../../scripts/command-package.mjs";
 import { startText } from "../../scripts/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
@@ -279,5 +280,36 @@ test("an acknowledged read leaves the next read checked and test mode checks bot
         const text = await readFile(join(at, "out/js/module0.mjs"), "utf8");
         assert.equal(text.match(/throw bounds\("Index"/g)?.length, expected);
         assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
+    }
+});
+
+test("the compiler package supplies its own Location argument and keeps direct exports", async () => {
+    const folder = await mkdtemp(resolve(".temp/index-"));
+    const directory = join(folder, "compiler");
+    await mkdir(directory);
+    const row = { module: "module0.mjs", name: "create", parameters: [], result: "Direct" };
+    const edit = { ...row, name: "edit", parameters: ["Location", "Direct"] };
+    const entries = [row, edit];
+    await writeFile(join(directory, row.module), `
+        export function create() { return { count: 1 }; }
+        export function edit(base, key, delta) {
+            const value = base[key];
+            base[key] = null;
+            value.count += delta;
+            return value.count;
+        }
+    `);
+    await writeFile(join(directory, "manifest.json"), JSON.stringify({ exports: entries }));
+    await writeFile(join(folder, "index.mjs"), compilerIndex(entries));
+    const original = await import(join(directory, row.module));
+    for (const api of [await import(join(folder, "index.mjs")), await loadCompiler(directory)]) {
+        assert.equal(api.create, original.create);
+        const value = api.create();
+        assert.equal(api.edit(value, 2), 3);
+        assert.equal(api.edit(value, 4), 7);
+        assert.equal(value.count, 7);
+    }
+    for (const bad of [{ result: "Location" }, { parameters: ["Direct", "Location"] }, { parameters: ["Other"] }]) {
+        assert.throws(() => compilerIndex([{ ...row, ...bad }]), /Unexpected compiler entry convention/);
     }
 });

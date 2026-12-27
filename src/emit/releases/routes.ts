@@ -1,8 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ActionId } from "@core/bodies/release";
-import { FailedEnd, Finalizer, Possible, ResumeWaiting, type RouteId, type Start, type StartId, type WaitingId } from "@core/bodies/ways";
+import { type ActionId, FailedEnd, Finalizer, Possible, ResumeWaiting, type RouteId, type Start, type StartId, type WaitingId } from "@core/bodies/release";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type origins, type uint32 } from "@platform/core";

@@ -95,7 +95,7 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
     const program: borrow<Program> = request.program;
     const conflict = checkExportNames(program, request.selection.entries);
     if (conflict !== null) return refused(conflict);
-    const attribute = checkAttributes(program);
+    const attribute = checkAttributes(program, request.selection.attributes);
     if (attribute !== null) return refused(attribute);
     const layout = new Layout(program, request.selection, options.profile.same(profileWorker), options.test);
     const functions = selectLinks(program, layout.shapes, request.externals, request.origins, options.links);
@@ -127,6 +127,6 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
     const startup = new Startup(options.profile, application ? startPath : null);
     const bindings = bindingRows(program, request.externals, links.functions.rows);
     let project = new JavaScriptProject(move(files), runtimeNames(runtime), startup, move(exports), move(bindings));
-    if (!application) project.declarations = declarations(program, layout, links.modules, request.selection.entries, project.exports);
+    if (!application) project.declarations = declarations(program, layout, links.modules, request.selection, project.exports);
     return new JavaScriptEmission(move(project), null, null);
 }
