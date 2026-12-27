@@ -55,9 +55,9 @@ Never combine alternatives into an invented alias or permission.
    entire call, including writeback. Retain suspended backing through
    terminal cleanup. Neither rule needs an earlier last use.
    Use LoanSources with the checked live places and supports for local
-   origins across waits. Use the selected LoanFlow for any decision that
-   depends on how a loan travels between bodies. Never infer nonretention
-   from a single body. A mutable or compared place requires the actual
+   origins across waits. The C# ABI makes no decision based on a
+   callee's uses, so it needs no walk of LoanFlow. Never infer
+   nonretention from a single body. A mutable or compared place requires the actual
    cell. A view may require that cell after the owner's last direct read.
 2. Keep a value local when its entire native use fits the activation. A stack slot is stable only until its activation ends.
    Retain one stable native cell when the backing must outlive that slot.
@@ -357,7 +357,11 @@ Resource exhaustion terminates as in part 2.
 Capture a foreign message once at part 0 delivery using a nonthrowing
 exception filter and an invocation local for a direct call. For a task
 use delivery at await, never the earlier observation. Apply the Foreign
-results surrogate rule then. Keep the underlying exception as a cause.
+results surrogate rule then. Read Message once. Preserve an empty
+string. If the getter returns null or fails to provide text, take the
+CLR exception type name, as in `Nameless` for `class Nameless : Exception`.
+Keep the original exception as the cause. A getter failure cannot escape
+the filter or replace that cause. Exhaustion still terminates.
 A filter runs no language cleanup. Nested releases cannot overwrite
 the saved text. Part 5 handles uncaught errors.
 
