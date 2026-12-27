@@ -349,7 +349,7 @@ id as `render.ts`.
   the SDK Roslyn reader. Bind closed field types and require a public instance
   member. Report CSHARP_LINK at the declared field for absence or mismatch.
   Use `Field.restricted` to skip private containment slots, independently
-  of `readonly`. Positional tuple products need no named type. The temporary reader never builds or runs supplier code.
+  of `readonly`. Positional tuple products need no named type. The prepared SDK inspector never builds or runs supplier code.
   A declared owner with platform release supplies an immediate `Dispose()`.
   For a consuming owner argument, save the managed object in a local.
   Convert all arguments in order before detaching any owned handles.

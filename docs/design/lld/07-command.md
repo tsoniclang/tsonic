@@ -242,8 +242,14 @@ See the [compiler build plan](https://github.com/tsoniclang/tsonic/blob/main/spe
 
 Run `node scripts/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
-script prepares the reader once, emits into three fresh projects, compares
+script prepares the pattern reader and SDK inspector once. It emits into three fresh projects, compares
 the full output trees and invokes the SDK separately for each generation.
+At preparation, scripts/target.mjs compiles inspection/Fields.cs with
+the pinned SDK and reference pack to portable inspection/Fields.dll.
+Ship that file in the runtime. Both command hosts run it with the SDK's
+Roslyn dependencies and configuration. Check and build never compile
+the inspector. For a missing inspector name the expected file and the
+remedy. Generate no temporary project or executable at the user's site.
 The application command queries MSBuild for project properties. It never
 restores, compiles or publishes the application. The native installation has
 `bin/tsonic-csharp` and `share/tsonic-csharp/{runtime,version}`.
@@ -308,9 +314,8 @@ command. The compiler has no dependency on the working directory for them.
 ### Preparing and checking a command
 
 For the JavaScript bootstrap, set `TSONIC_CSHARP_RUNTIME` to a prepared
-runtime tree including the pattern reader. Without it the development
-command reads the source runtime and refuses a dynamic pattern if the
-reader is missing. Check the native source set separately with
+runtime tree including the pattern reader and SDK inspector. Without it the development
+command reads the source runtime and refuses operations needing a missing reader. Check the native source set separately with
 `node scripts/build.mjs check --platform`. This checks the catalog's
 signatures. Generation comparison must still check every source and the
 manifest, and the common cases must compare diagnostics.
@@ -351,8 +356,7 @@ without a site. Show the actual target file and one-based UTF-16 columns.
 | CSHARP_LAYOUT | Reserved until proven necessary. A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
 
 An unsupported request in an otherwise readable namespace gives a reason
-through the reader. A reference mismatch in the SDK phase is an
-MSBuild error under section 4. Compiler defects
+through the reader. Compiler defects
 use `output.fail`. The shared exit codes are 0 for success, 1 for findings,
 2 for wrong use and 3 for system failure or compiler defect. Installation
 errors are launcher errors before Tsonic checks source.
