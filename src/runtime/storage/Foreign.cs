@@ -92,7 +92,8 @@ internal struct Foreign
         if (!root.IsAllocated) return;
         var item = Target.Item;
         Detach();
-        item.Dispose();
+        try { item.Dispose(); }
+        catch (Exception error) when (Fault.Capture(error, out var fault)) { throw fault; }
     }
 
     internal void Set(Foreign next)

@@ -170,3 +170,31 @@ public static class probe {
     assert.match(code,/\.Import\(.*read\(\), static x => x, false\)/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:60000});
 });
+
+test("ending a completed native task catches the already adopted owner's disposal failure", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"csharp adopted owner "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"),`import { read } from "./probe";
+export function main(): void {
+    try { const work = read(); }
+    catch (e) { if (e.message === "owner") return; }
+    throw new Error("missing owner error");
+}`);
+    writeFileSync(join(cwd,"src/probe.ts"),`export declare class Item { private constructor(); }
+export declare function read(): Task<Item>;`);
+    const op = {thread:"program",requires:"nothing",fails:false,inputs:[]};
+    writeFileSync(join(cwd,"src/probe.rules.json"),JSON.stringify({
+        Item:{category:"owner",release:"platform"},"Item.constructor":op,read:{...op,failslater:false,failsclose:true}
+    }));
+    writeFileSync(join(cwd,"src/probe.cs"),`using System.Threading.Tasks;
+public static class probe {
+    public sealed class Item : System.IDisposable {
+        public void Dispose() => throw new System.InvalidOperationException("owner");
+    }
+    public static Task<Item> read() => Task.FromResult(new Item());
+}`);
+    execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],{cwd,timeout:60000});
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:60000});
+});
