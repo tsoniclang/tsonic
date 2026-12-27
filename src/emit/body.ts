@@ -1,6 +1,6 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Block } from "@core/storage/block";
+import type { Block } from "@core/storage/block";
 import { Build, ClosureBuild, Complete, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Bound, Compute } from "@core/operations/compute";
@@ -8,7 +8,7 @@ import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit,
     Yield } from "@core/operations/control";
 import { type EdgeWay, wayClosed, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
 import { useTake } from "@core/bodies/verified";
-import { readSlot } from "./slots/access.js";
+import { leavesClosing, readSlot } from "./slots/access.js";
 import { type LoopId, rootScope, type ScopeId } from "@core/storage/marks";
 import type { Operation, OperationId } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
@@ -41,7 +41,7 @@ import { operand, taken, whole } from "./slots/operand.js";
 import { ended, goOn, merge, type Part } from "./control/part.js";
 import { takeApart } from "./operations/parts.js";
 import type { Plan } from "./slots/plan.js";
-import type { PointRange } from "./slots/point.js";
+import { PointRange } from "./slots/point.js";
 import { Resume } from "./control/resume.js";
 import { Scopes } from "./control/scope.js";
 import type { Source } from "./frame/source.js";
@@ -323,7 +323,7 @@ export class Writer {
         const finalizer = protect.finalizer;
         if (finalizer !== null) return this.finalized(id, protect, finalizer.body);
         // What is released behind the `try` fails behind it, and not inside of it.
-        if (this.source.crossed(id)) return this.finalized(id, protect, new Block(0, 0));
+        if (this.source.crossed(id)) return this.finalized(id, protect, null);
         this.group(id, null);
         this.handled(id, protect, false);
     }
@@ -378,9 +378,9 @@ export class Writer {
     }
 
     // `try` with a finalizer, which stands behind it once. What leaves the body waits in `way` and `error`.
-    private finalized(this: mut<Writer>, id: OperationId, protect: Protect, end: Block): void {
-        const last = this.points(end);
-        const ends = this.completes(end);
+    private finalized(this: mut<Writer>, id: OperationId, protect: Protect, end: Block | null): void {
+        const last = end === null ? new PointRange(0, 0) : this.points(end);
+        const ends = end === null || this.completes(end);
         const guard = this.scopes.open(this.frame, id, this.jumps.depth(), ends, last.any());
         if (last.any()) waiting(this.frame, guard, false);
         this.group(id, null);
@@ -406,8 +406,7 @@ export class Writer {
             const before = this.resume.before(this.frame, last.first);
             this.when(before, once);
         } else this.include(once);
-        const after = this.statements(end);
-        this.include(after);
+        if (end !== null) this.block(end);
         if (ends) this.behind(id, guard);
     }
 
@@ -465,13 +464,13 @@ export class Writer {
         if (is<ReturnExit>(exit)) return this.leaveBody(id, exit.value);
         if (is<BreakExit>(exit)) {
             const owner = this.jumps.loop(exit.loop).operation;
-            if (owner !== null) this.resume.arrive(this.frame, this.plan.points.within(owner), this.plan.testsAfter(this.source, owner));
+            if (owner !== null && leavesClosing(this.source.code, id)) this.resume.arrive(this.frame, this.plan.points.within(owner), this.plan.testsAfter(this.source, owner));
             return this.jumps.out(this.frame, exit.loop);
         }
         if (!is<ContinueExit>(exit)) throw new Error("Expected a way that is no error");
         const loop = this.jumps.loop(exit.loop);
         const owner = loop.operation;
-        if (owner !== null) this.resume.arrive(this.frame, this.plan.points.within(owner), true);
+        if (owner !== null && leavesClosing(this.source.code, id)) this.resume.arrive(this.frame, this.plan.points.within(owner), true);
         const round = loop.round;
         if (round !== null) return this.jumps.out(this.frame, round);
         if (!this.jumps.innermost(exit.loop)) return this.jumps.start(this.frame, exit.loop, true);

@@ -71,9 +71,6 @@ export class Points {
 
     within(id: OperationId): PointRange { return new PointRange(this.firsts.at(id.position), this.lasts.at(id.position)); }
     follows(id: OperationId): boolean { return this.followed.at(id.position) !== 0; }
-    // One more than the place of the next operation with points behind this one in its block, or zero.
-    next(id: OperationId): uint32 { return this.followed.at(id.position); }
-
     inside(body: Body, block: Block): PointRange {
         let first: uint32 = 0;
         let last: uint32 = 0;

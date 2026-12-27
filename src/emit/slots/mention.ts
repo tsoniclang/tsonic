@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { mut, uint32 } from "@platform/core";
-import { Spot } from "@program/rows/outline";
+import { Location } from "./level.js";
 
 // The places in the output where each slot is used.
 export class Mentions {
@@ -20,7 +20,7 @@ export class Mentions {
         this.sides = new Uint32Vector(0xffff_ffff);
     }
 
-    add(this: mut<Mentions>, slot: SlotId, spot: Spot, behind: boolean): void {
+    add(this: mut<Mentions>, slot: SlotId, spot: Location, behind: boolean): void {
         this.slots.append(slot);
         this.blocks.append(spot.block);
         this.positions.append(spot.position);
@@ -29,6 +29,6 @@ export class Mentions {
 
     count(): uint32 { return this.slots.count(); }
     slot(position: uint32): Id<Slot> { return this.slots.at(position); }
-    spot(position: uint32): Spot { return new Spot(this.blocks.at(position), this.positions.at(position)); }
+    spot(position: uint32): Location { return new Location(this.blocks.at(position), this.positions.at(position)); }
     behind(position: uint32): boolean { return this.sides.at(position) !== 0; }
 }

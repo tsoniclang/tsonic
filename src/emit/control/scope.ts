@@ -142,7 +142,14 @@ export class Scopes {
         const id = point(this.source.code, operation, wayFailed);
         if (id === null) return;
         const route = this.source.code.route(this.route(id));
-        if (route.first === null && !is<Finalizer>(route.to) && this.plan.projection.changes(id).count() === 0) return;
+        if (route.first === null && this.plan.projection.changes(id).count() === 0) {
+            if (!is<Finalizer>(route.to)) return;
+            const guard = this.finalizers.around();
+            if (guard !== null && guard.kinds <= 1) {
+                this.defer(frame, id, true);
+                return;
+            }
+        }
         frame.flush();
         this.first = frame.written();
         this.failure = id;

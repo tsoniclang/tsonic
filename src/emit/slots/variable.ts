@@ -5,7 +5,7 @@ import type { Body } from "@core/bodies/body";
 import { Begin, Complete } from "@core/operations/build";
 import { Call, ValueTarget } from "@core/operations/call";
 import { type Exit, Leave, Protect, ReturnExit } from "@core/operations/control";
-import { following, occupied, readSlot } from "./access.js";
+import { following, occupied, outstanding, readSlot } from "./access.js";
 import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
@@ -16,10 +16,10 @@ import { type Action, type ScopeExit, Select } from "@core/bodies/release";
 import { InputSlot, isResult, isTemporary, type Slot, type SlotId, SlotUse } from "@core/storage/slot";
 import { Borrow, Write } from "@core/operations/transfer";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import { type Outline, Spot } from "@program/rows/outline";
+import type { Outline } from "@program/rows/outline";
 import type { Projection } from "@program/targets/control/releases";
 import { guarded, passes } from "../control/finalizer.js";
-import type { Levels } from "./level.js";
+import { type Levels, Location } from "./level.js";
 import type { Literals } from "./literal.js";
 import { Mentions } from "./mention.js";
 import { nameOnly } from "../types/environment.js";
@@ -143,9 +143,10 @@ export class Variables {
     }
 
     // A retained end extends the native lifetime through its interval, including both branches of Select.
-    private actions(this: mut<Variables>, source: Source, levels: Levels, projection: Projection, exit: ScopeExit, spot: Spot): void {
+    private actions(this: mut<Variables>, source: Source, levels: Levels, projection: Projection, exit: ScopeExit, spot: Location): void {
         this.behind = true;
         let pending = new IdList<Action>();
+        const child = outstanding(source.code, exit.start);
         const first = exit.first;
         if (first !== null) pending.append(first);
         const after = exit.after;
@@ -166,28 +167,28 @@ export class Variables {
             const inputs = source.code.uses(id);
             for (let i: uint32 = 0; i < inputs.count; i += 1) {
                 const slot = readSlot(source.code, source.code.use(source.code.at(inputs, i)));
-                if (slot !== null) this.use(source, levels, slot, spot);
+                if (slot !== null && (child === null || !child.same(slot))) this.use(source, levels, slot, spot);
             }
         }
     }
 
-    private mention(this: mut<Variables>, levels: Levels, slot: SlotId, spot: Spot): void {
+    private mention(this: mut<Variables>, levels: Levels, slot: SlotId, spot: Location): void {
         this.mentions.add(slot, spot, this.behind);
         const block = this.blocks.at(slot.position);
-        const joined = block === 0 ? spot : levels.join(new Spot(block - 1, this.positions.at(slot.position)), spot);
+        const joined = block === 0 ? spot : levels.join(new Location(block - 1, this.positions.at(slot.position)), spot);
         this.blocks.replace(slot.position, joined.block + 1);
         this.positions.replace(slot.position, joined.position);
     }
 
     // A loan that only names a place uses what is in that place.
-    private use(this: mut<Variables>, source: Source, levels: Levels, slot: SlotId, spot: Spot): void {
+    private use(this: mut<Variables>, source: Source, levels: Levels, slot: SlotId, spot: Location): void {
         this.reads.replace(slot.position, 1);
         this.mention(levels, slot, spot);
         const named = source.named(slot);
         if (named !== null) this.place(source, levels, named, spot);
     }
 
-    private place(this: mut<Variables>, source: Source, levels: Levels, id: PlaceId, spot: Spot): void {
+    private place(this: mut<Variables>, source: Source, levels: Levels, id: PlaceId, spot: Location): void {
         const rows: borrow<Body> = source.code.body;
         const place = rows.place(id);
         const root = place.root;
@@ -230,7 +231,7 @@ export class Variables {
             const slot = source.slot(id);
             if (this.blocks.at(position) === 0 || !isTemporary(slot) || !slot.content.owned() || !source.holds(id)) continue;
             const limit = levels.scope(outline, slot.scope);
-            let spot = new Spot(this.blocks.at(position) - 1, this.positions.at(position));
+            let spot = new Location(this.blocks.at(position) - 1, this.positions.at(position));
             while (spot.block !== limit && left.at(spot.block) !== 0) spot = levels.around(spot);
             if (spot.block + 1 === this.blocks.at(position)) continue;
             this.spread.replace(position, 1);
@@ -291,10 +292,10 @@ export class Variables {
     beginsAt(slot: SlotId, id: OperationId): boolean { return this.begins(slot) && this.writers.at(slot.position) === id.position + 1; }
 
     // A slot from the list of mentions has a declaration point.
-    home(slot: SlotId): Spot { return new Spot(this.blocks.at(slot.position) - 1, this.positions.at(slot.position)); }
+    home(slot: SlotId): Location { return new Location(this.blocks.at(slot.position) - 1, this.positions.at(slot.position)); }
 
     // Null for a slot that no operation mentions.
-    at(slot: SlotId): Spot | null {
+    at(slot: SlotId): Location | null {
         const block = this.blocks.at(slot.position);
         return block === 0 ? null : this.home(slot);
     }

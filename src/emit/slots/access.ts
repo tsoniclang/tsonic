@@ -1,8 +1,8 @@
 import type { Id } from "@base/identity/id";
-import { Edge, wayCompleted } from "@core/bodies/edge";
+import { Edge, wayClosed, wayCompleted, wayLeft } from "@core/bodies/edge";
 import { type Use, usePut, type Verified } from "@core/bodies/verified";
 import { FirstStore } from "@core/bodies/release";
-import { Next, Possible, Replace, Suspend } from "@core/bodies/ways";
+import { Next, Possible, Replace, type StartId, Suspend } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { Place } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
@@ -56,6 +56,32 @@ export function occupied(code: Verified, id: OperationId): boolean {
         const key = code.at(starts, i);
         if (!is<Replace>(code.start(key).site) || !is<Possible>(code.answer(key))) continue;
         if (!is<FirstStore>(code.replaced(key))) return true;
+    }
+    return false;
+}
+
+// On the closed edge the loop already owns this child through head.inner.
+export function outstanding(code: Verified, close: StartId): SlotId | null {
+    const site = code.start(close).site;
+    if (!is<Edge>(site) || !site.way.same(wayClosed)) return null;
+    const starts = code.starts(site.operation);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        if (!is<Suspend>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+        const frame = code.frame(start);
+        if (frame.close.same(close)) return frame.outstanding;
+    }
+    return null;
+}
+
+// A normal jump inside an entry group cannot consume closing state.
+export function leavesClosing(code: Verified, id: OperationId): boolean {
+    const starts = code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const key = code.at(starts, i);
+        const start = code.start(key);
+        const site = start.site;
+        if (start.closing !== null && is<Edge>(site) && site.way.same(wayLeft) && is<Possible>(code.answer(key))) return true;
     }
     return false;
 }

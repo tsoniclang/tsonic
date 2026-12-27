@@ -6,7 +6,7 @@ import type { OperationId, OperationRow } from "@core/operations/operation";
 import type { ScopeExit } from "@core/bodies/release";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { Outline, Spot } from "@program/rows/outline";
+import { Outline } from "@program/rows/outline";
 import { project, type Projection } from "@program/targets/control/releases";
 import { guarded } from "../control/finalizer.js";
 import { Appends } from "./append.js";
@@ -75,7 +75,7 @@ export class Plan {
         const projection = project(source.program, source.layout.bodies, source.body, retained);
         cross(source, outline, projection);
         const variables = new Variables(source, outline, levels, projection, literals);
-        let homes = new Homes(source, outline, levels, points, variables);
+        let homes = new Homes(source, outline, levels, variables);
         homes.join(spaces);
         for (let position: uint32 = 0; position < source.code.body.slotCount(); position += 1) {
             const slot = new Id<Slot>(position);
@@ -108,8 +108,7 @@ export class Plan {
                 if (this.points.within(at).last > this.points.within(id).last) return true;
                 through = true;
             } else if (is<Choose>(around)) {
-                const last = new Spot(block, this.outline.size(block) - 1);
-                if (!source.completes(this.outline.operation(source.code.body, last))) through = false;
+                if (!source.completes(this.levels.last(block))) through = false;
             }
         }
     }

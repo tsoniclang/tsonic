@@ -2,18 +2,17 @@ import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
-import { Protect } from "@core/operations/control";
+import { Possible, Suspend } from "@core/bodies/ways";
+import type { SupportId, Verified } from "@core/bodies/verified";
 import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
 import type { PlaceId } from "@core/storage/place";
-import type { LivePlace } from "@core/bodies/release";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Move, Write } from "@core/operations/transfer";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import type { Levels } from "./level.js";
-import type { Points } from "./point.js";
 import type { Source } from "../frame/source.js";
 import type { Spaces } from "./space.js";
 import type { Variables } from "./variable.js";
@@ -23,14 +22,12 @@ class Known {
     readonly source: borrow<Source, source>;
     readonly outline: borrow<Outline, outline>;
     readonly levels: borrow<Levels, levels>;
-    readonly points: borrow<Points, points>;
     readonly variables: borrow<Variables, variables>;
 
-    constructor(source: Source, outline: Outline, levels: Levels, points: Points, variables: Variables) {
+    constructor(source: Source, outline: Outline, levels: Levels, variables: Variables) {
         this.source = source;
         this.outline = outline;
         this.levels = levels;
-        this.points = points;
         this.variables = variables;
     }
 }
@@ -41,16 +38,15 @@ export class Homes {
     private stores: Uint32Vector;
     private fields: Uint32Vector;
 
-    constructor(source: Source, outline: Outline, levels: Levels, points: Points, variables: Variables) {
-        const known = new Known(source, outline, levels, points, variables);
+    constructor(source: Source, outline: Outline, levels: Levels, variables: Variables) {
+        const known = new Known(source, outline, levels, variables);
         const count = source.code.body.slotCount();
         this.stores = zeros(count);
         this.fields = zeros(count);
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
             this.moved(known, id);
-            if (points.count !== 0) this.suspended(known, id);
+            if (source.suspends()) this.suspended(source, id);
         }
-        if (points.count !== 0) this.across(known);
         const inputs = source.code.body.inputs;
         for (let position: uint32 = 0; source.suspends() && position < inputs.count; position += 1) {
             this.fields.replace(source.code.body.at<Slot>(inputs, position).position, 1);
@@ -106,45 +102,35 @@ export class Homes {
         }
     }
 
-    // What the shared compiler names, and the error of a handler that stands behind its `try`.
-    private suspended(this: mut<Homes>, known: Known, id: OperationId): void {
-        const live = known.source.code.facts.operations.at(id).live;
-        for (let position: uint32 = 0; position < live.count; position += 1) {
-            const row = known.source.code.livePlace(known.source.code.facts.pool.at<LivePlace>(live, position));
-            const root = known.source.place(row.place).root;
-            if (is<Id<Slot>>(root)) this.fields.replace(root.position, 1);
-        }
-        const operation = known.source.code.body.row(id).operation;
-        const handler = is<Protect>(operation) ? operation.handler : null;
-        if (handler !== null && known.points.inside(known.source.code.body, handler.body).any()) this.fields.replace(handler.error.position, 1);
+    // Each saved pointer and every live parent must still point into the same storage when the frame resumes.
+    private pin(this: mut<Homes>, source: Source, place: PlaceId): void {
+        const root = source.place(place).root;
+        if (is<Id<Slot>>(root)) this.fields.replace(root.position, 1);
     }
 
-    // The slots that are used on both sides of a point. An operation with a point inside is on both sides of it.
-    private across(this: mut<Homes>, known: Known): void {
-        let firsts = zeros(this.fields.count());
-        let lasts = zeros(this.fields.count());
-        for (let row: uint32 = 0; row < known.variables.mentions.count(); row += 1) {
-            const slot = known.variables.mentions.slot(row);
-            const home = known.variables.home(slot);
-            const spot = known.variables.mentions.spot(row);
-            const at = known.levels.project(spot, home.block);
-            const inner = at.position !== spot.position;
-            const point = known.points.within(known.levels.at(at)).any();
-            const start = at.position * 2;
-            const first = point && !inner && known.variables.mentions.behind(row) ? start + 1 : start;
-            const last = point && inner ? start + 1 : first;
-            if (firsts.at(slot.position) === 0 || first + 1 < firsts.at(slot.position)) firsts.replace(slot.position, first + 1);
-            if (last + 1 > lasts.at(slot.position)) lasts.replace(slot.position, last + 1);
+    private preserve(this: mut<Homes>, source: Source, first: SupportId): void {
+        let id: SupportId | null = first;
+        while (id !== null) {
+            const support = source.code.support(id);
+            this.pin(source, support.backing);
+            id = support.needsParent ? support.parent : null;
         }
-        for (let position: uint32 = 0; position < firsts.count(); position += 1) {
-            if (firsts.at(position) === 0) continue;
-            const first = firsts.at(position) - 1;
-            const start = (first - first % 2) / 2;
-            const id = known.levels.ordered(start);
-            // The first point at or behind the first use.
-            const here = first % 2 === 0 && known.points.within(id).any();
-            const next = here ? start + 1 : known.points.next(id);
-            if (next !== 0 && lasts.at(position) - 1 >= (next - 1) * 2 + 1) this.fields.replace(position, 1);
+    }
+
+    // Take the union of storage requirements across actual suspensions. Ready and outstanding use the frame header.
+    private suspended(this: mut<Homes>, source: Source, id: OperationId): void {
+        const code: borrow<Verified> = source.code;
+        const starts = code.starts(id);
+        for (let i: uint32 = 0; i < starts.count; i += 1) {
+            const start = code.at(starts, i);
+            if (!is<Suspend>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+            const live = code.frame(start).live;
+            for (let j: uint32 = 0; j < live.count; j += 1) {
+                const row = code.livePlace(code.at(live, j));
+                this.pin(source, row.place);
+                for (let k: uint32 = 0; k < row.indices.count; k += 1) this.fields.replace(code.at(row.indices, k).position, 1);
+                for (let k: uint32 = 0; k < row.supports.count; k += 1) this.preserve(source, code.at(row.supports, k));
+            }
         }
     }
 }
