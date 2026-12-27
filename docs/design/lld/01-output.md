@@ -430,7 +430,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `fault` | `Failure` holds report, source site and reporting status. Close belongs to the frame and route in part 5. | `text` for its text |
 | `place` | `inside` for an `Option`; `at` and `at_mut` for an element that is checked already; `take`, `fill` and `exchange` for a place that Rust does not follow | |
 | `space` | `Space`: storage of a variable that is empty on some ways | |
-| `function` | `Function`, `Code` and the owned adapter `Held` for the call interval | `fault` |
+| `function` | `Function`, `Code` and `Held` for the full native ownership interval | `fault` |
 | `guard` | `native`: guard native calls, future polls, iterator steps and destruction; `Sent`: a value whose way to another thread is proved; `Fixed`: a constant that Rust would not take as `static` | |
 | `unknown` | `Unknown` and its questions | `text` |
 | `number` | conversions with a check, checked arithmetic, powers, shifts | `fault` |

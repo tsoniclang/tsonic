@@ -129,7 +129,7 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | `impl Trait`, `T: Trait` as an input | the types that `bounds` knows, below | |
 | `impl Fn(A) -> R` and the like | a function type | section 7 |
 | `impl Future<Output = T>`, `async fn` | `Task<T>` | Exclude captured call loans by proof. An async function captures its inputs. Require section 7's close recipe. |
-| `impl Iterator<Item = T>` or implementing class | `Sequence<T>` | Wrap with explicit close. Exclude retained call loans by contract, including captured type arguments. Check callbacks separately under section 7. |
+| `impl Iterator<Item = T>` or implementing class | `Sequence<T>` | Apply section 7 on close. Exclude retained call loans by contract, including captured type arguments. Check callbacks separately under section 7. |
 | `const` with a value of a scalar or a text | a constant | |
 | other `const`, `static` | a function that reads it | |
 | `Box<T>`, `Rc<T>`, `Arc<T>`, `Cow<T>` with a type of a crate inside | a class of this library with its own functions | none |
@@ -183,7 +183,7 @@ This table describes Rust provider discovery before checking. It is not input to
 | `thread` | `any` where justified by the platform contract. Keep thread affinity independent of `Send`. Missing evidence in a source declaration gives EXTERNAL02. Preserve an unsupported requirement in a crate description for LINK10 at use. |
 | `sendable`, `shareable` | `Send`, `Sync`, which `rustdoc` gives for each struct also if the compiler has derived them: `yes`, `no`, or `if` with a bound |
 | `takes` | `any` |
-| `calls` of a function | Fn permits overlap, FnMut repeated use, FnOnce at most one. None proves timing. Require evidence of invocation only within this call or report RUST_LINK there. |
+| `calls` of a function | Fn permits overlap, FnMut repeated use, FnOnce at most one. None proves timing. Use the declared contract or conservative effects, including possible retention. |
 | `accepts` | `passes` for a checked promise to return the callback failure unchanged. A native handling policy needs its own evidence. Otherwise `no`. |
 | `reenters` | `yes` unless a stronger contract rules out reentry |
 
@@ -196,12 +196,12 @@ Use part 24 Supply over selected external applications. At each used position re
 | Checked information | Native implementation |
 | --- | --- |
 | described, unsupported, condition | honor the declared and default rules. Retain the supplied reason and site on refusal. Bind a condition to the specific native use. |
-| mayFail, executionMayFail, closeMayFail | Bind entry, delivery and explicit close separately. For any external task or producer require a close adapter, including for an infallible close, or give RUST_LINK at the call. |
+| mayFail, executionMayFail, closeMayFail | Bind entry, delivery and explicit close separately. Native Drop supplies infallible close even when closeMayFail. If more work or an error is due, require the provider’s close binding at the call. Propagate its outcome before guarded destruction. |
 | returns, independent, device | respect divergence and thread restrictions. For device-only execution use part 9. |
 | receiver and inputs | check receiver separately. Use normalWrite or failureWrite on the selected exit. None leaves storage intact, Contents permits inner changes, Replace needs a whole-value binding. |
 | retained, plain | check Rust lifetimes and actual native form. Reject an escaping temporary or incompatible plain ABI. |
 | condition, allowedValues | preserve AboveMinimum or Residual and the supplied Text, Number (decimal spelling) or Truth constraints. Do not filter the program a second time. |
-| calls and numbered places | Honor checked status, overlap, positions and kernel role. Refuse later or unproved callback use with RUST_LINK at the call. |
+| calls and numbered places | Honor checked timing, overlap, positions, failure, thread and kernel role. Validate retained closures as below. |
 
 For example, a file reader with a direct error exit can use this form.
 
@@ -229,8 +229,8 @@ For example, a file reader with a direct error exit can use this form.
 
     native(|| each(&*rows, |n| unsafe { (f.call())(f.environment(), n) }));
 
-- The inputs of the closure get the conversions of results, and its result that of an input. Resolve Fn, FnMut and FnOnce at the conversion leaf, including a function returned by a callback or held in a transferred container. A function flowing in from Rust requires a separate ownership and failure contract for its environment. Refuse it until that contract is available.
-- A native closure can borrow the caller's handle only through this invocation. Require proof against retention. Rust owns the adapter.
+- The inputs of the closure get the conversions of results, and its result that of an input. Resolve Fn, FnMut and FnOnce at the conversion leaf, including a function returned by a callback or held in a transferred container. A returned native Function must bind its environment, invocation and release contracts. Use its code table. A bare Rust closure needs equivalent evidence.
+- An adapter borrowing the caller’s handle may run only during the invocation. For later calls require an owned input, permitted retention, a Rust `'static` parameter and independent backing for the actual environment, including erased loans. Check the thread and any Send or Sync requirement. Report RUST_LINK at a use missing that evidence.
 - Compare callback inputs by position, ignoring synthetic Rustdoc parameter names.
   When Rust supplies `String` or `Option<String>` to a read parameter,
   convert to an owned temporary and lend it only for the invocation.
@@ -239,7 +239,7 @@ For example, a file reader with a direct error exit can use this form.
   The callback must return `Result<T, tsonic_runtime::Failure>` to carry
   a failure across this boundary.
 - Pass a callback failure unchanged where required. Use the exact call rule for the allowed lifetime and overlap.
-- Take an owned callback once and finish it within this call. Bind a reporting path for a fallible end.
+- Move an owned callback into `Held` once. The native closure may call it repeatedly as allowed. Its last owner ends it on drop and reports a failed end to the loop. For `accepts: native` the native caller receives the failure.
 - A panic in the crate while a function of the program is running ends at the `native` around the outer call. A function of the program itself never panics.
 
 ## 8. Native files
@@ -292,8 +292,8 @@ its actual path in the Cargo inputs.
   | `x: owned<string>`, `x: owned<Position>` | `x: Text`, `x: Position` by value, including nullable forms |
   | result `borrow<T, x>` | `&'a T` with the lifetime of `x` |
   | can fail | `Result<T, E>` with any `E`, best `Failure`. A function without `Result` is allowed too. |
-  | `Task<T>` | async fn or future with section 7 close. Result around a future covers entry failure. |
-  | `Sequence<T>`, `AsyncSequence<T>` | next or async next plus explicit close, including unstarted and pending requests |
+  | `Task<T>` | async fn or future. Drop closes it unless the binding supplies more work. Result around a future covers entry failure. |
+  | `Sequence<T>`, `AsyncSequence<T>` | next or async next. Close under section 7, including unstarted and pending requests |
   | `f: (n: int32) => void` | `impl FnMut(i32) -> Result<(), Failure>` |
   | type parameter `T` | a type parameter with bounds from section 7 |
 
@@ -343,7 +343,7 @@ Use the published Program and its selection for the checked interface.
 | Native argument bound in that recipe | require the trait at the indicated type argument path of each selected application |
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
-| `linkNeeds(options, error, completion, close, safety)` | Bind entry and completion conversions, the immediate close adapter with its error conversion, and declared safety. Use null where no such phase exists. A missing required binding gives RUST_LINK. |
+| `linkNeeds(options, error, completion, close, safety)` | Bind entry and completion conversions and call safety. A close path names the immediate adapter returning Result<(), Failure> with provider errors converted. Null selects ordinary destruction for native futures and iterators. A runtime producer already has its own close. |
 | `linkField(options, id, source, native)` | a public field of an external value class, with both its source and Rust names |
 | `linkCloneOn(options, id, position)` | Each listed type argument must provide Clone for a conditional Clone implementation. Check the closed application. A specialized impl proves nothing about other applications. |
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
@@ -351,7 +351,7 @@ Use the published Program and its selection for the checked interface.
 
 The command supplies templates. The Rust adapter instantiates each used application once in declared argument order and checks conversions, effects and bounds at that use. Compare a native file's concrete signature to the same instantiation. Emit only after all selected applications agree. The command and writer never compete to choose a provider.
 
-For `defer(f)` implemented by `once_with(f)`, a later next would invoke f. Refuse at defer even without a static bound. Native runtime handlers in part 5 do not license retained Tsonic callbacks.
+For `defer(move(f))` bound to `once_with(f)`, transfer an independent callback under section 7. The next request may call it once. Dropping the iterator before next still ends it. A captured local loan cannot satisfy this binding.
 
 The Rust reader describes provider signatures before checking. Keep its internal rustdoc records out of emission.
 
@@ -361,7 +361,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | --- | --- |
 | the description of a small crate with every row of sections 5 and 6, and calls of them | libraries |
 | the shared compiler accepts every declaration that the reader makes for `std` | libraries |
-| part 0 origin extents and roots, `slot(&mut x)` writes through, delayed callback and missing close refusals, one link for two applications | libraries |
+| part 0 origin extents and roots, `slot(&mut x)` writes through, retained callbacks, failed ends, Drop and explicit close, one link for two applications | libraries |
 | two versions of one crate in one program; a crate under another name; a crate with features | command |
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
 | a native file with a wrong input, result or error, and one that is missing | command |
@@ -398,12 +398,11 @@ points inside a converted temporary has no form.
 
 For a reached native operation read the checked signature, receiver,
 origins and three failure phases from its external row. Get ABI spellings
-and native bounds from the provider. Compare the forms after substituting closed type arguments
-origins. Compare the forms after substituting closed type arguments
+and native bounds from the provider. Preserve `/// tsonic:loop` for part 5.
+Compare the forms after substituting closed type arguments
 and renaming origin parameters by position. Names of fields are
 significant. Use the declared effects of a native operation after
-checking the Rust signature. Preserve the declaration site on any
-refusal. Library features apply to files, before the name lookup.
+checking the Rust signature. Locate binding failures as in section 8. Library features apply to files, before the name lookup.
 
 Resolve inherited edition, rust-version and dependencies from package.workspace or the nearest [workspace]. Register its manifest, resolve paths and patches at the declaring root, merge features and check the installed runtime path and version. Use the Cargo metadata workspace root for probes.
 Validate non-ASCII path segments with Unicode 17 XID_Start and XID_Continue, excluding join controls. Show the expected declaration and the Rust signature together for mismatches.
@@ -558,4 +557,4 @@ For a Rust `'static` argument check the concrete Rust representation, including 
 
 ## Native ownership and initialization
 
-Keep a native handle in its typed owner after a successful acquisition. Check the status, extent, initialization and lifetime required by the binding before exposing a Rust value. A callback borrows its registered context only for the interval guaranteed by the native library. Isolate each foreign operation, erased call, pin projection and transfer of uninitialized storage with its local safety reason. Use safe operations on typed values between those boundaries. Do not introduce a copy, extra allocation, second observable check or different release order to hide a native obligation.
+Keep a native handle in its typed owner after a successful acquisition. Check the status, extent, initialization and lifetime required by the binding before exposing a Rust value. A callback has its checked ownership interval from section 7. Isolate each foreign operation, erased call, pin projection and transfer of uninitialized storage with its local safety reason. Use safe operations on typed values between those boundaries. Do not introduce a copy, extra allocation, second observable check or different release order to hide a native obligation.

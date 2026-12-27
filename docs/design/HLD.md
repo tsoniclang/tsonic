@@ -23,7 +23,7 @@ The following native forms keep these checks in the generated crate.
 
 Use the supplied operations even when Rust would allow an extra bit copy. Native layout and the cost of a Rust destructor confer no rights.
 
-**Native callbacks.** Bind `Fn`, `FnMut` or `FnOnce` only with evidence that calls stay within the native call. Otherwise give RUST_LINK there. See [values](lld/04-functions.md#6-function-values) and [links](lld/06-libraries.md#7-links-and-calls).
+**Native callbacks.** Lend a callback during a call. Transfer an independent owned callback for later use under its checked timing, thread and failure contract. See [values](lld/04-functions.md#6-function-values) and [links](lld/06-libraries.md#7-links-and-calls).
 
 **Build boundary.** The user sets up Cargo and owns Cargo.toml. Tsonic build writes target files, prints the next command and stops. The user invokes Cargo to fetch, compile, run or publish. Tsonic forwards no options and may invoke platform tools only to inspect imported types.
 
@@ -152,7 +152,7 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 
 ## 6. Observable choices
 
-Part 0, Where targets may differ, governs Rust. Round separately, use native power and poll ready work inline. Wait for main, drain background work transitively on success and close it on failure.
+Part 0, Where targets may differ, governs Rust. Round separately, use native power and poll ready work inline. Drain after success or an accepted failure. The first unhandled failure closes all remaining work, including a waiting main.
 
 Close immediately on the owning thread. Use the iterator close error on collision. Capture a foreign message at delivery to program code, under part 0, Foreign results. See parts 4–6.
 

@@ -133,7 +133,7 @@ starts another. Call a Rust export without an installed loop.
 | `holes`, `lent`, `weak`, `deep` | moves out of places, loans out of blocks, weak owners, 300,000 values inside of each other |
 | `closing`, `tasks`, `loops`, `background` | [part 5, section 12](05-tasks-and-threads.md#12-tests) |
 | `early`, `latefault`, `stuck`, `handler`, `cleanup`, `events` | eager entry, failure, pending without a fabricated error, provider events and disposal |
-| `foreign` | callbacks during the call, rejected retained callbacks and missing close |
+| `foreign` | borrowed and retained callbacks, failed release on drop, missing lifetime evidence, default and fallible close |
 | `panic` | a panic of a crate on four kinds of threads, in both forms of panic |
 | `exports` | a library called from Rust: every form of an input and a result, on a thread with a loop and on one without |
 

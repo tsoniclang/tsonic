@@ -103,7 +103,7 @@ Each thread that runs tasks has one `Loop`. Its address is in a variable of the 
   and subtract it from a later reading to measure one interval.
 - The order in which two ready tasks go on is not specified, and a program must not rely on it.
 
-Read part 24 `startsTask` and `uses(constants, externals)` for loop dependencies, including releases and indirect calls. Mark links needing the loop. Static cells need no context. Host wrappers install or reuse the thread-local loop before activation. A missing host context cannot introduce a program failure.
+Read part 24 `startsTask` and `uses(constants, externals)` for loop dependencies, including releases and indirect calls. Mark links needing the loop, including synchronous registrations declared by a Rustdoc line `/// tsonic:loop`. Static cells need no context. Host wrappers install or reuse the thread-local loop before activation. A missing host context cannot introduce a program failure.
 
 ## 6. Closing
 
@@ -164,7 +164,7 @@ Native tasks can wrap futures with wait and close adapters. These functions show
     // names.ts:    export declare function lookup(name: string): Task<string[]>;
     pub async fn lookup(name: Text) -> Result<Vec<Text>, std::io::Error> { wait::work(move || addresses(&name))?.await }
 
-Use part 6's panic guard and provider loans. Bind an explicit close adapter for each external task or producer, including an unopened one, or give RUST_LINK at the call. Capture a provider error's text only on delivery under part 0, Foreign results.
+Use part 6's panic guard and provider loans. Close a native future or iterator by dropping it in place under the guard. This is infallible. Use the provider’s immediate close operation first where it has other work or an error to deliver. Include unopened producers. Capture a provider error's text only on delivery under part 0, Foreign results.
 
 | `tsonic_runtime::wait` | What it does |
 | --- | --- |
@@ -253,7 +253,7 @@ Use the checked transfer rights and part 24 payload crossing. Check Rust Send, S
 
 Call main once on the first thread through `start::run` or `start::run_task`. Await any returned task. For library wrappers see part 1.
 
-Apply part 0, Where targets may differ and Results. Drain on success or immediately close on failure. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
+Apply part 0, Where targets may differ and Results. Drain after success or an accepted failure. On the first unhandled main, task or end error close pending main and remaining tasks. No later acceptance cancels shutdown. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
 
 Export a started Task as a native handle tied to the host's runtime context. Keep any backing loans alive through completion or disposal. The host can explicitly close and receive its failure.
 
