@@ -161,7 +161,7 @@ Inline the strong and weak handle clones and the short path through
 The final claim still calls the stored release function exactly once.
 Execute each Bound per part 0, including test builds.
 
-Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. Keep correctness, conformance and readable source.
+Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. For `counted` and `removals` use the two-buffer ordered map on both sides. An unordered table omits the required insertion order. For `nested` start and wait for a public task on both sides. Measure frame sizes before that adapter.
 
 Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
@@ -214,7 +214,7 @@ For a checked read, inspect the emitted path too. One comparison selects
 failure or one read of the requested element. Never initialize a temporary
 to zero or form a pointer to a substitute element.
 
-- For every existing timing pair, run its same calls separately in release with `support/heap.rs`. Warm both, observe one complete invocation per side including disposal, compare answers and report the difference of the allocation counter for each side. Require no more allocations than handwritten Rust apart from a sequence block. Keep the allocator out of the timing binary. Check `await one()` without a separate handle and `[...move(xs)]` without an element pass.
+- For every existing timing pair, run its same calls separately in release with `support/heap.rs`. Warm both, observe one complete invocation per side including disposal, compare answers and report the difference of the allocation counter for each side. Require no more allocations than handwritten Rust apart from one sequence block for `passed`, `stored` and `throwing`, and one initial list block in `middle`. Its prefix precedes the fallible slice. The handwritten client allocates once after the slice. For the three deferred asynchronous pairs report counts alongside times. Only answers and actual turns gate them. Keep the allocator out of the timing binary. Check `await one()` without a separate handle and `[...move(xs)]` without an element pass.
 - **Size of a frame.** Measure the generated and handwritten `nested` futures with `size_of_val` before polling. The generated frame may be at most 1.5 times the handwritten size.
 - **Time of the build.** The lines for each second of `rustc` are recorded for the compiler, and a run that is 1.5 times slower than the recorded one is looked at.
 
