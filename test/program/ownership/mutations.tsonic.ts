@@ -1,6 +1,10 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { Join } from "../../../src/core/operations/build.js";
+import { below, Bound, Find, through } from "../../../src/core/operations/compute.js";
+import { NamedElement, OtherElements, UnpackList } from "../../../src/core/operations/parts.js";
+import { Split } from "../../../src/core/operations/split.js";
 import { BreakExit, ContinueExit, Leave, Loop, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { type Operation, type OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import { AggregateConstant, CallableConstant, ChangedElement, type Constant, FilledConstant, StaticConstant, TextConstant } from "../../../src/core/storage/constant.js";
@@ -9,16 +13,16 @@ import { CallSignature, Input } from "../../../src/core/storage/signature.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { LoopMark, ScopeMark, rootScope } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { Place, type Step } from "../../../src/core/storage/place.js";
+import { ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
-import { CaptureSlot, InputSlot, Slot, localSlot } from "../../../src/core/storage/slot.js";
+import { CaptureSlot, InputSlot, Slot, localSlot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { move, type mut, type uint32 } from "../../../src/platform/core.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
 import { matchesRequirement, validValueGraph } from "../../../src/program/assembly/validation.js";
 import type { ResultBinding } from "../../../src/types/rows/origins.js";
 import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { validLocals, validTree } from "../../../src/verify/checks/coverage.js";
+import { validLocals, validOperands, validTree } from "../../../src/verify/checks/coverage.js";
 
 function add(rows: mut<BodyRows>, op: Operation): OperationId {
     return rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), op));
@@ -34,6 +38,7 @@ export function loopTree(change: string): boolean {
     let rows = new BodyRows();
     rows.scopes.add(new ScopeMark());
     const empty = new Block(0, 0);
+    if (change === "overrun") return validTree(rows, new Block(0xffff_ffff, 2));
     if (change === "empty") return validTree(rows, empty);
     const mark = rows.loops.add(new LoopMark());
     const outer = change === "wrong mark" ? new Id<LoopMark>(1) : mark;
@@ -68,9 +73,9 @@ export function localRows(change: string): boolean {
     const capture = rows.slots.add(new Slot(new CaptureSlot(change === "capture index" ? 1 : 0), type, ownedPassing, null, root));
     const scope = change === "owner scope" ? new Id<ScopeMark>(2) : root;
     const local = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, scope));
-    const steps = change === "step" ? rows.pool.single(new Id<Step>(0)) : new Run<Step>(0, 0);
+    const steps = change === "step run" ? new Run<Step>(0xffff_ffff, 1) : change === "step" ? rows.pool.single(new Id<Step>(0)) : new Run<Step>(0, 0);
     rows.places.add(new Place(change === "slot" ? new Id<Slot>(3) : local, steps, type));
-    const inputs = change === "absent input" ? new Run<Slot>(0, 0) : rows.pool.single(input);
+    const inputs = change === "input run" ? new Run<Slot>(0xffff_ffff, 1) : change === "absent input" ? new Run<Slot>(0, 0) : rows.pool.single(input);
     const captures = rows.pool.single(capture);
     const body = new Body(move(rows), inputs, captures, null, new Block(0, 0));
     return validLocals(body);
@@ -83,7 +88,9 @@ export function constantGraph(change: string): boolean {
     const type = new Id<TypeRow>(0);
     const first = new Id<Constant>(0);
     const second = new Id<Constant>(1);
-    if (change === "self" || change === "cycle" || change === "forward") {
+    if (change === "component run") rows.constants.add(new AggregateConstant(type, new Run<Constant>(0xffff_ffff, 2)));
+    else if (change === "change run") rows.constants.add(new FilledConstant(type, new Run<ChangedElement>(0xffff_ffff, 2)));
+    else if (change === "self" || change === "cycle" || change === "forward") {
         const edge = rows.pool.single(change === "self" ? first : second);
         rows.constants.add(new AggregateConstant(type, edge));
         if (change === "cycle") rows.constants.add(new AggregateConstant(type, rows.pool.single(first)));
@@ -129,7 +136,78 @@ export function method(change: string): boolean {
     if (change !== "arity") {
         actual.append(rows.inputs.add(new Input(change === "input" ? seen : type, change === "mode" ? readPassing : ownedPassing)));
     }
-    const implementation = new CallSignature(rows.pool.run(actual), change !== "receiver", change === "result" ? seen : type,
+    const run = change === "input run" ? new Run<Input>(0xffff_ffff, 2) : rows.pool.run(actual);
+    const implementation = new CallSignature(run, change !== "receiver", change === "result" ? seen : type,
         change === "access" ? readPassing : ownedPassing, change === "origins" ? new Id<ResultBinding>(1) : origins);
     return matchesRequirement(rows, seen, concrete, signature, implementation);
+}
+
+function listParts(rows: mut<BodyRows>, change: string): UnpackList {
+    const first = new Id<Slot>(1);
+    const second = new Id<Slot>(2);
+    let names = new IdList<NamedElement>();
+    names.append(rows.elements.add(new NamedElement(1, first)));
+    const position: uint32 = change === "reversed" ? 0 : change === "outside" ? 3 : 2;
+    const other = rows.elements.add(new NamedElement(position, change === "aliased output" ? first : second));
+    names.append(change === "missing element" ? new Id<NamedElement>(2) : other);
+    const rest = new OtherElements(null, change === "tail alias" ? second : null);
+    return new UnpackList(new Id<Slot>(0), null, 3, rows.pool.run(names), rest);
+}
+
+function addJoin(rows: mut<BodyRows>, change: string): void {
+    let parts = new IdList<Taken>();
+    const constant = new Id<Constant>(0);
+    const slot = new Id<Slot>(0);
+    parts.append(rows.taken.add(change === "constants" ? constant : slot));
+    let other: Taken = new Id<Slot>(1);
+    if (change === "constants") other = constant;
+    if (change === "duplicate") other = slot;
+    if (change === "local") other = new Id<Slot>(3);
+    if (change === "unknown slot") other = new Id<Slot>(4);
+    if (change === "unknown constant") other = new Id<Constant>(1);
+    parts.append(change === "unknown taken" ? new Id<Taken>(2) : rows.taken.add(other));
+    const run = change === "bad run" ? new Run<Taken>(0xffff_ffff, 2) : rows.pool.run(parts);
+    add(rows, new Join(new Id<Slot>(change === "missing result" ? 4 : 2), run));
+}
+
+export function operands(change: string): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const type = new Id<TypeRow>(0);
+    const source = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const first = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const second = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const local = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, scope));
+    const key = new Id<Constant>(0);
+    if (change === "split" || change === "aliased split" || change === "local split") {
+        add(rows, new Split(first, change === "aliased split" ? first : change === "local split" ? local : second, source, key, true));
+    } else if (change === "list" || change === "reversed" || change === "outside" || change === "aliased output"
+        || change === "missing element" || change === "tail alias") {
+        const parts = listParts(rows, change);
+        add(rows, parts);
+    } else if (change === "presence" || change === "optional" || change === "required"
+        || change === "missing map" || change === "ambiguous find") {
+        const map = rows.places.add(new Place(local, new Run<Step>(0, 0), type));
+        add(rows, new Find(first, change === "missing map" ? new Id<Place>(1) : map, key,
+            change === "required" || change === "ambiguous find", change === "optional" || change === "ambiguous find"));
+    } else addJoin(rows, change);
+    return validOperands(rows, 1);
+}
+
+export function indexed(change: string): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const type = new Id<TypeRow>(0);
+    const index = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const other = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const at = rows.places.add(new Place(change === "other index" ? other : index, new Run<Step>(0, 0), type));
+    const zero = new Id<Constant>(0);
+    const one = new Id<Constant>(1);
+    const fixed = change === "constant" || change === "other constant";
+    const bound = new Bound(fixed ? zero : at, one, change === "through" ? through : below, true, change === "acknowledged");
+    if (change === "wrong operation") add(rows, new Leave(new ReturnExit(null)));
+    else if (change !== "no check") add(rows, bound);
+    rows.steps.add(new ElementStep(fixed ? change === "other constant" ? one : zero : index, type, change === "static" ? null : 0));
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
+    return validLocals(body);
 }

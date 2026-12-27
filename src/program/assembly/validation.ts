@@ -1,3 +1,4 @@
+import { fits } from "../../base/order/range.js";
 import { Id } from "../../base/identity/id.js";
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
@@ -12,6 +13,7 @@ import type { ProgramRows } from "../rows/program.js";
 // Only value containment must be acyclic. A callable can invoke itself, and
 // the type of an aggregate can refer to itself through an indirection.
 function components(rows: ProgramRows, graph: mut<Graph>, from: uint32, value: AggregateConstant): boolean {
+    if (!fits(value.components.first, value.components.count, rows.pool.count())) return false;
     for (let i: uint32 = 0; i < value.components.count; i += 1) {
         const to = rows.pool.at(value.components, i);
         if (to.position >= rows.constants.count()) return false;
@@ -21,6 +23,7 @@ function components(rows: ProgramRows, graph: mut<Graph>, from: uint32, value: A
 }
 
 function changes(rows: ProgramRows, graph: mut<Graph>, from: uint32, value: FilledConstant): boolean {
+    if (!fits(value.changes.first, value.changes.count, rows.pool.count())) return false;
     let last: uint32 = 0;
     for (let i: uint32 = 0; i < value.changes.count; i += 1) {
         const id = rows.pool.at(value.changes, i);
@@ -60,6 +63,8 @@ export function matchesRequirement(rows: ProgramRows, seen: TypeId, concrete: Ty
     required: CallSignature, actual: CallSignature): boolean {
     if (!required.receiver || !actual.receiver || required.inputs.count === 0) return false;
     if (required.inputs.count !== actual.inputs.count || !required.result.same(actual.result)) return false;
+    if (!fits(required.inputs.first, required.inputs.count, rows.pool.count())) return false;
+    if (!fits(actual.inputs.first, actual.inputs.count, rows.pool.count())) return false;
     if (!required.content.same(actual.content) || !required.origins.same(actual.origins)) return false;
     for (let i: uint32 = 0; i < required.inputs.count; i += 1) {
         const a = rows.pool.at(required.inputs, i);
