@@ -145,6 +145,8 @@ For a library's own native file, check its namespace against the package
 name already read for the public output. Read the root manifest once.
 If this provider needs a name and none was given, locate the declaration
 and ask for the name in package.json. An unused file needs no name.
+Filter prior output before resolving Compile paths. An explicit generated/Start.cs
+does not exist before the first build.
 Never run build targets or infer evaluated values from raw XML.
 
 1. Resolve Tsonic sources before CLR namespaces. For a reached native
@@ -198,6 +200,7 @@ Read the image as metadata only. A missing image or one older than the
 project, its evaluated imports or Compile inputs needs that build command.
 For example a reference to Lib.csproj supplies `import { Tools } from "Lib"`
 from its current Release image even when the assembly name is different.
+With `DisableTransitiveProjectReferences`, explicitly reference each project whose types the application names.
 Keep the local project and native npm suppliers of Tsonic sources out of
 this image requirement. Their declarations bind to source as in part 6.
 For a missing package asset restore the consuming project. Never bind a
