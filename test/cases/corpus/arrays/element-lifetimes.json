@@ -374,10 +374,11 @@
           "source": [
             "import { record as note, notes } from \"./boundary\";",
             "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
-            "export function run(items: mut<Item[]>): int32[] { items.clear(); return notes(); }"
+            "function clear(items: mut<Item[]>): int32[] { items.clear(); return notes(); }",
+            "export function run(): int32[] { let items: Item[] = []; return clear(items); }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": [], "with": [[]], "evaluation": "CONST03"}]
+          "calls": [{"call": "run", "gives": [], "evaluation": "CONST03"}]
         }
       ]
     }

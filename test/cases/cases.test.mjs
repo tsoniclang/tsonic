@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { evaluationProblems } from "./evaluation.mjs";
 import * as host from "@tsonic/host";
 import { describedAttribute } from "./attributes.mjs";
-import { current, outcomeOf } from "./current.mjs";
+import { compiler as using, current, outcomeOf } from "./current.mjs";
 import { formOf } from "./comparison/forms.mjs";
 import { intended, reasonOf } from "./comparison/intended.mjs";
 import { judge } from "./comparison/judge.mjs";
@@ -147,6 +147,31 @@ test("a checked program reaches emission once and every call has one answer", as
         const result = await runCalls(compiler, [row], { runAll: () => [Array(count).fill({})] });
         assert.deepEqual([checked, emitted, result.ran, result.wrong.length], [1, 1, 1, count === 1 ? 0 : 1]);
     }
+});
+
+test("emission takes three arguments and a native caller receives only call inputs", async () => {
+    const source = "export function f(n: int32): int32 { return n; }";
+    const calls = [{ call: "f", with: [4], gives: 4 }, { call: "f", with: [5], gives: 5 }];
+    const content = { library: true, source, accepted: ["f"], calls };
+    const requests = [{ call: "f", with: [4] }, { call: "f", with: [5] }];
+    const engine = using(host, (...args) => {
+        assert.equal(args.length, 3);
+        assert.deepEqual(args.slice(1), [0, ["f"]]);
+        return {};
+    });
+    const runAll = ([row]) => {
+        assert.deepEqual(row.calls, requests);
+        return [[{ gives: 4 }, { gives: 6 }]];
+    };
+    const result = await runCalls(engine, [{ name: "one", content }], { runAll });
+    assert.match(result.wrong[0], /call 2 f/);
+});
+
+test("the common caller constructs the empty list of a program class", async () => {
+    const sample = cases.get("arrays/element-lifetimes:cleared-only-use");
+    assert.ok(sample.calls.length && sample.calls.every(row => row.with === undefined));
+    assert.equal((await judge(current, sample)).result, "agrees");
+    assert.deepEqual(evaluationProblems(sample), []);
 });
 
 test("every case has the outcome that it says", async () => {
