@@ -321,7 +321,8 @@ An application can.
   Use `External.declaringClass` for static and instance paths, including
   static calls with no instance. Only `constructs()` selects `new`.
 - **A declared class** is a `pub struct` with the same name. The constructor is `new`. It can have a `Drop`, which runs where the plan releases the value. A class with `identity: true` implements `PartialEq`, for example with `Arc::ptr_eq`, and `===` is `==` of Rust. Without it the declaration is RUST_LINK.
-- **Rules** are in `render.rules.json`, as part 14 says. A safe function of Rust needs `requires: "nothing"` there like every other: what holds for a crate by its signature is stated here by the author.
+- **Rules** are in `render.rules.json`, as part 14 says. The author states the Tsonic caller's obligation in `requires`. A safe Rust function may still require an acknowledged lane range or pointer displacement in Tsonic. An unsafe Rust function requires a safety condition.
+- **Rust call safety.** Read `is_unsafe` from the selected Rust declaration. An absent or malformed answer is a library build error. Carry the answer through the link and use it for the adapter declaration, the native invocation and calls to the adapter. A safe declaration introduces no unsafe expression for the call. Conversions keep their own safety requirements. Never infer Rust call safety from the source obligation.
 - **Types of the program.** A native file cannot name a class, a record or a union of the program, because it has no type in the output that is stable. Such a declaration is RUST_LINK. A type argument can be passed through.
 - **Panics.** A native file is a part of what `native` surrounds. A failure that a program can handle is an `Err`.
 - **`unsafe`** in a native file is the duty of its author.
@@ -377,7 +378,7 @@ An empty type name denotes an unavailable conversion.
 | `linkActual(options, site, position, trait)` | require the trait of this type argument of a closed function |
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
-| `linkNeeds(options, error, completion)` | The immediate error conversion precedes task creation. A null completion denotes a synchronous result. Otherwise apply the completion conversion after the wait. Each conversion can be `none`. |
+| `linkNeeds(options, error, completion, safety)` | Supply `safe` or `unsafe` from the Rust declaration. Missing or unknown safety gives RUST_LINK. The immediate error conversion precedes task creation. A null completion denotes a synchronous result. Otherwise apply the completion conversion after the wait. Each conversion can be `none`. |
 | `linkField(options, id, source, native)` | a public field of an external value class, with both its source and Rust names |
 | `linkCloneOn(options, id, position)` | Each listed type argument must provide Clone for a conditional Clone implementation. Check the closed application. A specialized impl proves nothing about other applications. |
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
