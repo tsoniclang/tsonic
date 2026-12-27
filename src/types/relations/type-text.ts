@@ -1,13 +1,13 @@
-import { appendNumber } from "../../base/text/digits.js";
+import { OrderedPositions } from "../../base/order/order.js";
 import { compareScalars } from "../../base/text/text-order.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
     kindString, kindRecord, kindUnion, kindVariable, kindVoid, kindEntry } from "../domains/domains.js";
 import type { Types } from "../formation/formation.js";
-import { signedInteger, widthOf } from "../domains/numbers.js";
+import { whole } from "../domains/integers.js";
 import { typeName } from "../rows/type-names.js";
 import { StaticCalculation, ConstructorType, type PassingMode, type TypeId, type Variable } from "../rows/type-rows.js";
 import type { Scalar } from "../domains/value.js";
@@ -20,16 +20,6 @@ export interface TypeSource {
     types(): borrow<Types, this>;
     nameOf(declaration: DeclarationId): string;
     nameOfParameter(variable: Variable): string;
-}
-
-// How many of the texts come before this one. Of equal ones the first does.
-function textsBefore(texts: List<string>, position: uint32): uint32 {
-    let count: uint32 = 0;
-    for (let other: uint32 = 0; other < rowCount(texts); other += 1) {
-        const order = compareScalars(rowAt(texts, other), rowAt(texts, position));
-        if (order < 0 || (order === 0 && other < position)) count += 1;
-    }
-    return count;
 }
 
 export class TypeWriter<S extends TypeSource> {
@@ -49,13 +39,12 @@ export class TypeWriter<S extends TypeSource> {
 
     result(): string { return finishText(this.output); }
 
-    // A bit pattern that no short text describes is not shown.
     private value(this: mut<TypeWriter<S>>, value: Scalar): void {
         const logical = value.booleanValue();
         const domain = value.kind.domain();
         if (logical !== null) this.text(logical ? "true" : "false");
-        else if (domain === null || widthOf(domain) > 32 || (signedInteger(domain) && value.bits.low >= 0x8000_0000)) this.text("…");
-        else appendNumber(this.output, value.bits.low);
+        else if (domain !== null) this.text(whole(value.bits, domain));
+        else throw new Error("Expected a static argument");
     }
 
     private passed(this: mut<TypeWriter<S>>, source: S, type: TypeId, mode: PassingMode): void {
@@ -131,11 +120,10 @@ export class TypeWriter<S extends TypeSource> {
             this.left -= share - member.left;
             appendRow(texts, member.result());
         }
-        for (let place: uint32 = 0; place < rowCount(texts); place += 1) {
+        const order = new OrderedPositions(rowCount(texts), (left, right) => compareScalars(rowAt(texts, left), rowAt(texts, right)));
+        for (let place: uint32 = 0; place < order.count(); place += 1) {
             if (place !== 0) this.text(" | ");
-            for (let position: uint32 = 0; position < rowCount(texts); position += 1) {
-                if (textsBefore(texts, position) === place) this.text(rowAt(texts, position));
-            }
+            this.text(rowAt(texts, order.at(place)));
         }
         if (absent) this.text(" | null");
     }

@@ -386,6 +386,44 @@
           ]
         },
         {
+          "name": "union-in-application-zba",
+          "library": true,
+          "source": [
+            "class Z {} class B {} class A {}",
+            "function text<A>(): string { return code<() => string>({ text: \"() => nope\", types: [] })(); }",
+            "export function run(): string { return text<Z | B | A | null>(); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 69,
+              "end": 73,
+              "text": { "at": "nope", "start": 6, "end": 10 },
+              "applications": [{ "name": "text<A | B | Z | null>", "at": "text<Z | B | A | null>()", "start": 167, "end": 191 }]
+            }
+          ]
+        },
+        {
+          "name": "union-in-application-baz",
+          "library": true,
+          "source": [
+            "class B {} class A {} class Z {}",
+            "function text<A>(): string { return code<() => string>({ text: \"() => nope\", types: [] })(); }",
+            "export function run(): string { return text<B | A | Z | null>(); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 69,
+              "end": 73,
+              "text": { "at": "nope", "start": 6, "end": 10 },
+              "applications": [{ "name": "text<A | B | Z | null>", "at": "text<B | A | Z | null>()", "start": 167, "end": 191 }]
+            }
+          ]
+        },
+        {
           "name": "private-names-of-the-own-package",
           "library": true,
           "source": [

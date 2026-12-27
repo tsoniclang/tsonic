@@ -243,6 +243,47 @@
       ]
     },
     {
+      "rule": "a finding prints the exact signed or unsigned value of a static argument",
+      "cases": [
+        {
+          "name": "written-static-int8",
+          "source": "class X<N extends comptime<int8>> {} export function f(x: X<-1>): int32 { return x; }",
+          "library": true,
+          "refused": [{"code": "BODY04", "at": "x", "start": 81, "end": 82, "actual": "Nominal", "actualSource": "X<-1>", "related": [{"at": "x: X<-1>", "start": 55, "end": 63}]}]
+        },
+        {
+          "name": "written-static-uint8",
+          "source": "class X<N extends comptime<uint8>> {} export function f(x: X<255>): int32 { return x; }",
+          "library": true,
+          "refused": [{"code": "BODY04", "at": "x", "start": 83, "end": 84, "actual": "Nominal", "actualSource": "X<255>", "related": [{"at": "x: X<255>", "start": 56, "end": 65}]}]
+        },
+        {
+          "name": "written-static-int16",
+          "source": "class X<N extends comptime<int16>> {} export function f(x: X<-129>): int32 { return x; }",
+          "library": true,
+          "refused": [{"code": "BODY04", "at": "x", "start": 84, "end": 85, "actual": "Nominal", "actualSource": "X<-129>", "related": [{"at": "x: X<-129>", "start": 56, "end": 66}]}]
+        },
+        {
+          "name": "written-static-int32",
+          "source": "class X<N extends comptime<int32>> {} export function f(x: X<-3>): int32 { return x; }",
+          "library": true,
+          "refused": [{"code": "BODY04", "at": "x", "start": 82, "end": 83, "actual": "Nominal", "actualSource": "X<-3>", "related": [{"at": "x: X<-3>", "start": 56, "end": 64}]}]
+        },
+        {
+          "name": "written-static-int64",
+          "source": "class X<N extends comptime<int64>> {} export function f(x: X<-9223372036854775808>): int32 { return x; }",
+          "library": true,
+          "refused": [{"code": "BODY04", "at": "x", "start": 100, "end": 101, "actual": "Nominal", "actualSource": "X<-9223372036854775808>", "related": [{"at": "x: X<-9223372036854775808>", "start": 56, "end": 82}]}]
+        },
+        {
+          "name": "written-static-uint64",
+          "source": "class X<N extends comptime<uint64>> {} export function f(x: X<18446744073709551615>): int32 { return x; }",
+          "library": true,
+          "refused": [{"code": "BODY04", "at": "x", "start": 101, "end": 102, "actual": "Nominal", "actualSource": "X<18446744073709551615>", "related": [{"at": "x: X<18446744073709551615>", "start": 57, "end": 83}]}]
+        }
+      ]
+    },
+    {
       "rule": "static kind participates in selection; a boolean never denotes an integer or an ordinary type",
       "cases": [
         {
