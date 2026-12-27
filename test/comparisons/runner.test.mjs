@@ -157,8 +157,7 @@ test("a project observes each result in call order, including tasks and failures
     await mkdir(".temp", { recursive: true });
     const folder = await mkdtemp(resolve(".temp/client-"));
     await mkdir(join(folder, "out"));
-    const entries = ["value", "task", "fail", "nothing"].map(name => ({ name, module: "module0.mjs" }));
-    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ exports: entries }));
+    const entries = ["value", "task", "fail", "other", "nothing"].map(name => ({ name, module: "module0.mjs" }));
     await writeFile(join(folder, "out/module0.mjs"), `
         let state = 0;
         export function value(n) { return state + n; }
@@ -166,14 +165,23 @@ test("a project observes each result in call order, including tasks and failures
             return { take(receive) { queueMicrotask(() => receive({ ok: true, value: ++state })); } };
         }
         export function fail() { throw new Error("ZeroDivisor"); }
+        export function other() { throw new Error("constructor"); }
         export function nothing() {}
     `);
-    const calls = [{ call: "task" }, { call: "value", with: [41] }, { call: "fail" }, { call: "nothing" }];
-    const [run] = await runAll(folder, caseProject({ library: true, source: "", calls }));
-    assert.equal(run.status, 0, run.error);
-    assert.deepEqual(run.output.trimEnd().split("\n").map(line => JSON.parse(line)), [
-        { gives: 1 }, { gives: 42 }, { throws: "Division by zero" }, {},
-    ]);
+    const calls = [{ call: "task", gives: 1 }, { call: "value", with: [41] }, { call: "fail" }, { call: "other" }, { call: "nothing" }];
+    const project = caseProject({ library: true, source: "", calls });
+    for (const kind of ["current", "released"]) {
+        const manifest = kind === "current" ? { exports: entries } : { entries };
+        await writeFile(join(folder, "out/manifest.json"), JSON.stringify(manifest));
+        const [run] = await runAll(folder, project, kind);
+        assert.equal(run.status, 0, run.error);
+        const message = kind === "current" ? "ZeroDivisor" : "Division by zero";
+        assert.deepEqual(run.output.trimEnd().split("\n").map(line => JSON.parse(line)), [
+            { gives: 1 }, { gives: 42 }, { throws: message }, { throws: "constructor" }, {},
+        ]);
+    }
+    const other = caseProject({ library: true, source: "", calls: [{ call: "task", gives: 2 }, ...calls.slice(1)] });
+    assert.deepEqual(project.files, other.files);
 });
 
 test("a number always selects the same program with closures", () => {

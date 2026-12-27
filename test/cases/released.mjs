@@ -15,7 +15,7 @@ export async function released(directory) {
             const output = emit(api, project, [...new Set(calls.map(row => row.call))]);
             if (output.project === null) return { failed: output.diagnostic.code + " " + output.diagnostic.message };
             const answer = await callAll(await store(output.project), calls);
-            return { ...answer, calls: answer.calls?.map(row => ({ ...row, ...(faults[row.throws] === undefined ? {} : { throws: faults[row.throws] }) })) };
+            return { ...answer, calls: answer.calls?.map(row => Object.hasOwn(faults, row.throws) ? { throws: faults[row.throws] } : row) };
         },
     };
 }
