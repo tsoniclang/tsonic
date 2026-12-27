@@ -64,6 +64,8 @@ A test client imports frontend files by paths relative to the client. Test clien
 
 `test/architecture/modules.ts` reads the map and the file owners in the parts. The structure tests compare them with all source files, including the entry and the platform catalog. They check the module imports, the public boundary, and the order of layers, including type imports and re-exports. A cycle of permitted imports is a defect even if no pair of files forms a cycle. The checks cover an unlisted file, a private file used from another module, a forbidden import within a layer and a cycle. Section 10 of the high-level design governs folder names, direct units and repeated first words.
 
+For each choice or vocabulary position listed by a compiler, the shared structure check requires the named file to declare that class. Check the declaration during the same traversal that checks the owner of each construction and the uniqueness of its labels or positions. An unrelated class of the same name in another file does not satisfy the entry.
+
 The shared inspector in `test/architecture/rules.ts` checks verified-body readers in `program/targets`, `program/rows`, `program/loans`, `program/reads` and the backends. Use `Verified.reached` and `Verified.nextReached`. Never read the entry fact directly. Neither `body.operationCount()` nor `rows.operations.count()` may bound an ordinary walk, even through a local. A structural walk explicitly binds the full count as `allOperations`. A dense table can pass the count straight to `zeros`. These checks apply after verification.
 
 ## 2. Generations
