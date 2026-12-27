@@ -7,6 +7,8 @@ How Rust provider tooling obtains declarations before checking and how the nativ
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `libraries/tool` | locked Cargo metadata, compiler identity, rustdoc and signature cache I/O | reading the answer |
+| `libraries/workspace.rs` | inherited Cargo inputs and runtime dependency of the native probe | selecting dependencies |
+| `libraries/markers` | imported macro identity, sites, arguments and Rust path | checking source placement |
 | `libraries/bytes` | an input of the shared compiler from the content of a file | |
 | `libraries/json` | the form in which `cargo` and `rustdoc` answer | what the fields mean |
 | `libraries/cargo` | from a name to a crate, its version, its features and its folder | types |
@@ -24,7 +26,7 @@ How Rust provider tooling obtains declarations before checking and how the nativ
 | `src/emit/adapters/foreign` | the call with its conversions | choosing |
 | `src/emit/adapters/callback` | a function value as a closure of Rust | |
 
-`tool` is the only file outside of the language. It has one native file for Node, which is used while this repository is built, and one for Rust, which is in the finished command.
+`tool.mjs` and `bytes.mjs` serve the Node bootstrap. The Rust command uses `tool.rs` with `workspace.rs`.
 
 ## 2. Finding
 
@@ -74,7 +76,10 @@ or let a probe for a different folder satisfy the check.
   format, Rust compiler build, target, features, dependency graph,
   configuration, source and native inputs. Compare contents, including
   path dependencies and inputs to generated declarations. Include build
-  conditions and relevant environment. An unaccounted input precludes reuse.
+  conditions and relevant environment. On both snapshots include Cargo home
+  and each `.cargo/config` and `.cargo/config.toml` from the canonical invocation
+  directory through its ancestors. Register each existing file, including
+  a member's own configuration below the workspace root. An unaccounted input precludes reuse.
   Keep independent entries for distinct instances. A change invalidates the
   answer and its dependents. Publish an entry only after a successful read
   and a second check that its inputs still match.
@@ -382,7 +387,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | a library with an optional feature that is off: a program that does not reach its file builds, one that does gets the sentence of section 8 | command |
 | a panic of a crate: [part 5](05-tasks-and-threads.md#12-tests) | programs |
 | a function that a crate keeps and drops, whose release fails | programs: `foreign` |
-| stale native metadata after editing a file, dependency or target, and a build script that records invocation. A cache miss reads the crate in either command. A hit executes no build script. Without imports or native files no tool runs | command |
+| stale native metadata after adding or editing a member configuration, changing a file, dependency or target, and a build script that records invocation. A cache miss reads the crate in either command. A hit executes no build script. Without imports or native files no tool runs | command |
 
 ### Reader boundary for the command
 
