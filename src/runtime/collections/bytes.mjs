@@ -36,10 +36,15 @@ export function insertByte(list, index, value) {
     list.count += 1;
 }
 
-export function appendBytes(list, data, start, count) {
+export function appendBytes(list, data, start, count, extra = 0) {
     const end = list.count + count;
-    if (end > list.data.length) grow(list, Math.max(end, list.count * 2));
-    list.data.set(data.subarray(start, start + count), list.count);
+    const needed = end + extra;
+    if (needed > list.data.length) grow(list, Math.max(needed, list.count * 2));
+    if (count === 1) list.data[list.count] = data[start];
+    else if (count !== 0) {
+        const bytes = start === 0 && count === data.length ? data : data.subarray(start, start + count);
+        list.data.set(bytes, list.count);
+    }
     list.count = end;
 }
 

@@ -23,6 +23,7 @@ import { Arrow, Element, type FieldValue } from "../tree/expression.js";
 import { Routine } from "../tree/routine.js";
 import { Caught, Constant, Finalized, ForOf, If, Protect as Guarded, Raise, Return, type Statement, Variable } from "../tree/statement.js";
 import { build, reusesValue } from "./operations/build.js";
+import { Growth } from "./operations/growth.js";
 import { call, reusesInput } from "./operations/call.js";
 import type { Block as NativeBlock } from "../tree/block.js";
 import { Closing, unopened } from "./control/closing.js";
@@ -59,6 +60,7 @@ class Writer {
     private readonly homes: borrow<Homes, plan>;
     private readonly declarations: Declarations;
     private loops: Loops;
+    private growth: Growth;
     private index: Id<Binding> | null;
     // The item and iterable of the current loop, supplied by its Advance.
     private iteration: Constant | null;
@@ -75,6 +77,7 @@ class Writer {
         this.closing = new Closing(source, plan.outline, plan.projection);
         this.iteration = null;
         this.index = null;
+        this.growth = new Growth(source);
         this.loops = new Loops(source.code.body.loopCount());
         this.out = null;
     }
@@ -212,7 +215,15 @@ class Writer {
         const operation = row.operation;
         if (this.reuses(id, operation)) this.frame.flush();
         this.take(id);
-        if (is<Write>(operation) && this.replaces(id)) {
+        if (is<Write>(operation) && this.growth.gives(id)) {
+            const rows = this.growth.install(this.frame, this.source, id, operation);
+            if (this.replaces(id)) {
+                const store = this.frame.link.tree.block(rows);
+                this.scopes.replace(this.frame, id, store);
+            } else {
+                for (let i: uint32 = 0; i < rows.count(); i += 1) this.frame.include(rows.at(i));
+            }
+        } else if (is<Write>(operation) && this.replaces(id)) {
             const store = installation(this.frame, this.source, this.homes, operation);
             this.scopes.replace(this.frame, id, store);
         } else if (is<Transfer>(operation)) transfer(this.frame, this.source, this.homes, id, operation);
@@ -220,7 +231,7 @@ class Writer {
         else if (is<ClosureBuild>(operation)) this.closure(operation);
         else if (is<Build>(operation)) build(this.frame, this.source, this.homes, id, operation);
         else if (is<Parts>(operation)) takeApart(this.frame, this.source, this.homes, id, operation);
-        else if (is<Call>(operation)) call(this.frame, this.source, this.homes, id);
+        else if (is<Call>(operation)) call(this.frame, this.source, this.homes, id, this.growth);
         else if (is<Advance>(operation)) this.advance(id, operation);
         else if (is<Start>(operation)) start(this.frame, this.source, this.projection, id);
         else if (is<Background>(operation)) background(this.frame, this.source, operation);
@@ -346,6 +357,7 @@ class Writer {
         let id = first;
         let choose = branch;
         while (true) {
+            this.growth.choose(this.frame, id);
             const test = operand(this.frame, this.source, choose.test);
             let yes = this.part(id, wayYes, choose.yes);
             const next = alternative(this.source.code, choose.no);

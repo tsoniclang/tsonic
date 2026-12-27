@@ -14,13 +14,14 @@ import type { Taken } from "@core/storage/place";
 import { appends, type BuiltIn, builtAtomic, builtError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtMutex,
     builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyList, familyMap, familyText } from "@types/builtins/operations";
 import type { Types } from "@types/formation/formation";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowCount } from "@platform/list";
 import { returnsPlace, takesPlace } from "../../layout/loans/forms.js";
 import type { CallSignature } from "@core/storage/signature";
 import { MapShape, replaceable } from "../../layout/model/shape.js";
 import { type Expression, Sequence } from "../../tree/expression.js";
 import { create, type ExpressionId, invoke, member, nothing, reference } from "../frame/expression.js";
+import type { Growth } from "./growth.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import { append, listCall, reusesList } from "./list.js";
@@ -145,14 +146,19 @@ function returned(frame: mut<Frame>, source: Source, operation: Call, value: Exp
 }
 
 // The call of an operation of the language, or null if nothing is left to do.
-function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
-    const wanted: BuiltIn = target.operation;
-    if (wanted.same(builtMap) || wanted.same(builtSet)) return newMap(frame, source, target.type);
+function operands(frame: mut<Frame>, source: Source, operation: Call): IdList<Expression> {
     let inputs = new IdList<Expression>();
     inputs.append(behind(frame, source, inputAt(source, operation, 0)));
     for (let position: uint32 = 1; position < operation.inputs.count; position += 1) {
         inputs.append(incoming(frame, source, inputAt(source, operation, position), false).value);
     }
+    return move(inputs);
+}
+
+function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
+    const wanted: BuiltIn = target.operation;
+    if (wanted.same(builtMap) || wanted.same(builtSet)) return newMap(frame, source, target.type);
+    let inputs = operands(frame, source, operation);
     const first = inputs.at(0);
     if (wanted.family.same(familyMap) || is<MapShape>(source.layout.shapes.at(target.type))) return mapCall(frame, source, operation, target, inputs);
     if (appends(wanted)) return append(frame, source, target, inputs, takenType(source.program, source.code.body, inputAt(source, operation, 2)));
@@ -203,7 +209,7 @@ function storedTask(source: Source, id: OperationId, slot: SlotId): boolean {
     return !is<Id<Slot>>(task) || !task.same(slot);
 }
 
-export function call(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId): void {
+export function call(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, growth: Growth): void {
     const operation = source.code.body.row(id).operation;
     if (!is<Call>(operation)) throw new Error("Expected a call");
     if (replacedBy(source.code.body, operation) !== null) {
@@ -211,6 +217,12 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
         return;
     }
     const target = operation.target;
+    if (is<BuiltInTarget>(target) && growth.gives(id)) {
+        const inputs = operands(frame, source, operation);
+        for (let i: uint32 = 0; i < inputs.count(); i += 1) frame.effect(inputs.at(i));
+        growth.supplied(frame, id, target);
+        return;
+    }
     const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target) : invocation(frame, source, operation);
     if (value === null) return;
     const result = operation.result;

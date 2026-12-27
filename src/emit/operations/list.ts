@@ -76,14 +76,16 @@ function ofBytes(frame: mut<Frame>, operation: BuiltIn, inputs: IdList<Expressio
     throw new Error("Unknown operation of a list");
 }
 
-// The elements of an array, a list or a slice of the type `given` go behind the last one of the list. How many places will be
-// needed after that has no use here.
+// Byte storage can reserve the supplied space for later items of the literal.
 export function append(frame: mut<Frame>, source: Source, target: BuiltInTarget, inputs: IdList<Expression>, given: TypeId): ExpressionId {
     const shape = source.layout.shapes.at(target.type);
     if (!is<ListShape>(shape)) throw new Error("Expected a list");
     const whole = new Whole(frame, source, given, inputs.at(2));
     let all = whole.behind(frame, inputs.at(0));
-    if (shape.packed) return frame.link.invoke(runtimeAppendBytes, all);
+    if (shape.packed) {
+        all.append(inputs.at(1));
+        return frame.link.invoke(runtimeAppendBytes, all);
+    }
     const owned = target.operation.same(builtAppendOwned);
     all.append(owned ? nothing(frame.link.tree) : copierOf(frame.link, source.layout, shape.element));
     return frame.link.invoke(runtimeAppendAll, all);
