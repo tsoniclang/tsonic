@@ -255,7 +255,11 @@ Call main once on the first thread through `start::run` or `start::run_task`. Aw
 
 Apply part 0, Where targets may differ and Results. Drain after success or an accepted failure. On the first unhandled main, task or end error close pending main and remaining tasks. No later acceptance cancels shutdown. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
 
-Export a started Task as a native handle tied to the host's runtime context. Keep any backing loans alive through completion or disposal. The host can explicitly close and receive its failure.
+For an owned entry or one whose loans end on the first poll, check the host loop before transferring inputs. Export the started Task as a native handle. The host can explicitly close it and receive its failure.
+
+If the checked frame needs an input loan after suspension, export a Rust future tied to its backing. Run the body only in the client's poll. A child started inside that poll inherits the same restriction. Record one owner link per affected registration. A ready child queues its id with that owner and wakes the client. Run ready children only in the client's next poll. A checked background transfer detaches its subtree. Independent work then runs on the loop.
+
+For example, a host may poll a read once and call `std::mem::forget(read)` before dropping the buffer. No later wake can access the buffer. Dropping the future instead runs the closing poll as for main. Test both outcomes under Miri for a direct read and a child read.
 
 ## 12. Tests
 

@@ -21,13 +21,19 @@ pub(crate) struct Inbox {
 }
 
 #[derive(Default)]
-struct Queue {
+pub(crate) struct Queue {
     order: VecDeque<usize>,
     ids: HashSet<usize>,
 }
 
 impl Queue {
-    fn pop_front(&mut self) -> Option<usize> {
+    pub fn push(&mut self, id: usize) -> bool {
+        if !self.ids.insert(id) { return false; }
+        self.order.push_back(id);
+        true
+    }
+
+    pub fn pop_front(&mut self) -> Option<usize> {
         let id = self.order.pop_front()?;
         self.ids.remove(&id);
         Some(id)
@@ -57,10 +63,7 @@ impl Inbox {
 
     pub fn send(&self, id: usize) {
         let mut queue = self.ready.lock().unwrap();
-        if !queue.ids.insert(id) {
-            return;
-        }
-        queue.order.push_back(id);
+        if !queue.push(id) { return; }
         drop(queue);
         self.notify();
     }

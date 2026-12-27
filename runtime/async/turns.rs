@@ -1,4 +1,4 @@
-use crate::{events, Failure, Text, inbox::{Inbox, Ready}, times::Times};
+use crate::{events, Failure, Text, inbox::{Inbox, Queue, Ready}, times::Times};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
@@ -16,6 +16,47 @@ thread_local! {
     static CURRENT: RefCell<Weak<Loop>> = const { RefCell::new(Weak::new()) };
 }
 
+// Only the host can poll a borrowed activation. Children inherit one link.
+// Detaching a background task cuts the link for its whole active subtree.
+pub(crate) enum Owner {
+    Client(RefCell<Queue>, RefCell<Option<Waker>>),
+    Child(RefCell<Option<Rc<Owner>>>),
+}
+
+impl Owner {
+    pub fn client() -> Rc<Self> {
+        Rc::new(Self::Client(RefCell::default(), RefCell::default()))
+    }
+
+    fn root(self: &Rc<Self>) -> Option<Rc<Self>> {
+        let mut here = self.clone();
+        while let Self::Child(parent) = &*here {
+            let next = parent.borrow().clone()?;
+            here = next;
+        }
+        Some(here)
+    }
+
+    fn notify(&self, id: usize) {
+        let Self::Client(queue, client) = self else { unreachable!() };
+        if queue.borrow_mut().push(id) {
+            let wake = client.take();
+            if let Some(wake) = wake { wake.wake(); }
+        }
+    }
+}
+
+struct Registration {
+    task: Weak<dyn Runnable>,
+    owner: Option<Rc<Owner>>,
+}
+
+struct Restore<'a>(&'a RefCell<Option<Rc<Owner>>>, Option<Rc<Owner>>);
+
+impl Drop for Restore<'_> {
+    fn drop(&mut self) { self.0.replace(self.1.take()); }
+}
+
 pub(crate) struct Loop {
     pub inbox: Arc<Inbox>,
     pub poller: crate::poller::Poller,
@@ -23,7 +64,8 @@ pub(crate) struct Loop {
     unhandled: RefCell<VecDeque<(Failure, bool)>>,
     next: Cell<usize>,
     polling: Cell<Option<(usize, *const Waker)>>,
-    tasks: RefCell<HashMap<usize, Weak<dyn Runnable>>>,
+    owner: RefCell<Option<Rc<Owner>>>,
+    tasks: RefCell<HashMap<usize, Registration>>,
     detached: RefCell<HashMap<usize, Rc<dyn Runnable>>>,
 }
 
@@ -46,6 +88,7 @@ impl Loop {
             unhandled: RefCell::default(),
             next: Cell::new(1),
             polling: Cell::new(None),
+            owner: RefCell::default(),
             tasks: RefCell::new(HashMap::new()),
             detached: RefCell::new(HashMap::new()),
         });
@@ -65,8 +108,12 @@ impl Loop {
         let id = self.next.get();
         self.next
             .set(id.checked_add(1).unwrap_or_else(|| std::process::abort()));
-        self.tasks.borrow_mut().insert(id, Rc::downgrade(&task));
-        self.step(id, &*task);
+        let owner = self.owner.borrow().as_ref()
+            .map(|at| Rc::new(Owner::Child(RefCell::new(Some(at.clone())))));
+        self.tasks.borrow_mut().insert(id, Registration {
+            task: Rc::downgrade(&task), owner: owner.clone(),
+        });
+        self.step(id, &*task, owner);
         id
     }
 
@@ -91,8 +138,32 @@ impl Loop {
         answer
     }
 
-    fn step(&self, id: usize, task: &dyn Runnable) -> bool {
-        let done = self.poll(id, |cx| task.step(cx));
+    pub fn within<T>(&self, owner: Option<Rc<Owner>>, action: impl FnOnce() -> T) -> T {
+        let _restore = Restore(&self.owner, self.owner.replace(owner));
+        action()
+    }
+
+    pub fn client<T>(&self, owner: &Rc<Owner>, waker: &Waker, poll: impl FnOnce() -> T) -> T {
+        let Owner::Client(queue, client) = &**owner else { unreachable!() };
+        client.replace(Some(waker.clone()));
+        let mut ready = queue.take();
+        while let Some(id) = ready.pop_front() {
+            let Some((task, mark)) = self.registered(id) else { continue };
+            if let Some(root) = mark.as_ref().and_then(Owner::root) {
+                if Rc::ptr_eq(&root, owner) { self.step(id, &*task, mark); }
+            }
+        }
+        self.within(Some(owner.clone()), poll)
+    }
+
+    fn registered(&self, id: usize) -> Option<(Rc<dyn Runnable>, Option<Rc<Owner>>)> {
+        let tasks = self.tasks.borrow();
+        let row = tasks.get(&id)?;
+        Some((row.task.upgrade()?, row.owner.clone()))
+    }
+
+    fn step(&self, id: usize, task: &dyn Runnable, owner: Option<Rc<Owner>>) -> bool {
+        let done = self.within(owner, || self.poll(id, |cx| task.step(cx)));
         if done {
             self.forget(id);
         }
@@ -105,8 +176,19 @@ impl Loop {
 
     pub fn detach(&self, id: usize, task: Rc<dyn Runnable>) {
         self.detached.borrow_mut().insert(id, task);
-        if !self.tasks.borrow().contains_key(&id) {
+        let Some((_, mark)) = self.registered(id) else {
             self.inbox.send(id);
+            return;
+        };
+        if let Some(owner) = mark {
+            let root = owner.root();
+            if let Owner::Child(parent) = &*owner { parent.take(); }
+            // A detached descendant may already have a wake parked at the client.
+            if let Some(root) = root {
+                let Owner::Client(queue, _) = &*root else { unreachable!() };
+                let mut ready = queue.take();
+                while let Some(id) = ready.pop_front() { self.inbox.send(id); }
+            }
         }
     }
 
@@ -128,9 +210,12 @@ impl Loop {
     }
 
     fn turn(&self, id: usize) -> Result<(), Failure> {
-        let active = self.tasks.borrow().get(&id).and_then(Weak::upgrade);
-        if let Some(task) = active {
-            if !self.step(id, &*task) {
+        if let Some((task, mark)) = self.registered(id) {
+            if let Some(owner) = mark.as_ref().and_then(Owner::root) {
+                owner.notify(id);
+                return Ok(());
+            }
+            if !self.step(id, &*task, None) {
                 return Ok(());
             }
         }
