@@ -9,18 +9,14 @@ import { spreadMap } from "../../dist/runtime/map.mjs";
 import { createMutex, lock, unlock } from "../../dist/runtime/mutex.mjs";
 import { createMutexAcross, lockAcross, unlockAcross } from "../../dist/runtime/mutex-worker.mjs";
 import { unwind } from "../../dist/runtime/release.mjs";
-import { round32 } from "../../dist/runtime/round.mjs";
+import { packBFloat, expandBFloat, roundBFloat, round32 } from "../../dist/runtime/round.mjs";
 import { leaveAcross, keepLocal, shareAcross, upgradeAcross } from "../../dist/runtime/shared-worker.mjs";
 import { leave, retain, share, upgrade } from "../../dist/runtime/shared.mjs";
-import { startTask } from "../../dist/runtime/task.mjs";
 import { random } from "../output/generate.mjs";
 import { failureTexts } from "../support/failure-texts.mjs";
 
 const folder = new URL("../../dist/runtime/", import.meta.url);
 const store = (view, offset, value) => view.setFloat64(offset, value, true);
-const take = task => new Promise(receive => task.take(receive));
-const turn = () => new Promise(setImmediate);
-
 async function threads(...jobs) {
     return Promise.all(jobs.map(async workerData => {
         const worker = new Worker(new URL("./thread.mjs", import.meta.url), { workerData });
@@ -102,94 +98,10 @@ test("a 64-bit integer is rounded once to float32, ties to even", () => {
     assert.notEqual(round32(2n ** 60n + 2n ** 36n + 1n), Math.fround(Number(2n ** 60n + 2n ** 36n + 1n)));
 });
 
-test("a task runs at once and delivers one outcome in a microtask", async () => {
-    const log = [];
-    const child = startTask((function* () { log.push("child"); return 4; })(), null);
-    const parent = startTask((function* () { log.push("parent"); return (yield child) + 1; })(), null);
-    assert.deepEqual(log, ["child", "parent"]);
-    let delivered = null;
-    parent.take(outcome => { delivered = outcome; });
-    assert.equal(delivered, null);
-    assert.throws(() => parent.take(() => {}), /TaskConsumed/);
-    await turn();
-    assert.deepEqual(delivered, { ok: true, value: 5 });
-    assert.throws(() => parent.take(() => {}), /TaskConsumed/);
-    parent.close();
-});
-
-test("an error of a child is thrown at the place that waits", async () => {
-    const failure = Error("child");
-    const child = startTask((function* () { throw failure; })(), null);
-    const parent = startTask((function* () {
-        try { yield child; } catch (error) { return error === failure; }
-    })(), null);
-    assert.deepEqual(await take(parent), { ok: true, value: true });
-    const uncaught = startTask((function* () { yield startTask((function* () { throw failure; })(), null); })(), null);
-    assert.deepEqual(await take(uncaught), { ok: false, value: failure });
-});
-
-test("a task waits for a foreign task by its two methods", async () => {
-    let receive = null, closed = 0;
-    const foreign = { take(consumer) { receive = consumer; }, close() { closed += 1; } };
-    const parent = startTask((function* () { return yield foreign; })(), null);
-    const outcome = take(parent);
-    receive({ ok: true, value: 7 });
-    assert.deepEqual(await outcome, { ok: true, value: 7 });
-    startTask((function* () { yield foreign; })(), null).close();
-    assert.equal(closed, 1);
-});
-
-test("closing a task releases exactly what nobody received", async () => {
-    const released = [];
-    const release = value => released.push(value);
-    const finished = () => startTask((function* () { return "result"; })(), release);
-    finished().close();
-    assert.deepEqual(released.splice(0), ["result"]);
-
-    // The consumer is registered, but the delivery has not run yet.
-    const early = finished();
-    early.take(() => assert.fail("delivered after close"));
-    early.close();
-    early.close();
-    await turn();
-    assert.deepEqual(released.splice(0), ["result"]);
-
-    const received = finished();
-    assert.equal((await take(received)).value, "result");
-    received.close();
-    assert.deepEqual(released.splice(0), []);
-
-    const failed = startTask((function* () { throw Error("no result"); })(), release);
-    failed.close();
-    assert.deepEqual(released.splice(0), []);
-});
-
-test("closing a waiting task closes its child first and then runs its cleanup", () => {
-    const log = [];
-    const waiting = { take() {}, close() { log.push("child"); } };
-    const parent = startTask((function* () {
-        try { yield waiting; } finally { log.push("cleanup"); }
-    })(), null);
-    parent.close();
-    parent.close();
-    assert.deepEqual(log, ["child", "cleanup"]);
-    const failing = { take() {}, close() { throw Error("child failed to close"); } };
-    const survivor = startTask((function* () {
-        try { yield failing; } finally { log.push("cleanup after failure"); }
-    })(), null);
-    assert.throws(() => survivor.close(), /child failed to close/);
-    assert.equal(log.at(-1), "cleanup after failure");
-    const suspends = startTask((function* () { try { yield waiting; } finally { yield waiting; } })(), null);
-    assert.throws(() => suspends.close(), /SuspendingClose/);
-});
-
 test("a hundred thousand awaits one after the other need no deep stack", async () => {
-    const task = startTask((function* () {
-        let sum = 0;
-        for (let round = 0; round < 100000; round += 1) sum += yield startTask((function* () { return 1; })(), null);
-        return sum;
-    })(), null);
-    assert.deepEqual(await take(task), { ok: true, value: 100000 });
+    let count = 0;
+    while (count < 100000) count = await Promise.resolve(count + 1);
+    assert.equal(count, 100000);
 });
 
 test("an atomic holds its value in shared memory", () => {
@@ -254,4 +166,16 @@ test("a handle that belongs to one thread cannot be posted", () => {
     assert.throws(() => port1.postMessage(keepLocal(share({}))), { name: "DataCloneError" });
     port1.close();
     port2.close();
+});
+
+test("bfloat16 uses the original integer or binary64 bits, including a low bit past a midpoint", () => {
+    assert.equal(roundBFloat(2n ** 63n + 2n ** 55n + 1n), 2 ** 63 + 2 ** 56);
+    assert.equal(roundBFloat(-(2n ** 63n + 2n ** 55n)), -(2 ** 63));
+    assert.equal(roundBFloat(1.0039062500000002), 1.0078125);
+    assert.equal(roundBFloat(1.00390625), 1);
+    assert.equal(roundBFloat(-(2 ** -134)), -0);
+    assert.equal(roundBFloat(2 ** -134 + 2 ** -186), 2 ** -133);
+    assert.equal(roundBFloat(2 ** 128 - 2 ** 119), Infinity);
+    assert.equal(roundBFloat(NaN), NaN);
+    for (const word of [0, 1, 0x7f7f, 0x7f80, 0x8000, 0x80a1, 0xff80]) assert.equal(packBFloat(expandBFloat(word)), word);
 });

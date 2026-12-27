@@ -1,0 +1,244 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compile, exercise, run, text } from "../support/project.mjs";
+import { examples } from "../support/run-text.mjs";
+import { foreign } from "../support/foreign.mjs";
+import { traced } from "../support/trace.mjs";
+
+const build = (source, options) => compile({ "main.ts": source }, { names: ["run"], ...options });
+const plain = 'async function save(): Task<int32> { return 3; }\n';
+const sourceOf = output => output.modules.map(name => text(output, name)).join("\n");
+
+test("a live task must be awaited or given away before ordinary release", () => {
+    for (const body of [
+        "const pending = save();", "let first = save(); first = save(); return move(first);",
+        "const pending = save(); move(pending);",
+    ]) {
+        const type = body.includes("return") ? "Task<int32>" : "void";
+        const { stderr } = build(plain + 'export function run(): ' + type + ' {\n    ' + body + '\n}', { reject: /JS_ASYNC01/ });
+        assert.match(stderr, /Await this task/);
+        assert.match(stderr, /main.ts:3:/);
+    }
+});
+
+test("ordinary exits must not discard a live task", () => {
+    for (const source of [
+        "export function run(): void { { const t = save(); return; } }",
+        "export function run(): void { while (true) { const t = save(); break; } }",
+        "export function run(n: int32): void { for (let i: int32 = 0; i < n; i += 1) { const t = save(); continue; } }",
+        "export function run(t: owned<Task<int32>>): void {}",
+        "function look<T>(x: T): void {} export function run(): void { look<Task<int32>>(save()); }",
+        "class Box { @drop end(this: mut<Box>): void { const t = save(); } } export function run(): void { const b = new Box(); }",
+    ]) build(plain + source, { reject: /JS_ASYNC01/ });
+});
+
+test("a Promise alias does not make a nested task a JavaScript result", () => {
+    build(`async function inner(): Promise<int32> { return 7; }
+async function outer(): Task<Promise<int32>> { return inner(); }
+export async function run(): Task<int32> {
+    const pair: Task<Task<int32>> = outer();
+    const item: Promise<int32> = await move(pair);
+    return await move(item);
+}`, { reject: /JS_ASYNC02/ });
+});
+
+test("only a callable property of the emitted object participates in promise resolution", () => {
+    for (const source of [
+        plain + 'export async function run(): Task<Task<int32>> { return save(); }',
+        plain + 'export async function* run(): AsyncSequence<Task<int32>> { yield save(); }',
+        'class Box { then: () => int32; constructor() { this.then = () => 7; } } export async function run(): Task<Box> { return new Box(); }',
+        'interface View { then(): int32; } class Box implements View { then(): int32 { return 7; } } export async function run(): Task<View> { return new Box(); }',
+    ]) build(source, { reject: /JS_ASYNC02/ });
+    const output = build('class Plain { then(): int32 { return 7; } } async function make(): Task<Plain> { return new Plain(); } export async function run(): Task<int32> { const p = await make(); return p.then(); }');
+    exercise(output, 'assert.equal(await api.run(), 7);');
+});
+
+test("a sequence with an input to release cannot be abandoned before its first next", () => {
+    build(`
+        class Box { @drop end(this: mut<Box>): void {} }
+        async function* rows(item: owned<Box>): AsyncSequence<int32> { yield 1; }
+        export function run(): void { const pending = rows(new Box()); }
+    `, { reject: /JS_ASYNC03/ });
+});
+
+test("an observer protects a stored input while another task takes a turn", () => {
+    const direct = build(plain + 'export async function run(): Task<int32> { return await save(); }');
+    assert.match(sourceOf(direct), /async function run\(/);
+    assert.doesNotMatch(sourceOf(direct), /observed|\.catch\(|startTask/);
+    assert.deepEqual(direct.runtime, []);
+    const output = build(`
+        async function fails(): Task<int32> { throw new Error("early"); }
+        async function waits(n: owned<int32>): Task<int32> { return n; }
+        async function both(a: owned<Task<int32>>, b: owned<Task<int32>>): Task<int32> {
+            const n = await move(b);
+            try { return await move(a); } catch { return n; }
+        }
+        export async function run(): Task<int32> { return await both(fails(), waits(20)); }
+    `);
+    assert.equal(sourceOf(output).match(/observed\(/g)?.length, 2);
+    exercise(output, 'assert.equal(await api.run(), 20);');
+});
+
+test("the abandoned task finishes on an exceptional exit and releases a late result", () => {
+    traced(`
+        class Box { @drop end(this: mut<Box>): void { note(3); } }
+        async function tick(): Task<void> {}
+        async function make(): Task<Box> { await tick(); note(2); return new Box(); }
+        export function run(): void { const t = make(); note(1); throw new Error("caller"); }
+    `, ["run"], `
+        assert.throws(() => api.run(), /caller/); events(1);
+        await new Promise(setImmediate); events(2, 3);
+    `);
+});
+
+test("for await waits for return and preserves the error of the loop body", () => {
+    const output = traced(`
+        async function* rows(): AsyncSequence<int32> {
+            try { yield 3; } finally { note(4); throw new Error("closing"); }
+        }
+        export async function run(throws: boolean): Task<void> {
+            for await (const item of rows()) {
+                note(item);
+                if (throws) throw new Error("body");
+                break;
+            }
+        }
+    `, ["run"], `
+        for (const flag of [true, false]) {
+            await assert.rejects(api.run(flag), {message: flag ? "body" : "closing"});
+            events(3, 4);
+        }
+    `);
+    assert.match(sourceOf(output), /for await \(const /);
+    assert.doesNotMatch(sourceOf(output), /\.return\(/);
+});
+
+test("a background error is uncaught even after main returned", () => {
+    const output = compile({ "main.ts": 'async function bad(): Task<void> { throw new Error("background failed"); } export function main(): void { bad(); }' });
+    assert.doesNotMatch(sourceOf(output), /observed|\.catch\(/);
+    assert.match(run(output.cwd, ["out/start.mjs"], { status: 1 }).stderr, /Error: background failed/);
+});
+
+test("an unreachable operation creates no async diagnostic, observer or suspension", () => {
+    const output = build(`
+        const SLOW: boolean = false;
+        async function slow(): Task<int32> { return 2; }
+        async function nested(): Task<Task<int32>> { return slow(); }
+        async function* stream(): AsyncSequence<int32> { yield 7; }
+        export async function run(): Task<int32> {
+            if (SLOW) {
+                slow();
+                const t = slow();
+                for await (const item of stream()) { await slow(); }
+                return await await nested();
+            }
+            return SLOW ? await slow() : 1;
+        }
+    `);
+    assert.doesNotMatch(sourceOf(output), /\b(?:slow|nested|stream|observed)\(|\bawait\b/);
+    exercise(output, 'assert.equal(await api.run(), 1);');
+});
+
+function reports(output, expected) {
+    const { stderr } = run(output.cwd, ["--unhandled-rejections=strict", "out/start.mjs"], { status: expected });
+    assert.equal(stderr.match(/^Error: forwarded failure$/gm)?.length ?? 0, expected, stderr);
+}
+
+test("a forwarded background task reports each failure exactly once", async () => {
+    const cases = await examples("concurrency/async/background");
+    const programs = Object.entries(cases).filter(([name]) => name.startsWith("forward-"));
+    assert.equal(programs.length, 6);
+    for (const [name, { source }] of programs) {
+        const output = compile({ "main.ts": source });
+        if (name === "forward-return") assert.doesNotMatch(sourceOf(output), /observed\(/);
+        if (name === "forward-storage") assert.match(sourceOf(output), /observed\(/);
+        reports(output, name === "forward-success" ? 0 : 1);
+    }
+});
+
+test("a background call can return an observed promise from another owner", () => {
+    const fail = 'async function fail(): Task<void> { throw new Error("forwarded failure"); }';
+    const pass = 'function pass(t: owned<Task<void>>): Task<void> { return move(t); }';
+    for (const [declarations, body] of [
+        ['class Box { give(): Task<void> { return pass(fail()); } }', 'new Box().give();'],
+        ['interface Give { give(): Task<void>; } class Box implements Give { give(): Task<void> { return pass(fail()); } }',
+            'const box: Give = new Box(); box.give();'],
+        ['function apply(f: (t: owned<Task<void>>) => Task<void>): void { f(fail()); }', 'apply(pass);'],
+        ['function start(yes: boolean): void { yes ? pass(fail()) : fail(); }', 'start(true);'],
+        ['function start(yes: boolean): void { yes ? pass(fail()) : fail(); }', 'start(false);'],
+        ['class Box { t: Task<void> | null; constructor() { this.t = fail(); } }', 'let box = new Box(); const t = replace(box.t, null); if (t !== null) pass(move(t));'],
+        ['', 'let a: Task<void>[] = [fail()]; const t = a.pop(); if (t !== null) pass(move(t));'],
+        ['', 'let m = new Map<string, Task<void>>(); m.set("t", fail()); const t = m.remove("t"); if (t !== null) pass(move(t));'],
+    ]) {
+        reports(compile({ "main.ts": [fail, pass, declarations, "export function main(): void { " + body + " }"].join("\n") }), 1);
+    }
+});
+
+test("a native call can return a promise already observed by the library", () => {
+    const output = foreign('import { send } from "./foreign.js"; export function main(): void { send(); }', undefined,
+        [{ declaration: "send(): Task<void>", rules: { fails: true } }], { native: `
+            export function send() {
+                const task = Promise.reject(new Error("forwarded failure"));
+                task.catch(() => {});
+                return task;
+            }
+        ` });
+    reports(output, 1);
+});
+
+test("later awaits still see both early failures of forwarded tasks", () => {
+    const output = build(`
+        async function fail(n: owned<int32>): Task<int32> { throw new Error(\`failed \${n}\`); }
+        function pass(n: int32): Task<int32> { return fail(n); }
+        async function tick(): Task<void> {}
+        export async function run(): Task<string> {
+            const a = pass(1);
+            const b = pass(2);
+            let message = "";
+            await tick();
+            try { await move(a); } catch (e) { message = e.message; }
+            try { await move(b); } catch (e) { message += e.message; }
+            return message;
+        }
+    `);
+    assert.equal(sourceOf(output).match(/observed\(/g)?.length, 2);
+    exercise(output, 'assert.equal(await api.run(), "failed 1failed 2");', { env: { NODE_OPTIONS: "--unhandled-rejections=strict" } });
+});
+
+test("a required task field in a whole owner is lost at ordinary release", () => {
+    const item = "class Item {\n    job: Task<int32>;\n    constructor() { this.job = save(); }\n}\n";
+    const box = "class Box { item: Item; constructor() { this.item = new Item(); } }\n";
+    for (const type of ["Item", "Box"]) {
+        const { stderr } = build(plain + item + box + "export function run(): void {\n    const owner = new " + type + "();\n}", { reject: /JS_ASYNC01/ });
+        assert.match(stderr, /make field 'job' nullable, move the task out and restore null before awaiting it/);
+        assert.match(stderr, /main.ts:8:/);
+        assert.match(stderr, /related .*main.ts:3:/);
+    }
+    const record = build(plain + "export function run(): void { const r: { job: Task<int32> } = { job: save() }; }", { reject: /JS_ASYNC01/ });
+    assert.match(record.stderr, /field 'job'/);
+    const other = compile({ "other.ts": plain + "export " + item, "main.ts": 'import { Item } from "./other"; export function run(): void { const x = new Item(); }' },
+        { names: ["run"], reject: /JS_ASYNC01/ });
+    assert.match(other.stderr, /field 'job'/);
+    assert.doesNotMatch(other.stderr, /related/);
+});
+
+test("only a certain field release requires moving out the task", () => {
+    const item = "class Item { job: Task<int32>; constructor() { this.job = save(); } }\n";
+    const moved = build(plain + item + `
+        export async function run(): Task<int32> {
+            let x: { job: Task<int32> | null } = { job: save() };
+            const t = move(x.job);
+            x.job = null;
+            if (t === null) return 0;
+            return await move(t);
+        }`);
+    exercise(moved, "assert.equal(await api.run(), 3);");
+    for (const [type, value] of [
+        ["Task<int32> | null", "null"], ["Task<int32>[]", "[]"], ["Map<int32, Task<int32>>", "new Map<int32, Task<int32>>()"],
+        ["Item | int32", "3"], ["() => Task<int32>", "() => save()"],
+    ]) {
+        build(plain + item + "export function run(): void { const r: { job: " + type + " } = { job: " + value + " }; }");
+    }
+    build(plain + item.replace("class Item {", "class Item { @drop end(this: mut<Item>): void {}") + "export function run(): void { const x = new Item(); }");
+    build(plain + item + 'export function run(): void { const x = new Item(); throw new Error("early"); }');
+});

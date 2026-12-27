@@ -1,5 +1,5 @@
 // Source maps: a file beside each module, and the line of the module that names it.
-import { quoted } from "./manifest";
+import { quoted } from "@command/output/json";
 
 export function mapPath(module: string): string { return `${module}.map`; }
 

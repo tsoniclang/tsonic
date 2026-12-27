@@ -2,7 +2,6 @@
     "input": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true}]},
     "program": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
     "runtime": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "installed": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
     "exported": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "pathTo": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "named": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},

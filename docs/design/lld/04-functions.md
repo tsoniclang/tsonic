@@ -45,7 +45,7 @@ Every operation of core has a row. An operation without a rule here is an intern
 | `Arithmetic`, `Unary`, `Convert` | the operator and the wrapping of the type, with a check in place if it can fail | number | 12 |
 | `Compare` | `===`, `<` and so on; for texts `compareText`; for objects of a `@reference` class `===` | compute, number | 12 |
 | `Not` | `!x` | compute | |
-| `Bound` | `if (i >= n) bounds(…);` | compute | 11 |
+| `Bound` | `if (i >= n) throw bounds(…);` when `check(test)` holds | compute | 11 |
 | `Find` | `m.get(k)`, `m.has(k)`, or `entry(m, k, …)` if it fails without an entry | map | [2.8](02-values.md#8-maps-and-sets) |
 | `Test` | a comparison with `null`, a `typeof`, or a comparison of the tag | union | [2.4](02-values.md#4-absence-and-unions) |
 | `Begin`, `Complete` | one object literal, or an object whose fields are assigned | build, literal | [2.3](02-values.md#3-classes-and-records) |
@@ -56,7 +56,7 @@ Every operation of core has a row. An operation without a rule here is an intern
 | `Widen` | nothing if the form is the same, else the value with a tag or without it | union | [2.4](02-values.md#4-absence-and-unions) |
 | `Join` | `a + b + c` | text | [2.7](02-values.md#7-text-and-positions) |
 | `Call` | section 5; operations of the language in part 2, patterns in section 13 | call, list, map, text, shared, unknown, pattern | 5 |
-| `Start`, `Await`, `Yield`, `Advance` | a `yield`, or the next item | suspend, body | [part 5](05-tasks-and-threads.md) |
+| `Start`, `Await`, `Yield`, `Advance`, `Background` | native await, yield, iteration or transfer to the thread | suspend, body | [part 5](05-tasks-and-threads.md) |
 | `Scope` | nothing, or a `try` if something has to be released after an error | scope | 8 |
 | `Choose` | `if`, `? :`, `&&`, `\|\|` | control | 8 |
 | `Loop` | `for (;;)` | control | 8 |
@@ -72,7 +72,7 @@ An operation that `spares` names has no output.
 - **`Quoted` and `OpenCompute`** belong to `ast` and to generic definitions. No closed program has one, so each is an internal error.
 - No function has a type as an input, and none looks at types while it runs.
 
-`writeBody(frame, source, plan)` gives the function of the output with its form: plain, a task or a sequence. Functions and closures use it in the same way.
+`writeBody(frame, source, plan)` gives the function of the output with its form: plain, generator, async or async generator. Functions and closures use it in the same way.
 
 ## 4. Order of reading
 
@@ -111,11 +111,9 @@ A check needs its value twice, so the value gets a name:
 | instance, function without a body | the binding from `emit/frame/link` |
 | function value | the value |
 | position of an interface | `shape.draw(shape.value, …)`. The interface value is used twice, so it gets a name first. |
-
 | create `Error` | `new Error(text)` |
-
 | `message` of an error | `error.message` |
-| of a list or a text | [part 2](02-values.md#6-lists-and-slices), sections 6 and 7 |
+| operation of a list or a text | [part 2](02-values.md#6-lists-and-slices), sections 6 and 7 |
 
 If the function returns a loan with a passed key, it gets the array for the key also if the result is not used.
 
@@ -189,7 +187,22 @@ An object with a constructor is the ordinary form of JavaScript, and Node recogn
 
 **A `switch` of the language** is a chain of `Choose` in the core, and the output is `if … else if`. V8 makes the same jump of such a chain as of a `switch` of JavaScript: with 4, 8, 16 and 64 numbers, tags or texts both take the same time (J20). So the output has no `switch`.
 
-**Loops.** `Loop` is a `for (;;)`.
+**Loops.** The general form of a `Loop` is a `for (;;)`.
+
+For a shared loan of a whole list or fixed array represented directly by
+a JavaScript array or typed array, use `for (const item of source)` when
+the loop has the private traversal slots, starts at zero, tests against
+its length, steps by one and binds the indexed element directly. The loan
+excludes a change in length. Keep the body, labels and releases. An
+address, a view, a packed list with extra capacity, a different step or
+any intervening work keeps the general form.
+
+For a local `int32` or `uint32` counter in `i < n` with a step of one, drop the
+step's final `| 0` or `>>> 0` when the only writes are initialization and
+the step. The comparison uses the same integer domain for both operands.
+On entry to an iteration, `i + 1` is at most the value of `n` at that point.
+Exclude captures, indirect storage and mutable loans. Keep the narrowing
+for other tests and steps, including `i <= n` and larger increments.
 
 - The step is translated before the body. If it has only expressions, it goes into the head. If it needs a statement, the body gets a label, `ContinueExit` is a `break` of that label, and the step follows the body.
 - If the body begins with an `if` that does nothing but leave this loop, its test moves into the head, also if the body has a label.
@@ -233,13 +246,15 @@ The block of the end is written inside the `if`. It leaves in every case, so wha
 
 **The loop.** An entry of a loop is a cursor: an object `{ rest, done, value }` with an iterator of the platform. `first(m)` makes it, and `following(c)` moves it on and gives it back, so one object serves the whole loop. The question whether there is an entry is `!c.done`. The key is `c.value.key`, the value `c.value.value`, and the key of a set is `c.value`. `emit/frame/source` knows which slots hold a cursor: the results of `first` and `following`, the slot of the loop, and copies of it. Every other entry comes from a `Find`.
 
-**Steps of a sequence.** `Advance` asks for the next item and has a block for the end:
+**Steps of a synchronous sequence.** `Advance` asks for the next item and has a block for the end:
 
     const next = numbers.next();
     if (next.done) break;
     const item = next.value;
 
 It is written like an operation that can fail: the numbers and flags of its `failed` edge come before the call and are taken back after it. The block follows inside the `if`, with the flags of the edge `ended`. It always leaves, so the numbers of the regions are afterwards those from before it. The result is never an open expression.
+
+**Steps of an async sequence.** Native `for await` requests an item before entering its body. In `emit/control/scope`, associate the loop with its waiting `Advance`. Select the failure and close edges before the first request and on every back edge, including a continue to this loop. A break selects the release edge of the loop before JavaScript calls the iterator's return method. A return from the function or a jump to an outer loop has its own releases. A flag used only to decide whether to close this iterator needs no variable. JavaScript closes it once and preserves an error already leaving the body. This keeps the language's order of releases without spelling out the iterator protocol.
 
 ## 10. Taking values apart
 
@@ -272,9 +287,14 @@ An error is an `Error` of JavaScript, and `throw` is `throw`.
 
 **Names of the errors.** The categories of `fault.mjs` are the names of the faults of the frontend (`@types/domains/operators`), and the messages are its texts. `test/runtime/runtime.test.mjs` reads both from that file and compares them with every function here, so neither side has one more. `Foreign` is a position that belongs to another text, `Order` a part whose end is before its start, `Separator` an empty separator of `split`. An end of a part of an array or a list that is not inside of it is `Bounds`. `LockReentry` is a lock that its own thread holds. `Key` is `m[k]` without an entry, and `Group` a group that a pattern does not have.
 
-**Checks are written in place.** Generated code tests, and only the failure is a call:
+**Checks are written in place.** `Frame.fault` emits a conditional throw. Only a failed check calls the runtime.
 
-    if (index >= row.length) bounds("Index", site, 599, 616);
+    if (index >= row.length) throw bounds("Index", site, 599, 616);
+
+The helpers in `fault.mjs` already throw, including when the runtime calls them directly. The explicit
+`throw` at the check shows that the failure branch cannot reach the next operation even when the engine
+does not inline the helper. It preserves the original error and source position. The same rule applies to
+arithmetic, conversions and comparisons of text positions.
 
 Measured with Node 26.13.1 (J10) on a loop with one division, one index and one checked addition:
 
@@ -296,6 +316,8 @@ How releases run beside handlers is in [part 3](03-loans-and-releases.md#8-relea
 | --- | --- | --- |
 | 8 to 32 bits | `a + b \| 0`, `>>> 0`, shifts for narrow types, `Math.imul` | the result is compared with its wrapped value. This is right for a product of 32 bits too: a product that is rounded is at least 2^53, and no wrapped value is that large. |
 | 64 bits | `BigInt.asIntN(64, …)`, `BigInt.asUintN(64, …)` | the exact result is compared with its wrapped value |
+| `float16` | `Math.f16round(…)` for each operation | |
+| `bfloat16` | `roundBFloat(…)` for each operation | |
 | `float32` | `Math.fround(…)` for each operation | |
 | `float64` | plain | |
 
@@ -305,9 +327,15 @@ How releases run beside handlers is in [part 3](03-loans-and-releases.md#8-relea
 
 A conversion from a float to an integer up to 32 bits uses the same comparison, which also finds NaN and the infinities. For 64 bits the truncated number is compared with the limits of the type.
 
-`Arithmetic`, `Unary`, `Convert` and `Bound` say with `fails` whether they can fail (part 8 of the specification, section 2). If they cannot, there is no test, and the exact result needs no comparison. Nothing is written for such a `Bound`. If they can, a part of the test can still be needless: a divisor that is a constant other than zero, or a count that is a constant and smaller than the width. `-0` never leaves an integer operation.
+`Arithmetic`, `Unary`, `Convert` and `Bound` say with `fails` whether they can fail (part 8 of the specification, section 2). If they cannot, there is no test, and the exact result needs no comparison. For `Bound`, use the shared decision `check(test)` from
+[part 28](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md).
+The command copies `plan.test` through the options and layout. It is false
+by default. An acknowledged access can omit the test only outside test mode.
+Each operation decides for itself, even on the same array and index. If they can, a part of the test can still be needless: a divisor that is a constant other than zero, or a count that is a constant and smaller than the width. `-0` never leaves an integer operation.
 
-`-0` as a text and the text of a `float32` are in [part 2](02-values.md#7-text-and-positions).
+The compiler widens both 16-bit encodings exactly for the literal printer. Conversions from an existing number round directly. For `bfloat16` the binary64 exponent gives the spacing, at least 2^-133. Divide by that power of two, take the nearest integer with ties to even, and restore the scale. The runtime rounds a `bigint` directly to eight significant bits for `bfloat16`. An integer too large to fit exactly in a JavaScript number is already beyond the finite range of `float16`.
+
+`-0` as a text and the shortest digits of floating values are in [part 2](02-values.md#7-text-and-positions).
 
 ## 13. Regular expressions
 

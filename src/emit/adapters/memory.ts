@@ -1,6 +1,6 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { NumericDomain } from "@names/declarations/standard";
+import { domainBFloat16, type NumericDomain } from "@names/declarations/standard";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { floating } from "@types/domains/domains";
@@ -9,6 +9,7 @@ import type { Layout } from "../../layout/layout.js";
 import { armBytes } from "../../layout/model/memory.js";
 import { ArrayShape, ObjectShape, formBoolean, formNull, NumberShape, PlainShape, type Shape, UnionShape, wide, width } from "../../layout/model/shape.js";
 import { concat, decimal } from "../../platform/format.js";
+import { runtimeExpandBFloat, runtimePackBFloat } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Element, type Expression, FieldValue } from "../../tree/expression.js";
@@ -51,6 +52,7 @@ class Access {
 // The end of the name of the functions of a `DataView`.
 function accessor(domain: NumericDomain): string {
     const bits = decimal(width(domain));
+    if (domain.same(domainBFloat16)) return "Uint16";
     if (floating(domain)) return concat("Float", bits);
     if (wide(domain)) return signed(domain) ? "BigInt64" : "BigUint64";
     return concat(signed(domain) ? "Int" : "Uint", bits);
@@ -95,13 +97,19 @@ function loaded(link: mut<Link>, layout: Layout, type: TypeId, at: Access): Expr
         return delegate(link.tree, at, own, null);
     }
     const value = access(link.tree, at, name, null);
+    if (is<NumberShape>(shape) && shape.domain.same(domainBFloat16)) return link.invoke1(runtimeExpandBFloat, value);
     if (!layout.shapes.form(type).same(formBoolean)) return value;
     const zero = integer(link.tree, 0);
     return binary(link.tree, operatorNotEqual, value, zero);
 }
 
 function storing(link: mut<Link>, layout: Layout, type: TypeId, at: Access, value: ExpressionId): ExpressionId {
-    const name = plainName(layout.shapes.at(type));
+    const shape = layout.shapes.at(type);
+    if (is<NumberShape>(shape) && shape.domain.same(domainBFloat16)) {
+        const bits = link.invoke1(runtimePackBFloat, value);
+        return access(link.tree, at, "Uint16", bits);
+    }
+    const name = plainName(shape);
     if (name !== null) return access(link.tree, at, name, value);
     const own = link.store(type);
     return delegate(link.tree, at, own, value);

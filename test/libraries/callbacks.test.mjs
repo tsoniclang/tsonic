@@ -160,7 +160,7 @@ test("a library calls an async function of a program again while it waits", () =
         }
     `, ["main"]);
     exercise(output, `
-        const answer = await new Promise((resolve, reject) => api.main("!").take(({ ok, value }) => ok ? resolve(value) : reject(value)));
+        const answer = await api.main("!");
         assert.equal(answer, "b!,a!");
     `);
     built({ both }, `

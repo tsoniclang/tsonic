@@ -19,16 +19,16 @@ A path identifies one module and the files directly in its folder. A layer is th
 | --- | --- | --- | --- | --- | --- |
 | `src/tree` | JavaScript data, names, marks and precedence | — | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `literal.ts`, `mark.ts`, `module.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts` | 1 | `test/printer` |
 | `src/runtime/collections` | storage and element access in collections | `src/runtime` | `array.mjs`, `bytes.mjs`, `map.mjs`, `slice.mjs` | 2 | `test/runtime/collections` |
-| `src/runtime/text` | text operations, positions and matching against a parsed pattern | `src/runtime` | `pattern-text.mjs`, `pattern.mjs`, `position.mjs`, `text.mjs` | 2 | `test/runtime/text` |
+| `src/runtime/text` | text operations, positions and matching against a parsed pattern | `src/runtime`, `src/runtime/numbers` | `pattern-text.mjs`, `pattern.mjs`, `position.mjs`, `text.mjs` | 2 | `test/runtime/text` |
 | `src/runtime/sharing` | synchronization and atomic owner counts across threads | `src/runtime` | `atomic.mjs`, `mutex-worker.mjs`, `mutex.mjs`, `shared-worker.mjs`, `shared.mjs` | 5 | `test/runtime/sharing` |
 | `src/runtime/numbers` | target rounding and exponentiation | — | `power.mjs`, `round.mjs` | 2 | `test/runtime/numbers` |
-| `src/runtime/async` | library failures crossing promises, iteration and task execution | — | `iterable.mjs`, `library.mjs`, `promise.mjs`, `sequence.mjs`, `task.mjs` | 5 | `test/runtime/async` |
+| `src/runtime/async` | library conversions, iteration and promise observation | — | `iterable.mjs`, `library.mjs` | 5 | `test/runtime/async` |
 | `src/runtime` | the runtime dependency closure and the common release and fault protocol | — | `catalog.ts`, `fault.mjs`, `files.ts`, `release.mjs` | 1 | `test/runtime` |
-| `src/printer` | rendering JavaScript and recording source positions | — | `module.ts` | 1, 9 | `test/printer` |
+| `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/printer` |
 | `src/layout/model` | shapes, places and memory offsets of values | — | `memory.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/layout/model` |
 | `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `addresses.ts`, `place.ts` | 3 | `test/layout/loans` |
 | `src/layout` | constant identity, shared owner counts and the combined layout | `src/layout/loans`, `src/layout/model` | `counts.ts`, `layout.ts` | 2, 3 | `test/layout` |
-| `src/selection` | entry visibility, reach, module names and native links | — | `conversion.ts`, `diagnostic.ts`, `entries.ts`, `exports.ts`, `library.ts`, `links.ts`, `modules.ts`, `options.ts`, `owners.ts` | 1 | `test/selection` |
+| `src/selection` | entry visibility, reach, module names and native links | — | `async.ts`, `conversion.ts`, `diagnostic.ts`, `entries.ts`, `exports.ts`, `library.ts`, `links.ts`, `modules.ts`, `native.ts`, `options.ts`, `owners.ts` | 1 | `test/selection` |
 | `src/emit/frame` | tree construction state and bindings of referenced modules | — | `closed.ts`, `expression.ts`, `frame.ts`, `link.ts`, `source.ts` | 4 | `test/emit/frame` |
 | `src/emit/values` | the expression for each concrete operand and access to its representation | `src/emit/frame` | `array.ts`, `constant.ts`, `lock.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `slice.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` | 2 | `test/emit/values` |
 | `src/emit/releases` | release lists, flags, handlers and recursive unwinding | `src/emit/frame`, `src/emit/values` | `flags.ts`, `handler.ts`, `release.ts`, `unwind.ts` | 3 | `test/emit/releases` |
@@ -43,8 +43,8 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `command` | target options, command execution and package reader bindings | — | `main.ts`, `reader.mjs`, `steps.mjs`, `support.mjs` | 7 | `test/command` |
 | `compiler` | JavaScript caller declarations for the compiler package | — | `target.d.ts` | 1 | `test/project` |
 | `runtime` | approved platform file identities for the self build | — | `node.json` | 1 | `test/architecture` |
-| `scripts/platform` | source discovery and checks on native platform inputs | — | `files.mjs`, `inputs.mjs`, `target-sources.mjs`, `verify.mjs` | 1 | `test/architecture` |
-| `scripts` | bootstrap, command, reader, project writing and release archives | `scripts/platform` | `build.mjs`, `check-dist.mjs`, `project.mjs`, `release.mjs` | 1 | `test/architecture` |
+| `scripts/platform` | source discovery and checks on native platform inputs | — | `files.mjs`, `inputs.mjs`, `verify.mjs` | 1 | `test/architecture` |
+| `scripts` | bootstrap, command, reader and project writing | `scripts/platform` | `build.mjs`, `check-dist.mjs`, `project.mjs` | 1 | `test/architecture` |
 | `scripts/compiler` | self compilation, loading and independent reproduction | `scripts`, `scripts/platform` | `build-frontend.mjs`, `check-frontend.mjs`, `generate.mjs`, `load-compiler.mjs` | 1 | `test/architecture` |
 | `examples/audio` | audio operations and re-exported entry points | — | `audio.ts`, `levels.ts`, `mix.ts`, `ramp.ts`, `selector.ts` | 8 | `test/examples` |
 | `examples/geometry` | geometric values and transformations | — | `geometry.ts`, `points.ts`, `transform.ts` | 8 | `test/examples` |
@@ -58,11 +58,11 @@ Each file has at most 600 lines, preferably 500. Each folder has at most 20 dire
 
 ### Files by module
 
-This is the complete inventory of source, command, build and example files, including private ones. [Part 8](08-tests.md#1-files) lists the tests. The compiler supplies `src/platform/format.ts` in memory from `scripts/platform/target-sources.mjs`.
+This is the complete inventory of source, command, build and example files, including private ones. [Part 8](08-tests.md#1-files) lists the tests. The compiler supplies `src/platform/format.ts` in memory through `@tsonic/host/build`.
 
 | Module folder | Files in this folder |
 | --- | --- |
-| `command` | `command/create.ts`, `command/describe.ts`, `command/links.ts`, `command/main.ts`, `command/manifest.ts`, `command/maps.ts`, `command/reader.mjs`, `command/reader.rules.json`, `command/reader.ts`, `command/settings.ts`, `command/steps.mjs`, `command/support.mjs`, `command/target.ts` |
+| `command` | `command/describe.ts`, `command/links.ts`, `command/main.ts`, `command/manifest.ts`, `command/maps.ts`, `command/reader-process.mjs`, `command/reader.mjs`, `command/reader.mojo`, `command/reader.mojo.rules.json`, `command/reader.mojo.ts`, `command/reader.rules.json`, `command/reader.ts`, `command/settings.ts`, `command/steps.mjs`, `command/support.mjs`, `command/target.ts` |
 | `compiler` | `compiler/target.d.ts` |
 | `examples/application` | `examples/application/main.ts`, `examples/application/tick.ts` |
 | `examples/audio` | `examples/audio/audio.ts`, `examples/audio/levels.ts`, `examples/audio/mix.ts`, `examples/audio/ramp.ts`, `examples/audio/selector.ts` |
@@ -71,11 +71,11 @@ This is the complete inventory of source, command, build and example files, incl
 | `examples/resources` | `examples/resources/account.ts`, `examples/resources/meter.ts`, `examples/resources/readings.ts`, `examples/resources/reservation.ts`, `examples/resources/session.ts` |
 | `libraries` | `libraries/choices.mjs`, `libraries/describe.mjs`, `libraries/find.mjs`, `libraries/forms.mjs`, `libraries/generics.mjs`, `libraries/homes.mjs`, `libraries/inputs.mjs`, `libraries/origins.mjs`, `libraries/package.mjs`, `libraries/program.mjs`, `libraries/signatures.mjs`, `libraries/types.mjs` |
 | `runtime` | `runtime/node.json` |
-| `scripts` | `scripts/build.mjs`, `scripts/check-dist.mjs`, `scripts/command-package.mjs`, `scripts/first-command.mjs`, `scripts/join.mjs`, `scripts/pattern-reader.mjs`, `scripts/project.mjs`, `scripts/release.mjs`, `scripts/target.mjs` |
+| `scripts` | `scripts/build.mjs`, `scripts/check-dist.mjs`, `scripts/command-package.mjs`, `scripts/first-command.mjs`, `scripts/join.mjs`, `scripts/pattern-reader.mjs`, `scripts/project.mjs`, `scripts/target.mjs` |
 | `scripts/compiler` | `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs`, `scripts/compiler/compiler-project.mjs`, `scripts/compiler/generate.mjs`, `scripts/compiler/load-compiler.mjs` |
-| `scripts/platform` | `scripts/platform/files.mjs`, `scripts/platform/inputs.mjs`, `scripts/platform/target-sources.mjs`, `scripts/platform/verify.mjs` |
+| `scripts/platform` | `scripts/platform/files.mjs`, `scripts/platform/inputs.mjs`, `scripts/platform/verify.mjs` |
 | `src` | `src/index.ts` |
-| `src/emit` | `src/emit/body.ts`, `src/emit/module.ts` |
+| `src/emit` | `src/emit/attributes.ts`, `src/emit/body.ts`, `src/emit/module.ts` |
 | `src/emit/adapters` | `src/emit/adapters/convert.ts`, `src/emit/adapters/helper.ts`, `src/emit/adapters/library.ts`, `src/emit/adapters/memory.ts`, `src/emit/adapters/table.ts` |
 | `src/emit/control` | `src/emit/control/closing.ts`, `src/emit/control/control.ts`, `src/emit/control/depth.ts`, `src/emit/control/part.ts`, `src/emit/control/scope.ts`, `src/emit/control/suspend.ts` |
 | `src/emit/frame` | `src/emit/frame/closed.ts`, `src/emit/frame/expression.ts`, `src/emit/frame/frame.ts`, `src/emit/frame/link.ts`, `src/emit/frame/source.ts`, `src/emit/frame/storage.ts` |
@@ -87,14 +87,14 @@ This is the complete inventory of source, command, build and example files, incl
 | `src/layout/loans` | `src/layout/loans/addresses.ts`, `src/layout/loans/edges.ts`, `src/layout/loans/forms.ts`, `src/layout/loans/key.ts`, `src/layout/loans/place.ts` |
 | `src/layout/model` | `src/layout/model/memory.ts`, `src/layout/model/place.ts`, `src/layout/model/shape.ts`, `src/layout/model/union.ts`, `src/layout/model/view.ts` |
 | `src/printer` | `src/printer/code.ts`, `src/printer/mapping.ts`, `src/printer/module.ts`, `src/printer/names.ts`, `src/printer/numbers.ts`, `src/printer/repeats.ts`, `src/printer/strength.ts`, `src/printer/words.ts`, `src/printer/writer.ts` |
-| `src/project` | `src/project/emission.ts`, `src/project/files.ts`, `src/project/manifest.ts`, `src/project/start.ts` |
+| `src/project` | `src/project/declarations.ts`, `src/project/emission.ts`, `src/project/files.ts`, `src/project/manifest.ts`, `src/project/start.ts`, `src/project/types.ts` |
 | `src/runtime` | `src/runtime/catalog.ts`, `src/runtime/fault.mjs`, `src/runtime/files.ts`, `src/runtime/release.mjs` |
-| `src/runtime/async` | `src/runtime/async/iterable.mjs`, `src/runtime/async/library.mjs`, `src/runtime/async/promise.mjs`, `src/runtime/async/sequence.mjs`, `src/runtime/async/task.mjs` |
+| `src/runtime/async` | `src/runtime/async/iterable.mjs`, `src/runtime/async/library.mjs` |
 | `src/runtime/collections` | `src/runtime/collections/array.mjs`, `src/runtime/collections/bytes.mjs`, `src/runtime/collections/map.mjs`, `src/runtime/collections/slice.mjs` |
 | `src/runtime/numbers` | `src/runtime/numbers/power.mjs`, `src/runtime/numbers/round.mjs` |
 | `src/runtime/sharing` | `src/runtime/sharing/atomic.mjs`, `src/runtime/sharing/mutex-worker.mjs`, `src/runtime/sharing/mutex.mjs`, `src/runtime/sharing/shared-worker.mjs`, `src/runtime/sharing/shared.mjs` |
 | `src/runtime/text` | `src/runtime/text/pattern-text.mjs`, `src/runtime/text/pattern.mjs`, `src/runtime/text/position.mjs`, `src/runtime/text/text.mjs` |
-| `src/selection` | `src/selection/conversion.ts`, `src/selection/diagnostic.ts`, `src/selection/entries.ts`, `src/selection/exports.ts`, `src/selection/library.ts`, `src/selection/links.ts`, `src/selection/modules.ts`, `src/selection/native.ts`, `src/selection/options.ts`, `src/selection/owners.ts` |
+| `src/selection` | `src/selection/async.ts`, `src/selection/conversion.ts`, `src/selection/diagnostic.ts`, `src/selection/entries.ts`, `src/selection/exports.ts`, `src/selection/library.ts`, `src/selection/links.ts`, `src/selection/modules.ts`, `src/selection/native.ts`, `src/selection/options.ts`, `src/selection/owners.ts` |
 | `src/tree` | `src/tree/binding.ts`, `src/tree/block.ts`, `src/tree/expression.ts`, `src/tree/intrinsic.ts`, `src/tree/literal.ts`, `src/tree/mark.ts`, `src/tree/module.ts`, `src/tree/operator.ts`, `src/tree/precedence.ts`, `src/tree/routine.ts`, `src/tree/rows.ts`, `src/tree/run.ts`, `src/tree/statement.ts`, `src/tree/tree.ts` |
 
 ## 2. Imports
@@ -111,7 +111,7 @@ The folders have one order, and a folder imports only from earlier ones. No file
 | emit | `Program` |
 | project | `Program` |
 
-`Program` stands for the folders `program` and `core`, and for what their rows refer to: `types`, `names/standard`, `source/project`, `source/external`, `source/facts` and `syntax/operators`. `base` and `platform` come with it. `index.ts` is after all folders. `test/architecture/structure.test.mjs` checks the order, the circles, the length and the inputs of functions, and that nothing is declared without a use. It gets the rules from the frontend, so another backend uses the same ones.
+`Program` stands for the folders `program` and `core`, and for what their rows refer to: `types`, `names/declarations/standard`, `source/project`, `source/external`, `source/facts` and `syntax/tokens/operators`. `base` and `platform` come with it. `index.ts` is after all folders. `test/architecture/structure.test.mjs` checks the order, the circles, the length and the inputs of functions, and that nothing is declared without a use. It gets the rules from the frontend, so another backend uses the same ones.
 
 `tree` and `printer` do not know the language Tsonic. They could print any JavaScript that the tree can express.
 
@@ -129,6 +129,7 @@ The frontend numbers all bodies and slots (`BodyList`, `SlotSpace`), lists the o
 | --- | --- | --- |
 | functions, closures, their inputs, results, slots | `instances`, `closures`, signatures | `emit/body`, `emit/frame/source` |
 | operations and blocks, in their order | core, `written`, `Outline` | `emit` |
+| operations that can run, in row order or at a given position | `Verified.nextReached(start)`, `Verified.reached(id)` | `selection`, `emit` |
 | one number for each body and slot | `BodyList`, `SlotSpace` | `layout`, `emit/frame/source` |
 | fields of a class or a record, arms of a union, elements | `classLayout`, `recordLayout`, `fields`, types | `layout/model/shape`, `layout/model/union`, `emit/adapters/helper` |
 | whether a value can be copied | `copies` | `emit/adapters/helper` |
@@ -145,6 +146,20 @@ The frontend numbers all bodies and slots (`BodyList`, `SlotSpace`), lists the o
 | what the caller can select | `main`, `entries` | `selection/exports` |
 | places in the source | `siteOf`, `site` | wherever a program is refused, `emit/frame/source` |
 
+### Attributes
+
+Read the checked requests of [part 27](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md)
+before selecting native links. Accept `inline` and `align` without output.
+Refuse `cname` and markers of other targets at the request, naming the marker.
+A deprecation is JSDoc. Put it above the corresponding function, method
+or constructor and just before the name of a deprecated parameter. Use
+its original input number, even if an earlier loan has a second argument.
+For a class, record or field with no separate JavaScript declaration use
+a named JSDoc item in the output module. Keep the original qualified name
+so that equal layouts can have different messages. The printer protects
+the end of a comment and all line separators. Comments create no bindings,
+statements or calls.
+
 ## 4. Tree
 
 One `Tree` per output module. It owns all rows of that module and is dropped after printing. Rows refer to each other by `Id`. All rows are implicitly copyable: lists of children are stored in a pool and a row holds a `Run`.
@@ -159,10 +174,10 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | operator.ts | `UnaryOperator`, `BinaryOperator`: named constants with text and strength |
 | precedence.ts | the binding strength of every kind of expression |
 | intrinsic.ts | `Intrinsic`: the closed list of JavaScript globals that generated code uses, such as `Math.imul`, `Atomics.load`, `BigUint64Array` |
-| literal.ts | `TextLiteral`, `TruthLiteral`, `IntegerLiteral { negative, magnitude }`, `WideLiteral { high, low, signed }`, `FloatLiteral { high, low, single }`, `Keyword` with the constants for `null`, `void 0` and `this` |
+| literal.ts | `TextLiteral`, `PatternLiteral { text, flags }`, `TruthLiteral`, `IntegerLiteral { negative, magnitude }`, `WideLiteral { high, low, signed }`, `FloatLiteral { high, low, single }`, `Keyword` with the constants for `null`, `void 0` and `this` |
 | expression.ts | the union `Expression` |
 | statement.ts | the union `Statement` |
-| routine.ts | `Routine { parameters, body }`, `RoutineForm` with the constants plain and generator |
+| routine.ts | `Routine { parameters, body }`, `RoutineForm { star, waits }` with the constants plain, generator, async and async generator |
 | module.ts | `ModuleItem`: `Import`, `Export`, `Reexport`, `FunctionItem { binding, form, routine }`, `ConstantItem`, `StartItem { value }` for what runs when the module is loaded: the prototype of a constructor |
 | mark.ts | `Mark { line, column }`, the place in the source of a statement or an expression, and `RowMarks`, the marks of all rows of a table ([part 9](09-source-maps.md#2-marks)) |
 | tree.ts | `Tree`: the rows of every type |
@@ -185,7 +200,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | `Sequence` | items |
 | `ArrayBuild` | items |
 | `ObjectBuild` | fields as a run of `FieldValue { name, value }` |
-| `Arrow` | routine, and whether its last parameter takes the rest of the inputs. It has no form, so a generator arrow cannot be expressed. |
+| `Arrow` | routine, whether its last parameter takes the rest of the inputs, and whether it is `async`. An arrow cannot be a generator. |
 | `Anonymous` | form, routine: a function expression, used to start a generator in place |
 | `YieldValue` | value or null |
 | `Spread` | value: its elements as inputs of a call |
@@ -200,6 +215,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | `Return` | value or null |
 | `Raise` | value |
 | `If` | test, yes, no or null |
+| `ForOf` | label or null, item, sequence, body, whether to await |
 | `Repeat` | label or null, test or null, step or null, body |
 | `DoWhile` | label or null, body, test |
 | `Break`, `Continue` | label or null |
@@ -245,6 +261,9 @@ All names of a scope are given when the scope is entered: first the module, then
 
 **Output modules and link names**
 
+The [library manifest](07-command.md#5-manifest) records the public
+names and passing conventions. For library declarations see [TypeScript callers](#typescript-callers-of-a-library).
+
 **Output modules.** A module becomes a file if a selected export belongs to it or if it defines a function or a module constant that is needed. The files are `module0.mjs`, `module1.mjs` and so on in the order of the program.
 
 **Link names.** The name that a module exports is data of the tree (`Export { binding, name }`), and importers use the same text. The name inside the module can differ. So modules can be printed in any order.
@@ -260,28 +279,26 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | File | Functions | Needs |
 | --- | --- | --- |
 | fault.mjs | `divisor`, `overflow`, `shift`, `conversion`, `bounds`, `foreign`, `order`, `separator`, `missing`, `group`, `reentry` `(operation, site, start, end)`, and `uncopied()` for a mistake in the output: the failures of the language. A language failure throws an `Error` with the specified message, `category`, operation and source span. Node reports an uncaught one with the line `Error: <text>` and exits with status 1. Platform errors keep their own names. | |
-| round.mjs | `round32(value)`: exact `bigint` to `float32` | |
+| round.mjs | `round32(value)` takes an exact `bigint` to `float32`. `roundBFloat(value)` takes an exact `bigint` or a number to `bfloat16`. `packBFloat(value)` and `expandBFloat(word)` move a `bfloat16` between a number and its two bytes. | |
 | power.mjs | `power`, `powerWide`, `exactPower`, `exactPowerWide` `(base, exponent)`: `**` of an integer up to 32 bits and of one with 64 bits, wrapping and exact | |
-| array.mjs | `change(array, positions, values)`: puts the values into the array and returns it, for a constant array that is mostly zero. `cutList(list, count, release)`: releases the elements from `count` on, the last one first, also after an error. `resizeList(list, count, value, copy, release)`. `gaps(list, positions)`: a new array with the elements at these positions, as far as the list has them. `leaveOut(list, positions)`: closes the gaps of these elements in the list itself, in one pass, and returns it. | |
-| task.mjs | `startTask(frame, release)`: a task with `take(consumer)` and `close()` | |
+| array.mjs | `change(array, positions, values)`: puts the values into the array and returns it, for a constant array that is mostly zero. `cutList(list, count, release)`: releases the elements from `count` on, the last one first, also after an error. `appendAll(list, data, start, count, copy)`: puts `count` elements of `data`, from `start` on, behind the last one. `resizeList(list, count, value, copy, release)`. `gaps(list, positions)`: a new array with the elements at these positions, as far as the list has them. `leaveOut(list, positions)`: closes the gaps of these elements in the list itself, in one pass, and returns it. | |
 | atomic.mjs | `createAtomic(Kind, value)` | |
 | mutex.mjs | `createMutex(value)`, `lock(mutex, operation, site, start, end)`, `unlock(guard)`: a mutex that stays in one thread | fault |
 | mutex-worker.mjs | `createMutexAcross(size, store, value)`, `lockAcross(mutex, load, operation, site, start, end)`, `unlockAcross(guard, store)`: a mutex in shared memory | fault |
 | shared.mjs | `share(value)`, `retain(handle)`, `upgrade(handle)`, `leave(handle)`: owners on one thread, counted by a number | |
 | shared-worker.mjs | `shareAcross`, `retainAcross`, `upgradeAcross`, `leaveAcross`: owners in several threads, counted by a `bigint` in shared memory. `keepLocal(handle)` marks a handle that cannot be posted. | |
 | release.mjs | `unwind(step, value)`: releases a value whose parts can own values of its type; `unwindClosure()`: the function `release` of a closure of such a type ([part 3](03-loans-and-releases.md#9-deep-structures)) | |
-| bytes.mjs | a list of `uint8` as `{ data, count }`: `makeBytes(data)`, `addByte`, `popByte`, `removeByte`, `clearBytes`, `dropBytes(list, count)` for the first bytes, `reserveBytes`, `resizeBytes`, and for a library `copyPart(data, start, end)` and `bytesFrom(data)`, and `copyNumbers(data, start, end)` and `bytesOfNumbers(list)` where it has a list of a type parameter. For a native file `plainBytes(data)`, `takeBytes(data)` and `viewOf(data, start, end)`, which copy nothing. | |
+| bytes.mjs | a list of `uint8` as `{ data, count }`: `makeBytes(data)`, `addByte`, `popByte`, `removeByte`, `insertByte`, `appendBytes`, `clearBytes`, `dropBytes(list, count)` for the first bytes, `reserveBytes`, `resizeBytes`, and for a library `copyPart(data, start, end)` and `bytesFrom(data)`, and `copyNumbers(data, start, end)` and `bytesOfNumbers(list)` where it has a list of a type parameter. For a native file `plainBytes(data)`, `takeBytes(data)` and `viewOf(data, start, end)`, which copy nothing. | |
 | slice.mjs | `checkPart(count, from, to, …)`, `exchange(data, start, count, first, second, …)`: two elements of a part change places, `elementsOf(part)`: an array with them, which is the array itself if the part has all of them, `joinPart(part, separator)`, `partOf(data)`: the part with all elements | fault |
 | map.mjs | `entry(map, key, …)`, `get(map, key)`, `put(map, key, value, release)`, `replace(map, key, value)`, `take(map, key)`, `include(set, key)`, `clearMap(map, release)`, `spreadMap(map, step, work)`, and for a loop `first(map)`, `following(cursor)` | fault |
 | pattern.mjs | `test(pattern, text)`, `search(pattern, text, from)`, `matches(pattern, text)`, `swap`, `swapAll`, `rewrite`, `rewriteAll` `(text, pattern, by)`, `divide(text, pattern)`, `matchStart(match)`, `matchEnd(match)`, `groupText`, `groupStart`, `groupEnd` `(match, number, …)`, `namedText`, `namedStart`, `namedEnd` `(match, name, …)` | position |
 | pattern-text.mjs | `createPattern(text, flags)` | reader |
 | reader.mjs | `readPattern(text)`, `readMistake(flags)`: the reader of the frontend. Each gives a mistake or null. It is made when this repository is built ([part 4](04-functions.md#13-regular-expressions)). | |
-| text.mjs | `compareText`, `countCharacters`, `countBytes`, `trimText`, `splitText`, `encodeText`, `decodeText`, `textOfCode`, `showDouble`, `showSingle`, `readInteger`, `readWide`, `readDouble`, `readSingle` | fault |
+| text.mjs | `compareText`, `countCharacters`, `countBytes`, `trimText`, `splitText`, `replaceText`, `encodeText`, `decodeText`, `textOfCode`, `showDouble`, `showSingle`, `showHalf`, `showBFloat`, `readInteger`, `readWide`, `readDouble`, `readSingle`, `readHalf`, `readBFloat` | fault, round |
 | position.mjs | `startOf`, `endOf`, `placeIn`, `placeAt`, `findText`, `findLast`, `afterText`, `codeAt`, `nextPlace`, `previousPlace`, `sliceText` | fault |
-| library.mjs | `textFrom(value)`, `errorFrom(value)`; for an `Unknown`: `foundUnknown(value, tag)`, `readText`, `readTruth`, `readWhole`, `readWideWhole`, `readFloat`; for a converted function `keepRelease(made, value)` | |
-| promise.mjs | `awaitPromise(promise, receive, release)`, `promiseOf(start, give)` | library |
-| iterable.mjs | `sequenceFrom(iterable, receive, release)`, `sequenceTo(sequence, give)`, `itemsOf(sequence, change)` | promise, sequence |
-| sequence.mjs | `startSequence(frame, release)`, `Item` | |
+| library.mjs | `textFrom(value)`, `errorFrom(value)`; for an `Unknown`: `foundUnknown(value, tag)`, `readText`, `readTruth`, `readWhole`, `readWideWhole`, `readFloat(value, round)`; for a converted function `keepRelease(made, value)`, `rejected`, `observed`, `abandon` and `returnIterator` as in [part 5](05-tasks-and-threads.md) | |
+| iterable.mjs | `asyncItems(sequence, change)` and `itemsOf(sequence, change)`: an async or a plain sequence whose items change | |
+
 
 `…` stands for `operation, site, start, end`, as in `fault.mjs`. `emit/values/unknown` uses the readers for an `Unknown` ([part 5](05-tasks-and-threads.md#8-async-sequences)).
 
@@ -301,11 +318,13 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | --- | --- | --- |
 | selection/options.ts | what the caller selects, one choice after the other: exports, links, main thread or worker | whether the selection is valid |
 | selection/diagnostic.ts | the codes, and `InternalError`. The form of a refusal and its place are `Refusal` and `siteOf` of the shared compiler ([part 24](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md#13-a-refusal-of-a-target)). | |
-| selection/exports.ts | the functions that the caller can use and their exported names; codes JS_ROOT and JS_NAME | names between modules |
-| selection/entries.ts | whether the types of an exported function can be used from outside; code JS_ENTRY | which functions are exported |
+| selection/exports.ts | the functions that the caller can use and their exported names; code JS_EXPORT | names between modules |
+| selection/entries.ts | whether the types of an exported function can be used from outside; code JS_EXPORT | which functions are exported |
 | selection/conversion.ts | the conversions, and where each one ends | what they do in the output |
+| selection/native.ts | the conversions of a native file, from the types of the program ([part 6](06-libraries.md#values-of-a-native-file)) | what a conversion does |
+| selection/async.ts | what native promises and async generators cannot do, with the codes JS_ASYNC01 to JS_ASYNC03 ([part 5](05-tasks-and-threads.md#6-closing)) | ownership: the frontend |
 | selection/library.ts | a function without a body and the export that implements it, with the form of the call; the fields of plain data; code JS_PROVIDER | loading or running it, and which state the library has |
-| selection/modules.ts | which source module becomes which output file, and what is defined in it | |
+| selection/modules.ts | file numbers and paths for the groups from `ReachedModules`, including publication roots | |
 | selection/owners.ts | whether JavaScript can do what a class of the category `owner` asks for ([part 6](06-libraries.md#8-native-files)); code JS_PROVIDER | whether the class is stated correctly: the frontend |
 | selection/links.ts | the names under which modules export to each other and to the caller | names inside a module, which the printer chooses |
 
@@ -313,15 +332,17 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 
 | Code | Message | Case |
 | --- | --- | --- |
-| JS_ROOT | Application emission uses the selected main entry | an application with a list of exports |
-| JS_ROOT | Select concrete exported library entries | a library without one |
-| JS_ROOT | Selected module is not a library root | no such module |
-| JS_ROOT | Missing concrete function export N in M | the root exports no closed function N |
-| JS_ROOT | Entry belongs to another checked program | no such entry |
-| JS_NAME | Several concrete entries for export N | the name matches several functions |
-| JS_NAME | Several selected entries export N | one module would export N twice |
-| JS_NAME | Export then under a different name for safe dynamic import | the result of `import()` is a module object, and a promise calls its `then` |
-| JS_ENTRY | Code outside cannot tell the members of T apart | an input or the result has a union whose members look the same, such as `int32 \| float64` or two record types |
+| JS_ASYNC01, JS_ASYNC02, JS_ASYNC03 | the texts are in [part 5](05-tasks-and-threads.md#6-closing) | what native promises and async generators cannot do |
+| JS_ATTR | JavaScript does not support attribute M | a C symbol or a described marker |
+| JS_EXPORT | Application emission uses the selected main entry | an application with a list of exports |
+| JS_EXPORT | Select concrete exported library entries | a library without one |
+| JS_EXPORT | Selected module is not a library root | no such module |
+| JS_EXPORT | Missing concrete function export N in M | the root exports no closed function N |
+| JS_EXPORT | Entry belongs to another checked program | no such entry |
+| JS_EXPORT | Several concrete entries for export N | the name matches several functions |
+| JS_EXPORT | Several selected entries export N | one module would export N twice |
+| JS_EXPORT | Export then under a different name for safe dynamic import | the result of `import()` is a module object, and a promise calls its `then` |
+| JS_EXPORT | Code outside cannot tell the members of T apart | an input or the result has a union whose members look the same, such as `int32 \| float64` or two record types |
 
 The last three name the declaration of the function as the place. The others come from the options and have no place.
 
@@ -403,20 +424,23 @@ A module that uses such a function imports it itself. The module that declares i
 | --- | --- | --- |
 | runtime/files.ts | `RuntimeFiles`: the runtime files that the output uses and everything those need | copying them |
 | project/files.ts | `JavaScriptFile`: the path and the text of a generated file, and its source with the mappings | the text of a map: `command/maps` |
-| project/start.ts | the text of `start.mjs`. It begins with `#!/usr/bin/env node`, so a package can name it as its command: npm makes the file of `bin` executable, and the first line says what runs it. It switches the source maps on, loads the module with `main` and calls it ([part 9](09-source-maps.md#4-who-switches-them-on)). If the signature of `main` says `Task<void>`, the module waits for `promiseOf(main, null)`, so its end and its error are those of the program. If nothing can end the wait, Node ends the program with code 13. | |
+| project/start.ts | `startModule` writes `start.mjs`. The opening `#!/usr/bin/env node` identifies the interpreter when npm installs the file as a package command. It switches the source maps on, loads the module with `main` and calls it ([part 9](09-source-maps.md#4-who-switches-them-on)). If the signature of `main` says `Task<void>`, the module writes `await main();`, so its end and its error are those of the program. If nothing can end the wait, Node ends the program with code 13. | |
+| project/declarations.ts | public signatures, aliases and declaration files | selecting entries |
+| project/types.ts | caller types from closed layouts and passing modes | changing a layout |
 | project/manifest.ts | the data of `manifest.json` | writing it |
 | project/emission.ts | the order of the steps, and the result: a project or one diagnostic | bodies, which `emit` translates |
 | emit/frame/link | the binding for an instance, a constant, a runtime function, an external function or a helper in the current module, with the imports this needs, and which helpers still have to be added, which bindings are never assigned again, and the first limit that is exceeded | names, which the printer chooses; how a helper is written |
 | emit/adapters/helper | functions for one type: copy and release. It also writes everything that `link` was asked for: these functions, those of `memory` and `library`, tables and shared constants. | |
-| emit/module | the tree of one output module: its functions, constants and exports, and the runtime files that it uses | file names and link names |
+| emit/attributes | deprecation messages on functions, parameter bindings and named declarations from Program.attributes | escaping a comment |
+| emit/module | rejection of unsupported attributes, the tree of one output module and the runtime files it uses | file names and link names |
 
-    options -> exports -> reach -> layout -> library links -> owners -> modules -> links -> entries -> emit, printer -> files, manifest
+    options -> exports -> reach -> layout -> library links -> owners -> async -> modules -> links -> entries -> emit, printer -> files, manifest
 
 Every step before `emit` is finished for the whole program first. If one of them finds an error, nothing is emitted.
 
-**Result.** `JavaScriptEmission { project, diagnostic, internal }`, where the project or the diagnostic is null. `internal { diagnostic, cause }` is there for a mistake in this repository. The caller adds the text of `cause`, because Tsonic 0.2.0 cannot read it. The caller is JavaScript and cannot test the class of a value, so this is not a union. `JavaScriptProject { files, runtime, profile, launcher, exports, bindings }` contains texts, numbers and lists only. `Refusal { code, message, site }` of the shared compiler has as its `site` the package, the name of the module and the offset there, or null if the options are the cause.
+**Result.** `JavaScriptEmission { project, diagnostic, internal }`, where the project or the diagnostic is null. `internal { diagnostic, cause }` is there for a mistake in this repository. The caller adds the text of `cause`, because Tsonic 0.2.0 cannot read it. The caller is JavaScript and cannot test the class of a value, so this is not a union. `JavaScriptProject { declarations, files, runtime, profile, launcher, exports, bindings }` contains texts, numbers and lists only. `Refusal { code, message, site }` of the shared compiler has as its `site` the package, the name of the module and the offset there, or null if the options are the cause.
 
-The manifest is `{ profile, launcher, entries, bindings }` with `entries` from `exports`. The rows of both lists have the fields of the file in its order. An export has `module`, `name`, `parameters` and `result`. A parameter or result is `Location` if it is a loan with an address, otherwise `Direct`. What a caller passes for each is in [part 3](03-loans-and-releases.md#a-caller-outside-of-the-program). A row of `bindings` is `{ id, name, specifier }`: a function without a body that the output uses, the name of its declaration, and the module that the output loads for it. They are in the order of their first use. A member that is reached by its object, and what the output makes itself, load nothing and have no row.
+The manifest is `{ target, program, profile, start, exports, bindings }`. The target is `js`. The command supplies its name and version in `program`. The project supplies `start` from its launcher, null for a library. The rows of both lists have the fields of the file in its order. An export has `module`, `types`, `name`, `parameters` and `result`. For applications `types` is null in the API and omitted by the command. A parameter or result is `Location` if it is a loan with an address, otherwise `Direct`. What a caller passes for each is in [part 3](03-loans-and-releases.md#a-caller-outside-of-the-program). A row of `bindings` is `{ id, name, specifier }`: a function without a body that the output uses, the name of its declaration, and the module that the output loads for it. They are in the order of their first use. A member that is reached by its object, and what the output makes itself, load nothing and have no row.
 
 **One output module**
 
@@ -434,13 +458,45 @@ For each type function, table and shared constant it returns a binding at the fi
 
 The type functions of `emit/adapters/helper` are not exported. Each module has its own, only for the types it needs.
 
+### TypeScript callers of a library
+
+For each root with selected entries, `project/declarations` writes one `moduleN.d.ts` beside
+`moduleN.mjs`. Use the same publication rows and passing modes as the manifest, including
+renames and re-exports. Each library export in the manifest names its `types` file.
+A package author points the corresponding `exports` condition `types` there before
+`import`. The build leaves the author's package file alone. A sibling `.d.mts` forwards
+direct imports of the `.mjs` to the same declarations. Keep these files in `project.declarations` with no source maps. Only executable
+modules go in `project.files`. Applications have an empty declaration list.
+
+Use closed layouts from [part 2](02-values.md) and closed aliases in `Program.rows.aliases`
+for this root. Declare each alias and use the first local name for a shared closed type.
+When a public word cannot bind a type or changes how TypeScript reads a type reference,
+declare a fresh local type and export it under the public word. References use that local.
+A function and type with the same public spelling share a binding and one export clause.
+Write other types structurally. Do not copy source comments. A thrown failure adds no return arm.
+
+| Value | Declaration |
+| --- | --- |
+| Integer through 32 bits, index, float / 64-bit integer | `number` / `bigint` |
+| Text, truth, absence, optional, untagged choice | `string`, `boolean`, `null`, union with `null`, union |
+| Record, class | Fields on the object. A method lowered to a separate function is absent from the object. |
+| List, fixed array | Array, with literal length for fixed storage. Byte lists have `data` and `count`. Fixed byte and half arrays use their typed arrays. |
+| Map, set | `Map<K, { key: K, value: V }>`, `Set<K>` |
+| Function, task, sequence, async sequence | Call signature, `Promise<T>`, generator, async iterable |
+| Location | Base and key for input, trailing key array and returned base for result, as in [part 3](03-loans-and-releases.md) |
+| Opaque class handle, interface | A branded interface in `handles.d.ts`. One private symbol distinguishes closed types across all roots. Interface values come from the library. Its dispatch functions need the concrete receiver. |
+| Unavailable shape, anonymous cycle or expansion limit | `unknown` with the reason in a comment |
+
+Stop expanding an anonymous structure at depth 128 or after 16,384 expansions
+in a declaration. Shared subtrees can otherwise expand exponentially.
+
 ### The interface of the package
 
 `src/index.ts` exports functions only. They take and return numbers, texts, truth values, and objects that an earlier function returned. The caller is JavaScript and knows nothing about ids or classes. A position that is not an unsigned number of 32 bits is a `RangeError` in the call that gets it, and nothing after `src/index.ts` checks that again. A position without a row gives a diagnostic. A text that is none of those listed here is an error of the caller and throws. A static member needs a preceding function link and a field needs a preceding class. The call that lacks one throws.
 
 | Function | Does |
 | --- | --- |
-| `createOptions(worker)` | `JavaScriptOptions` without a choice |
+| `createOptions(worker)` | returns `JavaScriptOptions` without a choice. Its mutable `test` flag defaults to `false`. Set it before `emitJavaScript` to retain checks for acknowledged accesses. |
 | `selectName(options, root, name)` | adds the function that this root exports under the name. `root` is the position of the module in the program. |
 | `selectEntry(options, entry)` | adds an entry of the program by its position |
 | `externals(program)` | the functions without a body that the program can reach: `ExternalSite { id, instance, source, start, name, method, locations, arity }`. `instance` and `source` are the package and the name of the module, `start` is the offset of the declaration there. `method` says that the first input is the object of the function. `locations` says that the function gets a base and a key for some input or result. `arity` is the number of arguments that it gets then: one for each input, one more for each loan for change that is a place, and one more if the result is one. |

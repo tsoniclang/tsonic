@@ -46,7 +46,7 @@ test("a generator consumes its input before entry and releases it on every close
     `);
 });
 
-test("a suspended parent closes the child before its own finalizer and cleanup", () => {
+test("a native task awaits the child before its own finalizer and cleanup", () => {
     traced(tokens + `
         async function child(t: owned<Token>): Task<Token> {
             note(1);
@@ -64,27 +64,12 @@ test("a suspended parent closes the child before its own finalizer and cleanup",
     `, ["make","outer","take","end"], `
         const pending = api.outer(api.make(7));
         events(1);
-        pending.take(() => assert.fail("cancelled task delivered"));
-        pending.close(); pending.close();
-        events(7,2,3);
-        await Promise.resolve();
+        assert.ok(pending instanceof Promise);
+        assert.equal(await pending, 7);
+        events(4,7,2,3);
+        const result = await api.take(api.make(10));
         events();
-        const live = api.outer(api.make(8));
-        events(1);
-        const completed = await new Promise(receive => live.take(receive));
-        assert.deepEqual(completed,{ok:true,value:8});
-        events(4,8,2,3);
-        live.close();
-        assert.throws(() => live.take(() => {}), /TaskConsumed/);
-        const abandoned = api.take(api.make(9));
-        abandoned.take(() => assert.fail("close lost the delivery gap"));
-        abandoned.close(); events(9);
-        await Promise.resolve();
-        const owned = api.take(api.make(10));
-        const result = await new Promise(receive => owned.take(receive));
-        owned.close(); events();
-        assert.ok(result.ok);
-        api.end(result.value); events(10);
+        api.end(result); events(10);
     `);
 });
 
@@ -102,15 +87,9 @@ test("synchronous borrowed prefix, movable state and task failures survive neste
             const input = api.make(3);
             const task = api.read(input,n);
             api.end(input); events(3);
-            const outcome = await new Promise(resolve => task.take(resolve));
-            assert.equal(outcome.ok,n===1);
-            if (outcome.ok) assert.equal(outcome.value,47);
-            else {
-                assert.equal(outcome.value.category,"ZeroDivisor");
-                assert.equal(outcome.value.operation,"Divide");
-                assert.equal(outcome.value.source,"main.ts");
-            }
-            task.close(); events(2);
+            if (n === 1) assert.equal(await task,47);
+            else await assert.rejects(task, {category:"ZeroDivisor", operation:"Divide", source:"main.ts"});
+            events(2);
         }
     `);
 });
@@ -130,7 +109,7 @@ test("a closed guard can precede a yield and the next advance can reacquire", ()
     `, {worker:true});
 });
 
-test("a moved closure carries transferable state in a task frame until delivery or cancellation", () => {
+test("a moved closure carries transferable state in an async function until delivery", () => {
     traced(tokens + `
         function read(t:Token):int32 { return t.id; }
         async function step():Task<int32> { return 2; }
@@ -142,12 +121,9 @@ test("a moved closure carries transferable state in a task frame until delivery 
     `,["make","run"],`
         const first=api.run(api.make(40));
         events();
-        const result=await new Promise(receive=>first.take(receive));
-        assert.deepEqual(result,{ok:true,value:42});
+        assert.equal(await first,42);
         events(40);
-        const cancelled=api.run(api.make(9));
-        cancelled.close(); cancelled.close();
-        await Promise.resolve();
+        assert.equal(await api.run(api.make(9)),11);
         events(9);
     `);
 });
@@ -210,15 +186,8 @@ test("an awaited failure unwinds the current iteration and every enclosing scope
         for (let n = 0; n <= 8; n++) {
             for (let fail = 0; fail <= n; fail++) {
                 const task = api.sum(n, fail);
-                const result = await new Promise(receive => task.take(receive));
-                assert.equal(result.ok, fail === n);
-                if (result.ok) assert.equal(result.value, 6 * n);
-                else {
-                    assert.equal(result.value.category, "ZeroDivisor");
-                    assert.equal(result.value.operation, "Divide");
-                }
-                task.close();
-                task.close();
+                if (fail === n) assert.equal(await task, 6 * n);
+                else await assert.rejects(task, {category:"ZeroDivisor", operation:"Divide"});
                 const entered = Math.min(n, fail + 1);
                 const trace = Array.from({ length: entered }, (_, i) => [i, i + 10, i + 20]);
                 events(...trace.flat(), 80, 90);
@@ -240,8 +209,7 @@ test("waiting for a sequence item preserves the finalizer and handler even witho
             return n;
         }
     `, ["count"], `
-        const result = await new Promise(receive => api.count().take(receive));
-        assert.deepEqual(result, { ok: true, value: 2 });
+        assert.equal(await api.count(), 2);
         events(2, 8);
     `);
 });

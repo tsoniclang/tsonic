@@ -19,7 +19,7 @@ function written(output, name) {
 test("a copy is made only where something changes the place", () => {
     const { source, calls } = inputExamples();
     const built = compile({ "main.ts": source }, { names: calls.map(row => row.call) });
-    const output = text(built, built.manifest.entries[0].module), copies = name => written(output, name).split("copy(").length - 1;
+    const output = text(built, built.manifest.exports[0].module), copies = name => written(output, name).split("copy(").length - 1;
     const expected = { read: 0, loop: 0, receiver: 1, other: 1, later: 1, earlier: 0, replaced: 1 };
     for (const [name, count] of Object.entries(expected)) assert.equal(copies("go_" + name), count, name);
     assert.equal(copies("apply"), 1);

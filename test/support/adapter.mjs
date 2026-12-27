@@ -6,10 +6,6 @@ import { write } from "../../scripts/project.mjs";
 
 const { caseFolder } = await import(new URL("../test/cases/emitted.mjs", import.meta.resolve("@tsonic/host/build")));
 
-// A task gives its outcome to one receiver.
-const outcome = value => typeof value?.take !== "function" ? value
-    : new Promise((resolve, reject) => value.take(({ ok, value: result }) => ok ? resolve(result) : reject(result)));
-
 export function links(program, options) {
     const functions = api.externals(program);
     if (functions.some(({ id }) => id === "turn#later")) {
@@ -38,5 +34,5 @@ export async function emit(program, root, names) {
     const extra = new Map();
     if (native) extra.set("boundary.mjs", await readFile(new URL("./boundary.mjs", import.meta.url)));
     await write(folder, project, { runtime: "dist/runtime", extra });
-    return { folder, exports: project.exports, outcome };
+    return { folder, exports: project.exports };
 }

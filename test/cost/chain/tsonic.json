@@ -1,1 +1,0 @@
-{ "targets": { "js": { "exports": { "src/index.ts": ["build", "buildLate", "close", "closeLate", "closeTasks"] } } } }

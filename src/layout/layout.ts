@@ -33,6 +33,7 @@ function countedTypes(program: Program, shapes: Shapes): Uint32Vector {
 
 // How a program is represented in JavaScript. It is computed once, before any body is emitted.
 export class Layout {
+    readonly test: boolean;
     readonly bodies: BodyList;
     readonly shapes: Shapes;
     readonly tags: Tags;
@@ -44,7 +45,8 @@ export class Layout {
     readonly threads: Threads;
 
     // `worker`: the output runs in a worker, so other threads can exist.
-    constructor(program: Program, worker: boolean) {
+    constructor(program: Program, worker: boolean, test: boolean) {
+        this.test = test;
         const bodies = new BodyList(program);
         const shapes = new Shapes(program);
         this.tags = new Tags(program, shapes);

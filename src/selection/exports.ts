@@ -9,7 +9,7 @@ import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { concat } from "../platform/format.js";
-import { codeName, codeRoot } from "./diagnostic.js";
+import { codeExport } from "./diagnostic.js";
 import { type ExportChoice, ExportName, type JavaScriptOptions } from "./options.js";
 
 // The names that each module exports.
@@ -45,17 +45,17 @@ export class Publications {
     add(this: mut<Publications>, program: Program, row: Entry): Refusal | null {
         const origin = program.rows.instances.at(row.instance).origin;
         if (callable(row.name)) {
-            return new Refusal(codeName, "Export then under a different name for safe dynamic import", siteOf(program, origin));
+            return new Refusal(codeExport, "Export then under a different name for safe dynamic import", siteOf(program, origin));
         }
         if (!this.names.take(row.root, row.name)) {
-            return new Refusal(codeName, concat("Several selected entries export ", row.name), siteOf(program, origin));
+            return new Refusal(codeExport, concat("Several selected entries export ", row.name), siteOf(program, origin));
         }
         appendRow(this.rows, row);
         return null;
     }
 }
 
-function refuse(message: string): Refusal { return new Refusal(codeRoot, message, null); }
+function refuse(message: string): Refusal { return new Refusal(codeExport, message, null); }
 
 // The only function that the root exports under this name.
 function named(program: Program, choice: ExportName): Entry | Refusal {
@@ -65,7 +65,7 @@ function named(program: Program, choice: ExportName): Entry | Refusal {
         const entry = program.rows.entries.at(new Id<Entry>(position));
         if (!entry.root.same(choice.root) || entry.name !== choice.name) continue;
         if (found !== null && !found.same(entry.instance)) {
-            return new Refusal(codeName, concat("Several concrete entries for export ", choice.name), null);
+            return new Refusal(codeExport, concat("Several concrete entries for export ", choice.name), null);
         }
         found = entry.instance;
     }

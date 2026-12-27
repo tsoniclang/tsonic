@@ -18,14 +18,14 @@ import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotRole, tem
 import { Copy, Write } from "@core/operations/transfer";
 import { Facts, Verified } from "@core/bodies/verified";
 import { appendRow, createList, type List } from "@platform/list";
-import { Entry, External, Module, ModuleConstant, Site } from "@program/rows/boundary";
+import { Entry, External, Module, ModuleConstant, Overload, Site } from "@program/rows/boundary";
 import { Application, Closure, Instance, ordinaryForm, taskForm } from "@core/bodies/function";
 import { Program, ProgramRows } from "@program/rows/program";
 import { Lines } from "@source/position";
 import { Run } from "@core/storage/run";
 import { CallSignature, Definition, Input } from "@core/storage/signature";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "@public/program";
-import { ExternalRules, InputRules, OperationRule, type ParameterRule, type PlaceRule } from "@source/external";
+import { ExternalRules, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "@source/external";
 import type { Declaration } from "@names/declarations/declaration";
 import type { ModuleKey } from "@source/project";
 import type { Node } from "@syntax/nodes/node";
@@ -160,9 +160,8 @@ export function optional(project: mut<Project>, type: uint32): uint32 {
     typeItem(project.builder, type);
     return union(project.builder);
 }
-export function moduleConstant(project: mut<Project>, module: uint32, name: string, type: uint32, value: uint32, node: uint32): uint32 {
+export function moduleConstant(project: mut<Project>, definition: Definition, type: uint32, value: uint32): uint32 {
     const position = project.builder.rows.moduleConstants.count();
-    const definition = new Definition(origin(node), moduleAt(module), name);
     project.builder.rows.moduleConstants.append(new ModuleConstant(definition, null, typeAt(type), new Id<Constant>(value)));
     return position;
 }
@@ -256,7 +255,8 @@ export function reads(draft: mut<Draft>, node: uint32, result: uint32, constant:
     add(draft, node, new Copy(slotAt(result), source, false));
 }
 // Builds an arrow that owns the value in `slot`.
-export function closes(draft: mut<Draft>, node: uint32, result: uint32, closure: uint32, slot: uint32, type: uint32): void {
+export function closes(draft: mut<Draft>, node: uint32, result: uint32, closure: uint32, slot: uint32): void {
+    const type = draft.code.slots.at(slotAt(slot)).type.position;
     const source = place(draft, slot, type, false);
     draft.captured.append(draft.code.captures.add(new Capture(slotAt(slot), source, origin(slot))));
     const captures = draft.code.pool.run(draft.captured);
@@ -327,9 +327,9 @@ export function external(project: mut<Project>, definition: Definition, id: stri
     const type = numeric(project.builder, "int32");
     if (change) input(draft, type, true);
     const header = signature(project, draft, 0);
-    const rules = new ExternalRules(id, false, new OperationRule(false, true, true, null, null), null, new InputRules(createList<ParameterRule>(), createList<PlaceRule>()));
+    const rules = new ExternalRules(id, false, new OperationRule(false, true, true, new OperationSupport(null, null), null), null, new InputRules(createList<ParameterRule>(), createList<PlaceRule>()));
     const position = project.builder.rows.externals.count();
-    project.builder.rows.externals.append(new External(definition, new Application(null, new Run<TypeRow>(0, 0)), header, move(rules)));
+    project.builder.rows.externals.append(new External(definition, new Overload(null, 0), new Application(null, new Run<TypeRow>(0, 0)), header, move(rules)));
     return position;
 }
 

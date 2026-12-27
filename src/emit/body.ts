@@ -4,7 +4,7 @@ import type { Block } from "@core/storage/block";
 import { type Build, ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import type { Compute } from "@core/operations/compute";
-import { Advance, BreakExit, Choose, ContinueExit, type Control, Leave, Loop, Protect, ReturnExit, Scope, Start } from "@core/operations/control";
+import { Advance, Background, BreakExit, Choose, ContinueExit, type Control, Leave, Loop, Protect, ReturnExit, Scope, Start } from "@core/operations/control";
 import { type EdgeWay, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
 import { rootScope, type ScopeId } from "@core/storage/marks";
 import type { Operation, OperationId } from "@core/operations/operation";
@@ -16,18 +16,20 @@ import type { Verified } from "@core/bodies/verified";
 import type { List } from "@platform/list";
 import { Inputs } from "@core/bodies/inputs";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
+import { runtimeErrorFrom } from "../runtime/catalog.js";
+import { inputNote } from "./attributes.js";
 import { Binding, type Label } from "../tree/binding.js";
-import { Arrow, Element } from "../tree/expression.js";
+import { Arrow, Element, type FieldValue } from "../tree/expression.js";
 import { Routine } from "../tree/routine.js";
-import { Caught, Finalized, If, Protect as Guarded, Raise, Return, type Statement } from "../tree/statement.js";
+import { Caught, Constant, Finalized, ForOf, If, Protect as Guarded, Raise, Return, type Statement } from "../tree/statement.js";
 import { build, finish, reusesValue } from "./operations/build.js";
 import { call, reusesInput } from "./operations/call.js";
 import { Closing } from "./control/closing.js";
 import { type Captured, captured, install, owns, setRelease } from "./operations/closure.js";
 import { compute } from "./operations/compute.js";
-import { afterTest, doWhile, headTest, Loops, repeat, separated, stepValue } from "./control/control.js";
+import { afterTest, countedStep, doWhile, headTest, Loops, Walks, repeat, separated, stepValue, unitCounter } from "./control/control.js";
 import type { Exits } from "@program/targets/exits";
-import { type ExpressionId, integer, member, reference } from "./frame/expression.js";
+import { type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Homes } from "./slots/homes.js";
 import type { Outline } from "@program/rows/outline";
@@ -38,7 +40,7 @@ import { finallyForm } from "@program/targets/regions";
 import { assign, give, hold, keyName } from "./slots/result.js";
 import { Scopes } from "./control/scope.js";
 import { Source } from "./frame/source.js";
-import { around, request, start, suspend, waits, type Written } from "./control/suspend.js";
+import { around, background, request, start, suspend, waits, type Written } from "./control/suspend.js";
 import { replace, Replacement, reusesObject, transfer, writtenValue } from "./operations/transfer.js";
 import { Declarations } from "./slots/variable.js";
 import { delivered, ended, merge, type Part } from "./control/part.js";
@@ -55,6 +57,9 @@ class Writer {
     private readonly declarations: Declarations;
     private inputs: Inputs;
     private loops: Loops;
+    private readonly walks: Walks;
+    // The item and iterable of the current loop, supplied by its Advance.
+    private iteration: Constant | null;
     // Where a returned loan puts its key.
     private out: Id<Binding> | null;
 
@@ -68,6 +73,8 @@ class Writer {
         this.scopes = new Scopes(source, plan.outline, plan.exits, plan.regions);
         this.closing = new Closing(source, plan.outline, plan.exits);
         this.inputs = new Inputs();
+        this.iteration = null;
+        this.walks = new Walks(source, plan.homes);
         this.loops = new Loops(source.code.body.rows.loops.count());
         this.out = null;
     }
@@ -81,6 +88,7 @@ class Writer {
             const slot = this.source.code.body.rows.pool.at(rows, position);
             const name = this.source.name(slot);
             const binding = this.frame.link.tree.bindings.add(new Binding(name));
+            inputNote(this.frame.link.tree, this.source, position, binding);
             result.append(binding);
             if (!this.homes.written(slot)) this.frame.settle(binding);
             const value = reference(this.frame.link.tree, binding);
@@ -130,11 +138,12 @@ class Writer {
     private range(this: mut<Writer>, block: Block, first: uint32, end: uint32): void {
         const mark = this.frame.link.tree.current;
         for (let position = first; position < end; position += 1) {
-            if (position !== 0 && this.ends(block, position - 1) && !this.frame.gave) {
+            const id = this.source.code.body.rows.operation(block, position);
+            if (!this.source.code.reached(id)) {
                 this.drop();
                 break;
             }
-            const id = this.source.code.body.rows.operation(block, position);
+            if (this.walks.omitted(id)) continue;
             this.declarations.before(this.frame, this.source, id);
             this.operation(id);
         }
@@ -212,16 +221,24 @@ class Writer {
         else if (is<ClosureBuild>(operation)) this.closure(operation);
         else if (is<Build>(operation)) build(this.frame, this.source, this.homes, id, operation);
         else if (is<Parts>(operation)) takeApart(this.frame, this.source, this.homes, id, operation);
-        else if (is<Call>(operation)) call(this.frame, this.source, this.homes, id, operation);
+        else if (is<Call>(operation)) call(this.frame, this.source, this.homes, id, this.outline);
         else if (is<Advance>(operation)) this.advance(id, operation);
         else if (is<Start>(operation)) start(this.frame, this.source, this.exits, id);
+        else if (is<Background>(operation)) background(this.frame, this.source, this.outline, id, operation);
         else suspend(this.frame, this.source, this.homes, this.closing, id);
     }
 
     // const next = sequence.next(); if (next.done) { … } and then next.value. The block leaves in every case.
     private advance(this: mut<Writer>, id: OperationId, operation: Advance): void {
         const sequence = taken(this.frame, this.source, operation.sequence);
-        const call = request(this.frame, this.closing, id, sequence, operation.waits);
+        if (operation.waits) {
+            const item = this.frame.link.tree.bindings.add(new Binding("item"));
+            this.iteration = new Constant(item, sequence);
+            const value = reference(this.frame.link.tree, item);
+            give(this.frame, this.source, this.homes, operation.result, new Stored(value, null));
+            return;
+        }
+        const call = request(this.frame, sequence);
         const next = this.frame.keep(call, "next");
         this.scopes.flags.restore(this.frame);
         const before = this.scopes.numbersHere();
@@ -241,10 +258,16 @@ class Writer {
         const inside = new Source(source.program, source.layout, code, source.layout.bodies.closure(operation.body), source.program.rows.closures.at(operation.body).form);
         const plan = new Plan(inside);
         const captures = captured(this.frame, source, inside, plan.homes, operation);
-        const written = arrow(this.frame, inside, plan, captures);
-        const made = this.frame.link.tree.expressions.add(new Arrow(written.routine, false));
-        const value = owns(captures) ? this.frame.keep(made, source.name(operation.result)) : made;
-        if (owns(captures)) setRelease(this.frame, inside, captures, source.slot(operation.result).type, value);
+        const releasing = owns(captures);
+        let made: ExpressionId;
+        if (source.program.kernels.deviceOnly(inside.body)) {
+            made = releasing ? object(this.frame.link.tree, new IdList<FieldValue>()) : integer(this.frame.link.tree, 0);
+        } else {
+            const written = arrow(this.frame, inside, plan, captures);
+            made = this.frame.link.tree.expressions.add(new Arrow(written.routine, false, written.form.waits));
+        }
+        const value = releasing ? this.frame.keep(made, source.name(operation.result)) : made;
+        if (releasing) setRelease(this.frame, inside, captures, source.slot(operation.result).type, value);
         give(this.frame, source, this.homes, operation.result, new Stored(value, null));
     }
 
@@ -331,12 +354,14 @@ class Writer {
 
     private loop(this: mut<Writer>, id: OperationId, loop: Loop): void {
         this.loops.enter(loop.mark);
+        this.scopes.loop(this.frame, id, loop);
         const before = this.scopes.numbersHere();
         // The step comes after any `continue`, and the body after any step.
         this.scopes.meet(id, before);
         this.frame.enter();
         this.closing.beforeStep(this.frame, loop.mark);
-        this.block(loop.step);
+        const direct = this.walks.begin(this.frame, this.source, loop.mark);
+        if (direct === null) this.block(loop.step);
         const step = this.frame.leave();
         const value = stepValue(this.frame.link.tree, step);
         // A step that is only the test: `do … while`.
@@ -344,16 +369,28 @@ class Writer {
         const separate = value === null && late === null && step.count() !== 0;
         const inner: Id<Label> | null = separate ? this.loops.separate(this.frame.link.tree, loop.mark) : null;
         this.scopes.meet(id, before);
-        const whole = this.statements(loop.body);
+        const outer = this.iteration;
+        this.iteration = direct;
+        this.frame.enter();
+        this.block(loop.body);
+        if (this.completes(loop.body)) this.scopes.again(this.frame, loop.mark);
+        const whole = this.frame.leave();
+        const iteration = this.iteration;
+        this.iteration = outer;
         this.scopes.meet(id, before);
-        const test = late === null ? headTest(this.frame.link.tree, whole) : null;
+        const test = iteration === null && late === null ? headTest(this.frame.link.tree, whole) : null;
         const body = test === null ? move(whole) : afterTest(whole);
         this.loops.leave();
         const label = this.loops.label(loop.mark);
-        if (late !== null) {
+        if (iteration !== null) {
+            const block = this.frame.link.tree.block(body);
+            this.frame.statement(new ForOf(label, iteration.binding, iteration.value, block, direct === null));
+        } else if (late !== null) {
             doWhile(this.frame, label, body, late);
         } else if (inner === null) {
-            repeat(this.frame, label, test, value, body);
+            const stepValueHere = test !== null && value !== null && unitCounter(this.source, this.homes, loop)
+                ? countedStep(this.frame.link.tree, test, value) : value;
+            repeat(this.frame, label, test, stepValueHere, body);
         } else {
             const both = separated(this.frame.link.tree, inner, body, step);
             repeat(this.frame, label, test, null, both);
@@ -377,7 +414,11 @@ class Writer {
             this.frame.enter();
             this.closing.pass(this.frame, id, error);
             const value = reference(this.frame.link.tree, error);
-            hold(this.frame, this.source, handler.error, value);
+            if (this.source.form.waits && this.homes.read(handler.error)) {
+                const converted = this.frame.link.invoke1(runtimeErrorFrom, value);
+                const result = this.frame.keep(converted, "failure");
+                hold(this.frame, this.source, handler.error, result);
+            } else hold(this.frame, this.source, handler.error, value);
             this.block(handler.body);
             handled = this.frame.leave();
             this.scopes.meet(id, before);
@@ -426,7 +467,7 @@ class Writer {
             if (!end) this.frame.statement(new Return(null));
             return;
         }
-        if (this.homes.literal(id)) finish(this.frame, this.source, this.homes, result);
+        if (this.homes.literal(id)) finish(this.frame, this.source, this.homes, id, result);
         const direct = this.homes.returned(result);
         const out = this.out;
         let key: ExpressionId | null = null;

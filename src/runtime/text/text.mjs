@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+import { expandBFloat, packBFloat, roundBFloat } from "./round.mjs";
 import { separator as noSeparator } from "./fault.mjs";
 
 // The order of the characters. It differs from the order of the units only between U+E000 to U+FFFF and what is above.
@@ -22,6 +24,7 @@ export function countCharacters(text) {
 }
 
 export function countBytes(text) {
+    if (text.length >= 16) return Buffer.byteLength(text);
     let count = text.length;
     for (let index = 0; index < text.length; index += 1) {
         const unit = text.charCodeAt(index);
@@ -77,6 +80,7 @@ export function textOfCode(code) { return code > 0x10ffff || (code >= 0xd800 && 
 
 export function showDouble(value) { return value === 0 && 1 / value < 0 ? "-0" : String(value); }
 
+const half = new Float16Array(1), halfWord = new Uint16Array(half.buffer);
 const single = new Float32Array(1), pattern = new Int32Array(single.buffer);
 
 const tens = Array.from({ length: 23 }, (_, power) => Number("1e" + power));
@@ -100,7 +104,18 @@ export function showSingle(value) {
             if (near > low && near < high) return String(value < 0 ? -near : near);
         }
     }
-    return showExactly(value, uneven);
+    return showExactly(value, uneven, readSingle);
+}
+
+export function showHalf(value) {
+    if (value === 0 || !Number.isFinite(value)) return showDouble(value);
+    half[0] = value;
+    return showExactly(value, (halfWord[0] & 1023) === 0, readHalf);
+}
+
+export function showBFloat(value) {
+    if (value === 0 || !Number.isFinite(value)) return showDouble(value);
+    return showExactly(value, (packBFloat(value) & 127) === 0, readBFloat);
 }
 
 // The nearest text with these digits behind the point, and in the middle between two the one whose last digit is even.
@@ -115,15 +130,15 @@ function nearest(value, digits) {
     return /^50*$/.test(rest) && "02468".includes(all[end - 1]) ? all.slice(0, end) + all.slice(power) : near;
 }
 
-function showExactly(value, uneven) {
+function showExactly(value, uneven, read) {
     for (let digits = 0; ; digits += 1) {
         const near = nearest(value, digits);
-        if (readSingle(near) === value) return String(Number(near));
+        if (read(near) === value) return String(Number(near));
         if (!uneven) continue;
         // The nearest digits can be on the narrow side. Then the next ones above can fit.
         const [, sign, head, tail, exponent] = /^(-?)(\d)\.?(\d*)e([+-]\d+)$/.exec(near);
         const above = sign + (Number(head + tail) + 1) + "e" + (Number(exponent) - digits);
-        if (readSingle(above) === value) return String(Number(above));
+        if (read(above) === value) return String(Number(above));
     }
 }
 
@@ -150,14 +165,26 @@ export function readDouble(text) {
     return Number.isFinite(value) ? value : null;
 }
 
-// Rounding to 64 bits first can end exactly between two float32. Then the digits decide.
-export function readSingle(text) {
+export function readSingle(text) { return rounded(text, Math.fround, step, 3.4028234663852886e38, 2 ** 128); }
+export function readHalf(text) { return rounded(text, Math.f16round, stepHalf, 65504, 65536); }
+export function readBFloat(text) { return rounded(text, roundBFloat, stepBFloat, expandBFloat(0x7f7f), 2 ** 128); }
+
+function stepHalf(value, by) {
+    half[0] = value;
+    halfWord[0] += by;
+    return half[0];
+}
+
+function stepBFloat(value, by) { return expandBFloat(packBFloat(value) + by); }
+
+// Rounding to binary64 can give the exact midpoint between consecutive values. Then the original digits decide.
+function rounded(text, round, next, largest, overflow) {
     const found = decimal.exec(text);
     if (found === null) return null;
-    const value = Number(text), near = Math.fround(value);
+    const value = Number(text), near = round(value);
     if (near === value) return Number.isFinite(near) ? near : null;
-    const largest = 3.4028234663852886e38, size = Math.abs(value), below = size < Math.abs(near) ? step(Math.abs(near), -1) : Math.abs(near);
-    const above = below === largest ? 2 ** 128 : step(below, 1);
+    const size = Math.abs(value), below = size < Math.abs(near) ? next(Math.abs(near), -1) : Math.abs(near);
+    const above = below === largest ? overflow : next(below, 1);
     if (size !== (below + above) / 2) return Number.isFinite(near) ? near : null;
     const side = compareDigits(found, size), result = side === 0 ? Math.abs(near) : side < 0 ? below : above;
     return result > largest ? null : value < 0 ? -result : result;

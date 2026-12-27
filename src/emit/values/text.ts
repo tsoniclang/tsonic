@@ -5,7 +5,7 @@ import type { BuiltInTarget } from "@core/operations/call";
 import { type Constant, ScalarConstant } from "@core/storage/constant";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
-import { domainFloat32 } from "@names/declarations/standard";
+import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating } from "@types/domains/domains";
 import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
@@ -17,6 +17,7 @@ import { scalarAt, unitLength } from "@platform/strings";
 import { formString, NumberShape, SliceShape, wide } from "../../layout/model/shape.js";
 import { type RuntimeFunction, runtimeAfterText, runtimeCodeAt, runtimeCompareText, runtimeCountBytes, runtimeCountCharacters,
     runtimeDecodeText, runtimeEncodeText, runtimeEndOf, runtimeFindLast, runtimeFindText, runtimeJoinPart, runtimeNextPlace, runtimePlaceAt, runtimePlaceIn,
+    runtimeReadHalf, runtimeReadBFloat, runtimeShowHalf, runtimeShowBFloat,
     runtimePreviousPlace, runtimeReadDouble, runtimeReadInteger, runtimeReadSingle, runtimeReadWide, runtimeReplaceText, runtimeShowDouble, runtimeShowSingle,
     runtimeSliceText, runtimeSplitText, runtimeStartOf, runtimeTextOfCode, runtimeTrimText } from "../../runtime/catalog.js";
 import { Choice, type Expression } from "../../tree/expression.js";
@@ -147,6 +148,8 @@ function parse(frame: mut<Frame>, source: Source, type: TypeId, value: Expressio
     const shape = source.layout.shapes.at(type);
     if (!is<NumberShape>(shape)) throw new Error("Expected a number type");
     const domain = shape.domain;
+    if (domain.same(domainFloat16)) return frame.link.invoke1(runtimeReadHalf, value);
+    if (domain.same(domainBFloat16)) return frame.link.invoke1(runtimeReadBFloat, value);
     if (floating(domain)) return frame.link.invoke1(domain.same(domainFloat32) ? runtimeReadSingle : runtimeReadDouble, value);
     let inputs = new IdList<Expression>();
     inputs.append(value);
@@ -198,6 +201,8 @@ function partType(source: Source, value: Taken): TypeId | null {
 function shown(source: Source, type: TypeId | null): RuntimeFunction | null {
     const shape = type === null ? null : source.layout.shapes.at(type);
     if (!is<NumberShape>(shape) || !floating(shape.domain)) return null;
+    if (shape.domain.same(domainFloat16)) return runtimeShowHalf;
+    if (shape.domain.same(domainBFloat16)) return runtimeShowBFloat;
     return shape.domain.same(domainFloat32) ? runtimeShowSingle : runtimeShowDouble;
 }
 

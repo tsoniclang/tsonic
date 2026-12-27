@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
 import { test } from "node:test";
-import { formats } from "../../scripts/platform/target-sources.mjs";
+import { formats } from "@tsonic/host/build";
 
 // The rules are those of the frontend. The installed `@tsonic/host` is a link to its checkout.
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
-const [{ checkLength, checkStructure, checkTestImports, inspect, relativeImports }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
+const [{ checkLength, checkStructure, checkTestImports, directUnits, inspect, relativeImports }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
 
 // What the rows of a `Program` refer to.
 const program = ["@program/", "@core/", "@types/", "@names/declarations/standard", "@patterns/pattern", "@source/project", "@source/external", "@source/facts", "@syntax/tokens/operators"];
@@ -54,7 +54,6 @@ async function filesOf(folder) {
 }
 
 function checkFolders(files) {
-    const units = new Map();
     for (const file of files) {
         const folder = posix.dirname(file);
         assert.notEqual(folder, "test", file + " has no test subject");
@@ -62,12 +61,8 @@ function checkFolders(files) {
             assert.ok(!["internal", "misc", "common", "helpers"].includes(part), "Missing subject in " + folder);
             if (part === "support") assert.equal(folder, "test/support");
         }
-        const name = posix.basename(file).replace(/(?:\.(?:test|rules|tsonic|d))?\.[^.]+$/, "");
-        if (!units.has(folder)) units.set(folder, new Set());
-        units.get(folder).add(name);
     }
-    for (const [folder, entries] of units) {
-        assert.ok(entries.size <= 20, folder + " has " + entries.size + " units, limit 20");
+    for (const [folder, entries] of directUnits(files)) {
         const words = new Map();
         for (const name of entries) {
             const word = name.split("-")[0];

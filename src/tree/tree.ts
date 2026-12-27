@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -14,6 +15,8 @@ import type { Statement } from "./statement.js";
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     bindings: Rows<Binding>;
+    private deprecated: PairIndex;
+    private messages: Rows<string>;
     labels: Rows<Label>;
     expressions: Rows<Expression>;
     fields: Rows<FieldValue>;
@@ -28,6 +31,8 @@ export class Tree {
 
     constructor() {
         this.bindings = new Rows<Binding>();
+        this.deprecated = new PairIndex();
+        this.messages = new Rows<string>();
         this.labels = new Rows<Label>();
         this.expressions = new Rows<Expression>();
         this.fields = new Rows<FieldValue>();
@@ -37,6 +42,15 @@ export class Tree {
         this.current = 0;
         this.ofExpressions = new RowMarks();
         this.ofStatements = new RowMarks();
+    }
+
+    deprecate(this: mut<Tree>, binding: Id<Binding>, message: string): void {
+        this.deprecated.insert(binding.position, 0, this.messages.add(message).position);
+    }
+
+    deprecation(binding: Id<Binding>): string | null {
+        const index = this.deprecated.lookup(binding.position, 0);
+        return index === null ? null : this.messages.row(index);
     }
 
     // The number of a mark. The same mark twice in a row has one number.

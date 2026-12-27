@@ -44,7 +44,7 @@ export class Writer {
     }
     // The scopes inside the innermost written `try`.
     handler() { return Math.max(this.scopes.findLastIndex(scope => scope.barrier), 0) - 1; }
-    closes(owners) { return owners.some(owner => owner.type === this.types.task); }
+    closes(owners) { return owners.some(owner => owner.type === this.types.resource); }
     // In a finalizer that runs while the body is closed, an error passes the handlers around.
     fails(operation) { this.exit(operation, "failed", this.finalizing && this.form !== "ordinary" ? -1 : this.handler()); }
     // The releases at this operation can fail: the scopes around those that end see it.
@@ -83,7 +83,7 @@ export class Writer {
         } else {
             code.compute(value, "Subtract", number, 0);
             this.fails(code.last());
-            const task = code.callValue(this.gate, [value], code.temporary(this.types.task));
+            const task = code.callValue(this.gate, [value], code.temporary(this.types.gate));
             this.fails(code.last());
             if (this.pick(2) === 0) {
                 const operation = code.await(task);
@@ -103,11 +103,11 @@ export class Writer {
 
     // A new owner in the current scope, from the host.
     acquire() {
-        const { code } = this, number = 300 + (this.tick += 1), slot = code.local(this.types.task), here = this.here();
-        const task = code.callValue(this.make, [{ constant: this.program.number(number) }], code.temporary(this.types.task));
+        const { code } = this, number = 300 + (this.tick += 1), slot = code.local(this.types.resource), here = this.here();
+        const task = code.callValue(this.make, [{ constant: this.program.number(number) }], code.temporary(this.types.resource));
         this.fails(code.last());
         code.write([slot], task);
-        here.owners.push({ slot, type: this.types.task });
+        here.owners.push({ slot, type: this.types.resource });
         this.step(run => run.own(here.mark, slot, number));
     }
 
@@ -327,15 +327,15 @@ export class Writer {
     }
 
     body() {
-        const { code, types: { log, part, task }, program: { int32 } } = this;
+        const { code, types: { log, part, resource }, program: { int32 } } = this;
         this.log = code.input(log, "change");
         this.switches = [0, 1, 2, 3].map(() => code.input(int32));
         this.out = this.form === "sequence" ? -1 : code.output(int32);
         this.sink = code.local(int32);
-        const calls = this.program.callable([int32], task);
+        const calls = this.program.callable([int32], resource);
         this.make = code.input(calls);
-        if (this.form === "task") this.gate = code.input(calls);
-        const inputs = [part, part, task, part, task].map(type => ({ slot: code.input(type), type }));
+        if (this.form === "task") this.gate = code.input(this.program.callable([int32], this.types.gate));
+        const inputs = [part, part, resource, part, resource].map(type => ({ slot: code.input(type), type }));
         this.inputs = inputs.map(input => input.slot);
         this.loops = []; this.limit = 0; this.branch = 0; this.finalizers = 0;
         code.compute(this.sink, "Subtract", 0, 0);

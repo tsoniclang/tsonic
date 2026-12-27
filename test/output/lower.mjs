@@ -1,106 +1,127 @@
 // Turns the plain objects of generate.mjs into a Tree of the compiler and prints it. The answer has the text and the mappings.
 // An expression or a statement can have its place in the source as `mark: [line, column]`.
+function once(map, key, make) {
+    if (!map.has(key)) map.set(key, make());
+    return map.get(key);
+}
+
+function name(state, binding) {
+    return once(state.bindings, binding, () => state.api.nameBinding(state.b, binding.wanted));
+}
+
+function label(state, own) {
+    return own === null ? null : once(state.labels, own, () => state.api.newLabel(state.b));
+}
+
+function maybe(state, row) {
+    return row === null ? null : expression(state, row);
+}
+
+function values(state, rows) {
+    for (const id of rows.map(row => expression(state, row))) state.api.gatherValue(state.b, id);
+}
+
+function routine(state, row) {
+    const body = block(state, row.body);
+    for (const binding of row.parameters) state.api.gatherParameter(state.b, name(state, binding));
+    return body;
+}
+
+// Rows inside of others have marks of their own, so the one of this row counts again after them.
+function within(state, row, add) {
+    const before = state.current;
+    state.current = row.mark === undefined ? 0 : state.api.mark(state.b, ...row.mark);
+    state.api.from(state.b, state.current);
+    const id = add(state, row);
+    state.current = before;
+    state.api.from(state.b, state.current);
+    return id;
+}
+
+function expression(state, row) {
+    return within(state, row, addExpression);
+}
+
+function statement(state, row) {
+    return within(state, row, addStatement);
+}
+
+function addExpression(state, row) {
+    switch (row.kind) {
+        case "reference": return state.api.reference(state.b, name(state, row.binding));
+        case "imul": return state.api.imul(state.b);
+        case "nothing": return state.api.nothing(state.b, row.empty);
+        case "this": return state.api.self(state.b);
+        case "text": return state.api.text(state.b, row.value);
+        case "truth": return state.api.truth(state.b, row.value);
+        case "integer": return state.api.integer(state.b, row.negative, row.magnitude);
+        case "wide": return state.api.wide(state.b, row.high, row.low, row.signed);
+        case "float": return state.api.float(state.b, row.high, row.low, row.single);
+        case "member": return state.api.member(state.b, expression(state, row.object), row.name);
+        case "element": return state.api.element(state.b, expression(state, row.object), expression(state, row.index));
+        case "unary": return state.api.unary(state.b, row.operator, expression(state, row.operand));
+        case "binary": return state.api.binary(state.b, row.operator, expression(state, row.left), expression(state, row.right));
+        case "choice": return state.api.choice(state.b, expression(state, row.test), expression(state, row.yes), expression(state, row.no));
+        case "assign": return state.api.assign(state.b, expression(state, row.target), expression(state, row.value));
+        case "yield": return state.api.suspend(state.b, maybe(state, row.value));
+        case "invoke": { const callee = expression(state, row.callee); values(state, row.inputs); return state.api.invoke(state.b, callee); }
+        case "create": values(state, row.inputs); return row.binding === null ? state.api.createArray(state.b) : state.api.create(state.b, name(state, row.binding));
+        case "sequence": values(state, row.items); return state.api.sequence(state.b);
+        case "array": values(state, row.items); return state.api.array(state.b);
+        case "object": {
+            const ids = row.fields.map(field => expression(state, field.value));
+            row.fields.forEach((field, index) => state.api.gatherField(state.b, field.name, ids[index]));
+            return state.api.object(state.b);
+        }
+        case "arrow": return state.api.arrow(state.b, routine(state, row));
+        case "anonymous": { const body = routine(state, row); return state.api.anonymous(state.b, row.star, body); }
+        default: throw Error("Unknown expression " + row.kind);
+    }
+}
+
+function addStatement(state, row) {
+    switch (row.kind) {
+        case "evaluate": return state.api.evaluate(state.b, expression(state, row.value));
+        case "constant": return state.api.constant(state.b, name(state, row.binding), expression(state, row.value));
+        case "variable": return state.api.variable(state.b, name(state, row.binding), maybe(state, row.value));
+        case "return": return state.api.giveBack(state.b, maybe(state, row.value));
+        case "raise": return state.api.raise(state.b, expression(state, row.value));
+        case "if": return state.api.branch(state.b, expression(state, row.test), block(state, row.yes), row.no === null ? null : block(state, row.no));
+        case "do": return state.api.doWhile(state.b, label(state, row.label), block(state, row.body), expression(state, row.test));
+        case "repeat": return state.api.repeat(state.b, label(state, row.label), maybe(state, row.test), maybe(state, row.step), block(state, row.body));
+        case "break": return state.api.leave(state.b, label(state, row.label));
+        case "continue": return state.api.proceed(state.b, label(state, row.label));
+        case "group": return state.api.group(state.b, label(state, row.label), block(state, row.body));
+        case "tail": return once(state.tails, row, () => { const first = statement(state, row.statement); return state.api.tail(state.b, first, statement(state, row.rest)); });
+        case "protect":
+            if (row.handler === null) return state.api.finalized(state.b, block(state, row.body), block(state, row.finalizer));
+            return state.api.caught(state.b, block(state, row.body), row.binding === null ? null : name(state, row.binding), block(state, row.handler),
+                row.finalizer === null ? null : block(state, row.finalizer));
+        default: throw Error("Unknown statement " + row.kind);
+    }
+}
+
+function block(state, rows) {
+    for (const id of rows.map(row => statement(state, row))) state.api.gatherStatement(state.b, id);
+    return state.api.takeBlock(state.b);
+}
+
 export function printed(api, items) {
-    const b = api.createBuilder();
-    const bindings = new Map(), labels = new Map(), tails = new Map();
-    const once = (map, key, make) => {
-        if (!map.has(key)) map.set(key, make());
-        return map.get(key);
+    const state = {
+        api, b: api.createBuilder(),
+        bindings: new Map(), labels: new Map(), tails: new Map(),
+        current: 0,
     };
-    const name = binding => once(bindings, binding, () => api.nameBinding(b, binding.wanted));
-    const label = own => own === null ? null : once(labels, own, () => api.newLabel(b));
-    const maybe = row => row === null ? null : expression(row);
-    const values = rows => { for (const id of rows.map(expression)) api.gatherValue(b, id); };
-
-    function routine(row) {
-        const body = block(row.body);
-        for (const binding of row.parameters) api.gatherParameter(b, name(binding));
-        return body;
-    }
-
-    // Rows inside of others have marks of their own, so the one of this row counts again after them.
-    let current = 0;
-    function within(row, add) {
-        const before = current;
-        current = row.mark === undefined ? 0 : api.mark(b, ...row.mark);
-        api.from(b, current);
-        const id = add(row);
-        current = before;
-        api.from(b, current);
-        return id;
-    }
-    const expression = row => within(row, addExpression), statement = row => within(row, addStatement);
-
-    function addExpression(row) {
-        switch (row.kind) {
-            case "reference": return api.reference(b, name(row.binding));
-            case "imul": return api.imul(b);
-            case "nothing": return api.nothing(b, row.empty);
-            case "this": return api.self(b);
-            case "text": return api.text(b, row.value);
-            case "truth": return api.truth(b, row.value);
-            case "integer": return api.integer(b, row.negative, row.magnitude);
-            case "wide": return api.wide(b, row.high, row.low, row.signed);
-            case "float": return api.float(b, row.high, row.low, row.single);
-            case "member": return api.member(b, expression(row.object), row.name);
-            case "element": return api.element(b, expression(row.object), expression(row.index));
-            case "unary": return api.unary(b, row.operator, expression(row.operand));
-            case "binary": return api.binary(b, row.operator, expression(row.left), expression(row.right));
-            case "choice": return api.choice(b, expression(row.test), expression(row.yes), expression(row.no));
-            case "assign": return api.assign(b, expression(row.target), expression(row.value));
-            case "yield": return api.suspend(b, maybe(row.value));
-            case "invoke": { const callee = expression(row.callee); values(row.inputs); return api.invoke(b, callee); }
-            case "create": values(row.inputs); return row.binding === null ? api.createArray(b) : api.create(b, name(row.binding));
-            case "sequence": values(row.items); return api.sequence(b);
-            case "array": values(row.items); return api.array(b);
-            case "object": {
-                const ids = row.fields.map(field => expression(field.value));
-                row.fields.forEach((field, index) => api.gatherField(b, field.name, ids[index]));
-                return api.object(b);
-            }
-            case "arrow": return api.arrow(b, routine(row));
-            case "anonymous": { const body = routine(row); return api.anonymous(b, row.star, body); }
-            default: throw Error("Unknown expression " + row.kind);
-        }
-    }
-
-    function addStatement(row) {
-        switch (row.kind) {
-            case "evaluate": return api.evaluate(b, expression(row.value));
-            case "constant": return api.constant(b, name(row.binding), expression(row.value));
-            case "variable": return api.variable(b, name(row.binding), maybe(row.value));
-            case "return": return api.giveBack(b, maybe(row.value));
-            case "raise": return api.raise(b, expression(row.value));
-            case "if": return api.branch(b, expression(row.test), block(row.yes), row.no === null ? null : block(row.no));
-            case "do": return api.doWhile(b, label(row.label), block(row.body), expression(row.test));
-            case "repeat": return api.repeat(b, label(row.label), maybe(row.test), maybe(row.step), block(row.body));
-            case "break": return api.leave(b, label(row.label));
-            case "continue": return api.proceed(b, label(row.label));
-            case "group": return api.group(b, label(row.label), block(row.body));
-            case "tail": return once(tails, row, () => { const first = statement(row.statement); return api.tail(b, first, statement(row.rest)); });
-            case "protect":
-                if (row.handler === null) return api.finalized(b, block(row.body), block(row.finalizer));
-                return api.caught(b, block(row.body), row.binding === null ? null : name(row.binding), block(row.handler),
-                    row.finalizer === null ? null : block(row.finalizer));
-            default: throw Error("Unknown statement " + row.kind);
-        }
-    }
-
-    function block(rows) {
-        for (const id of rows.map(statement)) api.gatherStatement(b, id);
-        return api.takeBlock(b);
-    }
-
     for (const row of items) switch (row.kind) {
-        case "function": { const body = routine(row); api.functionItem(b, name(row.binding), row.star, body); break; }
-        case "constant": api.constantItem(b, name(row.binding), expression(row.value)); break;
-        case "import": api.importItem(b, row.specifier, row.name, name(row.binding)); break;
-        case "export": api.exportItem(b, name(row.binding), row.name); break;
-        case "reexport": api.reexportItem(b, row.specifier, row.name, row.exported); break;
-        case "start": api.startItem(b, expression(row.value)); break;
+        case "function": { const body = routine(state, row); state.api.functionItem(state.b, name(state, row.binding), row.star, body); break; }
+        case "constant": state.api.constantItem(state.b, name(state, row.binding), expression(state, row.value)); break;
+        case "import": state.api.importItem(state.b, row.specifier, row.name, name(state, row.binding)); break;
+        case "export": state.api.exportItem(state.b, name(state, row.binding), row.name); break;
+        case "reexport": state.api.reexportItem(state.b, row.specifier, row.name, row.exported); break;
+        case "start": state.api.startItem(state.b, expression(state, row.value)); break;
         default: throw Error("Unknown item " + row.kind);
     }
-    return api.print(b);
+    return state.api.print(state.b);
 }
 
 export function print(api, items) { return printed(api, items).text; }

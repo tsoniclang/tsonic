@@ -5,6 +5,8 @@ import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, typ
 import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { domainFloat32, NumericDomain } from "@names/declarations/standard";
+import { NumericBits } from "@platform/bits";
+import { widen16 } from "@types/domains/numbers";
 import { floating, kindBoolean } from "@types/domains/domains";
 import { OpenNumber } from "@types/builtins/open-numbers";
 import type { TypeId } from "@types/rows/type-rows";
@@ -26,6 +28,10 @@ import { inUnion } from "./union.js";
 const deepest: uint32 = 256;
 
 function number(tree: mut<Tree>, domain: NumericDomain, high: uint32, low: uint32): ExpressionId {
+    if (floating(domain) && width(domain) === 16) {
+        const expanded = widen16(new NumericBits(high, low), domain);
+        return tree.expressions.add(new FloatLiteral(0, expanded.low, true));
+    }
     if (floating(domain)) return tree.expressions.add(new FloatLiteral(high, low, domain.same(domainFloat32)));
     if (wide(domain)) return tree.expressions.add(new WideLiteral(high, low, signed(domain)));
     const bits = width(domain);
@@ -38,8 +44,8 @@ function number(tree: mut<Tree>, domain: NumericDomain, high: uint32, low: uint3
 }
 
 export function scalar(tree: mut<Tree>, value: Scalar): ExpressionId {
-    const subject = value.kind.subject;
-    if (is<NumericDomain>(subject)) return number(tree, subject, value.bits.high, value.bits.low);
+    const subject = value.kind.domain();
+    if (subject !== null) return number(tree, subject, value.bits.high, value.bits.low);
     if (value.kind.same(kindBoolean)) return tree.expressions.add(new TruthLiteral(value.bits.low !== 0));
     // An index.
     return integer(tree, value.bits.low);
@@ -87,6 +93,7 @@ function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId,
     }
     if (is<CallableConstant>(constant)) {
         const target = constant.target;
+        if (is<Id<InstanceKey>>(target) && program.kernels.deviceOnly(layout.bodies.instance(target))) return integer(link.tree, 0);
         const callee = is<Id<InstanceKey>>(target) ? link.instance(program, target) : link.external(program, target);
         return reference(link.tree, callee);
     }

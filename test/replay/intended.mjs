@@ -1,6 +1,8 @@
 // Intended differences from 0.2.0. `reason` names the entry of a list: the appendix of docs/design/lld/08-tests.md by its number,
 // or section 11 of spec/current/HLD.md in tsonic by its first words. `expected` makes the outcome of the new compiler
 // from the recorded one.
+import { program } from "../../command/reader.mjs";
+
 const target = entry => ({ document: "docs/design/lld/08-tests.md", entry });
 const frontend = entry => ({ document: "tsonic/spec/current/HLD.md", entry });
 const output = (...lines) => ({ runs: [{ status: 0, output: lines.join("\n") + "\n", error: null }] });
@@ -8,7 +10,7 @@ const refused = (code, ...places) => () => ({ result: "refused", diagnostics: pl
 
 // 0.2.0 refused these programs only because of what a file said about a provider.
 const accepted = (profile, launcher, entries, source, names) => () => ({ result: "accepted", runs: [], manifest: {
-    profile, launcher, entries: entries.map(([name, ...parameters]) => ({ module: "module0.mjs", name, parameters, result: "Direct" })),
+    target: "js", program: program(), profile, start: launcher, exports: entries.map(([name, ...parameters]) => ({ module: "module0.mjs", ...launcher === null ? { types: "module0.d.ts" } : {}, name, parameters, result: "Direct" })),
     bindings: names.map(name => ({ id: "project/" + source + ".ts#" + name, name, specifier: "../" + source + ".mjs" })),
 } });
 const events = profile => accepted(profile, "start.mjs", [["main"]], "events", ["observe", "closed"]);
@@ -69,8 +71,8 @@ export const intended = [
     {
         name: "language/generic-requirement-that-becomes-nullable", reason: frontend("A class can implement a generic requirement"),
         expected: () => ({ result: "accepted", manifest: {
-            profile: "Node", launcher: null, bindings: [],
-            entries: [{ module: "module0.mjs", name: "read", parameters: ["Direct"], result: "Direct" }],
+            target: "js", program: program(), profile: "Node", start: null, bindings: [],
+            exports: [{ module: "module0.mjs", types: "module0.d.ts", name: "read", parameters: ["Direct"], result: "Direct" }],
         }, ...output("42") }),
     },
     {

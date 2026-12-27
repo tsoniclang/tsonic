@@ -10,9 +10,9 @@ function owners() {
     const hook = program.code(), it = hook.input(file, "change"), number = value(hook, [it, target(file), field(1, int32)], int32);
     hook.write([it, target(file), field(0, log), target(log), field(0, int32)], number);
     program.cleanup(file, [], hook.done("end"));
-    const task = program.task(int32), action = program.callable([]);
-    for (const type of [task, action]) program.cleanup(type);
-    return { ...base, log, file, task, action };
+    const resource = program.sequence(int32), action = program.callable([]);
+    for (const type of [resource, action]) program.cleanup(type);
+    return { ...base, log, file, resource, action };
 }
 // A function that owns its input and releases it.
 function drop(program, type, name = "drop") {
@@ -33,16 +33,16 @@ function host() {
     const trace = [], log = { set text(number) { trace.push(number); } };
     return {
         file: number => ({ log, number }),
-        task: (number, broken = false) => ({ close() { trace.push(number); if (broken) throw new Error("closing " + number); } }),
+        resource: (number, broken = false) => ({ return() { trace.push(number); if (broken) throw new Error("closing " + number); } }),
         seen(act) { trace.length = 0; let failure = []; try { act(); } catch (error) { failure = [error.message]; } return [...trace, ...failure]; },
     };
 }
 
 test("a closure releases what it owns, the last capture first", async () => {
-    const { program, int32, file, task, action } = owners();
-    holds(program, action, [file, int32, task, file]);
+    const { program, int32, file, resource, action } = owners();
+    holds(program, action, [file, int32, resource, file]);
     drop(program, action);
-    const { text, api } = await run(program), { file: one, task: job, seen } = host();
+    const { text, api } = await run(program), { file: one, resource: job, seen } = host();
     assert.deepEqual(seen(() => api.drop(api.make(one(1), 0, job(2), one(3)))), [3, 2, 1]);
     assert.deepEqual(seen(() => api.drop(api.make(one(1), 0, job(2, true), one(3)))), [3, 2, 1, "closing 2"]);
     assert.match(text, /\.release = \(\) => \{/);

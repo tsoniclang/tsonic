@@ -1,16 +1,16 @@
 import { IdList } from "@base/identity/list";
 import type { BuiltInTarget } from "@core/operations/call";
-import { domainFloat32, type NumericDomain } from "@names/declarations/standard";
+import { domainFloat16, domainBFloat16, domainFloat32, type NumericDomain } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { floating, kindUnknown } from "@types/domains/domains";
 import { builtAsNumber, builtAsText, builtAsTruth, builtIsAbsent, builtUnknown } from "@types/builtins/operations";
 import { Error, is, type mut } from "@platform/core";
 import { NumberShape, wide } from "../../layout/model/shape.js";
-import { runtimeFoundUnknown, runtimeReadFloat, runtimeReadText, runtimeReadTruth, runtimeReadWhole, runtimeReadWideWhole } from "../../runtime/catalog.js";
+import { runtimeFoundUnknown, runtimeReadFloat, runtimeRoundBFloat, runtimeReadText, runtimeReadTruth, runtimeReadWhole, runtimeReadWideWhole } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
-import { TruthLiteral } from "../../tree/literal.js";
+import { intrinsicF16round, intrinsicFround, intrinsicNumber } from "../../tree/intrinsic.js";
 import { operatorCoalesce, operatorEqual } from "../../tree/operator.js";
-import { binary, type ExpressionId, integer, nothing } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { appendLimits } from "./number.js";
 import type { Source } from "../frame/source.js";
@@ -27,12 +27,18 @@ export function orNothing(frame: mut<Frame>, source: Source, element: TypeId, va
     return frame.link.invoke(runtimeFoundUnknown, inputs);
 }
 
-// readWhole(value, -128, 127), readWideWhole(value, 0n, 18446744073709551615n) or readFloat(value, true)
+// readWhole(value, -128, 127), readWideWhole(value, 0n, 18446744073709551615n) or readFloat(value, Math.fround)
 function number(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId): ExpressionId {
     let inputs = new IdList<Expression>();
     inputs.append(value);
     if (floating(domain)) {
-        inputs.append(frame.link.tree.expressions.add(new TruthLiteral(domain.same(domainFloat32))));
+        if (domain.same(domainBFloat16)) {
+            const round = frame.link.runtime(runtimeRoundBFloat);
+            inputs.append(reference(frame.link.tree, round));
+        } else {
+            const round = domain.same(domainFloat16) ? intrinsicF16round : domain.same(domainFloat32) ? intrinsicFround : intrinsicNumber;
+            inputs.append(frame.link.tree.expressions.add(round));
+        }
         return frame.link.invoke(runtimeReadFloat, inputs);
     }
     appendLimits(frame.link.tree, domain, inputs);

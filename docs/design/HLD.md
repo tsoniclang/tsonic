@@ -4,7 +4,11 @@
 
 The backend turns a checked `Program` of the shared compiler into modules of JavaScript, which Node loads as they are. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in JavaScript and how each operation is written. It never decides whether a program is right, when something is released, or whether something is copied, moved or lent.
 
+The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. The target sees closed values. This includes the constants of each class application used in fields and method signatures. It never evaluates a size expression or fits its integer type.
+
 **First condition: native first.** The backend uses the types, the memory, the scheduling, the threads, the errors and the calls of the platform. Nothing stands above native correctness and performance. It does not imitate another target. Where the platforms differ and the specification does not fix the result, the result of this platform is right, and a program must not rely on it. A form of our own exists only where the platform cannot give what the specification fixes, or for a technical reason that section 3 names.
+
+Use a native form where it exists. Diagnose a known incompatible use during selection. Describe differences that depend on runtime information. Never add a second protocol solely to imitate another platform. Number operations use native results within the declared widths. The compatibility libraries share rounding decisions only.
 
 For JavaScript this means:
 
@@ -21,11 +25,24 @@ For JavaScript this means:
 
 **Libraries.** `node:` and `js:` name compatibility libraries with a provider for each target. They are separate from the language and compiler. On JavaScript the providers are `@tsonic/node-js` and `@tsonic/globals-js`. For example, `node:fs` names our library and `fs` names the module of Node ([part 6](lld/06-libraries.md#2-finding)).
 
+**Installation.** The [command](lld/07-command.md) emits modules on Linux x64 and macOS on Apple silicon.
+The launcher selects the native compiler. The host running the modules needs Node, independently of the compiler.
+
 **Version.** Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The package declares the minimum `>=26.13.1` in `engines.node`. A supported runtime must have Unicode 17.0 for text and patterns.
 
 The language is described in the [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/README.md) of the shared compiler. "Part 14 of the specification" is its low-level design with this number, and "part 4" alone is a part of this design. The shared compiler is also called the frontend, in the names of files and in some sentences. Ids such as J9 are rows of the [measurements](measurements.md).
 
 ## 2. From Program to the native program
+
+The JavaScript backend borrows [rows and layouts](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/00-core-and-program.md#7-program)
+from `Program`. A [`Kind`](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/01-source-to-signatures.md#6-types)
+identifies a position in the shared type vocabulary. Use its queries for
+numeric domains and library families.
+
+The [ES module exports](lld/01-output.md#6-names) keep the names selected
+by each library root. A JavaScript caller uses those functions and the
+passing conventions in the manifest. [TypeScript declarations](lld/01-output.md#typescript-callers-of-a-library)
+describe the same calls without adding wrappers.
 
     Program -> exports and reach -> layout -> links and entry checks -> emit -> tree -> printer -> modules of JavaScript -> Node
 
@@ -67,6 +84,8 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | releases that a program can see | the plan of `Program`, with `finally` where an error can pass | the engine has no release at a fixed point | [3](lld/03-loans-and-releases.md#7-releases) |
 | all other values | freed by the garbage collector | nobody can see when | [3](lld/03-loans-and-releases.md#10-what-the-platform-releases-by-itself) |
 | a loan | the value or the object itself; a base and a key only if the place itself gets another value | objects are passed by reference already | [3](lld/03-loans-and-releases.md#2-the-forms-of-a-loan) |
+| tasks | `async`, `await`, `Promise` | Node schedules continuations and reports background rejections | [5](lld/05-tasks-and-threads.md) |
+| async sequences | `async function*`, `for await` | native iteration, including its closing order | [5](lld/05-tasks-and-threads.md#8-async-sequences) |
 | function values | arrows | native | [4](lld/04-functions.md#6-function-values) |
 | tests of the language | written in place, only the failure is a call | faster than a helper function (J10) | [4](lld/04-functions.md#11-errors) |
 | patterns | `RegExp` | native; its text is checked by the rules of the language before | [4](lld/04-functions.md#13-regular-expressions) |
@@ -76,8 +95,6 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 
 | Own form | Native type not used | Reason |
 | --- | --- | --- |
-| a task as a generator with an object of the runtime | `async` functions | A task can be closed. `return()` of a generator runs its `finally` blocks, and nothing ends an `async` function from outside. |
-| an async sequence as an object of the runtime | async generators | The same, and part 15 of the specification fixes that a second request while one is open fails. An async generator puts it in a queue. |
 | a list of `uint8` as `{ data, count }` | `Uint8Array` | a typed array cannot grow |
 | a slice as `{ data, start, count }` | `subarray`, `slice` | an ordinary array has no view of a part |
 | an entry of a map as `{ key, value }` | the value in the `Map` | a loan of the value for change needs a place (J8) |
@@ -93,7 +110,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | --- | --- | --- |
 | **No integers of a fixed width.** `a + b` of two `int32` can leave the range. | the wrapping of the type, or a test if the operation can fail | `emit/values/number` |
 | **No reference to a variable.** | a variable whose place is lent for a new value is an array with one element | `layout/loans/addresses`, `emit/frame/storage` |
-| **A handler further out catches an error of a close.** The specification says that it passes. | the handler begins with a test | `emit/control/closing` |
+| **An error while closing a synchronous generator passes the surrounding handlers.** | mark only affected synchronous yields and handlers | `emit/control/closing` |
 | **Threads share only bytes.** | a `Mutex` that can come to another thread is in shared memory if its value has a fixed size. Any other one is an ordinary object that cannot be posted. | `layout/counts`, `layout/model/memory`, `emit/adapters/memory` |
 | **A text can contain half of a surrogate pair.** | it is refused where it comes in | `runtime/library` |
 | **The letters depend on the version of Node.** | emit the native case methods and require Unicode 17.0 in the platform tests | `emit/values/text`, `test/runtime/text/letters.test.mjs` |
@@ -104,14 +121,15 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 
 ## 5. Limits and refusals
 
+[Part 5](lld/05-tasks-and-threads.md#6-closing) specifies JS_ASYNC01 for an ordinary release of an unconsumed task, JS_ASYNC02 for a value that promise resolution would assimilate, and JS_ASYNC03 for an unstarted async generator with input cleanup. Selection reads the common ownership facts. A background transfer is explicit in core.
+
 What the backend cannot translate ends with a code, a message and the place in the source. An internal error is a defect of the compiler and never the answer to a correct program.
 
 | Code | When | Owner |
 | --- | --- | --- |
-| JS_ROOT | the selected functions do not fit the program | `selection/exports` |
-| JS_NAME | two functions would have one name, or the name is `then` | `selection/exports` |
-| JS_ENTRY | code outside could not tell the members of a union apart | `selection/entries` |
+| JS_EXPORT | invalid selection, name conflict, reserved `then` or ambiguous union at the boundary | `selection/exports`, `selection/entries` |
 | JS_PROVIDER | a function without a body has no link, two links, or one that does not fit; its library has changed; a native file does not export it; a class of the category `owner` would hold a value with a release, or is `Copyable` | `selection/library`, `selection/owners`, `command/links` |
+| JS_ASYNC01, JS_ASYNC02, JS_ASYNC03 | a task, a value or an async sequence that native promises and async generators cannot carry | `selection/async` |
 | JS_LIMIT | something is nested too deep | `emit/control/depth`, `emit/frame/link`, `emit/values/constant` |
 | JS_INTERNAL | a mistake in this repository. The message has the function or the constant that was written, and the type if it was a function for a type. | `emit/module` |
 
@@ -135,7 +153,7 @@ An expression has no limit, because a part of it gets a name.
 
 | Limit | Behaviour |
 | --- | --- |
-| the native stack ends at some depth | a `RangeError` of JavaScript, for calls, for the copy of a long chain, and for closing a chain of tasks in which each one waits for the next. The specification leaves both to the platform. A release does not depend on the stack ([part 3](lld/03-loans-and-releases.md#9-deep-structures)). |
+| the native stack ends at some depth | a `RangeError` of JavaScript, for calls, for the copy of a long chain, and for nested synchronous generator closes. The specification leaves both to the platform. A release does not depend on the stack ([part 3](lld/03-loans-and-releases.md#9-deep-structures)). |
 | a number cannot hold every `int64` | bigint, which is slower |
 | a library does not say whether it keeps or changes a list | lists and bytes are copied in both directions ([part 6](lld/06-libraries.md#5-forms)) |
 
@@ -158,3 +176,19 @@ The other parts describe the finished backend. This table says what exists. `tes
 | `ast`, `code` ([22](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/22-ast.md), [23](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/23-code.md)) | everything. Nothing of `ast` reaches a backend. | |
 
 `export *`, the spread of a record and a loop that waits need nothing here, because the core has only operations that are there already. What is left to do is on the page [work](../work.md).
+
+## 7. Target access
+
+The shared compiler binds [attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md)
+and checks [conditions](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#4-facts) on bodies and interface methods.
+For each [subscript](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) use `Bound.check(test)`.
+`--test` applies to all modules. It restores checks for acknowledged subscripts and proves no bound.
+The packages own [CPU vectors](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
+and [storage and pointers](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md).
+
+JavaScript preserves source evaluation order when it writes [record keys in layout order](lld/02-values.md).
+The [loop emitter](lld/04-functions.md) can walk a whole borrowed list directly when the checked traversal
+has the required private slots. Neither choice changes which reads or effects occur.
+Use `JS_ATTR` for a marker that JavaScript cannot represent. Node provides no native vector operations
+for this API. Its typed arrays support portable vector code but a plain loop is faster.
+The target has no raw addresses. JavaScript checks kernels and its host provider reports no GPU devices. Mojo can execute kernels on supported Linux hardware. C# and Rust reject GPU imports.

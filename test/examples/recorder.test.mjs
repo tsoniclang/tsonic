@@ -49,7 +49,7 @@ for (const worker of [false, true]) {
     test("a " + profile + " library does nothing until its function is called", () => {
         const output = application(sources(), { worker, names: ["main"] });
         inert(output);
-        const path = "./out/" + output.manifest.entries[0].module;
+        const path = "./out/" + output.manifest.exports[0].module;
         const result = execute(output.cwd, 'import { main } from "' + path + '"; main();', worker);
         assert.deepEqual(events(result.stdout), trace);
     });

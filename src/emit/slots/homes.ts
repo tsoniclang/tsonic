@@ -8,7 +8,7 @@ import type { Operation, OperationId, OperationRow } from "@core/operations/oper
 import type { Parts } from "@core/operations/parts";
 import { type Place, type PlaceId, selector, TargetStep } from "@core/storage/place";
 import { type Continuation, Release, type ScopeExit } from "@core/bodies/release";
-import { isResult, type Slot, type SlotId } from "@core/storage/slot";
+import { isLocal, isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
 import { Inputs, partSlots, resultOf } from "@core/bodies/inputs";
@@ -58,8 +58,7 @@ function delayed(code: Verified, outline: Outline, literals: Literals): Uint32Ve
         const value = code.facts.continuations.at(new Id<Continuation>(position)).value;
         if (value !== null) result.replace(value.position, 1);
     }
-    for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-        const id = new Id<OperationRow>(position);
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = rows.operations.at(id).operation;
         if (literals.has(id)) {
             const built = builtObject(code.body, operation);
@@ -197,6 +196,8 @@ export class Homes {
     done(id: OperationId): boolean { return this.passed.at(id.position) !== 0; }
 
     // Whether the operation is a part of an object that is written as one literal.
+    reordered(end: OperationId): boolean { return this.literals.reordered(end); }
+    priorWrite(id: OperationId): OperationId { return this.literals.previous(id); }
     literal(id: OperationId): boolean { return this.literals.has(id); }
 
     // Whether something uses the value after it was written.
@@ -210,6 +211,14 @@ export class Homes {
 
     // Whether an operation writes the slot. An input has its value before.
     written(slot: SlotId): boolean { return this.writes.at(slot.position) !== 0; }
+
+    // For a local counter these must be initialization and the step.
+    counter(source: Source, place: PlaceId): boolean {
+        const slot = assigned(source, place);
+        if (slot === null || !isLocal(source.slot(slot)) || !source.slot(slot).content.owned()) return false;
+        if (source.addressed(slot) || source.boxed(slot) || source.lent(slot)) return false;
+        return this.writes.at(slot.position) === 2;
+    }
 
     // Null for a slot that no operation mentions.
     at(slot: SlotId): Home | null {
@@ -267,8 +276,7 @@ export class Homes {
         const code: borrow<Verified> = source.code;
         const rows: borrow<BodyRows> = code.body.rows;
         let inputs = new Inputs();
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-            const id = new Id<OperationRow>(position);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (source.spared(id)) continue;
             const operation = rows.operations.at(id).operation;
             const spot = levels.operation(id);
@@ -296,7 +304,7 @@ export class Homes {
                 const target = assigned(source, operation.place);
                 if (target !== null) this.write(target, levels, id);
                 const value = operation.value;
-                if (is<Id<Slot>>(value)) this.takers.replace(value.position, position + 1);
+                if (is<Id<Slot>>(value)) this.takers.replace(value.position, id.position + 1);
                 uses.add(levels, source.releases.of(code.facts.operations.at(id).previous), spot);
             }
         }

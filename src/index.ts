@@ -4,7 +4,9 @@ import { type float64, type ImplicitlyCopyable, invalidRange, isUint32, move, ty
 import { createFloatCodec, packFloat } from "@platform/ieee";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, type List, rowCount } from "@platform/list";
-import type { Entry, External, Module } from "@program/rows/boundary";
+import { Entry, type External, type Module } from "@program/rows/boundary";
+import { Reach } from "@program/targets/reach";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import type { ModuleKey } from "@source/project";
 import { plain } from "./layout/model/shape.js";
@@ -38,6 +40,8 @@ export class ExternalSite implements ImplicitlyCopyable {
     readonly source: string;
     readonly start: uint32;
     readonly name: string;
+    readonly declaringClass: string | null;
+    readonly constructs: boolean;
     readonly method: boolean;
     readonly plain: boolean;
     readonly locations: boolean;
@@ -52,6 +56,9 @@ export class ExternalSite implements ImplicitlyCopyable {
         this.source = module.name;
         this.start = program.site(external.origin).start;
         this.name = external.name;
+        const owner = external.declaringClass;
+        this.declaringClass = owner === null ? null : program.rows.nameOfDeclaration(owner);
+        this.constructs = external.constructs();
         this.method = external.signature.receiver;
         this.plain = this.method && plain(program, program.rows.inputs.at(program.rows.pool.at(inputs, 0)).type);
         this.locations = loans !== 0;
@@ -59,12 +66,32 @@ export class ExternalSite implements ImplicitlyCopyable {
     }
 }
 
+// Before a caller selects exports, any entry of a library may be a host root.
+function hostSites(program: Program): Uint32Vector {
+    let entries = createList<Entry>();
+    const main = program.main;
+    if (main !== null) {
+        const row = program.rows.instances.at(main);
+        appendRow(entries, new Entry(row.module, row.name, main));
+    } else {
+        for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+            appendRow(entries, program.rows.entries.at(new Id<Entry>(i)));
+        }
+    }
+    const reach = new Reach(program, entries);
+    let hosts = zeros(program.rows.externals.count());
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) hosts.replace(reach.externals.at(i).position, 1);
+    return move(hosts);
+}
+
 // Each function once, although one with type parameters has a row for every application.
 export function externals(program: Program): List<ExternalSite> {
     let result = createList<ExternalSite>();
+    const hosts = rowCount(program.kernels.launches) === 0 ? null : hostSites(program);
     let known = new TextIndex(0xffff_fff0);
     for (let position: uint32 = 0; position < program.rows.externals.count(); position += 1) {
         const row = program.rows.externals.at(new Id<ExternalKey>(position));
+        if (row.rules.effects.device !== null && hosts !== null && hosts.at(position) === 0) continue;
         const number = known.intern(row.rules.id);
         if (number !== null && number === rowCount(result)) appendRow(result, new ExternalSite(program, row));
     }

@@ -10,7 +10,7 @@ How an error and a debugger show the lines of the `.ts` files. The output has a 
 | emit/frame/link, emit/body | the mark of the function, the constant or the operation that is being translated | where a mark is printed |
 | printer/mapping | the field `mappings`: segments from the text of the output to marks, in the form of the standard | positions in the output: `printer/writer` |
 | project/files | `JavaScriptFile { path, text, source, mappings }`. `source` is the module of the program, or null for `start.mjs`. | |
-| project/start | the text of `start.mjs`, which switches the maps on | |
+| project/start | `startModule` writes `start.mjs` and enables source maps before the first import | |
 | command/maps | the text of `moduleN.mjs.map`, and the last line of the module that names it | |
 
 ## 2. Marks
@@ -31,7 +31,8 @@ A `Tail` has no mark: several exits share it, and the release belongs to none of
 
 A segment that has the mark of the one before it is left out only within one line of the output. The standard gives a place without a segment before it in its line no source, and Node adds the distance of the lines. So each line that has something to report begins with a segment of its own.
 
-- **Columns** count units of UTF-16 on both sides, as the standard says.
+- **Columns** count units of UTF-16 on both sides, as the standard says. The frontend supplies the original position with both the site and the line starts already converted. The writer counts the generated text with `length16` from the same platform module. Each printed newline starts a new row. An escaped line separator stays on the current row.
+- **Scanning** a name or a quoted text uses the units of the compiler host. Advance by `unitWidth` per scalar, including when skipping an escaped character. A UTF-8 host needs three bytes to skip U+2028 or U+2029. The test in `test/printer/source-maps.test.mjs` compares both encodings for the same source, its mappings and a diagnostic on that line.
 - **Shared text.** The printer keeps the text of a `Tail` that it prints often. Such a text has no segments, so it can be repeated.
 - **A name** is not in the map. A function keeps the name that it has in the source, if that is free.
 - **An operation in a text of `code`** has the place of the `code` that the program wrote ([part 23](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/23-code.md) of the specification).
@@ -56,7 +57,7 @@ A segment that has the mark of the one before it is left out only within one lin
     const { main } = await import("./module0.mjs");
     main();
 
-Node reads the comment of a module only when it compiles the module, so the call stands before the `import()`. If `main` gives a task, the last line is `await promiseOf(main, null);`, with an import of `promiseOf`. With `nodeModules` the modules of an installed library are included.
+Node reads the comment of a module only when it compiles the module, so the call stands before the `import()`. If `main` gives a task, the last line is `await main();`. With `nodeModules` the modules of an installed library are included.
 
 **A library.** It is a part of the program of somebody else, and does not change a setting of the process. The caller starts Node with `--enable-source-maps`, or calls the same function. The handbook says so.
 

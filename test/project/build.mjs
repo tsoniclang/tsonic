@@ -32,7 +32,7 @@ class Code {
     local(type) { return client.local(this.draft, type); }
     replace(slot, type) { client.replaces(this.draft, this.node(), slot, type, client.temporary(this.draft, type)); }
     read(constant, type) { client.reads(this.draft, this.node(), client.temporary(this.draft, type), constant, type); }
-    close(closure, slot, type) { client.closes(this.draft, this.node(), client.temporary(this.draft, this.project.arrow), closure, slot, type); }
+    close(closure, slot) { client.closes(this.draft, this.node(), client.temporary(this.draft, this.project.arrow), closure, slot); }
     show(delivery, value, seen) { client.shows(this.draft, this.node(), client.temporary(this.draft, seen), delivery, value); }
     release(slot, type, plain = false) { client.releases(this.draft, slot, type, plain); }
 }
@@ -69,7 +69,8 @@ export class Project {
         return client.external(this.rows, client.define(module, name, node), id, change);
     }
     constant(module, name, type, value) {
-        return client.moduleConstant(this.rows, module, name, type, value, client.site(this.rows, module, 0));
+        const definition = client.define(module, name, client.site(this.rows, module, 0));
+        return client.moduleConstant(this.rows, definition, type, value);
     }
     whole(value) { return client.whole(this.rows, value); }
     functionValue(instance) { return client.functionValue(this.rows, this.arrow, instance); }

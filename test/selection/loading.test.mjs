@@ -8,7 +8,7 @@ for (const worker of [false, true]) {
     const profile = worker ? "worker" : "main";
     test(profile + " refuses every public callable then before publishing", () => {
         const names = ["then"];
-        const reject = /JS_NAME Export then/;
+        const reject = /JS_EXPORT Export then/;
         compile({ "main.ts": leaf }, { names, worker, reject });
         compile({
             "leaf.ts": leaf,

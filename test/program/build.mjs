@@ -82,7 +82,7 @@ class Code {
         }
     }
     // `mode` is checked, wrapping, or sure for a checked operation that cannot fail.
-    compute(result, name, left, right, type = "int32", mode = "checked") {
+    compute(result, name, left, right, { type = "int32", mode = "checked" } = {}) {
         this.reads(left, right);
         client.computes(this.draft, result, name, type, mode);
         return result;
@@ -228,18 +228,24 @@ class Code {
     }
 
     done(name, result = -1, type = this.program.nothing, content = "value") {
-        return client.instance(this.program.builder, this.draft, name, result + 1, result < 0 ? type : this.types[result], mode[content]);
+        return client.instance(this.program.builder, this.draft, name, result + 1, client.functionResult(result < 0 ? type : this.types[result], mode[content]));
     }
     doneClosure(result = -1, content = "value") {
         return client.closure(this.program.builder, this.draft, result + 1, result < 0 ? this.program.nothing : this.types[result], mode[content]);
     }
 }
 
-const numbers = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"];
+const numbers = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float16", "bfloat16", "float32", "float64"];
 const view = new DataView(new ArrayBuffer(8));
 // The bits of a number, the high word first.
 function bits(type, value) {
     if (type === "float64") { view.setFloat64(0, value); return [view.getUint32(0), view.getUint32(4)]; }
+    if (type === "float16") { view.setFloat16(0, value); return [0, view.getUint16(0)]; }
+    if (type === "bfloat16") {
+        view.setFloat32(0, value);
+        if (!Number.isNaN(value) && (view.getUint16(2) !== 0 || view.getFloat32(0) !== value)) throw new Error("Inexact bfloat16 fixture");
+        return [0, view.getUint16(0)];
+    }
     if (type === "float32") { view.setFloat32(0, value); return [0, view.getUint32(0)]; }
     const width = BigInt(type.match(/\d+/)[0]), whole = BigInt.asUintN(Number(width), BigInt(value));
     return [Number(whole >> 32n), Number(whole & 0xffffffffn)];
@@ -247,6 +253,8 @@ function bits(type, value) {
 export function fromBits(type, high, low) {
     view.setUint32(0, high); view.setUint32(4, low);
     if (type === "float64") return view.getFloat64(0);
+    if (type === "float16") return view.getFloat16(6);
+    if (type === "bfloat16") { view.setUint32(0, low << 16); return view.getFloat32(0); }
     if (type === "float32") return view.getFloat32(4);
     const whole = BigInt(high) << 32n | BigInt(low), width = Number(type.match(/\d+/)[0]);
     const value = type.startsWith("u") ? whole : BigInt.asIntN(width, whole);
@@ -273,6 +281,9 @@ export class Program {
     guard(payload) { return client.guard(this.builder, payload); }
     failure() { return client.failure(this.builder); }
     view() { return client.view(this.builder); }
+    unimplemented(seen, inputs, result, content = "value") {
+        client.unimplemented(this.builder, seen, inputs.draft, client.functionResult(result, mode[content]));
+    }
     // An input is a type, or [type, content].
     callable(inputs, result = this.nothing, content = "value") {
         for (const input of inputs) { const [type, content] = [input, "value"].flat(); client.parameter(this.builder, type, mode[content]); }
@@ -336,7 +347,7 @@ export class Program {
     external(name, specifier, inputs, result = this.nothing, content = "value") {
         const draft = client.createDraft();
         for (const input of inputs) { const [type, content] = [input, "value"].flat(); client.input(draft, type, mode[content]); }
-        return client.external(this.builder, draft, name, specifier, result, mode[content]);
+        return client.external(this.builder, draft, name, specifier, client.functionResult(result, mode[content]));
     }
     forWorker() { client.forWorker(this.builder); }
     layout(worker = false) {

@@ -1,6 +1,6 @@
 import { identity, platformFiles } from "../platform/files.mjs";
 import { emitted, position, write } from "../project.mjs";
-import { formats } from "../platform/target-sources.mjs";
+import { formats } from "@tsonic/host/build";
 
 function verify(evidence, reviewed) {
     if (evidence.inert !== true || evidence.profile !== "Node" || evidence.node !== process.version ||

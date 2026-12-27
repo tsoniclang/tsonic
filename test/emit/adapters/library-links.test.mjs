@@ -8,11 +8,13 @@ import { accepted, collect, emitted, position, write } from "../../../scripts/pr
 import { built } from "../../support/packages.mjs";
 import { exercise, sandbox } from "../../support/project.mjs";
 import { lent, quiet } from "../../support/foreign.mjs";
-import { startTask } from "../../../dist/runtime/task.mjs";
 import { Carrier } from "../../libraries/carry.mjs";
 import { fields, folder, host, installed, members, needed, packages, wanted } from "../../libraries/projects.mjs";
 
-const task = frame => startTask(frame, null), settle = task => new Promise(resolve => task.take(resolve));
+const settle = async task => {
+    try { return { ok: true, value: await task }; }
+    catch (reason) { return { ok: false, value: reason instanceof Error ? reason : new Error(String(reason)) }; }
+};
 
 test("the links of packages do on Node what a direct call does", async context => {
     const at = installed(context), answer = wanted(at, packages, fields);
@@ -32,12 +34,12 @@ test("the links of packages do on Node what a direct call does", async context =
     assert.equal((await texts(make + "compile(pattern: owned<string>): (text: string) => boolean;", "b"))("abc"), true);
     // Tasks in both directions, and an error that is no error.
     const own = {};
-    assert.deepEqual(await settle(await texts(make + "later<T>(milliseconds: float64, value: T): Task<T>;", 1, own)), { ok: true, value: own });
-    assert.deepEqual(await settle(await texts(make + "waiting(work: owned<() => Task<float64>>): Task<float64>;", () => task((function* () { return 4; })()))), { ok: true, value: 5 });
-    const failed = await settle(await texts(make + "failing(value: Unknown): Task<string>;", "bad"));
+    assert.deepEqual(await settle(texts(make + "later<T>(milliseconds: float64, value: T): Task<T>;", 1, own)), { ok: true, value: own });
+    assert.deepEqual(await settle(texts(make + "waiting(work: owned<() => Task<float64>>): Task<float64>;", async () => 4)), { ok: true, value: 5 });
+    const failed = await settle(texts(make + "failing(value: Unknown): Task<string>;", "bad"));
     assert.deepEqual([failed.ok, failed.value instanceof Error, failed.value.message], [false, true, "bad"]);
     // Bytes, and results that a field of the options decides.
-    assert.deepEqual(await settle(await texts(make + "sum(bytes: Slice<uint8>): Task<float64>;", { data: new Uint8Array([1, 2, 3, 9]), count: 3 })), { ok: true, value: 6 });
+    assert.deepEqual(await settle(texts(make + "sum(bytes: Slice<uint8>): Task<float64>;", { data: new Uint8Array([1, 2, 3, 9]), count: 3 })), { ok: true, value: 6 });
     const buffer = await texts(make + "read(text: string, options: read_options): uint8[];", "hé", {});
     assert.deepEqual([buffer.data.constructor, buffer.count, [...buffer.data]], [Uint8Array, 3, [104, 195, 169]]);
     assert.equal(await texts(make + "read(text: string, options: read_options_2): string;", "a", { upper: true }), "A");
@@ -79,9 +81,9 @@ test("the links of Node's modules work on Node", async context => {
     assert.equal(await call("fs", "readFileSync(path: string, options: string): string;", file, "utf8"), "hi");
     const read = await call("fs", "readFileSync(path: string): uint8[];", file);
     assert.deepEqual([read.data.constructor, [...read.data]], [Uint8Array, [104, 105]]);
-    const { ok, value: stats } = await settle(await call("fs/promises", "stat(path: string): Task<Stats>;", file));
+    const { ok, value: stats } = await settle(call("fs/promises", "stat(path: string): Task<Stats>;", file));
     assert.deepEqual([ok, await carrier.call("node:fs", "Stats.size(): float64;", [stats]), await carrier.call("node:fs", "Stats.isDirectory(): boolean;", [stats])], [true, 2, false]);
-    const missing = await settle(await call("fs/promises", "readFile(path: string): Task<uint8[]>;", join(at, "none")));
+    const missing = await settle(call("fs/promises", "readFile(path: string): Task<uint8[]>;", join(at, "none")));
     assert.deepEqual([missing.ok, missing.value.code], [false, "ENOENT"]);
     await call("fs", "mkdirSync(path: string, options: mkdirSync_options): string | null;", join(at, "x/y"), {});
     await call("fs", "rmSync(path: string, options: RmOptions): void;", join(at, "x"), { recursive: true, force: null });
@@ -91,7 +93,7 @@ test("the links of Node's modules work on Node", async context => {
     assert.equal((await call("process", "argv(): string[];")).length, process.argv.length);
     assert.equal(await call("crypto", "hash(algorithm: string, data: Slice<uint8>): string;", "md5", data), "49f68a5c8493ec2c0bf489821c21fc3b");
     assert.equal((await call("crypto", "randomBytes(size: float64): uint8[];", 5)).count, 5);
-    assert.deepEqual(await settle(await call("timers/promises", "setTimeout(delay: float64): Task<void>;", 1)), { ok: true, value: undefined });
+    assert.deepEqual(await settle(call("timers/promises", "setTimeout(delay: float64): Task<void>;", 1)), { ok: true, value: undefined });
     const run = await call("child_process", "spawnSync(command: string, args: Slice<string>, options: SpawnSyncOptionsWithStringEncoding): SpawnSyncReturns_string_Object;",
         process.execPath, ["-p", "1 + 1"], { encoding: "utf8" });
     assert.deepEqual([await carrier.call("node:child_process", "SpawnSyncReturns_string_Object.stdout(): string;", [run]), await carrier.call("node:child_process", "SpawnSyncReturns_string_Object.status(): float64 | null;", [run])], ["2\n", 0]);
@@ -139,7 +141,7 @@ test("the link distinguishes absence from a present Unknown holding null", async
     `;
     const cwd = sandbox(), output = emitted(api, program, options);
     await write(join(cwd, "out"), output, { runtime: "dist/runtime", extra: new Map([["values.mjs", native]]) });
-    exercise({ cwd, manifest: { entries: output.exports } }, `
+    exercise({ cwd, manifest: { exports: output.exports } }, `
         assert.equal(api.run0(false), "undefined/null");
         assert.equal(api.run0(true), "null/string");
         assert.equal(api.run1(false), "undefined/null");

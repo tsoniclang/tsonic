@@ -44,7 +44,17 @@ export function appendAll(list, data, start, count, copy) {
 }
 
 export function resizeList(list, count, value, copy, release) {
-    while (list.length < count) list.push(copy === null ? value : copy(value));
+    if (list.length < count) {
+        if (copy === null) {
+            const start = list.length;
+            list.length = count;
+            if (start === 0) list.fill(value);
+            else list.fill(value, start);
+        } else {
+            while (list.length < count) list.push(copy(value));
+        }
+        return;
+    }
     if (release !== null) cutList(list, count, release);
     else if (list.length > count) list.length = count;
 }

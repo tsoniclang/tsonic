@@ -29,10 +29,10 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | emit/values/lock | the operations of an `Atomic`, a `Mutex` and a guard, including the typed array of a shared atomic | which values can go to another thread |
 | emit/adapters/memory | the functions that load and store a type in shared memory | the lock, which is in the runtime |
 | emit/values/constant | constants as expressions, and constants of a module | |
-| runtime/array.mjs | `change` for a constant, `cutList` and `resizeList` | |
+| runtime/array.mjs | `change` for a constant, `cutList`, `appendAll`, `resizeList`, `gaps`, `leaveOut` | |
 | runtime/bytes.mjs | a list of `uint8`: make, add, take away, change the size, copy from and to a library | |
 | runtime/slice.mjs | the check of the two ends of a part, and `join` of a slice | |
-| runtime/text.mjs | what JavaScript does not have: order by characters, counts, `trim` by the rules of Unicode, numbers of `float32`, reading numbers, UTF-8 | |
+| runtime/text.mjs | what JavaScript does not have: order by characters, counts, `trim` by the rules of Unicode, numbers of `float16`, `bfloat16` and `float32`, reading numbers, UTF-8 | |
 | runtime/position.mjs | `Position` | |
 | runtime/map.mjs | entries, the cursor of a loop, and the operations of section 8 | |
 | runtime/shared.mjs, shared-worker.mjs, atomic.mjs, mutex.mjs, mutex-worker.mjs | section 9 | |
@@ -49,6 +49,7 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | record type | the same, with the fields in the order of the type. Both are an `ObjectShape` in layout/model/shape. | an object literal |
 | handle of a library | the object of the library itself ([part 6](06-libraries.md#7-links-and-calls)) | the same |
 | array of `uint8` | `Uint8Array` | the same |
+| array of `float16` | `Float16Array` | the same |
 | other array | array | array, or a typed array for many numbers |
 | list of `uint8` | an object `{ data, count }` of the runtime | the same, or an array |
 | other list | array | the same |
@@ -60,7 +61,7 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | interface | an object with the field `value`, made by a constructor. There is one constructor for each class and interface. Its prototype is the **table**, with a function for each member and `release`, which is a function or `null`. | the object itself, with its methods |
 | `Shared`, `Weak`, `Atomic`, `Mutex`, guard, task | the objects of [section 9](#9-shared-weak-atomic-and-mutex) and of the runtime files | the object itself; `Atomics` on shared memory; a `Promise` |
 | sequence | a generator object | the same |
-| async sequence | an object of the runtime ([part 5](05-tasks-and-threads.md#8-async-sequences)) | an async generator |
+| async sequence | an async generator, or the async iterable of a native file ([part 5](05-tasks-and-threads.md#8-async-sequences)) | an async generator |
 | `Unknown` | the value itself ([part 6](06-libraries.md#10-unknown)) | the same |
 
 `void 0` is never a value of the language. It marks storage that is empty.
@@ -72,10 +73,12 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 An object is an object literal with all fields, always in the same order, so the engine gives all objects of a type one shape. A `@reference` class has the same form: JavaScript passes every object by reference. Every `Begin` builds a class or a record. Layout checks that the type has an object shape and gives the same field list to the literal check and to the writer, including the empty list.
 
 **One literal.** The construction of an object ends with its `Complete`, or for the object of a constructor with a `Leave` that returns. `Begin`, the writes to its fields and the end become one object literal if
-- the object has a field, and every field is written once, in the order of the class;
+- the object has a field, and every field is written once, in declaration order for classes, in any order for records;
 - these operations are all in one block in the sense of the next section, also if they are in different scopes, and no `try` ends between a write and the end;
 - nothing else mentions the object before the end: no operation reads it, and no release that does something needs one of its fields;
 - the end is not a `Leave` in a `Protect` with a finalizer, which could still write a field.
+
+A record always uses layout order for its keys. When writes differ from layout order, give unstable expressions names in evaluation order before placing each value in its field. Literals and stable names need no extra binding.
 
 If two objects are built at the same time and their operations are mixed, only one becomes a literal, because the open expressions are a stack. `emit/slots/literal` finds these operations. Then `Begin` writes nothing. A `Write` adds its value to the open expressions, for a loan with a passed key also the key. So the values are computed in the order of the operations, and a statement in between gives them names. The end takes as many open expressions as the class has fields and keys, and gives the literal to the slot. For `emit/slots/homes`, the end is the operation that writes the slot.
 
@@ -94,9 +97,12 @@ Otherwise the object starts with all fields as `void 0`, and gets them one by on
 | Element | `T[N]` | `T[]` |
 | --- | --- | --- |
 | `uint8` | `Uint8Array` | an object `{ data, count }` with a `Uint8Array` that grows by doubling |
+| `float16` | `Float16Array` | an array |
 | every other type | an array | an array |
 
-One form for each type of element, so that a function with a `Slice<T>` sees only one kind of storage. A function that got both kinds took 1.0 ms where one kind took 0.5 to 0.6 ms (J2).
+A `Slice<float16>` can refer to either form without copying. A list taken from a fixed array by destructuring uses `Array.from` on the view, so it can grow. JavaScript has no `BFloat16Array`. Both forms of `bfloat16` use ordinary arrays of already rounded numbers.
+
+For the other elements each `Slice<T>` sees one form of storage. A function that got both kinds took 1.0 ms where one kind took 0.5 to 0.6 ms (J2).
 
 Measured with Node 26.13.1, each case in a process of its own and the middle one of three runs (J1). Some of these arrays may not have been made at all, because Node saw that nobody keeps them. What has to be measured again is in the [measurements](../measurements.md#3-not-measured).
 
@@ -114,7 +120,10 @@ Measured with Node 26.13.1, each case in a process of its own and the middle one
 - `int64` in large arrays is the one case where the array is clearly slower. Open: whether that matters in a program.
 - The form is the same everywhere, also for an external function, for the value of a `Mutex` and for a constant.
 - `new int32[4096]()` is `new Array(4096).fill(0)`, so the array has no holes. For `int64` and `uint64` the value is `0n`, for `float64` it is `0`. For `new int32[2][3]()` each row is an array of its own, never the same one twice: `new Array(3).fill(null).map(() => new Array(2).fill(0))`.
+- In shared storage, `float16` uses `DataView.getFloat16` and `setFloat16`. A `bfloat16` is a `Uint16` word with the high 16 bits of the exact `float32` representation. Numeric access in an `Unknown` gives the original number only if rounding to the requested format gives back that number, including the sign of zero.
 - An `Atomic` and a `Mutex` in shared memory keep their typed arrays and their layout. The form of a value that is loaded from it does not change them.
+
+Use the closed extent in the program as the numeric length of the array. No helper call or expression for the size remains at run time. Check the generated source for this property. The shared cases cover evaluation, fitting and diagnostics. For an extent from a class constant, read the number on the specialized field or signature. No table of constants indexed by class arguments is needed in the output.
 
 **Arrays and lists.** From elements: `[a, b]`, for `uint8` `new Uint8Array([a, b])`. With the zero value: `new Uint8Array(4)`, `new Array(4).fill(0)`, and `0n`, `false` or `null` for 64 bits, a boolean or a type with absence. An array of arrays gets a new array for each element: `new Array(3).fill(null).map(() => new Array(2).fill(0))`. No other type has a zero value. A list is changed by its operations and not only through a place, so `layout/fixed` counts a call of an operation that takes the list for change like a `Write`.
 
@@ -130,7 +139,7 @@ Measured with Node 26.13.1, each case in a process of its own and the middle one
 | `add(v)` | `x.push(v)` | `addByte(x, v)` |
 | `pop()` | `x.pop() ?? null`, for an `Unknown` `foundUnknown(x.pop(), tag)` | `popByte(x)` |
 | `remove(i)` | a test that calls `bounds`, then `x.splice(i, 1)[0]` | the same test, then `removeByte(x, i)` |
-| `exchange(i, j)` | `exchange(x, 0, x.length, i, j, …)`, as for an array and a slice | `exchange(x.data, 0, x.count, i, j, …)` |
+| `exchange(i, j)` | Check both indices before the first write, then exchange the elements with a temporary. Use this form for whole arrays and lists where the storage is a name and both indices are names or literals. Other inputs use `exchange(x, 0, x.length, i, j, …)` | `exchange(x.data, 0, x.count, i, j, …)` |
 | `insert(i, v)` | a test that calls `bounds` if `i` is greater than the count, then `x.splice(i, 0, v)`. If the test fails, `v` is released. | the same test, then `insertByte(x, i, v)` |
 | a part `...part` of a literal, `append` in the core | `appendAll(x, part.data, part.start, part.count, copy)`: one `push` for each element, with its copy. For a list or an array that is given away, its own elements, from 0 up to its count, and `copy` is `null`. How many places are needed after that is not used. | `appendBytes(x, part.data, part.start, part.count)`, with `set` |
 | `clear()` | `x.length = 0`, or the release of the list if the elements need one | `clearBytes(x)` |
@@ -138,8 +147,8 @@ Measured with Node 26.13.1, each case in a process of its own and the middle one
 | `resize(n, v)` | `resizeList(x, n, v, copy, release)` | `resizeBytes(x, n, v)` |
 
 - `x.pop()` gives `undefined` only for an empty list, because an element is never `undefined`. An element that can be `null` has no `pop` in the language.
-- `copy` and `release` are the functions of the element type, or `null` if a copy is the value or nothing has to be released. Each new element is a copy of its own.
-- **Release.** An array or a list is released from its last element to the first. The element is taken out first: `while (value.length !== 0) release(value.pop());`. If the release of an element can throw, `cutList(value, 0, release)` of the runtime does the same, goes on after an error and throws the last one at the end. So an array that is released is empty afterwards, and nobody can release an element twice. `resizeList` ends with the same function.
+- `copy` and `release` are the functions of the element type, or `null` if a copy is the value or nothing has to be released. When growing a list without a copy function, set its length once and fill the new range with one native `fill`. For the first growth of an empty list the whole new array is filled, so omit the start index. For a type with a copy function, call it once for each new element. A failing copy leaves only completed copies in the list.
+- **Release.** An array or a list is released from its last element to the first. At the unconditional end of a small local fixed array, [part 3](03-loans-and-releases.md#7-releases) allows a direct release by index. In the general helper each element is taken out first: `while (value.length !== 0) release(value.pop());`. If the release of an element can throw, `cutList(value, 0, release)` of the runtime does the same, goes on after an error and throws the last one at the end. So an array that is released is empty afterwards, and nobody can release an element twice. `resizeList` ends with the same function.
 - `clear` and `resize` can end with such an error. The operation then has an edge `released`, as a `Write` has for the value before it.
 
 ### Slices
@@ -179,17 +188,23 @@ A `Slice<T>` is one object `{ data, start, count }` in every place: as an input,
 - An operation with a position of another text fails. The check compares the two texts with `!==`, which is quick for the same object. A comparison of two positions checks this too and then compares the numbers. It can be left out where the program says that the position belongs to the text; the frontend does not say it yet.
 - Open: a local position whose text is known could be the number alone. That is done only if a whole program shows a difference.
 - `join` on a list and `+=` in a loop took the same time for 200,000 parts (J6), so `+=` needs no other form.
-- **Joining.** Core joins all parts at once (`Join`). The output is `a + b + c`. If neither of the first two parts is a text, it begins with `""`, because `+` would add two numbers. A truth value, a whole number and a text are written as they are. A `float64` is `showDouble(x)` and a `float32` is `showSingle(x)`.
+- **Joining.** Core joins all parts at once (`Join`). The output is `a + b + c`. If neither of the first two parts is a text, it begins with `""`, because `+` would add two numbers. A truth value, a whole number and a text are written as they are. The four floating types use `showDouble(x)`, `showSingle(x)`, `showHalf(x)` or `showBFloat(x)` for the digits of that precision.
+
+Both profiles run on Node. For `byteCount`, count UTF-8 bytes in a loop for fewer than 16 UTF-16 units.
+For longer strings use `Buffer.byteLength` from `node:buffer`, which needs no intermediate byte array.
+On Node 26.13.1 the loop took 22 ns against 36 ns for five ASCII units and 49 ns against 40 ns for
+fifteen. At sixteen Latin-1 units the times were 56 and 38 ns. Count a supplementary character as four bytes
+on either side of the threshold.
 
 | Operation | Output |
 | --- | --- |
 | `isEmpty`, `contains`, `startsWith`, `endsWith` | `x === ""`, `x.includes(y)`, `x.startsWith(y)`, `x.endsWith(y)` |
 | `byteCount`, `characterCount`, `compare`, `trim` | `countBytes(x)`, `countCharacters(x)`, `compareText(x, y)`, `trimText(x)` |
-| `upper`, `lower` | `upperText(x)`, `lowerText(x)` |
+| `upper`, `lower` | `x.toUpperCase()`, `x.toLowerCase()` |
 | `split(y)` | `x.split(y)` if `y` is a constant that is not empty, else `splitText(x, y, …)` |
 | `replaceAll(y, z)` | `x.replaceAll(y, z)` if `y` is a constant that is not empty and `z` a constant without `$`, else `replaceText(x, y, z, …)`. It fails for an empty `y` as `split` does, and gives `z` as the result of a function, because `$` has a meaning in a text there. |
 | `join` of a list | `x.join(y)` |
-| `toBytes`, `fromBytes` | `encodeText(x)`, `decodeText(b.data, 0, b.count)` |
+| `toBytes`, `fromBytes` | `encodeText(x)`, `decodeText(part)` |
 | `start`, `end`, `find`, `findLast` | `startOf(x)`, `endOf(x)`, `findText(x, y, 0)`, `findLast(x, y)` |
 | `find` from `p` | `findText(x, y, placeIn(x, p, …))` |
 | `slice(p)`, `slice(p, q)` | `x.slice(placeIn(x, p, …))`, `sliceText(x, placeIn(x, p, …), placeIn(x, q, …), …)` |
@@ -200,7 +215,7 @@ A `Slice<T>` is one object `{ data, start, count }` in every place: as an input,
 | in a loop over characters | `x.length`, `x.codePointAt(i)`, `code > 0xffff ? 2 : 1` |
 
 `…` stands for `operation, site, start, end`. The texts of a `slice` are both checked before the order of the positions.
-- Numbers as text: `String(x)` for whole numbers and `float64`, with a test before it for `-0`, which JavaScript writes as `0`. The same test comes before `float32`, which needs the shortest digits for its own width, from a runtime file. `toExponential` finds them. In the middle between two texts it takes the larger one, and the rule of the language is the even one, so the runtime decides this case itself. Constants from the compiler have the same text.
+- Numbers as text: `String(x)` for whole numbers and `float64`, with a test before it for `-0`, which JavaScript writes as `0`. The same test comes before the three narrower formats. Each needs the shortest digits that read back to the same value. For `float16` and `bfloat16` the reader tests consecutive 16-bit patterns. At an exact midpoint in binary64 the original decimal digits decide which neighbor to use. `toExponential` finds them. In the middle between two texts it takes the larger one, and the rule of the language is the even one, so the runtime decides this case itself. Constants from the compiler have the same text.
 - Measured for the runtime file, 200,000 texts (J7): `String(x)` 100 ns for each, the text of a `float32` 230 ns, reading a `float32` 125 ns and `Number(text)` 45 ns. The order by characters takes 27 ns for a text of 10 characters, and `<` 12 ns.
 
 ## 8. Maps and sets
@@ -230,7 +245,7 @@ A `Slice<T>` is one object `{ data, start, count }` in every place: as an input,
 | `m.reserve(n)` | nothing |
 
 - Whether a key is there is asked of the entry, never of the value, which can be empty itself. `get`, `replace` and `take` give `undefined` if there is no entry, and no value is that. For values of the type `Unknown` the result is `foundUnknown(get(m, k), tag)`, because `Unknown | null` has two empty states.
-- **`put`** stores the new value and then releases the old one. The rule of the language is the other way round. The difference cannot be seen: what runs during the release has no way to the map, because `set` has it for change. In this order the map is complete also if the release fails. Replacing keeps the entry and its place.
+- **`put`** stores the new value and then releases the old one. The release cannot observe the order because `set` has exclusive access to the map. A failure of the release leaves the new value stored. Replacing keeps the entry and its place.
 - **`clearMap`** takes the values out, empties the map, and releases from the last to the first. It goes on after an error and throws the last one, as `cutList` does.
 
 The loop over a map or a set is in [part 4](04-functions.md#9-loops-over-values).
@@ -292,7 +307,7 @@ A union can have an arm without a copy, for example a class with a list, and the
 
 ## 13. Tests
 
-Named cases: `-0` in both widths, in a template and as a constant; an element used after `pop` is released once, after that use; a list of 3 bytes with room for 8; a part of a part; a map entry that is missing and one with an empty `Unknown`; a `Buffer` that shows a part of a larger one; an external function that expects a typed array.
+Named cases: `-0` in all four floating formats, in a template and as a constant; an element used after `pop` is released once, after that use; a list of 3 bytes with room for 8; a part of a part; a map entry that is missing and one with an empty `Unknown`; a `Buffer` that shows a part of a larger one; an external function that expects a typed array.
 
 1. Every operation in the comparison with the interpreter of the frontend, with random programs.
 2. Loans of elements, parts, halves and entries, in the test of the loans (every loan is an address there).

@@ -47,3 +47,11 @@ export function placeAt(text, offset) {
     const before = text.slice(0, offset).split("\n");
     return [before.length - 1, before.at(-1).length];
 }
+
+// The same source on the byte host, the JavaScript host and the native command.
+export const unicodeSource = [
+    "function take(text: string, n: int32): void { if (n < 0) throw new Error(text); }",
+    "function π漢𝒳(): int32 { return 1; }",
+    'export function main(): void { take("é漢😀\\u2028a\\u2029b\\n\\u0001c", π漢𝒳()); }',
+].join("\r\n");
+export const unicodeError = unicodeSource.replace(", π漢𝒳());", ", missing());");

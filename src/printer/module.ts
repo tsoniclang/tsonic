@@ -1,8 +1,8 @@
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
-import { ConstantItem, Export, FunctionItem, Import, Reexport, type ModuleItem } from "../tree/module.js";
+import { ConstantItem, Export, FunctionItem, Import, NamedDeprecation, Reexport, type ModuleItem } from "../tree/module.js";
 import type { Tree } from "../tree/tree.js";
 import { Code } from "./code.js";
-import { memberName, quote } from "./words.js";
+import { deprecation, memberName, quote } from "./words.js";
 import type { Writer } from "./writer.js";
 
 // Module names that are no identifiers are written as strings.
@@ -37,7 +37,10 @@ export class PrintedModule implements ImplicitlyCopyable {
 
 function printItem(code: mut<Code>, item: ModuleItem): void {
     code.out.mark(0, null);
+    if (is<NamedDeprecation>(item)) return deprecation(code.out, item.name, item.message);
     if (is<FunctionItem>(item)) {
+        code.note(item.binding, true);
+        if (item.form.waits) code.out.text("async ");
         code.out.text(item.form.star ? "function* " : "function ");
         code.name(item.binding);
         return code.routine(item.routine);

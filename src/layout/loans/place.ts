@@ -39,7 +39,8 @@ export class PlaceLoans {
         let writes = zeros(count);
         let taken = zeros(count);
         let inputs = new Inputs();
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+        const allOperations = rows.operations.count();
+        for (let position: uint32 = 0; position < allOperations; position += 1) {
             const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
             inputs.read(rows, operation);
             const replaced = replacedBy(rows, operation);

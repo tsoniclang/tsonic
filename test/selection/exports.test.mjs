@@ -7,7 +7,7 @@ import { compile, exercise, inert } from "../support/project.mjs";
 const run = "export function run(): int32 { return 1; }";
 
 test("R458: a library exports functions of its root", () => {
-    const refuse = (files, name) => compile(files, { names: ["run", name], reject: /JS_ROOT Missing concrete function export/ });
+    const refuse = (files, name) => compile(files, { names: ["run", name], reject: /JS_EXPORT Missing concrete function export/ });
     refuse({ "main.ts": run }, "absent");
     refuse({ "main.ts": run + "function local(): int32 { return 2; }" }, "local");
     refuse({ "main.ts": run + "export class Box { size(): int32 { return 2; } }" }, "size");
@@ -17,13 +17,13 @@ test("R458: a library exports functions of its root", () => {
 
 test("R458: an application starts at its main and exports nothing else", () => {
     const { manifest } = compile({ "main.ts": run + "export function main(): void { run(); }" });
-    assert.deepEqual(manifest.entries.map(entry => entry.name), ["main"]);
+    assert.deepEqual(manifest.exports.map(entry => entry.name), ["main"]);
 });
 
 test("R459: an exported name selects one function, once", () => {
     const sizes = "export function size(value: int32): int32 { return value; } export function size(value: boolean): int32 { return 2; }";
-    compile({ "main.ts": sizes }, { names: ["size"], reject: /JS_NAME Several concrete entries for export size/ });
-    compile({ "main.ts": run }, { names: ["run", "run"], reject: /main\.ts:1:1 JS_NAME Several selected entries export run/ });
+    compile({ "main.ts": sizes }, { names: ["size"], reject: /JS_EXPORT Several concrete entries for export size/ });
+    compile({ "main.ts": run }, { names: ["run", "run"], reject: /main\.ts:1:1 JS_EXPORT Several selected entries export run/ });
 });
 
 test("R459: a function can have several exported names", () => {
@@ -110,7 +110,7 @@ for (const reverse of [false, true]) {
                 "main.ts": root,
                 ...Object.fromEntries(reverse ? files.reverse() : files),
             }, { names });
-            assert.deepEqual(output.manifest.entries.map(e => e.name).sort(), [...names].sort());
+            assert.deepEqual(output.manifest.exports.map(e => e.name).sort(), [...names].sort());
             inert(output);
             exercise(output, `
                 for (const name of ${JSON.stringify(names)}) {
@@ -136,7 +136,7 @@ test("a caller outside gives a base and a key for a loan with an address, and an
         export function make(): Point { return new Point(1, 2); }
         export function use(p: mut<Point>): void { set(part(p)); put(whole(p, 1)); }` },
     { names: ["put", "shift", "set", "part", "whole", "look", "make", "use"] });
-    const forms = Object.fromEntries(output.manifest.entries.map(row => [row.name, [...row.parameters, row.result].join(" ")]));
+    const forms = Object.fromEntries(output.manifest.exports.map(row => [row.name, [...row.parameters, row.result].join(" ")]));
     assert.deepEqual(forms, { put: "Location Direct", shift: "Direct Direct", set: "Location Direct", part: "Direct Location",
         whole: "Location Direct Location", look: "Direct Direct", make: "Direct", use: "Location Direct" });
     // Another key than any that the program itself passes.

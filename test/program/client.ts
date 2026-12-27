@@ -80,7 +80,7 @@ export function print(builder: owned<Builder>): Output {
     const worker = builder.worker;
     const whole = program(move(builder));
     const links = connect(whole, supplied);
-    const layout = new Layout(whole, worker);
+    const layout = new Layout(whole, worker, false);
     let output = new Output();
     for (let file: uint32 = 0; file < links.modules.count(); file += 1) {
         const tree = emitModule(whole, layout, links, file, output.runtime);
@@ -114,11 +114,11 @@ export function refused(output: Output): string | null {
 
 // How many operations of a function belong to a literal.
 export function literals(program: Program, instance: uint32): uint32 {
-    return literalParts(program, new Layout(program, false), new Id<InstanceKey>(instance));
+    return literalParts(program, new Layout(program, false, false), new Id<InstanceKey>(instance));
 }
 
 // Answers of layout.
-export function layout(program: Program, worker: boolean): Layout { return new Layout(program, worker); }
+export function layout(program: Program, worker: boolean): Layout { return new Layout(program, worker, false); }
 export function way(layout: Layout, handle: uint32): string { return layout.threads.at(typeAt(handle)).label; }
 export function tagged(layout: Layout, type: uint32): boolean { return layout.shapes.tagged(typeAt(type)); }
 export function tag(layout: Layout, type: uint32): uint32 { return layout.tags.at(typeAt(type)); }

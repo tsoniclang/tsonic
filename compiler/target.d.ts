@@ -1,8 +1,8 @@
-export type JavaScriptOptions = Handle<"JavaScriptOptions">;
+export type JavaScriptOptions = Handle<"JavaScriptOptions"> & { test: boolean };
 
 export type TargetProfile = "Node" | "NodeWorker";
 export type TargetPassing = "Direct" | "Location";
-export type TargetCode = "JS_ROOT" | "JS_NAME" | "JS_ENTRY" | "JS_PROVIDER" | "JS_LIMIT" | "JS_INTERNAL";
+export type TargetCode = "JS_ATTR" | "JS_ASYNC01" | "JS_ASYNC02" | "JS_ASYNC03" | "JS_EXPORT" | "JS_PROVIDER" | "JS_LIMIT" | "JS_INTERNAL";
 export type LinkForm = "native" | "native new" | "function" | "new" | "read" | "write" | "base" | "make";
 export type LinkAccess = "named" | "member" | "default" | "object";
 export type LinkConversion = "same" | "text" | "error" | "bytes" | "data" | "null" | "undefined" | "list" | "task" | "promise" | "function" | "rest" | "union";
@@ -13,6 +13,8 @@ export interface ExternalSite {
     readonly source: string;
     readonly start: number;
     readonly name: string;
+    readonly declaringClass: string | null;
+    readonly constructs: boolean;
     readonly method: boolean;
     readonly plain: boolean;
     readonly locations: boolean;
@@ -22,6 +24,7 @@ export interface ExternalSite {
 export interface JavaScriptFile { readonly path: string; readonly text: string; readonly source: string | null; readonly mappings: string }
 export interface JavaScriptExport {
     readonly module: string;
+    readonly types: string | null;
     readonly name: string;
     readonly parameters: readonly TargetPassing[];
     readonly result: TargetPassing;
@@ -32,6 +35,7 @@ export interface JavaScriptBinding {
     readonly specifier: string;
 }
 export interface JavaScriptProject {
+    readonly declarations: readonly JavaScriptFile[];
     readonly files: readonly JavaScriptFile[];
     readonly runtime: readonly string[];
     readonly profile: TargetProfile;

@@ -5,7 +5,7 @@ import { built } from "../support/packages.mjs";
 // Ways to write a type that well-known packages of npm use. Each package here is small and does what it says.
 
 const run = (types, code, source, check) => exercise(built({ sample: { types, code } }, source, ["all"]), check);
-const settled = "new Promise((resolve, reject) => api.all().take(({ ok, value }) => ok ? resolve(value) : reject(value)))";
+const settled = "api.all()";
 
 test("a type that TypeScript computes from a type parameter has a form", () => run(`
     type If<Yes, No, Valid extends boolean> = Valid extends true ? Yes : Valid extends false ? No : Yes | No;

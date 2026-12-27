@@ -12,7 +12,7 @@ import { Reader, exported, named, pathTo } from "./reader";
 
 const code = "JS_PROVIDER";
 
-export function link(program: Program, plan: Plan, options: mut<JavaScriptOptions>, reader: Reader, output: mut<Output>): void {
+export function link(program: Program, plan: Plan, options: mut<JavaScriptOptions>, reader: mut<Reader>, output: mut<Output>): void {
     const sites = externals(program);
     const folder = realFolder(plan.output);
     linkNative(sites, plan, folder, options, output);
@@ -45,26 +45,6 @@ function linkFixed(reader: Reader, options: mut<JavaScriptOptions>): void {
     else linkTruth(options, name, reader.truth(1));
 }
 
-// The class and the name in the id of a member: `Box.fill` or `Box.fill(uint8)`. `null` for a function.
-class Member {
-    readonly owner: string;
-    readonly name: string;
-
-    constructor(owner: string, name: string) {
-        this.owner = owner;
-        this.name = name;
-    }
-}
-
-function memberOf(id: string): Member | null {
-    const start = id.findLast("#");
-    if (start === null) return null;
-    const name = id.slice(start).split("(")[0];
-    const parts = name.split(".");
-    if (parts.count !== 2) return null;
-    return new Member(parts[0].slice(parts[0].start.after("#") ?? parts[0].start), parts[1]);
-}
-
 function has(names: string[], name: string): boolean {
     for (const other of names) if (other === name) return true;
     return false;
@@ -95,8 +75,7 @@ function linkNative(sites: List<ExternalSite>, plan: Plan, folder: string, optio
         const site = rowAt(sites, position);
         const path = plan.native(site.instance, site.source);
         if (path === null) continue;
-        const member = memberOf(site.id);
-        const wanted = member === null ? site.name : member.owner;
+        const wanted = site.declaringClass ?? site.name;
         const present = existsSync(path);
         if (present && !files.has(path)) files.set(path, exported(path));
         if (!present || (!has(files[path], wanted) && !has(files[path], "*"))) {
@@ -105,17 +84,16 @@ function linkNative(sites: List<ExternalSite>, plan: Plan, folder: string, optio
             if (refused.add(reason)) output.refuseAt(site.instance, site.source, site.start, code, reason);
             continue;
         }
-        if (member !== null && site.plain && has(files[path], `${wanted}#${member.name}`)) {
-            const reason = `The object of ${wanted}.${member.name} is plain data and has no methods. The native file ${shown(path)} needs static ${member.name}(${wanted.lower()}).`;
+        if (site.plain && has(files[path], `${wanted}#${site.name}`)) {
+            const reason = `The object of ${wanted}.${site.name} is plain data and has no methods. The native file ${shown(path)} needs static ${site.name}(${wanted.lower()}).`;
             output.refuseAt(site.instance, site.source, site.start, code, reason);
             continue;
         }
-        if (member !== null && site.method && !site.plain) {
-            linkFunction(options, site.id, "native", "", "object", member.name);
+        if (site.method && !site.plain) {
+            linkFunction(options, site.id, "native", "", "object", site.name);
             continue;
         }
-        const made = member !== null && member.name === "constructor";
-        linkFunction(options, site.id, made ? "native new" : "native", imports[path], "named", wanted);
-        if (member !== null && !made) linkStatic(options, member.name);
+        linkFunction(options, site.id, site.constructs ? "native new" : "native", imports[path], "named", wanted);
+        if (site.declaringClass !== null && !site.constructs) linkStatic(options, site.name);
     }
 }

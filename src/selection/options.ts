@@ -37,11 +37,13 @@ export class JavaScriptOptions {
     exports: List<ExportChoice>;
     links: SuppliedLinks;
     readonly profile: Profile;
+    test: boolean;
 
     constructor(profile: Profile) {
         this.exports = createList<ExportChoice>();
         this.links = new SuppliedLinks();
         this.profile = profile;
+        this.test = false;
     }
 
     select(this: mut<JavaScriptOptions>, choice: ExportChoice): void { appendRow(this.exports, choice); }

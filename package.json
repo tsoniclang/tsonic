@@ -1,7 +1,7 @@
 {
   "name": "@tsonic/javascript",
   "version": "0.3.0",
-  "description": "The compiler of Tsonic for JavaScript: the command tsonic-js and a programming interface.",
+  "description": "The Tsonic compiler for JavaScript.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -12,7 +12,9 @@
     "node": ">=26.13.1"
   },
   "files": [
-    "command/*.mjs",
+    "command/reader.mjs",
+    "command/steps.mjs",
+    "command/support.mjs",
     "dist",
     "libraries"
   ],
@@ -34,7 +36,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@tsonic/node-js": "0.1.0",
+    "@tsonic/node-js": "0.3.0",
     "typescript": "6.0.3"
   },
   "devDependencies": {

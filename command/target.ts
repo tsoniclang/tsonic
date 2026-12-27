@@ -4,24 +4,24 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import type { ModuleRow } from "@public/program";
+import { commandLine, pathArgument } from "@command/output/line";
 import { Output } from "@command/output/output";
 import { realFolder, shown } from "@command/package/sources";
 import { Answer } from "@command/project/answer";
 import { Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
-import { Installed, NewFile, Target } from "@command/target";
+import { installed } from "@command/package/npm";
+import { Installed, Target } from "@command/target";
 import { join } from "node:path";
-import { cwd } from "node:process";
 import { createOptions, emitJavaScript, selectName } from "../src/index";
 import { JavaScriptProject } from "../src/project/emission";
 import type { InternalError } from "../src/selection/diagnostic";
-import { created } from "./create";
 import { describe } from "./describe";
 import { link } from "./links";
 import { manifestText } from "./manifest";
 import { mapComment, mapPath, mapText } from "./maps";
-import { Reader, input, installed, pathTo, program, runtime } from "./reader";
+import { Reader, input, pathTo, program, runtime } from "./reader";
 import { configure } from "./settings";
 
 export class JavaScript implements Target {
@@ -40,16 +40,14 @@ export class JavaScript implements Target {
     configure(this: mut<JavaScript>, own: mut<Fields>, plan: mut<Plan>): void { this.worker = configure(own, plan); }
 
     installed(folder: string, application: boolean): Installed[] {
-        const rows = installed(folder, cwd(), application);
-        let result: Installed[] = [];
-        for (let position: uint32 = 0; position < rows.count; position += 2) result.add(new Installed(rows[position], rows[position + 1]));
-        return move(result);
+        return installed(folder, application);
     }
 
     describe(this: mut<JavaScript>, question: Question, answer: mut<Answer>): void { describe(this.reader, question, answer); }
 
     emit(this: mut<JavaScript>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions(this.worker);
+        options.test = plan.test;
         for (const entry of plan.entries) {
             const root = rootOf(program, entry.module);
             selectName(options, root, entry.name);
@@ -66,18 +64,32 @@ export class JavaScript implements Target {
         if (refused !== null) {
             const site = refused.site;
             if (site === null) output.refuse(refused.code, refused.message);
-            else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
+            else {
+                output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
+                const related = refused.related;
+                if (related !== null && related.instance === site.instance && related.source === site.source) output.relate(related.start);
+            }
             return;
         }
         const project: borrow<JavaScriptProject | null> = emission.project;
         if (project !== null) write(project, output, plan.output);
     }
 
-    created(folder: string, library: boolean): NewFile[] { return created(); }
+    setup(): string {
+        return `npm init -y
+npm install --save-dev tsonic @tsonic/javascript
+npm install @tsonic/globals-js @tsonic/node-js
+npx tsonic new js`;
+    }
+    handbook(): string { return "javascript"; }
 }
 
 function write(project: JavaScriptProject, output: mut<Output>, folder: string): void {
     const real = realFolder(folder);
+    for (let i: uint32 = 0; i < rowCount(project.declarations); i += 1) {
+        const file = rowAt(project.declarations, i);
+        output.text(file.path, file.text);
+    }
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
         const file = rowAt(project.files, position);
         const source = file.source;
@@ -92,9 +104,9 @@ function write(project: JavaScriptProject, output: mut<Output>, folder: string):
         const name = rowAt(project.runtime, position);
         output.copy(`runtime/${name}`, join(runtime(), name));
     }
-    output.text("manifest.json", manifestText(project));
+    output.text("manifest.json", manifestText(project, program()));
     const launcher = project.launcher;
-    if (launcher !== null) output.next(`Start it with: node ${shown(folder)}/${launcher}`);
+    if (launcher !== null) output.next(commandLine(["node", pathArgument(shown(folder) + "/" + launcher)]));
 }
 
 // The position in the program of a module of the package itself.

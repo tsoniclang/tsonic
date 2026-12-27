@@ -10,15 +10,27 @@ function fixture(root, names, worker) {
     for (const file of [...output.modules, ...output.runtime.map(name => "runtime/" + name)]) {
         assert.doesNotMatch(text(output, file), /\b(?:Proxy|Reflect|checkSource|TypeRef|originParameter)\b/);
     }
+    exercise(output, `
+        import * as control from ${JSON.stringify(new URL("./control.mjs", import.meta.url).href)};
+        for (const name of ${JSON.stringify(names)}) {
+            const shared = name === "retain" || name === "upgrade";
+            const key = ${worker} && shared ? "worker" + name[0].toUpperCase() + name.slice(1) : name;
+            const args = name === "indexed" ? [[1,2,3,4,5,6,7,8]] : name === "dispatch" ? [true,false] : [2];
+            const size = shared || ${worker} ? 32768 : 262144;
+            for (const n of [0, 1, 9, 111, size]) for (const arg of args) {
+                assert.equal(api[name](n, arg), control[key](n, arg), name + " " + n);
+            }
+        }
+    `);
     return output;
 }
 
-test("cost controls cover ordinary and guarded operations before timing", () => {
+test("cost controls cover ordinary and guarded operations", () => {
     const output = fixture("loops.ts",
         ["scalar","guarded","indexed","location","specialized","dispatch","closure","cleanup"], false);
-    // The measured programs contain the checks.
-    assert.match(text(output, output.modules[0]), /\bbounds\(/);
-    assert.match(text(output, output.modules[0]), /\boverflow\(/);
+    // The programs contain the checks.
+    assert.match(text(output, output.modules[0]), /\bthrow bounds\(/);
+    assert.match(text(output, output.modules[0]), /\bthrow overflow\(/);
     exercise(output, `
         const row = [1,2,3,4,5,6,7,8];
         assert.equal(api.scalar(9), 36);

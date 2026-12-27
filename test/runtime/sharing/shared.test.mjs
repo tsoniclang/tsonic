@@ -60,8 +60,7 @@ const recorder = `
     }
 `;
 
-test("shared count serializes final release and upgrade in separate workers", () => {
-    traced(handles, names, `
+const workerRaceProgram = `
         import { Worker, workerData, parentPort, threadId } from "node:worker_threads";
         import { once } from "node:events";
         function advance(cell, index) {
@@ -135,7 +134,10 @@ test("shared count serializes final release and upgrade in separate workers", ()
                 assert.deepEqual(await exits, [[0],[0]]);
             }
         }
-    `, {worker:true, recorder});
+    `;
+
+test("shared count serializes final release and upgrade in separate workers", () => {
+    traced(handles, names, workerRaceProgram, {worker:true, recorder});
 });
 
 test("posting nested handles moves the record once, failed cloning leaves local owners intact", () => {

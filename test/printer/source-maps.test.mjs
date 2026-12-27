@@ -7,8 +7,9 @@ import { compileClient } from "@tsonic/host/build";
 import { target } from "../../scripts/target.mjs";
 import { random } from "../output/generate.mjs";
 import { printed } from "../output/lower.mjs";
+import { started } from "../support/boundary.mjs";
 import { moduleOf } from "../support/foreign.mjs";
-import { decoded, placeAt, sourceOf } from "../support/mappings.mjs";
+import { decoded, placeAt, sourceOf, unicodeError, unicodeSource } from "../support/mappings.mjs";
 import { compile, run, sandbox, write } from "../support/project.mjs";
 
 // Trees in which each call has a name with a number, and the mark with this number. `held` is a binding around everything.
@@ -145,10 +146,11 @@ export async function main(): Task<void> {
 });
 
 test("a release that several exits share has no line of the source", () => {
-    const { stack, stderr } = stackOf({ "main.ts": `async function none(): Task<void> {}
-async function fail(): Task<void> { try { await none(); } finally { throw new Error("own"); } }
+    const boundary = moduleOf("boundary", [{ declaration: "started(items: owned<Sequence<int32>>): Sequence<int32>", rules: { thread: "program" } }]);
+    const { stack, stderr } = stackOf({ ...boundary, "boundary.mjs": "export " + started, "main.ts": `import { started } from "./boundary";
+function* fail(): Sequence<int32> { try { yield 1; } finally { throw new Error("own"); } }
 function last(n: int32): void {
-    const held = fail();
+    const held = started(fail());
     if (n === 1) return;
     if (n === 2) return;
 }
@@ -185,6 +187,35 @@ test("the modules of an installed library have lines in its folder, and a librar
     assert.deepEqual(program.stack.map(row => row.split(" ")[1]).filter(row => row.includes(".ts")), [...lines, "main.ts:6"], program.stderr);
     write(cwd, "caller.mjs", 'const { run } = await import("./out/" + process.argv[2]);\nrun();\n');
     const { manifest } = compile({}, { cwd, names: ["run"] });
-    const { stderr } = run(cwd, ["--enable-source-maps", "caller.mjs", manifest.entries[0].module], { status: 1 });
+    const { stderr } = run(cwd, ["--enable-source-maps", "caller.mjs", manifest.exports[0].module], { status: 1 });
     assert.deepEqual(frames(stderr).map(row => row.split(" ")[1]).filter(row => row.includes(".ts")), lines, stderr);
+});
+
+test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and diagnostics", async () => {
+    const cases = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));
+    const { inBytes } = await import(new URL("bytes.mjs", cases));
+    const { build } = await import(new URL("current.mjs", cases));
+    const { projectOf } = await import(new URL("read.mjs", cases));
+    const node = await import("@tsonic/javascript");
+    const { api: bytes } = await inBytes(import.meta.resolve("@tsonic/javascript"));
+    const source = unicodeSource;
+    const check = (api, text) => api.checkSource(build(api, projectOf({ source: text })));
+    function files(api) {
+        const { program, diagnostics } = check(api, source);
+        assert.ok(program, JSON.stringify(diagnostics));
+        const output = api.emitJavaScript(program, api.createOptions(false));
+        assert.ok(output.project, JSON.stringify(output.diagnostic));
+        return structuredClone(output.project.files);
+    }
+    const expected = files(node);
+    assert.deepEqual(files(bytes), expected);
+    const { text, mappings } = expected.find(file => file.source !== null);
+    assert.ok(text.includes('"é漢😀\\u2028a\\u2029b\\n\\x01c"'), text);
+    const at = text.indexOf("π漢𝒳()", text.indexOf("é漢😀"));
+    assert.ok(at > text.indexOf("é漢😀"), text);
+    assert.deepEqual(sourceOf(decoded(mappings), ...placeAt(text, at)), placeAt(source, source.lastIndexOf("π漢𝒳()")));
+    const bad = unicodeError;
+    const errors = structuredClone(check(node, bad).diagnostics);
+    assert.equal(errors[0].site.start, bad.indexOf("missing"));
+    assert.deepEqual(structuredClone(check(bytes, bad).diagnostics), errors);
 });

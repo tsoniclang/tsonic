@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
-import { libraryGuard, libraryMutex, libraryShared } from "@names/declarations/standard";
+import { libraryAsyncSequence, libraryGuard, libraryMutex, librarySequence, libraryShared, libraryTask } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
@@ -20,7 +20,7 @@ import type { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { locked, unlock } from "../values/lock.js";
-import { boxes, Chain, cleanupOf, closing, keyed, method, released, releaser } from "./release.js";
+import { boxes, Chain, cleanupOf, keyed, method, released, releaser } from "./release.js";
 import { leave } from "../values/shared.js";
 import { active } from "../values/union.js";
 import { viewed } from "../values/view.js";
@@ -256,9 +256,8 @@ function releaseResource(link: mut<Link>, types: Closed, type: TypeId, value: Ex
         const call = releaseInside(link, types, type, new Part(payload, inside), work);
         return one(link.tree, new Evaluate(call));
     }
-    const name = closing(shape.library);
-    if (name !== null) {
-        const call = method(link.tree, value, name);
+    if (shape.library.same(librarySequence) || shape.library.same(libraryAsyncSequence) || shape.library.same(libraryTask)) {
+        const call = released(link, types.program, types.layout, type, value);
         return one(link.tree, new Evaluate(call));
     }
     if (!shape.library.same(libraryShared)) throw new Error("A resource without a release");

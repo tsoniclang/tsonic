@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { formats } from "./target-sources.mjs";
+import { formats } from "@tsonic/host/build";
 
 const approved = JSON.parse(await readFile(new URL("../../runtime/node.json", import.meta.url), "utf8"));
 

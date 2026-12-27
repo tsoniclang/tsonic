@@ -1,4 +1,4 @@
-// What only Node can do. `reader.mjs` has the code.
+// The reader on Node. The Mojo host uses the same protocol through reader.mojo.ts.
 import type { InputBytes } from "@platform/input";
 
 export declare function input(content: owned<uint8[]>): InputBytes;
@@ -6,8 +6,6 @@ export declare function input(content: owned<uint8[]>): InputBytes;
 export declare function program(): string;
 // The folder with the files that an output can need.
 export declare function runtime(): string;
-// The direct dependencies of a package: for each one its instance and its folder.
-export declare function installed(folder: string, application: string, own: boolean): string[];
 // The names that a JavaScript file exports. `*` says that it can have more of them. `Point#sum` is a method of a class in the
 // file that has no static function with this name.
 export declare function exported(path: string): string[];

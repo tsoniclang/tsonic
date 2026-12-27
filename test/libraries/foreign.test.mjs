@@ -18,7 +18,8 @@ test("signed minimum is guarded before C abs and the acknowledged call has no ru
     const prepare = cwd => {
         const headers = join(dirname(process.execPath), "../include/node");
         const file = fileURLToPath(new URL("../support/magnitude.c", import.meta.url));
-        execFileSync("cc", ["-std=c11", "-Wall", "-Werror", "-fPIC", "-shared", "-I", headers, file, "-o", "magnitude.node"], { cwd });
+        const link = process.platform === "darwin" ? ["-bundle", "-undefined", "dynamic_lookup"] : ["-shared"];
+        execFileSync("cc", ["-std=c11", "-Wall", "-Werror", "-fPIC", ...link, "-I", headers, file, "-o", "magnitude.node"], { cwd });
     };
     const native = `
         import { createRequire } from "node:module";
@@ -28,7 +29,7 @@ test("signed minimum is guarded before C abs and the acknowledged call has no ru
     `;
     const output = foreign(program, ["magnitude"], functions, { native, prepare });
     inert(output);
-    assert.doesNotMatch(text(output, output.manifest.entries[0].module), /unsafe|=>|function\s*\(/);
+    assert.doesNotMatch(text(output, output.manifest.exports[0].module), /unsafe|=>|function\s*\(/);
     exercise(output, `
         import { calls } from "./foreign.mjs";
         assert.equal(api.magnitude(-2147483648), null);
@@ -106,7 +107,7 @@ test("every form of an export is found without running the file", () => {
             export * from "./more.mjs"; console.log("loaded");`.replace("export class f { }", ""),
         prepare: cwd => write(cwd, "more.mjs", "export const e = () => 5, f = () => 6, g = () => 7;"),
     });
-    assert.equal(execute(output.cwd, `const { sum } = await import("./out/${output.manifest.entries[0].module}"); console.log(sum());`).stdout, "loaded\n28\n");
+    assert.equal(execute(output.cwd, `const { sum } = await import("./out/${output.manifest.exports[0].module}"); console.log(sum());`).stdout, "loaded\n28\n");
 });
 
 test("overloads share one export, and their rules have the types of the inputs", () => {
@@ -173,13 +174,20 @@ test("the rules of a class are read, and its file has to export it", () => {
 
 test("a method of a class of plain data is a static function of the file", () => {
     const input = { escapes: "no" }, rules = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [input], receiver: input };
-    const make = (body, options) => compile({ "main.ts": 'import { Point } from "./native"; export function run(): float64 { let point = new Point(1, 2); const copy = point; point.x = 5; return copy.times(10) + point.times(100); }',
+    const make = (native, options) => compile({ "main.ts": 'import { Point } from "./native"; export function run(): float64 { let point = new Point(1, 2); const copy = point; point.x = 5; return copy.times(10) + point.times(100); }',
         "native.ts": "export declare class Point implements ImplicitlyCopyable {\n    x: float64; y: float64; constructor(x: float64, y: float64);\n    times(by: float64): float64;\n}\n",
         "native.rules.json": JSON.stringify({ Point: { category: "value" }, "Point.constructor": { ...rules, receiver: undefined, inputs: [input, input] }, "Point.times": rules }),
-        "native.mjs": `export class Point { constructor(x, y) { this.x = x; this.y = y; } ${body} }` }, options);
-    make("times(by) { return this.x * by; }", { names: ["run"], reject: /^native\.ts:3:5 JS_PROVIDER The object of Point\.times is plain data and has no methods\. The native file native\.mjs needs static times\(point\)\.\n$/ });
-    const output = make("times(by) { return 0; } static times(point, by) { return (point.x + point.y) * by; }", { names: ["run"] });
-    exercise(output, "assert.equal(api.run(), 730);");
+        "native.mjs": native }, options);
+    const invalid = { names: ["run"], reject: /^native\.ts:3:5 JS_PROVIDER The object of Point\.times is plain data and has no methods\. The native file native\.mjs needs static times\(point\)\.\n$/ };
+    const ordinary = "times(by) { return this.x * by; }";
+    const fixed = "static times(point, by) { return (point.x + point.y) * by; }";
+    const body = "constructor(x, y) { this.x = x; this.y = y; }";
+    make(`export class Point { ${body} ${ordinary} }`, invalid);
+    make(`export { Local as Point }; class Local { ${body} ${ordinary} }`, invalid);
+    for (const native of [
+        `export class Point { ${body} ${ordinary} ${fixed} }`,
+        `class Point { ${ordinary} } class Local { ${body} ${fixed} } export { Local as Point };`,
+    ]) exercise(make(native, { names: ["run"] }), "assert.equal(api.run(), 730);");
 });
 
 test("an owner of a native file holds values of the program, moves, and supplies an interface", () => {
@@ -235,7 +243,7 @@ test("a native file is loaded when the output is loaded, and works when a functi
         native: 'export { init } from "./child.mjs";',
     });
     inert(output);
-    const path = "./out/" + output.manifest.entries[0].module;
+    const path = "./out/" + output.manifest.exports[0].module;
     const call = `const api = await import("${path}"); if (api.plain() !== 42) throw Error();`;
     assert.equal(execute(output.cwd, call).stdout, "");
     assert.equal(execute(output.cwd, call + "api.run();").stdout, "ready\n");

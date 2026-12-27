@@ -1,0 +1,5 @@
+{
+    "program": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "runtime": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "exchange": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

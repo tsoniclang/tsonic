@@ -13,13 +13,13 @@ function sources(subject, ...modules) {
 function client(subject, root, names, body, ...others) {
     test("example " + root, () => {
         const { cwd, manifest } = compile(sources(subject, root, ...others), { root: root + ".ts", names });
-        assert.deepEqual(manifest.entries.map(e => e.name).sort(), [...names].sort());
-        const imports = manifest.entries.map(({ name, module }) =>
+        assert.deepEqual(manifest.exports.map(e => e.name).sort(), [...names].sort());
+        const imports = manifest.exports.map(({ name, module }) =>
             'import { ' + name + ' } from "./out/' + module + '";').join("\n");
         const script = `
             import assert from "node:assert/strict";
             ${imports}
-            const entries = ${JSON.stringify(manifest.entries)};
+            const entries = ${JSON.stringify(manifest.exports)};
             function given(name, value) {
                 const mode = entries.find(entry => entry.name === name).parameters[0];
                 if (mode === "Direct") return [value];
@@ -118,9 +118,7 @@ client("measurements", "series", ["range","offset"], `
     assert.equal(seq.next().value, 0);
     assert.equal(seq.next().value, 1);
     assert.equal(seq.next().done, true);
-    const answer = await new Promise(resolve => offset(40, 2).take(resolve));
-    assert.ok(answer.ok);
-    assert.equal(answer.value, 42);
+    assert.equal(await offset(40, 2), 42);
 `);
 
 test("example application launches from its own directory", () => {

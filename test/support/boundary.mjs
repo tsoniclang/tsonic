@@ -15,6 +15,11 @@ export function failClose() {
     throw new Error("close");
 }
 
+export function started(items) {
+    if (items.next().done) throw new Error("Expected a yield before release");
+    return items;
+}
+
 export function magnitude(n) { return Math.abs(n); }
 export function truth(flag) { return flag; }
 export function apply(f) { return f(); }

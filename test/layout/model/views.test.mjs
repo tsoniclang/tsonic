@@ -100,6 +100,7 @@ test("a call through an interface finds the function in the table of the class",
 test("R465: a call through an interface that no class has is emitted and never runs", async () => {
     const program = new Program(), { int32 } = program, seen = program.view();
     const code = program.code(), it = code.input(seen, "read"), by = code.input(int32);
+    program.unimplemented(seen, code, int32);
     finish(code, "call", int32, code.callMember(0, [it, by], code.temporary(int32)));
     const { text, api } = await run(program);
     assert.equal(typeof api.call, "function");

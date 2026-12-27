@@ -30,7 +30,7 @@ export class Homes {
     constructor(program, checker, folder) {
         this.#program = program;
         this.#checker = checker;
-        this.#folder = folder;
+        this.#folder = realpathSync(folder);
         const own = new Set(program.getRootFileNames());
         this.#files = new Map(program.getSourceFiles().filter(file => !own.has(file.fileName) && !program.isSourceFileDefaultLibrary(file))
             .map(file => [realpathSync(file.fileName), file]));

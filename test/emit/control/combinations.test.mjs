@@ -17,7 +17,7 @@ async function runAll(rows) {
 
 if (isMainThread) {
     const { compareCombinations } = await generated("combinations");
-    test("holders through branches, loops, handlers, suspensions and cancellation", async context => {
+    test("holders through branches, loops, handlers, suspensions and returns", async context => {
         context.diagnostic(JSON.stringify(await compareCombinations(engine, false)));
     });
     test("holders made on another thread and transfers rejected at the boundary", async context => {

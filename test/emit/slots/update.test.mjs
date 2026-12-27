@@ -12,7 +12,7 @@ const copy = (code, place) => code.copy(code.temporary(code.program.int32), plac
 // place += value(), as the frontend writes it: the place is borrowed once.
 function update(code, place, value) {
     const { int32 } = code.program, held = [code.loan(place, int32), target(int32)], before = copy(code, held);
-    code.write(held, code.compute(code.temporary(int32), "Add", [before], value(), "int32", "sure"));
+    code.write(held, code.compute(code.temporary(int32), "Add", [before], value(), { mode: "sure" }));
 }
 function finish(code, name, from) {
     const out = code.output(code.types[from]);
@@ -223,7 +223,7 @@ test("a settled input and a computed value cross the same cleanup", async () => 
         code.callValue(at, [], code.temporary(int32));
         const first = code.last(), saved = copy(code, [number]);
         const value = code.callValue(at, [], code.temporary(int32)), second = code.last();
-        const sum = code.compute(code.temporary(int32), "Add", [saved], [value], "int32", "sure");
+        const sum = code.compute(code.temporary(int32), "Add", [saved], [value], { mode: "sure" });
         const leave = code.leave(out, sum);
         const steps = [{ place: [own], type: file }];
         code.facts({ exits: [[[first, "failed", steps], [second, "failed", steps], [leave, "left", steps]]] });

@@ -11,7 +11,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { ArrayShape, FunctionShape, ListShape, MapShape, ObjectShape, ResourceShape, type Shape, SliceShape, UnionShape } from "../layout/model/shape.js";
 import { concat } from "../platform/format.js";
-import { codeEntry } from "./diagnostic.js";
+import { codeExport } from "./diagnostic.js";
 
 // The types that a caller outside builds or reads by itself. An object of a class or a `Shared` is one that the program made, so
 // the caller only passes it on.
@@ -84,7 +84,7 @@ export function checkEntries(program: Program, layout: Layout, entries: List<Ent
         const found = visible.marked(program, layout);
         if (found === null) continue;
         const text = concat("Code outside cannot tell the members of ", concat(textOfType(program, found), " apart"));
-        return new Refusal(codeEntry, text, siteOf(program, instance.origin));
+        return new Refusal(codeExport, text, siteOf(program, instance.origin));
     }
     return null;
 }

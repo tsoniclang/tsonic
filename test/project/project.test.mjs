@@ -47,9 +47,9 @@ test("an application emits its main and selects nothing", () => {
     };
     const { launcher, exports, files } = start().done();
     assert.equal(launcher, "start.mjs");
-    assert.deepEqual(exports, [{ module: "module0.mjs", name: "main", parameters: [], result: "Direct" }]);
+    assert.deepEqual(exports, [{ module: "module0.mjs", types: null, name: "main", parameters: [], result: "Direct" }]);
     assert.deepEqual(files.map(file => file.path), ["module0.mjs", "start.mjs"]);
-    const refused = "JS_ROOT Application emission uses the selected main entry";
+    const refused = "JS_EXPORT Application emission uses the selected main entry";
     assert.equal(start((project, main) => project.choose(main, "main")).refused(), refused);
     assert.equal(start(project => project.chooseEntry(0)).refused(), refused);
 });
@@ -62,12 +62,12 @@ test("a library needs a selection that its roots export", () => {
         choose?.(project, main, other);
         return project.refused();
     };
-    assert.equal(start(), "JS_ROOT Select concrete exported library entries");
-    assert.equal(start((project, main) => project.choose(main, "absent")), "JS_ROOT Missing concrete function export absent in main.ts");
-    assert.equal(start((project, main) => project.choose(main, "run", "absent")), "JS_ROOT Missing concrete function export absent in main.ts");
-    assert.equal(start((project, main, other) => project.choose(other, "inner")), "JS_ROOT Missing concrete function export inner in other.ts");
-    assert.equal(start(project => project.choose(2, "run")), "JS_ROOT Selected module is not a library root");
-    assert.equal(start(project => project.chooseEntry(1)), "JS_ROOT Entry belongs to another checked program");
+    assert.equal(start(), "JS_EXPORT Select concrete exported library entries");
+    assert.equal(start((project, main) => project.choose(main, "absent")), "JS_EXPORT Missing concrete function export absent in main.ts");
+    assert.equal(start((project, main) => project.choose(main, "run", "absent")), "JS_EXPORT Missing concrete function export absent in main.ts");
+    assert.equal(start((project, main, other) => project.choose(other, "inner")), "JS_EXPORT Missing concrete function export inner in other.ts");
+    assert.equal(start(project => project.choose(2, "run")), "JS_EXPORT Selected module is not a library root");
+    assert.equal(start(project => project.chooseEntry(1)), "JS_EXPORT Entry belongs to another checked program");
 });
 
 // R459
@@ -79,14 +79,14 @@ test("an exported name must select one function", () => {
     };
     const several = start();
     several.project.choose(several.main, "size");
-    assert.equal(several.project.refused(), "JS_NAME Several concrete entries for export size");
+    assert.equal(several.project.refused(), "JS_EXPORT Several concrete entries for export size");
     const one = start();
     one.project.chooseEntry(one.second);
     assert.deepEqual(one.project.done().exports.map(row => row.name), ["size"]);
     const both = start();
     both.project.chooseEntry(both.first);
     both.project.chooseEntry(both.second);
-    assert.equal(both.project.refused(), "JS_NAME Several selected entries export size at main.ts@200");
+    assert.equal(both.project.refused(), "JS_EXPORT Several selected entries export size at main.ts@200");
 });
 
 test("the same function under one name is one entry, but can be exported only once", () => {
@@ -97,11 +97,11 @@ test("the same function under one name is one entry, but can be exported only on
     const twice = library(), again = twice.project.function(twice.main, "run");
     twice.project.publish(twice.main, "run", again);
     twice.project.choose(twice.main, "run");
-    assert.equal(twice.project.refused(), "JS_NAME Several selected entries export run at main.ts@100");
+    assert.equal(twice.project.refused(), "JS_EXPORT Several selected entries export run at main.ts@100");
 });
 
 test("nothing is exported to the caller as then", () => {
-    const refused = "JS_NAME Export then under a different name for safe dynamic import at ";
+    const refused = "JS_EXPORT Export then under a different name for safe dynamic import at ";
     const own = library();
     own.project.publish(own.main, "then", own.project.function(own.main, "then"));
     assert.equal(own.project.refused(), refused + "main.ts@100");
@@ -158,10 +158,10 @@ const ways = {
     "a module constant": (project, code, need) => code.read(project.constant(0, "table", project.arrow, project.functionValue(need())), project.arrow),
     "a closure": (project, code, need) => {
         const needed = need();
-        code.close(project.closure(0, project.number, inner => inner.call(needed)), code.local(project.number), project.number);
+        code.close(project.closure(0, project.number, inner => inner.call(needed)), code.local(project.number));
     },
     "a release": (project, code, need) => { const type = file(project, need); code.release(code.local(type), type); },
-    "a captured owner": (project, code, need) => { const type = file(project, need); code.close(project.closure(0, type), code.local(type), type); },
+    "a captured owner": (project, code, need) => { const type = file(project, need); code.close(project.closure(0, type), code.local(type)); },
     "an interface member": (project, code, need) => {
         const type = project.owner("File"), seen = project.face();
         code.show(project.shown(type, seen, need(type)), code.local(type), seen);
@@ -177,17 +177,21 @@ for (const [name, use] of Object.entries(ways)) test("a body needs a function th
     assert.match(texts(project.done())["module1.mjs"], /function needed\((\$1)?\) \{\s*\}\s*export \{ needed \};/);
 });
 
-test("a task releases its result, and a plain release needs nothing", () => {
+test("a task or an exported owner needs the release hook, a plain local release does not", () => {
     const start = write => {
         const { project, main } = library(), leaf = project.module("leaf.ts"), type = project.owner("File");
         project.hook(type, project.taking(leaf, "close", type));
         write(project, main, type);
-        return project.done().files.length;
+        return project.done().files;
     };
     const publish = (project, main, write, task) => project.publish(main, "run", project.function(main, "run", write, task));
-    assert.equal(start((project, main, type) => publish(project, main, code => code.output(type), true)), 2);
-    assert.equal(start((project, main, type) => publish(project, main, code => code.output(type), false)), 1);
-    assert.equal(start((project, main, type) => publish(project, main, code => code.release(code.local(type), type, true))), 1);
+    const task = start((project, main, type) => publish(project, main, code => code.output(type), true));
+    assert.equal(task.length, 2);
+    const owned = start((project, main, type) => publish(project, main, code => code.output(type), false));
+    assert.deepEqual(owned.map(file => file.path), ["module0.mjs", "module1.mjs"]);
+    assert.match(owned[1].text, /function close\(/);
+    const plain = start((project, main, type) => publish(project, main, code => code.release(code.local(type), type, true)));
+    assert.deepEqual(plain.map(file => file.path), ["module0.mjs"]);
 });
 
 test("functions that call each other in a circle are found once", async () => {
@@ -354,7 +358,10 @@ test("a diagnostic of emit ends the emission", () => {
     // Every class releases the one inside it.
     let type = first;
     for (let depth = 0; depth < 300; depth += 1) type = project.owns(type);
-    project.publish(main, "deep", project.function(main, "deep", code => code.output(type), true));
+    // A closure needs the release of its capture. A task hands its result to the caller.
+    project.publish(main, "deep", project.function(main, "deep", code => {
+        code.close(project.closure(main, type), code.input(type));
+    }));
     assert.equal(project.refused(), "JS_LIMIT Types are nested too deep at main.ts@200");
 });
 

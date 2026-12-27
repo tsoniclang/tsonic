@@ -68,4 +68,15 @@ export class StartItem implements ImplicitlyCopyable {
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
-export type ModuleItem = Import | Export | Reexport | FunctionItem | ConstantItem | StartItem;
+// A JSDoc declaration for a name without a JavaScript value.
+export class NamedDeprecation implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly message: string;
+
+    constructor(name: string, message: string) {
+        this.name = name;
+        this.message = message;
+    }
+}
+
+export type ModuleItem = NamedDeprecation | Import | Export | Reexport | FunctionItem | ConstantItem | StartItem;

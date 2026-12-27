@@ -2,21 +2,21 @@ import { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { ArrayShape, ObjectShape, formNull, formString, FunctionShape, HandleShape, ListShape, PlainShape, replaceable, ResourceShape, type Shape, SliceShape, UnionShape } from "../../layout/model/shape.js";
-import { type RuntimeFunction, runtimeAwaitPromise, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeErrorFrom, runtimeItemsOf, runtimeKeepRelease,
-    runtimePartOf, runtimePlainBytes, runtimePromiseOf, runtimeSequenceFrom, runtimeSequenceTo, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
+import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeErrorFrom, runtimeItemsOf, runtimeKeepRelease, runtimeRejected,
+    runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
 import { type ConversionForm, convertAsyncSequence, convertBytes, convertData, convertError, convertFunction, convertList, convertNull, convertPromise, convertRecord,
     convertRest, type Conversions, convertSame, convertSequence, convertSlice, convertSpread, convertTask, convertText, convertUndefined, convertUnion, convertUnknown,
     convertView } from "../../selection/conversion.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Arrow, Choice, type Expression, Spread } from "../../tree/expression.js";
-import { intrinsicError, intrinsicIsArray, intrinsicUint8Array } from "../../tree/intrinsic.js";
+import { intrinsicError, intrinsicResolve, intrinsicIsArray, intrinsicUint8Array } from "../../tree/intrinsic.js";
 import { keywordEmpty, keywordNull } from "../../tree/literal.js";
 import { operatorAdd, operatorCoalesce, operatorEqual, operatorInstance, operatorTypeof } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Caught, Constant, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
 import type { Closed } from "../frame/closed.js";
-import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, member, nothing, reference, returning, text, unary } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, member, nothing, reference, invoke2, text, unary } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inUnion } from "../values/union.js";
 
@@ -144,7 +144,7 @@ function converter(link: mut<Link>, types: Closed, way: Passage): ExpressionId {
     let parameters = new IdList<Binding>();
     parameters.append(binding);
     const run = link.tree.bindings.run(parameters);
-    return link.tree.expressions.add(new Arrow(new Routine(run, body), false));
+    return link.tree.expressions.add(new Arrow(new Routine(run, body), false, false));
 }
 
 // The start and the end of a slice, or of the bytes of a list.
@@ -219,16 +219,17 @@ function bytes(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId
     return link.invoke(plain ? runtimeCopyPart : runtimeCopyNumbers, inputs);
 }
 
-// A promise as something to wait for, or a task as a promise. The task is made inside of the promise, so an error of its
-// function rejects it.
+// Keep the native promise when the representation of its result is unchanged.
 function later(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
-    let given = value;
-    if (!way.taking) {
-        const body = returning(link.tree, value);
-        const none = link.tree.bindings.run(new IdList<Binding>());
-        given = link.tree.expressions.add(new Arrow(new Routine(none, body), false));
-    }
-    return way.taking ? arriving(link, types, way, given, runtimeAwaitPromise) : withItems(link, types, way, given, runtimePromiseOf);
+    const item = inner(link, types, way);
+    const promise = way.taking ? intrinsic1(link.tree, intrinsicResolve, value) : value;
+    if (!changes(link, types, item)) return promise;
+    const change = converter(link, types, item);
+    const then = member(link.tree, promise, "then");
+    if (!way.taking) return invoke1(link.tree, then, change);
+    const handler = link.runtime(runtimeRejected);
+    const reject = reference(link.tree, handler);
+    return invoke2(link.tree, then, change, reject);
 }
 
 // The value and the function that converts what is in it.
@@ -243,17 +244,6 @@ function carried(link: mut<Link>, types: Closed, way: Passage, value: Expression
 
 function withItems(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId, target: RuntimeFunction): ExpressionId {
     const inputs = carried(link, types, way, value);
-    return link.invoke(target, inputs);
-}
-
-// The same for something that arrives later. If nobody gets it then, it is released.
-function arriving(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId, target: RuntimeFunction): ExpressionId {
-    const type = inner(link, types, way).type;
-    let inputs = carried(link, types, way, value);
-    if (types.layout.releasing.has(type)) {
-        const release = link.release(type);
-        inputs.append(reference(link.tree, release));
-    } else inputs.append(nothing(link.tree));
     return link.invoke(target, inputs);
 }
 
@@ -398,7 +388,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
     const result = new Passage(part, given, way.taking);
     const body = way.taking ? guarded(link, types, result, call) : answered(link, types, result, call);
     const run = link.tree.bindings.run(parameters);
-    const made = link.tree.expressions.add(new Arrow(new Routine(run, body), rest));
+    const made = link.tree.expressions.add(new Arrow(new Routine(run, body), rest, false));
     if (way.taking || !types.layout.releasing.has(way.type)) return made;
     // Whoever gets the function can release what it owns, as without the conversion.
     let both = new IdList<Expression>();
@@ -423,7 +413,10 @@ export function converted(link: mut<Link>, types: Closed, way: Passage, value: E
         return link.invoke1(runtimePartOf, items);
     }
     if (kind.same(convertSequence)) return withItems(link, types, way, value, runtimeItemsOf);
-    if (kind.same(convertAsyncSequence)) return way.taking ? arriving(link, types, way, value, runtimeSequenceFrom) : withItems(link, types, way, value, runtimeSequenceTo);
+    if (kind.same(convertAsyncSequence)) {
+        const item = inner(link, types, way);
+        return changes(link, types, item) ? withItems(link, types, way, value, runtimeAsyncItems) : value;
+    }
     if (kind.same(convertTask) || kind.same(convertPromise)) return later(link, types, way, value);
     if (kind.same(convertUnknown)) {
         const empty = nothing(link.tree);

@@ -3,7 +3,7 @@ import { Answer, Constant, OmittedInput, OmittedType } from "@command/project/an
 import { Question } from "@command/project/question";
 import { Reader } from "./reader";
 
-export function describe(reader: Reader, question: Question, answer: mut<Answer>): void {
+export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
     if (question.uses.count === 0) return;
     for (const use of question.uses) {
         reader.use(use.instance, use.folder, use.specifier);
@@ -62,7 +62,7 @@ function constantAt(reader: Reader, position: uint32): Constant {
 }
 
 // The steps from `input` to `end`.
-function inputsOf(reader: Reader): OmittedInput[] {
+function inputsOf(reader: mut<Reader>): OmittedInput[] {
     let inputs: OmittedInput[] = [];
     let types: OmittedType[] = [];
     let text: string | null = null;

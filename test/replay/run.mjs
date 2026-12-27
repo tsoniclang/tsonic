@@ -24,7 +24,7 @@ const reports = new Map();
 async function handle(name) {
     // The released compiler gets a case as it was recorded.
     const known = await readCase(name), content = exact || mode === "record" ? known : translated(known);
-    const found = await outcome(content, resolve(command), join(work, name));
+    const found = await outcome(content, resolve(command), join(work, name), exact || mode === "record");
     if (mode === "record") await writeCase(name, { ...content, recorded: found });
     else reports.set(name, complaints(content.recorded, found, rows.get(name)));
 }

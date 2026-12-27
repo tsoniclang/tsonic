@@ -217,7 +217,8 @@ function open(program: Program, shape: Shape): boolean {
 
 // The object that a constructor builds, or null in another function.
 function constructed(body: Body): SlotId | null {
-    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+    const allOperations = body.rows.operations.count();
+    for (let position: uint32 = 0; position < allOperations; position += 1) {
         const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
         if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) return operation.result;
     }
@@ -228,7 +229,8 @@ function constructed(body: Body): SlotId | null {
 function handedOut(body: Body): boolean {
     const result = constructed(body);
     if (result === null) return false;
-    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+    const allOperations = body.rows.operations.count();
+    for (let position: uint32 = 0; position < allOperations; position += 1) {
         const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
         if (is<Copy>(operation)) {
             if (whole(body, operation.place, result)) return true;

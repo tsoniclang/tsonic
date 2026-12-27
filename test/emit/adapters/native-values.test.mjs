@@ -5,8 +5,7 @@ import { exercise, text } from "../../support/project.mjs";
 
 const fails = { fails: true }, keeps = { keeps: true };
 
-// A test collects what an export of the program gives. A task of the program has `take`.
-const outcome = 'const outcome = task => new Promise(done => task.take(({ ok, value }) => done(ok ? value : "failed: " + value.message)));';
+const outcome = 'const outcome = task => task.catch(reason => "failed: " + (reason.message ?? reason));';
 
 test("a task is a promise on the side of a native file, in both directions", () => {
     const output = foreign(`
@@ -139,15 +138,44 @@ test("an async sequence is an async iterable, and leaving the loop ends it", () 
         api.unused();
         assert.equal(await outcome(api.later()), 3);
         seen.length = 0;
-        const closed = api.later();
-        closed.take(() => seen.push("answered"));
-        closed.close();
-        await new Promise(done => setTimeout(done, 5));
-        assert.deepEqual(seen, ["returned"]);
+        assert.equal(await api.later(), 3);
+        assert.deepEqual(seen, ["ended"]);
     `);
 });
 
-test("closing a task stops the work through a value that its body owns, also while the answer is read", () => {
+test("release of an unread async iterable awaits only a return method that exists", () => {
+    const output = foreign(`
+        import { counts } from "./foreign.js";
+        export async function run(kind: int32, skip: boolean): Task<int32> {
+            const all = counts(kind);
+            if (skip) return 0;
+            let sum: int32 = 0;
+            for await (const n of move(all)) sum += n;
+            return sum;
+        }
+    `, ["run"], [{ declaration: "counts(kind: int32): AsyncSequence<int32>", rules: { ...fails, inputs: [{}] } }], { native: `
+        import { Readable } from "node:stream";
+        export const log = [];
+        export function counts(kind) {
+            if (kind === 0) return Readable.from([1, 2, 3]);
+            return {
+                [Symbol.asyncIterator]() { throw new Error("opened"); },
+                async return() { await null; log.push(kind); if (kind === 2) throw new Error("close"); }
+            };
+        }
+    ` });
+    exercise(output, `
+        import { log } from "./foreign.mjs";
+        assert.equal(await api.run(0, false), 6);
+        assert.equal(await api.run(0, true), 0);
+        assert.equal(await api.run(1, true), 0);
+        assert.deepEqual(log, [1]);
+        await assert.rejects(api.run(2, true), /close/);
+        assert.deepEqual(log, [1, 2]);
+    `);
+});
+
+test("a task releases its stop handle after the last piece of the answer", () => {
     const output = foreign(`
         import { Stop, get, pieces } from "./foreign.js";
         import type { Head } from "./foreign.js";
@@ -200,17 +228,10 @@ test("closing a task stops the work through a value that its body owns, also whi
         const later = time => new Promise(done => setTimeout(done, time));
         assert.equal(await outcome(api.read(1)), 6);
         assert.deepEqual(seen.splice(0), ["piece", "piece", "piece", "stopped"]);
-        const early = api.read(60000);
-        early.take(() => seen.push("answered"));
-        await later(5);
-        early.close();
-        assert.deepEqual(seen.splice(0), ["stopped"]);
-        const reading = api.read(20);
-        reading.take(() => seen.push("answered"));
+        const reading = api.read(5);
         while (seen.length === 0) await later(1);
-        reading.close();
-        await later(50);
-        assert.deepEqual(seen, ["piece", "stopped"]);
+        assert.equal(await reading, 6);
+        assert.deepEqual(seen, ["piece", "piece", "piece", "stopped"]);
     `);
 });
 
@@ -224,7 +245,7 @@ test("a function without such a type is used directly, and one that owns somethi
         { declaration: "add(value: int32): int32", rules: { inputs: [lent] } },
         { declaration: "keep(make: owned<() => uint8[]>): void", rules: { inputs: [{ ...lent, ...keeps, calls: ["later", "repeated"], accepts: "native" }] } },
     ], { native: "export let sum = 0, kept; export const add = value => sum += value; export const keep = make => { kept = make; };" });
-    assert.doesNotMatch(text(output, output.manifest.entries[0].module), /function add/);
+    assert.doesNotMatch(text(output, output.manifest.exports[0].module), /function add/);
     exercise(output, `
         import { sum, kept } from "./foreign.mjs";
         assert.equal(api.sum(), 2);

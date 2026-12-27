@@ -7,7 +7,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Element, type Expression, Reference } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
-import { Constant, Evaluate, If, type Statement } from "../../tree/statement.js";
+import { Constant, Evaluate, If, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { Storage } from "./storage.js";
@@ -249,12 +249,12 @@ export class Frame {
         return this.link.tree.block(all);
     }
 
-    // if (test) failure(operation, site, start, end);
+    // A failed check cannot return to the next operation, even if the helper is not inlined.
     fault(this: mut<Frame>, test: ExpressionId, failure: RuntimeFunction, site: FaultSite): void {
         this.flush();
         const call = this.failure(failure, site);
         let yes = new IdList<Statement>();
-        yes.append(this.link.tree.addStatement(new Evaluate(call)));
+        yes.append(this.link.tree.addStatement(new Raise(call)));
         const block = this.link.tree.block(yes);
         this.append(new If(test, block, null));
     }

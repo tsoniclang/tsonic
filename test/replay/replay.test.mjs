@@ -7,6 +7,7 @@ import { node } from "./command.mjs";
 import { complaints, differences } from "./difference.mjs";
 import { intended } from "./intended.mjs";
 import { respelled } from "./spelling.mjs";
+import { translated } from "./translate.mjs";
 import { outcome } from "./outcome.mjs";
 
 let folder, command, count = 0;
@@ -25,18 +26,30 @@ const result = (source, runs = []) => outcome({
 const accepting = `
     import { mkdirSync, writeFileSync } from "node:fs";
     mkdirSync("out");
-    writeFileSync("out/manifest.json", JSON.stringify({ profile: "Node", launcher: null, entries: [], bindings: [] }));
+    writeFileSync("out/manifest.json", JSON.stringify({ target: "js", program: "example", profile: "Node", start: null, exports: [], bindings: [] }));
     writeFileSync("out/module0.mjs", "export const answer = 42;");
     writeFileSync("run1.mjs", 'import { answer } from "./out/module0.mjs"; console.log(answer, process.env.EXTRA);');
     writeFileSync("run2.mjs", 'throw new RangeError("Bounds");');
 `;
 const refusing = (...lines) => "process.exitCode = 1; console.error(" + JSON.stringify(lines.join("\n")) + ");";
 
+test("current replay translates the old manifest and the client that reads it", async () => {
+    const original = await readCase("examples/transform");
+    const { recorded, files } = translated(original);
+    assert.equal(recorded.manifest.target, "js");
+    assert.match(recorded.manifest.program, /^tsonic-js /);
+    assert.equal(recorded.manifest.start, original.recorded.manifest.launcher);
+    assert.deepEqual(recorded.manifest.exports, original.recorded.manifest.entries.map(row =>
+        ({ ...row, types: row.module.replace(/\.mjs$/, ".d.ts") })));
+    assert.match(files["run1.mjs"], /manifest\.json.*\.exports/);
+    assert.match(original.files["run1.mjs"], /manifest\.json.*\.entries/);
+});
+
 test("an accepted program has its manifest and the output of every run", async () => {
     assert.deepEqual(await result(accepting, [
         { arguments: ["run1.mjs"], environment: { EXTRA: "7" } }, { arguments: ["run2.mjs"], environment: {} },
     ]), {
-        result: "accepted", manifest: { profile: "Node", launcher: null, entries: [], bindings: [] },
+        result: "accepted", manifest: { target: "js", program: "example", profile: "Node", start: null, exports: [], bindings: [] },
         runs: [{ status: 0, output: "42 7\n", error: null }, { status: 1, output: "", error: "RangeError: Bounds" }],
     });
 });
@@ -48,21 +61,21 @@ test("a script finds the module of the first entry, and the names of the modules
         mkdirSync("out");
         const entry = (module, name) => ({ module, name, parameters: [], result: "Direct" });
         const entries = [entry("module2.mjs", "answer"), entry("module0.mjs", "other"), entry("module2.mjs", "again")];
-        writeFileSync("out/manifest.json", JSON.stringify({ profile: "Node", launcher: null, entries, bindings: [] }));
+        writeFileSync("out/manifest.json", JSON.stringify({ target: "js", program: "example", profile: "Node", start: null, exports: entries, bindings: [] }));
         writeFileSync("out/module2.mjs", "export const answer = 42;");
     `;
     const found = await outcome({ arguments: ["--out", "out", "main.mjs"], files: { "main.mjs": source, "run.mjs": script },
         runs: [{ arguments: ["run.mjs"], environment: {} }] }, command, join(folder, "case" + (count += 1)));
-    assert.deepEqual(found.manifest.entries.map(entry => entry.module), ["module0.mjs", "module1.mjs", "module0.mjs"]);
+    assert.deepEqual(found.manifest.exports.map(entry => entry.module), ["module0.mjs", "module1.mjs", "module0.mjs"]);
     assert.deepEqual(found.runs, [{ status: 0, output: "42\n", error: null }]);
 });
 
 test("a refused program has its codes and places in order", async () => {
     assert.deepEqual(await result(refusing("main.ts:2:5 SYN11 explained", "  related main.ts:1:1", "a/b.ts:1:7 BODY02 \"x\" explained",
-        "main.ts@30 JS_NAME explained", " JS_ROOT explained", "IN05 utf8 main.ts explained")), {
+        "main.ts@30 JS_EXPORT explained", " JS_PROVIDER explained", "IN05 utf8 main.ts explained")), {
         result: "refused", diagnostics: [
-            { code: "SYN11", place: "main.ts:2:5" }, { code: "BODY02", place: "a/b.ts:1:7" }, { code: "JS_NAME", place: "main.ts@30" },
-            { code: "JS_ROOT", place: null }, { code: "IN05", place: null }],
+            { code: "SYN11", place: "main.ts:2:5" }, { code: "BODY02", place: "a/b.ts:1:7" }, { code: "JS_EXPORT", place: "main.ts@30" },
+            { code: "JS_PROVIDER", place: null }, { code: "IN05", place: null }],
     });
 });
 
@@ -88,7 +101,7 @@ test("a compiler that ends in another way has failed", async () => {
 
 const accepted = {
     result: "accepted",
-    manifest: { profile: "Node", launcher: null, entries: [{ module: "module0.mjs", name: "go", parameters: ["Cell", "Direct"], result: "Direct" }], bindings: [] },
+    manifest: { target: "js", program: "example", profile: "Node", start: null, exports: [{ module: "module0.mjs", name: "go", parameters: ["Cell", "Direct"], result: "Direct" }], bindings: [] },
     runs: [{ status: 0, output: "1\n", error: null }, { status: 1, output: "", error: "Error: x" }],
 };
 const refused = { result: "refused", diagnostics: [{ code: "SYN11", place: "main.ts:2:5" }, { code: "BODY02", place: null }] };
@@ -108,8 +121,8 @@ test("each change of a recorded outcome is one difference", () => {
     assert.deepEqual(changed(refused, found => { found.diagnostics.pop(); }),
         [{ at: "diagnostics.1", recorded: { code: "BODY02", place: null }, found: null }]);
     assert.equal(changed(refused, found => { found.diagnostics.reverse(); }).length, 4);
-    assert.deepEqual(changed(accepted, found => { found.manifest.entries[0].parameters[1] = "Location"; }),
-        [{ at: "manifest.entries.0.parameters.1", recorded: "Direct", found: "Location" }]);
+    assert.deepEqual(changed(accepted, found => { found.manifest.exports[0].parameters[1] = "Location"; }),
+        [{ at: "manifest.exports.0.parameters.1", recorded: "Direct", found: "Location" }]);
     assert.deepEqual(changed(accepted, found => { found.manifest.extra = 1; }), [{ at: "manifest.extra", recorded: null, found: 1 }]);
     assert.deepEqual(changed(accepted, found => { found.runs[0].output = ""; }), [{ at: "runs.0.output", recorded: "1\n", found: "" }]);
     assert.deepEqual(changed(accepted, found => { found.runs[1].status = 0; }), [{ at: "runs.1.status", recorded: 1, found: 0 }]);
@@ -117,9 +130,9 @@ test("each change of a recorded outcome is one difference", () => {
     assert.deepEqual(differences({ result: "limited", dimension: "depth" }, { result: "limited", dimension: "work" }),
         [{ at: "dimension", recorded: "depth", found: "work" }]);
     for (const convention of ["Location", "Direct"]) {
-        assert.deepEqual(changed(accepted, found => { found.manifest.entries[0].parameters[0] = convention; }), []);
+        assert.deepEqual(changed(accepted, found => { found.manifest.exports[0].parameters[0] = convention; }), []);
     }
-    assert.equal(changed(accepted, found => { found.manifest.entries[0].parameters[0] = "Other"; }).length, 1);
+    assert.equal(changed(accepted, found => { found.manifest.exports[0].parameters[0] = "Other"; }).length, 1);
 });
 
 test("a row allows exactly the outcome that it expects", () => {
@@ -133,7 +146,7 @@ test("a row allows exactly the outcome that it expects", () => {
 
 test("the command compares the cases that it is given", async () => {
     const name = "exports/aliases/exported-name-selects-one-function";
-    const { recorded } = await readCase(name);
+    const { recorded } = translated(await readCase(name));
     const compare = async (rows, choice = name) => {
         const place = join(folder, "answer" + (count += 1) + ".mjs");
         await writeFile(place, refusing(...rows.map(row => (row.place ?? "") + " " + row.code + " explained")));
@@ -142,9 +155,9 @@ test("the command compares the cases that it is given", async () => {
     const same = await compare(recorded.diagnostics);
     assert.equal(same.status, 0, same.error);
     assert.match(same.output, /^1 cases, 0 with/);
-    const other = await compare([{ ...recorded.diagnostics[0], code: "JS_ROOT" }]);
+    const other = await compare([{ ...recorded.diagnostics[0], code: "JS_PROVIDER" }]);
     assert.equal(other.status, 1);
-    assert.match(other.output, /diagnostics\.0\.code: "JS_NAME" expected, "JS_ROOT" found/);
+    assert.match(other.output, /diagnostics\.0\.code: "JS_EXPORT" expected, "JS_PROVIDER" found/);
     assert.match((await compare([], "exports/absent")).error, /No such case: exports\/absent/);
     assert.deepEqual(selected(["a/b", "a/c", "ab/c"], ["a"]), ["a/b", "a/c"]);
 });
@@ -180,7 +193,7 @@ test("the corpus is complete", async () => {
     for (const { name, reason, expected } of intended) {
         assert.ok(names.includes(name), "a row for a case that does not exist: " + name);
         if (typeof reason.entry === "number") assert.ok(entries.includes("\n" + reason.entry + ". "), name);
-        const { recorded } = await readCase(name);
+        const { recorded } = translated(await readCase(name));
         assert.ok(differences(recorded, expected(recorded)).length > 0, "a row that expects what was recorded: " + name);
     }
 });

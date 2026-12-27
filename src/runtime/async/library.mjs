@@ -36,16 +36,38 @@ export function readWideWhole(value, low, high) {
     return wide >= low && wide <= high ? wide : null;
 }
 
-export function readFloat(value, single) {
+export function readFloat(value, round) {
     if (typeof value === "bigint") {
-        const near = single ? Math.fround(Number(value)) : Number(value);
+        const near = round(Number(value));
         return Number.isFinite(near) && BigInt(near) === value ? near : null;
     }
-    return typeof value === "number" && (!single || Object.is(Math.fround(value), value)) ? value : null;
+    return typeof value === "number" && Object.is(round(value), value) ? value : null;
 }
 
 // The function `made` stands for `value`, and with it for what `value` owns.
 export function keepRelease(made, value) {
     if (value.release !== void 0) made.release = () => value.release();
     return made;
+}
+
+export function rejected(reason) { throw errorFrom(reason); }
+
+function ignore() {}
+
+// Observe an early rejection without changing what an eventual await receives.
+export function observed(task) {
+    task.catch(ignore);
+    return task;
+}
+
+// There is no receiver left for a late result or a failure of its cleanup.
+export function abandon(task, release) {
+    if (release === null) task.catch(ignore);
+    else task.then(release, ignore).catch(ignore);
+}
+
+export function returnIterator(sequence, wait = false) {
+    const result = sequence.return?.();
+    if (wait) return result;
+    if (result !== undefined) Promise.resolve(result).catch(ignore);
 }

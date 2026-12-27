@@ -56,7 +56,7 @@ const names = ["create", "flag", "mark", "observe", "hold", "update", "pair"];
 
 test("a contending worker reaches the wait, wakes after publication and retains a write on fault", () => {
     const { cwd, manifest } = compile({ "main.ts": locks }, { names, worker: true });
-    const api = "./out/" + manifest.entries[0].module;
+    const api = "./out/" + manifest.exports[0].module;
     write(cwd, "entrant.mjs", `
         import { parentPort, workerData, threadId } from "node:worker_threads";
         import assert from "node:assert/strict";
@@ -128,7 +128,7 @@ test("the main thread waits for a lock that a worker keeps while it starts and w
     `, ...moduleOf("events", [{ declaration: "say(n: int32): void", rules: { inputs: [{ escapes: "no" }] } }]),
     "events.mjs": "export function say(n) { console.log(n); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }\n" },
     { names: ["create", "flag", "observe", "speak", "take"], worker: true });
-    const api = "./out/" + manifest.entries[0].module;
+    const api = "./out/" + manifest.exports[0].module;
     write(cwd, "speaker.mjs", `
         import { workerData } from "node:worker_threads";
         import { speak } from "${api}";
@@ -171,7 +171,7 @@ test("a posted mutex with a number is the same one in both threads, and one with
         export function names(): Mutex<string[]> { return new Mutex<string[]>(["a"]); }
         export function name(m: Mutex<string[]>, text: string): uint32 { using guard = m.lock(); guard.value.add(text); return guard.value.count; }
     ` }, { names: [...names, "names", "name"], worker: true });
-    const api = "./out/" + manifest.entries[0].module;
+    const api = "./out/" + manifest.exports[0].module;
     write(cwd, "other.mjs", `
         import { parentPort, workerData } from "node:worker_threads";
         import * as api from "${api}";

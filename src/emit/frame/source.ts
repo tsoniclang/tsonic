@@ -2,10 +2,12 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { TypeId } from "@types/rows/type-rows";
 import type { BodyRows } from "@core/bodies/body";
+import { Advance } from "@core/operations/control";
+import { wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Copy, Pin, Write } from "@core/operations/transfer";
-import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
+import type { Operation, OperationId } from "@core/operations/operation";
 import { type Place, type PlaceId, selector } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
@@ -36,6 +38,7 @@ export class Source {
     private pins: Uint32Vector;
     // Entries of a loop over a map or a set.
     private cursors: Uint32Vector;
+    private iterators: Uint32Vector;
     // Temporaries in the places of both.
     private kept: Uint32Vector;
 
@@ -50,18 +53,27 @@ export class Source {
         this.captured = zeros(code.body.rows.slots.count());
         this.kept = zeros(code.body.rows.slots.count());
         this.pins = zeros(code.body.rows.slots.count());
+        this.iterators = zeros(form.waits ? code.body.rows.slots.count() : 0);
         this.cursors = zeros(code.body.rows.slots.count());
         for (let position: uint32 = 0; position < code.body.rows.slots.count(); position += 1) {
             const named = this.named(new Id<Slot>(position));
             if (named !== null) this.keep(code.body.rows, named);
         }
         for (let position: uint32 = 0; position < code.body.rows.places.count(); position += 1) this.slices(code.body.rows, new Id<Place>(position));
-        for (let position: uint32 = 0; position < code.body.rows.operations.count(); position += 1) {
-            const operation = code.body.rows.operations.at(new Id<OperationRow>(position)).operation;
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const operation = code.body.rows.operations.at(id).operation;
             if (is<ClosureBuild>(operation)) this.captures(code.body.rows, operation);
+            else if (is<Advance>(operation) && operation.waits) this.iterators.replace(operation.sequence.position, 1);
             else if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
             else this.walks(code.body.rows, operation);
         }
+    }
+
+    // Only the dedicated loop slot is closed by JavaScript itself.
+    iterator(place: PlaceId): boolean {
+        if (!this.form.waits) return false;
+        const slot = wholeSlot(this.code.body.rows, place);
+        return slot !== null && this.iterators.at(slot.position) !== 0;
     }
 
     // The entry of a loop goes from the call that gives it into the slot of the loop, and from there into temporaries.

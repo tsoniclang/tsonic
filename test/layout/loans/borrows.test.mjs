@@ -75,7 +75,7 @@ test("readers borrow caller storage and moved closures keep their own snapshot",
 test("example selector writes through a callable return and takes the channel itself", () => {
     const source = readFileSync(new URL("../../../examples/audio/selector.ts", import.meta.url), "utf8");
     const output = compile({ "main.ts": source }, { names: ["amplify"] });
-    assert.deepEqual(output.manifest.entries[0].parameters, ["Direct", "Direct"]);
+    assert.deepEqual(output.manifest.exports[0].parameters, ["Direct", "Direct"]);
     exercise(output, `
         const channel = { level: 3 };
         api.amplify(channel, 39);

@@ -167,7 +167,7 @@ class Loans {
     // The place is borrowed once, read, and written with the sum.
     update(code, place, value) {
         const loan = code.loan(place, this.int32), held = [loan, target(this.int32)], before = code.copy(code.temporary(this.int32), held);
-        const sum = code.compute(code.temporary(this.int32), "Add", [before], [value], "int32", "wrapping");
+        const sum = code.compute(code.temporary(this.int32), "Add", [before], [value], { mode: "wrapping" });
         code.write(held, sum);
         code.steps.push(slots => store(follow(slots, place), read(follow(slots, place)) + slots[value] | 0));
         this.count("update");

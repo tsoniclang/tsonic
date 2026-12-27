@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { describe } from "../../libraries/describe.mjs";
 import { find } from "../../libraries/find.mjs";
@@ -60,8 +62,8 @@ const run = (source, expected) => exercise(built(packages, source, ["all"]), `as
 const refused = (source, reject) => built(packages, source, null, { reject });
 
 // The described classes by their name, with the texts of their members, and what is left out with its reason.
-function described(names, members) {
-    const at = project(packages), answer = describe(at, Object.entries(names).map(([name, own]) => ({ library: find(name, at), names: own })), members), items = answer.flatMap(row => row.items);
+function described(names, members, at = project(packages)) {
+    const answer = describe(at, Object.entries(names).map(([name, own]) => ({ library: find(name, at), names: own })), members), items = answer.flatMap(row => row.items);
     return { classes: Object.fromEntries(items.filter(item => item.members !== undefined).map(item => [item.name, item])), keys: new Map(items.map(item => [item.id, item.name])),
         texts: items.map(item => item.text), left: answer.flatMap(row => row.omitted).map(item => [item.name, item.reason]) };
 }
@@ -122,6 +124,13 @@ test("a class has the same key in whatever order the choices are described", () 
     const keys = ({ classes }) => ["List", "List_string", "List_float64"].map(name => classes[name].id);
     assert.deepEqual(keys(one), keys(two));
     assert.equal(new Set(keys(one)).size, 3);
+});
+
+test("reaching an application through a symlink preserves the identities of its classes", () => {
+    const at = project(packages), link = join(project(), "linked");
+    symlinkSync(at, link, "dir");
+    const keys = folder => described({ sample: ["names", "numbers", "List"] }, [], folder).keys;
+    assert.deepEqual(keys(link), keys(at));
 });
 
 test("a class that grows without an end stops with a reason", () => {

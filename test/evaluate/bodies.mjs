@@ -61,7 +61,7 @@ export class Shared {
         const place = [...log, field(list, this.rows[type]), element(at, program[type])];
         if (typeof value === "number") code.writeConstant(place, program.number(value));
         else code.write(place, code.copy(code.temporary(program[type]), value));
-        code.write([...log, field(count, int32)], code.compute(code.temporary(int32), "Add", [at], 1, "int32", "wrapping"));
+        code.write([...log, field(count, int32)], code.compute(code.temporary(int32), "Add", [at], 1, { mode: "wrapping" }));
     }
     // The function of a class behind the interface. It can fail after it has changed the object.
     member(type, path, factor, receiver = type) {
@@ -70,7 +70,7 @@ export class Shared {
         if (receiver !== type) place.push(field(0, type), target(type));
         const number = [...place, field(path, int32)];
         if (type === this.owner) this.note(code, [...place, field(1, this.log), target(this.log)], [by]);
-        code.write(number, code.compute(code.temporary(int32), "Add", number, [by], "int32", "wrapping"));
+        code.write(number, code.compute(code.temporary(int32), "Add", number, [by], { mode: "wrapping" }));
         code.leave(out, code.compute(code.temporary(int32), "Multiply", number, factor));
         return code.done("says", out);
     }
@@ -213,7 +213,7 @@ export class Mixed extends Writer {
     // A temporary with a value of the type. Nothing here can fail.
     initial(name) {
         const { code, program, shared } = this, { int32 } = program;
-        if (numbers.includes(name)) return code.compute(this.fresh(name), "Add", this.number(name), this.number(name), name, "wrapping");
+        if (numbers.includes(name)) return code.compute(this.fresh(name), "Add", this.number(name), this.number(name), { type: name, mode: "wrapping" });
         if (name === "truth") return code.compare(this.fresh(name), "less", this.operand("int32"), this.number("int32"));
         if (name === "small") return code.items(this.fresh(name), [0, 1, 2, 3, 4].map(() => this.number("int32")));
         if (name === "large") return code.fill(this.fresh(name));
@@ -265,7 +265,7 @@ export class Mixed extends Writer {
         if (operator.startsWith("Shift")) {
             right = this.pick(4) === 0 ? this.operand("uint32") : { constant: this.program.number(this.pick(width(name) + 1), "uint32") };
         }
-        const value = code.compute(this.fresh(name), operator, this.operand(name), right, name, checked ? "checked" : "wrapping");
+        const value = code.compute(this.fresh(name), operator, this.operand(name), right, { type: name, mode: checked ? "checked" : "wrapping" });
         this.fails(code.last());
         code.write([this.of(name)], value);
     }
@@ -273,11 +273,11 @@ export class Mixed extends Writer {
     update() {
         const { code, program, shared: { point } } = this, { int32 } = program, number = this.pick(5);
         const at = this.pick(2) ? fixed(program.number(number), int32)
-            : element(this.keep("int32", code.compute(this.fresh("int32"), "Subtract", number, 0, "int32", "sure")), int32);
+            : element(this.keep("int32", code.compute(this.fresh("int32"), "Subtract", number, 0, { mode: "sure" })), int32);
         const place = this.one([[this.of("int32")], [this.of("point"), field(this.pick(2), int32)],
             [this.of("line"), field(this.pick(2), point), field(1, int32)], [this.of("small"), at]]);
         const held = [code.loan(place, int32), target(int32)], before = this.copy("int32", held), by = this.copy("int32", [this.of("int32")]);
-        const value = code.compute(this.fresh("int32"), this.one(["Add", "Subtract", "Multiply"]), [before], [by], "int32", this.pick(2) ? "checked" : "wrapping");
+        const value = code.compute(this.fresh("int32"), this.one(["Add", "Subtract", "Multiply"]), [before], [by], { mode: this.pick(2) ? "checked" : "wrapping" });
         this.fails(code.last());
         code.write(held, value);
     }
@@ -394,7 +394,7 @@ export class Mixed extends Writer {
         const { code, program: { int32 }, shared } = this, inside = this.program.code(), by = inside.input(int32), out = inside.output(int32);
         const log = inside.captured(shared.log, "change"), slot = inside.captured(int32, "change"), place = [slot, target(int32)];
         const operator = this.one(["Add", "Subtract", "Multiply"]), checked = this.pick(2) === 0;
-        inside.write(place, inside.compute(inside.temporary(int32), operator, place, [by], "int32", checked ? "checked" : "wrapping"));
+        inside.write(place, inside.compute(inside.temporary(int32), operator, place, [by], { mode: checked ? "checked" : "wrapping" }));
         shared.note(inside, [log, target(shared.log)], place);
         inside.leave(out, inside.copy(inside.temporary(int32), place));
         const body = inside.doneClosure(out), changed = this.of("int32"), held = code.local(shared.call);
@@ -473,7 +473,7 @@ export class Mixed extends Writer {
         const { code, shared, program: { int32 } } = this, owners = this.certain();
         if (owners.length === 0) return;
         const { slot, type } = this.one(owners), number = [slot, field(0, int32)];
-        if (type === shared.owner) code.write(number, code.compute(this.fresh("int32"), "Add", number, 1000, "int32", "wrapping"));
+        if (type === shared.owner) code.write(number, code.compute(this.fresh("int32"), "Add", number, 1000, { mode: "wrapping" }));
         else if (type === shared.pair) this.note([slot, field(this.pick(2), shared.owner), field(0, int32)]);
         else if (type === shared.two) this.note([slot, fixed(this.program.number(this.pick(2)), shared.owner), field(0, int32)]);
         else if (type === shared.maybe) {

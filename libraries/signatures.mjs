@@ -15,6 +15,7 @@ function* choices(lists) {
 // The input in place `index`. The last one repeats if it is `...rest`.
 const place = (row, index) => index < row.length ? row[index] : row.at(-1)?.rest ? row.at(-1) : undefined;
 const takes = (row, count) => (count <= row.length || row.at(-1)?.rest) && row.slice(count).every(item => item.optional || item.rest);
+const repeats = ({ places }) => places.at(-1)?.rest === true;
 
 // What is passed for `null`, as a type, or nothing if the input cannot be `null`.
 const absence = (checker, item) => item.absent === undefined ? [] : [item.absent === "undefined" ? checker.getUndefinedType() : checker.getNullType()];
@@ -120,103 +121,128 @@ function beyond(first, inputs) {
 export function calls(forms, signatures, at, receiver) {
     const { checker } = forms, made = new Map(), omitted = new Map();
     const rows = ordered(checker, signatures).flatMap(row => placesOf(checker, row.signature).map(places => ({ ...row, places })));
-    const repeats = ({ places }) => places.at(-1)?.rest === true, longest = Math.max(0, ...rows.filter(row => !repeats(row)).map(row => row.places.length));
+    const longest = Math.max(0, ...rows.filter(row => !repeats(row)).map(row => row.places.length));
     const several = rows.filter(repeats).length > 1;
-    const parametersOf = ({ signature }) => [...at.generics.rows.keys(), ...signature.typeParameters ?? []];
-    const inner = name => ({ ...at, name: at.name + "_" + name });
-    for (const [number, { signature, order, places: row }] of rows.entries()) {
-        const leave = (reason, list) => omitted.set(JSON.stringify([reason, list]), { inputs: list, reason });
-        const needed = fewest(row), rest = repeats({ places: row }), single = row.length - (rest ? 1 : 0);
-        const object = unfit(checker, signature, receiver);
-        if (row.at(-1)?.open) { leave("the number of inputs in " + row.at(-1).name + " is not known", null); continue; }
-        const every = at.generics.ofSignature(checker, signature, row.flatMap(item => [item.type, item.whole ?? item.type]));
-        const more = rest ? forms.remaining(every.settle(checker, row.at(-1).type, false), every.settle(checker, row.at(-1).list, false), { ...inner(row.at(-1).name), generics: every }) : null;
-        // One declaration takes any number of them. The other numbers are only compared with the other signatures, and the
-        // last one stands for all that are longer than every signature with a fixed number.
-        const last = more !== null ? Math.max(single, longest) + 1 : rest ? Math.max(most, row.length) : row.length;
-        // A call without any of them can fit two such declarations, and it does not say what a type parameter is.
-        const empty = several || (signature.typeParameters ?? []).some(item => rest && mentions(checker, row.at(-1).type, item));
-        for (let count = needed; count <= last; count += 1) {
-            const used = Array.from({ length: count }, (_, index) => place(row, index));
-            const final = !rows.slice(number + 1).some(other => takes(other.places, count));
-            const generics = at.generics.ofSignature(checker, signature, used.flatMap(item => [item.type, item.whole ?? item.type]));
-            const covered = more !== null && count < last && count >= single + (empty ? 1 : 0);
-            const given = used.map((item, index) => {
-                if (more !== null && index >= single) return { forms: [more.one], others: [], empty: null };
-                const made = forms.give(generics.settle(checker, item.type, false), { ...inner(item.name), generics }), row = { ...made, others: apart(made, final) };
-                return index < needed ? withNull(required(row)) : row.empty === "undefined" && row.others.length > 0 ? row : withNull(row);
-            });
-            const result = forms.take(generics.settle(checker, signature.getReturnType(), true), { ...inner("result"), generics });
-            const open = generics.open.map(item => item.name);
-            const names = (name, texts) => texts.some(text => new RegExp("(?<![\\w$])" + name.replaceAll("$", "\\$") + "(?![\\w$])").test(text ?? ""));
-            for (const [index, item] of given.entries()) {
-                if (given.every((other, at) => at === index || other.others.length === 0)) item.others = item.others.map(other => later(other, index, given));
-            }
-            const all = given.map(item => [...item.forms.map(known), ...item.others]);
-            if (object !== null) { leave("it needs an object of the type " + object, all); continue; }
-            for (const [index, item] of given.entries()) {
-                if (item.others.length > 0) leave("the input " + used[index].name + " can be " + item.others.map(other => other.native).join(" or "), all.map((list, at) => at === index ? item.others : list));
-            }
-            if (given.some(item => item.forms.length === 0)) continue;
-            if (given.reduce((size, item) => size * item.forms.length, 1) > limit) { leave("too many forms", all); continue; }
-            // A part of a union that is not chosen can be the only one with a type parameter.
-            for (const choice of choices(given.map(item => item.forms))) add(choice, covered, result, open.filter(name => names(name, [...choice.map(item => item.text), result.text])));
-        }
-        // What is known of a part without a form, without the kinds that an earlier signature always takes.
-        function later(other, index, given) {
-            const { anyText: text, number, truth } = forms.probes, types = { text, number, truth };
-            const taken = kind => Object.hasOwn(types, kind) && [...choices(given.map((item, at) => at === index ? [{ kind, types: [types[kind]], values: null }] : item.forms))]
-                .every(choice => before(choice).some(other => accepts(checker, other.places, choice, parametersOf(other)) === "yes"));
-            return other.kinds === undefined ? other : { ...other, kinds: other.kinds.filter(kind => !taken(kind)) };
-        }
-        function before(choice) { return rows.slice(0, number).filter(other => takes(other.places, choice.length)); }
-        function add(choice, covered, result, open) {
-            const reserved = [];
-            let left = choice, unsure = false;
-            for (const other of before(choice)) {
-                const earlier = other.places;
-                left = left.map((item, index) => narrow(item, index, left, earlier));
-                if (left.some(item => typesOf(checker, item).length === 0)) return;
-                const answer = accepts(checker, earlier, left, parametersOf(other));
-                if (answer === "yes") return;
-                if (other.order === order) continue;
-                unsure ||= answer === "some";
-                if (Array.isArray(answer) && !checker.isTypeAssignableTo(other.signature.getReturnType(), signature.getReturnType())) reserved.push(answer);
-            }
-            const bare = left.findIndex(item => item.types.length === 0);
-            if (bare !== -1) { leave("the input " + place(row, bare).name + " can be null", left.map(item => [known(item)])); return; }
-            const longer = more !== null && left.length === last, key = (longer ? "..." : "") + left.map(item => withoutNames(item.text)).join(", "), first = made.get(key), others = first === undefined ? left.map(item => [known(item)]) : beyond(first.given, left);
-            if (others === null) return;
-            if (result.text === null) { leave("the result is " + result.reason, others); return; }
-            if (first !== undefined) { leave("another signature has the same inputs in Tsonic", others); return; }
-            if (unsure) { leave("an earlier signature can take the same inputs", others); return; }
-            for (const values of reserved) {
-                const list = left.map((item, index) => [values[index].length === 0 ? known(item) : { ...known(item), values: values[index] }]), wanted = JSON.stringify(list);
-                if (![...omitted.values()].some(item => JSON.stringify(item.inputs) === wanted)) leave("an earlier signature takes these values", list);
-            }
-            if (covered) { made.set(key, { given: left, inputs: null }); return; }
-            const names = new Set(), inputs = longer ? [...left.slice(0, single), more.all] : left;
-            const named = index => {
-                const wanted = place(row, index).name + (index < single || longer ? "" : index);
-                let name = wanted;
-                for (let next = 2; names.has(name); next += 1) name = wanted + "_" + next;
-                names.add(name);
-                return name;
-            };
-            made.set(key, { signature: order, open, result, given: left, inputs: inputs.map((item, index) => ({ name: named(index), ...item })) });
-        }
-        // Takes away `null` and the values of a fixed list that an earlier signature receives, if all other inputs fit there too.
-        function narrow(item, index, all, earlier) {
-            if (item.values === null && item.absent === undefined) return item;
-            const target = at => place(earlier, at).type, fits = (type, at) => !place(earlier, at).open && !mentions(checker, target(at), null) && checker.isTypeAssignableTo(type, target(at));
-            if (!all.every((other, at) => at === index || typesOf(checker, other).every(type => fits(type, at)))) return item;
-            const left = absence(checker, item).some(type => fits(type, index)) ? { ...item.whole, types: item.types, values: item.values } : item;
-            if (item.values === null) return left;
-            const kept = item.types.map((type, at) => [type, item.values[at]]).filter(([type]) => !fits(type, index));
-            return { ...left, types: kept.map(pair => pair[0]), values: kept.map(pair => pair[1]) };
-        }
-    }
+    const state = { checker, forms, at, receiver, rows, longest, several, made, omitted };
+    for (const number of rows.keys()) describeSignature(state, number);
     return { calls: [...made.values()].filter(item => item.inputs !== null), omitted: [...omitted.values()] };
+}
+
+const parametersOf = (at, { signature }) => [...at.generics.rows.keys(), ...signature.typeParameters ?? []];
+const inner = (at, name) => ({ ...at, name: at.name + "_" + name });
+
+function leaveCall(omitted, reason, list) {
+    omitted.set(JSON.stringify([reason, list]), { inputs: list, reason });
+}
+
+function describeSignature(state, number) {
+    const { checker, forms, at, receiver, longest, several, omitted } = state;
+    const { signature, places: row } = state.rows[number];
+    const needed = fewest(row), rest = repeats({ places: row }), single = row.length - (rest ? 1 : 0);
+    const object = unfit(checker, signature, receiver);
+    if (row.at(-1)?.open) { leaveCall(omitted, "the number of inputs in " + row.at(-1).name + " is not known", null); return; }
+    const every = at.generics.ofSignature(checker, signature, row.flatMap(item => [item.type, item.whole ?? item.type]));
+    const more = rest ? forms.remaining(every.settle(checker, row.at(-1).type, false), every.settle(checker, row.at(-1).list, false), { ...inner(at, row.at(-1).name), generics: every }) : null;
+    // One declaration takes any number of them. The other numbers are only compared with the other signatures, and the
+    // last one stands for all that are longer than every signature with a fixed number.
+    const last = more !== null ? Math.max(single, longest) + 1 : rest ? Math.max(most, row.length) : row.length;
+    // A call without any of them can fit two such declarations, and it does not say what a type parameter is.
+    const empty = several || (signature.typeParameters ?? []).some(item => rest && mentions(checker, row.at(-1).type, item));
+    const scope = { state, number, needed, single, object, more, last, empty };
+    for (let count = needed; count <= last; count += 1) describeCount(scope, count);
+}
+
+function describeCount(scope, count) {
+    const { state, number, needed, single, object, more, last, empty } = scope;
+    const { checker, forms, at, rows, omitted } = state;
+    const { signature, places: row } = rows[number];
+    const used = Array.from({ length: count }, (_, index) => place(row, index));
+    const final = !rows.slice(number + 1).some(other => takes(other.places, count));
+    const generics = at.generics.ofSignature(checker, signature, used.flatMap(item => [item.type, item.whole ?? item.type]));
+    const covered = more !== null && count < last && count >= single + (empty ? 1 : 0);
+    const given = used.map((item, index) => {
+        if (more !== null && index >= single) return { forms: [more.one], others: [], empty: null };
+        const made = forms.give(generics.settle(checker, item.type, false), { ...inner(at, item.name), generics }), row = { ...made, others: apart(made, final) };
+        return index < needed ? withNull(required(row)) : row.empty === "undefined" && row.others.length > 0 ? row : withNull(row);
+    });
+    const result = forms.take(generics.settle(checker, signature.getReturnType(), true), { ...inner(at, "result"), generics });
+    const open = generics.open.map(item => item.name);
+    const names = (name, texts) => texts.some(text => new RegExp("(?<![\\w$])" + name.replaceAll("$", "\\$") + "(?![\\w$])").test(text ?? ""));
+    for (const [index, item] of given.entries()) {
+        if (given.every((other, at) => at === index || other.others.length === 0)) item.others = item.others.map(other => laterInput(scope, other, index, given));
+    }
+    const all = given.map(item => [...item.forms.map(known), ...item.others]);
+    if (object !== null) { leaveCall(omitted, "it needs an object of the type " + object, all); return; }
+    for (const [index, item] of given.entries()) {
+        if (item.others.length > 0) leaveCall(omitted, "the input " + used[index].name + " can be " + item.others.map(other => other.native).join(" or "), all.map((list, at) => at === index ? item.others : list));
+    }
+    if (given.some(item => item.forms.length === 0)) return;
+    if (given.reduce((size, item) => size * item.forms.length, 1) > limit) { leaveCall(omitted, "too many forms", all); return; }
+    // A part of a union that is not chosen can be the only one with a type parameter.
+    for (const choice of choices(given.map(item => item.forms))) addCandidate(scope, choice, covered, result, open.filter(name => names(name, [...choice.map(item => item.text), result.text])));
+}
+
+// What is known of a part without a form, without the kinds that an earlier signature always takes.
+function laterInput(scope, other, index, given) {
+    const { checker, forms, at } = scope.state;
+    const { anyText: text, number, truth } = forms.probes, types = { text, number, truth };
+    const taken = kind => Object.hasOwn(types, kind) && [...choices(given.map((item, at) => at === index ? [{ kind, types: [types[kind]], values: null }] : item.forms))]
+        .every(choice => before(scope, choice).some(other => accepts(checker, other.places, choice, parametersOf(at, other)) === "yes"));
+    return other.kinds === undefined ? other : { ...other, kinds: other.kinds.filter(kind => !taken(kind)) };
+}
+
+function before(scope, choice) {
+    return scope.state.rows.slice(0, scope.number).filter(other => takes(other.places, choice.length));
+}
+
+function addCandidate(scope, choice, covered, result, open) {
+    const { state, number, more, last, single } = scope;
+    const { checker, at, made, omitted } = state;
+    const { signature, order, places: row } = state.rows[number];
+    const reserved = [];
+    let left = choice, unsure = false;
+    for (const other of before(scope, choice)) {
+        const earlier = other.places;
+        left = left.map((item, index) => narrowInput(checker, item, index, left, earlier));
+        if (left.some(item => typesOf(checker, item).length === 0)) return;
+        const answer = accepts(checker, earlier, left, parametersOf(at, other));
+        if (answer === "yes") return;
+        if (other.order === order) continue;
+        unsure ||= answer === "some";
+        if (Array.isArray(answer) && !checker.isTypeAssignableTo(other.signature.getReturnType(), signature.getReturnType())) reserved.push(answer);
+    }
+    const bare = left.findIndex(item => item.types.length === 0);
+    if (bare !== -1) { leaveCall(omitted, "the input " + place(row, bare).name + " can be null", left.map(item => [known(item)])); return; }
+    const longer = more !== null && left.length === last, key = (longer ? "..." : "") + left.map(item => withoutNames(item.text)).join(", "), first = made.get(key), others = first === undefined ? left.map(item => [known(item)]) : beyond(first.given, left);
+    if (others === null) return;
+    if (result.text === null) { leaveCall(omitted, "the result is " + result.reason, others); return; }
+    if (first !== undefined) { leaveCall(omitted, "another signature has the same inputs in Tsonic", others); return; }
+    if (unsure) { leaveCall(omitted, "an earlier signature can take the same inputs", others); return; }
+    for (const values of reserved) {
+        const list = left.map((item, index) => [values[index].length === 0 ? known(item) : { ...known(item), values: values[index] }]), wanted = JSON.stringify(list);
+        if (![...omitted.values()].some(item => JSON.stringify(item.inputs) === wanted)) leaveCall(omitted, "an earlier signature takes these values", list);
+    }
+    if (covered) { made.set(key, { given: left, inputs: null }); return; }
+    const names = new Set(), inputs = longer ? [...left.slice(0, single), more.all] : left;
+    const named = index => {
+        const wanted = place(row, index).name + (index < single || longer ? "" : index);
+        let name = wanted;
+        for (let next = 2; names.has(name); next += 1) name = wanted + "_" + next;
+        names.add(name);
+        return name;
+    };
+    made.set(key, { signature: order, open, result, given: left, inputs: inputs.map((item, index) => ({ name: named(index), ...item })) });
+}
+
+// Takes away `null` and the values of a fixed list that an earlier signature receives, if all other inputs fit there too.
+function narrowInput(checker, item, index, all, earlier) {
+    if (item.values === null && item.absent === undefined) return item;
+    const target = at => place(earlier, at).type, fits = (type, at) => !place(earlier, at).open && !mentions(checker, target(at), null) && checker.isTypeAssignableTo(type, target(at));
+    if (!all.every((other, at) => at === index || typesOf(checker, other).every(type => fits(type, at)))) return item;
+    const left = absence(checker, item).some(type => fits(type, index)) ? { ...item.whole, types: item.types, values: item.values } : item;
+    if (item.values === null) return left;
+    const kept = item.types.map((type, at) => [type, item.values[at]]).filter(([type]) => !fits(type, index));
+    return { ...left, types: kept.map(pair => pair[0]), values: kept.map(pair => pair[1]) };
 }
 
 // What is known of an input that can be null and has no form to which this could be added.

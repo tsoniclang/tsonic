@@ -6,10 +6,8 @@ import * as maps from "../../../dist/runtime/map.mjs";
 import * as patterns from "../../../dist/runtime/pattern.mjs";
 import { createPattern } from "../../../dist/runtime/pattern-text.mjs";
 import * as place from "../../../dist/runtime/position.mjs";
-import { awaitPromise, promiseOf } from "../../../dist/runtime/promise.mjs";
-import { Item, startSequence } from "../../../dist/runtime/sequence.mjs";
 import { checkPart, joinPart } from "../../../dist/runtime/slice.mjs";
-import { startTask } from "../../../dist/runtime/task.mjs";
+import { expandBFloat, roundBFloat } from "../../../dist/runtime/round.mjs";
 import * as text from "../../../dist/runtime/text.mjs";
 import { random } from "../../output/generate.mjs";
 
@@ -19,7 +17,7 @@ const { halves, shortestText } = await import(new URL("../test/cases/shortest.mj
 const site = { packageInstance: "project", source: "main.ts" }, at = ["Operation", site, 1, 2];
 const numbers = seed => { const source = random(seed); return count => source.below(count); };
 const fails = (category, call) => assert.throws(call, error => error.constructor === Error && error.category === category && error.operation === "Operation" && error.end === 2);
-const settle = task => new Promise(resolve => task.take(resolve)), turn = () => new Promise(setImmediate);
+
 
 test("a list of bytes does what an array of numbers does", () => {
     const next = numbers(7), bytes = list.makeBytes(new Uint8Array(0)); let model = [];
@@ -138,6 +136,16 @@ test("a pattern from a text follows the reader of the language", () => {
 
 const characters = ["a", "Z", "0", " ", "é", "\u0085", "\ufeff", "\u2003", "\ud7ff", "\ue000", "\uffff", "\u{10000}", "\u{1f600}", "\u{10ffff}"];
 const write = next => Array.from({ length: next(7) }, () => characters[next(characters.length)]).join("");
+
+test("both byte counting paths agree with encoded UTF-8 at the length boundary", () => {
+    const encoder = new TextEncoder();
+    for (const length of [14, 15, 16, 17, 18, 100_000]) {
+        for (const tail of ["a", "é", "水", "🙂", "é水🙂"]) {
+            const value = "a".repeat(length - tail.length) + tail;
+            assert.equal(text.countBytes(value), encoder.encode(value).length);
+        }
+    }
+});
 
 test("texts are compared, counted and cut by characters", () => {
     const next = numbers(11), codes = value => Array.from(value, one => one.codePointAt(0));
@@ -264,129 +272,22 @@ test("values of a library are checked where they come in", () => {
     assert.deepEqual([0, 255, 255n].map(byte), [0, 255, 255]);
     for (const value of [-0, 256, 1.5, NaN, Infinity, "1", null, true, {}, 2n ** 70n]) { assert.equal(byte(value), null); if (value !== 256) assert.equal(wide(value), null); }
     assert.deepEqual([5, 2n ** 63n - 1n, -(2 ** 63), 2 ** 63].map(wide), [5n, 2n ** 63n - 1n, -(2n ** 63n), null]);
-    assert.deepEqual([0.1, -0, 2n ** 53n + 1n, 2n ** 53n].map(value => library.readFloat(value, false)), [0.1, -0, null, 2 ** 53]);
-    assert.deepEqual([0.1, 0.5, NaN, 2n ** 24n + 1n, 2n ** 24n, "1"].map(value => library.readFloat(value, true)), [null, 0.5, NaN, null, 2 ** 24, null]);
+    assert.deepEqual([0.1, -0, 2n ** 53n + 1n, 2n ** 53n].map(value => library.readFloat(value, Number)), [0.1, -0, null, 2 ** 53]);
+    assert.deepEqual([0.1, 0.5, NaN, 2n ** 24n + 1n, 2n ** 24n, "1"].map(value => library.readFloat(value, Math.fround)), [null, 0.5, NaN, null, 2 ** 24, null]);
 });
 
-test("a promise can be awaited as a task, and a task as a promise", async () => {
-    assert.deepEqual(await settle(awaitPromise(Promise.resolve(2), value => value + 1, null)), { ok: true, value: 3 });
-    const failed = await settle(awaitPromise(Promise.reject("bad"), null, null));
-    assert.deepEqual([failed.ok, failed.value.message], [false, "bad"]);
-    assert.equal((await settle(awaitPromise(Promise.resolve("\ud800"), library.textFrom, null))).ok, false);
-    const late = awaitPromise(Promise.resolve(1), null, null);
-    await turn();
-    assert.deepEqual(await settle(late), { ok: true, value: 1 });
-    assert.throws(() => late.take(() => {}), /TaskConsumed/);
-    // Closing ends the waiting. A later failure of the promise is no unhandled rejection.
-    let called = false;
-    const closed = awaitPromise(new Promise((_, reject) => setTimeout(reject, 2, new Error("late"))), null, null);
-    closed.take(() => { called = true; });
-    closed.close();
-    await new Promise(resolve => setTimeout(resolve, 6));
-    assert.equal(called, false);
-    // A result that nobody gets is released, whether it arrives before the end or after it.
-    const released = [];
-    const dropped = value => awaitPromise(value, item => item + 1, item => released.push(item));
-    const arrived = dropped(1), awaited = dropped(new Promise(resolve => setTimeout(resolve, 2, 2)));
-    await turn();
-    arrived.close();
-    awaited.close();
-    assert.deepEqual(released, [2]);
-    assert.deepEqual(await settle(dropped(5)), { ok: true, value: 6 });
-    await new Promise(resolve => setTimeout(resolve, 6));
-    assert.deepEqual(released, [2, 3]);
-    const task = frame => startTask(frame, null);
-    assert.equal(await promiseOf(() => task((function* () { return 5; })()), value => value * 2), 10);
-    await assert.rejects(promiseOf(() => task((function* () { throw new Error("own"); })()), null), /own/);
-    await assert.rejects(promiseOf(() => task((function* () { return 1; })()), () => { throw new Error("form"); }), /form/);
-    assert.equal(await promiseOf(() => task((function* () { return (yield awaitPromise(Promise.resolve(4), null, null)) + 1; })()), null), 5);
-});
-
-// A child that a body waits for, settled by the test.
-class Child {
-    closed = false;
-    take(consumer) { this.consumer = consumer; }
-    close() { this.closed = true; this.consumer = null; }
-    settle(ok, value) { const { consumer } = this; this.consumer = null; consumer({ ok, value }); }
-}
-const item = value => ({ ok: true, value: new Item(value) }), end = { ok: true, value: { done: true, value: null } };
-
-test("a sequence runs its body only when somebody asks", async () => {
-    const events = [], child = new Child(), sequence = startSequence((function* () {
-        events.push("start");
-        yield new Item(1);
-        yield new Item((yield child) + 1);
-        events.push("end");
-    })(), null);
-    assert.deepEqual(events, []);
-    assert.deepEqual(await settle(sequence.next()), item(1));
-    const second = settle(sequence.next());
-    assert.throws(() => sequence.next(), /SequenceBusy/);
-    child.settle(true, 6);
-    assert.deepEqual([await second, events], [item(7), ["start"]]);
-    assert.deepEqual([await settle(sequence.next()), await settle(sequence.next()), events], [end, end, ["start", "end"]]);
-    sequence.close();
-});
-
-test("an error ends a sequence, and reaches the one that asked", async () => {
-    const error = new Error("own"), child = new Child(), sequence = startSequence((function* () { yield new Item(yield child); })(), null), asked = settle(sequence.next());
-    child.settle(false, error);
-    assert.deepEqual([await asked, await settle(sequence.next())], [{ ok: false, value: error }, end]);
-    const caught = new Child(), after = startSequence((function* () { try { yield caught; } catch { yield new Item("caught"); } })(), null), first = settle(after.next());
-    caught.settle(false, error);
-    assert.deepEqual([await first, await settle(after.next())], [item("caught"), end]);
-});
-
-test("closing a sequence releases what it holds, once, in each state", async () => {
-    const run = body => { const events = []; return [events, startSequence(body(events), value => { events.push("item " + value); })]; };
-    const guarded = child => function* (events) { try { yield new Item(1); yield child; yield new Item(2); } finally { events.push("cleanup"); } };
-    // Not started: nothing of the body runs.
-    const [never, fresh] = run(guarded(null));
-    fresh.close(); fresh.close();
-    assert.deepEqual([never, await settle(fresh.next())], [[], end]);
-    // At an item that was taken.
-    const [idle, stopped] = run(guarded(null));
-    await settle(stopped.next());
-    stopped.close(); stopped.close();
-    assert.deepEqual(idle, ["cleanup"]);
-    // Waiting: the child is closed first, and the open request gets the end.
-    const child = new Child(), [waiting, held] = run(guarded(child));
-    await settle(held.next());
-    const open = settle(held.next());
-    held.close();
-    assert.deepEqual([child.closed, waiting, await open], [true, ["cleanup"], end]);
-    // An item that was ready, and that nobody took.
-    const [ready, left] = run(guarded(null)), request = left.next();
-    assert.equal(request, left);
-    left.close();
-    assert.deepEqual(ready, ["item 1", "cleanup"]);
-    // An item whose request is open but not delivered.
-    const [undelivered, quick] = run(guarded(null)), answer = settle(quick.next());
-    quick.close();
-    assert.deepEqual([undelivered, await answer], [["item 1", "cleanup"], end]);
-    // The body closes its own sequence.
-    const [inner, own] = run(function* (events) { try { own.close(); yield new Item(3); } finally { events.push("cleanup"); } });
-    assert.deepEqual([await settle(own.next()), inner], [end, ["item 3", "cleanup"]]);
-});
-
-test("100,000 items that are ready need no more stack than one", async () => {
-    const sequence = startSequence((function* () { for (let index = 0; index < 100_000; index += 1) yield new Item(index); })(), null);
-    const sum = await settle(startTask((function* () {
-        for (let sum = 0; ;) {
-            const { done, value } = yield sequence.next();
-            if (done) return sum;
-            sum += value;
-        }
-    })(), null));
-    assert.deepEqual(sum, { ok: true, value: 4_999_950_000 });
-});
-
-test("a caller in JavaScript iterates a sequence", async () => {
-    const events = [], make = () => startSequence((function* () { try { yield new Item(1); yield new Item(yield awaitPromise(Promise.resolve(2), null, null)); yield new Item(3); } finally { events.push("cleanup"); } })(), null), seen = [];
-    for await (const value of make()) seen.push(value);
-    for await (const value of make()) { seen.push(value); if (value === 2) break; }
-    assert.deepEqual([seen, events], [[1, 2, 3, 1, 2], ["cleanup", "cleanup"]]);
-    const iterator = make()[Symbol.asyncIterator]();
-    assert.deepEqual([await iterator.return(5), await iterator.next()], [{ done: true, value: 5 }, { done: true, value: undefined }]);
-    await assert.rejects(startSequence((function* () { throw new Error("own"); })(), null)[Symbol.asyncIterator]().next(), /own/);
+test("the shortest decimal of each finite 16-bit value selects its original bits", () => {
+    const view = new DataView(new ArrayBuffer(2));
+    for (let word = 0; word < 65536; word++) {
+        view.setUint16(0, word);
+        const a = view.getFloat16(0), b = expandBFloat(word);
+        if (Number.isFinite(a)) assert.equal(text.readHalf(text.showHalf(a)), a);
+        if (Number.isFinite(b)) assert.equal(text.readBFloat(text.showBFloat(b)), b);
+    }
+    assert.equal(text.readHalf("1.00048828125000000001"), 1.0009765625);
+    assert.equal(text.readBFloat("1.00390625000000000001"), 1.0078125);
+    assert.equal(text.readHalf("65520"), null);
+    assert.equal(text.readBFloat("1e39"), null);
+    assert.equal(library.readFloat(1.00390625, roundBFloat), null);
+    assert.equal(library.readFloat(-0, Math.f16round), -0);
 });

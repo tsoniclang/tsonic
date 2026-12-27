@@ -1,4 +1,4 @@
-import { unitLength } from "@platform/strings";
+import { length16 } from "@platform/text";
 import { appendText, createText, finishText, type TextPieces } from "@platform/unicode";
 import type { mut, uint32 } from "@platform/core";
 import type { Mark } from "../tree/mark.js";
@@ -34,7 +34,7 @@ export class Writer {
     // A text without a line break.
     text(this: mut<Writer>, part: string): void {
         this.append(part);
-        this.column += unitLength(part);
+        this.column += length16(part);
     }
 
     // What follows comes from the mark with this number, or from none for zero. A text that is repeated has no marks.

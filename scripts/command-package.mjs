@@ -2,11 +2,10 @@
 // and this backend.
 //   node scripts/command-package.mjs NEW_DIRECTORY
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { portable } from "@tsonic/host/build";
-import { targetSources } from "./platform/target-sources.mjs";
+import { fileURLToPath } from "node:url";
+import { portable, targetSources } from "@tsonic/host/build";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
 // The functions on text and bytes of the package that is built. During its build they are not there yet.
@@ -39,11 +38,11 @@ export async function commandSources(further = []) {
     const named = new Map(frontend.spec.modules.map(row => [row.source, row.rules]));
     const add = (path, bytes, rules = null, native = platform) => sources.set(path, { text: placed(path, bytes.toString()), rules, native });
     for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, named.get(path));
-    await targetSources((path, bytes, external) => add("backend/" + path, bytes, external?.rules), () => {});
+    await targetSources(root, (path, bytes, external) => add("backend/" + path, bytes, external?.rules), () => {});
     for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
         if (path.endsWith(".ts")) add("command/" + path, await readFile(join(shared, path)));
     }
-    const own = (await readdir(join(root, "command"))).filter(path => path.endsWith(".ts")).map(path => "command/" + path);
+    const own = (await readdir(join(root, "command"))).filter(path => path.endsWith(".ts") && !path.endsWith(".mojo.ts")).map(path => "command/" + path);
     for (const path of [...own, ...further]) {
         const file = join(root, path), rules = file.replace(/ts$/, "rules.json");
         add("backend/" + path, await readFile(file), existsSync(rules) ? JSON.parse(await readFile(rules, "utf8")) : null, file.replace(/ts$/, "mjs"));
@@ -51,7 +50,10 @@ export async function commandSources(further = []) {
     return sources;
 }
 
-export async function commandPackage(output) {
+export async function commandPackage(directory) {
+    await mkdir(directory, { recursive: true });
+    // Node resolves the native re-exports from the real location of the generated package.
+    const output = await realpath(directory);
     const write = async (path, content) => {
         await mkdir(dirname(join(output, path)), { recursive: true });
         await writeFile(join(output, path), content, { flag: "wx" });
@@ -70,7 +72,7 @@ export async function commandPackage(output) {
     await symlink(join(root, "node_modules"), join(output, "node_modules"));
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
     if (process.argv.length !== 3) throw new Error("Usage: node scripts/command-package.mjs NEW_DIRECTORY");
     await commandPackage(resolve(process.argv[2]));
 }

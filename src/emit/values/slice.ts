@@ -3,9 +3,9 @@ import type { OperationId } from "@core/operations/operation";
 import type { TypeId } from "@types/rows/type-rows";
 import { type ImplicitlyCopyable, is, move, type mut } from "@platform/core";
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
-import { runtimeCheckPart, runtimeExchange } from "../../runtime/catalog.js";
-import { type Expression, FieldValue } from "../../tree/expression.js";
-import { operatorAdd, operatorSubtract } from "../../tree/operator.js";
+import { runtimeBounds, runtimeCheckPart, runtimeExchange } from "../../runtime/catalog.js";
+import { Assign, Element, type Expression, FieldValue, Reference } from "../../tree/expression.js";
+import { operatorAdd, operatorGreaterEqual, operatorOr, operatorSubtract } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, member, object } from "../frame/expression.js";
 import type { FaultSite, Frame } from "../frame/frame.js";
@@ -53,8 +53,31 @@ export class Whole implements ImplicitlyCopyable {
         frame.statement(new Evaluate(checked));
     }
 
+    private plain(frame: Frame, value: ExpressionId): boolean {
+        return is<Reference>(frame.link.tree.expressions.at(value)) || frame.stable(value);
+    }
+
+    private swap(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): void {
+        const left = binary(frame.link.tree, operatorGreaterEqual, first, this.count);
+        const right = binary(frame.link.tree, operatorGreaterEqual, second, this.count);
+        const outside = binary(frame.link.tree, operatorOr, left, right);
+        frame.fault(outside, runtimeBounds, site);
+        const a = frame.link.tree.expressions.add(new Element(this.data, first));
+        const b = frame.link.tree.expressions.add(new Element(this.data, second));
+        const kept = frame.keep(a, null);
+        const put = frame.link.tree.expressions.add(new Assign(a, b));
+        frame.statement(new Evaluate(put));
+        const back = frame.link.tree.expressions.add(new Assign(b, kept));
+        frame.statement(new Evaluate(back));
+    }
+
     // Two elements change places. Fails if one of them is not there.
-    exchange(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): ExpressionId {
+    exchange(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): ExpressionId | null {
+        if (this.start === null && is<Reference>(frame.link.tree.expressions.at(this.data))
+            && this.plain(frame, first) && this.plain(frame, second)) {
+            this.swap(frame, first, second, site);
+            return null;
+        }
         const start = this.start ?? integer(frame.link.tree, 0);
         let inputs = new IdList<Expression>();
         inputs.append(this.data);

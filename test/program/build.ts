@@ -1,23 +1,24 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
+import { Result } from "@core/bodies/body";
 import { AbsentConstant, AggregateConstant, CallableConstant, ChangedElement, type Constant, FilledConstant, ScalarConstant, TextConstant } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { Origin, roleWritten } from "@core/storage/origin";
 import { Run } from "@core/storage/run";
 import type { Declaration } from "@names/declarations/declaration";
-import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64,
+import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64,
     domainUInt8, type NumericDomain } from "@names/declarations/standard";
 import { createList } from "@platform/list";
 import { Delivery } from "@core/storage/delivery";
-import { Entry, External, Module, ModuleConstant } from "@program/rows/boundary";
+import { Entry, External, Module, ModuleConstant, Overload } from "@program/rows/boundary";
 import { Application, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "@core/bodies/function";
-import { ArmPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, ElementsPart, Field, FieldPart, PayloadPart, RecordLayout } from "@core/storage/layout";
+import { ArmPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, ElementsPart, Field, FieldDeclaration, FieldPart, InterfaceLayout, Requirement, PayloadPart, RecordLayout } from "@core/storage/layout";
 import { Counter } from "@diagnostics/counter";
 import { budgetWork } from "@diagnostics/dimensions";
 import { Reports } from "@diagnostics/reports";
 import { ProgramRows } from "@program/rows/program";
 import { CallSignature, Definition, Input } from "@core/storage/signature";
-import { ExternalRules, InputRules, OperationRule, type ParameterRule, type PlaceRule } from "@source/external";
+import { ExternalRules, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "@source/external";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "@source/limits";
 import { ModuleKey } from "@source/project";
 import { Span } from "@source/span";
@@ -106,6 +107,8 @@ export function domain(name: string): NumericDomain {
     if (name === "uint16") return domainUInt16;
     if (name === "uint32") return domainUInt32;
     if (name === "uint64") return domainUInt64;
+    if (name === "float16") return domainFloat16;
+    if (name === "bfloat16") return domainBFloat16;
     if (name === "float32") return domainFloat32;
     if (name === "float64") return domainFloat64;
     throw new Error("Unknown type");
@@ -181,15 +184,19 @@ export function declared(builder: mut<Builder>, kind: Kind): TypeId {
     return builder.types.nominal(declaration, none, kind);
 }
 
-export function view(builder: mut<Builder>): uint32 { return declared(builder, kindInterface).position; }
+export function view(builder: mut<Builder>): uint32 {
+    builder.rows.addName(new Id<Declaration>(builder.declarations), "View", origin());
+    return declared(builder, kindInterface).position;
+}
 
 export function field(builder: mut<Builder>, name: string, type: uint32, mode: uint32, frozen: boolean): void {
-    builder.fields.append(builder.rows.fields.add(new Field(origin(), name, typeAt(type), passing(mode), frozen)));
+    const declaration = new FieldDeclaration(origin(), frozen, false);
+    builder.fields.append(builder.rows.fields.add(new Field(declaration, name, typeAt(type), passing(mode))));
 }
 
 export function record(builder: mut<Builder>, name: string): uint32 {
     const declaration = new Id<Declaration>(builder.declarations);
-    builder.rows.addName(declaration, name);
+    builder.rows.addName(declaration, name, origin());
     const type = declared(builder, kindNominal);
     layoutOf(builder, type, name);
     return type.position;
@@ -218,7 +225,7 @@ export function uncopied(builder: mut<Builder>, type: uint32): void { builder.ro
 export function layoutOf(builder: mut<Builder>, type: TypeId, name: string): void {
     const fields = builder.rows.pool.run(builder.fields);
     builder.fields.clear();
-    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference, null), fields));
+    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference, null, null), fields));
 }
 
 export function fieldPart(builder: mut<Builder>, position: uint32, type: uint32): void {
@@ -236,14 +243,16 @@ export function cleanup(builder: mut<Builder>, type: uint32, hook: uint32): void
 }
 
 // Functions. `result` is one more than the position of a slot, or zero.
-function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint32): CallSignature {
+export function functionResult(type: uint32, mode: uint32): Result { return new Result(typeAt(type), passing(mode)); }
+
+function signature(builder: mut<Builder>, draft: Draft, output: Result): CallSignature {
     let inputs = new IdList<Input>();
     for (let position: uint32 = 0; position < draft.inputSlots.count(); position += 1) {
         const slot = draft.code.slots.at(draft.inputSlots.at(position));
         inputs.append(builder.rows.inputs.add(new Input(slot.type, slot.content)));
     }
     const run = builder.rows.pool.run(inputs);
-    return new CallSignature(run, false, typeAt(type), passing(mode), builder.types.ownedBinding());
+    return new CallSignature(run, false, output.type, output.content, builder.types.ownedBinding());
 }
 
 function bodyForm(number: uint32): BodyForm {
@@ -251,9 +260,9 @@ function bodyForm(number: uint32): BodyForm {
     return number === 1 ? taskForm : sequenceForm;
 }
 
-export function instance(builder: mut<Builder>, draft: owned<Draft>, name: string, result: uint32, type: uint32, mode: uint32): uint32 {
+export function instance(builder: mut<Builder>, draft: owned<Draft>, name: string, result: uint32, output: Result): uint32 {
     const form = bodyForm(draft.form);
-    const header = signature(builder, draft, type, mode);
+    const header = signature(builder, draft, output);
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
     builder.rows.instances.append(new Instance(named, new Application(null, new Run<TypeRow>(0, 0)), form, header, finish(move(draft), result)));
@@ -262,7 +271,7 @@ export function instance(builder: mut<Builder>, draft: owned<Draft>, name: strin
 
 export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint32, type: uint32, mode: uint32): uint32 {
     const form = bodyForm(draft.form);
-    const header = signature(builder, draft, type, mode);
+    const header = signature(builder, draft, functionResult(type, mode));
     const position = builder.rows.closures.count();
     builder.rows.closures.append(new Closure(new Id<InstanceKey>(0), origin(), form, header, finish(move(draft), result)));
     return position;
@@ -270,7 +279,42 @@ export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint
 
 export function member(builder: mut<Builder>, instance: uint32): void { builder.functions.append(new Id<InstanceKey>(instance)); }
 
+// A requirement takes the interface as receiver. The concrete implementation supplies the other inputs and result.
+function requirement(builder: mut<Builder>, seen: TypeId, member: CallSignature): Id<Requirement> {
+    let inputs = new IdList<Input>();
+    for (let i: uint32 = 0; i < member.inputs.count; i += 1) {
+        const id = builder.rows.pool.at(member.inputs, i);
+        if (i === 0) {
+            const receiver = new Input(seen, builder.rows.inputs.at(id).content);
+            inputs.append(builder.rows.inputs.add(receiver));
+        } else inputs.append(id);
+    }
+    const contract = new CallSignature(builder.rows.pool.run(inputs), true, member.result, member.content, member.origins);
+    return builder.rows.requirements.add(new Requirement(null, contract));
+}
+
+function layoutView(builder: mut<Builder>, seen: TypeId, members: IdList<Requirement>): void {
+    const run = builder.rows.pool.run(members);
+    builder.rows.addInterface(new InterfaceLayout(origin(), seen, "View", null, run));
+}
+
+// A requirement without an implementing class is given directly by a draft signature.
+export function unimplemented(builder: mut<Builder>, seen: uint32, draft: Draft, result: Result): void {
+    let members = new IdList<Requirement>();
+    const header = signature(builder, draft, result);
+    members.append(requirement(builder, typeAt(seen), header));
+    layoutView(builder, typeAt(seen), members);
+}
+
 export function delivery(builder: mut<Builder>, concrete: uint32, seen: uint32): uint32 {
+    if (builder.rows.interfaceLayout(typeAt(seen)) === null) {
+        let members = new IdList<Requirement>();
+        for (let i: uint32 = 0; i < builder.functions.count(); i += 1) {
+            const header = builder.rows.instances.at(builder.functions.at(i)).signature;
+            members.append(requirement(builder, typeAt(seen), header));
+        }
+        layoutView(builder, typeAt(seen), members);
+    }
     const functions = builder.rows.pool.run(builder.functions);
     builder.functions.clear();
     const position = builder.rows.deliveries.count();
@@ -332,12 +376,12 @@ export function module(builder: mut<Builder>, name: string): void {
 }
 
 // A function that a module of the platform supplies. The inputs of the draft are its inputs.
-export function external(builder: mut<Builder>, draft: Draft, name: string, specifier: string, type: uint32, mode: uint32): uint32 {
-    const header = signature(builder, draft, type, mode);
-    const rules = new ExternalRules(name, false, new OperationRule(false, true, true, null, null), null, new InputRules(createList<ParameterRule>(), createList<PlaceRule>()));
+export function external(builder: mut<Builder>, draft: Draft, name: string, specifier: string, output: Result): uint32 {
+    const header = signature(builder, draft, output);
+    const rules = new ExternalRules(name, false, new OperationRule(false, true, true, new OperationSupport(null, null), null), null, new InputRules(createList<ParameterRule>(), createList<PlaceRule>()));
     const position = builder.rows.externals.count();
     const named = definition(builder, name);
-    builder.rows.externals.append(new External(named, new Application(null, new Run<TypeRow>(0, 0)), header, move(rules)));
+    builder.rows.externals.append(new External(named, new Overload(null, 0), new Application(null, new Run<TypeRow>(0, 0)), header, move(rules)));
     const target = new LibraryExport(specifier, accessNamed, name);
     builder.links.add(name, formNative, target);
     return position;

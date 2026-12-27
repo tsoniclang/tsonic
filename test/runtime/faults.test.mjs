@@ -31,8 +31,6 @@ test("each fault retains its category, operation and UTF-16 site, including afte
         assert.throws(() => api.shift(32), e => fault(e, "ShiftRange", "ShiftLeft", "1 << n"));
         assert.throws(() => api.narrow(Infinity), e => fault(e, "ConversionRange", "Convert", "int32(n)"));
         assert.throws(() => api.at(2), e => fault(e, "Bounds", "Index", "a[n]"));
-        const result = await new Promise(receive => api.later(0).take(receive));
-        assert.equal(result.ok, false);
-        division(result.value);
+        await assert.rejects(api.later(0), error => { division(error); return true; });
     `);
 });

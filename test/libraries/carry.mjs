@@ -1,6 +1,6 @@
 import { copyPart, makeBytes } from "../../dist/runtime/bytes.mjs";
 import { errorFrom, textFrom } from "../../dist/runtime/library.mjs";
-import { awaitPromise, promiseOf } from "../../dist/runtime/promise.mjs";
+
 
 // What the kind of a part of a union is, for a value of the program and for one of the library.
 const kinds = { text: value => typeof value === "string", number: value => typeof value === "number", truth: value => typeof value === "boolean",
@@ -24,7 +24,7 @@ export class Carrier {
             case "list": case "spread": return value.map(item => inner(form.of, item));
             case "data": return this.#object(this.links.get(form.id).fields, value, types);
             case "function": return this.#between(form, value, (...row) => this.take(...row, types), inner);
-            case "promise": return promiseOf(() => value, result => inner(form.of, result), null);
+            case "promise": return value.then(result => inner(form.of, result));
             case "union": return inner(form.of.find(part => kinds[part.test](value)).form, value);
             case "type": return types[form.index] === undefined ? value : inner(types[form.index], value);
             default: return value;
@@ -39,7 +39,7 @@ export class Carrier {
             case "bytes": return makeBytes(copyPart(value, 0, value.length));
             case "list": return value.map(item => inner(form.of, item));
             case "function": return this.#between(form, value, (...row) => this.give(...row, types), inner);
-            case "task": return awaitPromise(value, result => inner(form.of, result));
+            case "task": return value.then(result => inner(form.of, result));
             case "error": return errorFrom(value);
             case "unknown": return value === undefined ? null : value;
             case "union": return inner(form.of.find(part => kinds[part.test](value)).form, value);

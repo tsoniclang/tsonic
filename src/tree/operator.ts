@@ -50,3 +50,5 @@ export const operatorNegate = new UnaryOperator("-");
 export const operatorNot = new UnaryOperator("!");
 export const operatorComplement = new UnaryOperator("~");
 export const operatorTypeof = new UnaryOperator("typeof ");
+
+export const operatorAwait = new UnaryOperator("await ");

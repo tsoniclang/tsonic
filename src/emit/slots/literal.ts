@@ -27,7 +27,7 @@ export function finished(operation: Operation): SlotId | null {
     return is<ReturnExit>(exit) ? exit.value : null;
 }
 
-// Finds the objects that are written as one literal: `Begin`, a write of each field in order, and the end.
+// Finds the objects that are written as one literal: `Begin`, a single write of each field, and the end.
 export class Literals {
     // By operation: is it one of the operations that build a literal.
     private parts: Uint32Vector;
@@ -44,9 +44,9 @@ export class Literals {
     constructor(source: Source, outline: Outline, exits: Exits, levels: Levels) {
         const code: borrow<Verified> = source.code;
         const slots = code.body.rows.slots.count();
-        const operations = code.body.rows.operations.count();
-        this.parts = zeros(operations);
-        this.prior = zeros(operations);
+        const allOperations = code.body.rows.operations.count();
+        this.parts = zeros(allOperations);
+        this.prior = zeros(allOperations);
         this.last = zeros(slots);
         this.done = zeros(slots);
         this.fields = zeros(slots);
@@ -62,7 +62,7 @@ export class Literals {
                 continue;
             }
             const kept = this.continued(code, id);
-            if (kept !== null && !is<Write>(operation)) this.complete(code, levels, outline, id, kept);
+            if (kept !== null && !is<Write>(operation)) this.complete(source, levels, outline, id, kept);
             inputs.read(code.body.rows, operation);
             for (let input: uint32 = 0; input < inputs.count(); input += 1) {
                 const slot = inputs.at(input).slot;
@@ -74,6 +74,10 @@ export class Literals {
 
     // Whether the operation is part of a literal.
     has(id: OperationId): boolean { return this.parts.at(id.position) !== 0; }
+
+    // For reordered records only, walk back from the end through the field writes.
+    reordered(end: OperationId): boolean { return this.parts.at(end.position) === 2; }
+    previous(id: OperationId): OperationId { return new Id<OperationRow>(this.prior.at(id.position) - 1); }
 
     // The objects that a release needs at this operation are no literals.
     private stop(this: mut<Literals>, needs: Needs, id: OperationId): void {
@@ -115,23 +119,41 @@ export class Literals {
         if (place.steps.count !== 1 || code.facts.operations.at(id).previous !== null) return null;
         const step = code.body.rows.steps.at(code.body.rows.pool.at(place.steps, 0));
         const next = this.done.at(root.position);
-        if (!is<FieldStep>(step) || step.position !== next || this.last.at(root.position) === 0) return null;
+        if (!is<FieldStep>(step) || step.position >= this.fields.at(root.position) || this.last.at(root.position) === 0) return null;
         this.done.replace(root.position, next + 1);
         return root;
     }
 
     // A name that a write inside a `try` gives to a value is not visible outside of it.
-    private complete(this: mut<Literals>, code: Verified, levels: Levels, outline: Outline, id: OperationId, object: SlotId): void {
+    private complete(this: mut<Literals>, source: Source, levels: Levels, outline: Outline, id: OperationId, object: SlotId): void {
+        const code: borrow<Verified> = source.code;
         this.last.replace(object.position, 0);
         if (this.done.at(object.position) !== this.fields.at(object.position) || outline.finalized(code.body.rows, id)) return;
         const block = levels.operation(id).block;
+        const record = source.layout.shapes.object(source.slot(object).type).form === null;
+        let remaining = this.fields.at(object.position);
+        let seen = zeros(record ? remaining : 0);
+        let moved = false;
         for (let part = this.prior.at(id.position); part !== 0; part = this.prior.at(part - 1)) {
             const inside = levels.operation(new Id<OperationRow>(part - 1)).block;
             // `Begin` writes nothing, so a `try` can end after it.
             const begins = this.prior.at(part - 1) === 0;
             if (!levels.opens(inside, block) && !(begins && levels.opens(block, inside))) return;
+            if (begins) continue;
+            const write = code.body.rows.operations.at(new Id<OperationRow>(part - 1)).operation;
+            if (!is<Write>(write)) return;
+            const place = code.body.rows.places.at(write.place);
+            const field = code.body.rows.steps.at(code.body.rows.pool.at(place.steps, 0));
+            if (!is<FieldStep>(field)) return;
+            remaining -= 1;
+            if (record) {
+                if (seen.at(field.position) !== 0) return;
+                seen.replace(field.position, 1);
+                if (field.position !== remaining) moved = true;
+            } else if (field.position !== remaining) return;
         }
         for (let part = id.position + 1; part !== 0; part = this.prior.at(part - 1)) this.parts.replace(part - 1, 1);
+        if (moved) this.parts.replace(id.position, 2);
     }
 }
 

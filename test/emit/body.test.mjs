@@ -89,130 +89,151 @@ test("the test of an arm fits the form of the union", async () => {
 
 class Left { constructor(kind, mark, value) { this.kind = kind; this.mark = mark; this.value = value; } }
 
+function randomStep(state, action) { state.list.push(action); }
+
+function randomOperand(state) {
+    return state.pick(4) === 0 ? state.pick(9) : [state.locals[state.pick(state.locals.length)]];
+}
+
+function randomValue(slots, place) { return typeof place === "number" ? place : slots[place[0]]; }
+
+function randomGather(state, write) {
+    const outside = state.list;
+    state.list = [];
+    write();
+    const inside = state.list;
+    state.list = outside;
+    return inside;
+}
+
+function randomComputed(state, name, left, right) {
+    const result = state.code.compute(state.code.temporary(state.int32), name, left, right);
+    randomStep(state, slots => {
+        const [a, b] = [randomValue(slots, left), randomValue(slots, right)].map(BigInt);
+        const exact = name === "Add" ? a + b : name === "Subtract" ? a - b : a * b;
+        if (exact !== BigInt.asIntN(32, exact)) throw new RangeError(name);
+        slots[result] = Number(exact);
+    });
+    return result;
+}
+
+function randomExpression(state, depth) {
+    if (depth === 0 || state.pick(4) === 0) {
+        const from = [state.locals[state.pick(state.locals.length)]], result = state.code.copy(state.code.temporary(state.int32), from);
+        randomStep(state, slots => { slots[result] = slots[from[0]]; });
+        return result;
+    }
+    if (state.pick(5) === 0) {
+        const test = randomCondition(state), result = state.code.temporary(state.int32);
+        const side = () => { const from = randomExpression(state, depth - 1); state.code.write([result], from); randomStep(state, slots => { slots[result] = slots[from]; }); };
+        let yes, no;
+        state.code.choose([test], () => { yes = randomGather(state, side); }, () => { no = randomGather(state, side); });
+        randomStep(state, slots => execute(slots[test] ? yes : no, slots));
+        return result;
+    }
+    const left = randomExpression(state, depth - 1), right = state.pick(2) ? [randomExpression(state, depth - 1)] : randomOperand(state);
+    return randomComputed(state, ["Add", "Subtract", "Multiply"][state.pick(3)], [left], right);
+}
+
+function randomCondition(state) {
+    const left = randomOperand(state), right = randomOperand(state), name = state.pick(2) ? "less" : "equal", result = state.code.compare(state.code.temporary(state.truth), name, left, right);
+    randomStep(state, slots => { const [a, b] = [randomValue(slots, left), randomValue(slots, right)]; slots[result] = name === "less" ? a < b : a === b; });
+    if (state.pick(3)) return result;
+    const other = state.code.negate(state.code.temporary(state.truth), [result]);
+    randomStep(state, slots => { slots[other] = !slots[result]; });
+    return other;
+}
+
+function randomStore(state, local) {
+    const from = randomExpression(state, 3);
+    state.code.write([local], from);
+    randomStep(state, slots => { slots[local] = slots[from]; });
+}
+
+function randomStatement(state, depth, loops) {
+    const kind = state.pick(depth === 0 ? 3 : 7);
+    if (kind < 2) return randomStore(state, state.locals[state.pick(state.locals.length)]);
+    if (kind === 2) {
+        const local = state.code.local(state.int32);
+        randomStore(state, local);
+        state.locals.push(local);
+        return;
+    }
+    if (kind < 5) {
+        const test = randomCondition(state), last = state.pick(4), mark = loops[state.pick(loops.length)];
+        let yes, no;
+        state.code.choose([test], () => { yes = randomGather(state, () => { randomBlock(state, depth - 1, loops); if (last < 2) randomLeave(state, last, mark); }); },
+            state.pick(2) ? () => { no = randomGather(state, () => randomBlock(state, depth - 1, loops)); } : () => { no = []; });
+        randomStep(state, slots => execute(slots[test] ? yes : no, slots));
+        return;
+    }
+    randomRepeat(state, depth, loops);
+}
+
+function randomLeave(state, kind, mark) {
+    if (kind === 0 || mark === undefined) {
+        const from = randomExpression(state, 1);
+        state.code.leave(state.out, from);
+        randomStep(state, slots => { throw new Left("return", null, slots[from]); });
+    } else if (state.pick(2)) { state.code.break(mark); randomStep(state, () => { throw new Left("break", mark); }); }
+    else { state.code.continue(mark); randomStep(state, () => { throw new Left("continue", mark); }); }
+}
+
+// Ends after a few rounds, because nothing else writes the counter.
+function randomRepeat(state, depth, loops) {
+    const rounds = state.code.local(state.int32), limit = state.pick(4), body = [], after = [];
+    const zero = randomComputed(state, "Subtract", 1, 1);
+    state.code.write([rounds], zero);
+    randomStep(state, slots => { slots[rounds] = slots[zero]; });
+    let loop;
+    state.code.loop(mark => {
+        loop = mark;
+        body.push(...randomGather(state, () => {
+            const test = state.code.compare(state.code.temporary(state.truth), "less", [rounds], limit);
+            randomStep(state, slots => { slots[test] = slots[rounds] < limit; });
+            state.code.choose([test], () => {}, () => state.code.break(mark));
+            randomStep(state, slots => { if (!slots[test]) throw new Left("break", mark); });
+            randomBlock(state, depth - 1, [...loops, mark]);
+        }));
+    }, () => {
+        after.push(...randomGather(state, () => {
+            const next = randomComputed(state, "Add", [rounds], 1);
+            state.code.write([rounds], next);
+            randomStep(state, slots => { slots[rounds] = slots[next]; });
+            if (state.pick(3) === 0) randomStore(state, state.locals[state.pick(state.locals.length)]);
+        }));
+    });
+    randomStep(state, slots => {
+        for (;;) {
+            try { execute(body, slots); } catch (left) {
+                if (!(left instanceof Left) || left.mark !== loop) throw left;
+                if (left.kind === "break") return;
+            }
+            execute(after, slots);
+        }
+    });
+}
+
+function randomBlock(state, depth, loops) {
+    const known = state.locals.length;
+    for (let count = 1 + state.pick(3); count > 0; count -= 1) randomStatement(state, depth, loops);
+    state.locals.length = known;
+}
+
 // Writes a body and at the same time an interpreter of it: a list of steps on an array of slots.
 function randomBody(program, code, seed) {
     const source = random(seed), pick = count => source.next().value % count;
     const { int32, truth } = program, locals = [], out = code.output(int32), first = [code.input(int32), code.input(int32)];
-    let list = [];
-    const step = action => list.push(action);
-    const operand = () => { const place = pick(4) === 0 ? pick(9) : [locals[pick(locals.length)]]; return place; };
-    const value = (slots, place) => typeof place === "number" ? place : slots[place[0]];
-    const gather = write => { const outside = list; list = []; write(); const inside = list; list = outside; return inside; };
+    const state = { code, pick, int32, truth, locals, out, list: [] };
     for (const input of first) {
         const local = code.local(int32);
         code.copy(local, [input]);
-        step(slots => { slots[local] = slots[input]; });
+        randomStep(state, slots => { slots[local] = slots[input]; });
         locals.push(local);
     }
-    function computed(name, left, right) {
-        const result = code.compute(code.temporary(int32), name, left, right);
-        step(slots => {
-            const [a, b] = [value(slots, left), value(slots, right)].map(BigInt);
-            const exact = name === "Add" ? a + b : name === "Subtract" ? a - b : a * b;
-            if (exact !== BigInt.asIntN(32, exact)) throw new RangeError(name);
-            slots[result] = Number(exact);
-        });
-        return result;
-    }
-    function expression(depth) {
-        if (depth === 0 || pick(4) === 0) {
-            const from = [locals[pick(locals.length)]], result = code.copy(code.temporary(int32), from);
-            step(slots => { slots[result] = slots[from[0]]; });
-            return result;
-        }
-        if (pick(5) === 0) {
-            const test = condition(), result = code.temporary(int32);
-            const side = () => { const from = expression(depth - 1); code.write([result], from); step(slots => { slots[result] = slots[from]; }); };
-            let yes, no;
-            code.choose([test], () => { yes = gather(side); }, () => { no = gather(side); });
-            step(slots => execute(slots[test] ? yes : no, slots));
-            return result;
-        }
-        const left = expression(depth - 1), right = pick(2) ? [expression(depth - 1)] : operand();
-        return computed(["Add", "Subtract", "Multiply"][pick(3)], [left], right);
-    }
-    function condition() {
-        const left = operand(), right = operand(), name = pick(2) ? "less" : "equal", result = code.compare(code.temporary(truth), name, left, right);
-        step(slots => { const [a, b] = [value(slots, left), value(slots, right)]; slots[result] = name === "less" ? a < b : a === b; });
-        if (pick(3)) return result;
-        const other = code.negate(code.temporary(truth), [result]);
-        step(slots => { slots[other] = !slots[result]; });
-        return other;
-    }
-    function store(local) {
-        const from = expression(3);
-        code.write([local], from);
-        step(slots => { slots[local] = slots[from]; });
-    }
-    function statement(depth, loops) {
-        const kind = pick(depth === 0 ? 3 : 7);
-        if (kind < 2) return store(locals[pick(locals.length)]);
-        if (kind === 2) {
-            const local = code.local(int32);
-            store(local);
-            locals.push(local);
-            return;
-        }
-        if (kind < 5) {
-            const test = condition(), last = pick(4), mark = loops[pick(loops.length)];
-            let yes, no;
-            code.choose([test], () => { yes = gather(() => { block(depth - 1, loops); if (last < 2) leave(last, mark); }); },
-                pick(2) ? () => { no = gather(() => block(depth - 1, loops)); } : () => { no = []; });
-            step(slots => execute(slots[test] ? yes : no, slots));
-            return;
-        }
-        repeat(depth, loops);
-    }
-    function leave(kind, mark) {
-        if (kind === 0 || mark === undefined) {
-            const from = expression(1);
-            code.leave(out, from);
-            step(slots => { throw new Left("return", null, slots[from]); });
-        } else if (pick(2)) { code.break(mark); step(() => { throw new Left("break", mark); }); }
-        else { code.continue(mark); step(() => { throw new Left("continue", mark); }); }
-    }
-    // Ends after a few rounds, because nothing else writes the counter.
-    function repeat(depth, loops) {
-        const rounds = code.local(int32), limit = pick(4), body = [], after = [];
-        const zero = computed("Subtract", 1, 1);
-        code.write([rounds], zero);
-        step(slots => { slots[rounds] = slots[zero]; });
-        let loop;
-        code.loop(mark => {
-            loop = mark;
-            body.push(...gather(() => {
-                const test = code.compare(code.temporary(truth), "less", [rounds], limit);
-                step(slots => { slots[test] = slots[rounds] < limit; });
-                code.choose([test], () => {}, () => code.break(mark));
-                step(slots => { if (!slots[test]) throw new Left("break", mark); });
-                block(depth - 1, [...loops, mark]);
-            }));
-        }, () => {
-            after.push(...gather(() => {
-                const next = computed("Add", [rounds], 1);
-                code.write([rounds], next);
-                step(slots => { slots[rounds] = slots[next]; });
-                if (pick(3) === 0) store(locals[pick(locals.length)]);
-            }));
-        });
-        step(slots => {
-            for (;;) {
-                try { execute(body, slots); } catch (left) {
-                    if (!(left instanceof Left) || left.mark !== loop) throw left;
-                    if (left.kind === "break") return;
-                }
-                execute(after, slots);
-            }
-        });
-    }
-    function block(depth, loops) {
-        const known = locals.length;
-        for (let count = 1 + pick(3); count > 0; count -= 1) statement(depth, loops);
-        locals.length = known;
-    }
-    block(3, []);
-    leave(0);
-    const main = list;
+    randomBlock(state, 3, []);
+    randomLeave(state, 0);
+    const main = state.list;
     return { out, interpret(a, b) {
         const slots = [];
         slots[first[0]] = a; slots[first[1]] = b;

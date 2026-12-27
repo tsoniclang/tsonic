@@ -1,3 +1,10 @@
+import { Await, Background } from "@core/operations/control";
+import { wholeSlot } from "@core/bodies/fillers";
+import { Write } from "@core/operations/transfer";
+import { isResult, type Slot, type SlotId } from "@core/storage/slot";
+import type { Outline } from "@program/rows/outline";
+import { kindTask } from "@types/domains/domains";
+import { runtimeObserved } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "@core/operations/call";
@@ -8,11 +15,12 @@ import { appends, type BuiltIn, builtAtomic, builtError, builtErrorText, builtLo
     builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyList, familyMap, familyText } from "@types/builtins/operations";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { rowCount } from "@platform/list";
 import type { Loans } from "../../layout/loans/addresses.js";
 import { MapShape, replaceable } from "../../layout/model/shape.js";
-import type { Expression } from "../../tree/expression.js";
+import { type Expression, Sequence } from "../../tree/expression.js";
 import { intrinsicError } from "../../tree/intrinsic.js";
-import { create1, type ExpressionId, invoke, member, reference } from "../frame/expression.js";
+import { create1, type ExpressionId, invoke, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import { append, listCall, reusesList } from "./list.js";
@@ -115,6 +123,12 @@ function method(frame: mut<Frame>, source: Source, operation: Call, target: Slot
     return member(frame.link.tree, value, memberName(source.layout, seen, target.position));
 }
 
+// Static inputs can also have ordinary uses. Only the native operation loses its callable.
+function kernel(source: Source, target: Target, position: uint32): boolean {
+    if (!is<Id<ExternalKey>>(target) || rowCount(source.program.kernels.launches) === 0) return false;
+    return source.program.rows.externals.at(target).rules.input(position).calls.kernel;
+}
+
 function invocation(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
     const target = operation.target;
     let inputs = new IdList<Expression>();
@@ -122,7 +136,13 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call): Express
     const called = is<SlotTarget>(target) ? method(frame, source, operation, target, inputs) : callee(frame, source, target);
     for (let position = start; position < operation.inputs.count; position += 1) {
         const value = incoming(frame, source, inputAt(source, operation, position), inputNode(source, operation, position));
-        add(inputs, value);
+        if (kernel(source, target, position)) {
+            let parts = new IdList<Expression>();
+            parts.append(value.value);
+            parts.append(nothing(frame.link.tree));
+            const run = frame.link.tree.expressions.run(parts);
+            inputs.append(frame.link.tree.expressions.add(new Sequence(run)));
+        } else add(inputs, value);
     }
     const node = resultNode(source, operation);
     if (node !== null && source.layout.loans.addressed(node) && source.layout.loans.key(node) === null) {
@@ -178,7 +198,28 @@ function replace(frame: mut<Frame>, source: Source, homes: Homes, operation: Cal
     assign(frame, place, value);
 }
 
-export function call(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, operation: Call): void {
+// The producer can omit an observer only for a direct transfer in this block.
+function storedTask(source: Source, outline: Outline, id: OperationId, slot: SlotId): boolean {
+    const row = source.slot(slot);
+    if (!row.content.owned() || !source.program.types.kind(row.type).same(kindTask)) return false;
+    const next = outline.following(source.code.body.rows, id);
+    if (next === null) return true;
+    const operation = source.code.body.rows.operations.at(next).operation;
+    if (is<Background>(operation)) return !operation.value.same(slot);
+    if (is<Write>(operation)) {
+        const value = operation.value;
+        const to = wholeSlot(source.code.body.rows, operation.place);
+        if (to === null || !is<Id<Slot>>(value) || !value.same(slot)) return true;
+        return !isResult(source.slot(to));
+    }
+    if (!is<Await>(operation)) return true;
+    const task = operation.task;
+    return !is<Id<Slot>>(task) || !task.same(slot);
+}
+
+export function call(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, outline: Outline): void {
+    const operation = source.code.body.rows.operations.at(id).operation;
+    if (!is<Call>(operation)) throw new Error("Expected a call");
     if (replacedBy(source.code.body.rows, operation) !== null) {
         replace(frame, source, homes, operation);
         return;
@@ -191,6 +232,7 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
         frame.effect(value);
         return;
     }
-    const stored = returned(frame, source, operation, value);
+    const kept = storedTask(source, outline, id, result) ? frame.link.invoke1(runtimeObserved, value) : value;
+    const stored = returned(frame, source, operation, kept);
     give(frame, source, homes, result, stored);
 }

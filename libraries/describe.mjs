@@ -105,8 +105,8 @@ class Description {
         // A package that has only types has nothing to load.
         const access = library.format === null ? null : { module: library.native, types: library.types, ...found.access };
         if (symbol.flags & (S.Enum | S.EnumMember)) return leave("an enumeration");
-        if (found.value !== undefined) return this.#joined(row, found, access, name, at, leave);
-        if (symbol.flags & (S.Class | S.Interface | S.TypeAlias)) this.#type(row, symbol, access, name, at, leave);
+        if (found.value !== undefined) return this.#joined(row, found, access, at, leave);
+        if (symbol.flags & (S.Class | S.Interface | S.TypeAlias)) this.#type(row, symbol, { access, at, leave });
         if (symbol.flags & S.Class || (symbol.flags & (S.Value | S.Accessor)) === 0) {
             if ((symbol.flags & (S.Class | S.Interface | S.TypeAlias)) === 0) leave(symbol.flags & S.Namespace ? "a namespace" : "no function, type or value");
             return;
@@ -116,29 +116,30 @@ class Description {
         if (made.length > 0) {
             if (symbol.flags & (S.Interface | S.TypeAlias)) return;
             const result = made[0].getReturnType().symbol;
-            if (result?.name === name && result.flags & (S.Class | S.Interface)) return this.#type(row, result, access, name, at, leave, type);
-            return this.#operations(row, exported, name, own => this.#calls(row, null, own, made, "new", access, at, null));
+            if (result?.name === name && result.flags & (S.Class | S.Interface)) return this.#type(row, result, { access, at, leave }, type);
+            return this.#operations(row, exported, name, own => this.#calls(row, null, own, made, { kind: "new", access, at, receiver: null }));
         }
         if (symbol.flags & (S.Interface | S.TypeAlias)) return leave("a value with the name of a type");
-        if (signatures.length > 0) return this.#operations(row, exported, name, own => this.#calls(row, null, own, signatures, "function", access, at, null));
+        if (signatures.length > 0) return this.#operations(row, exported, name, own => this.#calls(row, null, own, signatures, { kind: "function", access, at, receiver: null }));
         if ((symbol.flags & (S.Variable | S.Property | S.Accessor)) === 0) return leave("a namespace");
         // Only the object that a module exports as a whole can be written to.
         const writable = access.how === "member" && (symbol.flags & S.Property) !== 0;
-        this.#operations(row, exported, name, own => this.#value(row, null, own, symbol, type, access, at, writable));
+        this.#operations(row, exported, name, own => this.#value(row, null, own, { symbol, type }, { access, at, writable }));
     }
 
     // A type and a value that have one name and are declared apart. They are one class if the value makes objects of the type.
-    #joined(row, { symbol, value }, access, name, at, leave) {
+    #joined(row, { symbol, value }, access, at, leave) {
         const type = this.checker.getTypeOfSymbol(value.symbol), made = type.getConstructSignatures()[0]?.getReturnType().symbol === this.checker.getDeclaredTypeOfSymbol(symbol).symbol;
         if (!made) leave("a value with the name of a type");
-        this.#type(row, symbol, access === null ? null : { ...access, ...value.access }, name, at, leave, made ? type : null);
+        this.#type(row, symbol, { access: access === null ? null : { ...access, ...value.access }, at, leave }, made ? type : null);
     }
 
     // A type that a program imports. The module where it is declared describes it.
-    #type(row, symbol, access, name, at, leave, value = null) {
+    #type(row, symbol, options, value = null) {
+        const { access, at, leave } = options, name = at.name;
         const type = this.forms.choices.bare(this.checker.getDeclaredTypeOfSymbol(symbol)), alias = (symbol.flags & S.TypeAlias) !== 0;
         if (alias && type.symbol !== undefined && type.symbol !== symbol && type.symbol.flags & (S.Class | S.Interface) && this.checker.getTypeArguments(type).length === 0) {
-            return this.#type(row, type.symbol, access, name, at, leave, value);
+            return this.#type(row, type.symbol, options, value);
         }
         const text = this.#declared(type, { ...at, generics: new Generics() });
         if (text === null) return leave("a type without a form: " + this.forms.native(type));
@@ -159,13 +160,13 @@ class Description {
     }
 
     // All calls of one name. `receiver` is the type of the object with which the output calls it, or null.
-    #calls(row, owner, name, signatures, kind, access, at, receiver) {
-        const answer = calls(this.forms, signatures, at, receiver);
+    #calls(row, owner, name, signatures, site) {
+        const answer = calls(this.forms, signatures, site.at, site.receiver);
         for (const item of answer.omitted) {
             for (const known of item.inputs?.flat() ?? []) if (known.text !== undefined) this.#need(known.text);
             this.#omit(row, owner, name, item.inputs, item.reason);
         }
-        for (const call of answer.calls) this.#operation(row, owner, name, call, kind, access);
+        for (const call of answer.calls) this.#operation(row, owner, name, call, site);
     }
 
     // The texts of the inputs still have the keys of types here, so the id does not depend on the names in a module.
@@ -178,7 +179,7 @@ class Description {
     }
 
     // One callable declaration with its facts and its link.
-    #operation(row, owner, name, call, kind, access) {
+    #operation(row, owner, name, call, { kind, access }) {
         const { result } = call, { texts, text: own, origin, owned } = given(call.inputs, result, call.open);
         const self = owned && (kind === "method" || kind === "read") && owner !== null ? ["this: owned<" + owner.type + ">"] : [];
         const text = "(" + [...self, ...call.inputs.map((item, index) => (item.rest ? "..." : "") + item.name + ": " + texts[index])].join(", ") + ")";
@@ -209,16 +210,16 @@ class Description {
     #add(row, owner, item) { if (owner === null) row.items.push(item); else owner.item.members.push(item); }
 
     // A value or a field: a function that reads it, and one for each type that can be written.
-    #value(row, owner, name, symbol, type, access, at, writable) {
+    #value(row, owner, name, { symbol, type }, { access, at, writable }) {
         const lacking = (symbol.flags & S.Method) !== 0;
         const read = lacking ? { text: null, reason: "a method that the object can lack" } : this.forms.take(type, inside(at, "result"));
         const call = (inputs, result) => ({ signature: 0, open: [], inputs, result });
         if (read.text === null || read.text === "never") this.#omit(row, owner, name, [], "it is " + (read.reason ?? "never there"));
-        else if (read.text !== "void") this.#operation(row, owner, name, call([], read), "read", access);
+        else if (read.text !== "void") this.#operation(row, owner, name, call([], read), { kind: "read", access });
         if (!writable || ts.getCombinedModifierFlags(symbol.valueDeclaration ?? symbol.declarations?.[0] ?? {}) & ts.ModifierFlags.Readonly) return;
         if (symbol.flags & S.GetAccessor && !(symbol.flags & S.SetAccessor)) return;
         const { forms, others } = missing(required(this.forms.give(type, inside(at, "value")))), nothing = { text: "void", kind: "void", convert: { kind: "same" } };
-        for (const form of forms) this.#operation(row, owner, name, call([{ name: "value", ...form }], nothing), "write", access);
+        for (const form of forms) this.#operation(row, owner, name, call([{ name: "value", ...form }], nothing), { kind: "write", access });
         if (others.length > 0) this.#omit(row, owner, name, [others], "it can be " + others.map(item => item.native).join(" or "));
     }
 
@@ -272,11 +273,11 @@ class Description {
             const abstract = value.type.symbol?.valueDeclaration !== undefined && (ts.getCombinedModifierFlags(value.type.symbol.valueDeclaration) & ts.ModifierFlags.Abstract) !== 0;
             if (value.access === null) leave("constructor", unloaded);
             else if (made.length === 0 || abstract) leave("constructor", "no constructor that a program can call");
-            else this.#maker(row, own, type, made, value.access, at);
+            else this.#maker(row, own, type, made, { access: value.access, at });
             for (const item of value.access === null ? [] : checker.getPropertiesOfType(value.type)) {
                 if (!this.spelled.has(item.name) || item.flags & S.Prototype || hidden(item)) continue;
                 const shape = checker.getTypeOfSymbol(item), signatures = shape.getCallSignatures();
-                if (signatures.length > 0) this.#calls(row, own, item.name, signatures, "static", value.access, { ...at, name: at.name + "_" + item.name }, value.type);
+                if (signatures.length > 0) this.#calls(row, own, item.name, signatures, { kind: "static", access: value.access, at: { ...at, name: at.name + "_" + item.name }, receiver: value.type });
                 else leave(item.name, "a value of the class");
             }
         }
@@ -285,26 +286,26 @@ class Description {
             if (!this.spelled.has(item.name) || !isName(item.name) || item.name === "constructor" || hidden(item)) continue;
             const shape = checker.getTypeOfSymbol(item), place = { ...at, name: at.name + "_" + item.name };
             const present = checker.getNonNullableType(shape), signatures = present.getCallSignatures();
-            if (signatures.length > 0 && present === shape) this.#calls(row, own, item.name, signatures, "method", access, place, type.type);
-            else this.#value(row, own, item.name, item, shape, access, place, true);
+            if (signatures.length > 0 && present === shape) this.#calls(row, own, item.name, signatures, { kind: "method", access, at: place, receiver: type.type });
+            else this.#value(row, own, item.name, { symbol: item, type: shape }, { access, at: place, writable: true });
         }
         const base = this.spelled.has("asBase") ? this.forms.choices.base(type.type) ?? this.forms.promiseIn(type.type) : undefined;
         if (base !== undefined) {
             const made = this.forms.take(base, inside(at, "asBase"));
             if (made.text === null) leave("asBase", made.reason);
-            else this.#operation(row, own, "asBase", { signature: 0, open: [], inputs: [], result: made }, "base", access);
+            else this.#operation(row, own, "asBase", { signature: 0, open: [], inputs: [], result: made }, { kind: "base", access });
         }
     }
 
     // The type parameters of a constructor are those of its class. The program makes the choice for the bounds.
-    #maker(row, owner, type, signatures, access, at) {
+    #maker(row, owner, type, signatures, { access, at }) {
         const place = { ...at, name: at.name + "_constructor" };
         const own = (type.type.target ?? type.type).typeParameters, given = type.type.target === undefined || type.type.target === type.type ? null : this.checker.getTypeArguments(type.type);
         const fresh = signatures.some(item => item.typeParameters !== undefined && item.typeParameters.length !== own?.length);
         if (fresh) { this.#omit(row, type, "constructor", null, "a constructor with type parameters of its own"); return; }
         const rows = new Map(type.generics.rows);
         for (const item of signatures) for (const [index, parameter] of (item.typeParameters ?? []).entries()) rows.set(parameter, { type: given === null ? type.generics.rows.get(own[index]).type : given[index], loose: false, exact: true });
-        this.#calls(row, owner, "constructor", signatures, "new", access, { ...place, generics: new Generics(type.type, rows) }, null);
+        this.#calls(row, owner, "constructor", signatures, { kind: "new", access, at: { ...place, generics: new Generics(type.type, rows) }, receiver: null });
     }
 
     // Writes the names of the types in each module. A name that the module has already gets a number.

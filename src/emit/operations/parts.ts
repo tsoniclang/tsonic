@@ -10,8 +10,9 @@ import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "@plat
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
 import { Choice, Element, type Expression } from "../../tree/expression.js";
+import { intrinsicArrayFrom } from "../../tree/intrinsic.js";
 import { operatorLess } from "../../tree/operator.js";
-import { binary, type ExpressionId, integer, invoke, list, member, nothing } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, list, member, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import { behind, fieldRow, operand, slotValue, Stored } from "../values/place.js";
@@ -90,6 +91,13 @@ class Elements implements ImplicitlyCopyable {
 
     // A list of the elements from `start` on. It is the object itself, unless another owner can have that one too.
     rest(frame: mut<Frame>, source: Source, start: uint32): ExpressionId {
+        const shape = source.layout.shapes.at(this.type);
+        if (is<ArrayShape>(shape) && shape.half) {
+            const take = member(frame.link.tree, this.object, "subarray");
+            const begin = integer(frame.link.tree, start);
+            const view = invoke1(frame.link.tree, take, begin);
+            return intrinsic1(frame.link.tree, intrinsicArrayFrom, view);
+        }
         if ((this.packed && !this.grows) || source.layout.fixed.fixed(this.type)) return this.copied(frame, start);
         if (start === 0) return this.object;
         let inputs = new IdList<Expression>();

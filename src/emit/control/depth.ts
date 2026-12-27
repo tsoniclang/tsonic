@@ -35,6 +35,7 @@ export function tooDeep(program: Program, bodies: BodyList, instance: InstanceId
         for (let position: uint32 = 0; position < level.block.count; position += 1) {
             const row = rows.operations.at(rows.operation(level.block, position));
             const operation = row.operation;
+            if (is<ClosureBuild>(operation) && program.kernels.deviceOnly(bodies.closure(operation.body))) continue;
             const inside: List<Block> = blocksOf(operation);
             const closes = is<ClosureBuild>(operation);
             if (rowCount(inside) === 0 && !closes) continue;

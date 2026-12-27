@@ -1,14 +1,16 @@
+import { declarations } from "./declarations.js";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { emitModule } from "../emit/module.js";
+import { checkAttributes, emitModule } from "../emit/module.js";
 import { libraryTask } from "@names/declarations/standard";
 import { LibraryType } from "@types/rows/type-rows";
 import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { RuntimeFiles } from "../runtime/files.js";
 import { InternalError } from "../selection/diagnostic.js";
+import { checkAsync } from "../selection/async.js";
 import { checkEntries } from "../selection/entries.js";
 import { selectExports } from "../selection/exports.js";
 import { selectLinks } from "../selection/library.js";
@@ -19,7 +21,7 @@ import { type JavaScriptOptions, type Profile, profileWorker } from "../selectio
 import { Reach } from "@program/targets/reach";
 import { JavaScriptFile } from "./files.js";
 import { bindingRows, exportRows, type JavaScriptBinding, type JavaScriptExport } from "./manifest.js";
-import { startFile, startPath } from "./start.js";
+import { startModule, startPath } from "./start.js";
 
 // The thread that the output is for, and the file that starts an application.
 export class Startup implements ImplicitlyCopyable {
@@ -33,6 +35,7 @@ export class Startup implements ImplicitlyCopyable {
 }
 
 export class JavaScriptProject {
+    declarations: List<JavaScriptFile>;
     readonly files: List<JavaScriptFile>;
     // The names of the runtime files that the caller copies.
     readonly runtime: List<string>;
@@ -43,6 +46,7 @@ export class JavaScriptProject {
 
     constructor(files: owned<List<JavaScriptFile>>, runtime: owned<List<string>>, startup: Startup,
         exports: owned<List<JavaScriptExport>>, bindings: owned<List<JavaScriptBinding>>) {
+        this.declarations = createList<JavaScriptFile>();
         this.files = move(files);
         this.runtime = move(runtime);
         this.profile = startup.profile;
@@ -90,12 +94,16 @@ function translate(program: Program, layout: Layout, links: Links, runtime: mut<
 export function emitProject(program: Program, options: JavaScriptOptions): JavaScriptEmission {
     const publications = selectExports(program, options);
     if (is<Refusal>(publications)) return refused(publications);
+    const attribute = checkAttributes(program);
+    if (attribute !== null) return refused(attribute);
     const reach = new Reach(program, publications.rows);
-    const layout = new Layout(program, options.profile.same(profileWorker));
+    const layout = new Layout(program, options.profile.same(profileWorker), options.test);
     const functions = selectLinks(program, layout.shapes, reach.externals, reach.origins, options.links);
     if (is<Refusal>(functions)) return refused(functions);
     const owner = checkOwners(program, layout);
     if (owner !== null) return refused(owner);
+    const waiting = checkAsync(program, layout, reach);
+    if (waiting !== null) return refused(waiting);
     const modules = new OutputModules(program, publications.rows, reach);
     const links = new Links(program, publications.rows, reach, move(modules), move(functions));
     const entry = checkEntries(program, layout, publications.rows);
@@ -114,9 +122,11 @@ export function emitProject(program: Program, options: JavaScriptOptions): JavaS
         // The body of an `async` function has no result itself, so the signature says it.
         const result = program.types.at(program.rows.instances.at(main.instance).signature.result).shape;
         const waits = is<LibraryType>(result) && result.family.same(libraryTask);
-        appendRow(files, startFile(runtime, rowAt(exports, 0), waits));
+        appendRow(files, startModule(rowAt(exports, 0), waits));
     }
     const startup = new Startup(options.profile, application ? startPath : null);
     const bindings = bindingRows(program, reach.externals, links.functions.rows);
-    return new JavaScriptEmission(new JavaScriptProject(move(files), runtimeNames(runtime), startup, move(exports), move(bindings)), null, null);
+    let project = new JavaScriptProject(move(files), runtimeNames(runtime), startup, move(exports), move(bindings));
+    if (!application) project.declarations = declarations(program, layout, links.modules, publications.rows, project.exports);
+    return new JavaScriptEmission(move(project), null, null);
 }

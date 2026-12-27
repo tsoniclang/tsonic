@@ -7,7 +7,7 @@ What was measured with JavaScript. The other parts refer to the ids.
 - **Version:** Node 26.13.1.
 - **Computer:** Linux x64, AMD Ryzen 9 5900X. Other work ran on it at the same time, so small differences mean nothing.
 - **J1 to J12** are small programs in JavaScript, written by hand in the planned form. J1, J2 and J4 ran in a process of their own for each case, and the middle one of three runs counts. **These programs were not kept.** Their numbers were reasons for a form, and nobody can repeat them exactly. Where a decision depends on one again, it is measured again with a program in `test/cost`.
-- **J13 to J15** can be repeated. Their programs are in [test/cost](../../test/cost/README.md).
+- **J13 to J17** record earlier comparisons. Only the compiler comparison still has its original runner. Current comparisons use [one timing procedure](../../test/cost/README.md).
 
 ## 2. Results
 
@@ -25,11 +25,11 @@ What was measured with JavaScript. The other parts refer to the ids.
 | J10 | checks | in place 2.15 ns a round, helper functions in the module 3.18, imported 3.63 | not kept |
 | J11 | releases after an error, two owners | 6.1 to 10.1 ns for five forms, close to the noise | not kept |
 | J12 | nested closures | 512 inside each other take about 70 % of the default stack | not kept |
-| J13 | loops against the same by hand | 0.50 to 2.40 times. The largest is `location`, a call that changes a field through a loan; `dispatch`, a call through an interface, has 2.01. | `test/cost/run.mjs`; the table is in its README |
+| J13 | loops against the same by hand | 0.50 to 2.40 times. The largest is `location`, a call that changes a field through a loan; `dispatch`, a call through an interface, has 2.01. | recorded before the timing probes were consolidated |
 | J14 | the compiler on its own source, against 0.2.0 | check 1.17 times, emission 0.49 times, output 0.85 times | the README of `test/cost` |
-| J15 | the release of a chain of nodes with a call inside the other for each node | 1,000 and 5,000 nodes are released. Longer ones end with a `RangeError`: 8,000 in a new process, 100,000 after the engine has compiled the functions. | as J16, "a call for each node" |
-| J16 | the release of the output, a loop with a list of pending work | for each node 6.8 to 8.3 ns, with the hook after the rest of the chain 20 ns, and 36 with 1,000,000 nodes; a call for each node 7.0 ns; a loop by hand 4.8 to 6.0 ns | `test/cost/chain`: `tsonic-js build` there, then `node call.mjs 1000 100000 1000000` |
-| J17 | closing a chain of tasks in which each one waits for the next | 1,000 are closed, and 10,000 in a new process. Of 100,000 the outer 7,800 to 11,400 are closed, then a `RangeError` arrives. | `test/cost/chain` |
+| J15 | the release of a chain of nodes with a call inside the other for each node | 1,000 and 5,000 nodes are released. Longer ones end with a `RangeError`: 8,000 in a new process, 100,000 after the engine has compiled the functions. | recorded before the timing probes were consolidated |
+| J16 | the release of the output, a loop with a list of pending work | for each node 6.8 to 8.3 ns, with the hook after the rest of the chain 20 ns, and 36 with 1,000,000 nodes; a call for each node 7.0 ns; a loop by hand 4.8 to 6.0 ns | recorded before the timing probes were consolidated |
+| J17 | with the task driver that was replaced by native promises: closing a chain of tasks in which each one waits for the next | 1,000 are closed, and 10,000 in a new process. Of 100,000 the outer 7,800 to 11,400 are closed, then a `RangeError` arrives. | recorded before the timing probes were consolidated |
 | J18 | source maps across several Node releases, including 26.13.1 | the table in [part 9](lld/09-source-maps.md#5-cost) | not kept |
 | J19 | the package built by our compiler and not by 0.2.0 | the build 15.4 s and not 22.6; a check of 645 modules 10.7 to 11.1 s and 8.9 GB allocated, and not 13.1 to 14.0 s and 21.5 GB | `npm run build`, `test/cost/README.md` |
 | J20 | a choice between 4, 8, 16, 32 and 64 constants, as a chain of `if` and as a `switch` | the same time for numbers (1.8 to 7.3 ns), for tags (1.8 to 8.0 ns) and for texts (1.8 to 10.3 ns, where two runs of one form differ more than the forms). Only before the engine has compiled the function are 64 numbers faster with a `switch`, 8 and not 14 ns, and 16 numbers slower, 7 and not 3 ns. | `node test/cost/cases.mjs number 64 switch` |

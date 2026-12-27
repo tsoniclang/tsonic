@@ -19,7 +19,7 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer
 import { always, ByFlag, type Continuation, Either, Flag, FlagChange, type LivePlace, Release, ReleaseList, type ReleaseListId,
     type ReleaseStep, ScopeExit } from "@core/bodies/release";
 import { Run } from "@core/storage/run";
-import { Facts, OperationFacts, Verified } from "@core/bodies/verified";
+import { Facts, OperationFacts, Outcome, Verified } from "@core/bodies/verified";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { appendRow, createList, type List, popRow } from "@platform/list";
 import type { Node } from "@syntax/nodes/node";
@@ -124,10 +124,10 @@ export function fieldStep(draft: mut<Draft>, position: uint32, type: uint32): vo
     draft.steps.append(draft.code.steps.add(new FieldStep(position, typeAt(type))));
 }
 export function elementStep(draft: mut<Draft>, index: uint32, type: uint32): void {
-    draft.steps.append(draft.code.steps.add(new ElementStep(slotAt(index), typeAt(type))));
+    draft.steps.append(draft.code.steps.add(new ElementStep(slotAt(index), typeAt(type), null)));
 }
 export function constantStep(draft: mut<Draft>, index: uint32, type: uint32): void {
-    draft.steps.append(draft.code.steps.add(new ElementStep(new Id<Constant>(index), typeAt(type))));
+    draft.steps.append(draft.code.steps.add(new ElementStep(new Id<Constant>(index), typeAt(type), null)));
 }
 export function armStep(draft: mut<Draft>, type: uint32): void { draft.steps.append(draft.code.steps.add(new ArmStep(typeAt(type)))); }
 export function memberField(draft: mut<Draft>, member: uint32, position: uint32): void {
@@ -268,7 +268,7 @@ export function converts(draft: mut<Draft>, result: uint32, from: string, to: st
 export function bounds(draft: mut<Draft>): void {
     const length = popRow(draft.operands);
     const index = popRow(draft.operands);
-    add(draft, new Bound(index, length, new Id<Node>(0), true));
+    add(draft, new Bound(index, length, new Id<Node>(0), true, false));
 }
 export function compares(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const right = popRow(draft.operands);
@@ -447,7 +447,7 @@ export function plainFacts(facts: mut<Facts>, rows: BodyRows): void {
     const live = facts.pool.run(new IdList<LivePlace>());
     const continuations = facts.pool.run(new IdList<Continuation>());
     while (facts.operations.count() < rows.operations.count()) {
-        facts.operations.append(new OperationFacts(true, true, null, live, continuations));
+        facts.operations.append(new OperationFacts(new Outcome(true, true, true, false), null, live, continuations));
         facts.spare.append(false);
     }
     const exits = facts.pool.run(new IdList<ScopeExit>());
@@ -471,7 +471,7 @@ export function finish(draft: owned<Draft>, result: uint32): Verified {
     const continuations = facts.pool.run(new IdList<Continuation>());
     for (let position: uint32 = 0; position < draft.previous.count(); position += 1) {
         const previous = listAt(draft.previous.at(position));
-        facts.operations.append(new OperationFacts(true, true, previous, live, continuations));
+        facts.operations.append(new OperationFacts(new Outcome(true, true, true, false), previous, live, continuations));
         facts.spare.append(false);
     }
     plainFacts(facts, body.rows);

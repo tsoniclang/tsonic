@@ -159,8 +159,8 @@ test("a program starts with main, and one that gives a task ends with it", () =>
         ["start.mjs", first + maps + load + "main();\n", 0]);
     const waiting = api.start("module0.mjs", "main", true);
     assert.equal(api.fileText(waiting, 0),
-        first + 'import { promiseOf } from "./runtime/promise.mjs";\n' + maps + load + "await promiseOf(main, null);\n");
+        first + maps + load + "await main();\n");
     api.useRuntime(waiting);
     const names = Array.from({ length: api.runtimeCount(waiting) }, (_, position) => api.runtimeName(waiting, position));
-    assert.deepEqual(names, ["promise.mjs", "library.mjs", "mutex.mjs", "fault.mjs", "shared.mjs"]);
+    assert.deepEqual(names, ["mutex.mjs", "fault.mjs", "shared.mjs"]);
 });

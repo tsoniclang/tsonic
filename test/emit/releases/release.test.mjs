@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { Worker } from "node:worker_threads";
 import { arm, field, Program, target } from "../../program/build.mjs";
 import { run } from "../../program/run.mjs";
+import { compile, exercise, text } from "../../support/project.mjs";
 
 // A class with a number, whose hook reports the number.
 function start() {
@@ -11,10 +12,10 @@ function start() {
     const file = program.record("File", { log: [log, "change"], number: int32 });
     const hook = program.code(), it = hook.input(file, "change");
     report(hook, it, file, log);
-    const end = hook.done("end"), task = program.task(int32);
+    const end = hook.done("end"), resource = program.sequence(int32);
     program.cleanup(file, [], end);
-    program.cleanup(task);
-    return { program, int32, log, file, task, end };
+    program.cleanup(resource);
+    return { program, int32, log, file, resource, end };
 }
 function report(code, it, type, log) {
     const { int32 } = code.program, number = code.copy(code.temporary(int32), [it, target(type), field(1, int32)]);
@@ -34,19 +35,19 @@ function host() {
     const trace = [], log = { set text(value) { trace.push(value); } };
     return {
         trace, log, file: number => ({ log, number }),
-        task: (number, broken = false) => ({ close() { trace.push(number); if (broken) throw new Error("closing " + number); } }),
+        resource: (number, broken = false) => ({ return() { trace.push(number); if (broken) throw new Error("closing " + number); } }),
         seen(action) { trace.length = 0; let error = null; try { action(); } catch (caught) { error = caught.message; } return error === null ? [...trace] : [...trace, error]; },
     };
 }
 
 test("a class releases with its hook first and then its fields, also if one of them fails", async () => {
-    const { program, int32, log, file, task } = start();
-    const both = program.record("Both", { log: [log, "change"], number: int32, file, first: task, second: task });
+    const { program, int32, log, file, resource } = start();
+    const both = program.record("Both", { log: [log, "change"], number: int32, file, first: resource, second: resource });
     const hook = program.code();
     report(hook, hook.input(both, "change"), both, log);
-    program.cleanup(both, [[4, task], [3, task], [2, file]], hook.done("endBoth"));
+    program.cleanup(both, [[4, resource], [3, resource], [2, file]], hook.done("endBoth"));
     drop(program, both);
-    const { api } = await run(program), { log: text, seen, file: one, task: job } = host();
+    const { api } = await run(program), { log: text, seen, file: one, resource: job } = host();
     const value = broken => ({ log: text, number: 1, file: one(2), first: job(3, broken), second: job(4, broken) });
     assert.deepEqual(seen(() => api.drop(value(false))), [1, 4, 3, 2]);
     assert.deepEqual(seen(() => api.drop(value(true))), [1, 4, 3, 2, "closing 3"]);
@@ -61,26 +62,26 @@ test("a class that has only a hook is released by the hook", async () => {
 });
 
 test("an array releases the last element first, also if some fail", async () => {
-    const { program, file, task } = start(), files = program.array(file, 3), tasks = program.array(task, 3), nested = program.array(files, 2);
+    const { program, file, resource } = start(), files = program.array(file, 3), tasks = program.array(resource, 3), nested = program.array(files, 2);
     program.cleanup(files, [["elements", file]]);
-    program.cleanup(tasks, [["elements", task]]);
+    program.cleanup(tasks, [["elements", resource]]);
     program.cleanup(nested, [["elements", files]]);
     drop(program, files, "files");
     drop(program, tasks, "tasks");
     drop(program, nested, "nested");
-    const { api } = await run(program), { seen, file: one, task: job } = host();
+    const { api } = await run(program), { seen, file: one, resource: job } = host();
     assert.deepEqual(seen(() => api.files([1, 2, 3].map(one))), [3, 2, 1]);
     assert.deepEqual(seen(() => api.nested([[1, 2, 3].map(one), [4, 5, 6].map(one)])), [6, 5, 4, 3, 2, 1]);
     assert.deepEqual(seen(() => api.tasks([job(1, true), job(2), job(3, true)])), [3, 2, 1, "closing 1"]);
 });
 
 test("a union releases the active arm, with and without a tag", async () => {
-    const { program, int32, file, task, log } = start();
+    const { program, int32, file, resource, log } = start();
     const other = program.record("Other", { log: [log, "change"], number: int32, more: int32 }), hook = program.code();
     report(hook, hook.input(other, "change"), other, log);
     program.cleanup(other, [], hook.done("endOther"));
-    const maybe = program.union(file, program.absence), either = program.union(file, other, int32), last = program.union(task, program.absence);
-    for (const [type, arms] of [[maybe, [file]], [either, [file, other]], [last, [task]]]) program.cleanup(type, arms.map(part => ["arm", part]));
+    const maybe = program.union(file, program.absence), either = program.union(file, other, int32), last = program.union(resource, program.absence);
+    for (const [type, arms] of [[maybe, [file]], [either, [file, other]], [last, [resource]]]) program.cleanup(type, arms.map(part => ["arm", part]));
     drop(program, maybe, "maybe");
     drop(program, either, "either");
     drop(program, last, "last");
@@ -89,7 +90,7 @@ test("a union releases the active arm, with and without a tag", async () => {
         code.leave(out, code.widen(code.temporary(either), type, value));
         code.done(name + "Either", out);
     }
-    const { api } = await run(program), { seen, log: text, file: one, task: job } = host(), two = { log: text, number: 8, more: 0 };
+    const { api } = await run(program), { seen, log: text, file: one, resource: job } = host(), two = { log: text, number: 8, more: 0 };
     assert.deepEqual(seen(() => { api.maybe(one(7)); api.maybe(null); }), [7]);
     assert.deepEqual(seen(() => { api.either(api.fileEither(one(7))); api.either(api.otherEither(two)); api.either(api.int32Either(3)); }), [7, 8]);
     assert.deepEqual(seen(() => { api.last(null); api.last(job(4, true)); }), [4, "closing 4"]);
@@ -209,20 +210,20 @@ test("two ways that acquire in a different order release in their own order", as
 });
 
 test("the root scope releases like any other scope", async () => {
-    const { program, int32, file, task } = start();
+    const { program, int32, file, resource } = start();
     // An owned input and nothing else. A `return;` at the end is not written.
     const eat = program.code(), it = eat.input(file);
     eat.facts({ root: [[eat.end(), "left", [{ place: [it], type: file }]]] });
     eat.done("eat");
     // Two inputs, an early return inside a block, a call that can fail, and one that is moved before the end.
-    const code = program.code(), a = code.input(file), b = code.input(task), stop = code.input(int32), kept = code.output(file);
-    const own = (slot, type) => ({ place: [slot], type }), both = [own(b, task), own(a, file)];
+    const code = program.code(), a = code.input(file), b = code.input(resource), stop = code.input(int32), kept = code.output(file);
+    const own = (slot, type) => ({ place: [slot], type }), both = [own(b, resource), own(a, file)];
     code.choose([code.compare(code.temporary(program.truth), "equal", [stop], 1)], () => { code.raise(code.input(program.text)); });
     const thrown = code.last() - 1, sum = code.compute(code.temporary(int32), "Add", [stop], 1), failed = code.last();
     code.leave(kept, code.move(code.temporary(file), [a]));
-    code.facts({ root: [[thrown, "left", both], [failed, "failed", both], [code.last(), "left", [own(b, task)]]] });
+    code.facts({ root: [[thrown, "left", both], [failed, "failed", both], [code.last(), "left", [own(b, resource)]]] });
     code.done("keep", kept);
-    const { api, text } = await run(program), { seen, file: make, task: job } = host();
+    const { api, text } = await run(program), { seen, file: make, resource: job } = host();
     assert.deepEqual(seen(() => api.eat(make(1))), [1]);
     assert.doesNotMatch(text, /return;/);
     assert.deepEqual(seen(() => api.keep(make(1), job(2), 5, "stopped")), [2]);
@@ -290,12 +291,12 @@ test("a change of a flag can depend on another flag", async () => {
     assert.deepEqual([go("ignores", 1), go("ignores", 0)], [[2, 3], [3, 2]]);
 });
 
-test("a result that nobody receives is released, and a function that waits for nothing is a plain generator", async () => {
-    const { program, int32, file, task } = start(), code = program.code().suspends("task"), it = code.input(file), out = code.output(file);
+test("a task delivers an owned result and a synchronous sequence uses a plain generator", async () => {
+    const { program, int32, file, resource } = start(), code = program.code().suspends("task"), it = code.input(file), out = code.output(file);
     code.leave(out, code.move(code.temporary(file), [it]));
     code.done("give", out);
-    const waits = program.code().suspends("task"), child = waits.input(task), number = waits.output(int32);
-    waits.await(waits.move(waits.temporary(task), [child]), waits.temporary(int32));
+    const waits = program.code().suspends("task"), gateType = program.task(int32), child = waits.input(gateType), number = waits.output(int32);
+    waits.await(waits.move(waits.temporary(gateType), [child]), waits.temporary(int32));
     waits.leave(number, waits.compute(waits.temporary(int32), "Add", 1, 1));
     waits.done("wait", number);
     const count = program.code().suspends("sequence"), limit = count.input(int32), at = count.local(int32);
@@ -307,15 +308,13 @@ test("a result that nobody receives is released, and a function that waits for n
     }, () => count.write([at], count.compute(count.temporary(int32), "Add", [at], 1)));
     count.done("count");
     const { api, text } = await run(program), { seen, file: one } = host();
-    assert.deepEqual(seen(() => api.give(one(9)).close()), [9]);
     assert.deepEqual([...api.count(3)], [0, 1, 2]);
     assert.match(text, /function\* count\(/);
-    const received = await new Promise(done => api.give(one(9)).take(done));
-    assert.equal(received.value.number, 9);
-    let answer;
-    const running = api.wait({ take(receive) { answer = receive; }, close() {} });
-    answer({ ok: true, value: 1 });
-    assert.deepEqual(await new Promise(done => running.take(done)), { ok: true, value: 2 });
+    assert.equal((await api.give(one(9))).number, 9);
+    const childTask = Promise.withResolvers();
+    const running = api.wait(childTask.promise);
+    childTask.resolve(1);
+    assert.equal(await running, 2);
 });
 
 test("a value that waits to be returned is released if the finalizer leaves by itself", async () => {
@@ -356,13 +355,13 @@ test("a value that waits to be returned is released if the finalizer leaves by i
 });
 
 // throw error; with two owners whose releases fail as well: in one scope, in two scopes, as the parts of one object, and
-// while a task is closed.
+// while a resource is closed.
 for (const way of ["one scope", "two scopes", "one object", "closing"]) test("the last of several errors arrives: " + way, async () => {
-    const { program, int32, task } = start(), code = program.code(), failure = program.failure(), error = code.input(failure);
-    if (way === "closing") code.suspends("task");
-    const both = way === "one object" ? program.record("Both", { first: task, second: task }) : null;
-    if (both !== null) program.cleanup(both, [[1, task], [0, task]]);
-    const owns = (slot, type = task) => ({ place: [slot], type });
+    const { program, int32, resource } = start(), code = program.code(), failure = program.failure(), error = code.input(failure);
+    if (way === "closing") { code.suspends("sequence"); code.start(); }
+    const both = way === "one object" ? program.record("Both", { first: resource, second: resource }) : null;
+    if (both !== null) program.cleanup(both, [[1, resource], [0, resource]]);
+    const owns = (slot, type = resource) => ({ place: [slot], type });
     let last;
     const raise = () => { last = code.raise(code.move(code.temporary(failure), [error])); };
     if (way === "one object") {
@@ -370,36 +369,41 @@ for (const way of ["one scope", "two scopes", "one object", "closing"]) test("th
         code.scope(raise);
         code.facts({ exits: [[[last, "left", [owns(it, both)]]]] });
     } else {
-        const first = code.input(task), second = code.input(task);
+        const first = code.input(resource), second = code.input(resource);
         if (way === "one scope") code.scope(raise);
         else if (way === "two scopes") code.scope(() => code.scope(raise));
         else {
-            const gate = code.input(task);
-            code.scope(() => code.protect(() => code.await(code.move(code.temporary(task), [gate])), undefined, raise));
+            code.scope(() => code.protect(() => code.yield(code.compute(code.temporary(int32), "Add", 1, 2)), undefined, raise));
         }
         code.facts({ exits: way === "two scopes" ? [[[last, "left", [owns(second)]]], [[last, "left", [owns(first)]]]] : [[[last, "left", [owns(first), owns(second)]]]] });
     }
     code.done("run");
-    const { api } = await run(program), { seen, task: make } = host(), body = new Error("body");
+    const { api } = await run(program), { seen, resource: make } = host(), body = new Error("body");
     if (way === "one object") assert.deepEqual(seen(() => api.run(body, { first: make(2, true), second: make(1, true) })), [1, 2, "closing 2"]);
-    else if (way === "closing") assert.deepEqual(seen(() => api.run(body, make(1, true), make(2, true), { ...make(0), take() {} }).close()), [0, 1, 2, "closing 2"]);
+    else if (way === "closing") {
+        const rows = api.run(body, make(1, true), make(2, true));
+        assert.equal(rows.next().value, 3);
+        assert.deepEqual(seen(() => rows.return()), [1, 2, "closing 2"]);
+    }
     else assert.deepEqual(seen(() => api.run(body, make(1, true), make(2, true))), [1, 2, "closing 2"]);
 });
 
-// try { for (let round = 0; round < 1; round += 1) { try { using child; await gate; } finally { using other; break; } } fail(); } catch { report(9); }
+// try { for (let round = 0; round < 1; round += 1) { try { using child; yield 1; } finally { using other; break; } } fail(); } catch { report(9); }
 for (const way of ["break", "continue"]) test(`a finalizer that leaves with ${way} ends the closing at the loop, and not before`, async () => {
-    const { program, int32, log, task } = start(), code = program.code().suspends("task"), text = code.input(log, "change");
-    const [gate, first, second] = [task, task, task].map(type => code.input(type)), most = code.input(int32), out = code.output(int32);
-    const rounds = code.local(int32), child = code.local(task), other = code.local(task), take = from => code.move(code.temporary(task), [from]);
-    const owns = slot => [{ place: [slot], type: task }];
+    const { program, int32, log, resource } = start(), code = program.code().suspends("sequence"), text = code.input(log, "change");
+    const [first, second] = [resource, resource].map(type => code.input(type)), most = code.input(int32);
+    const rounds = code.local(int32), child = code.local(resource), other = code.local(resource), take = from => code.move(code.temporary(resource), [from]);
+    const owns = slot => [{ place: [slot], type: resource }];
     let wait, left;
+    code.start();
     code.protect(() => {
         code.compute(rounds, "Subtract", 0, 0);
         code.loop(mark => {
             code.choose([code.compare(code.temporary(program.truth), "less", [rounds], 1)], () => {}, () => code.break(mark));
-            code.protect(() => code.scope(() => {
+            code.start();
+    code.protect(() => code.scope(() => {
                 code.write([child], take(first));
-                wait = code.await(take(gate));
+                wait = code.yield(code.compute(code.temporary(int32), "Add", 0, 1));
             }), undefined, () => code.scope(() => {
                 code.write([other], take(second));
                 left = code[way](mark);
@@ -407,36 +411,43 @@ for (const way of ["break", "continue"]) test(`a finalizer that leaves with ${wa
         }, () => code.write([rounds], code.compute(code.temporary(int32), "Add", [rounds], 1)));
         code.compute(code.local(int32), "Add", [most], 1);
     }, () => code.write([text, target(log), field(0, int32)], code.compute(code.temporary(int32), "Add", 4, 5)));
-    code.leave(out, code.compute(code.temporary(int32), "Add", 1, 1));
     code.facts({ exits: [[[wait, "closed", owns(child)], [wait, "failed", owns(child)], [wait, "completed", owns(child)]], [[left, "left", owns(other)]]] });
-    code.done("run", out);
-    const { api, text: printed } = await run(program), { seen, log: sink, task: make } = host();
-    const close = (a, b) => seen(() => api.run(sink, { ...make(1), take() {} }, make(2, a), make(3, b), 0x7fffffff).close());
-    assert.deepEqual(close(false, false), [1, 2, 3, 9]);
-    assert.deepEqual(close(true, false), [1, 2, 3, 9]);
-    assert.deepEqual(close(false, true), [1, 2, 3, "closing 3"]);
+    code.done("run");
+    const { api, text: printed } = await run(program), { seen, log: sink, resource: make } = host();
+    const close = (a, b) => {
+        const rows = api.run(sink, make(2, a), make(3, b), 0x7fffffff);
+        assert.equal(rows.next().value, 1);
+        return seen(() => rows.return());
+    };
+    assert.deepEqual(close(false, false), [2, 3, 9]);
+    assert.deepEqual(close(true, false), [2, 3, 9]);
+    assert.deepEqual(close(false, true), [2, 3, "closing 3"]);
     assert.match(printed, /if \(closing\)/);
 });
 
-// try { try { await gate; } finally { for (;;) { try {} finally { break; } } using other; } } catch { report(9); }
+// try { try { yield 1; } finally { for (;;) { try {} finally { break; } } using other; } } catch { report(9); }
 test("leaving a loop inside a finalizer does not end the closing", async () => {
-    const { program, int32, log, task } = start(), code = program.code().suspends("task"), text = code.input(log, "change");
-    const gate = code.input(task), second = code.input(task), out = code.output(int32), other = code.local(task);
+    const { program, int32, log, resource } = start(), code = program.code().suspends("sequence"), text = code.input(log, "change");
+    const second = code.input(resource), other = code.local(resource);
     let wait, last;
-    code.protect(() => code.protect(() => { wait = code.await(code.move(code.temporary(task), [gate])); }, undefined, () => {
+    code.start();
+    code.protect(() => code.protect(() => { wait = code.yield(code.compute(code.temporary(int32), "Add", 0, 1)); }, undefined, () => {
         code.loop(mark => code.protect(() => {}, undefined, () => code.break(mark)));
         code.scope(() => {
-            code.write([other], code.move(code.temporary(task), [second]));
+            code.write([other], code.move(code.temporary(resource), [second]));
             last = code.last();
         });
     }), () => code.write([text, target(log), field(0, int32)], code.compute(code.temporary(int32), "Add", 4, 5)));
-    code.leave(out, code.compute(code.temporary(int32), "Add", 1, 1));
-    code.facts({ exits: [[[last, "completed", [{ place: [other], type: task }]]]] });
-    code.done("run", out);
-    const { api } = await run(program), { seen, log: sink, task: make } = host();
-    const close = broken => seen(() => api.run(sink, { ...make(1), take() {} }, make(2, broken)).close());
-    assert.deepEqual(close(false), [1, 2]);
-    assert.deepEqual(close(true), [1, 2, "closing 2"]);
+    code.facts({ exits: [[[last, "completed", [{ place: [other], type: resource }]]]] });
+    code.done("run");
+    const { api } = await run(program), { seen, log: sink, resource: make } = host();
+    const close = broken => {
+        const rows = api.run(sink, make(2, broken));
+        assert.equal(rows.next().value, 1);
+        return seen(() => rows.return());
+    };
+    assert.deepEqual(close(false), [2]);
+    assert.deepEqual(close(true), [2, "closing 2"]);
 });
 
 // for (;;) { try { return a; } finally { break; } } return b;
@@ -468,23 +479,23 @@ test("a result that a finalizer abandons is released once", async () => {
 // return a; with an owner whose release fails, in the root scope or in one inside, and with a finalizer around the return.
 test("a result is released once, after the root scope, if a release fails while it is on its way", async () => {
     for (const inside of [false, true]) for (const finalizer of [false, true]) {
-        const { program, int32, log, file, task } = start(), code = program.code(), text = code.input(log, "change");
-        const a = code.input(file), b = code.input(file), job = code.input(task), out = code.output(file), child = code.local(task);
+        const { program, int32, log, file, resource } = start(), code = program.code(), text = code.input(log, "change");
+        const a = code.input(file), b = code.input(file), job = code.input(resource), out = code.output(file), child = code.local(resource);
         let first;
         const leave = () => { first = code.leave(out, code.move(code.temporary(file), [a])); };
         const guarded = () => finalizer ? code.protect(leave, undefined, () => code.write([text, target(log), field(0, int32)], code.compute(code.temporary(int32), "Add", 4, 5))) : leave();
         if (inside) code.scope(() => {
-            code.write([child], code.move(code.temporary(task), [job]));
+            code.write([child], code.move(code.temporary(resource), [job]));
             guarded();
         });
         else guarded();
-        const own = { place: [inside ? child : job], type: task }, other = { place: [b], type: file };
+        const own = { place: [inside ? child : job], type: resource }, other = { place: [b], type: file };
         code.facts({
             root: [[first, "left", inside ? [other] : [own, other]], [first, "released", [{ place: [out], type: file }]]],
             exits: inside ? [[[first, "left", [own]]]] : [],
         });
         code.done("run", out);
-        const { api, text: printed } = await run(program), { seen, log: sink, file: make, task: broken } = host();
+        const { api, text: printed } = await run(program), { seen, log: sink, file: make, resource: broken } = host();
         const before = finalizer ? [9] : [], label = `${inside} ${finalizer}\n${printed}`;
         let result = null;
         const go = fails => seen(() => { result = api.run(sink, make(1), make(2), broken(3, fails)); });
@@ -492,4 +503,48 @@ test("a result is released once, after the root scope, if a release fails while 
         assert.equal(result.number, 1);
         assert.deepEqual(go(true), [...before, 3, 2, 1, "closing 3"], label);
     }
+});
+
+test("small fixed arrays release their elements once in reverse order at every exit", () => {
+    const output = compile({ "main.ts": `
+        class Item {
+            log: Shared<Atomic<int32>>;
+            id: int32;
+            constructor(log: Shared<Atomic<int32>>, id: int32) {
+                this.log = copy(log);
+                this.id = id;
+            }
+            @drop end(this: mut<Item>): void {
+                this.log.value.store(this.log.value.load() * 10 + this.id);
+            }
+        }
+        function visit(log: Shared<Atomic<int32>>, mode: int32): void {
+            outer: for (let i = 0; i < 2; i += 1) {
+                const items = [new Item(log, 1), new Item(log, 2)];
+                if (mode === 1) return;
+                if (mode === 2) throw new Error("stop");
+                if (mode === 3) break outer;
+                if (mode === 4) continue outer;
+                log.value.store(log.value.load() * 10 + items[0].id);
+            }
+        }
+        export function run(mode: int32): int32 {
+            const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+            try { visit(log, mode); }
+            catch (error) { if (error.message !== "stop") throw move(error); }
+            return log.value.load();
+        }
+        export function read(index: uint32): int32 {
+            const pair = [new Shared<int32>(2), new Shared<int32>(5)];
+            return pair[index].value;
+        }
+    ` }, { names: ["run", "read"] });
+    const code = text(output, output.manifest.exports[0].module);
+    assert.match(code, /release\w*\(pair\[1\]\);\s+release\w*\(pair\[0\]\);/);
+    exercise(output, `
+        assert.equal(api.read(0), 2);
+        assert.equal(api.read(1), 5);
+        assert.throws(() => api.read(2), error => error.category === "Bounds");
+        assert.deepEqual([0, 1, 2, 3, 4].map(api.run), [121121, 21, 21, 21, 2121]);
+    `);
 });

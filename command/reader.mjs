@@ -3,7 +3,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { instanceOf, packageOf, placeOf } from "../libraries/package.mjs";
+import { packageOf } from "../libraries/package.mjs";
 import { answerSteps, linkSteps } from "./steps.mjs";
 import { support, supported } from "./support.mjs";
 
@@ -15,29 +15,6 @@ export function program() { return "tsonic-js " + JSON.parse(readFileSync(new UR
 
 export function runtime() { return fileURLToPath(new URL("dist/runtime/", root)); }
 
-function installedAt(name, folder) {
-    for (let at = folder; ; at = dirname(at)) {
-        const path = join(at, "node_modules", name);
-        if (existsSync(path)) return realpathSync(path);
-        if (at === dirname(at)) return null;
-    }
-}
-
-export function installed(folder, application, own) {
-    const path = join(folder, "package.json"), found = new Map();
-    if (!existsSync(path)) return [];
-    const file = JSON.parse(readFileSync(path, "utf8"));
-    for (const kind of ["dependencies", "optionalDependencies", "peerDependencies", ...(own ? ["devDependencies"] : [])]) {
-        for (const name of Object.keys(file[kind] ?? {})) {
-            const place = installedAt(name, folder);
-            if (place === null) continue;
-            const { name: named, version } = JSON.parse(readFileSync(join(place, "package.json"), "utf8"));
-            found.set(instanceOf({ name: named, version, place: placeOf(place, application) }), place);
-        }
-    }
-    return [...found].flat();
-}
-
 // The methods of a class without a static function of the same name.
 function ordinary(ts, { members }) {
     const names = fixed => members.filter(row => (row.modifiers?.some(mark => mark.kind === ts.SyntaxKind.StaticKeyword) ?? false) === fixed).map(row => row.name?.text);
@@ -48,21 +25,31 @@ function ordinary(ts, { members }) {
 export function exported(path) {
     const ts = load("typescript");
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.JS), names = new Set();
+    const classes = new Map();
+    for (const row of file.statements) {
+        if (ts.isClassDeclaration(row) && row.name) classes.set(row.name.text, ordinary(ts, row));
+    }
+    const expose = (name, local) => {
+        names.add(name);
+        for (const method of classes.get(local) ?? []) names.add(`${name}#${method}`);
+    };
     const bound = name => {
         if (ts.isIdentifier(name)) names.add(name.text);
         else for (const element of name.elements) if (!ts.isOmittedExpression(element)) bound(element.name);
     };
     const marked = (statement, kind) => statement.modifiers?.some(row => row.kind === kind) ?? false;
     for (const statement of file.statements) {
-        if (ts.isClassDeclaration(statement) && statement.name !== undefined) for (const name of ordinary(ts, statement)) names.add(`${statement.name.text}#${name}`);
         if (ts.isExportDeclaration(statement)) {
             const clause = statement.exportClause;
             if (clause === undefined) names.add("*");
             else if (ts.isNamespaceExport(clause)) names.add(clause.name.text);
-            else for (const element of clause.elements) names.add(element.name.text);
+            else for (const element of clause.elements) {
+                const local = statement.moduleSpecifier ? undefined : (element.propertyName ?? element.name).text;
+                expose(element.name.text, local);
+            }
         } else if (marked(statement, ts.SyntaxKind.ExportKeyword) && !marked(statement, ts.SyntaxKind.DefaultKeyword)) {
             if (ts.isVariableStatement(statement)) for (const row of statement.declarationList.declarations) bound(row.name);
-            else if (statement.name !== undefined) names.add(statement.name.text);
+            else if (statement.name !== undefined) expose(statement.name.text, statement.name.text);
         }
     }
     return [...names];
@@ -157,6 +144,8 @@ export class Reader {
         this.#steps = [...steps];
         this.#at = -1;
     }
+
+    steps() { return this.#steps; }
 
     next() {
         this.#at += 1;

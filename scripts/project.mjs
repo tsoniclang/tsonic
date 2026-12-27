@@ -1,5 +1,6 @@
 // A project of the frontend for the scripts, which know all their files. `api` has the functions of a compiler of any
 // generation. The command does this for a package on the disk, with its settings and its findings.
+import { program as compilerName } from "../command/reader.mjs";
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,8 +111,10 @@ export async function runtimeFiles(root = fileURLToPath(new URL("../src/runtime/
 
 // Writes an output into a new folder. `runtime` is the folder with the runtime files, and `extra` has further files by their path.
 export async function write(folder, project, { runtime, extra = new Map() } = {}) {
-    const { profile, launcher, exports: entries, bindings } = project;
-    const files = [...project.files.map(({ path, text }) => [path, text]), ...extra, ["manifest.json", JSON.stringify({ profile, launcher, entries, bindings }, null, 2) + "\n"]];
+    const { profile, launcher, exports, bindings } = project;
+    const manifest = { target: "js", program: compilerName(), profile, start: launcher, exports, bindings };
+    const files = [...project.files, ...project.declarations].map(({ path, text }) => [path, text]);
+    files.push(...extra, ["manifest.json", JSON.stringify(manifest, null, 2) + "\n"]);
     await mkdir(dirname(folder), { recursive: true });
     await mkdir(folder);
     for (const [path, content] of files) {

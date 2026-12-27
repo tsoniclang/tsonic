@@ -319,8 +319,6 @@ test("a closure returns a loan with a key", async () => {
 });
 
 // What a task delivers.
-const outcome = task => new Promise(resolve => task.take(resolve));
-
 test("a closure that is a task uses its captures after it waited", async () => {
     const { program, int32 } = start(), task = program.task(int32), starts = program.callable([task], task), count = program.record("Count", { sum: int32 });
     program.cleanup(task);
@@ -336,9 +334,9 @@ test("a closure that is a task uses its captures after it waited", async () => {
     finish(code, "begin", code.callValue(named, [code.move(code.temporary(task), [given])], code.temporary(task)));
     const { api } = await run(program), counts = { sum: 5 };
     let receive;
-    const running = api.begin(counts, { take(consumer) { receive = consumer; }, close() {} });
+    const running = api.begin(counts, new Promise(done => { receive = done; }));
     assert.equal(counts.sum, 5);
-    receive({ ok: true, value: 7 });
-    assert.equal((await outcome(running)).value, 12);
+    receive(7);
+    assert.equal(await running, 12);
     assert.equal(counts.sum, 12);
 });

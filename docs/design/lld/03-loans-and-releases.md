@@ -10,7 +10,7 @@ How loans and releases look in JavaScript. The rules are in [part 3](https://git
 | layout/loans/edges | which edges of `LoanFlow` JavaScript follows, and the key and the slot of each loan that begins at a place | where loans go: `LoanFlow` of the frontend |
 | layout/loans/forms | what follows from these edges: which nodes need an address, which keys reach them, which variable a closure assigns | |
 | layout/loans/key | what is known about a key: nothing, one constant, different ones | |
-| layout/loans/place | what a slot of a body stands for: a loan that only names a place, a capture that is never assigned, a temporary | what an operation reads: `core/inputs` of the frontend |
+| layout/loans/place | what a slot of a body stands for: a loan that only names a place, a capture that is never assigned, a temporary | what an operation reads: `core/bodies/inputs` of the frontend |
 | layout/model/place | the storage of a place, the type after each step, the type of a function or an interface value | expressions |
 | emit/operations/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
 | emit/values/place | a place as an expression, or as base and key | |
@@ -66,7 +66,7 @@ A loan with an address in a field takes two fields. The second has the name of t
 
 - one of its nodes is a slot or a field with a loan for reading, a slice, or a value while it is released. The first two are the value: nothing puts another slice in the place of a `mut<Slice<T>>`, so it is never an address. For the last `emit/releases/release` puts the object into an array if the hook needs an address.
 - it lends a part of a list, an array or a slice. The part is an object of its own, and nothing replaces what a loan of it refers to.
-- it lends a place that has a storage of its own after the last loan on the way to it (table "Where a place is" below). Then the new loan has another base and another key. Only the referent of a loan, absence, and an arm without a storage of its own leave the loan as it is.
+- it lends a place that has a storage of its own after the last loan on the way to it (table "Where a place is" above). Then the new loan has another base and another key. Only the referent of a loan, absence, and an arm without a storage of its own leave the loan as it is.
 
 **Address.** A node needs an address if
 
@@ -217,6 +217,8 @@ Measured with two owners, a normal run (J11): `finally` in two levels 6.1 ns, on
 
 So a finalizer that contains an exit of the scope gives the number back at its end. If all edges that wait (`OperationFacts.continuations`) have the same number, this is an assignment of the constant. Otherwise the variable is saved at the beginning of the finalizer.
 
+The shared `ReleaseFlags` in `program/targets/flags` lists which flags are needed per scope, which changes occur at an operation and which guards can be read again after a release. JavaScript omits the release steps for its dedicated iterators, which it closes itself. The backend chooses names and writes the declarations and assignments.
+
 **Conditions inside a list.** `ByFlag` and `Either` use a boolean variable that is assigned on the edges of the flag. An assignment on the edge of a failure is made before the operation. After it the variable gets back the value it had, from a constant. The variable of a flag is declared with its start value where the scope of the flag begins, before the `try` of this scope. In the body of a loop this happens in each round, so a flag never keeps the value of the round before. The flags of the root scope are declared at the beginning of the function.
 
 If the release of an exit depends on a flag, it clears the flag, because the flag can be read again: a `break` in a finalizer abandons a result, and a later `return` stores another one. The assignment is left out if the exit belongs to the scope of the flag, because nothing reads the flag afterwards. The release before a write does not clear the flag; the edge of the write sets it.
@@ -230,22 +232,29 @@ A change with `unless` becomes `pair = other ? pair : true`, or `false` for one 
 | Type | Release |
 | --- | --- |
 | class | the hook, then the fields |
-| array, list | the elements, the last one first, each taken out before its release: `while (value.length !== 0) release(value.pop());`. If the release of an element can throw, `cutList(value, 0, release)` of the runtime. |
+| array, list | the elements, the last one first. For the direct case below, read each element by index. Otherwise take each one out before its release: `while (value.length !== 0) release(value.pop());`. If the release of an element can throw, `cutList(value, 0, release)` of the runtime. |
 | union | the active arm |
 | `Shared` | `if (leave(value))`, then the payload |
 | map | `clearMap(value, release)`, if the values have something to release |
-| task, async sequence, sequence | `value.close()`, `value.close()`, `value.return()` |
+| task, async sequence, sequence | observe and release a late result, request iterator return, call synchronous `value.return()` respectively ([part 5](05-tasks-and-threads.md#6-closing)) |
 | function | `value.release()`, if the closure has one |
 | interface | `value.release(object)`, if the class has something to release. `object` is `value.value`, or what the address in it names. |
 | guard | `unlock(value, store)` |
+
+**Small local arrays.** At an unconditional exit release of a whole local fixed array
+with one to eight elements, the array is dead. For a nonthrowing element release,
+emit a call per index in descending order. No observer can see the length afterwards.
+Require an owned local with no captured or indirect storage. A write, a conditional
+release, a field, a list, a borrowed array or any possibility of a failing release
+keeps the general helper, including its removal of each element before the call.
 
 ## 8. Releases that fail
 
 **A known function.** `Releases.fails(step)` of the [shared compiler](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md#the-releases-of-a-body) decides whether later releases need protection. A function with a known nonthrowing release still runs its cleanup. A different function of that type that can throw changes nothing at this step. The writer records a statement and whether it needs protection together. The last group of a handler already protects its own releases and has no later group to protect.
 
-**A release that can throw.** Closing a task or a sequence can throw: a written `finally` in it can, and so can a task that the platform supplies. A hook can throw if it closes such a value itself: `fails` of its body says so. `Releasing` marks the types that contain one of these. If such a release is not the last of its list, the rest is in a `finally`, in lists and in type functions:
+**A release that can throw.** Closing a synchronous sequence can throw from a written finalizer. A late task outcome has no synchronous caller. The verified list still governs the order of the remaining releases.
 
-    try { task.close(); } finally { close(file); }
+    try { sequence.return(); } finally { close(file); }
 
 The error of a close is passed on, and a written handler catches it like any other error. It replaces an error that was on its way. A hook that has thrown does not run again: an operation that replaces or removes a value leaves the place without the old one, as described below. Every other release cannot throw and is written without protection.
 
@@ -258,7 +267,7 @@ The error of a close is passed on, and a written handler catches it like any oth
               state = 1;
               return result;
           } finally {
-              try { if (state > 0) close(task); }     // can throw
+              try { if (state > 0) sequence.return(); }     // can throw
               finally { close(file); }
           }
       } catch (error) {
@@ -312,9 +321,11 @@ A chain of any length is released: the release of a type whose values can own ea
 
 A closure of such a type has `release` as well, because a native file that keeps one may call it. It is the same function of the runtime for all, `unwindClosure`, and starts the loop with the closure itself.
 
-A task and a sequence are not in a group through what they contain. Closing one runs its body, so a chain of tasks in which each waits for the next is closed by nested calls. JavaScript ends such a chain with a `RangeError` when the native stack is full: 10,000 tasks are closed, and of 100,000 only the outer 11,000 or so (J17). The specification leaves this to the platform.
+A task or sequence does not join a recursive release group through its result. The promise delivers its value later. The platform stack bounds nested calls of synchronous generator return.
 
-**Cost.** `test/cost/chain` releases chains of nodes with one hook each. If the hook runs before the next node, a node takes 7 to 8 ns, as long as with a call for each node. If the hook of a node has to wait for the whole rest of the chain, it takes 20 ns, and 36 with 1,000,000 nodes, because then the list is as long as the chain (J16). A type without a group pays nothing.
+**Long chains.** `test/emit/releases/chains.test.mjs` exercises chains up to one million nodes
+with a hook before or after the rest. The earlier measurements are recorded in
+[the measurement log](../measurements.md#2-results).
 
 ## 10. What the platform releases by itself
 
@@ -322,8 +333,8 @@ The garbage collector frees all memory, so most releases of `Program` are plain 
 
 ## 11. Tests
 
-1. **Releases.** Random bodies with owners, and a function that fails at a chosen call. For every way out, each owner is released once and in the order of the table. This runs with ordinary functions, tasks that are closed at each suspension, and written `finally`.
-   Releases that throw are part of it: the others still run, and the last error arrives. If the body fails with E and then the releases A and B fail, the error is that of B. A test has this case for an ordinary function, for one with releases inside of each other, and for a task that is closed.
+1. **Releases.** Random bodies with owners, and a function that fails at a chosen call. For every way out, each owner is released once and in the order of the table. This runs with ordinary functions, synchronous sequences closed at each yield, and written `finally`.
+   Releases that throw are part of it: the others still run, and the last error arrives. If the body fails with E and then the releases A and B fail, the error is that of B. A test has this case for an ordinary function, for one with releases inside of each other, and for a synchronous sequence that is closed.
 2. **Loans.** Section 5.
 3. **Long chains.** `test/emit/releases/chains.test.mjs`: 1,000,000 nodes of a class, 200,000 nodes through a union, a list, an array, a map, a `Shared`, a `Mutex`, a closure and an interface, each with the hook before and after the rest of the chain, and with two releases in the middle that fail: every hook runs once, in the order of the plan, and the last error arrives. Random values of a class with several such fields are compared with the order of the plan and its last error.
 4. `test/emit/releases/nested-releases.test.mjs`, `test/emit/control/pairs.test.mjs`, `test/emit/releases/given-away.test.mjs`, `test/emit/frame/bodies.test.mjs` and `test/emit/control/conditions.test.mjs` compare programs with releases with a model of the language ([part 8](08-tests.md#2-groups)).

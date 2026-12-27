@@ -100,7 +100,7 @@ test("options, objects, lists and bytes of Node", () => {
         assert.equal(api.random(), 12); assert.equal(api.inputs(), true);
         assert.equal(api.remove("one"), false);
     `);
-    const file = text(output, output.manifest.entries[0].module);
+    const file = text(output, output.manifest.exports[0].module);
     assert.equal(file.match(/^function give/gm).length, 2);
 });
 
@@ -210,14 +210,13 @@ test("a program waits for a promise of a library, and a library for a task", () 
         export async function caught(): Task<string> { try { return await later(1, "bad"); } catch (error) { return error.message; } }
         export async function count(ms: owned<float64>): Task<uint32> { await never(1); const found = await many(ms); return found === null ? 0 : found.count; }
         export function given(value: string): void { const own = value; finish(twice(own)); }
-        export function dropped(): void { const work = later(1, "bad"); }
+        export function dropped(): void { const work = later(1, "bad"); throw new Error("caller"); }
     `, ["twice", "caught", "count", "given", "dropped"]);
     exercise(output, `
         import * as shapes from "shapes";
-        const settle = task => new Promise((resolve, reject) => task.take(({ ok, value }) => ok ? resolve(value) : reject(value)));
-        assert.equal(await settle(api.twice("a")), "aa"); await assert.rejects(settle(api.twice("bad")), /^Error: late$/);
-        assert.equal(await settle(api.caught()), "late"); assert.deepEqual([await settle(api.count(0)), await settle(api.count(1))], [0, 2]);
-        api.dropped(); api.given("b"); await new Promise(resolve => setTimeout(resolve, 30)); assert.equal(shapes.result, "bb");
+        assert.equal(await api.twice("a"), "aa"); await assert.rejects(api.twice("bad"), /^Error: late$/);
+        assert.equal(await api.caught(), "late"); assert.deepEqual([await api.count(0), await api.count(1)], [0, 2]);
+        assert.throws(() => api.dropped(), /caller/); api.given("b"); await new Promise(resolve => setTimeout(resolve, 30)); assert.equal(shapes.result, "bb");
         api.given("bad"); await new Promise(resolve => setTimeout(resolve, 30)); assert.equal(shapes.result, "late");
     `);
 });
@@ -259,7 +258,7 @@ test("a program chooses the types of a function of a library", () => {
         assert.deepEqual([api.one(false), api.one(true)], ["x", "none"]);
         assert.equal(api.whole(), "5truetext"); assert.deepEqual(seen, [true, 5n, "text"]);
         assert.equal(api.bytes(), "325 23 51"); assert.equal(api.text(), "none");
-        assert.deepEqual(await new Promise(resolve => api.later().take(resolve)), { ok: true, value: 8 });
+        assert.deepEqual(await api.later(), 8);
     `);
     // The types do not say whether the library calls a function that is a T.
     built({ generic }, 'import { same } from "generic"; export function main(): void { const call = same<() => void>(() => { }); }', null, { reject: /LINK10 "same"/ });
@@ -386,7 +385,7 @@ test("a function is a value, and the function that calls the library is written 
         export function twice(value: string): string { return use(show, show(value) ?? "none"); }
     `, ["twice"]);
     exercise(output, 'assert.equal(api.twice("a"), "a");');
-    const file = text(output, output.manifest.entries[0].module);
+    const file = text(output, output.manifest.exports[0].module);
     assert.equal(file.match(/^function show/gm).length, 1);
     assert.equal(file.match(/^import .*"words"/gm).length, 1);
 });

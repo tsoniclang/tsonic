@@ -22,7 +22,7 @@ test("code outside gives and gets a record as an object with its fields", () => 
 });
 
 test("a function is refused if code outside cannot tell the members of a union apart", () => {
-    const refused = (text, members) => compile({ "main.ts": people + "\n" + text }, { names: ["go"], reject: new RegExp("main\\.ts:\\d+:\\d+ JS_ENTRY Code outside cannot tell the members of " + members + " apart") });
+    const refused = (text, members) => compile({ "main.ts": people + "\n" + text }, { names: ["go"], reject: new RegExp("main\\.ts:\\d+:\\d+ JS_EXPORT Code outside cannot tell the members of " + members + " apart") });
     refused("export function go(value: Cat | Dog): int32 { return value.age; }", ".*Dog.*");
     refused("export function go(n: int32): { x: int32 } | { x: float64 } { if (n === 0) return { x: 1.5 }; return { x: n }; }", ".*x: float64.*");
     refused("export function go(n: int32): (int32 | float64)[] { return [n, 1.5]; }", "int32 \\| float64");
@@ -57,5 +57,32 @@ test("a part goes directly to its name, and a part without a name is not read", 
         assert.equal(api.sum([{ x: 2, y: 3, label: "a" }, { x: 4, y: 5, label: "b" }]), 26);
         assert.equal(api.values([1, 2, 3]), 9);
         assert.equal(api.changed({ x: 1, y: 2, label: "" }), 6);
+    `);
+});
+
+test("record keys keep layout order and a list traversal uses the bound element", () => {
+    const program = compile({ "main.ts": `
+        type Row = { key: int32, amount: int32 };
+        export function sum(count: int32): int32 {
+            let rows: Row[] = [];
+            for (let i: int32 = 0; i < count; i += 1) rows.add({ key: i & 31, amount: i & 127 });
+            rows.add({ amount: 0, key: 2 });
+            let total: int32 = 0;
+            for (const row of rows) {
+                if (row.key === 2) continue;
+                if (row.key === 5) break;
+                total += row.amount;
+            }
+            return total;
+        }
+    ` }, { names: ["sum"] });
+    const text = readFileSync(join(program.cwd, "out", program.manifest.exports[0].module), "utf8");
+    assert.equal(text.match(/\{ amount: [^,]+, key: [^}]+ \}/g)?.length, 2);
+    assert.doesNotMatch(text, /(?:key|amount): void 0/);
+    assert.match(text, /for \(const row of /);
+    exercise(program, `
+        assert.equal(api.sum(0), 0);
+        assert.equal(api.sum(3), 1);
+        assert.equal(api.sum(7), 8);
     `);
 });

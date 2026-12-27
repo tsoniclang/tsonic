@@ -14,12 +14,14 @@ import type { Links } from "../selection/links.js";
 // `Direct` or `Location` for each input and the result.
 export class JavaScriptExport {
     readonly module: string;
+    readonly types: string | null;
     readonly name: string;
     readonly parameters: List<string>;
     readonly result: string;
 
-    constructor(module: string, name: string, parameters: owned<List<string>>, result: string) {
+    constructor(module: string, types: string | null, name: string, parameters: owned<List<string>>, result: string) {
         this.module = module;
+        this.types = types;
         this.name = name;
         this.parameters = move(parameters);
         this.result = result;
@@ -58,7 +60,8 @@ function describe(program: Program, layout: Layout, links: Links, row: Entry): J
     const given = layout.loans.result(program, layout.bodies, body);
     const place = replaceable(program.types, instance.signature.result, instance.signature.content.mutable());
     const result = passing(layout, given, place);
-    return new JavaScriptExport(links.modules.path(row.root), row.name, move(parameters), result);
+    const module = links.modules.at(links.modules.position(row.root));
+    return new JavaScriptExport(module.path, program.main === null ? module.types : null, row.name, move(parameters), result);
 }
 
 export function exportRows(program: Program, layout: Layout, links: Links, publications: List<Entry>): List<JavaScriptExport> {

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { accepted, collect } from "../project.mjs";
-import { targetSources } from "../platform/target-sources.mjs";
+import { targetSources } from "@tsonic/host/build";
 
 const instance = "@tsonic/javascript";
 
@@ -29,7 +29,7 @@ export async function compilerProject(api, input, combined) {
     }
     if (declared.size !== 0) throw new Error("Incomplete platform declarations");
     if (combined) {
-        await targetSources((path, bytes, named) => add(instance, path, bytes, named),
+        await targetSources(new URL("../..", import.meta.url), (path, bytes, named) => add(instance, path, bytes, named),
             (specifier, path) => mappings.set(specifier, { instance: host, module: path }));
     }
     // Every file is a root, so the only questions are the names `@folder/name` of the frontend.

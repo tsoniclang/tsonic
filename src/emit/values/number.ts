@@ -1,6 +1,6 @@
 import type { IdList } from "@base/identity/list";
 import type { Convert } from "@core/operations/compute";
-import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, type NumericDomain } from "@names/declarations/standard";
+import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, type NumericDomain } from "@names/declarations/standard";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive,
     opPower, opRemainder, opShiftRight, opShiftRightUnsigned, opSubtract, shift } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
@@ -10,8 +10,8 @@ import { modeChecked, type NumericOperation, type Relation, relationEqual, relat
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { wide, width } from "../../layout/model/shape.js";
 import { runtimeConversion, runtimeDivisor, runtimeExactPower, runtimeExactPowerWide, runtimeOverflow, runtimePower,
-    runtimePowerWide, runtimeRound32, runtimeShift } from "../../runtime/catalog.js";
-import { intrinsicAsIntN, intrinsicAsUintN, intrinsicBigInt, intrinsicFround, intrinsicImul, intrinsicNumber,
+    runtimePowerWide, runtimeRoundBFloat, runtimeRound32, runtimeShift } from "../../runtime/catalog.js";
+import { intrinsicAsIntN, intrinsicAsUintN, intrinsicBigInt, intrinsicF16round, intrinsicFround, intrinsicImul, intrinsicNumber,
     intrinsicTrunc } from "../../tree/intrinsic.js";
 import type { Expression } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, WideLiteral } from "../../tree/literal.js";
@@ -211,6 +211,8 @@ export function arithmetic(frame: mut<Frame>, operation: NumericOperation, left:
     const operator = operation.operator;
     if (floating(domain)) {
         const value = binary(frame.link.tree, symbol(operator), left, right);
+        if (domain.same(domainFloat16)) return intrinsic1(frame.link.tree, intrinsicF16round, value);
+        if (domain.same(domainBFloat16)) return frame.link.invoke1(runtimeRoundBFloat, value);
         return domain.same(domainFloat32) ? intrinsic1(frame.link.tree, intrinsicFround, value) : value;
     }
     if (shift(operator)) return shifted(frame, operation, left, right, site);
@@ -249,6 +251,11 @@ export function single(frame: mut<Frame>, operation: NumericOperation, operand: 
 }
 
 function toFloat(frame: mut<Frame>, from: NumericDomain, to: NumericDomain, value: ExpressionId): ExpressionId {
+    if (to.same(domainBFloat16)) return frame.link.invoke1(runtimeRoundBFloat, value);
+    if (to.same(domainFloat16)) {
+        const input = wide(from) ? intrinsic1(frame.link.tree, intrinsicNumber, value) : value;
+        return intrinsic1(frame.link.tree, intrinsicF16round, input);
+    }
     if (to.same(domainFloat64)) return wide(from) ? intrinsic1(frame.link.tree, intrinsicNumber, value) : value;
     if (wide(from)) {
         const round = frame.link.runtime(runtimeRound32);

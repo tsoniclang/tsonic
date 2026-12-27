@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import { ClassType, InterfaceType, LibraryType, Primitive, RecordType, Signature, type Type, type TypeId, type TypeRow, UnionType } from "@types/rows/type-rows";
-import { domainFloat64, domainInt16, domainInt64, domainInt8, domainUInt16, domainUInt64, domainUInt8, type Library, libraryArray, libraryIndex, libraryList, libraryMap,
+import { widthOf } from "@types/domains/numbers";
+import { domainInt64, domainUInt64, domainUInt8, type Library, libraryArray, libraryIndex, libraryList, libraryMap,
     libraryMatch, libraryPosition, libraryRegExp, librarySet, librarySlice,
     libraryUnknown, NumericDomain } from "@names/declarations/standard";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
@@ -8,7 +9,7 @@ import type { ClassForm, Field } from "@core/storage/layout";
 import type { Run } from "@core/storage/run";
 import { categoryValue } from "@source/facts";
 import type { Program } from "@program/rows/program";
-import { type Kind, kindAbsence, kindBoolean, kindEntry, kindString } from "@types/domains/domains";
+import { type Kind, kindAbsence, kindBoolean, kindEntry, kindFloat16, kindString } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
@@ -75,9 +76,12 @@ export class ArrayShape implements ImplicitlyCopyable {
     // Whether it is a `Uint8Array`.
     readonly packed: boolean;
 
-    constructor(element: TypeId, length: uint32, packed: boolean) {
+    readonly half: boolean;
+
+    constructor(element: TypeId, length: uint32, packed: boolean, half: boolean) {
         this.element = element;
         this.length = length;
+        this.half = half;
         this.packed = packed;
     }
 }
@@ -163,8 +167,8 @@ function formOf(type: Type): Form {
 }
 
 function plainForm(kind: Kind): Form {
-    const subject = kind.subject;
-    if (is<NumericDomain>(subject)) return wide(subject) ? formBigInt : formNumber;
+    const subject = kind.domain();
+    if (subject !== null) return wide(subject) ? formBigInt : formNumber;
     if (kind.same(kindAbsence)) return formNull;
     if (kind.same(kindBoolean)) return formBoolean;
     return kind.same(kindString) ? formString : formObject;
@@ -174,9 +178,7 @@ export function wide(domain: NumericDomain): boolean { return domain.same(domain
 
 // The number of bits.
 export function width(domain: NumericDomain): uint32 {
-    if (domain.same(domainInt8) || domain.same(domainUInt8)) return 8;
-    if (domain.same(domainInt16) || domain.same(domainUInt16)) return 16;
-    return wide(domain) || domain.same(domainFloat64) ? 64 : 32;
+    return widthOf(domain);
 }
 
 function nullable(types: Types, union: TypeId): boolean {
@@ -200,8 +202,8 @@ function ambiguous(types: Types, union: TypeId): boolean {
 }
 
 function bytes(types: Types, element: TypeId): boolean {
-    const subject = types.kind(element).subject;
-    return is<NumericDomain>(subject) && subject.same(domainUInt8);
+    const subject = types.kind(element).domain();
+    return subject !== null && subject.same(domainUInt8);
 }
 
 // Whether a loan refers to a place that can be replaced, so that it can need an address. That is each loan for change
@@ -212,10 +214,10 @@ export function replaceable(types: Types, type: TypeId, change: boolean): boolea
 }
 
 function libraryShape(types: Types, type: TypeId, library: Library): Shape {
-    if (library.same(libraryIndex)) return new PlainShape(formNumber, library.name);
-    if (library.same(libraryPosition) || library.same(libraryRegExp) || library.same(libraryMatch)) return new PlainShape(formObject, library.name);
+    if (library.same(libraryIndex)) return new PlainShape(formNumber, library.name());
+    if (library.same(libraryPosition) || library.same(libraryRegExp) || library.same(libraryMatch)) return new PlainShape(formObject, library.name());
     if (library.same(libraryUnknown)) return new HandleShape();
-    if (library.arity === 0) return new ResourceShape(library, null);
+    if (library.arity() === 0) return new ResourceShape(library, null);
     if (library.same(librarySet)) return new MapShape(null);
     if (library.same(libraryMap)) return new MapShape(types.argument(type, 1));
     const payload = types.argument(type, 0);
@@ -224,12 +226,12 @@ function libraryShape(types: Types, type: TypeId, library: Library): Shape {
     if (!library.same(libraryArray)) return new ResourceShape(library, payload);
     const length = types.size(types.extent(type));
     if (length === null) throw new Error("Open array length");
-    return new ArrayShape(payload, length, bytes(types, payload));
+    return new ArrayShape(payload, length, bytes(types, payload), types.kind(payload).same(kindFloat16));
 }
 
 function plainShape(kind: Kind): Shape | null {
-    const subject = kind.subject;
-    if (is<NumericDomain>(subject)) return new NumberShape(subject);
+    const subject = kind.domain();
+    if (subject !== null) return new NumberShape(subject);
     if (kind.same(kindString)) return new PlainShape(formString, "String");
     if (kind.same(kindEntry)) return new PlainShape(formObject, "Entry");
     return kind.same(kindAbsence) || kind.same(kindBoolean) ? new PlainShape(plainForm(kind), plainForm(kind).label) : null;

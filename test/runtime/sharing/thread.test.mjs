@@ -27,32 +27,32 @@ function handles(payload) {
     drop.done("drop");
     return program;
 }
-test("the main thread counts owners with a number", async () => {
+test("the main thread counts owners with a number", async context => {
     const { api, text } = await run(handles(program => program.task(program.int32)));
-    let closed = 0;
-    const first = api.make({ close() { closed += 1; } }), second = api.again(first), watcher = api.watch(first);
+    const task = Promise.resolve(1), observer = context.mock.method(task, "catch");
+    const first = api.make(task), second = api.again(first), watcher = api.watch(first);
     api.drop(first);
     const third = api.upgrade(watcher);
     api.drop(second);
-    assert.equal(closed, 0);
+    assert.equal(observer.mock.callCount(), 0);
     api.drop(third);
-    assert.equal(closed, 1);
+    assert.equal(observer.mock.callCount(), 1);
     assert.equal(api.upgrade(watcher), null);
     assert.doesNotMatch(text, /Across|keepLocal/);
 });
 
-test("a value that has to stay in its thread cannot be posted, and its owners are counted with a number", async () => {
+test("a value that has to stay in its thread cannot be posted, and its owners are counted with a number", async context => {
     const program = handles(program => program.task(program.int32));
     program.forWorker();
     const { api, text } = await run(program);
-    let closed = 0;
-    const first = api.make({ close() { closed += 1; } }), second = api.again(first);
+    const task = Promise.resolve(1), observer = context.mock.method(task, "catch");
+    const first = api.make(task), second = api.again(first);
     assert.throws(() => structuredClone(first), { name: "DataCloneError" });
     assert.throws(() => structuredClone({ inside: [api.watch(first)] }), { name: "DataCloneError" });
     api.drop(first);
-    assert.equal(closed, 0);
+    assert.equal(observer.mock.callCount(), 0);
     api.drop(second);
-    assert.equal(closed, 1);
+    assert.equal(observer.mock.callCount(), 1);
     assert.doesNotMatch(text, /Across/);
 });
 

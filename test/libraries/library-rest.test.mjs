@@ -26,7 +26,7 @@ test("parts of a path as values and as a list", () => {
         assert.deepEqual([api.none(), api.several(), api.nine(), api.ten()], [".", "b", "1/2/3/4/5/6/7/8/9", "/1/2/3/4/5/6/7/8/9"]);
         assert.deepEqual([api.split(nine), api.front(nine), api.back("x|/2|3"), api.empty("a|b"), api.other("a|b")], ["1/2/3/4/5/6/7/8/9", "1/2/3/4/5/6/7/8", "/2/3", ".", "a\\\\b"]);
     `);
-    assert.match(text(output, output.manifest.entries[0].module) + "", /\(\.\.\.elementsOf\(/);
+    assert.match(text(output, output.manifest.exports[0].module) + "", /\(\.\.\.elementsOf\(/);
 });
 
 const sample = {

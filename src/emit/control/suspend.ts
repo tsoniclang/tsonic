@@ -1,20 +1,22 @@
-import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Await, type Control, Start, Yield } from "@core/operations/control";
+import type { BodyRows } from "@core/bodies/body";
+import { Call } from "@core/operations/call";
+import { type Outline, Spot } from "@program/rows/outline";
+import { frameBody } from "@program/targets/frames";
+import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
 import { wayClosed } from "@core/bodies/edge";
-import type { OperationId, OperationRow } from "@core/operations/operation";
-import type { Slot } from "@core/storage/slot";
+import type { OperationId } from "@core/operations/operation";
 import { asyncSequenceForm, type BodyForm, sequenceForm, taskForm } from "@core/bodies/function";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
-import { runtimeItem, runtimeStartSequence, runtimeStartTask } from "../../runtime/catalog.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut } from "@platform/core";
+import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Anonymous, type Expression, YieldValue } from "../../tree/expression.js";
-import { generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
+import { Anonymous, type Expression, Unary, YieldValue } from "../../tree/expression.js";
+import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
 import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import type { Closing } from "./closing.js";
 import type { Exits } from "@program/targets/exits";
-import { create, type ExpressionId, invoke, member, nothing, reference, returning } from "../frame/expression.js";
+import { type ExpressionId, invoke, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import type { Link } from "../frame/link.js";
@@ -36,8 +38,7 @@ export class Written implements ImplicitlyCopyable {
 
 // Whether a sequence that is closed before its first request has something to release. Then its body begins with a `yield`.
 function prepared(source: Source, exits: Exits): boolean {
-    for (let position: uint32 = 0; position < source.code.body.rows.operations.count(); position += 1) {
-        const id = new Id<OperationRow>(position);
+    for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
         if (is<Start>(source.code.body.rows.operations.at(id).operation)) return starts(source, exits, id);
     }
     return false;
@@ -52,49 +53,58 @@ function starts(source: Source, exits: Exits, id: OperationId): boolean {
     return false;
 }
 
-export function waits(operation: Control): boolean { return is<Start>(operation) || is<Await>(operation) || is<Yield>(operation); }
+export function waits(operation: Control): boolean { return is<Start | Await | Background | Yield>(operation); }
 
-// The function that contains `Start`, `Await` or `Yield` is a generator.
+// Only a synchronous generator enters the cleanup region before its first request.
 export function start(frame: mut<Frame>, source: Source, exits: Exits, id: OperationId): void {
-    if (starts(source, exits, id)) wait(frame, null);
+    if (!source.form.waits && starts(source, exits, id)) wait(frame, null);
 }
 
 export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing: Closing, id: OperationId): void {
     const operation = source.code.body.rows.operations.at(id).operation;
     if (is<Yield>(operation)) {
-        const own = incoming(frame, source, operation.value, null).value;
-        const value = source.form.same(asyncSequenceForm) ? itemOf(frame.link, own) : own;
+        const value = incoming(frame, source, operation.value, null).value;
         if (closing.marks(id)) closing.give(frame, value);
         else wait(frame, value);
     } else if (is<Await>(operation)) {
         const task = incoming(frame, source, operation.task, null).value;
+        const value = frame.link.tree.expressions.add(new Unary(operatorAwait, task));
         const result = operation.result;
-        const used = result !== null && homes.read(result);
-        if (!used && !closing.marks(id)) {
-            wait(frame, task);
-            return;
-        }
-        const value = closing.marks(id) ? closing.receive(frame, task) : frame.link.tree.expressions.add(new YieldValue(task));
-        if (result === null || !used) return;
-        give(frame, source, homes, result, new Stored(value, null));
-    } else throw new Error("Expected an operation that waits");
+        if (result !== null && homes.read(result)) give(frame, source, homes, result, new Stored(value, null));
+        else frame.effect(value);
+    } else throw new Error("Expected an await or a yield");
 }
 
-// new Item(value), so that an item cannot be taken for a task
-function itemOf(link: mut<Link>, value: ExpressionId): ExpressionId {
-    const binding = link.runtime(runtimeItem);
-    const callee = reference(link.tree, binding);
+// Only a direct async call is certain to make a fresh promise.
+function fresh(source: Source, outline: Outline, id: OperationId, transfer: Background): boolean {
+    const here = outline.spot(id);
+    if (here.position === 0) return false;
+    const rows: borrow<BodyRows> = source.code.body.rows;
+    const previous = outline.operation(rows, new Spot(here.block, here.position - 1));
+    const call = rows.operations.at(previous).operation;
+    if (!is<Call>(call) || call.result === null || !call.result.same(transfer.value)) return false;
+    return frameBody(source.program, source.layout.bodies, call) !== null;
+}
+
+export function background(frame: mut<Frame>, source: Source, outline: Outline, id: OperationId, operation: Background): void {
+    const task = incoming(frame, source, operation.value, null).value;
+    const type = source.program.types.argument(source.slot(operation.value).type, 0);
+    const cleanup = source.layout.releasing.has(type);
+    if (!cleanup && fresh(source, outline, id, operation)) {
+        frame.effect(task);
+        return;
+    }
+    // An earlier owner may have observed this promise. The continuation has no rejection handler.
     let inputs = new IdList<Expression>();
-    inputs.append(value);
-    return create(link.tree, callee, inputs);
+    if (cleanup) inputs.append(releaser(frame.link, source.program, source.layout, type));
+    const then = member(frame.link.tree, task, "then");
+    const delivery = invoke(frame.link.tree, then, inputs);
+    frame.effect(delivery);
 }
 
-// The next item of a sequence. An async one is waited for.
-export function request(frame: mut<Frame>, closing: Closing, id: OperationId, sequence: ExpressionId, waiting: boolean): ExpressionId {
+export function request(frame: mut<Frame>, sequence: ExpressionId): ExpressionId {
     const callee = member(frame.link.tree, sequence, "next");
-    const call = invoke(frame.link.tree, callee, new IdList<Expression>());
-    if (!waiting) return call;
-    return closing.marks(id) ? closing.receive(frame, call) : frame.link.tree.expressions.add(new YieldValue(call));
+    return invoke(frame.link.tree, callee, new IdList<Expression>());
 }
 
 function wait(frame: mut<Frame>, value: ExpressionId | null): void {
@@ -109,41 +119,7 @@ function generator(link: mut<Link>, body: Block): ExpressionId {
     return invoke(link.tree, callee, new IdList<Expression>());
 }
 
-// return startTask(function* () { … }(), release);
-function taskOf(link: mut<Link>, source: Source, body: Block): Block {
-    const result = source.code.body.result;
-    const release = result === null ? nothing(link.tree) : releaser(link, source.program, source.layout, result.type);
-    let inputs = new IdList<Expression>();
-    inputs.append(generator(link, body));
-    inputs.append(release);
-    const callee = link.runtime(runtimeStartTask);
-    const target = reference(link.tree, callee);
-    const task = invoke(link.tree, target, inputs);
-    return returning(link.tree, task);
-}
-
-// The function that releases an item, or `null` if it needs none.
-function itemReleaser(link: mut<Link>, source: Source): ExpressionId {
-    for (let position: uint32 = 0; position < source.code.body.rows.operations.count(); position += 1) {
-        const operation = source.code.body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (!is<Yield>(operation)) continue;
-        const value = operation.value;
-        // A constant has nothing to release, but another item can have.
-        if (is<Id<Slot>>(value)) return releaser(link, source.program, source.layout, source.slot(value).type);
-    }
-    return nothing(link.tree);
-}
-
-// return startSequence(sequence, release);
-function started(link: mut<Link>, source: Source, sequence: ExpressionId): ExpressionId {
-    let inputs = new IdList<Expression>();
-    inputs.append(sequence);
-    inputs.append(itemReleaser(link, source));
-    return link.invoke(runtimeStartSequence, inputs);
-}
-
-// const sequence = function* () { … }(); sequence.next(); return sequence;
-function sequenceOf(link: mut<Link>, source: Source, body: Block): Block {
+function sequenceOf(link: mut<Link>, body: Block): Block {
     const value = generator(link, body);
     const binding = link.tree.bindings.add(new Binding("sequence"));
     const sequence = reference(link.tree, binding);
@@ -152,20 +128,16 @@ function sequenceOf(link: mut<Link>, source: Source, body: Block): Block {
     let statements = new IdList<Statement>();
     statements.append(link.tree.addStatement(new Constant(binding, value)));
     statements.append(link.tree.addStatement(new Evaluate(first)));
-    const result = source.form.same(asyncSequenceForm) ? started(link, source, sequence) : sequence;
-    statements.append(link.tree.addStatement(new Return(result)));
+    statements.append(link.tree.addStatement(new Return(sequence)));
     return link.tree.block(statements);
 }
 
 // The function around a complete body.
 export function around(link: mut<Link>, source: Source, exits: Exits, routine: Routine): Written {
     const form: BodyForm = source.form;
-    if (form.same(taskForm)) return new Written(plainRoutine, new Routine(routine.parameters, taskOf(link, source, routine.body)));
-    const waiting = form.same(asyncSequenceForm);
-    if (!form.same(sequenceForm) && !waiting) return new Written(plainRoutine, routine);
-    if (prepared(source, exits)) return new Written(plainRoutine, new Routine(routine.parameters, sequenceOf(link, source, routine.body)));
-    if (!waiting) return new Written(generatorRoutine, routine);
-    const frame = generator(link, routine.body);
-    const sequence = started(link, source, frame);
-    return new Written(plainRoutine, new Routine(routine.parameters, returning(link.tree, sequence)));
+    if (form.same(taskForm)) return new Written(asyncRoutine, routine);
+    if (form.same(asyncSequenceForm)) return new Written(asyncGeneratorRoutine, routine);
+    if (!form.same(sequenceForm)) return new Written(plainRoutine, routine);
+    if (!prepared(source, exits)) return new Written(generatorRoutine, routine);
+    return new Written(plainRoutine, new Routine(routine.parameters, sequenceOf(link, routine.body)));
 }

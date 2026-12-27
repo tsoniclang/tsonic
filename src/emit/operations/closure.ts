@@ -154,7 +154,7 @@ export function setRelease(frame: mut<Frame>, inside: Source, captures: List<Cap
     const statements = parts.finish(frame.link, work);
     const body = frame.link.tree.block(statements);
     const parameters = frame.link.tree.bindings.run(inputs);
-    const release: ExpressionId = frame.link.tree.expressions.add(new Arrow(new Routine(parameters, body), false));
+    const release: ExpressionId = frame.link.tree.expressions.add(new Arrow(new Routine(parameters, body), false, false));
     const target = member(frame.link.tree, closure, grouped ? stepName : releaseName);
     assign(frame, target, release);
     if (!grouped) return;

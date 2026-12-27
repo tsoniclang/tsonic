@@ -131,7 +131,10 @@ export class Arrow implements ImplicitlyCopyable {
     // The last parameter takes the rest of the inputs.
     readonly rest: boolean;
 
-    constructor(routine: Routine, rest: boolean) {
+    readonly waits: boolean;
+
+    constructor(routine: Routine, rest: boolean, waits: boolean) {
+        this.waits = waits;
         this.routine = routine;
         this.rest = rest;
     }
