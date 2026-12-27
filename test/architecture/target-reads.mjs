@@ -151,13 +151,16 @@ allow("core/bodies/edge", "Edge EdgeWay wayCompleted wayFailed wayClosed wayLeft
 allow("core/bodies/fillers", "Fillers wholeSlot behind filled");
 allow("core/bodies/inputs", "SlotInput Inputs InputRun OperationInputs resultOf returnedTo partSlots");
 allow("core/bodies/walk", "blocksOf Cursor last suspends");
-allow("core/bodies/verified", `Verified FunctionEnd Effect LivePlace Frame FrameDelivery Support SupportId Use Conversion Prefix PrefixSource Direct Arm
-    NeverFails ReleaseFailureOnly WrittenFailurePossible Read Change Take Put Lend End`);
-allow("core/bodies/release", `Release ReleaseId Flag FlagId FlagChange always Always ByFlag IfReady ScopeExit
-    Action ActionId RunEnd Select Install EndRemaining Lose ActionWork RemainingParts RemainingPartsId
-    Whole Fields Range Unclaimed Result LivePlace Frame FrameDelivery Support SupportId`);
-allow("core/bodies/ways", `StartId Start EnterBody Empty Edge Replace Shorten Suspend FailedEnd Context Closing ClosingId Waiting WaitingId
-    Destination Route RouteId Possible Impossible Proof Answer Action ActionId Replacement Reason Arrival`);
+allow("core/bodies/verified", `Verified FunctionEnd Effect Frame FrameId FrameDelivery DeliveryKind Support SupportId Use UseAction Subject
+    Recipient Callee Thread None Conversion Prefix PrefixSource Direct Arm neverFails releaseFailureOnly writtenFailurePossible
+    frameValue frameError frameRequest frameExhausted useRead useChange useTake usePut useLend useEnd`);
+allow("core/bodies/release", `Release Flag FlagId FlagChange always Always ByFlag IfReady ifReady ScopeExit
+    Action ActionId RunEnd Select Install EndRemaining Lose Work RemainingParts RemainingPartsId FieldPosition LiveParts EndOrder
+    Whole Fields Range Unclaimed LivePlace Replacement ReplacementId FirstStore Occupied Conditional reverseAcquisition reverseDeclaration descendingIndex`);
+allow("core/bodies/ways", `BlockId Site StartId Start EnterBody Empty Replace Shorten Suspend FailedEnd Context Closing ClosingId Waiting WaitingId
+    Destination Route RouteId Possible Impossible Proof ProofId Answer Reason Result Normal Returning Raising Breaking Continuing ClosingBody Void Value
+    First Next Completed LoopBody LoopStep AfterLoop Handler Finalizer Paused ResumeWaiting Caller CallerError Closer Stop
+    Unreachable ExcludedArm ResolvedEffect ProvedCheck NoSuchOutcome`);
 allow("program/rows/program", "Program");
 allow("program/rows/body-list", "BodyList SlotSpace");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");

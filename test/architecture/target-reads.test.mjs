@@ -83,3 +83,15 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
     `);
     assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
 });
+
+test("part 24 exposes the variants of departures and deliveries without their constructors", () => {
+    const reads = `
+        import { First, Next, Completed, LoopBody, LoopStep, AfterLoop, Handler, Finalizer, Paused, ResumeWaiting,
+            Caller, CallerError, Closer, Stop, Normal, Returning, Raising, Breaking, Continuing, ClosingBody,
+            Void, Value, type BlockId, type Site } from "@core/bodies/ways";
+        import { frameValue, frameError, frameRequest, frameExhausted } from "@core/bodies/verified";
+        import { FirstStore, Conditional, Occupied, ifReady } from "@core/bodies/release";
+    `;
+    check(reads);
+    assert.throws(() => check(reads + "new Normal();"), /cannot construct Normal/);
+});
