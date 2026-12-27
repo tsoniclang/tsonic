@@ -391,3 +391,17 @@ export function run(x: Row): int32 { return read(x); }`);
     assert.match(code, /NonNull::from\(/);
     assert.doesNotMatch(code, /new_unchecked/);
 });
+
+test("placement nests the last arithmetic operand without delaying a checked error", () => {
+    const { project, diagnostic } = emit(`
+        export function read(n: int32, x: int32): int32 {
+            const first = 42 / x;
+            return first + (n * 3);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /wrapping_add\([^;]*wrapping_mul\(/);
+    assert.match(body, /match .*div/);
+    assert.ok(body.indexOf("div") < body.indexOf("wrapping_add"));
+});

@@ -89,7 +89,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const plan = new ConstructionPlan(body, program, layout.releasing);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
-    const uses = new Uses(fillers);
+    const uses = new Uses(fillers, instance.code);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));

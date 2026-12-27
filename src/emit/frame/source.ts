@@ -1,17 +1,74 @@
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { late, nesting, Site, type Nesting } from "@program/reads/nesting";
+import type { OperationId, Operation } from "@core/operations/operation";
+import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compute";
+import { Choose } from "@core/operations/control";
+import { Write } from "@core/operations/transfer";
+import { Call } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
-import { type Verified } from "@core/bodies/verified";
+import { usePut, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, type Slot } from "@core/storage/slot";
 import { FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
-import { is, type borrow, type uint32 } from "@platform/core";
+import { is, move, type borrow, type uint32 } from "@platform/core";
+
+// A grant is per operand. The Rust tree records its inverse only for a
+// single-use result whose storage is a scalar expression. Other values
+// keep their names, in particular a pending result or a checked failure.
+function scalar(operation: Operation): boolean {
+    return is<Arithmetic | Unary | Convert | Not | Compare>(operation);
+}
+
+function inputs(code: Verified, answers: Nesting): Uint32Vector {
+    let sites = zeros(code.body.operationCount());
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const operation = code.body.row(id).operation;
+        let suffix = scalar(operation) || is<Choose | Write | Call>(operation);
+        const reads = code.uses(id);
+        for (let j = reads.count; j > 0; j -= 1) {
+            const read = code.use(code.at(reads, j - 1));
+            const at = answers.at(new Site(id, read.order));
+            if (read.action.same(usePut) || !suffix || at === null || !at.here) continue;
+            const producer = at.producer;
+            if (!scalar(code.body.row(producer).operation) || code.fails(producer)) {
+                suffix = false;
+                continue;
+            }
+            sites.replace(producer.position, id.position + 1);
+        }
+    }
+    return move(sites);
+}
 
 export class Uses {
     private readonly fillers: borrow<Fillers, fillers>;
 
-    constructor(fillers: Fillers) { this.fillers = fillers; }
+    private readonly placement: Nesting;
+    private readonly consumers: Uint32Vector;
+
+    constructor(fillers: Fillers, code: Verified) {
+        this.fillers = fillers;
+        const placement = nesting(code, late);
+        this.consumers = inputs(code, placement);
+        this.placement = move(placement);
+    }
+
+    spares(id: OperationId): boolean { return this.placement.spares(id); }
+
+    // Count towards the outer use. Every chain is split before the printer
+    // reaches its expression depth budget. No operation order is inferred.
+    nested(id: OperationId): boolean {
+        let next = this.consumers.at(id.position);
+        if (next === 0) return false;
+        for (let depth: uint32 = 1; depth < 100; depth += 1) {
+            next = this.consumers.at(next - 1);
+            if (next === 0) return true;
+        }
+        return false;
+    }
 
     loan(position: uint32): PlaceId | null {
         const slot = new Id<Slot>(position);

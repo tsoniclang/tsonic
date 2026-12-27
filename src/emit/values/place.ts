@@ -41,7 +41,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     let content: PassingMode = ownedPassing;
     if (is<Id<Slot>>(root)) {
         const slot = code.body.slot(root);
-        value = tree.expressions.add(new Variable(frame.name(root)));
+        value = tree.read(frame.name(root));
         if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.dereference(value);
         type = slot.type;
         content = slot.content;
@@ -118,7 +118,7 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
 function elementIndex(tree: mut<Tree>, frame: Frame, program: Program, step: ElementStep): Id<Expression> | null {
     const index = step.index;
     if (is<Id<Constant>>(index)) return constant(tree, new Forms(program, frame.layout), index);
-    return tree.expressions.add(new Variable(frame.name(index)));
+    return tree.read(frame.name(index));
 }
 
 function element(tree: mut<Tree>, forms: Forms, type: TypeId, owner: Address,

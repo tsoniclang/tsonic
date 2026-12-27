@@ -23,7 +23,7 @@ import { is, move, type origins, type owned, type borrow, type mut, type uint32 
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
-import { FilledObject, Construction, Branch, ErrorValue, Finalized, Guarded, Handled, Repeat, type Statement } from "../tree/statement.js";
+import { Assign, FilledObject, Construction, Branch, ErrorValue, Finalized, Guarded, Handled, Repeat, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -102,22 +102,32 @@ export class Writer {
             } else if (is<Complete>(op)) {
                 const name = this.frame.name(op.object);
                 if (tree.bindings.at(name).guarded !== 0) out.append(tree.addStatement(new FilledObject(name)));
-            } else if (!is<Pin | Unpin>(op) && !(is<Bound>(op) && !op.check(this.frame.test))) {
+            } else if (!this.frame.uses.spares(id) && !is<Pin | Unpin>(op) && !(is<Bound>(op) && !op.check(this.frame.test))) {
                 const statement = this.operation(tree, program, code, id);
                 if (statement === null) return internal("a verified operation", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
-                const action = is<Call>(op) ? launch(tree, this.ending, program, id, statement) : statement;
-                const failed = this.ending.block(tree, starts(code, id, wayFailed), false);
-                const output = tree.addStatement(action);
-                if (failed === null) out.append(output);
-                else {
-                    const empty = tree.block(new IdList<Statement>());
-                    out.append(tree.addStatement(new Guarded(empty, output, null, failed, true)));
-                }
+                this.output(tree, program, id, statement, out);
             }
             this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
         }
         return null;
+    }
+
+    private output(tree: mut<Tree>, program: Program, id: OperationId, statement: Statement, out: mut<IdList<Statement>>): void {
+        const code: borrow<Verified> = this.ending.code;
+        const op = code.body.row(id).operation;
+        const action = is<Call>(op) ? launch(tree, this.ending, program, id, statement) : statement;
+        const failed = this.ending.block(tree, starts(code, id, wayFailed), false);
+        if (failed === null && is<Assign>(action) && this.frame.uses.nested(id) && !tree.bindings.at(action.target).manual) {
+            tree.substitute(action.target, action.value);
+            return;
+        }
+        const output = tree.addStatement(action);
+        if (failed === null) out.append(output);
+        else {
+            const empty = tree.block(new IdList<Statement>());
+            out.append(tree.addStatement(new Guarded(empty, output, null, failed, true)));
+        }
     }
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
