@@ -206,8 +206,10 @@ saves the delivery in the loan itself so that a temporary binding can expire.
 A union borrowed from an owner can still project its binding from the payload
 address. A slice delivery carries the base and length and reconstitutes the
 typed slice at dispatch. Owned payloads use the step operation for their concrete type.
-A consuming call takes the descriptor, extracts the concrete owner and
-Use `Outside.gives` for possible host suppliers and `crosses` for either direction.
+A consuming call takes the descriptor, extracts the concrete owner
+once and passes it as the receiver. Borrow `Selection.outside` from
+part 24, Selection. Read `gives` for possible host suppliers and
+`crosses` for either direction. No C# pass constructs this analysis.
 Use reached deliveries, closed requirements and the public ABI.
 For `x.read()` a unique closed supplier permits `Read(ref payload)` only
 if no other supplier, including a host, can arrive. Otherwise dispatch
