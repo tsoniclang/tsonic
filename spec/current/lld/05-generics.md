@@ -280,8 +280,6 @@ An arrow without an expected type has the inputs that it writes. An arrow with m
 | .NET | a method with all parameters. The ones without a name get a generated name. No cost beyond passing them, which the caller does anyway. |
 | Mojo, later Rust | a function with all parameters, the same |
 
-**Files:**
-
 - `typing/closures/arrows`: forms the signature from the written inputs and the rest of the expected type
 - `typing/inference/equations`, `typing/inference/inference`, `typing/calls/solutions`: equations of a prefix, arms with more inputs
 - `typing/calls/waiting`: an arrow whose parts are all written waits too if the type can have more inputs
