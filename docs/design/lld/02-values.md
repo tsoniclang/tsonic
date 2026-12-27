@@ -453,9 +453,10 @@ A borrowed union descriptor has no whole union cell. An owned widening
 installs a different representation and consumes its input. Keep storage
 for these conversions until they can use the descriptor ABI throughout.
 
-A named constant initializer is distinct from a temporary for a call.
+A comparison operand or named constant initializer is distinct from a call input.
 An implicit direct owned field or active arm of an immutable value input
-can bind its constant by reference if all uses test, compare or copy it.
+can bind by reference for comparisons or for a constant whose uses only
+test, compare or copy it. A loan supplying a call still requires the spare bit.
 Keep the root alive through the invocation. Explicit copies and language
 cleanup retain independent storage.
 

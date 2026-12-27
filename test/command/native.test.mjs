@@ -508,3 +508,20 @@ export function main(): void {
     assert.match(code,/v\d+ \/ unchecked/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
+
+test("a text comparison reads an immutable input field without acquiring it", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "field comparison "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `type Path = { root: string };
+function same(path: Path, dir: string): boolean { return dir === path.root; }
+export function main(): void {
+    const p: Path = { root: "/" };
+    if (!same(p, "/") || same(p, "a")) throw new Error("comparison");
+}`);
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.match(code, /Text\.Compare\([^,]+, v0\.f0\)/);
+    assert.doesNotMatch(code, /v0\.f0\.Copy\(\)/);
+    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
+});

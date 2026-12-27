@@ -42,12 +42,15 @@ function constantSource(program: Program, code: Verified, place: PlaceId): boole
     return kind.same(kindString) || kind.same(kindRecord) || kind.same(kindUnion) || (kind.same(kindNominal) && !identity(program, field.type));
 }
 
-// This is only for a named constant, which is not a call temporary.
+// Non-call projections may supply comparisons and immutable names.
+// Borrow blocks this path, so call inputs always require the spare bit.
 class Uses {
+    compared: Set<uint32>;
     consumed: Set<uint32>;
     blocked: Set<uint32>;
     names: Map<uint32, uint32>;
     constructor(plan: Plan) {
+        this.compared = new Set<uint32>();
         this.blocked = new Set<uint32>();
         this.names = new Map<uint32, uint32>();
         const code: borrow<Verified> = plan.code;
@@ -55,7 +58,12 @@ class Uses {
         let inputs = new Inputs();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
-            if (is<Copy | Test | Compare>(op)) continue;
+            if (is<Copy | Test>(op)) continue;
+            if (is<Compare>(op)) {
+                inputs.read(code.body.rows, op);
+                for (let i: uint32 = 0; i < inputs.count(); i += 1) this.compared.add(inputs.at(i).slot.position);
+                continue;
+            }
             // An owned widening takes its source to install a different CLR layout.
             if (is<Widen>(op) && code.body.rows.slots.at(op.result).content.owned()) {
                 const source = op.value;
@@ -106,10 +114,11 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
             continue;
         }
         const name = uses.names.get(index);
-        if (name === null || uses.blocked.has(index) || uses.blocked.has(name)) continue;
+        if (uses.blocked.has(index)) continue;
+        if (name === null ? !uses.compared.has(index) : uses.blocked.has(name)) continue;
         const slot = code.body.rows.slots.at(op.result);
-        if (plan.program.rows.cleanup(slot.type) !== null || !constantSource(plan.program, code, op.place)) continue;
-        mark(routine, name);
+        if (!isTemporary(slot) || plan.program.rows.cleanup(slot.type) !== null || !constantSource(plan.program, code, op.place)) continue;
+        if (name !== null) mark(routine, name);
         mark(routine, index);
     }
 }
