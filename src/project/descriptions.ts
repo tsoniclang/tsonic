@@ -34,7 +34,7 @@ const carriageReturn: uint32 = 0x0d;
 const typeStart: uint32 = 3;
 const typeEnd: uint32 = 2;
 
-// No source of a program can name it, because the module does not export it.
+// Key for Items.definition. The binder keeps the alias out of the module's names.
 function aliasName(omission: uint32, position: uint32): string {
     let name = createText();
     appendText(name, "Omitted_");

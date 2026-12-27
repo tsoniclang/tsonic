@@ -337,3 +337,18 @@ test("explicit overlap contradicts mut callbacks even when another fact would re
         }
     }
 });
+
+test("an omitted input type neither declares a name nor hides a library declaration", () => {
+    const run = "export function run():void {}";
+    const types = (rows, input = "int32") => invalid(run, project => {
+        api.describeModule(project, "sys", "files", "Files", "1");
+        for (const [name, type] of rows) api.declareItem(project, name, name, name, "export type " + name + " = " + type + ";");
+        api.omitItem(project, "hidden", null, "hidden", 1, "unsupported result");
+        api.omittedInput(project, "hidden", 0, input);
+    });
+    assert.equal(types([["Free", "int32"]], "Free"), null);
+    assert.equal(types([["Omitted_0_0", "boolean"]]), null);
+    assert.equal(types([["Omitted_0_0", "boolean"], ["Free", "Omitted_0_0"]], "Free"), null);
+    assert.deepEqual(types([["Free", "Omitted_0_0"]]), ["IN10", "BIND02", "Free"]);
+    assert.deepEqual(types([], "Omitted_0_0"), ["IN10", "BIND02", "hidden"]);
+});
