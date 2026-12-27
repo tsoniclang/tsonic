@@ -3,7 +3,7 @@
 Test after the whole change.
 
 The default command covers native runtime tests, debug shared calls and
-one manual storage program under both Miri models. Run additional modes
+manual storage and simultaneous slice projections under both Miri models. Run additional modes
 separately. Record the input revision, counts, ignored cases and failures
 for each mode. A passing default run alone cannot establish full coverage.
 
@@ -52,7 +52,7 @@ for each mode. A passing default run alone cannot establish full coverage.
 | libraries | finding, reading, lifetimes, omissions, calls | small crates in the folder of the group, and `std` |
 | contract | the shared cases of the command with the invented target, and with the real one | the command on Node |
 | command | what the command writes and says | runs it in packages |
-| self | the compiler that Rust built compiles itself, and its output is that of the compiler on Node, byte for byte | only with `TSONIC_SELF=1` |
+| self | the compiler that Rust built compiles itself, and its output is that of the compiler on Node, byte for byte | `TSONIC_RUST_NATIVE` and `TSONIC_RUST_COMMAND` for the two commands, `TSONIC_RUST_GENERATIONS` for the three output directories |
 | cost | time and blocks against Rust written by hand | section 6 |
 
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
@@ -132,7 +132,7 @@ starts another. Call a Rust export without an installed loop.
 
 | Program | Shows |
 | --- | --- |
-| `holes`, `lent`, `weak`, `deep` | moves out of places, loans out of blocks, weak owners, 300,000 values inside of each other |
+| All shared `test/applications` via `runApplication` | supply the console print provider only. Compare exit, complete stdout and stderr. Include `holes`, `lent`, `weak`, `background` and the full 300,000 depth in `deep`. |
 | `closing`, `tasks`, `loops`, `background` | [part 5, section 12](05-tasks-and-threads.md#12-tests) |
 | `early`, `latefault`, `stuck`, `handler`, `cleanup`, `events` | eager entry, failure, pending without a fabricated error, provider events and disposal |
 | `foreign` | borrowed and retained callbacks, failed release on drop, missing lifetime evidence, default and fallible close |
