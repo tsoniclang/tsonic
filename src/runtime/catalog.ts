@@ -283,6 +283,7 @@ export const runtimeUnopened = new RuntimeName(frameFile, "Unopened", false);
 export const runtimeRequestcell = new RuntimeName(frameFile, "requestcell", false);
 export const runtimeStoredcell = new RuntimeName(frameFile, "storedcell", false);
 export const runtimeTakeinputs = new RuntimeName(frameFile, "takeinputs", false);
+export const runtimeFinishround = new RuntimeName(frameFile, "finishround", false);
 export const runtimeRequestframe = new RuntimeName(frameFile, "requestframe", false);
 export const runtimeFramecell = new RuntimeName(frameFile, "framecell", false);
 export const runtimeMakeframe = new RuntimeName(frameFile, "makeframe", false);

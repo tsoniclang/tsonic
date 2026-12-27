@@ -1,14 +1,17 @@
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
+import type { ActionId, Release } from "@core/bodies/release";
+import type { Slot } from "@core/storage/slot";
 import type { Call } from "@core/operations/call";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { frameBody } from "@program/targets/control/frames";
 import { runtimeFramecell, runtimeRequestcell, type RuntimeName } from "../../runtime/catalog.js";
+import { Assign } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { absent } from "../../tree/literal.js";
 import type { Expression } from "../../tree/expression.js";
 import { frameType, inputsType, storeType } from "../types/typing.js";
-import { type ExpressionId, invoke0, invoke1, reference, typeValue } from "./expression.js";
+import { type ExpressionId, integer, invoke0, invoke1, reference, typeValue } from "./expression.js";
 import type { Frame } from "./frame.js";
 import type { Source } from "./source.js";
 
@@ -54,4 +57,17 @@ function cellOf(frame: mut<Frame>, index: uint32, pending: boolean, kind: Runtim
     const cell = frame.link.runtime(kind);
     const callee = reference(frame.link.tree, cell);
     return invoke1(frame.link.tree, callee, slot);
+}
+
+// A release at the callback boundary consumes the producer's close
+// result in the caller. Save the action itself, including its FailedEnd.
+export function crosses(frame: mut<Frame>, source: Source, step: Release, id: ActionId): boolean {
+    const delivery = frame.delivery;
+    if (delivery === null) return false;
+    const root = source.place(step.place).root;
+    if (!is<Id<Slot>>(root) || !root.same(delivery.owner)) return false;
+    const index = integer(frame.link.tree, id.position + 1);
+    frame.statement(new Assign(delivery.route, index));
+    frame.stops.append(id);
+    return true;
 }

@@ -2,8 +2,10 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { Action } from "@core/bodies/release";
 import type { ConstantId } from "@core/storage/constant";
 import type { OperationId, OperationRow } from "@core/operations/operation";
+import type { LoopId } from "@core/storage/marks";
 import type { SlotId } from "@core/storage/slot";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
@@ -14,7 +16,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression, ListLiteral, Load, Member, Reference } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js";
-import { Evaluate, Protect, type Statement, Variable } from "../../tree/statement.js";
+import { Evaluate, If, Protect, type Statement, Variable } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -116,12 +118,41 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
     return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);
 }
 
+// Compiler state for a nested visitor. An exit from the body can leave
+// several enclosing visitors, one checked RunEnd at a time.
+export class Delivery implements ImplicitlyCopyable {
+    readonly loop: LoopId;
+    readonly owner: SlotId;
+    readonly item: ExpressionId;
+    readonly route: ExpressionId;
+    readonly leaving: ExpressionId;
+    returns: boolean;
+    closes: boolean;
+    result: SlotId | null;
+
+    constructor(loop: LoopId, owner: SlotId, item: ExpressionId, route: ExpressionId, leaving: ExpressionId) {
+        this.loop = loop;
+        this.owner = owner;
+        this.item = item;
+        this.route = route;
+        this.leaving = leaving;
+        this.returns = false;
+        this.closes = false;
+        this.result = null;
+    }
+}
+
 // The statements of one body while it is written, and its open expressions.
 export class Frame {
     link: mut<Link>;
     // The loop of the thread, or null if the function does not have it.
     loop: ExpressionId | null;
     visitor: ExpressionId | null;
+    stop: ExpressionId | null;
+    delivery: Delivery | null;
+    stops: IdList<Action>;
+    reads: IdList<Binding>;
+    private ends: Uint32Vector;
     // The fields of the frame of a body that waits.
     fields: FrameFields;
     // The operation that is translated.
@@ -158,6 +189,11 @@ export class Frame {
         this.selections = new PairIndex();
         this.loop = null;
         this.visitor = null;
+        this.stop = null;
+        this.delivery = null;
+        this.stops = new IdList<Action>();
+        this.reads = new IdList<Binding>();
+        this.ends = new Uint32Vector(slots);
         this.fields = new FrameFields(slots);
         this.current = new Id<OperationRow>(0);
         this.variables = zeros(slots);
@@ -178,6 +214,17 @@ export class Frame {
     }
 
     // Whether the body waits or gives a sequence.
+    bindEnd(this: mut<Frame>, slot: SlotId, error: ExpressionId): void {
+        if (this.ends.count() === 0) this.ends.extend(this.variables.count());
+        this.ends.replace(slot.position, error.position + 1);
+    }
+
+    endAt(slot: SlotId): ExpressionId | null {
+        if (this.ends.count() === 0) return null;
+        const at = this.ends.at(slot.position);
+        return at === 0 ? null : new Id<Expression>(at - 1);
+    }
+
     suspends(): boolean { return this.fields.frame !== null; }
 
     // A new field of the frame, or null if the body has none.
@@ -374,6 +421,15 @@ export class Frame {
     }
 
     // A statement that is in the tree already.
+    when(this: mut<Frame>, test: ExpressionId, statements: IdList<Statement>): void {
+        const yes = this.link.tree.block(statements);
+        this.statement(new If(test, yes, null));
+    }
+
+    includeAll(this: mut<Frame>, statements: IdList<Statement>): void {
+        for (let position: uint32 = 0; position < statements.count(); position += 1) this.include(statements.at(position));
+    }
+
     include(this: mut<Frame>, statement: Id<Statement>): void {
         this.flush();
         this.statements.append(statement);

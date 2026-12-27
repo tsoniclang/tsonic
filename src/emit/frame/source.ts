@@ -10,7 +10,7 @@ import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { Stays } from "@program/targets/control/stays";
 import { frameBody, makerOf } from "@program/targets/control/frames";
-import { Advance, Await, Choose, Element, Entry, Protect } from "@core/operations/control";
+import { Advance, Await, Choose, Element, Entry, Loop, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId } from "@core/operations/operation";
@@ -19,7 +19,7 @@ import { type Action, RunEnd } from "@core/bodies/release";
 import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Pin } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList, kindSequence } from "@types/domains/domains";
@@ -76,6 +76,8 @@ export class Source {
     // The number of the body in `BodyList`, and whether the loop of the thread is its first input.
     readonly body: uint32;
     readonly looped: boolean;
+    readonly fillers: origins<Fillers, code>;
+    visits: boolean;
     // The consuming entry of a synchronous producer has no resume points.
     running: boolean;
     readonly form: BodyForm;
@@ -114,10 +116,12 @@ export class Source {
         this.pins = zeros(count);
         this.nulls = zeros(count);
         this.localRecords = zeros(0);
+        this.fillers = new Fillers(code.body);
+        this.visits = false;
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
-        const fillers = new Fillers(code.body);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
+            if (is<Loop>(operation) && layout.frames.walk(body, id, this.form.yields)) this.visits = true;
             // Mojo follows the rest of a value only in a variable.
             if (is<Move>(operation)) this.keep(operation.place);
             if (is<Borrow>(operation)) this.stand(operation.place, false);
@@ -138,7 +142,7 @@ export class Source {
             const back = returnedTo(operation);
             if (back !== null) this.kept.replace(back.position, 1);
             if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
-            else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
+            else if (is<Borrow>(operation) && this.fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
     }
 

@@ -117,7 +117,15 @@ export function wait(frame: mut<Frame>, number: uint32, discard: IdList<Statemen
 
 // The closed route has run its actions. There is no delivery or error to synthesize.
 export function leaveClosed(frame: mut<Frame>): void {
-    const step = frame.visitor !== null ? truth(frame.link.tree, false) : named(frame, runtimeStepends);
+    let delivery = frame.delivery;
+    if (delivery !== null) {
+        delivery.closes = true;
+        frame.delivery = delivery;
+        const closed = integer(frame.link.tree, 2);
+        frame.statement(new Assign(delivery.leaving, closed));
+    }
+    if (frame.visitor !== null && delivery === null) return frame.statement(new Return(null));
+    const step = delivery !== null ? truth(frame.link.tree, false) : named(frame, runtimeStepends);
     frame.statement(new Return(step));
 }
 

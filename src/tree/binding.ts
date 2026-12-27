@@ -4,5 +4,8 @@ import type { ImplicitlyCopyable } from "@platform/core";
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
 
-    constructor(wanted: string | null) { this.wanted = wanted; }
+    // Mojo disallows backticks in a capture list.
+    capture: boolean;
+
+    constructor(wanted: string | null) { this.wanted = wanted; this.capture = false; }
 }

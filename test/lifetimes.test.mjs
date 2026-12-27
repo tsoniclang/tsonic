@@ -320,6 +320,58 @@ export async function run(count: int32): Task<int32> {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
 });
 
+test("a recursive relay keeps the same consumer and closes every entered level", async () => {
+    const cases = [{
+        name: "recursive yield star",
+        source: `function* down(from: owned<int32>, ends: owned<Shared<Atomic<int32>>>): Sequence<int32> {
+    try {
+        if (from > 1) yield* down(from - 1, copy(ends));
+        yield from;
+    } finally { ends.value.store(ends.value.load() + 1); }
+}
+export function run(stop: int32): int32 {
+    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    let sum: int32 = 0;
+    for (const item of down(1000, copy(ends))) {
+        sum += item;
+        if (item === stop) break;
+    }
+    return sum + ends.value.load();
+}`,
+        calls: [{ call: "run", with: [500], gives: 126250 }, { call: "run", with: [0], gives: 501500 }],
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+});
+
+test("a consumer separates a failed visit from close and resumes the checked exit", async () => {
+    const cases = [{
+        name: "producer end before a pending return or throw",
+        source: `function* items(fail: owned<boolean>): Sequence<int32> {
+    try { yield 1; yield 2; } finally { if (fail) throw new Error("end"); }
+}
+export function run(fail: boolean, mode: int32): int32 {
+    let sum: int32 = 0;
+    try {
+        for (const x of items(fail)) {
+            try {
+                if (mode === 1) break;
+                if (mode === 2) return x;
+                if (mode === 3) throw new Error("body");
+                if (x === 1) continue;
+                sum += x;
+            } finally { sum += 10; }
+        }
+    } catch (e) { return sum + (e.message === "end" ? 100 : 200); }
+    return sum;
+}`,
+        calls: [[22, 10, 1, 210], [122, 110, 110, 110]].flatMap((answers, fail) =>
+            answers.map((gives, mode) => ({ call: "run", with: [!!fail, mode], gives }))),
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 8 });
+});
+
 test("a consuming entry forwards the stop bit and follows Yield.closed through finally", () => {
     const folder = scratch("producer");
     write(folder, "main.ts", `function* down(from: owned<int32>): Sequence<int32> {
@@ -338,17 +390,23 @@ export function run(from: int32): int32 {
     const output = compileFolder(folder, { library: true });
     const file = output.files.find(file => file.path.endsWith("/main.mojo"));
     const module = file.path.replace(/\.mojo$/, "").replaceAll("/", ".");
-    assert.match(file.text, /def down_run\[Visit: def\(var Int32\) -> Bool\]/);
+    assert.match(file.text, /def down_run\[Visit: def\(mut Loop, var Int32\) -> Bool\]/);
     write(output.folder, "use.mojo", `from ${module} import down, down_run
+from tsonic_runtime.loop import Loop
 from tsonic_runtime.fault import Failure
 
 def gather(start: Int32, stop: Int32) raises Failure -> Int32:
     var sum = Int32(0)
-    def visit(var item: Int32) {imm stop, mut} -> Bool:
+    def visit(mut current: Loop, var item: Int32) {imm stop, mut} -> Bool:
         sum = sum * 10 + item
         return item != stop
-    var all = down_run(down(start).leave(), visit)
-    return sum if all else -sum
+    var loop = Loop()
+    var stopped = False
+    try:
+        down_run(down(start).leave(), loop, visit, stopped)
+        return -sum if stopped else sum
+    finally:
+        loop^.end()
 
 def main():
     try:

@@ -203,10 +203,10 @@ export class Code {
             this.parameter(row);
         }
         this.text.out.text(")");
-        if (nested !== null) this.captures(nested.reads);
         const labels = routine.labels;
         if (labels !== null && labels.symbol !== null) this.text.out.text(" abi(.c)");
         this.text.raises(routine.outcome.error);
+        if (nested !== null) this.captures(nested.reads);
         const value = routine.outcome.value;
         if (value !== null) {
             this.text.out.text(" -> ");

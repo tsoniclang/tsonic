@@ -3,7 +3,7 @@ import { ByFlag, type ActionId, IfReady, Lose, type Release } from "@core/bodies
 import { Value } from "@core/bodies/ways";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, type mut } from "@platform/core";
-import { runtimeTakefrom } from "../../runtime/catalog.js";
+import { runtimeFinishround, runtimeTakefrom } from "../../runtime/catalog.js";
 import { Evaluate, If, type Statement } from "../../tree/statement.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { endKnown } from "../types/environment.js";
@@ -44,6 +44,11 @@ export function throwsNative(source: Source, step: Release | Lose): boolean {
 // A plain end after an actual pause can reach the same exit as a path
 // without the pause. Keep knows if that occupant still needs reclaiming.
 function disposal(frame: mut<Frame>, source: Source, step: Release, ready: ExpressionId | null): Statement {
+    const slot = source.place(step.place).root;
+    if (is<Id<Slot>>(slot)) {
+        const outcome = frame.endAt(slot);
+        if (outcome !== null) return new Evaluate(runtimeCall(frame.link, runtimeFinishround, outcome), true);
+    }
     if (ready === null && step.plain && !source.layout.releasing.requiresPlan(step.type)) {
         const place = source.place(step.place);
         const root = place.root;

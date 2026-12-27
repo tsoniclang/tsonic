@@ -6,6 +6,7 @@ import { Error, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import { intrinsicName } from "../tree/intrinsic.js";
+import { plain } from "./words.js";
 import type { Rows } from "../tree/rows.js";
 
 // Names of the bindings in the open scopes. A name is free again when its scope closes.
@@ -118,12 +119,14 @@ export class Names {
     }
 
     give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
-        const wanted = bindings.at(id).wanted;
-        const plain = wanted === null ? "t" : wanted;
-        const base = this.word(plain);
+        const binding = bindings.at(id);
+        const wanted = binding.wanted;
+        const temporary = wanted === null || (binding.capture && !plain(wanted));
+        const stem = wanted === null || temporary ? "t" : wanted;
+        const base = this.word(stem);
         this.bases.append(base);
         this.numbers.append(this.next.at(base));
-        const word = wanted === null || this.taken.at(base) !== 0 ? this.free(plain, base) : base;
+        const word = temporary || this.taken.at(base) !== 0 ? this.free(stem, base) : base;
         this.taken.replace(word, 1);
         this.given.replace(id.position, word + 1);
         this.open.append(id);

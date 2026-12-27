@@ -21,6 +21,7 @@ import { binary, type ExpressionId, integer, method0, reference, take, truth } f
 import { Finalizers, Guard, type Passage, sameFailure } from "./finalizer.js";
 import { Endings } from "../releases/ending.js";
 import { Flags } from "../releases/flags.js";
+import { crosses } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { hoisted, infallible } from "../releases/handler.js";
 import type { Plan } from "../slots/plan.js";
@@ -310,6 +311,7 @@ export class Scopes {
         }
     }
 
+    protectedBody(): boolean { return this.handlers.count() !== 0; }
     handling(): boolean { return this.failure !== null; }
 
     close(this: mut<Scopes>, frame: mut<Frame>): void {
@@ -446,12 +448,12 @@ export class Scopes {
         return guard;
     }
 
-    private actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null, store: Id<Statement> | null): void {
+    actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null, store: Id<Statement> | null): void {
         let current = first;
         let pending = child;
         while (current !== null) {
             const id: ActionId = current;
-            if (pending === null && this.plan.projection.fails(id)) {
+            if (pending === null && frame.delivery === null && this.plan.projection.fails(id)) {
                 const failure = this.common(id);
                 if (failure !== null) return this.sequence(frame, id, failure);
             }
@@ -461,6 +463,7 @@ export class Scopes {
             if (is<RunEnd>(work) && this.plan.projection.work(id)) {
                 const step = this.source.code.release(work.step);
                 if (outstanding(this.source, step, pending) || this.plan.variables.unusedEnd(this.source, step)) this.flags.apply(frame, id);
+                else if (crosses(frame, this.source, step, id)) return;
                 else this.run(frame, id, step, store);
                 pending = null;
             } else if (is<Lose>(work) && this.plan.projection.work(id)) {

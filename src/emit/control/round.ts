@@ -1,15 +1,37 @@
-import type { Yield } from "@core/operations/control";
-import { Error, type mut } from "@platform/core";
-import { If } from "../../tree/statement.js";
-import { invoke1, invoke2 } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { Action } from "@core/bodies/release";
+import { Call } from "@core/operations/call";
+import { Advance, type Loop, Produce, type Yield } from "@core/operations/control";
+import type { LoopId } from "@core/storage/marks";
+import type { OperationId } from "@core/operations/operation";
+import type { SlotId } from "@core/storage/slot";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { frameBody, makerOf } from "@program/targets/control/frames";
+import { raises } from "../../layout/raising.js";
+import { runtimeFailure } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import { intrinsicBool, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import type { Expression } from "../../tree/expression.js";
+import { absent } from "../../tree/literal.js";
+import { operatorEqual, operatorIsNot } from "../../tree/operator.js";
+import { Routine } from "../../tree/routine.js";
+import { Assign, Capturing, Evaluate, Handler, If, jumpContinue, Protect, Raise, Return, type Statement, Variable, While } from "../../tree/statement.js";
+import { conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
+import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
+import { Delivery, type Frame, heldAs, Result } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { taken } from "../slots/operand.js";
+import { infallible } from "../releases/handler.js";
+import { movedOut } from "../slots/moved.js";
+import { give, resultValue, taken, whole } from "../slots/operand.js";
+import type { Variables } from "../slots/variable.js";
+import { contentType, loopParameter, storeType, typeOf1 } from "../types/typing.js";
 import { negated } from "./control.js";
 import { roundOf } from "./finalizer.js";
 import type { Jumps } from "./jump.js";
 import type { Scopes } from "./scope.js";
-import { leaveClosed } from "./suspend.js";
+import { finishObject } from "../slots/store.js";
+import { conclude, leaveClosed } from "./suspend.js";
 
 // Yield in a consuming entry. Only the stop bit crosses this boundary.
 // A pending finalizer has the same close continuation as in a request.
@@ -18,14 +40,377 @@ export function offer(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, ju
     if (visit === null) throw new Error("Expected a consumer at Yield");
     const item = taken(frame, source, operation.value);
     const loop = frame.loop;
-    const call = loop === null ? invoke1(frame.link.tree, visit, item) : invoke2(frame.link.tree, visit, loop, item);
+    const stopped = frame.stop;
+    if (loop === null || stopped === null) throw new Error("Missing consuming entry inputs");
+    const call = invoke2(frame.link.tree, visit, loop, item);
     const stop = negated(frame.link.tree, call);
-    const starts = scopes.suspensions(frame.current);
     frame.enter();
+    const yes = truth(frame.link.tree, true);
+    changed(frame, stopped, yes);
+    closeOffer(frame, scopes, jumps, stop);
+}
+
+function closeOffer(frame: mut<Frame>, scopes: mut<Scopes>, jumps: mut<Jumps>, stop: ExpressionId): void {
+    const starts = scopes.suspensions(frame.current);
     const guard = scopes.closed(frame, starts);
     if (guard === null) leaveClosed(frame);
     else jumps.out(frame, roundOf(guard.protect));
     const closing = frame.leave();
     const block = frame.link.tree.block(closing);
     frame.statement(new If(stop, block, null));
+}
+
+// The maker, loop and running bit are answers about this body. A
+// containment or a single selected producer is not a traversal proof.
+export class Walk {
+    readonly id: OperationId;
+    readonly source: SlotId;
+    readonly value: SlotId;
+    readonly maker: uint32;
+    readonly relay: OperationId | null;
+
+    constructor(id: OperationId, source: SlotId, value: SlotId, maker: uint32, relay: OperationId | null) {
+        this.id = id;
+        this.source = source;
+        this.value = value;
+        this.maker = maker;
+        this.relay = relay;
+    }
+}
+
+export function walkOf(source: Source, id: OperationId): Walk | null {
+    if (!source.layout.frames.walk(source.body, id, source.running)) return null;
+    const request = source.code.request(id);
+    if (request === null) throw new Error("Missing traversal request");
+    const op = source.code.body.row(request).operation;
+    if (!is<Advance>(op) || !is<Produce>(op.item)) throw new Error("Missing synchronous producer");
+    const maker = makerOf(source.code.body, source.fillers, op.source);
+    if (maker === null) return null;
+    const target = source.layout.frames.traversal(source.body, maker, source.running);
+    if (target === null || !target.same(id)) return null;
+    const call = source.code.body.row(maker).operation;
+    if (!is<Call>(call)) throw new Error("Missing traversal maker");
+    const body = frameBody(source.program, source.layout.bodies, call);
+    if (body === null) throw new Error("Missing traversal body");
+    const relay = source.running ? source.layout.frames.relay(source.body, id) : null;
+    return new Walk(request, op.source, op.item.value, body, relay);
+}
+
+function local(frame: mut<Frame>, text: string, type: Id<Type>, value: ExpressionId): ExpressionId {
+    const name = frame.link.tree.bindings.add(new Binding(text));
+    frame.statement(new Variable(name, type, value));
+    return reference(frame.link.tree, name);
+}
+
+function pending(frame: mut<Frame>, name: string): ExpressionId {
+    const failure = frame.link.runtimeType(runtimeFailure);
+    const type = typeOf1(frame.link, intrinsicOptional, failure);
+    const none = frame.link.tree.expressions.add(absent);
+    return local(frame, name, type, none);
+}
+
+// One owned parameter per visit. Even on a noncopyable element there is
+// no item slot in the producer, nor a reconstruction of its handle.
+function argument(frame: mut<Frame>, source: Source, walk: Walk, inputs: mut<IdList<Parameter>>): ExpressionId {
+    const row = source.slot(walk.value);
+    const type = contentType(frame.link, row.type, row.content);
+    const name = frame.link.tree.bindings.add(new Binding("item"));
+    inputs.append(frame.link.tree.parameters.add(new Parameter(conventionOwn, name, type)));
+    const value = reference(frame.link.tree, name);
+    return movedOut(frame.link, row.type, value);
+}
+
+export function delivered(frame: mut<Frame>, source: Source, variables: Variables, operation: Advance): boolean {
+    const delivery = frame.delivery;
+    if (delivery === null || !operation.source.same(delivery.owner)) return false;
+    if (!is<Produce>(operation.item)) throw new Error("Expected a delivered item");
+    give(frame, source, variables, operation.item.value, new Result(delivery.item, false));
+    return true;
+}
+
+export function again(frame: mut<Frame>, loop: LoopId): Statement {
+    const delivery = frame.delivery;
+    if (delivery === null || !delivery.loop.same(loop)) return jumpContinue;
+    return new Return(truth(frame.link.tree, true));
+}
+
+function number(frame: mut<Frame>, text: string): ExpressionId {
+    const type = frame.link.plain(intrinsicUInt32);
+    const zero = integer(frame.link.tree, 0);
+    return local(frame, text, type, zero);
+}
+
+function condition(frame: mut<Frame>, name: ExpressionId, value: uint32): ExpressionId {
+    const number = integer(frame.link.tree, value);
+    return binary(frame.link.tree, operatorEqual, name, number);
+}
+
+function changed(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): void {
+    frame.statement(new Assign(place, value));
+}
+
+// A local typed function can raise only into its wrapper. Record a
+// consumer failure here and return the same stop bit as an ordinary exit.
+function wrapper(frame: mut<Frame>, source: Source, walk: Walk, work: Id<Binding>, round: Round): ExpressionId {
+    let inputs = new IdList<Parameter>();
+    const loop = loopParameter(frame.link, inputs);
+    const item = argument(frame, source, walk, inputs);
+    const fn = reference(frame.link.tree, work);
+    const call = invoke2(frame.link.tree, fn, loop, item);
+    const error = frame.link.tree.bindings.add(new Binding("failure"));
+    frame.enter();
+    const result = frame.link.plain(intrinsicBool);
+    frame.enter();
+    frame.statement(new Return(call));
+    const body = frame.leave();
+    frame.enter();
+    const value = reference(frame.link.tree, error);
+    const moved = take(frame.link.tree, value);
+    changed(frame, round.error, moved);
+    const no = truth(frame.link.tree, false);
+    frame.statement(new Return(no));
+    const caught = frame.leave();
+    const handler = new Handler(error, frame.link.tree.block(caught));
+    const block = frame.link.tree.block(body);
+    frame.statement(new Protect(block, handler, null));
+    const code = frame.leave();
+    const visit = frame.link.tree.bindings.add(new Binding("visit"));
+    const reads = new IdList<Binding>();
+    const run = frame.link.tree.parameters.run(inputs);
+    const routine = new Routine(run, new Outcome(result, null), frame.link.tree.block(code), false, null);
+    const captures = frame.link.tree.bindings.run(reads);
+    frame.statement(new Capturing(visit, routine, captures));
+    return reference(frame.link.tree, visit);
+}
+
+class Boundary {
+    readonly closed: ExpressionId;
+    readonly stopped: ExpressionId;
+
+    constructor(frame: mut<Frame>, walk: Walk) {
+        this.closed = pending(frame, "close_error");
+        frame.bindEnd(walk.source, this.closed);
+        frame.enter();
+        const stop = frame.stop;
+        if (walk.relay !== null && stop !== null) this.stopped = stop;
+        else {
+            const type = frame.link.plain(intrinsicBool);
+            const no = truth(frame.link.tree, false);
+            this.stopped = local(frame, "stopped", type, no);
+        }
+    }
+}
+
+// Failure before a stop is a failed Advance. Failure while closing belongs
+// to the checked RunEnd. It can displace a pending error or return.
+function invokeProducer(frame: mut<Frame>, source: Source, walk: Walk, round: Boundary, visit: ExpressionId): void {
+    const sequence = whole(frame, source, walk.source);
+    const at = method0(frame.link.tree, sequence, "leave");
+    const binding = frame.link.run(walk.maker);
+    const producer = reference(frame.link.tree, binding);
+    const loop = frame.loop;
+    if (loop === null) throw new Error("A sequence consumer needs its loop");
+    let args = new IdList<Expression>();
+    args.append(at);
+    args.append(loop);
+    args.append(visit);
+    args.append(round.stopped);
+    const call = invoke(frame.link.tree, producer, args);
+    frame.enter();
+    frame.statement(new Evaluate(call, true));
+    const body = frame.leave();
+    const error = frame.link.tree.bindings.add(new Binding("failure"));
+    const ref = reference(frame.link.tree, error);
+    frame.enter();
+    frame.enter();
+    const failed = take(frame.link.tree, ref);
+    frame.statement(new Raise(failed));
+    const before = frame.leave();
+    const delivery = negated(frame.link.tree, round.stopped);
+    const early = frame.link.tree.block(before);
+    frame.statement(new If(delivery, early, null));
+    const saved = take(frame.link.tree, ref);
+    changed(frame, round.closed, saved);
+    const caught = frame.leave();
+    const handler = new Handler(error, frame.link.tree.block(caught));
+    const block = frame.link.tree.block(body);
+    const run = new Protect(block, handler, null);
+    if (source.fails(walk.id)) return frame.statement(run);
+    let inside = new IdList<Statement>();
+    inside.append(frame.link.tree.addStatement(run));
+    infallible(frame, inside);
+}
+
+// The checked relay has no work between Advance and Yield. The very
+// same visitor and stop flag travel through recursion without new types.
+export function relay(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, jumps: mut<Jumps>, walk: Walk): ExpressionId {
+    const visit = frame.visitor;
+    const offer = walk.relay;
+    if (visit === null || offer === null) throw new Error("Missing relay inputs");
+    const round = new Boundary(frame, walk);
+    frame.current = walk.id;
+    scopes.before(frame, walk.id);
+    invokeProducer(frame, source, walk, round, visit);
+    scopes.close(frame);
+    frame.current = offer;
+    scopes.before(frame, offer);
+    frame.enter();
+    closeOffer(frame, scopes, jumps, round.stopped);
+    scopes.close(frame);
+    return round.stopped;
+}
+
+export class Round {
+    readonly error: ExpressionId;
+    readonly boundary: Boundary;
+    readonly outer: Delivery | null;
+    readonly loop: ExpressionId | null;
+    readonly actions: uint32;
+    readonly inputs: IdList<Parameter>;
+
+    constructor(frame: mut<Frame>, source: Source, walk: Walk, loop: Loop) {
+        this.outer = frame.delivery;
+        this.loop = frame.loop;
+        this.actions = frame.stops.count();
+        this.boundary = new Boundary(frame, walk);
+        this.error = pending(frame, "body_error");
+        const route = number(frame, "route");
+        const exit = number(frame, "leaving");
+        let inputs = new IdList<Parameter>();
+        frame.loop = loopParameter(frame.link, inputs);
+        const item = argument(frame, source, walk, inputs);
+        this.inputs = move(inputs);
+        frame.delivery = new Delivery(loop.mark, walk.source, item, route, exit);
+        frame.enter();
+    }
+
+    finish(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, walk: Walk): Delivery {
+        const delivery = frame.delivery;
+        if (delivery === null) throw new Error("Missing callback");
+        const yes = truth(frame.link.tree, true);
+        frame.statement(new Return(yes));
+        const inside = frame.leave();
+        frame.delivery = this.outer;
+        frame.loop = this.loop;
+        frame.enter();
+        const iteration = frame.link.tree.block(inside);
+        frame.statement(new While(null, iteration));
+        const no = truth(frame.link.tree, false);
+        frame.statement(new Return(no));
+        const content = frame.leave();
+        const binding = frame.link.tree.bindings.add(new Binding("body"));
+        const result = frame.link.plain(intrinsicBool);
+        const failure = frame.link.runtimeType(runtimeFailure);
+        const parameters = frame.link.tree.parameters.run(this.inputs);
+        const block = frame.link.tree.block(content);
+        const work = new Routine(parameters, new Outcome(result, failure), block, false, null);
+        const reads = frame.link.tree.bindings.run(frame.reads);
+        frame.statement(new Capturing(binding, work, reads));
+        const visit = wrapper(frame, source, walk, binding, this);
+        frame.current = walk.id;
+        scopes.before(frame, walk.id);
+        invokeProducer(frame, source, walk, this.boundary, visit);
+        scopes.close(frame);
+        const count = frame.stops.count();
+        let pending = new IdList<Action>();
+        for (let i = this.actions; i < count; i += 1) pending.append(frame.stops.at(i));
+        frame.stops.truncate(this.actions);
+        for (let i: uint32 = 0; i < pending.count(); i += 1) {
+            const id = pending.at(i);
+            const at = condition(frame, delivery.route, id.position + 1);
+            frame.enter();
+            scopes.actions(frame, id, null, null);
+            const path = frame.leave();
+            const after = frame.link.tree.block(path);
+            frame.statement(new If(at, after, null));
+        }
+        propagate(frame, source, scopes, this.error);
+        return delivery;
+    }
+}
+
+function propagate(frame: mut<Frame>, source: Source, scopes: Scopes, error: ExpressionId): void {
+    frame.enter();
+    const original = method0(frame.link.tree, error, "unsafe_take");
+    frame.statement(new Raise(original));
+    const path = frame.leave();
+    const none = frame.link.tree.expressions.add(absent);
+    const failed = binary(frame.link.tree, operatorIsNot, error, none);
+    const body = frame.link.tree.block(path);
+    const check = new If(failed, body, null);
+    if (raises(source.code) || scopes.protectedBody() || frame.suspends() || frame.delivery !== null || source.running) return frame.statement(check);
+    let inside = new IdList<Statement>();
+    inside.append(frame.link.tree.addStatement(check));
+    infallible(frame, inside);
+}
+
+// A return across the callback transfers its value to storage in the
+// caller. Lose on a failed close must see that very same value.
+function saveReturn(frame: mut<Frame>, source: Source, value: ExpressionId | null, result: SlotId | null): void {
+    let current = frame.delivery;
+    if (current === null) throw new Error("Missing a round for return");
+    if (result !== null && value !== null) {
+        const row = source.slot(result);
+        const held = heldAs(frame.link, row.type, row.content);
+        const previous = current.result;
+        let saved = previous === null ? null : frame.space(previous);
+        if (saved === null) {
+            const type = contentType(frame.link, row.type, row.content);
+            const cell = storeType(frame.link, type, false);
+            const callee = typeValue(frame.link.tree, cell);
+            const empty = invoke0(frame.link.tree, callee);
+            saved = frame.enclosing("returned", cell, empty);
+        }
+        const fill = method1(frame.link.tree, saved, "fill", value);
+        frame.statement(new Evaluate(fill, true));
+        frame.bindSpace(result, saved, held, false);
+        current.result = result;
+    }
+    current.returns = true;
+    frame.delivery = current;
+    const code = integer(frame.link.tree, 1);
+    changed(frame, current.leaving, code);
+    const no = truth(frame.link.tree, false);
+    frame.statement(new Return(no));
+}
+
+function complete(frame: mut<Frame>, source: Source, id: OperationId, value: ExpressionId | null, result: SlotId | null): void {
+    if (frame.delivery !== null) return saveReturn(frame, source, value, result);
+    if (source.running) return frame.statement(new Return(null));
+    if (frame.suspends()) return conclude(frame, source, value);
+    if (result === null || source.object !== null) {
+        if (finishObject(frame, source)) return;
+        const root = source.code.body.root;
+        const end = source.code.body.operation(root, root.count - 1).same(id);
+        if (!end) frame.statement(new Return(null));
+        return;
+    }
+    frame.statement(new Return(value));
+}
+
+export function leaveBody(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, result: SlotId | null): void {
+    const value = result === null || source.object !== null ? null : resultValue(frame, source, variables, result);
+    complete(frame, source, id, value, result);
+}
+
+export function resumeExit(frame: mut<Frame>, source: Source, walk: Walk, delivery: Delivery): void {
+    if (delivery.returns) {
+        frame.enter();
+        const result = delivery.result;
+        const space = result === null ? null : frame.space(result);
+        const value = space === null ? null : method0(frame.link.tree, space, "take");
+        complete(frame, source, walk.id, value, result);
+        const inside = frame.leave();
+        const block = frame.link.tree.block(inside);
+        const test = condition(frame, delivery.leaving, 1);
+        frame.statement(new If(test, block, null));
+    }
+    if (delivery.closes) {
+        frame.enter();
+        leaveClosed(frame);
+        const inside = frame.leave();
+        const block = frame.link.tree.block(inside);
+        const test = condition(frame, delivery.leaving, 2);
+        frame.statement(new If(test, block, null));
+    }
 }

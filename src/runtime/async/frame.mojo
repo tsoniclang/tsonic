@@ -216,6 +216,12 @@ def requestframe[F: Unopened](home: FrameRef, mut loop: Loop) -> Address:
     return takeinputs[F](home).start(loop)
 
 
+@always_inline
+def finishround(mut outcome: Optional[Failure]) raises Failure:
+    if outcome:
+        raise outcome.unsafe_take()
+
+
 def beginsequence[F: Stepped](home: FrameRef):
     """Runs a sequence up to its first point, where it has not begun yet."""
     var at = home.unsafe_origin_cast[MutUntrackedOrigin]()

@@ -37,7 +37,9 @@ export class Incoming {
         for (let position: uint32 = 0; position < source.code.body.inputs.count; position += 1) {
             const id = inputSlot(source, position);
             const slot = source.slot(id);
-            const binding: Id<Binding> = link.tree.bindings.add(new Binding(inputName(source.wanted(id))));
+            let name = new Binding(inputName(source.wanted(id)));
+            name.capture = source.visits && slot.content.read();
+            const binding: Id<Binding> = link.tree.bindings.add(name);
             const fixed = fixedSlot(link, id);
             const form = fixed === null ? inputForm(link, slot.type, slot.content) : new SignatureInput(conventionRead, fixed);
             this.bindings.append(binding);

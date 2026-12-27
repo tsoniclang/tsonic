@@ -23,7 +23,7 @@ function plainStart(scalar: uint32): boolean {
 
 function plainNext(scalar: uint32): boolean { return plainStart(scalar) || (scalar >= 0x30 && scalar <= 0x39); }
 
-function plain(text: string): boolean {
+export function plain(text: string): boolean {
     const length = unitLength(text);
     for (let offset: uint32 = 0; offset < length; offset += 1) {
         const scalar = scalarAt(text, offset);
