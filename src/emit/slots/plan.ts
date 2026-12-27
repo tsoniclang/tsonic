@@ -1,5 +1,4 @@
 import { Id } from "@base/identity/id";
-import { zeros } from "@base/identity/uint32-vector";
 import { Choose, Leave, Loop, Protect, ReturnExit } from "@core/operations/control";
 import { Edge, wayLeft } from "@core/bodies/edge";
 import type { OperationId, OperationRow } from "@core/operations/operation";
@@ -8,7 +7,6 @@ import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { Outline } from "@program/rows/outline";
 import { project, type Projection } from "@program/targets/control/releases";
-import { guarded } from "../control/finalizer.js";
 import { Appends } from "./append.js";
 import { Homes } from "./home.js";
 import { Levels } from "./level.js";
@@ -26,11 +24,8 @@ function resultAt(source: Source, id: OperationId): SlotId | null {
     return is<ReturnExit>(exit) ? exit.value : null;
 }
 
-// Marks each `try` with a handler that a `return`, `break` or `continue` of its body leaves, if a release further out can fail then:
-// the handler must not get this error. The result has a variable then.
-function cross(source: mut<Source>, outline: Outline, projection: Projection): void {
-    let marks = zeros(source.code.body.operationCount());
-    let results = zeros(source.code.body.slotCount());
+// A result stays addressable when a later cleanup can discard it on failure.
+function keepResults(source: mut<Source>, projection: Projection): void {
     for (let position: uint32 = 0; position < source.code.exitCount(); position += 1) {
         const exit = source.code.exit(new Id<ScopeExit>(position));
         const edge = source.code.start(exit.start).site;
@@ -38,18 +33,8 @@ function cross(source: mut<Source>, outline: Outline, projection: Projection): v
         const first = exit.first;
         if (first === null || !projection.fails(first)) continue;
         const value = resultAt(source, edge.operation);
-        if (value !== null) results.replace(value.position, 1);
-        let block = outline.spot(edge.operation).block;
-        while (block !== 0) {
-            const owner = new Id<OperationRow>(outline.owner(block) - 1);
-            const around = source.code.body.row(owner).operation;
-            const handled = is<Protect>(around) && around.finalizer === null && !outline.last(block);
-            if (handled && !guarded(outline, owner, exit.scope)) marks.replace(owner.position, 1);
-            block = outline.spot(owner).block;
-        }
+        if (value !== null) source.hold(value);
     }
-    for (let position: uint32 = 0; position < marks.count(); position += 1) if (marks.at(position) !== 0) source.cross(new Id<OperationRow>(position));
-    for (let position: uint32 = 0; position < results.count(); position += 1) if (results.at(position) !== 0) source.hold(new Id<Slot>(position));
 }
 
 // What is known about a body before it is written.
@@ -73,7 +58,7 @@ export class Plan {
         const spaces = new Spaces(source.code, source.layout.releasing, object, outline);
         const retained = spaces.kept(source.code, source.layout.releasing);
         const projection = project(source.program, source.layout.bodies, source.body, retained);
-        cross(source, outline, projection);
+        keepResults(source, projection);
         const variables = new Variables(source, outline, levels, projection, literals);
         let homes = new Homes(source, outline, levels, variables);
         homes.groups(levels, variables, points);

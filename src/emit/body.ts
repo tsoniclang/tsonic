@@ -338,26 +338,28 @@ export class Writer {
     private protect(this: mut<Writer>, id: OperationId, protect: Protect): void {
         const finalizer = protect.finalizer;
         if (finalizer !== null) return this.finalized(id, protect, finalizer.body);
-        // What is released behind the `try` fails behind it, and not inside of it.
-        if (this.source.crossed(id)) return this.finalized(id, protect, null);
         this.group(id, null);
-        this.handled(id, protect, false);
+        this.handled(id, protect);
     }
 
-    // `try` with `except`. A handler with points stands behind it. `crossed` if a way waits in `way` until the `try` has ended.
-    private handled(this: mut<Writer>, id: OperationId, protect: Protect, crossed: boolean): void {
-        const inside = this.statements(protect.body);
-        if (crossed) this.scopes.finalizers.close();
-        // Mojo refuses a handler that nothing reaches.
+    private handled(this: mut<Writer>, id: OperationId, protect: Protect): void {
         const handler = this.source.handlers.enters(id) ? protect.handler : null;
-        if (handler === null) return this.include(inside);
+        if (handler === null) return this.inside(protect.body);
+        this.scopes.catching(id);
+        const inside = this.statements(protect.body);
+        const bypass = this.scopes.caught();
+        if (bypass !== null) {
+            const flag = this.frame.link.plain(intrinsicBool);
+            const clear = truth(this.frame.link.tree, false);
+            this.frame.statement(new Variable(bypass, flag, clear));
+        }
         const later = this.points(handler.body);
         const binding = this.frame.link.tree.bindings.add(new Binding(this.source.wanted(handler.error)));
         const body = this.frame.link.tree.block(inside);
         this.frame.enter();
         const closing = this.points(protect.body).any();
-        if (closing) this.pass(binding);
-        const used = closing || this.plan.variables.read(handler.error) || this.plan.homes.stored(handler.error);
+        if (closing || bypass !== null) this.pass(binding, closing, bypass);
+        const used = closing || bypass !== null || this.plan.variables.read(handler.error) || this.plan.homes.stored(handler.error);
         caught(this.frame, this.source, this.plan.homes, handler.error, binding);
         const flag = this.frame.link.tree.bindings.add(new Binding("caught"));
         if (later.any()) {
@@ -384,8 +386,12 @@ export class Writer {
         if (!this.completes(protect.body) && !this.completes(handler.body)) this.unreached();
     }
 
-    private pass(this: mut<Writer>, failure: Id<Binding>): void {
-        const test = headPart(this.frame, "closing");
+    private pass(this: mut<Writer>, failure: Id<Binding>, closing: boolean, bypass: Id<Binding> | null): void {
+        let test = bypass === null ? headPart(this.frame, "closing") : reference(this.frame.link.tree, bypass);
+        if (closing && bypass !== null) {
+            const close = headPart(this.frame, "closing");
+            test = binary(this.frame.link.tree, operatorOr, close, test);
+        }
         const error = reference(this.frame.link.tree, failure);
         const raised = take(this.frame.link.tree, error);
         let inside = new IdList<Statement>();
@@ -393,17 +399,16 @@ export class Writer {
         this.when(test, inside);
     }
 
-    // `try` with a finalizer, which stands behind it once. What leaves the body waits in `way` and `error`.
-    private finalized(this: mut<Writer>, id: OperationId, protect: Protect, end: Block | null): void {
-        const last = end === null ? new PointRange(0, 0) : this.points(end);
-        const ends = end === null || this.completes(end);
+    private finalized(this: mut<Writer>, id: OperationId, protect: Protect, end: Block): void {
+        const last = this.points(end);
+        const ends = this.completes(end);
         const guard = this.scopes.open(this.frame, id, ends, last.any());
         if (last.any()) waiting(this.frame, guard, false);
         this.group(id, null);
         this.jumps.enter(new OpenLoop(roundOf(id), null, null, null));
         this.frame.enter();
         if (protect.handler === null) this.inside(protect.body);
-        else this.handled(id, protect, protect.finalizer === null);
+        else this.handled(id, protect);
         const body = this.frame.leave();
         this.jumps.leave();
         const handler = protect.handler;
@@ -421,8 +426,8 @@ export class Writer {
             const before = this.resume.before(this.frame, last.first);
             this.when(before, once);
         } else this.include(once);
-        if (end !== null) this.block(end);
-        if (protect.finalizer !== null) this.scopes.finalizers.close();
+        this.block(end);
+        this.scopes.finalizers.close();
         if (ends) this.behind(id, guard);
     }
 
@@ -494,7 +499,6 @@ export class Writer {
         this.resume.behind(this.frame, this.plan.points.follows(id) ? this.plan.points.within(id).last : null);
     }
 
-    // A branch with points is taken by its test, or on the way to one of them.
     private chooseAgain(this: mut<Writer>, id: OperationId, choose: Choose): void {
         const value = operand(this.frame, this.source, choose.test);
         const flag = this.frame.link.tree.bindings.add(new Binding("taken"));

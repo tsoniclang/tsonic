@@ -16,6 +16,7 @@ import { copiedArm, inUnion } from "../values/arm.js";
 import { type ExpressionId, method0, method1 } from "../frame/expression.js";
 import { type Frame, heldAs, holding, literal, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import { occupied } from "../slots/access.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
 import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
@@ -113,7 +114,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
     const value = forStorage(frame, source, operation.value, target.type, target.content);
     const made = is<Id<Slot>>(root) && source.object !== null && root.same(source.object);
     const staged = made && is<Id<Slot>>(root) && frame.space(root) !== null;
-    const empty = frame.link.layout.releasing.has(target.type) || (source.hole(operation.place) && !followed(frame.link.tree, target.value));
+    const empty = frame.link.layout.releasing.has(target.type) || (!occupied(source.code, frame.current) && !followed(frame.link.tree, target.value));
     if (!target.content.owned() || (!staged && (made || !empty))) return put(frame, target, value);
     // The place is empty: the plan has released what was there. An assignment of Mojo would release it once more.
     const filled = runtimeCall2(frame.link, runtimeFillplace, target.value, value);

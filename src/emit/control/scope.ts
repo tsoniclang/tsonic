@@ -1,12 +1,15 @@
+import { Id } from "@base/identity/id";
+import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Block } from "../../tree/block.js";
 import { IdList } from "@base/identity/list";
 import { Edge, wayClosed, type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
-import { type ActionId, Lose, type Release, RunEnd, Select, Caller, EndRemaining, Finalizer, Possible, Replace, Shorten,
+import { type ActionId, type Destination, Handler as Catch, Lose, type Release, RunEnd, Select, Caller, EndRemaining, Finalizer, Possible, Replace, Shorten,
     type RouteId, type Start, type StartId, Suspend } from "@core/bodies/release";
 import type { SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
 import { Normal, Raising } from "@core/bodies/ways";
-import type { OperationId } from "@core/operations/operation";
+import { Call } from "@core/operations/call";
+import type { OperationId, OperationRow } from "@core/operations/operation";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -14,7 +17,7 @@ import { intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Assign, Handler, If, Protect, Raise, type Statement } from "../../tree/statement.js";
-import { binary, type ExpressionId, integer, reference, take } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, reference, take, truth } from "../frame/expression.js";
 import { Finalizers, Guard, type Passage } from "./finalizer.js";
 import { Flags } from "../releases/flags.js";
 import type { Frame } from "../frame/frame.js";
@@ -49,6 +52,8 @@ export class Scopes {
     private readonly plan: borrow<Plan, plan>;
     flags: origins<Flags, source | plan>;
     finalizers: Finalizers;
+    private handlers: IdList<OperationRow>;
+    private bypass: Uint32Vector;
     private failure: OperationId | null;
     private first: uint32;
 
@@ -56,9 +61,46 @@ export class Scopes {
         this.source = source;
         this.plan = plan;
         this.flags = new Flags(source.code, plan.projection);
+        this.handlers = new IdList<OperationRow>();
+        this.bypass = new Uint32Vector(0xffff_ffff);
         this.failure = null;
         this.first = 0;
         this.finalizers = new Finalizers();
+    }
+
+    catching(this: mut<Scopes>, id: OperationId): void {
+        this.handlers.append(id);
+        this.bypass.append(0);
+    }
+
+    caught(this: mut<Scopes>): Id<Binding> | null {
+        this.handlers.pop();
+        const name = this.bypass.pop();
+        return name === 0 ? null : new Id<Binding>(name - 1);
+    }
+
+    // An end emitted in a native try can belong to an outer scope. Only
+    // the checked destination may catch it. No synthetic finalizer or waiting id.
+    private escapes(to: Destination): uint32 {
+        let depth = this.handlers.count();
+        while (depth !== 0) {
+            const id = this.handlers.at(depth - 1);
+            if (is<Catch>(to) && id.same(to.protect)) break;
+            if (is<Finalizer>(to) && this.plan.outline.contains(id, this.source.code.waiting(to.waiting).protect)) break;
+            depth -= 1;
+        }
+        return depth;
+    }
+
+    private pass(this: mut<Scopes>, frame: mut<Frame>, to: Destination): void {
+        for (let i = this.escapes(to); i < this.handlers.count(); i += 1) {
+            const at = this.bypass.at(i);
+            const flag = at === 0 ? frame.link.tree.bindings.add(new Binding("leaving")) : new Id<Binding>(at - 1);
+            if (at === 0) this.bypass.replace(i, flag.position + 1);
+            const name = reference(frame.link.tree, flag);
+            const yes = truth(frame.link.tree, true);
+            frame.statement(new Assign(name, yes));
+        }
     }
 
     open(this: mut<Scopes>, frame: mut<Frame>, protect: OperationId, ends: boolean, lasting: boolean): Guard {
@@ -180,6 +222,7 @@ export class Scopes {
     // unless the error also has to save the identity of a pending transfer.
     before(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): void {
         if (!this.source.fails(operation)) {
+            if (!is<Call>(this.source.code.body.row(operation).operation)) return;
             const rows = this.shortened(operation);
             if (rows.count() === 0) return;
             this.close(frame);
@@ -364,7 +407,8 @@ export class Scopes {
     private run(this: mut<Scopes>, frame: mut<Frame>, id: ActionId, step: Release | Lose): void {
         const failure = this.source.code.action(id).failure;
         const route = is<Possible>(failure) ? this.source.code.route(failure.route) : null;
-        if (route === null || (route.first === null && !is<Finalizer>(route.to)) || !throwsNative(this.source, step)) {
+        if (route === null || !throwsNative(this.source, step)) return release(frame, this.source, this.flags, id, step);
+        if (route.first === null && !is<Finalizer>(route.to) && this.escapes(route.to) === this.handlers.count()) {
             return release(frame, this.source, this.flags, id, step);
         }
         frame.enter();
@@ -373,6 +417,7 @@ export class Scopes {
         const binding = frame.link.tree.bindings.add(new Binding("failure"));
         frame.enter();
         this.actions(frame, route.first, null);
+        this.pass(frame, route.to);
         if (is<Possible>(failure)) this.defer(frame, failure.route, null);
         const error = reference(frame.link.tree, binding);
         const raised = take(frame.link.tree, error);

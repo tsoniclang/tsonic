@@ -18,25 +18,12 @@ import { Borrow, Write } from "@core/operations/transfer";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import type { Projection } from "@program/targets/control/releases";
-import { guarded, passes } from "../control/finalizer.js";
+import { passes } from "../control/finalizer.js";
 import { type Levels, Location } from "./level.js";
 import type { Literals } from "./literal.js";
 import { Mentions } from "./mention.js";
 import { nameOnly } from "../types/environment.js";
 import type { Source } from "../frame/source.js";
-
-// The operation behind which the releases of a way out are written: the outermost `try` with a finalizer that is inside of the
-// scope and around the operation of the exit, or this operation.
-function behind(source: Source, outline: Outline, exit: ScopeExit, edge: Edge): OperationId {
-    let result = edge.operation;
-    let block = outline.spot(result).block;
-    while (block !== 0) {
-        const owner = new Id<OperationRow>(outline.owner(block) - 1);
-        if (source.defers(owner, edge.way) && !outline.last(block) && !guarded(outline, owner, exit.scope)) result = owner;
-        block = outline.spot(owner).block;
-    }
-    return result;
-}
 
 // Finds for every slot whether it has a variable, and where that is declared: in the innermost block that contains every
 // use, before the first of them.
@@ -77,7 +64,8 @@ export class Variables {
             const exit = source.code.exit(new Id<ScopeExit>(position));
             const edge = source.code.start(exit.start).site;
             if (!is<Edge>(edge)) continue;
-            const late = levels.operation(behind(source, outline, exit, edge));
+            // ResumeWaiting owns the interval after a finalizer at its own departure.
+            const late = levels.operation(edge.operation);
             this.actions(source, levels, projection, exit, late);
         }
         const left = this.left(source, outline, levels);

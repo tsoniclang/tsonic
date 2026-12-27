@@ -1,9 +1,7 @@
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Handlers } from "../../layout/raising.js";
 import type { Body } from "@core/bodies/body";
-import { type EdgeWay, wayClosed } from "@core/bodies/edge";
 import { Widen } from "@core/operations/build";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
@@ -27,20 +25,6 @@ import { plainType } from "../../layout/shape.js";
 function temporary(rows: Body, slot: SlotId): boolean {
     const role = rows.slot(slot).role;
     return is<SlotUse>(role) && role.same(temporarySlot);
-}
-
-// Whether two places are the same field of the same slot.
-function sameField(rows: Body, one: PlaceId, other: PlaceId): boolean {
-    const first = rows.place(one);
-    const second = rows.place(other);
-    const root = second.root;
-    if (!is<Id<Slot>>(root) || !is<Id<Slot>>(first.root) || !root.same(first.root) || first.steps.count !== second.steps.count) return false;
-    for (let position: uint32 = 0; position < first.steps.count; position += 1) {
-        const left = rows.step(rows.at(first.steps, position));
-        const right = rows.step(rows.at(second.steps, position));
-        if (!is<FieldStep>(left) || !is<FieldStep>(right) || left.position !== right.position) return false;
-    }
-    return true;
 }
 
 // The body that is translated, with the answers about its slots. Nothing here changes.
@@ -89,16 +73,12 @@ export class Source {
     private names: Uint32Vector;
     // Temporaries in such places.
     private kept: Uint32Vector;
-    // The `try` with a handler that a way out leaves with releases further out that can fail.
-    private crossings: Uint32Vector;
     // Temporaries that a union takes over.
     private arms: Uint32Vector;
     // Results of a `Pin`. They hold nothing.
     private pins: Uint32Vector;
     // Results that are `null` and become a union. What gives them is a statement, and the union needs no value.
     private nulls: Uint32Vector;
-    // Fields that a move leaves empty.
-    private holes: IdList<Place>;
 
     constructor(program: Program, layout: Layout, code: Verified, body: uint32) {
         const count = code.body.slotCount();
@@ -115,10 +95,8 @@ export class Source {
         this.names = zeros(count);
         this.kept = zeros(count);
         this.arms = zeros(count);
-        this.crossings = zeros(code.body.operationCount());
         this.pins = zeros(count);
         this.nulls = zeros(count);
-        this.holes = new IdList<Place>();
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
         const fillers = new Fillers(code.body);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -202,16 +180,6 @@ export class Source {
         const root = place.root;
         if (place.steps.count === 0 || !is<Id<Slot>>(root)) return;
         this.kept.replace(root.position, 1);
-        this.holes.append(id);
-    }
-
-    // Whether a write without a planned release finds nothing in the place. Of an owner from which the body moves a field, the
-    // plan names all that a write releases.
-    hole(id: PlaceId): boolean {
-        for (let position: uint32 = 0; position < this.holes.count(); position += 1) {
-            if (sameField(this.code.body, this.holes.at(position), id)) return true;
-        }
-        return false;
     }
 
     private fixed(rows: Body, id: PlaceId, root: SlotId, copied: boolean): boolean {
@@ -228,17 +196,10 @@ export class Source {
     // A temporary that is a field of the frame is not written where it is used.
     hold(this: mut<Source>, slot: SlotId): void { this.kept.replace(slot.position, 1); }
 
-    cross(this: mut<Source>, id: OperationId): void { this.crossings.replace(id.position, 1); }
-    crossed(id: OperationId): boolean { return this.crossings.at(id.position) !== 0; }
     // Whether the ways out of the body of this `try` go on behind it.
     guards(id: OperationId): boolean {
         const operation = this.code.body.row(id).operation;
-        return is<Protect>(operation) && (operation.finalizer !== null || this.crossed(id));
-    }
-
-    // An ordinary jump can wait at a handler. A close passes it without resuming.
-    defers(id: OperationId, way: EdgeWay): boolean {
-        return this.guards(id) && (!way.same(wayClosed) || !this.crossed(id));
+        return is<Protect>(operation) && operation.finalizer !== null;
     }
 
     holds(slot: SlotId): boolean { return this.kept.at(slot.position) !== 0; }

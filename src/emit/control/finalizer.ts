@@ -3,7 +3,7 @@ import type { Body } from "@core/bodies/body";
 import { type Exit, Leave } from "@core/operations/control";
 import type { WaitingId } from "@core/bodies/release";
 import { type Edge } from "@core/bodies/edge";
-import type { LoopId, LoopMark, ScopeId } from "@core/storage/marks";
+import type { LoopId, LoopMark } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
@@ -94,17 +94,6 @@ export function exitOf(body: Body, id: OperationId): Exit {
     const operation = body.row(id).operation;
     if (!is<Leave>(operation)) throw new Error("Expected a way out");
     return operation.exit;
-}
-
-// Whether the scope is inside of the `try`, but not in its finalizer.
-export function guarded(outline: Outline, protect: OperationId, scope: ScopeId): boolean {
-    const owner = outline.owner(outline.scope(scope));
-    if (owner === 0) return false;
-    const operation = new Id<OperationRow>(owner - 1);
-    if (!outline.contains(protect, operation)) return false;
-    let block = outline.inside(protect);
-    while (!outline.last(block)) block += 1;
-    return !outline.within(block, operation);
 }
 
 // Whether a way out from this operation waits behind a `try` around it.

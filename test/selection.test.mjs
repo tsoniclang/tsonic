@@ -75,7 +75,8 @@ export async function run(early: boolean): Task<void> { ${body} }`);
     assert.equal(resets("try { await tick(); } finally { }"), 0);
     const loop = "for (let i: int32 = 0; i < 2; i += 1) { await tick(); }";
     assert.equal(resets(loop), 1);
-    assert.equal(resets(loop + " await tick();"), 2);
+    // The completed iteration already cleared resume for the next test and for loop exit.
+    assert.equal(resets(loop + " await tick();"), 1);
     assert.equal(resets("if (early) { await tick(); return; } await tick();"), 0);
     assert.equal(resets('try { await tick(); if (early) throw new Error("x"); } catch { await tick(); }'), 1);
 });
