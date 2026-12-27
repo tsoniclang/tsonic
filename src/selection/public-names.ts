@@ -4,6 +4,7 @@ import { TypeNames } from "@program/types/public-names";
 import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import { className } from "../layout/platform.js";
+import type { Transport } from "../tree/binding.js";
 import { PublicAlias, PublicType, type Publication } from "../tree/publication.js";
 import { identifier } from "./names.js";
 
@@ -69,6 +70,13 @@ export class Names {
         return this.duplicates.has(name) ? "Module" + encoded(module) : name;
     }
 
+    // Escapes belong to C# syntax. The assembly and manifest see the
+    // identifier itself, including when a keyword names a field or type.
+    expose(slot: mut<Transport>, name: string): void {
+        slot.spelling = className(name);
+        slot.native = "global::" + this.space + "." + slot.spelling;
+    }
+
     describe(program: Program, id: TypeId, handle: boolean): PublicType {
         const layout = program.classLayout(id);
         const alias = this.shared.alias(id);
@@ -77,7 +85,7 @@ export class Names {
         const raw = layout !== null ? layout.name : alias !== null ? alias.name : "Record_" + code;
         const origin = layout !== null ? layout.origin : alias !== null ? alias.origin : null;
         const at = origin === null ? null : siteOf(program, origin);
-        let name = spelling(raw);
+        let name = memberName(raw);
         if (this.duplicates.has(name)) name += (at === null ? "" : encoded(at.source)) + "_" + code;
         let type = new PublicType(name, this.space + "." + name, kind, code, this.shared.collided(id));
         if (at !== null) {
@@ -87,7 +95,9 @@ export class Names {
         }
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const row = program.alias(i);
-            if (row.type.same(id) && this.shared.selected(row.root) && row.name !== raw) type.aliases.add(new PublicAlias(program.module(row.root).name, row.name));
+            if (!row.type.same(id) || !this.shared.selected(row.root)) continue;
+            if (alias !== null && row.root.same(alias.root) && row.name === raw) continue;
+            type.aliases.add(new PublicAlias(program.module(row.root).name, row.name));
         }
         return move(type);
     }

@@ -277,3 +277,26 @@ class Probe {
 }`);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
+
+test("a public keyword uses CLR names and keeps a second alias in a different module", () => {
+    const cwd = project({targets:{csharp:{exports:{"src/main.ts":["get"],"src/other.ts":["read"]}}}});
+    writeFileSync(join(cwd, "src/other.ts"), `export type { event } from "./main";
+export function read(): int32 { return 4; }`);
+    build(cwd, `export type event = { event: int32 };
+export function get(): event { return { event: 7 }; }`);
+    const {exports, types} = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    const [type] = types;
+    assert.equal(type.name, "event");
+    assert.equal(type.type, "Tsonic.Exports.Unnamed.event");
+    assert.deepEqual(type.aliases, [{module:"other.ts",name:"event"}]);
+    assert.deepEqual(type.parts, ["Encoded_Field_101_118_101_110_116: int"]);
+    writeFileSync(join(cwd, "Probe.cs"), `using Api = ${exports[0].type};
+class Probe {
+    static void Main() {
+        Tsonic.Exports.Unnamed.@event item = Api.get();
+        if (item.Encoded_Field_101_118_101_110_116 != 7 ||
+            item.GetType().FullName != "${type.type}") throw new System.Exception();
+    }
+}`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {cwd,timeout:60000});
+});

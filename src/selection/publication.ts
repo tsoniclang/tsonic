@@ -227,8 +227,8 @@ class Forms {
         }
         const description = this.names.describe(shapes.program, id, true);
         const type = aggregateType(shapes, id);
-        let slot = new Transport(type, type, 0, "global::" + description.qualified);
-        slot.spelling = description.name;
+        let slot = new Transport(type, type, 0, description.name);
+        this.names.expose(slot, description.name);
         slot.handleId = id.position;
         this.types.add(move(description));
         return slot;
@@ -397,8 +397,7 @@ class Forms {
         let shape = new Projection(slot);
         let description = this.names.describe(program, id, false);
         let slotCopy = slot;
-        slotCopy.native = "global::" + description.qualified;
-        slotCopy.spelling = description.name;
+        this.names.expose(slotCopy, description.name);
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: Field = fieldAt(program, id, i);
@@ -420,7 +419,8 @@ class Forms {
                 slotCopy.exportOnly = true;
             }
             if (part.exportOnly) slotCopy.exportOnly = true;
-            const name = field.name === description.name ? "Encoded" + encoded(field.name) : memberName(field.name);
+            let name = memberName(field.name);
+            if (name === description.name) name = "Encoded_Field" + encoded(field.name);
             this.path = path;
             description.parts.add(name + ": " + part.native);
             shape.names.add(name);
