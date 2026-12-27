@@ -188,6 +188,15 @@ Check the count of real suspensions and the sum separately on every run.
 Keep measurements for all three. Defer speed work on these three until
 after the release. This does not change the synchronous limits.
 
+On shared `56e773021`, 100,000 inputs gave the following minimum times over
+15 measured runs per side. Each client returned 3333266667.
+
+| Pair | Suspensions | Rust by hand (ns) | Generated (ns) | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| asyncReady | 0 | 165943 | 1392493 | 8.391 |
+| asyncWaiting | 98 | 175353 | 1433564 | 8.175 |
+| bodyWaiting | 65 | 164222 | 1210021 | 7.368 |
+
 For a checked read, inspect the emitted path too. One comparison selects
 failure or one read of the requested element. Never initialize a temporary
 to zero or form a pointer to a substitute element.
