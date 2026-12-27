@@ -33,7 +33,7 @@ import { Lines } from "../../../src/source/position.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindBoolean, kindError, kindNominal, kindList, kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
-import { validateBody } from "../../../src/verify/checks/coverage.js";
+import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
 import { Call } from "../../../src/core/operations/call.js";
@@ -42,7 +42,7 @@ import { CallSignature, Definition, Input } from "../../../src/core/storage/sign
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { ExternalRules, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import { categoryOwner } from "../../../src/source/facts.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 
 function request(step: Advance, waits: boolean, restores: boolean): boolean {
     const output = resultOf(step);
@@ -565,10 +565,15 @@ export function ticketCandidate(): Program {
     return new Program(move(types), move(rows), move(sites), move(lines), null);
 }
 
+export function ticketProgram(): Program {
+    const candidate = ticketCandidate();
+    if (!validateProgram(candidate)) throw new Error("Invalid Ticket program");
+    return move(candidate);
+}
+
 export function ticketTrace(): boolean {
-    const program = ticketCandidate();
+    const program = ticketProgram();
     const code: borrow<Verified> = program.rows.instances.at(new Id<InstanceKey>(0)).code;
-    if (!validateBody(code)) return false;
     if (!code.fails(op(8)) || !code.fails(op(11)) || code.fails(op(10)) || code.completes(op(6))) return false;
     if (code.continuations(op(0)).count !== 3 || code.facts.blocks.count() !== 12) return false;
     const pause = code.facts.pool.at(code.starts(op(11)), 3);
