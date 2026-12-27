@@ -299,16 +299,20 @@ export function observation(explicit: boolean, change: boolean, borrowInput: boo
     return original.via.count === 1 && choices.via(original.via, 0).position + 1 === target;
 }
 
-export function deadTest(): boolean {
+export function deadTest(reversed: boolean): boolean {
     let w = new Writer();
     const input = slot(w, false, false);
     const first = slot(w, true, false);
     const second = slot(w, true, false);
     const subject = place(w, input);
     const tested = place(w, first);
-    const a = add(w, new Test(slotAt(first), placeAt(subject), new Run<TypeRow>(0, 0), null, type()), false);
+    const test = new Test(slotAt(first), placeAt(subject), new Run<TypeRow>(0, 0), null, type());
+    const invert = new Not(slotAt(second), placeAt(tested));
+    const one = reversed ? add(w, invert, false) : add(w, test, false);
+    const two = reversed ? add(w, test, false) : add(w, invert, false);
+    const a = reversed ? two : one;
+    const b = reversed ? one : two;
     append(w, a);
-    const b = add(w, new Not(slotAt(second), placeAt(tested)), false);
     append(w, b);
     const root = block(w);
     const checked = code(move(w), root);
@@ -328,4 +332,28 @@ export function returnHandoff(): boolean {
     const choices = nesting(checked, ordered);
     const answer = choices.at(new Site(new Id<OperationRow>(end), 0));
     return answer !== null && answer.here && answer.producer.position === maker && !choices.spares(new Id<OperationRow>(end));
+}
+
+export function remainingSite(): boolean {
+    let w = new Writer();
+    const input = slot(w, false, false);
+    const value = slot(w, true, false);
+    const dead = slot(w, true, false);
+    const result = slot(w, true, false);
+    const source = place(w, value);
+    const maker = call(w, value);
+    take(w, input);
+    take(w, value);
+    const use = call(w, result);
+    const erased = add(w, new Not(slotAt(dead), placeAt(source)), false);
+    append(w, maker);
+    append(w, erased);
+    append(w, use);
+    const root = block(w);
+    const checked = code(move(w), root);
+    const choices = nesting(checked, ordered);
+    const id = new Id<OperationRow>(use);
+    const kept = choices.at(new Site(id, 1));
+    return choices.spares(new Id<OperationRow>(erased)) && choices.at(new Site(id, 0)) === null
+        && kept !== null && kept.here && kept.producer.position === maker;
 }

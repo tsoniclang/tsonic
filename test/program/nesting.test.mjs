@@ -514,7 +514,8 @@ test("a sole observation may read the original until its source changes", () => 
 });
 
 test("silently unused results are removed through the last not", () => {
-    assert.equal(client.deadTest(), true);
+    for (const reversed of [false, true]) assert.equal(client.deadTest(reversed), true);
+    assert.equal(client.remainingSite(), true);
 });
 
 test("a returning Leave keeps its own row at the result handoff", () => {

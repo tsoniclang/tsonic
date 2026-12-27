@@ -1,3 +1,4 @@
+import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../core/bodies/body.js";
@@ -80,7 +81,10 @@ export class SlotAccess {
                 else this.kept.set(root, 1);
             } else {
                 this.reads.add(root);
-                this.order.set(root, use.order);
+                // Only a sole read asks for its order. Each erased occurrence
+                // cancels its own contribution irrespective of arena order.
+                const orders = this.order.at(root) ^ use.order;
+                this.order.set(root, orders);
             }
         }
         this.frames(code);
@@ -113,11 +117,17 @@ export class SlotAccess {
     }
 
     private prune(this: mut<SlotAccess>, code: Verified): void {
-        for (let i = this.spared.count(); i !== 0; i -= 1) {
-            const id = new Id<OperationRow>(i - 1);
-            const op = code.body.row(id).operation;
-            const result = silent(op);
-            if (result === null || this.reads.at(result) !== 0 || this.kept.at(result) !== 0 || code.fails(id)) continue;
+        let producers = new SlotNumbers(code.body.rows.slots.count());
+        let pending = new IdList<OperationRow>();
+        for (let i: uint32 = 0; i < this.spared.count(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            const result = silent(code.body.row(id).operation);
+            if (result === null || this.kept.at(result) !== 0 || code.fails(id)) continue;
+            if (this.reads.at(result) === 0) pending.append(id);
+            else if (this.writes.at(result) === 1) producers.set(result, i + 1);
+        }
+        while (pending.count() !== 0) {
+            const id = pending.pop();
             this.spared.replace(id.position, 1);
             const uses = code.uses(id);
             for (let j: uint32 = 0; j < uses.count; j += 1) {
@@ -127,6 +137,10 @@ export class SlotAccess {
                 if (root === null) continue;
                 const left = this.reads.at(root) - 1;
                 this.reads.set(root, left);
+                const orders = this.order.at(root) ^ use.order;
+                this.order.set(root, orders);
+                const producer = producers.at(root);
+                if (left === 0 && producer !== 0) pending.append(new Id<OperationRow>(producer - 1));
             }
         }
     }
