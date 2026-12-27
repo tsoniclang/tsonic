@@ -268,7 +268,7 @@ Raising in the finalizer pending slot. Use `arrival(route)` after success.
 | Closer, Stop | Finish close with the optional error, or terminate a root with no recipient. |
 
 Use native branches and shared labels where the complete work and
-arrival match. Distinct failed ends have distinct cuts. A call uses its
+arrival match. Respect the cut at each failed end. A call uses its
 direct `fails(operation)`. A whole method with NeverFails has no escaping
 language fault. ReleaseFailureOnly keeps the cleanup escape. For
 WrittenFailurePossible keep the full escape. Neither the method effect
@@ -280,6 +280,26 @@ nor `completes` selects a handler.
   error, including when another was already propagating. A later failure
   replaces it. A nonreturning operation never proceeds to later cleanup.
   Do not turn resource exhaustion or a compiler defect into a user error.
+
+A native finally cannot re-enter itself. In its body set only outer
+selectors on failure. Emit an arm only for a selector value actually
+written before the handler, including writes in nested handlers.
+Compare the pair of region and case. Keep distinct destinations.
+
+Within one interval emit a straight suffix of ends once when each
+fallible end has the same next action on success and failure, including
+absence, and the failures agree on the destination, error home, waiting
+and closing contexts at departure and arrival, and cut. Compare checked
+identities. Never join across Select, Install, Lose or a changed binding.
+For a different continuation emit its own FailedEnd route.
+
+For `const a = open(); const b = open(); const c = open();` in one
+scope, if c fails the next action is still b. Write the ends of c, b
+and a once. Keep guard and action changes at each end. Only on its
+failure apply its start changes and outer selectors and replace the
+last Fault. After the run transfer that error once if present. Otherwise
+continue the original departure. A run without per-failure writes can
+use the release calls’ existing Fault cell throughout.
 
 Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/program/checked-program.md#language-faults).
 Use the fixed text verbatim and the shared pattern reader for dynamic
@@ -425,7 +445,9 @@ clears that claim. A loan has none. There is no invented language end.
 Run shared forms, releases, chains and trees with sequence and task
 fixtures. Include constants, unions, combinations and a matrix of exits
 through finalizers. Check every trace in the batch before reporting
-failures. Use the same statically bound calls on the CLR and with
+failures. Count emitted ends for 10, 20 and 40 fallible owners. Require
+linear growth within a straight interval and check the final error with
+several failures. Use the same statically bound calls on the CLR and with
 TSONIC_CSHARP_AOT=1 under NativeAOT. The generated tests use integer
 arguments and integer, text or integer array results, including tasks.
 No test entry depends on runtime method discovery.
