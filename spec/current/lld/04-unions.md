@@ -82,9 +82,9 @@ Prepare the receiver and index once, in order. The array is [pinned](program/che
 
 ### Keeping a destination valid
 
-Hold a place while evaluating an expression that might invalidate it. A literal, a name and field reads from a name need no hold. A `Pin` has a read slot and no runtime action. It keeps the place and its enclosing storage valid while allowing writes strictly inside the place. Both `Pin` and `Unpin` name the entire destination or subscript. In `p.x = f();` both name `p.x`. The write keeps its assignment site.
+Hold a place while evaluating an expression that might invalidate it. A literal, a name and field reads from a name need no hold. A `Pin` has a read slot and no runtime action. It keeps the place and its enclosing storage valid while allowing writes strictly inside the place. For a destination or an ordinary subscript, `Pin` and `Unpin` name the whole destination or subscript. In `p.x = f();` both name `p.x`. The write keeps its assignment site.
 
-- In `a[g(a)]`, pin the actual array before evaluating the index. End the pin with `Unpin` before checking the bound. For nested elements use the already evaluated indices and the chosen branch of the receiver.
+- In `a[g(a)]`, pin the actual array before evaluating the index. End the pin with `Unpin` before checking the bound. For nested elements use the already evaluated indices and the chosen branch of the receiver. In `(flag ? x : y)[edit(x)]`, each `Pin` names its selected arm. This locates the conflict at the receiver at risk, here `x` on the true arm. Each `Unpin` names the whole subscript where evaluation resumes.
 - For `s.p.n = f(s.p.m)`, prepare the destination, pin `s.p`, evaluate the right side and end the pin immediately before installation. A write to `s.p.m` is allowed. Replacing `s.p` or `s` is a conflict. A simple local assignment has no enclosing place.
 - A compound assignment already holds its loan through the write, and an input for change its loan through the call. An index on the way to that loan still needs its own pin.
 
