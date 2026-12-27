@@ -44,8 +44,15 @@ test("a task started as a statement cannot fail the scope that starts it", () =>
             start();
             move(ticket).end();
         }`;
+    const kept = text => text.replace("start();", "{ const t = start(); }");
+    const cleanup = source.replace('throw new Error("later");',
+        'try { await wait(); } finally { throw new Error("close"); }')
+        + "\nasync function wait(): Task<void> {}";
+    // Failure during execution alone cannot be observed by closing the task.
     assert.equal(outcome(alone(source)), "accepted");
-    assert.deepEqual(outcome(alone(source.replace("start();", "{ const t = start(); }"))), ["FINISH02"]);
+    assert.equal(outcome(alone(kept(source))), "accepted");
+    assert.equal(outcome(alone(cleanup)), "accepted");
+    assert.deepEqual(outcome(alone(kept(cleanup))), ["FINISH02"]);
 });
 
 test("a union has to be finished exactly where an arm is possible that needs it", () => { assert.deepEqual(decide(knownArms(4000), alone, ["FINISH02", "LOCAL01", "MOVE02"]), [1197, 2803]); });
