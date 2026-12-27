@@ -322,3 +322,22 @@ test("part 0 result examples keep literal replacements, omit captures and preser
     assert.deepEqual(["+0010", " 1", " 1 ", "1 "].map(value => text.readInteger(value, -128, 127)), [10, null, null, null]);
     assert.deepEqual([-0, 1e-6, 1e-7, 0.00000015].map(text.showDouble), ["-0", "0.000001", "1e-7", "1.5e-7"]);
 });
+
+test("a unique byte list copies only the occupied prefix on geometric growth", () => {
+    for (const n of [0, 1, 16, 17, 1000, 65537]) {
+        const bytes = list.makeBytes(new Uint8Array(0));
+        let copied = 0;
+        for (let i = 0; i < n; i++) {
+            const before = bytes.data;
+            list.addByte(bytes, i & 255);
+            if (bytes.data !== before) {
+                assert.equal(before.length, i);
+                assert.deepEqual(bytes.data.subarray(0, i), before);
+                copied += i;
+            }
+        }
+        assert.ok(copied <= 2 * n);
+        assert.equal(bytes.count, n);
+        for (let i = 0; i < n; i++) assert.equal(bytes.data[i], i & 255);
+    }
+});
