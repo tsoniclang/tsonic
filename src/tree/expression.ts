@@ -50,6 +50,12 @@ export class Invoke implements ImplicitlyCopyable {
     }
 }
 
+export class Character implements ImplicitlyCopyable {
+    readonly scalar: uint32;
+
+    constructor(scalar: uint32) { this.scalar = scalar; }
+}
+
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
     readonly ownedText: boolean;
@@ -258,7 +264,7 @@ export class VerifiedAccess implements ImplicitlyCopyable {
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
-export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

@@ -4,11 +4,11 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { VariantPath } from "../tree/expression.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
-import { quote } from "./words.js";
+import { character, quote } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 
@@ -62,6 +62,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
     else if (is<Template>(row)) template(out, tree, row);
+    else if (is<Character>(row)) character(out, row.scalar);
     else if (is<TextValue>(row)) {
         if (row.ownedText) out.text("tsonic_runtime::Text::literal(");
         quote(out, row.text);

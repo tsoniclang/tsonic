@@ -9,9 +9,11 @@ import type { Join } from "@core/operations/build";
 import { type Constant, ScalarConstant, TextConstant } from "@core/storage/constant";
 import type { Taken } from "@core/storage/place";
 import { is, type mut, type uint32 } from "@platform/core";
+import { scalarAt, unitLength } from "@platform/strings";
+import { unitWidth } from "@platform/text";
 import type { Program } from "@program/rows/program";
 import { floating, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
-import { Builtin, type Expression, Template } from "../../tree/expression.js";
+import { Builtin, Character, type Expression, Template } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -52,6 +54,15 @@ export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     }
     const run = tree.expressions.run(parts);
     return new Assign(frame.name(row.result), tree.expressions.add(new Template(run)));
+}
+
+// Only the needle changes representation. A replacement is always text.
+export function scalarNeedle(op: BuiltIn, text: string): Character | null {
+    if (!(op.same(builtContains) || op.same(builtStartsWith) || op.same(builtEndsWith) ||
+        op.same(builtFind) || op.same(builtFindLast) || op.same(builtAfter) ||
+        op.same(builtSplit) || op.same(builtReplaceAll))) return null;
+    const scalar = scalarAt(text, 0);
+    return scalar !== null && unitWidth(scalar) === unitLength(text) ? new Character(scalar) : null;
 }
 
 export function textFunction(op: BuiltIn, count: uint32): string | null {

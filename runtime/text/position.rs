@@ -1,4 +1,4 @@
-use crate::{Failure, Text, fault, list};
+use crate::{Failure, Text, fault, list, needle::Needle};
 
 // Only this module constructs positions. The offset is a UTF-8 boundary in
 // the retained text, including the boundary immediately after the last scalar.
@@ -25,38 +25,25 @@ pub fn start(text: &Text) -> Position { position(text, 0) }
 pub fn end(text: &Text) -> Position { position(text, text.len()) }
 
 #[inline]
-fn search(text: &str, needle: &str) -> Option<usize> {
-    if let [byte] = needle.as_bytes() {
-        text.find(char::from(*byte))
-    } else {
-        text.find(needle)
-    }
+pub fn find(text: &Text, needle: impl Needle) -> Option<Position> {
+    needle.first_in(text).map(|byte| position(text, byte))
 }
 
 #[inline]
-pub fn find(text: &Text, needle: &Text) -> Option<Position> {
-    search(text, needle).map(|byte| position(text, byte))
-}
-
-#[inline]
-pub fn find_from(text: &Text, needle: &Text, from: &Position, site: &'static str) -> Result<Option<Position>, Failure> {
+pub fn find_from(text: &Text, needle: impl Needle, from: &Position, site: &'static str) -> Result<Option<Position>, Failure> {
     let base = checked(text, from, site)?;
-    Ok(search(&text[base..], needle).map(|n| position(text, base + n)))
+    Ok(needle.first_in(&text[base..]).map(|n| position(text, base + n)))
 }
 
 #[inline]
-pub fn find_last(text: &Text, needle: &Text) -> Option<Position> {
-    let byte = match needle.as_bytes() {
-        [byte] => text.rfind(char::from(*byte)),
-        _ => text.rfind(needle.as_str()),
-    }?;
-    Some(position(text, byte))
+pub fn find_last(text: &Text, needle: impl Needle) -> Option<Position> {
+    needle.last_in(text).map(|byte| position(text, byte))
 }
 
 #[inline]
-pub fn after(pos: &Position, needle: &Text) -> Option<Position> {
-    pos.text[pos.byte..].starts_with(needle.as_str())
-        .then(|| position(&pos.text, pos.byte + needle.len()))
+pub fn after(pos: &Position, needle: impl Needle) -> Option<Position> {
+    needle.prefix_of(&pos.text[pos.byte..])
+        .then(|| position(&pos.text, pos.byte + needle.byte_len()))
 }
 
 #[inline]
@@ -190,8 +177,8 @@ fn measured_slice_validates_both_positions() {
 
 // Generated only for nonescaping searches on the same immutable text.
 #[inline]
-pub fn find_offset(text: &Text, needle: &Text) -> Option<usize> {
-    search(text, needle)
+pub fn find_offset(text: &Text, needle: impl Needle) -> Option<usize> {
+    needle.first_in(text)
 }
 
 #[inline]

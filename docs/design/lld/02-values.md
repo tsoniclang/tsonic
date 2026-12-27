@@ -206,13 +206,26 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 | --- | --- |
 | a literal | `Text::literal("…")`, which makes no block (0.7 ns) |
 | copy | one more owner (3.6 ns), nothing for a literal |
-| `===`, `compare`, `contains`, `startsWith`, `endsWith`, `find` | those of `str`. A one-byte needle uses character search. The order of UTF-8 bytes is that of the characters. |
+| `===`, `compare`, `contains`, `startsWith`, `endsWith`, `find` | those of `str`. The order of UTF-8 bytes is that of the characters. |
 | `+` and templates (`Join`) | `join` of the runtime. It measures all parts, takes one block and writes them. Capture up to 64 bytes of formatting while measuring. Longer templates replay only pure formatting of captured arguments. List joins include every separator in the checked sum and share a lone element. |
 | `trim`, `upper`, `lower` | the runtime with the tables of `unicode`. Rust gives the same results today (R11), but its version of Unicode follows that of the compiler, and the language fixes 17.0. |
 | `split`, `replaceAll` with a text, `toBytes`, `fromBytes`, `fromCode`, `parse` | the runtime. A part of a split text is a text with a block of its own. `fromBytes` gives `null` for bytes that are no UTF-8. |
 | `isEmpty`, `byteCount` | the count |
 | `characterCount` | `chars().count()` |
 | `slice(p)`, `slice(p, q)` | the check of the positions, then a new text of these bytes |
+
+**Search.** For `contains`, `startsWith`, `endsWith`, both forms of `find`,
+`findLast`, `after`, `split` and text `replaceAll`, the emitter uses a Rust
+`char` when the needle is a constant of exactly one Unicode scalar. This
+includes scalars outside the basic multilingual plane. Only a constant
+operand of the call provides this evidence. A loan of a named text keeps
+its text form. Pass every other needle as a text, including empty strings.
+The runtime selects the native `str` operation by argument type. For a text needle, forward and
+reverse search retain the one-byte length check and use the byte as an
+ASCII character when it is the entire needle. A constant scalar needs
+no such check. The same position checks precede each search. Offsets and the
+advance of `after` count UTF-8 bytes. Empty separators still fail at the
+call site.
 
 **Reading an input without making its copy.** Select the address at the original
 copy operation when `Facts.spare` marks that operation. The shared verifier

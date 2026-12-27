@@ -8,6 +8,18 @@ function digit(value: uint32): string {
     return text;
 }
 
+// A Unicode escape also covers quotes, control characters and backslashes.
+export function character(out: mut<Writer>, scalar: uint32): void {
+    out.text("'\\u{");
+    let place: uint32 = 1;
+    while (place <= scalar / 16) place *= 16;
+    while (place !== 0) {
+        out.text(digit((scalar / place) % 16));
+        place /= 16;
+    }
+    out.text("}'");
+}
+
 function escape(scalar: uint32): string | null {
     if (scalar === 0x22) return "\\\"";
     if (scalar === 0x5c) return "\\\\";

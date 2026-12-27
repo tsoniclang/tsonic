@@ -1,19 +1,19 @@
-use crate::{Failure, Text, fault, list};
+use crate::{Failure, Text, fault, list, needle::Needle};
 
-pub fn split(text: &Text, separator: &Text, site: &'static str) -> Result<Vec<Text>, Failure> {
-    if separator.is_empty() { return Err(fault::emptyseparator(site)); }
+pub fn split(text: &Text, separator: impl Needle, site: &'static str) -> Result<Vec<Text>, Failure> {
+    if separator.byte_len() == 0 { return Err(fault::emptyseparator(site)); }
     let mut parts = Vec::new();
-    for part in text.split(separator.as_str()) { list::add(&mut parts, Text::from(part)); }
+    for part in separator.parts(text) { list::add(&mut parts, Text::from(part)); }
     Ok(parts)
 }
 
 pub use crate::text::separated as join;
 
-pub fn replace_all(text: &Text, needle: &Text, replacement: &Text, site: &'static str) -> Result<Text, Failure> {
-    if needle.is_empty() { return Err(fault::emptyseparator(site)); }
+pub fn replace_all(text: &Text, needle: impl Needle, replacement: &Text, site: &'static str) -> Result<Text, Failure> {
+    if needle.byte_len() == 0 { return Err(fault::emptyseparator(site)); }
     let mut result = Text::literal("");
     let mut first = 0;
-    for (index, matched) in text.match_indices(needle.as_str()) {
+    for (index, matched) in needle.occurrences(text) {
         result.extend(&text[first..index]);
         result.extend(replacement);
         first = index + matched.len();

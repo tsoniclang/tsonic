@@ -1,4 +1,4 @@
-use crate::{Text, list};
+use crate::{Text, list, needle::Needle};
 use std::cmp::Ordering;
 
 #[inline]
@@ -18,11 +18,11 @@ pub fn compare(a: &Text, b: &Text) -> i32 {
 }
 
 #[inline]
-pub fn contains(text: &Text, needle: &Text) -> bool { text.contains(needle.as_str()) }
+pub fn contains(text: &Text, needle: impl Needle) -> bool { needle.occurs_in(text) }
 #[inline]
-pub fn starts_with(text: &Text, needle: &Text) -> bool { text.starts_with(needle.as_str()) }
+pub fn starts_with(text: &Text, needle: impl Needle) -> bool { needle.prefix_of(text) }
 #[inline]
-pub fn ends_with(text: &Text, needle: &Text) -> bool { text.ends_with(needle.as_str()) }
+pub fn ends_with(text: &Text, needle: impl Needle) -> bool { needle.suffix_of(text) }
 pub fn bytes(text: &Text) -> Vec<u8> {
     byte_count(text);
     text.as_bytes().to_vec()

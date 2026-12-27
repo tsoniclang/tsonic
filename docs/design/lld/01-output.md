@@ -4,8 +4,7 @@ From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`,
 ## 1. Directory structure
 
 Each folder holds at most 20 units directly, preferably 15. A source, native implementation, rules and expectations with the same stem form one unit. Subfolders and public library entry files, one per public module name, do not count. All private helpers count. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
-
-This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. The test requires every implemented file and rejects unlisted additions. Update this inventory together with each file change. The test folders follow part 8. Generated output and package contents have their own inventories below.
+`test/architecture/structure.test.mjs` compares it with the disk in both directions. The test requires every implemented file and rejects unlisted additions. Update this inventory together with each file change. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
       index.ts                what a caller of the backend can use
@@ -193,6 +192,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         space.rs              a variable that Rust does not follow
         unknown.rs            values of a library without a type
       text/                 text and patterns
+        needle.rs             native string searches by text and by scalar
         pattern.rs            RegExp, Match and their operations
         pattern_create.rs     new RegExp
         pattern_matches.rs    the sequence of findAll
