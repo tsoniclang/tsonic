@@ -1,4 +1,4 @@
-import { DefaultValue, type Expression, type Operand, Invoke, Member, Reference } from "../../tree/expression.js";
+import { type Expression, type Operand, Invoke, Member, Reference } from "../../tree/expression.js";
 import { Assign, Cleanup, End, Line, ReleaseValue, Return, SelectCase, type Statement, Storage, StorageEnd, Try, Unreachable } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
@@ -47,45 +47,33 @@ function readsPayload(row: Routine): boolean {
     return returned && released;
 }
 
-function projection(previous: Statement, next: Statement, methods: Set<uint32>): Reference | null {
-    if (!is<Assign>(previous) || !previous.install || !is<Assign>(next) || next.install || next.bind) return null;
-    const invoke: borrow<Expression> = next.value;
+// append has already placed the adjacent retain at its checked single take.
+function projection(invoke: Expression, methods: Set<uint32>): Reference | null {
     if (!is<Invoke>(invoke) || !invoke.direct || invoke.native || invoke.slot !== null || invoke.callee !== null ||
         invoke.arguments.count !== 1 || !methods.has(invoke.method)) return null;
-    const input: borrow<Reference | null> = previous.target;
-    const read: borrow<Expression> = previous.value;
-    const arg: borrow<Operand> = invoke.arguments[0];
-    if (input === null || input.constant || input.address || input.descriptor || input.fields.count !== 0 || !is<Reference>(arg) || !arg.take ||
-        arg.slot !== input.slot || arg.fields.count !== 0 || arg.constant) return null;
+    const read: borrow<Operand> = invoke.arguments[0];
     if (!is<Reference>(read) || read.constant || read.fields.count !== 1 || read.fields[0].name !== "variable" || !read.retain || read.take || read.address || read.arm !== null ||
-        read.materialize !== null || read.lend || read.descriptor || read.slot === input.slot) return null;
+        read.materialize !== null || read.lend || read.descriptor) return null;
     let value = new Reference(read.slot);
     for (const field of read.fields) value.fields.add(field);
     value.fields.add(new Member("Data", null));
     return move(value);
 }
 
-function replace(row: mut<Statement>, value: owned<Expression>): void {
-    if (is<Assign>(row)) row.value = move(value);
+function combine(row: mut<Statement>, methods: Set<uint32>): void {
+    if (!is<Assign>(row) || row.install || row.bind) return;
+    const value = projection(row.value, methods);
+    if (value !== null) row.value = move(value);
 }
 
-function combine(row: mut<Routine>, methods: Set<uint32>): void {
-    let last: uint32 | null = null;
+function fold(row: mut<Routine>, methods: Set<uint32>): void {
     for (let i: uint32 = 0; i < row.statements.count; i += 1) {
-        if (is<Line>(row.statements[i])) continue;
-        if (last !== null) {
-            const value = projection(row.statements[last], row.statements[i], methods);
-            if (value !== null) {
-                replace(row.statements[last], new DefaultValue());
-                replace(row.statements[i], move(value));
-            }
-        }
-        last = i;
+        combine(row.statements[i], methods);
     }
 }
 
 export function foldAccessors(tree: mut<Tree>): void {
     let methods = new Set<uint32>();
     for (const row of tree.methods) if (readsPayload(row)) methods.add(row.method);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) combine(tree.methods[i], methods);
+    for (let i: uint32 = 0; i < tree.methods.count; i += 1) fold(tree.methods[i], methods);
 }
