@@ -247,7 +247,7 @@ For example, a file reader with a direct error exit can use this form.
     native(|| each(&*rows, |n| unsafe { (f.call())(f.environment(), n) }));
 
 - The inputs of the closure get the conversions of results, and its result that of an input. Resolve Fn, FnMut and FnOnce at the conversion leaf, including a function returned by a callback or held in a transferred container. A returned native Function must bind its environment, invocation and release contracts. Use its code table. A bare Rust closure needs equivalent evidence.
-- An adapter borrowing the caller’s handle may run only during the invocation. For later calls require an owned input, permitted retention, a Rust `'static` parameter and independent backing for the actual environment, including erased loans. Check the thread and any Send or Sync requirement. Report RUST_LINK at a use missing that evidence.
+- An adapter borrowing the caller’s handle may run only during the invocation. For later calls require an owned input, permitted retention, a Rust `'static` parameter and independent backing for the actual environment, including erased loans. Keep the explicit `'static` bound of each Rust callback input in its link, including `impl Fn`, named parameters and where clauses. Check it at the selected input even if the type texts match. Rustdoc need not check function bodies. A during-only, unretained input needs no such bound. Check the thread and any Send or Sync requirement. Report RUST_LINK at a use missing that evidence.
 - Compare callback inputs by position, ignoring synthetic Rustdoc parameter names.
   When Rust supplies `String` or `Option<String>` to a read parameter,
   convert to an owned temporary and lend it only for the invocation.
@@ -382,6 +382,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | part 0 origin extents and roots, `slot(&mut x)` writes through, retained callbacks, failed ends, Drop and explicit close, one link for two applications | libraries |
 | two versions of one crate in one program; a crate under another name; a crate with features | command |
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
+| a retained callback without and with `'static`, including a named bound, and a borrowed callback used only during the call | command |
 | safe Rust item, unsafe operation acknowledged on the program thread, refusal to send an owner whose release makes the same call, and a native declaration with its own thread | libraries, command |
 | a crate changing a lent slice and an ordinary mutable value in the same client | command |
 | a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
