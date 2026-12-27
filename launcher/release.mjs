@@ -52,8 +52,8 @@ export function files(directory) {
         .map(entry => relative(directory, join(entry.parentPath, entry.name)));
 }
 
-// Runtime sources must match the snapshot. A reader is generated separately
-// during each build. Only its declared outputs enter the package.
+// Runtime sources must match the snapshot. Only declared build outputs
+// join them in the package.
 export function runtimeSources(key, source, input) {
     assert.ok(key === "rust" || key === "csharp");
     const rust = key === "rust";
@@ -83,7 +83,7 @@ export function runtimeSources(key, source, input) {
             if (/^reader\/[\w.-]+\.cs$/.test(file)) names.push(file);
             else assert.ok(names.includes(file), file);
         }
-        names.push(list);
+        names.push(list, "inspection/Fields.dll");
     }
     assert.equal(new Set(names).size, names.length, key);
     for (const file of names) assert.ok(readFileSync(join(input, file)).length, file);

@@ -89,6 +89,26 @@ function reports(result) {
     return result.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
 }
 
+test("C# archives require the prepared SDK inspector alongside its source", () => {
+    const source = mkdtempSync(join(work, "csharp source "));
+    const input = mkdtempSync(join(work, "csharp install "));
+    for (const folder of [join(source, "src/runtime"), input]) {
+        mkdirSync(join(folder, "inspection"), { recursive: true });
+        writeFileSync(join(folder, "inspection/Fields.cs"), "class Fields {}");
+    }
+    const reader = ["reader/Bridge.cs", "reader/Exports.cs"];
+    mkdirSync(join(input, "reader"));
+    for (const file of reader) writeFileSync(join(input, file), "// generated");
+    writeFileSync(join(input, "reader/files.txt"), reader.join("\n"));
+    const inspector = "inspection/Fields.dll";
+    const check = () => runtimeSources("csharp", source, input);
+    assert.throws(check, { code: "ENOENT", path: join(input, inspector) });
+    writeFileSync(join(input, inspector), "");
+    assert.throws(check, /inspection\/Fields\.dll/);
+    writeFileSync(join(input, inspector), "prepared");
+    assert.deepEqual(check().sort(), ["inspection/Fields.cs", inspector, ...reader, "reader/files.txt"]);
+});
+
 test("Rust archives require the exact root staged by the target and only the declared files", () => {
     const source = mkdtempSync(join(work, "rust source "));
     const runtime = join(source, "runtime");

@@ -242,8 +242,7 @@ function inspect(file, folder) {
     }
 }
 
-// Require precisely the runtime sources shipped by the installer. The pattern
-// reader is generated from the shared compiler, so only its filename is fixed.
+// Use the installer's inventory for runtime sources and prepared files.
 function binaryFiles(source, folder, program) {
     if (program === "tsonic-csharp" || program === "tsonic-rust") {
         const names = ["bin/" + program, "NOTICE-frontend.md", "README.md"];
