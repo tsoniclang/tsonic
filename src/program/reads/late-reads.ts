@@ -15,7 +15,8 @@ import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 }
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Moment, ReadRule } from "./read-rule.js";
 import { lentSlots } from "./slot-access.js";
-import type { TypeContents } from "../types/type-contents.js";
+import type { Verified, Use } from "../../core/bodies/verified.js";
+import { base } from "./slot-access.js";
 
 // What an expression needs of a slot while nobody has used it.
 class Need implements ImplicitlyCopyable {
@@ -70,7 +71,7 @@ class Way implements ImplicitlyCopyable {
 
 // A target that reads a place when the operation runs that uses it. The answer also holds if it reads the place earlier.
 export class LateReads implements ReadRule {
-    private readonly contents: borrow<TypeContents, contents>;
+    private readonly dependent: Uint32Vector;
     private rows: List<LateRead>;
     // For each temporary its rows. A count above the limit says that the expression cannot be nested.
     private firsts: Uint32Vector;
@@ -84,9 +85,17 @@ export class LateReads implements ReadRule {
     private written: uint32;
     private outside: uint32;
 
-    constructor(contents: TypeContents, body: BodyRows) {
+    constructor(code: Verified) {
+        const body: borrow<BodyRows> = code.body.rows;
         const count = body.slots.count();
-        this.contents = contents;
+        let dependent = zeros(count);
+        for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+            const use = code.use(new Id<Use>(i));
+            if (use.support.count === 0) continue;
+            const slot = base(code.body, use.subject);
+            if (slot !== null) dependent.replace(slot.position, 1);
+        }
+        this.dependent = move(dependent);
         this.rows = createList<LateRead>();
         this.firsts = zeros(count);
         this.counts = zeros(count);
@@ -167,7 +176,7 @@ export class LateReads implements ReadRule {
             if (operation.from.same(operation.to) && !is<Id<Constant>>(operand)) this.read(body, operand, by.time, rows);
         } else if (is<Write>(operation)) this.pass(body, operation.value, by.time, rows);
         else if (is<Widen>(operation)) this.pass(body, operation.value, by.time, rows);
-        else if (is<Call | ArrayBuild | ClosureBuild | InterfaceBuild>(operation) && this.holds(body.slots.at(slot))) this.keep(body, by, rows);
+        else if (is<Call | ArrayBuild | ClosureBuild | InterfaceBuild>(operation) && this.holds(body, slot)) this.keep(body, by, rows);
         const count = rowCount(rows);
         const start = rowCount(this.rows);
         this.firsts.replace(slot.position, start);
@@ -176,10 +185,8 @@ export class LateReads implements ReadRule {
     }
 
     // Whether a value in the slot can be a loan or have one inside.
-    private holds(slot: Slot): boolean {
-        const type = slot.type;
-        return !slot.content.owned() || this.contents.reads(type) || this.contents.changes(type) || this.contents.functions(type)
-            || this.contents.interfaces(type);
+    private holds(body: BodyRows, slot: SlotId): boolean {
+        return !body.slots.at(slot).content.owned() || this.dependent.at(slot.position) !== 0;
     }
 
     private way(body: BodyRows, id: PlaceId): Way {
@@ -267,7 +274,7 @@ export class LateReads implements ReadRule {
     // The expression is the value of another one.
     private pass(body: BodyRows, value: Taken, time: uint32, rows: mut<List<LateRead>>): void {
         if (!is<Id<Slot>>(value)) return;
-        const found = this.inside(value, new LateRead(value, time, needValue, this.holds(body.slots.at(value))));
+        const found = this.inside(value, new LateRead(value, time, needValue, this.holds(body, value)));
         for (let row: uint32 = 0; row < rowCount(found); row += 1) appendRow(rows, rowAt(found, row));
     }
 
@@ -277,7 +284,7 @@ export class LateReads implements ReadRule {
         inputs.read(body, by.operation);
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {
             const slot = inputs.at(position).slot;
-            if (!this.holds(body.slots.at(slot))) continue;
+            if (!this.holds(body, slot)) continue;
             const found = this.inside(slot, new LateRead(slot, by.time, needPlace, true));
             for (let row: uint32 = 0; row < rowCount(found); row += 1) {
                 const inner = rowAt(found, row);

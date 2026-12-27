@@ -45,7 +45,7 @@ function analyse(body, late = false) {
     };
     const root = block(body.operations);
     for (const { slot, path, plain } of body.releases ?? []) client.release(writer, place(path ?? at(slot)), plain);
-    const nesting = late ? client.analyseLate(writer, root) : client.analyse(writer, root);
+    const nesting = client.analyse(writer, root, late);
     return new Set(body.slots.flatMap((slot, i) => client.nests(nesting, i) ? [i] : []));
 }
 

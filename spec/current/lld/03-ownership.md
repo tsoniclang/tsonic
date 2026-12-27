@@ -32,6 +32,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/places/pins | What a pin ends, and how it holds its place | Accesses, findings |
 | verify/state/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
 | verify/places/uses | Whether a loan can be used, and which loan is the cause | Findings |
+| verify/places/prefixes | Construction links and proof of an unchanged exclusive destination up to Replace (part 0) | native storage uniqueness |
 | verify/obligations/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
 | verify/obligations/installing | Puts the loans of a value into the cells of the place that gets it | What an operation does |
 | verify/places/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |

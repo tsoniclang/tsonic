@@ -1,44 +1,39 @@
 import { Id } from "../../src/base/identity/id.js";
-import { Table } from "../../src/base/identity/table.js";
-import { ClassForm, ClassLayout, type Field } from "../../src/core/storage/layout.js";
-import { Site } from "../../src/program/rows/boundary.js";
-import { createList } from "../../src/platform/list.js";
-import type { Declaration } from "../../src/names/declarations/declaration.js";
-import type { TypeRow, TypeId } from "../../src/types/rows/type-rows.js";
+import { type List, rowAt, rowCount } from "../../src/platform/list.js";
+import { type TypeRow, type TypeId } from "../../src/types/rows/type-rows.js";
+import { Uint32Vector, zeros } from "../../src/base/identity/uint32-vector.js";
+import { orderedUses, orderedActionUses, type OperandUse } from "../../src/core/bodies/uses.js";
+import { Start, Replace, type Waiting, Impossible, ResolvedEffect } from "../../src/core/bodies/ways.js";
+import { base } from "../../src/program/reads/slot-access.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Arena } from "../../src/base/identity/arena.js";
 import { Block } from "../../src/core/storage/block.js";
 import { Body, BodyRows } from "../../src/core/bodies/body.js";
 import { Call } from "../../src/core/operations/call.js";
 import type { InstanceKey } from "../../src/core/storage/key.js";
-import { Bound, Compare } from "../../src/core/operations/compute.js";
+import { below, Bound, Compare } from "../../src/core/operations/compute.js";
 import { compareText, relationEqual } from "../../src/types/domains/operators.js";
-import { Advance, Await, Choose, Scope } from "../../src/core/operations/control.js";
+import { Advance, Await, Choose, Produce, Scope } from "../../src/core/operations/control.js";
 import { ElementUses } from "../../src/core/bodies/element-uses.js";
-import { Edge, wayCompleted, wayFailed } from "../../src/core/bodies/edge.js";
 import { ScopeMark } from "../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import { ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../../src/core/storage/place.js";
-import { always, type Continuation, type LivePlace, Release, ReleaseList, type ReleaseListId, ScopeExit } from "../../src/core/bodies/release.js";
+import { Action, always, Occupied, RemainingParts, reverseAcquisition, Whole, type FlagChange, type LivePlace, Release, RunEnd } from "../../src/core/bodies/release.js";
 import { Run } from "../../src/core/storage/run.js";
 import { localSlot, Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
-import { Facts, OperationFacts, Outcome, Verified } from "../../src/core/bodies/verified.js";
+import { Facts, neverFails, OperationFacts, Outcome, type Support, Use, UseDetails, Verified } from "../../src/core/bodies/verified.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
-import { lateNesting, nesting, Nesting } from "../../src/program/reads/nesting.js";
-import { Program, ProgramRows } from "../../src/program/rows/program.js";
-import { TypeContents } from "../../src/program/types/type-contents.js";
-import type { Lines } from "../../src/source/position.js";
+import { late, nesting, ordered, Site } from "../../src/program/reads/nesting.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
-import { kindInt32, kindNominal } from "../../src/types/domains/domains.js";
-import { Types } from "../../src/types/formation/formation.js";
 import { mutablePassing, ownedPassing, readPassing } from "../../src/types/rows/type-rows.js";
 
 // Writes the body of a function from plain numbers. Lists are gathered first and taken by the next row that needs them.
 export class Writer {
     rows: BodyRows;
     facts: Facts;
+    hooks: Uint32Vector;
     steps: IdList<Step>;
     taken: IdList<Taken>;
     operations: IdList<OperationRow>;
@@ -46,7 +41,9 @@ export class Writer {
 
     constructor() {
         this.rows = new BodyRows();
-        this.facts = new Facts();
+        this.facts = new Facts(neverFails);
+        this.hooks = new Uint32Vector(0xffff_ffff);
+        this.rows.scopes.add(new ScopeMark());
         this.steps = new IdList<Step>();
         this.taken = new IdList<Taken>();
         this.operations = new IdList<OperationRow>();
@@ -63,9 +60,7 @@ function placeAt(position: uint32): Id<Place> { return new Id<Place>(position); 
 function blockAt(writer: Writer, position: uint32): Block { return writer.blocks.at(new Id<Block>(position)); }
 
 function add(writer: mut<Writer>, operation: Operation, hook: boolean): uint32 {
-    const previous: ReleaseListId | null = hook ? new Id<ReleaseList>(0) : null;
-    writer.facts.operations.append(new OperationFacts(new Outcome(true, true, true, false), previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
-    writer.facts.spare.append(false);
+    writer.hooks.append(hook ? 1 : 0);
     return writer.rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
 }
 
@@ -96,7 +91,7 @@ export function place(writer: mut<Writer>, root: uint32): uint32 {
 export function take(writer: mut<Writer>, value: uint32): void { writer.taken.append(writer.rows.taken.add(slotAt(value))); }
 
 export function copy(writer: mut<Writer>, result: uint32, source: uint32): uint32 {
-    return add(writer, new Copy(slotAt(result), placeAt(source), false), false);
+    return add(writer, new Copy(slotAt(result), placeAt(source)), false);
 }
 
 export function lend(writer: mut<Writer>, result: uint32, source: uint32, changes: boolean): uint32 {
@@ -113,7 +108,7 @@ export function compare(writer: mut<Writer>, result: uint32, left: uint32, right
 }
 
 export function bound(writer: mut<Writer>, index: uint32, length: uint32): uint32 {
-    return add(writer, new Bound(placeAt(index), placeAt(length), new Id<Node>(0), true, false), false);
+    return add(writer, new Bound(placeAt(index), placeAt(length), below, true, false), false);
 }
 
 export function call(writer: mut<Writer>, result: uint32): uint32 {
@@ -128,7 +123,7 @@ export function wait(writer: mut<Writer>, result: uint32, task: uint32): uint32 
 
 // Its block has nothing to do.
 export function advance(writer: mut<Writer>, result: uint32, sequence: uint32): uint32 {
-    return add(writer, new Advance(slotAt(result), slotAt(sequence), new Block(0, 0), false), false);
+    return add(writer, new Advance(slotAt(sequence), new Produce(slotAt(result), false), new Block(0, 0)), false);
 }
 
 export function pin(writer: mut<Writer>, result: uint32, held: uint32): uint32 {
@@ -145,14 +140,7 @@ export function choose(writer: mut<Writer>, test: uint32, yes: uint32, no: uint3
 // With `plain` the end of the scope has one release.
 export function scope(writer: mut<Writer>, body: uint32, plain: boolean | null): uint32 {
     const mark = writer.rows.scopes.add(new ScopeMark());
-    let exits = new IdList<ScopeExit>();
-    if (plain !== null) {
-        const step = writer.facts.releases.add(new Release(placeAt(0), type(), always, plain));
-        const list = writer.facts.lists.add(new ReleaseList(step, null));
-        exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(0), wayCompleted), list)));
-    }
-    const list = writer.facts.pool.run(exits);
-    writer.facts.scopes.append(list);
+    if (plain !== null) action(writer.facts, mark, placeAt(0), plain);
     const operation = new Scope(mark, blockAt(writer, body));
     return add(writer, operation, false);
 }
@@ -165,53 +153,92 @@ export function block(writer: mut<Writer>): uint32 {
     return writer.blocks.add(row).position;
 }
 
+function action(facts: mut<Facts>, mark: Id<ScopeMark>, place: Id<Place>, plain: boolean): void {
+    const step = facts.releases.add(new Release(place, type(), always, plain));
+    const never = new Impossible(facts.proofs.add(new ResolvedEffect()));
+    facts.actions.add(new Action(mark, new RunEnd(step), null, never, new Run<FlagChange>(0, 0)));
+}
+
 export function release(writer: mut<Writer>, owner: uint32, plain: boolean): void {
-    writer.facts.releases.add(new Release(placeAt(owner), type(), always, plain));
+    action(writer.facts, new Id<ScopeMark>(0), placeAt(owner), plain);
+}
+
+function operands(facts: mut<Facts>, at: Id<OperationRow> | Id<Action>, rows: List<OperandUse>): Run<Use> {
+    let ids = new IdList<Use>();
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const input = rowAt(rows, i);
+        const details = new UseDetails(input.recipient, input.access, new Run<Support>(0, 0), new Run<Start>(0, 0));
+        ids.append(facts.uses.add(new Use(at, i, input.action, input.subject, details)));
+    }
+    return facts.pool.run(ids);
 }
 
 function code(writer: owned<Writer>, root: uint32): Verified {
     const block = blockAt(writer, root);
     const noRows = new BodyRows();
-    const noFacts = new Facts();
+    const noFacts = new Facts(neverFails);
     const rows = move(writer.rows);
     writer.rows = move(noRows);
-    const facts = move(writer.facts);
+    let facts = move(writer.facts);
     writer.facts = move(noFacts);
     const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const uses = operands(facts, id, orderedUses(body, id));
+        let starts = new Run<Start>(0, 0);
+        if (writer.hooks.at(i) !== 0) starts = replacement(facts, id);
+        const result = new Outcome(true, false, true);
+        facts.operations.append(new OperationFacts(result, starts, new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), uses));
+    }
+    for (let j: uint32 = 0; j < facts.actions.count(); j += 1) {
+        const id = new Id<Action>(j);
+        const ordered = orderedActionUses(body, facts, id);
+        const uses = operands(facts, id, ordered);
+        facts.actionUses.append(uses);
+    }
     return new Verified(move(body), move(facts));
 }
 
-export function analyse(writer: owned<Writer>, root: uint32): Nesting { return nesting(code(move(writer), root)); }
-
-// The type 0 is a number, and the type 1 the class of `handle`.
-export function analyseLate(writer: owned<Writer>, root: uint32): Nesting {
-    let types = new Types();
-    types.primitive(kindInt32);
-    types.nominal(new Id<Declaration>(0), new IdList<TypeRow>(), kindNominal);
-    let rows = new ProgramRows();
-    const origin = new Origin(new Id<Node>(0), roleWritten);
-    rows.addClass(new ClassLayout(origin, handle(), "Handle", new ClassForm(true, null, true, null, null), new Run<Field>(0, 0)));
-    const program = new Program(move(types), move(rows), new Table<Node, Site>(), createList<Lines>(), null);
-    return lateNesting(new TypeContents(program), code(move(writer), root));
+function replacement(facts: mut<Facts>, id: Id<OperationRow>): Run<Start> {
+    const start = facts.starts.add(new Start(new Replace(id), null, null));
+    const part = facts.parts.add(new RemainingParts(slotAt(0), new Whole(), reverseAcquisition));
+    const old = facts.replacements.add(new Occupied(part));
+    facts.replaced.append(old);
+    return facts.pool.single(start);
 }
 
-export function nests(nesting: Nesting, temporary: uint32): boolean { return nesting.nests(slotAt(temporary)); }
+// The interpreter compares by storage. Resolve every actual use by its site
+// first, then collect the slots whose sole read moved the producer.
+export function analyse(writer: owned<Writer>, root: uint32, delayed: boolean): Uint32Vector {
+    const checked = code(move(writer), root);
+    const decisions = nesting(checked, delayed ? late : ordered);
+    let result = zeros(checked.body.rows.slots.count());
+    for (let i: uint32 = 0; i < checked.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const uses = checked.uses(id);
+        for (let j: uint32 = 0; j < uses.count; j += 1) {
+            const use = checked.use(checked.at(uses, j));
+            const slot = base(checked.body, use.subject);
+            const answer = decisions.at(new Site(id, use.order));
+            if (answer !== null && answer.here && slot !== null) result.replace(slot.position, 1);
+        }
+    }
+    return move(result);
+}
+
+export function nests(answers: Uint32Vector, temporary: uint32): boolean { return answers.at(temporary) !== 0; }
 
 export function indexed(writer: mut<Writer>, index: uint32, check: uint32 | null): void {
     writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type(), check)));
 }
 
 export function checked(writer: mut<Writer>, index: uint32, length: uint32, fails: boolean, acknowledged: boolean): uint32 {
-    return add(writer, new Bound(placeAt(index), placeAt(length), new Id<Node>(0), fails, acknowledged), false);
+    return add(writer, new Bound(placeAt(index), placeAt(length), below, fails, acknowledged), false);
 }
 
-export function failureExit(writer: mut<Writer>, owner: uint32, check: uint32): void {
+export function failureExit(writer: mut<Writer>, owner: uint32, _check: uint32): void {
     const mark = writer.rows.scopes.add(new ScopeMark());
-    const step = writer.facts.releases.add(new Release(placeAt(owner), type(), always, false));
-    const list = writer.facts.lists.add(new ReleaseList(step, null));
-    let exits = new IdList<ScopeExit>();
-    exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(check), wayFailed), list)));
-    writer.facts.scopes.append(writer.facts.pool.run(exits));
+    action(writer.facts, mark, placeAt(owner), false);
 }
 
 export function following(writer: owned<Writer>, root: uint32, position: uint32, test: boolean): uint32 | null {
