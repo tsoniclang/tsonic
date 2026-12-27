@@ -9,11 +9,11 @@ A project can contain files that no root reaches. Check the inventory first. The
 | Operation | Input | Result |
 | --- | --- | --- |
 | Admission | Source records, roots, package routes, descriptions, statements and limits | The admitted rows (`Admitted`), an input issue or the first refusal |
-| `Discovery.close` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
+| `Discovery.close` | Catalog, module paths, closure, owned items and reports | Ordered `Syntax` and the edges in the closure, or refusal |
 | `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
 | `bindProject` | Owned syntax, closure and reports | `Bindings` with declarations and resolved references |
-| `resolveHeaders` | Bindings and reports | `Headers` with interned types, header tasks, claims and checked signatures |
-| Finish pending headers | Ready prerequisite and its typed constant value, or a failed prerequisite | Completed header or a recorded failure, with dependants made ready |
+| `resolveHeaders` | Bindings and reports | `HeaderTasks` with the type store and declaration work, or refusal. Only `HeaderTasks.publish` lends completed `Headers` |
+| Finish pending headers | Bindings, task id, answer to the current prerequisite and reports | The next pending request, a finished subject or a recorded failure |
 
 A failed production drops its local events. Recovery retains earlier complete items and the first failing span. A capacity or budget refusal ends the pass immediately. Each spelling in the file has an admitted node. If storage for the spelling fails when finishing the tree, refuse at that spelling. Only a common form paired at admission asks the syntax tree for its file in force. Recoverable findings may accumulate in source order. No failed header is an applicable candidate. An open header task has an explicit prerequisite. Its eventual driver belongs to the program stage.
 
@@ -47,7 +47,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/order/range | Check a slice without overflowing its end | allocation |
 | base/text/digits | Digit and radix recognition, decimal syntax and the decimal text of a number | choosing a numeric type |
 | base/order/stack | Mutable access to the last element | owning the stack |
-| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module, and the names reserved by the language | module lookup |
+| source/project | `ModuleKey(instance, module, number)`, with zero for the original module and positive numbers for its generated texts. `UnitSource(id, key, paths, text, role)` uses a described module with references, a common form pointing to its target module or null for an ordinary unit. Also owns the names reserved by the language | module lookup |
 | source/catalog | Modules in the order in which they came, found by their key; transferable units; the text of each module, also after its unit was taken, which modules are for one target only. `Extents`: the places of a pass as the caller sees them | parsing unreachable files |
 | source/span | Module key and half-open interval in units of the platform, comparison | line lookup |
 | source/cursor | Offsets in bytes of UTF-8 and in units of the platform, and line starts. Restore all three from a mark | token classification |
@@ -57,7 +57,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| platform/bits | Exact bit operations on the host representation | Selecting an arithmetic policy |
+| platform/bits | The high and low halves of `NumericBits` | Selecting an arithmetic policy |
 | platform/text | Scalar widths, offsets and access to the units of a source | Tokenization |
 | platform/vocabulary | Names shared with the host interface | Assigning a diagnostic |
 
@@ -384,11 +384,11 @@ When several inputs can supply a loan in the result, `signatures/inputs/origins`
 
 A header task has a declaration and a list of prerequisites. Resolve declaration heads before their applications. Schedule alias dependencies before expansion. Keep header and domain completion separate when a constant is required. Complete a task once. An unavailable prerequisite has a source site and a reason. It never silently substitutes a default value.
 
-Open work lives in `HeaderTasks`. Asking for a task yields `Finished(header)`, `Pending(prerequisite)` or `Failed(reason, site)`. The prerequisite names an earlier header or a constant request and the source that caused it. The failure keeps the originating diagnostic or refusal. The program driver obtains the answer and calls
+Open work lives in `HeaderTasks`. Asking for a task yields `Finished(header)`, `Pending(task, position, input)` or `Failed(reason, site)`. The prerequisite names an earlier header or a constant request and the source that caused it. The failure keeps the originating diagnostic or refusal. The program driver obtains the answer and calls
 
 ```text
-complete(tasks: mut<HeaderTasks>, id: HeaderId, answer: PrerequisiteAnswer,
-         reports: mut<Reports>) -> HeaderState
+complete(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId,
+         reply: PrerequisiteAnswer, reports: mut<Reports>) -> HeaderState
 ```
 
 Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. A completed record is made once and never changes. `Headers` is a loan of the set of these records. The driver owns the remaining tasks and takes the next loan after new results. The working data beside the records, such as substitutions, delayed requests and claims, belongs to the tasks, can change through a mutable loan, and lives as long as the tasks. Typing asks the driver for `header(declaration, site)` and receives a finished header, a failure or a cycle. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
