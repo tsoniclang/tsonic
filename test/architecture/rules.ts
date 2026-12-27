@@ -6,9 +6,9 @@ const general = ["@base/", "@platform/", "platform/format.ts"];
 
 // The rules of docs/design/lld/01-output.md, sections 1 and 2.
 export const rules: Rules = {
-    folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
+    folders: ["tree", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
-        const printing = /^(tree|runtime|printer)\//.test(source);
+        const printing = /^(tree|printer)\//.test(source);
         return (printing ? general : general.concat(program)).some(start => target.startsWith(start));
     },
     levels: [],

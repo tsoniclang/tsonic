@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { engine, shared } from "../support/adapter.mjs";
+import * as api from "@tsonic/rust";
+import { runClient } from "../support/build.mjs";
+import { engine, shared, sourceProject } from "../support/adapter.mjs";
 import { interpreterCases } from "../support/miri.mjs";
 import { groups, runAll } from "../support/join.mjs";
 
@@ -160,3 +162,38 @@ function returnedLoans() {
     ]);
     return cases;
 }
+
+test("modules in a circle share one record and one tagged union", () => {
+    const input = sourceProject(false);
+    api.addModule(input, "project", "left.ts", Buffer.from(`
+import { visit } from "./right";
+export type Row = { n: int32 };
+export type Choice = int32 | string;
+export function read(row: Row, item: Choice): int32 {
+    if (is<string>(item)) return -row.n;
+    return row.n + item;
+}
+export function run(n: int32, text: boolean): int32 {
+    const row: Row = { n };
+    const item: Choice = text ? "yes" : 7;
+    return visit(row, item);
+}`));
+    api.addModule(input, "project", "right.ts", Buffer.from(`
+import { read, type Row, type Choice } from "./left";
+export function visit(row: Row, item: Choice): int32 { return read(row, item); }`));
+    api.addRoot(input, "project", "left.ts");
+    const { program, diagnostics } = api.checkSource(input);
+    assert.ok(program, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = api.emitRust(program, options);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.equal(types.match(/pub struct T\d+\b/g)?.length, 1, types);
+    assert.equal(types.match(/pub enum Union_\d+\b/g)?.length, 1, types);
+    runClient(project, `
+fn main() {
+    assert_eq!(library::run(4, true), -4);
+    assert_eq!(library::run(4, false), 11);
+}`);
+});

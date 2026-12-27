@@ -81,7 +81,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     const from = path => `import type { A } from "${path}";`;
     inspect(rules, "emit/a.ts", from("../selection/links.js") + from("@core/bodies/body"));
     for (const [file, path] of [["selection/a.ts", "../emit/body.js"], ["printer/a.ts", "../emit/slots/operand.js"], ["printer/a.ts", "../layout/layout.js"],
-        ["tree/a.ts", "@core/bodies/body"], ["emit/a.ts", "@typing/check"], ["emit/a.ts", "@names/resolution/scopes"]]) {
+        ["emit/a.ts", "../runtime/guard.js"], ["tree/a.ts", "@core/bodies/body"], ["emit/a.ts", "@typing/check"], ["emit/a.ts", "@names/resolution/scopes"]]) {
         assert.throws(() => inspect(rules, file, from(path)), /imports/);
     }
 });
