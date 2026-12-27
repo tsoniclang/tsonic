@@ -26,7 +26,9 @@ the linked instructions for the project file before running `new`. Run `npm init
 
 ### 1. Platform
 
-Use Linux x64 with glibc 2.38 or later, or an Apple silicon Mac. On the Mac use macOS 13.5 or later for the command because it runs under Node 26.13.1. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
+On Linux x64 the Rust compiler needs glibc 2.39 or later. The other compilers need glibc 2.38 or later. On Apple silicon the Node 26.13.1 launcher needs macOS 13.5 or later and the C# compiler needs macOS 14.0 or later. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
+
+For deployment, check the application, its runtime and its libraries. The C# providers copy c-ares and nghttp2 into the application. Their Linux builds require glibc 2.25 and 2.17 respectively. Both macOS libraries and the bundled libcrypto target macOS 11.0. Rust and Mojo applications use the libraries selected by Cargo and Pixi.
 
 A compiled [Mojo program](../mojo/build.md) can run on macOS 11 or later if its linked libraries support that version. A JavaScript program running under Node still needs the system required by Node. See the [Mac differences for Node modules](../libraries/modules.md#apple-silicon). GPU execution is unavailable on macOS.
 
