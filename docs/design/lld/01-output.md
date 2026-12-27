@@ -43,6 +43,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               choose the form under the checked access and support
+        readiness.ts          which contained Rust tasks can complete in their first poll
         shape.ts              the type of Rust for a closed type
         union.ts              Rust payload and arm forms for selected optionals
         view.ts               Rust names for selected deliveries

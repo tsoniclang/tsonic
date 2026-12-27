@@ -49,7 +49,11 @@ Here use_p cannot fail. The Closed branch executes the supplied work before endi
 
 Emit one future body per Task. Its entry pins and polls on the owning loop at Call through ready waits to Pending or completion, including through closures and interfaces. Preserve early errors for a wait or background delivery. Closing a stored task discards a completed execution error. An unread success still runs its end. A failed end or pending close reaches the closer (shared part 9, immediate close). Ordinary passes a returned task through.
 
-For `await one()` use `pin!` in the caller under part 24 frame containment, with the unique maker and frame body. Reserve one pinned Option per contained direct task in an async caller. At Call install the future and poll it with the parent wake and close path. Infer the local handle for every holder of the same task type. Reuse a ready result without repolling. A public or tagged task payload has the scheduled handle type. Otherwise use a separate pinned frame and stable handle, including within a recursion group. Containment grants storage only.
+For a contained direct task that cannot return Pending, run its future once at Call. Store its delivery alone with the end of an unread result. Await selects the normal checked branches without another poll. In `async function two(): Task<int32> { return 1 + await one(); }`, a ready one makes two ready. A stored failure stays in the delivery until wait or disposal. No closed transfer runs on a ready wait.
+
+Read the reached operations for this Rust representation. Mark producers and bodies with an asynchronous request or a wait without a contained, direct, uniquely identified maker as potentially pending. Propagate that mark from maker to waiter. Use part 24's frameBody, makerOf and inside. A recursion cycle has no containment grant. Retain the scheduled representation on every public boundary.
+
+For the remaining contained waits use `pin!` in the caller under part 24 frame containment, with the unique maker and frame body. Reserve one pinned Option per contained direct task in an async caller. At Call install the future and poll it with the parent wake and close path. Infer the local handle for every holder of the same task type. Reuse a ready result without repolling. A public or tagged task payload has the scheduled handle type. Otherwise use a separate pinned frame and stable handle, including within a recursion group. Containment grants storage only.
 
       const a = signalAfterTimer(event);
       await waitFor(event);
