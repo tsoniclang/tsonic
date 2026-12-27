@@ -10,6 +10,7 @@ export async function checkBodyForms() {
     assert.equal(api.tableForms(), true);
     assert.equal(api.constructorReceiver(), true);
     assert.equal(api.emptyEntries(), true);
+    assert.equal(api.blockOrder(), true);
 }
 
 // Random bodies as plain objects. A seed always gives the same body.

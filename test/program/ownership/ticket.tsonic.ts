@@ -1,7 +1,7 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Loop } from "../../../src/core/operations/control.js";
+import { Loop, Scope } from "../../../src/core/operations/control.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import { blockOccurrences, suspends } from "../../../src/core/bodies/walk.js";
 import { below, through } from "../../../src/core/operations/compute.js";
@@ -22,6 +22,7 @@ import { Cleanup, type CleanupPart, NoEnd, Storage } from "../../../src/core/sto
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import { ExportedAlias, Module, Site } from "../../../src/program/rows/boundary.js";
+import { Outline } from "../../../src/program/rows/outline.js";
 import { Program, ProgramRows } from "../../../src/program/rows/program.js";
 import { Lines } from "../../../src/source/position.js";
 import type { ModuleKey } from "../../../src/source/project.js";
@@ -147,4 +148,30 @@ export function emptyEntries(): boolean {
         && checked.facts.blocks.count() === 3 && checked.facts.blocks.at(new Id<Block>(1)).count === 0
         && checked.facts.blocks.at(new Id<Block>(2)).count === 0 && checked.flags().count === 0
         && checked.effect().same(releaseFailureOnly) && checked.facts.fails;
+}
+
+// Child order is written preorder, so the empty scope body comes before the empty loop step.
+export function blockOrder(): boolean {
+    let rows = new BodyRows();
+    rows.scopes.add(new ScopeMark());
+    const inner = rows.scopes.add(new ScopeMark());
+    const mark = rows.loops.add(new LoopMark());
+    const origin = new Origin(new Id<Node>(0), roleWritten);
+    const empty = new Block(0, 0);
+    let ops = new IdList<OperationRow>();
+    const scope = rows.operations.add(new OperationRow(origin, new Scope(inner, empty)));
+    ops.append(scope);
+    const round = rows.block(ops);
+    ops.clear();
+    const loop = rows.operations.add(new OperationRow(origin, new Loop(mark, round, empty)));
+    ops.append(loop);
+    const root = rows.block(ops);
+    const slots = new Run<Slot>(0, 0);
+    const body = new Body(move(rows), slots, slots, null, root);
+    const tree = new Outline(body);
+    const blocks = blockOccurrences(body);
+    return tree.count() === 4 && tree.count() === blocks.count() && tree.inside(loop) === 1
+        && tree.inside(scope) === 2 && tree.scope(inner) === 2 && tree.owner(3) === loop.position + 1
+        && !tree.last(1) && tree.last(2) && tree.last(3) && blocks.at(new Id<Block>(1)).count === 1
+        && blocks.at(new Id<Block>(2)).count === 0 && blocks.at(new Id<Block>(3)).count === 0;
 }

@@ -1,7 +1,6 @@
 import { Arena } from "../../base/identity/arena.js";
-import { Id } from "../../base/identity/id.js";
-import { is, type ImplicitlyCopyable, move, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Block } from "../storage/block.js";
 import type { Body } from "./body.js";
 import type { Build } from "../operations/build.js";
@@ -85,19 +84,51 @@ export function blocksOf(operation: Operation): List<Block> {
     return move(result);
 }
 
-// Root first, then children of each block in table order. Equal ranges still get distinct ids.
-// Use only after checking that the operations form a tree.
-export function blockOccurrences(body: Body): Arena<Block> {
-    let occurrences = new Arena<Block>();
-    occurrences.add(body.root);
-    for (let index: uint32 = 0; index < occurrences.count(); index += 1) {
-        const block: Block = occurrences.at(new Id<Block>(index));
-        for (let position: uint32 = 0; position < block.count; position += 1) {
-            const at = body.rows.operation(block, position);
-            const children = blocksOf(body.rows.operations.at(at).operation);
-            for (let i: uint32 = 0; i < rowCount(children); i += 1) occurrences.add(rowAt(children, i));
-        }
+// The root has owner 0. Otherwise owner is one plus the enclosing operation position.
+export class Occurrence implements ImplicitlyCopyable {
+    readonly block: Block;
+    readonly owner: uint32;
+    readonly first: boolean;
+    readonly last: boolean;
+
+    constructor(block: Block, owner: uint32, first: boolean, last: boolean) {
+        this.block = block;
+        this.owner = owner;
+        this.first = first;
+        this.last = last;
     }
+}
+
+// The parent is visited before its children and each child before its next sibling.
+// Use after checking the tree. Empty blocks remain separate occurrences.
+export class BlockWalk {
+    private pending: List<Occurrence>;
+
+    constructor(body: Body) {
+        this.pending = createList<Occurrence>();
+        appendRow(this.pending, new Occurrence(body.root, 0, true, true));
+    }
+
+    more(): boolean { return rowCount(this.pending) !== 0; }
+
+    next(this: mut<BlockWalk>, body: Body): Occurrence {
+        const entry = popRow(this.pending);
+        for (let p = entry.block.count; p !== 0; p -= 1) {
+            const id = body.rows.operation(entry.block, p - 1);
+            const children = blocksOf(body.rows.operations.at(id).operation);
+            const count = rowCount(children);
+            for (let i = count; i !== 0; i -= 1) {
+                appendRow(this.pending, new Occurrence(rowAt(children, i - 1), id.position + 1, i === 1, i === count));
+            }
+        }
+        return entry;
+    }
+}
+
+export function blockOccurrences(body: Body): Arena<Block> {
+    let walk = new BlockWalk(body);
+    let occurrences = new Arena<Block>();
+    while (walk.more()) occurrences.add(walk.next(body).block);
     return move(occurrences);
 }
 
