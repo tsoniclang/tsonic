@@ -129,7 +129,7 @@ The received and supplied sets of `Outside` also answer whether a function type 
 | `startsTask` | each body with the form of an async function or of an async generator, each reached `Background` operation and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
 | `uses(constants, externals)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one, and each call of a marked external function. The backend marks the constants that its platform makes at run time, and the functions whose link asks for the object. |
 
-For `Releasing(program, selected, own)`, give one native storage bit per type. `has(type)` includes that storage, a language cleanup and observable ends through owned parts. `throws(type)`, `hookThrows(type)` and `group(type)` read the selection’s type contents unchanged. Use the action’s failure answer for a particular end. Two suppliers of the same task type can differ on close.
+For `Releasing(program, selected, own)`, give one native storage bit per type. `has(type)` starts with that storage or an end that does something (`contents.visible(type)`). Propagate these marks from owned parts to their containers. The presence of a cleanup plan alone does not require native work. `throws(type)`, `hookThrows(type)` and `group(type)` read the selection’s type contents unchanged. Use the action’s failure answer for a particular end. Two suppliers of the same task type can differ on close.
 
 `SharedOwners(program, selected)` follows the exposure edges from selected external applications and library entries. `reached(type)` tests exposure. `cross(payload)` tests whether a Shared or Weak of the payload is exposed. Neither query grants a transfer.
 
