@@ -87,7 +87,7 @@ Dispatch on P0 `cleanup(type)` using the P24 projection.
 
 Use FieldPart for a field, ArmPart only for the active arm, ElementsPart for live elements, PayloadPart for the payload. Preserve the plan order. Use the actual closure environment or interface table for a dynamic end. End a guard by unlocking, release a Shared payload at its last strong claim and give up a Weak claim without extending lifetime. For tasks and producers use [part 5](05-tasks-and-threads.md#6-closing).
 
-Read the supplied start by site and active waiting and closing contexts. Use `starts` on operations and `boundaries` elsewhere. Emit Possible. Skip Impossible for Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck or NoSuchOutcome. Missing answers fail.
+Read the supplied start by site and active waiting and closing contexts. Use the current finalizer’s waiting selector, including its close, for Replace, Empty and branch flags as for edges. Dispatch before old work. The selected action alone supplies FailedEnd. For a possible failure or close save the affected flags outside the guarded assignments and restore on success before Completed. Use `starts` on operations and `boundaries` elsewhere. Emit Possible. Skip Impossible for Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck or NoSuchOutcome. Missing answers fail.
 
 | Site | JS position |
 | --- | --- |
@@ -109,7 +109,7 @@ Use P24 `project(body, retained)` with no extra retention for GC. Pass additiona
 
 Use the projected block’s `[first, after)` operations with descendants and listed boundary exits even at zero length. Dispatch by complete cases. Keep `Empty` at a zero-width boundary. Initialize flags in id order at each scope entry. At each start or action test guards on old bits, apply guarded then unconditional changes, including required clears before calls. `IfReady` reads item occupancy.
 
-Whole invokes the supplied cleanup once. Fields with ReverseAcquisition read the arrival list backwards. Use ReverseDeclaration for completed fields. Never reverse an already ordered cleanup. On partial construction follow the supplied Select and changes for path-dependent ranks. Range takes the saved detached interval, Unclaimed the saved partition. DescendingIndex starts at the last present index. A builtPut hit installs its held value at the end of its one-value interval on either path. A miss has no such interval.
+Whole invokes the supplied cleanup once. Range takes the saved detached interval. UnpackList owns the partition. Follow individual guarded ends, Select and changes for partial construction. Never reverse an already ordered cleanup. DescendingIndex starts at the last present index. A builtPut hit installs its held value at the end of its one-value interval on either path. A miss has no such interval.
 
 ## 8. Releases that fail
 
@@ -178,7 +178,7 @@ The collector reclaims storage. For `const x = [1, 2]` with Storage alone, print
 
 ## 11. Tests
 
-1. **Releases.** Random bodies with owners, and a function that fails at a chosen call. For every way out, each owner is released once and in the order of the table. This runs with ordinary functions, synchronous sequences closed at each yield, and written `finally`.
+1. **Releases.** Random bodies with owners, and a function that fails at a chosen call. For every way out, each owner is released once and in the order of the table. This runs with ordinary functions, synchronous sequences closed at each yield, and written `finally`. Return either of two owners and replace a third inside `finally`. Fail the old end. Check the selected result is lost, the new value installed and all owners ended once. Also close a suspended producer there.
    Releases that throw are part of it: the others still run, and the last error arrives. If the body fails with E and then the releases A and B fail, the error is that of B. A test has this case for an ordinary function, for one with releases inside of each other, and for a synchronous sequence that is closed.
 2. **Loans.** Section 5.
 3. **Long chains.** `test/emit/releases/chains.test.mjs`: 1,000,000 nodes of a class, 200,000 nodes through a union, a list, an array, a map, a `Shared`, a `Mutex`, a closure and an interface, each with a hooked field declared before or after the recursive field, and with two releases in the middle that fail: every hook runs once, in the order of the plan, and the last error arrives. Random values of a class with several such fields are compared with the order of the plan and its last error.
