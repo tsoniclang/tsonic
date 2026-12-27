@@ -260,7 +260,7 @@ What has to stay in its thread:
 - for a `Shared`: functions, interface values, tasks, sequences, guards, errors, objects of a `@reference` class, objects with a loan in a field, a `Mutex` that is local, and everything that contains one of them;
 - for a `Mutex`: an object of a `@reference` class, which would come out as another object, and every value without a fixed size in shared memory. A fixed size have numbers, truth values, `null`, and the classes, unions and arrays of a fixed length that are made of these, up to 2^32 - 8 bytes and 128 types inside each other. Store height with any cached size. Include the outer path on a cache hit. Wrapping a payload of height 128 in one more container exceeds the limit in either discovery order.
 
-Use JS_CAPABILITY at a required transfer whose identity, layout or end cannot be preserved. Do not reject local use. Check provider support at the external use.
+P24 exposure allows outside code to see a value. It never requires a thread transfer. Preserve local use and check provider support at the external use.
 
 | Operation | simple and local | across |
 | --- | --- | --- |

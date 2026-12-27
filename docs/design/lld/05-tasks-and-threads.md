@@ -104,7 +104,7 @@ A library delivers a promise or invokes its callback on the program thread. A wo
 
 ## 10. Threads
 
-Node runs one activation on its owning thread. Use [part 2](02-values.md#9-shared-weak-atomic-and-mutex) for native storage. With workers the lock word holds `threadId + 1`, with zero free. Atomics wait and notify across workers. SharedArrayBuffer preserves a shared word when posted. A structured clone of an ordinary lock would duplicate it. Mark such a local object uncloneable. Report JS_CAPABILITY at a required unsupported transfer or callback. A task is never posted as a native promise.
+Node runs one activation on its owning thread. Use [part 2](02-values.md#9-shared-weak-atomic-and-mutex) for native storage. With workers the lock word holds `threadId + 1`, with zero free. Atomics wait and notify across workers. SharedArrayBuffer preserves a shared word when posted. A structured clone of an ordinary lock would duplicate it. Mark such a local object uncloneable. A task is never posted as a native promise.
 
 ## 11. An entry that waits
 

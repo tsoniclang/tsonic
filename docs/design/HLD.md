@@ -130,7 +130,7 @@ What the backend cannot translate ends with a code, a message and the place in t
 | JS_EXPORT | unsafe dynamic import, hidden tag or no public result end | selection/exports, selection/entries |
 | JS_PROVIDER | missing, duplicate or incompatible binding, public field mismatch, unsupported owner copy or end | `selection/library`, `selection/owners`, `command/links` |
 | JS_ASYNC01, JS_ASYNC02 | unsupported task handling or promise assimilation | selection/async |
-| JS_ATTR, JS_CAPABILITY | unsupported marker, provider feature or cross-thread representation at its use | `selection` |
+| JS_ATTR | unsupported marker at its use | `selection` |
 | JS_LIMIT | more than 384 nested body blocks including closures (successive alternatives share one level), or 256 nested aggregate or filled constants | `emit/control/depth`, `emit/values/constant` |
 | JS_INTERNAL | a mistake in this repository. The message has the function or the constant that was written, and the type if it was a function for a type. | `emit/module` |
 
