@@ -483,7 +483,7 @@ For `class Folder { children: Folder[]; }` in a public result with ordinary fiel
 
 ### The interface of the package
 
-`src/index.ts` exposes ordered choices and opaque published ids. Preserve the program of each id. P24 validates choices. Reject malformed JS arguments, including non-uint32 positions, at the API boundary. A static member needs a preceding function link. A field needs a preceding class.
+`src/index.ts` exposes ordered choices and opaque published ids. Preserve the program of each id. P24 validates choices. Reject malformed JS arguments at the API boundary. For a non-uint32 position, `invalidRange` supplies a `RangeError`. Apply [part 4 §11](04-functions.md#11-errors) at delivery. Check the captured `Invalid position` message and the original `RangeError` in `cause`. A static member needs a preceding function link. A field needs a preceding class.
 
 | Function | Does |
 | --- | --- |
