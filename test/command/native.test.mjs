@@ -1,6 +1,6 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { symlinkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -406,8 +406,15 @@ export declare function use(item: Ticket): int32;`);
     writeFileSync(join(cwd, "src/main.ts"), `import { issue } from "alpha:index";
 import { use } from "beta:index";
 export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"); }`);
-    execFileSync("dotnet", ["restore", "Example.csproj", "-m:1"], {cwd, timeout:60000});
-    invoke(cwd, "build", 0);
+    const other = mkdtempSync(join(tmpdir(),"relocated links "));
+    cpSync(cwd,other,{recursive:true});
+    const manifests = [cwd,other].map(root => {
+        execFileSync("dotnet",["restore","Example.csproj","-m:1"],{cwd:root,timeout:60000});
+        invoke(root,"build",0);
+        return readFileSync(join(root,"out/csharp/manifest.json"),"utf8");
+    });
+    assert.equal(manifests[0],manifests[1]);
+    assert.match(manifests[0],/alpha@1\.0\.0\/\.\.\/common\.cs/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], {cwd, timeout:90000});
 });
 

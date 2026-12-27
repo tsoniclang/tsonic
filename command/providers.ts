@@ -4,7 +4,7 @@ import { holds, within } from "@command/settings/paths";
 import { jsonOf } from "@command/package/metadata";
 import type { Output } from "@command/output/output";
 import { readFileSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { content } from "../libraries/packages/digest";
 import { projectImage } from "../libraries/packages/assets";
 import { Inputs } from "../libraries/packages/record";
@@ -171,7 +171,7 @@ export class Providers {
                 this.scope(key, provider, references, move(files));
             }
             for (const part of this.parts[key].files) {
-                remember(this.identities, name + "/" + within(folder, part), part);
+                remember(this.identities, name + "/" + relative(folder, part).replaceAll("\\", "/"), part);
             }
             output.uses(manifest);
             output.uses(project);
