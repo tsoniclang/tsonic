@@ -3,11 +3,15 @@ import { IdList } from "../../src/base/identity/list.js";
 import { Uint32Vector, zeros } from "../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../src/core/bodies/body.js";
 import { type BodyId, ClosureKey, InstanceKey } from "../../src/core/storage/key.js";
-import type { ScopeMark } from "../../src/core/storage/marks.js";
 import { OperationRow } from "../../src/core/operations/operation.js";
 import { FieldStep, Place } from "../../src/core/storage/place.js";
-import { ByFlag, type Continuation, Either, type Flag, type FlagChange, type LivePlace, Release, type ReleaseListId,
-    type ReleaseStep, type ScopeExit } from "../../src/core/bodies/release.js";
+import { type Action, type ActionId, ByFlag, type Flag, type FlagChange, Install, type LivePlace, Lose, type Release,
+    RunEnd, type ScopeExit, Select, type Work } from "../../src/core/bodies/release.js";
+import { Edge } from "../../src/core/bodies/edge.js";
+import { ClosingBody, Finalizer, Possible, Raising, Replace, Returning, type Start, Value, type Waiting } from "../../src/core/bodies/ways.js";
+import { Groups } from "../../src/verify/releases/routes.js";
+import { dutyPlain } from "../../src/verify/state/evidence.js";
+import type { Step } from "../../src/core/storage/place.js";
 import { Run } from "../../src/core/storage/run.js";
 import { Slot } from "../../src/core/storage/slot.js";
 import type { Facts, OperationFacts, Verified } from "../../src/core/bodies/verified.js";
@@ -85,8 +89,25 @@ export class Answer {
     readonly verified: Verified | null;
     readonly findings: Diagnostics | null;
     readonly stopped: boolean;
+    readonly edges: Groups<ScopeExit>;
+    readonly plain: Uint32Vector;
 
-    constructor(verified: owned<Verified | null>, findings: owned<Diagnostics | null>, stopped: boolean) {
+    constructor(verified: owned<Verified | null>, findings: owned<Diagnostics | null>, stopped: boolean, evidence: Answers) {
+        let edges = new Groups<ScopeExit>(verified === null ? 0 : verified.body.scopeCount());
+        let plain = zeros(verified === null ? 0 : verified.body.slotCount());
+        if (verified !== null) {
+            for (let i: uint32 = 0; i < verified.exitCount(); i += 1) {
+                const id = new Id<ScopeExit>(i);
+                const exit = verified.exit(id);
+                if (is<Edge>(verified.start(exit.start).site)) edges.add(exit.scope.position, id);
+            }
+            for (let i: uint32 = 0; i < verified.body.slotCount(); i += 1) {
+                const slot = verified.body.slot(new Id<Slot>(i));
+                if (evidence.duty(slot.type).same(dutyPlain)) plain.replace(i, 1);
+            }
+        }
+        this.plain = move(plain);
+        this.edges = move(edges);
         this.verified = move(verified);
         this.findings = move(findings);
         this.stopped = stopped;
@@ -102,8 +123,8 @@ export function check(body: owned<Body>, effects: Effects, evidence: Answers, wo
     const whole = demands.solve(reports) && threads.solve(reports);
     const stopped = reports.stopped();
     const findings = stopped || !reports.hasErrors() ? null : reports.rejection(evidence);
-    if (!whole) return new Answer(null, move(findings), stopped);
-    return new Answer(move(verified), move(findings), stopped);
+    if (!whole) return new Answer(null, move(findings), stopped, evidence);
+    return new Answer(move(verified), move(findings), stopped, evidence);
 }
 
 // Several bodies that call each other.
@@ -141,7 +162,7 @@ export function need(group: mut<Group>, evidence: Answers, position: uint32, id:
 export function close(group: owned<Group>, evidence: Answers): Answer {
     if (group.demands.solve(group.reports)) group.threads.solve(group.reports);
     const findings = group.reports.hasErrors() ? group.reports.rejection(evidence) : null;
-    return new Answer(null, move(findings), false);
+    return new Answer(null, move(findings), false, evidence);
 }
 
 export function accepted(answer: Answer): boolean { return answer.verified !== null; }
@@ -187,53 +208,99 @@ function factsAt(answer: Answer, operation: uint32): OperationFacts {
     return facts(answer).operations.at(new Id<OperationRow>(operation));
 }
 
-export function fails(answer: Answer, operation: uint32): boolean { return factsAt(answer, operation).fails; }
-export function completes(answer: Answer, operation: uint32): boolean { return factsAt(answer, operation).completes; }
-export function exits(answer: Answer, scope: uint32): uint32 { return facts(answer).scopes.at(new Id<ScopeMark>(scope)).count; }
+export function fails(answer: Answer, operation: uint32): boolean { return factsAt(answer, operation).outcome.fails; }
+export function completes(answer: Answer, operation: uint32): boolean { return factsAt(answer, operation).outcome.completes; }
+
+// The enumerator asks for the scope interval of each ordinary operation edge.
+// Empty, close and failed-action starts have their own tests on checked rows.
+export function exits(answer: Answer, scope: uint32): uint32 { return answer.edges.at(scope).count(); }
 
 function exitAt(answer: Answer, scope: uint32, position: uint32): ScopeExit {
-    const run = facts(answer).scopes.at(new Id<ScopeMark>(scope));
-    return facts(answer).exits.at(facts(answer).pool.at(run, position));
+    const id = answer.edges.at(scope).at(position);
+    return facts(answer).exits.at(id);
+}
+
+function edgeAt(answer: Answer, scope: uint32, position: uint32): Edge {
+    const site = facts(answer).starts.at(exitAt(answer, scope, position).start).site;
+    if (!is<Edge>(site)) throw new Error("Expected an operation edge");
+    return site;
 }
 
 export function exitOperation(answer: Answer, scope: uint32, position: uint32): uint32 {
-    return exitAt(answer, scope, position).edge.operation.position;
+    return edgeAt(answer, scope, position).operation.position;
 }
 
 export function exitWay(answer: Answer, scope: uint32, position: uint32): string {
-    return exitAt(answer, scope, position).edge.way.label;
+    return edgeAt(answer, scope, position).way.label;
 }
 
-// The steps of a list of releases.
 export class Steps {
-    readonly steps: IdList<ReleaseStep>;
+    readonly steps: IdList<Action>;
 
-    constructor(steps: owned<IdList<ReleaseStep>>) { this.steps = move(steps); }
+    constructor(steps: owned<IdList<Action>>) { this.steps = move(steps); }
 }
 
-function stepsOf(answer: Answer, list: ReleaseListId | null): Steps {
-    let steps = new IdList<ReleaseStep>();
-    let next = list;
-    while (next !== null) {
-        const row = facts(answer).lists.at(next);
-        steps.append(row.step);
-        next = row.rest;
+// An exit stops before the enclosing scope. A replacement stops at Install.
+// Select arms return to the shared tail, which the enclosing list reads once.
+function stepsOf(answer: Answer, first: ActionId | null, after: ActionId | null): Steps {
+    let steps = new IdList<Action>();
+    let next = first;
+    while (next !== null && (after === null || !next.same(after))) {
+        const row = facts(answer).actions.at(next);
+        if (is<Install>(row.work)) break;
+        steps.append(next);
+        next = row.then;
     }
     return new Steps(move(steps));
 }
 
-export function exitSteps(answer: Answer, scope: uint32, position: uint32): Steps { return stepsOf(answer, exitAt(answer, scope, position).releases); }
-export function previousSteps(answer: Answer, operation: uint32): Steps { return stepsOf(answer, factsAt(answer, operation).previous); }
-// What waits for the finalizer of a protected region. The slot is one more than its number, or zero.
-export function waitCount(answer: Answer, protect: uint32): uint32 { return factsAt(answer, protect).continuations.count; }
-function waitAt(answer: Answer, protect: uint32, position: uint32): Continuation {
-    return facts(answer).continuations.at(facts(answer).pool.at(factsAt(answer, protect).continuations, position));
+export function exitSteps(answer: Answer, scope: uint32, position: uint32): Steps {
+    const exit = exitAt(answer, scope, position);
+    return stepsOf(answer, exit.first, exit.after);
 }
-export function waitOperation(answer: Answer, protect: uint32, position: uint32): uint32 { return waitAt(answer, protect, position).edge.operation.position; }
-export function waitWay(answer: Answer, protect: uint32, position: uint32): string { return waitAt(answer, protect, position).edge.way.label; }
+
+export function previousSteps(answer: Answer, operation: uint32): Steps {
+    const starts = factsAt(answer, operation).starts;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const id = facts(answer).pool.at(starts, i);
+        if (!is<Replace>(facts(answer).starts.at(id).site)) continue;
+        const outcome = facts(answer).answers.at(id);
+        if (is<Possible>(outcome)) return stepsOf(answer, facts(answer).routes.at(outcome.route).first, null);
+    }
+    throw new Error("No possible replacement");
+}
+
+export function waitCount(answer: Answer, protect: uint32): uint32 { return factsAt(answer, protect).continuations.count; }
+function waitId(answer: Answer, protect: uint32, position: uint32): Id<Waiting> {
+    return facts(answer).pool.at(factsAt(answer, protect).continuations, position);
+}
+
+function waitEdge(answer: Answer, protect: uint32, position: uint32): Edge {
+    const id = waitId(answer, protect, position);
+    const rows: borrow<Facts> = facts(answer);
+    for (let i: uint32 = 0; i < rows.starts.count(); i += 1) {
+        const start = new Id<Start>(i);
+        const site = rows.starts.at(start).site;
+        const result = rows.answers.at(start);
+        if (!is<Edge>(site) || !is<Possible>(result)) continue;
+        const dest = rows.routes.at(result.route).to;
+        if (is<Finalizer>(dest) && dest.waiting.same(id)) return site;
+    }
+    throw new Error("No edge enters the waiting finalizer");
+}
+
+export function waitOperation(answer: Answer, protect: uint32, position: uint32): uint32 {
+    return waitEdge(answer, protect, position).operation.position;
+}
+export function waitWay(answer: Answer, protect: uint32, position: uint32): string {
+    return waitEdge(answer, protect, position).way.label;
+}
 export function waitSlot(answer: Answer, protect: uint32, position: uint32): uint32 {
-    const slot = waitAt(answer, protect, position).value;
-    return slot === null ? 0 : slot.position + 1;
+    const reason = facts(answer).waiting.at(waitId(answer, protect, position)).reason;
+    if (is<Returning>(reason) && is<Value>(reason.result)) return reason.result.slot.position + 1;
+    if (is<Raising>(reason)) return reason.error.position + 1;
+    if (is<ClosingBody>(reason) && reason.error !== null) return reason.error.position + 1;
+    return 0;
 }
 // What lives across a suspension.
 export function liveCount(answer: Answer, operation: uint32): uint32 { return factsAt(answer, operation).live.count; }
@@ -249,39 +316,51 @@ export function liveSlot(answer: Answer, operation: uint32, position: uint32): u
 }
 export function stepCount(steps: Steps): uint32 { return steps.steps.count(); }
 
-function releaseStep(answer: Answer, steps: Steps, position: uint32): ReleaseStep {
-    return facts(answer).releases.at(steps.steps.at(position));
+function work(answer: Answer, steps: Steps, position: uint32): Work {
+    return facts(answer).actions.at(steps.steps.at(position)).work;
 }
 
-function either(answer: Answer, steps: Steps, position: uint32): Either {
-    const row = releaseStep(answer, steps, position);
-    if (!is<Either>(row)) throw new Error("Not a choice");
+function either(answer: Answer, steps: Steps, position: uint32): Select {
+    const row = work(answer, steps, position);
+    if (!is<Select>(row)) throw new Error("Not a choice");
     return row;
 }
 
 function release(answer: Answer, steps: Steps, position: uint32): Release {
-    const row = releaseStep(answer, steps, position);
-    if (!is<Release>(row)) throw new Error("Not a release");
-    return row;
+    const row = work(answer, steps, position);
+    if (!is<RunEnd>(row)) throw new Error("Not a release");
+    return facts(answer).releases.at(row.step);
 }
 
-export function isEither(answer: Answer, steps: Steps, position: uint32): boolean { return is<Either>(releaseStep(answer, steps, position)); }
-export function firstSteps(answer: Answer, steps: Steps, position: uint32): Steps { return stepsOf(answer, either(answer, steps, position).first); }
-export function secondSteps(answer: Answer, steps: Steps, position: uint32): Steps { return stepsOf(answer, either(answer, steps, position).second); }
-export function isPlain(answer: Answer, steps: Steps, position: uint32): boolean { return release(answer, steps, position).plain; }
+export function isEither(answer: Answer, steps: Steps, position: uint32): boolean {
+    return is<Select>(work(answer, steps, position));
+}
+export function firstSteps(answer: Answer, steps: Steps, position: uint32): Steps {
+    return stepsOf(answer, either(answer, steps, position).yes, null);
+}
+export function secondSteps(answer: Answer, steps: Steps, position: uint32): Steps {
+    return stepsOf(answer, either(answer, steps, position).no, null);
+}
+export function isPlain(answer: Answer, steps: Steps, position: uint32): boolean {
+    const row = work(answer, steps, position);
+    if (is<Lose>(row) && is<Value>(row.result)) return answer.plain.at(row.result.slot.position) !== 0;
+    return release(answer, steps, position).plain;
+}
 
-// Null for a release without a condition.
 export function stepFlag(answer: Answer, steps: Steps, position: uint32): uint32 | null {
-    if (isEither(answer, steps, position)) return either(answer, steps, position).flag.position;
-    const when = release(answer, steps, position).when;
+    const row = work(answer, steps, position);
+    if (is<Select>(row)) return row.flag.position;
+    if (!is<RunEnd>(row)) return null;
+    const when = facts(answer).releases.at(row.step).when;
     return is<ByFlag>(when) ? when.flag.position : null;
 }
 
 function released(answer: Answer, steps: Steps, position: uint32): Place {
     if (answer.verified === null) throw new Error("Not verified");
+    const row = work(answer, steps, position);
+    if (is<Lose>(row) && is<Value>(row.result)) return new Place(row.result.slot, new Run<Step>(0, 0), row.result.type);
     return answer.verified.body.rows.places.at(release(answer, steps, position).place);
 }
-
 export function releasedSlot(answer: Answer, steps: Steps, position: uint32): uint32 {
     const root = released(answer, steps, position).root;
     if (!is<Id<Slot>>(root)) throw new Error("Not a slot");
@@ -303,25 +382,50 @@ function flagAt(answer: Answer, flag: uint32): Flag { return facts(answer).flags
 export function flagScope(answer: Answer, flag: uint32): uint32 { return flagAt(answer, flag).scope.position; }
 export function flagStart(answer: Answer, flag: uint32): boolean { return flagAt(answer, flag).start; }
 
-function changesOf(answer: Answer, flag: uint32, set: boolean): Run<FlagChange> {
-    const row = flagAt(answer, flag);
-    return set ? row.set : row.clear;
-}
-
 function changeAt(answer: Answer, flag: uint32, set: boolean, position: uint32): FlagChange {
-    return facts(answer).changes.at(facts(answer).pool.at(changesOf(answer, flag, set), position));
+    const changes = flagAt(answer, flag).changes;
+    let index: uint32 = 0;
+    for (let i: uint32 = 0; i < changes.count; i += 1) {
+        const row = facts(answer).changes.at(facts(answer).pool.at(changes, i));
+        if (row.value !== set) continue;
+        if (index === position) return row;
+        index += 1;
+    }
+    throw new Error("Missing change of flag");
 }
 
-export function changeCount(answer: Answer, flag: uint32, set: boolean): uint32 { return changesOf(answer, flag, set).count; }
+export function changeCount(answer: Answer, flag: uint32, set: boolean): uint32 {
+    const changes = flagAt(answer, flag).changes;
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < changes.count; i += 1) {
+        if (facts(answer).changes.at(facts(answer).pool.at(changes, i)).value === set) count += 1;
+    }
+    return count;
+}
 
 export function changeOperation(answer: Answer, flag: uint32, set: boolean, position: uint32): uint32 {
-    return changeAt(answer, flag, set, position).edge.operation.position;
+    const at = changeAt(answer, flag, set, position).at;
+    if (is<Id<Action>>(at)) {
+        const item = facts(answer).actions.at(at).work;
+        return is<Install>(item) ? item.write.position : at.position;
+    }
+    const site = facts(answer).starts.at(at).site;
+    if (!is<Edge>(site)) throw new Error("Expected change at an edge");
+    return site.operation.position;
 }
 
 export function changeWay(answer: Answer, flag: uint32, set: boolean, position: uint32): string {
-    return changeAt(answer, flag, set, position).edge.way.label;
+    const at = changeAt(answer, flag, set, position).at;
+    if (is<Id<Action>>(at)) {
+        // The enumerator observes the state after the store, then leaves
+        // the scope. A consuming action has its own identity.
+        const item = facts(answer).actions.at(at).work;
+        return is<Install>(item) ? "completed" : "end";
+    }
+    const site = facts(answer).starts.at(at).site;
+    if (!is<Edge>(site)) throw new Error("Expected change at an edge");
+    return site.way.label;
 }
-
 export function changeUnless(answer: Answer, flag: uint32, set: boolean, position: uint32): uint32 | null {
     const unless = changeAt(answer, flag, set, position).unless;
     return unless === null ? null : unless.position;
