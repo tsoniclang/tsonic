@@ -126,10 +126,14 @@ pub fn reserve<K, V>(map: &mut Map<K, V>, total: u32) {
 #[inline]
 pub fn length<K, V>(map: &Map<K, V>) -> u32 { map.live }
 
-pub fn clear<K, V>(map: &mut Map<K, V>) {
-    while map.entries.pop().is_some() {}
-    map.slots.fill(NONE);
+fn detach<K, V>(map: &mut Map<K, V>) -> impl Iterator<Item = Entry<K, V>> {
     map.live = 0;
+    map.slots.fill(NONE);
+    map.entries.drain(..).rev().flatten()
+}
+
+pub fn clear<K, V>(map: &mut Map<K, V>) {
+    detach(map).for_each(drop);
 }
 
 impl<K, V> Drop for Map<K, V> {
@@ -153,17 +157,13 @@ pub fn require<K: Eq + Hash, V>(map: &Map<K, V>, key: &K, site: &'static str) ->
 #[inline]
 pub fn found(index: u32) -> bool { index != NONE }
 
-fn scan<K, V>(map: &Map<K, V>, start: usize) -> u32 {
-    for index in start..map.entries.len() {
-        if map.entries[index].is_some() { return index as u32; }
-    }
-    NONE
+// A single traversal gives the checked position and both loans from one live slot.
+#[inline]
+pub fn entries<K, V>(map: &Map<K, V>) -> impl Iterator<Item = (u32, &K, &V)> {
+    map.entries.iter().enumerate().filter_map(|(index, slot)| {
+        slot.as_ref().map(|entry| (index as u32, &entry.key, &entry.value))
+    })
 }
-
-#[inline]
-pub fn first<K, V>(map: &Map<K, V>) -> u32 { scan(map, 0) }
-#[inline]
-pub fn following<K, V>(map: &Map<K, V>, previous: u32) -> u32 { scan(map, previous as usize + 1) }
 
 /// # Safety
 /// The map is live and the selected entry remains present throughout the loan.
@@ -210,6 +210,7 @@ fn install<K: Eq + Hash, V, R>(map: &mut Map<K, V>, key: K, value: V, displaced:
     let at = map.probe(code, &key);
     let index = map.slots[at];
     if found(index) {
+        drop(key);
         let slot = &mut map.entries[index as usize];
         let entry = slot.take().unwrap();
         let result = displaced(entry.value);
@@ -300,7 +301,7 @@ mod tests {
         assert_eq!(length(&map), 8);
         assert_eq!(get(&map, Collision(26)), Some(36));
         assert_eq!(get(&map, Collision(5)), Some(50));
-        assert_eq!(map.entry(first(&map)).key.0, 25);
+        assert_eq!(entries(&map).next().unwrap().1.0, 25);
     }
 
     #[test]
@@ -311,18 +312,69 @@ mod tests {
         for i in 0..25 { assert!(take(&mut map, &Collision(i)).is_some()); }
         reserve(&mut map, 100);
         put(&mut map, Collision(0), 44);
-        let mut position = first(&map);
+        let mut live = entries(&map);
         for i in 25..32 {
-            assert_eq!(map.entry(position).key.0, i);
+            let (at, key, value) = live.next().unwrap();
+            assert_eq!(key.0, i);
+            assert_eq!(find(&map, key), at);
             assert_eq!(get(&map, Collision(i)), Some(i));
-            position = following(&map, position);
+            assert!(std::ptr::eq(value, &map.entry(at).value));
         }
-        assert_eq!(map.entry(position).value, 44);
-        assert!(!found(following(&map, position)));
+        assert_eq!(*live.next().unwrap().2, 44);
+        assert!(live.next().is_none());
+        drop(live);
         assert!(require(&map, &Collision(1), "site").is_err());
         clear(&mut map);
         assert_eq!(length(&map), 0);
-        assert!(!found(first(&map)));
+        assert!(entries(&map).next().is_none());
+    }
+
+    #[test]
+    fn traversal_preserves_physical_positions_and_skips_holes() {
+        let mut map = new();
+        for i in 0..4 { put(&mut map, i, i + 10); }
+        take(&mut map, 1);
+        put(&mut map, 1, 21);
+        let live = entries(&map).map(|(at, k, v)| (at, *k, *v)).collect::<Vec<_>>();
+        assert_eq!(live, [(0, 0, 10), (2, 2, 12), (3, 3, 13), (4, 1, 21)]);
+    }
+
+    #[test]
+    fn replacement_ends_duplicate_before_value_and_clear_finishes_after_failure() {
+        use std::cell::RefCell;
+        struct Key<'a>(u32, u32, &'a RefCell<Vec<u32>>);
+        impl Hash for Key<'_> {
+            fn hash<H: Hasher>(&self, state: &mut H) { self.0.hash(state); }
+        }
+        impl PartialEq for Key<'_> {
+            fn eq(&self, other: &Self) -> bool { self.0 == other.0 }
+        }
+        impl Eq for Key<'_> {}
+        impl Drop for Key<'_> {
+            fn drop(&mut self) { self.2.borrow_mut().push(self.1); }
+        }
+        struct Value<'a>(u32, &'a RefCell<Vec<u32>>);
+        impl crate::TryRelease for Value<'_> {
+            fn try_release(self) -> Result<(), Failure> {
+                self.1.borrow_mut().push(self.0);
+                Err(fault::bounds(if self.0 == 5 { "last" } else { "other" }))
+            }
+        }
+        let events = RefCell::new(Vec::new());
+        let mut map = new();
+        put_try(&mut map, Key(1, 1, &events), Value(2, &events)).unwrap();
+        put_try(&mut map, Key(2, 3, &events), Value(4, &events)).unwrap();
+        let err = put_try(&mut map, Key(1, 6, &events), Value(5, &events)).unwrap_err();
+        assert_eq!(err.place(), Some("other"));
+        assert_eq!(*events.borrow(), [6, 2]);
+        assert_eq!(entries(&map).next().unwrap().2.0, 5);
+        let storage = map.entries.as_ptr();
+        assert_eq!(clear_try(&mut map).unwrap_err().place(), Some("last"));
+        assert_eq!(length(&map), 0);
+        assert_eq!(map.entries.as_ptr(), storage);
+        assert!(entries(&map).next().is_none());
+        drop(map);
+        assert_eq!(*events.borrow(), [6, 2, 4, 3, 5, 1]);
     }
 
     #[test]
@@ -336,11 +388,7 @@ mod tests {
 }
 
 pub fn clear_releasing<K, V: crate::Release>(map: &mut Map<K, V>) {
-    while let Some(entry) = map.entries.pop() {
-        if let Some(item) = entry { item.value.release(); }
-    }
-    map.live = 0;
-    map.slots.fill(NONE);
+    for item in detach(map) { item.value.release(); }
 }
 
 impl<K, V: crate::Release> crate::Release for Map<K, V> {
@@ -352,10 +400,8 @@ pub fn put_releasing<K: Eq + Hash, V: crate::Release>(map: &mut Map<K, V>, key: 
 }
 
 pub fn clear_try<K, V: crate::TryRelease>(map: &mut Map<K, V>) -> Result<(), crate::Failure> {
-    map.live = 0;
-    map.slots.fill(NONE);
     let mut pending = Ok(());
-    for item in map.entries.drain(..).rev().flatten() {
+    for item in detach(map) {
         crate::remember(&mut pending, item.value.try_release());
         drop(item.key);
     }
