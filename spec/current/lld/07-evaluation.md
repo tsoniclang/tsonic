@@ -35,7 +35,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/control/control | blocks, scopes, loops, protected regions, and a departure on its way | |
 | evaluate/control/run | the loop, what an operation needs, the result | |
 
-Within the interpreter a file imports only files above it. Two files have their entries in other chapters. In this order, `evaluate/operations/describe` ([part 22](22-ast.md)) comes after `texts` and before `build`. `evaluate/operations/parts` ([part 20](20-records-and-patterns.md)) comes after `lists` and before `run`.
+Within the interpreter a file imports only files above it. Three files have their entries in other chapters. In this order, `evaluate/operations/describe` ([part 22](22-ast.md)) comes after `texts` and before `build`. `evaluate/operations/parts` ([part 20](20-records-and-patterns.md)) comes after `lists` and before `run`. `evaluate/operations/computed` ([part 23](23-code.md)) reads a finished result after `describe`.
 
 ## 2. Position in the compiler
 
@@ -91,7 +91,7 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 | `PatternValue` | the text of a pattern. No evaluation asks what it matches. |
 | `PositionValue` | a text and the offset in it |
 | `EntryValue` | the position of an entry in a map or a set, or none |
-| `ObjectId` | an object of a class, an array |
+| `ObjectId` | a class or record object, an array, a list, a map or a set |
 | `FunctionValue` | instance, closure or external function, and the environment object or null |
 | `ShownValue` | an interface value: delivery, the location of the object, and whether it owns the object |
 | `ErrorValue` | the fault, its text, and the trail of the first time it was thrown, or null before that |
@@ -117,13 +117,14 @@ A place is resolved step by step:
 | --- | --- |
 | root slot | a cell of the frame, or of the environment for a capture |
 | root module constant | its constant |
-| `FieldStep`, `ElementStep` | the cell holds an object: its cell at this position |
+| `FieldStep`, `ElementStep` | the cell at the position in the object. In a constant take its component, changed element or implicit zero. Count from the start of a slice. |
+| `EntryStep` | the key or the value at the position of the current entry |
 | `SharedStep` | the object of the active arm: its cell at the position that `members` has for this arm |
-| `ArmStep` | the same cell. The arm must be the one named. |
+| `ArmStep` | the active arm must belong to the requested type. Keep the same cell. For a constant narrowed to one arm, use its payload component. |
 | `TargetStep` | the cell holds a location: that location. An interface value: the same cell. |
 | `PayloadStep` | cannot occur: `Shared` and guards cannot be built here |
 
-**Filled arrays.** `ArrayFill` makes an object with a length, one zero value and no cells. A cell is made when an element is written for the first time. Reading an element without a cell gives the zero value, also through a loan, because a location names the element and not its cell. The zero value is 0, `false`, or absence for a type that includes it. No other type has one. So an array of a million zeros costs as much as an empty one.
+**Filled arrays.** An empty array needs no zero. For an array of arrays, allocate the outer cells and fill each inner array separately. For a nonempty array of scalar or nullable elements, `ArrayFill` makes an object with a length, one zero value and no cells. A cell is made when an element is written for the first time. Reading an element without a cell gives the zero value, also through a loan, because a location names the element and not its cell. The zero value is 0, `false`, or absence for a type that includes it. No other type has one. So an array of a million zeros costs as much as an empty one.
 
 **Memory** is given back at once at the end of the evaluation. The number of bytes counts everything that was allocated, not what is in use, so a loop that allocates forever ends.
 
@@ -232,9 +233,9 @@ A constructor neither waits nor yields. Its ordinary call frame has no caller-su
 | make the list of the bytes of a text; read a number from its digits | 1 for each byte; 1 for each unit | the list as an object | |
 | keep the trail of an error | | 32 + 8 for each origin | |
 
-An operation on a text pays for the units that it looks at, in units of the platform that runs the compiler ([part 1](01-source-to-signatures.md#2-base-and-source)), so a walk through a text grows with its length. For the common beginning of two texts, the units of the whole characters that are equal are charged once, and one more if both texts go on. `offset16` and `at16` look at the units from the beginning of the text to the place, and at none on a platform with UTF-16. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
+An operation on a text pays for the units that it looks at, in units of the platform that runs the compiler ([part 1](01-source-to-signatures.md#2-base-and-source)), so a walk through a text grows with its length. For the common beginning of two texts, the units of the whole characters that are equal are charged once, and one more if both texts go on. `offset16` and `at16` look at the units from the beginning of the text to the place, and at none on a platform with UTF-16. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A call reserves its frame before it takes its arguments. If an argument runs out of steps or bytes, give this reservation back at once. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
-Charge the work described here. Keep the named limits of this section.
+If a single byte charge would exceed the largest `uint32`, report that maximum as the amount requested. Never wrap a charge.
 
 ## 9. Requirements for other files
 
@@ -276,7 +277,7 @@ Bodies are written by hand, as for the backend, so the tests do not wait for low
 
 The tests:
 - Every operation, each with its smallest body: result, fault, cost.
-- Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right. In a body made by the client, cut the byte allowance just before each allocation in an array of constants, a conversion to a union, a store and copy of a nested or filled constant, and the separation of named and skipped elements. The earlier allocations have their exact charges and the refused allocation has none.
+- Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right. In a body made by the client, cut the byte allowance just before each allocation in an array of constants, a conversion to a union, a store and copy of a nested or filled constant, and the separation of named and skipped elements. The earlier allocations have their exact charges and the refused allocation has none. Exhaust steps and bytes while loading an owned argument of a call. Neither run leaves a frame charged.
 - `NeededInstance` and `NeededConstant`, then `run` again: the same result and the same cost as if everything had been ready.
 - Releases: order, hooks, replaced values, finalizers that leave, errors in a release.
 - Hand-built releases can fail even when a source hook would be refused under DROP03. Observe the old value and then the installed value when replacing an entry of a map, and all remaining entries in reverse order when clearing it. A failed release of an owner after a return in a protected region must release the abandoned result before the enclosing handler or finalizer. Use events from the hooks to distinguish these orders.
