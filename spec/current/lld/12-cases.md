@@ -112,6 +112,7 @@ decision explaining the extra work the operation must do compared with the
 handwritten version. No time limit can exceed 3.0. A ratio above the applicable
 limit is a defect. Preserve correctness and readability on both sides.
 
+- On Rust and Mojo, record `asyncReady`, `asyncWaiting` and `bodyWaiting` without a time limit until the async sequence and waiting loop performance work. Keep all measurements, result checks and turn counts for these pairs.
 - Reading JSON on JavaScript has a limit of 3.0. The native `JSON.parse`
   accepts duplicate names and spellings such as `1.0` for an integer.
   The typed reader must detect duplicates and check the original integer
