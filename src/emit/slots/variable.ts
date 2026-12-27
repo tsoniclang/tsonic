@@ -12,8 +12,8 @@ import { Parts } from "@core/operations/parts";
 import { ElementStep, type PlaceId } from "@core/storage/place";
 import { Edge } from "@core/bodies/edge";
 import { Returning, Value } from "@core/bodies/ways";
-import { type Action, type ScopeExit, Select, type Waiting } from "@core/bodies/release";
-import { InputSlot, isResult, isTemporary, type Slot, type SlotId, SlotUse } from "@core/storage/slot";
+import { type Action, type Release, RunEnd, type ScopeExit, Select, type Waiting } from "@core/bodies/release";
+import { InputSlot, isLocal, isResult, isTemporary, type Slot, type SlotId, SlotUse } from "@core/storage/slot";
 import { Borrow, Write } from "@core/operations/transfer";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
@@ -22,7 +22,7 @@ import { passes } from "../control/finalizer.js";
 import { type Levels, Location } from "./level.js";
 import type { Literals } from "./literal.js";
 import { Mentions } from "./mention.js";
-import { nameOnly } from "../types/environment.js";
+import { captureCount, nameOnly } from "../types/environment.js";
 import type { Source } from "../frame/source.js";
 
 // Finds for every slot whether it has a variable, and where that is declared: in the innermost block that contains every
@@ -130,6 +130,23 @@ export class Variables {
         for (let position: uint32 = 0; position < slots.count(); position += 1) this.write(levels, slots.at(position), id);
     }
 
+    // An empty closure has no native environment to fetch or destroy.
+    // Only a local with no other reads may omit its binding altogether.
+    private emptyClosure(source: Source, step: Release): SlotId | null {
+        const place = source.place(step.place);
+        const root = place.root;
+        if (place.steps.count !== 0 || !is<Id<Slot>>(root) || !isLocal(source.slot(root))) return null;
+        const known = source.code.end(step.place);
+        if (known === null) return null;
+        const closure = known.closure;
+        return closure === null || captureCount(source.program, closure) === 0 ? root : null;
+    }
+
+    unusedEnd(source: Source, step: Release): boolean {
+        const slot = this.emptyClosure(source, step);
+        return slot !== null && !this.read(slot);
+    }
+
     // A retained end extends the native lifetime through its interval, including both branches of Select.
     private actions(this: mut<Variables>, source: Source, levels: Levels, projection: Projection, exit: ScopeExit, spot: Location): void {
         this.behind = true;
@@ -146,6 +163,7 @@ export class Variables {
             if (next !== null) pending.append(next);
             if (!projection.work(id)) continue;
             const work = action.work;
+            if (is<RunEnd>(work) && this.emptyClosure(source, source.code.release(work.step)) !== null) continue;
             if (is<Select>(work)) {
                 const yes = work.yes;
                 const no = work.no;

@@ -7,7 +7,7 @@ import { type ActionId, type Destination, Handler as Catch, Install, Lose, type 
     type RouteId, type Start, type StartId, Suspend } from "@core/bodies/release";
 import type { SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
-import { Normal, Raising } from "@core/bodies/ways";
+import { ClosingBody, Normal, Raising, type Reason } from "@core/bodies/ways";
 import { Call } from "@core/operations/call";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
@@ -45,6 +45,10 @@ function include(frame: mut<Frame>, block: Block): void {
         const statement = frame.link.tree.statement(block, i);
         frame.statement(statement);
     }
+}
+
+function failing(reason: Reason): boolean {
+    return is<Raising>(reason) || (is<ClosingBody>(reason) && reason.error !== null);
 }
 
 export class Scopes {
@@ -109,7 +113,7 @@ export class Scopes {
         let kinds: uint32 = 0;
         for (let i: uint32 = 0; i < rows.count; i += 1) {
             const waiting = code.waiting(code.at(rows, i));
-            if (is<Raising>(waiting.reason)) kinds += 1;
+            if (failing(waiting.reason)) kinds += 1;
         }
         const way = ends || rows.count > 1 ? wayVariable(frame, lasting) : null;
         const error = ends && kinds !== 0 ? errorVariable(frame, lasting) : null;
@@ -133,7 +137,7 @@ export class Scopes {
         if (arrival === null) throw new Error("Expected a finalizer activation");
         const waiting = code.waiting(arrival);
         const guard = this.finalizers.active(waiting.protect);
-        const failed = is<Raising>(waiting.reason);
+        const failed = failing(waiting.reason);
         this.finalizers.remember(guard, edge, arrival, failed);
         const way = guard.way;
         if (way !== null && (!failed || guard.kinds > 1 || code.continuations(waiting.protect).count > 1)) {
@@ -370,7 +374,7 @@ export class Scopes {
             current = action.then;
             if (is<RunEnd>(work) && this.plan.projection.work(id)) {
                 const step = this.source.code.release(work.step);
-                if (outstanding(this.source, step, pending)) this.flags.apply(frame, id);
+                if (outstanding(this.source, step, pending) || this.plan.variables.unusedEnd(this.source, step)) this.flags.apply(frame, id);
                 else this.run(frame, id, step, store);
                 pending = null;
             } else if (is<Lose>(work) && this.plan.projection.work(id)) {
