@@ -3,12 +3,11 @@ import { engine, shared } from "../support/adapter.mjs";
 import { runAll } from "../support/join.mjs";
 
 const { runSet } = await shared("generated/run.mjs");
-const { sequences: sequenceForms } = await shared("generated/forms/values.mjs");
 const taskForms = {
     boundary: false,
     start: "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
     close: "const t = start();",
-    await: sequenceForms.await,
+    await: () => "",
 };
 const { compareForms } = await shared("generated/forms/programs.mjs");
 const { base, sequences, hash, compareReleases } = await shared("generated/releases.mjs");
@@ -71,7 +70,7 @@ test("failed cleanup through finally stops before the owner outside the catch", 
 
 for (const [name, fixture] of [["sequence", sequences], ["task", tasks]]) {
     test("generic and written forms with and without guards " + name, async context => {
-        context.diagnostic(JSON.stringify(await compareForms(engine(), full ? 37 : 8, { runAll }, fixture === tasks ? taskForms : sequenceForms)));
+        context.diagnostic(JSON.stringify(await compareForms(engine(), full ? 37 : 8, { runAll }, fixture === tasks ? taskForms : undefined)));
     });
     test("nested releases and last failure " + name, async context => {
         context.diagnostic(JSON.stringify(await compareReleases(engine(), full ? 80 : 12, { runAll }, fixture)));
@@ -82,7 +81,8 @@ for (const [name, fixture] of [["sequence", sequences], ["task", tasks]]) {
     test("release chains " + name, async context => {
         const selected = chains.filter(({ name, outside }) => full || name === "next" ||
             (outside && ["shared", "cell", "view", "call"].includes(name)));
-        context.diagnostic(JSON.stringify(await compareChains(engine(), selected, { runAll }, fixture)));
+        const links = process.env.TSONIC_RUST_CASE_MIRI ? 200 : null;
+        context.diagnostic(JSON.stringify(await compareChains(engine(), selected, { runAll }, fixture, links)));
     });
 }
 for (const [name, compare] of [["constants", compareConstants], ["unions", compareUnions]]) {
