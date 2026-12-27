@@ -120,6 +120,8 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 
 Speculative angle parsing restores the scanner, event suffix, provisional findings and syntax node count together. Candidate trials retain their actual work charges. Replaying control flow drops provisional findings. Keep findings until the check that owns them discards, withdraws or commits them. A nested check must still see its own errors when an outer check has more than the diagnostic budget. Charge diagnostics only on the outermost commit or when reported outside a trial. A refusal survives every discard. A zero debit and an exact fit succeed.
 
+Order findings by the span shown in the source, then by their span inside any generated text, then by code priority. For equal findings at that point, show one without a related place first, then order by the first related span. Preserve arrival order on a tie. Show the related place and its trail before the requests for an instance. Skip the first request if the primary or first related span already names it. This leaves each later step of the request chain intact.
+
 ## 4. Syntax
 
 | File | Data and work | Excludes |
