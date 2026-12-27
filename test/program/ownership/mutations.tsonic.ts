@@ -12,8 +12,8 @@ import { Facts, OperationFacts, None, Outcome, Use, UseDetails, useRead, useTake
 import { Breaking, ClosingBody, Continuing, Normal, NoSuchOutcome, type Proof, Raising, Unreachable,
     Void } from "../../../src/core/bodies/ways.js";
 import { Borrow, Write } from "../../../src/core/operations/transfer.js";
-import { validEvidence } from "../../../src/verify/checks/evidence.js";
-import { Blocks, validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
+import { Blocks, validEvidence } from "../../../src/verify/checks/evidence.js";
+import { validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
 import { blockOccurrences } from "../../../src/core/bodies/walk.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Join } from "../../../src/core/operations/build.js";
