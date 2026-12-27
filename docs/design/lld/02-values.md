@@ -347,14 +347,16 @@ when gaps exceed half the entries. Removal leaves a gap, replacement keeps
 position, reinsertion appends. Lookup, insertion and removal are expected
 constant time with amortized growth. `Find` yields one entry id or the missing
 sentinel. Distinguish throwing index, test, copied get and lent get from the
-selected operation. For `m.set(k,(m.get(k) ?? 0) + 1)` let Get write its
-entry number into a local uint, initially zero, per map type in that
-activation. A later Put can try this number before hashing. It carries
-no right or address. Check range, liveness and equality with the actual
-key in the actual map. On any mismatch do the normal lookup. This also
-holds after a mutation, call, suspension or a read from another map.
-Keep both operations, argument order, duplicate key end and old value
-end. Isolate the failing end from plain value assignment.
+selected operation. For `m.set(k,(m.get(k) ?? 0) + 1)` keep both calls
+and all argument and end order. Only the runtime remembers a number.
+Get puts the one-based entry number or zero into one thread-local uint.
+Put can try this number before hashing. Take a local copy and check
+range, liveness and equality with the actual key in the actual map.
+Compare text keys by length and identical range or equal UTF-16 units.
+On any mismatch do the normal lookup. One thread may read any number
+of maps. Several readers never write the table or each other's number.
+The number carries no address or right, even across reentry, suspension,
+compaction or a change of thread. Isolate a failing end from plain assignment.
 `EntryStep` accesses an existing key or value. Iteration
 uses Advance with Entry over live positions. No pair allocation. Release
 from the end, value before key. Return the old value for replace and remove.

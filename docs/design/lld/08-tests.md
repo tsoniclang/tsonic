@@ -202,8 +202,21 @@ inputs, checks, failure behavior and observed result. The comparison control
 orders Unicode scalars even when the fixture happens to use only ASCII.
 Apply the [shared cost rule](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target).
 Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
-1.50 only with its reason beside the limit. A result above the applicable
-limit is a defect. Preserve correctness, specification conformance and
+1.50 with its reason beside the limit. A higher limit requires a recorded
+decision for the extra work and can never exceed 3.00. A result above
+the applicable limit is a defect.
+
+Decision for `cuts` only, limit 3.00. A successful pair of searches
+produces two owning positions. Each retains and releases the source.
+The slice checks that both positions fit this text and are ordered,
+then counts UTF-8 bytes directly. The C# control uses two integer
+offsets into one managed string and a span. Neither side copies the
+substring. Keep the ordinary limit for `largeCut`.
+
+For changes to map lookup compare successful reads, missing reads and
+insertion separately against the previous runtime. Check simultaneous
+readers and a Put after removal and after reading a different table.
+Preserve correctness, specification conformance and
 readability. Account for temporary owners and inspect the emitted hot loop.
 A checked read requires one comparison and one read. Keep the checked `Bound`
 at its original point. Access the proven element directly without another
