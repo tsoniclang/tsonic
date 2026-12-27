@@ -187,7 +187,7 @@ Use P0 “Steps of built-in calls” and “Results” for every row. [Part 2](0
 
 ## 6. Function values
 
-P24 `inside` permits local storage. JS lexical capture also works on escape. Emit an arrow for Ordinary or Task and a generator expression for a yielding closure. Read each prepared capture slot once into a fresh lexical binding at ClosureBuild. Never read the source path again. A change capture keeps its base and saved key, including when nested. Reentering the round creates a fresh binding. For `() => row[i]` keep the supplied index even if i is later assigned.
+P24 `inside` permits local storage. JS lexical capture also works on escape. Emit an arrow for Ordinary or an async arrow for Task. Part 15 excludes yielding arrows. Read each prepared capture slot once into a fresh lexical binding at ClosureBuild. Never read the source path again. A change capture keeps its base and saved key, including when nested. Reentering the round creates a fresh binding. For `() => row[i]` keep the supplied index even if i is later assigned.
 
 Attach a `release` method only for an environment needing visible cleanup. For two such captures use `try { end(second) } finally { end(first) }` when these are the supplied actions. A recursive end uses the work list in part 3. Invocation alone cannot discharge this duty.
 
@@ -201,7 +201,7 @@ Read class and implementations from `delivery(id)`. For every requirement use `$
     const shape = new Circle_view(circle);
     shape.$m0(shape.value, 3);
 
-Change uses the address convention in part 3. Store the original pair for a loan. An owning box can pass its own value field by address. A read needs only its value. Use the delivery's actual end for an owner. A borrowed view never ends its referent.
+Change uses the address convention in part 3. Keep the original pair for a mutable loan of existing interface storage. A class loan cannot create a mutable interface view. An owning box can pass its own value field by address. A read needs only its value. Use the delivery's actual end for an owner. A borrowed view never ends its referent.
 
 Use one constructor per delivery. J9 found this faster than a `__proto__` literal or an indirect table for calls seeing few classes. A table in a field wins at eight classes. Keep one layout to avoid a second calling convention.
 

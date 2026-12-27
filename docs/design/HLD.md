@@ -2,7 +2,7 @@
 
 ## 1. Task
 
-[Part 0](../../../tsonic/spec/current/lld/00-core-and-program.md) (P0) defines meaning. [Part 24](../../../tsonic/spec/current/lld/24-native-targets.md) (P24) defines what this target may ask. The writer takes their immutable rows and selection to ES modules for Node. Missing required answers are internal errors.
+[Part 0](../../../tsonic/spec/current/lld/program/checked-program.md) (P0) defines meaning. [Part 24](../../../tsonic/spec/current/lld/24-native-targets.md) (P24) defines what this target may ask. The writer takes their immutable rows and selection to ES modules for Node. Missing required answers are internal errors.
 
 **Native forms.** Use the platform directly where it implements the checked behavior. Otherwise state which observable difference needs the extra code. For wrapping `n+1` on int32, `(n+1)|0` restores the width. For a flat text result used immediately, `a+b` needs no helper. Diagnose a missing native capability at the operation that needs it.
 
@@ -110,7 +110,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | --- | --- | --- |
 | **No integers of a fixed width.** `a + b` of two `int32` can leave the range. | emit the chosen arithmetic policy and its checks | `emit/values/number` |
 | **No reference to a variable.** | a variable whose place is lent for a new value is an array with one element | `layout/loans/addresses`, `emit/frame/storage` |
-| **An error thrown by a finalizer during generator return could enter a surrounding JS catch.** | distinguish an active close only where the checked route skips that catch | `emit/control/closing` |
+| **An error thrown by a finalizer during generator return could enter a surrounding JS catch.** | pass a propagating close error through native catches according to its selected transfer | `emit/releases/routes` |
 | **Threads share only bytes.** | use shared storage when its layout supports transfer. Refuse a required crossing that would duplicate the lock. | `layout/counts`, `layout/model/memory`, `emit/adapters/memory` |
 | Foreign errors may have lone surrogates. | capture at P0 delivery, including rejecting await | runtime/library |
 | **The letters depend on the version of Node.** | emit the native case methods and require Unicode 17.0 in the platform tests | `emit/values/text`, `test/runtime/text/letters.test.mjs` |
