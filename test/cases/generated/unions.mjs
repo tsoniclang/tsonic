@@ -74,8 +74,11 @@ function nested() {
     return example("type parameter", common + generic + lines.join("\n"), checks);
 }
 
+export function unionPrograms() {
+    return [...Object.keys(uses).map(programOf), nested()];
+}
+
 export async function compareUnions(compiler, options) {
-    const programs = [...Object.keys(uses).map(programOf), nested()];
-    const { counts } = await runSet(compiler, programs, options);
+    const { counts } = await runSet(compiler, unionPrograms(), options);
     return counts;
 }

@@ -282,6 +282,9 @@ export class Ledger {
             const end = rowAt(reach.ends, position);
             const whole = !direct && this.storage.closed(end.region);
             if (whole && (!content.owned() || arm !== null)) continue;
+            // Reaching guard.value observes the lock grant even for a
+            // scalar payload with no loan cells of its own.
+            if (is<PayloadStep>(step) && this.evidence.guard(reach.type)) appendRow(reach.crossed, end);
             const region = whole ? this.storage.inner(end.region, stepType(step)) : this.below(end.region, reach.type, step, content.owned(), shifted);
             const next = new Reached(region, end.way.seen(arm));
             exchangeRow(reach.ends, position, next);

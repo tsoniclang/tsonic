@@ -11,7 +11,9 @@ import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, 
 
 // The operations of a body that are left, and what each block then contains.
 export class Kept {
+    // A retained transfer can need a second operation after substitution.
     private marks: Uint32Vector;
+    expanded: boolean;
     // One more than the first list of an operation with blocks. The root block has the list 0.
     private firsts: Uint32Vector;
     // One for each protected region whose handler no error reaches.
@@ -25,10 +27,18 @@ export class Kept {
         this.quiet = zeros(operations);
         this.lists = createList<IdList<OperationRow>>();
         this.count = 0;
+        this.expanded = false;
         appendRow(this.lists, new IdList<OperationRow>());
     }
 
     has(id: OperationId): boolean { return this.marks.at(id.position) !== 0; }
+
+    convert(this: mut<Kept>, id: OperationId): void {
+        this.marks.replace(id.position, 2);
+        this.expanded = true;
+    }
+
+    width(id: OperationId): uint32 { return this.marks.at(id.position); }
 
     keep(this: mut<Kept>, id: OperationId, list: uint32): void {
         this.quiet.replace(id.position, 0);
@@ -91,11 +101,18 @@ export class Kept {
             numbers.append(kept || before === 0 ? before + 1 : before);
             if (!kept) continue;
             if (!ways.reached(id)) {
+                if (this.width(id) === 2) into.skip();
                 into.skip();
                 continue;
             }
+            // The transfer retains its origin and effects. Only its
+            // normal successor can reach the infallible union conversion.
             const exit = ways.exit(id);
             into.add(ways.fails(id), ways.completes(id), exit === 0 ? 0 : numbers.at(exit - 1));
+            if (this.width(id) === 2) {
+                if (ways.completes(id)) into.add(false, true, 0);
+                else into.skip();
+            }
         }
     }
 

@@ -176,9 +176,11 @@ function crossing(ledger: mut<Ledger>, held: mut<Lending>, slot: SlotId, cell: R
         if (!certain && viaFailedLoop(ledger, entry)) continue;
         lost.append(id);
     }
-    if (lost.count() === 0 || certain) {
+    // A loop source has one finding at the suspension. A synchronous
+    // guard also loses its right to a later, independent payload use.
+    if (certain && lost.count() !== 0) ledger.unlocked.append(slot);
+    if (lost.count() === 0 || (certain && !guard)) {
         if (!support.same(marked)) ledger.store(held, cell, marked);
-        if (lost.count() !== 0) ledger.unlocked.append(slot);
         return;
     }
     const by = ledger.operation();

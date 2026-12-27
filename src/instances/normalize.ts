@@ -40,6 +40,7 @@ export function place(map: Relocation, fields: SharedFields, row: Place, rows: m
     let parent = is<Id<Slot>>(root) ? rows.slots.at(root).type : null;
     let steps = new IdList<Step>();
     let changed = false;
+    let storage = map.type(row.type);
     for (let i: uint32 = 0; i < row.steps.count; i += 1) {
         const id = rows.pool.at(row.steps, i);
         const step: Step = rows.steps.at(id);
@@ -47,11 +48,17 @@ export function place(map: Relocation, fields: SharedFields, row: Place, rows: m
             const found = fields.step(step, parent, rows);
             steps.append(rows.steps.add(found));
             changed = true;
-        } else if (!is<ArmStep>(step) || parent === null || !parent.same(step.type)) steps.append(id);
+        } else if (is<ArmStep>(step) && parent !== null &&
+            (parent.same(step.type) || fields.types.kind(step.type).same(kindUnion))) {
+            // Part 4. A closed set of several alternatives is a view of
+            // the containing union. No single payload has that type.
+            if (i + 1 === row.steps.count) storage = parent;
+            continue;
+        } else steps.append(id);
         parent = stepType(step);
     }
     const path = !changed && steps.count() === row.steps.count ? row.steps : rows.pool.run(steps);
-    return new Place(root, path, map.type(row.type));
+    return new Place(root, path, storage);
 }
 
 export function widen(map: Relocation, row: Widen, rows: mut<BodyRows>): Widen | Write {

@@ -69,9 +69,14 @@ export class Renumbering {
         this.elements = numbered(uses.elements);
         this.scopes = numbered(uses.scopes);
         this.loops = numbered(uses.loops);
-        let left = new Uint32Vector(rows.operations.count());
-        for (let i: uint32 = 0; i < rows.operations.count(); i += 1) left.append(kept.has(new Id<OperationRow>(i)) ? 1 : 0);
-        this.operations = numbered(left);
+        let operations = new Uint32Vector(rows.operations.count());
+        let next: uint32 = 0;
+        for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+            const width = kept.width(new Id<OperationRow>(i));
+            operations.append(width === 0 ? 0 : next + 1);
+            next += width;
+        }
+        this.operations = move(operations);
     }
 
     private slot(id: SlotId): SlotId { return renumbered(this.slots, id); }
@@ -101,7 +106,10 @@ export class Renumbering {
         let ids = new IdList<OperationRow>();
         for (let i: uint32 = 0; i < operations.count(); i += 1) {
             const id = operations.at(i);
-            if (this.kept.has(id)) ids.append(renumbered(this.operations, id));
+            if (!this.kept.has(id)) continue;
+            const first = renumbered(this.operations, id);
+            ids.append(first);
+            if (this.kept.width(id) === 2) ids.append(new Id<OperationRow>(first.position + 1));
         }
         return result.block(ids);
     }

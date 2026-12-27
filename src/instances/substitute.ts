@@ -14,7 +14,7 @@ import { Run } from "../core/storage/run.js";
 import { ModuleConstantKey } from "../core/storage/key.js";
 import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
-import { Borrow, Copy, Write } from "../core/operations/transfer.js";
+import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { kindNever, kindTask, kindVoid } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
@@ -137,6 +137,11 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation, wa
         const id = new Id<OperationRow>(i);
         const row = rows.operations.at(id);
         const own = operation(fields, map, row.operation, result, i);
+        // A generic payload read can close to a view of several arms.
+        // Its place now names the actual storage, its result the view.
+        const read = is<Borrow>(own) ? own.place : is<Copy>(own) ? own.place : is<Move>(own) ? own.place : null;
+        const output = is<Borrow>(own) ? own.result : is<Copy>(own) ? own.result : is<Move>(own) ? own.result : null;
+        if (read !== null && output !== null && !result.places.at(read).type.same(result.slots.at(output).type)) kept.convert(id);
         if (is<Write>(own) && idle(fields, result, own)) kept.drop(id);
         if (is<Background>(own) && !fields.types.kind(result.slots.at(own.value).type).same(kindTask)) kept.drop(id);
         result.operations.add(new OperationRow(row.origin, own));

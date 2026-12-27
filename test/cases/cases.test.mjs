@@ -238,6 +238,29 @@ test("every call gives its answer in the interpreter or its exact refusal at the
     t.diagnostic(`${evaluated} calls evaluated, ${refused} refused at compile time`);
 });
 
+test("the shared checker publishes closed union views and reports both uses of a suspended guard", async () => {
+    const { prepare } = await import("./generated/run.mjs");
+    const { unionPrograms } = await import("./generated/unions.mjs");
+    const { combinations } = await import("./generated/combinations.mjs");
+    for (const { name, source } of unionPrograms()) {
+        const checked = prepare(current, source);
+        assert.ok(checked.program, name + " " + JSON.stringify(checked.outcome));
+    }
+    const guards = combinations(false).filter(row => row.name.startsWith("guard / ") && row.refused);
+    assert.equal(guards.length, 2);
+    for (const { name, source, turn, boundary, refused } of guards) {
+        const { outcome } = prepare(current, source, turn, boundary);
+        const errors = outcome.refused;
+        assert.deepEqual(errors?.map(row => row.code), refused, name);
+        assert.deepEqual(errors.map(row => source.slice(row.start, row.end)),
+            [turn ? "await later()" : "yield 8;", "held.value"], name);
+        for (const error of errors) {
+            const [declaration] = error.related;
+            assert.equal(source.slice(declaration.start, declaration.end), "using held = gate.lock();", name);
+        }
+    }
+});
+
 test("generated programs use the pending list and have exactly one answer per call", async () => {
     const { runSet } = await import("./generated/run.mjs");
     const source = "export function run(): int32 { return 1; }";
