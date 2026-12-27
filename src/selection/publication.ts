@@ -218,12 +218,12 @@ class Forms {
 
     boundary(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
         const program: borrow<Program> = shapes.program;
-        if (this.ownership.requiresFinish(id)) {
+        if (this.ownership.contents.finish(id)) {
             this.issue = this.error(program, id, "The CLR caller cannot discharge @finish. Export a wrapper that performs the finishing call inside Tsonic.");
             return null;
         }
         if (!this.ownership.handle(program, id)) return this.select(shapes, id);
-        if (this.ownership.contents.reads(id) || this.ownership.contents.changes(id)) {
+        if (this.ownership.contents.containsLoan(id)) {
             this.issue = this.error(program, id, "A managed handle cannot retain a Tsonic loan. Pass the borrowed data separately.");
             return null;
         }

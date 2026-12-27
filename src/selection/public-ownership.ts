@@ -10,19 +10,16 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 export class PublicOwnership {
     readonly contents: borrow<TypeContents, contents>;
-    private readonly finishes: Uint32Vector;
     private readonly drops: Uint32Vector;
     private readonly hidden: Uint32Vector;
 
     constructor(program: Program, contents: TypeContents) {
-        let finishes = zeros(program.types.count());
         let drops = zeros(program.types.count());
         let hidden = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
             if (layout === null) continue;
             const at = layout.type.position;
-            if (layout.requiresFinish) finishes.replace(at, 1);
             const cleanup = program.cleanup(layout.type);
             if (is<Cleanup>(cleanup) && cleanup.hook !== null) drops.replace(at, 1);
             for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
@@ -30,16 +27,13 @@ export class PublicOwnership {
                 if (field.restricted) hidden.replace(at, 1);
             }
         }
-        contents.owned().spread(finishes);
         contents.owned().spread(drops);
         contents.owned().spread(hidden);
-        this.finishes = move(finishes);
         this.drops = move(drops);
         this.hidden = move(hidden);
         this.contents = contents;
     }
 
-    requiresFinish(id: TypeId): boolean { return this.finishes.at(id.position) !== 0; }
     privateState(id: TypeId): boolean { return this.hidden.at(id.position) !== 0; }
 
     handle(program: Program, id: TypeId): boolean {
