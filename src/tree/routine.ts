@@ -14,7 +14,7 @@ export class Routine {
     outcome: Type | null;
     iterator: boolean;
     asyncIterator: boolean;
-    managedLocals: boolean;
+    nativeSlots: Set<uint32>;
     directIterator: boolean;
     relays: Set<uint32>;
     makers: Map<uint32, Round>;
@@ -38,6 +38,8 @@ export class Routine {
     sites: Line[];
     statements: Statement[];
 
+    hasBlock(): boolean { return this.nativeSlots.count !== 0 || this.environments.count !== 0; }
+
     constructor(method: uint32, result: Type) {
         this.immediate = null;
         this.sourceModule = 0;
@@ -49,7 +51,7 @@ export class Routine {
         this.outcome = null;
         this.iterator = false;
         this.asyncIterator = false;
-        this.managedLocals = false;
+        this.nativeSlots = new Set<uint32>();
         this.directIterator = false;
         this.relays = new Set<uint32>();
         this.makers = new Map<uint32, Round>();

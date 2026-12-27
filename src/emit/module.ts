@@ -9,7 +9,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
 import { plainType } from "../layout/shape.js";
-import { directIterator, managedLocals, nativeIterator, nativeMoves } from "./control/suspend.js";
+import { directIterator, frameSlots, nativeIterator, nativeMoves } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
@@ -87,13 +87,13 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     const refused = scope(plan, rootScope(), body.root, routine);
     if (refused !== null) return refused;
     places(plan.code, routine);
-    if (instance.form.waits) routine.managedLocals = managedLocals(plan, routine);
+    if (routine.outcome !== null) frameSlots(plan, routine);
     if (instance.form.yields) {
         if (instance.form.waits) {
             const item = plainType(program.types.kind(program.types.argument(instance.signature.result, 0)));
             if (item !== null && item.scalar) nativeMoves(routine);
         } else routine.iterator = nativeIterator(routine);
-        routine.directIterator = !routine.asyncIterator && directIterator(plan, routine);
+        routine.directIterator = !routine.asyncIterator && directIterator(routine);
     }
     return null;
 }

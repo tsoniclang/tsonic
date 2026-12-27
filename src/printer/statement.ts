@@ -246,7 +246,7 @@ function place(symbols: Symbols, row: Routine, slot: uint32): string {
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
     const site = symbols.site(row.method, value.site);
-    if (waits && !row.managedLocals && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value, site)});`;
+    if (waits && target !== null && value.bind && row.nativeSlots.has(target.slot)) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value, site)});`;
     if (target !== null && target.address) return `${operand(symbols, target)} = Address.Of(in ${expression(symbols, value.value, site)});`;
     if (value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
     if (value.install) return expression(symbols, value.value, site) + ".End();";

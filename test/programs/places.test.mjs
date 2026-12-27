@@ -503,3 +503,41 @@ export async function main(): Task<void> {
     assert.match(code, /\.Next\(this, out /);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
+
+test("one lent root stays stable across either branch without moving unrelated scalars or tasks off the CLR", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp mixed activation "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `
+class Box { n: int32; constructor(n: int32) { this.n = n; } }
+function join(box: Box, n: int32): int32 { return box.n + n; }
+async function tick(): Task<int32> { return 2; }
+async function count(base: owned<int32>): Task<int32> {
+    const next = base + 1;
+    const box = new Box(7);
+    return next + join(box, await tick());
+}
+function add(n: mut<int32>, value: int32): void { n += value; }
+async function branch(flag: owned<boolean>): Task<int32> {
+    let n: int32 = 40;
+    const pending = tick();
+    if (flag) add(n, await move(pending)); else return n + 1;
+    return n;
+}
+export async function main(): Task<void> {
+    if (await count(32) !== 42) throw new Error("mixed");
+    if (await branch(true) !== 42 || await branch(false) !== 41) throw new Error("branch");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    const code = moduleSource(cwd);
+    const blocks = code.match(/private struct Slots \{[^}]*\}/g) ?? [];
+    const box = blocks.find(text => /Address<T\d+>/.test(text));
+    const branch = blocks.find(text => /Address<int>/.test(text));
+    assert.ok(box && branch);
+    assert.doesNotMatch(box, /internal (int|Job<)/);
+    assert.doesNotMatch(branch, /internal (bool|Job<)/);
+    assert.equal(branch.match(/internal int f\d+;/g)?.length, 1);
+    assert.match(code, /internal ref int (v\d+) => ref slots\.Data<Slots>\(\)\.f\d+;[^]*?loan\d+ = Address\.Of\(in \1\);/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});

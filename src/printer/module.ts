@@ -112,12 +112,13 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (outcome === null || row.immediate !== null || row.directIterator) locals(symbols, lines, row, inputs);
     else {
         activation(lines, row, outcome);
-        if (row.managedLocals) locals(symbols, lines, row, inputs);
+        for (const id of row.nativeSlots) inputs.add(id);
+        localsByType(symbols, lines, row, inputs);
     }
     body(symbols, lines, row, tail);
     lines.add("#line default");
     if (outcome !== null && row.immediate === null && !row.directIterator)
-        lines.add(row.managedLocals ? "        }" : "        } finally { slots.End(); } }");
+        lines.add(row.hasBlock() ? "        } finally { slots.End(); } }" : "        }");
     lines.add("    }");
 }
 

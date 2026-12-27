@@ -5,10 +5,24 @@ import { typeName } from "./types.js";
 // Slots that can supply an address live outside the movable managed frame.
 // Each ref property reacquires the location at the point of use.
 function fields(lines: mut<string[]>, row: Routine): void {
+    if (row.hasBlock()) block(lines, row);
+    for (const id of row.inputs) {
+        if (!row.nativeSlots.has(id)) lines.add(`        internal ${typeName(row.slots[id].type)} v${id};`);
+    }
+    if (row.captures.count !== 0) lines.add("        internal Binding context;");
+    for (let i: uint32 = 0; i < row.captures.count; i += 1) {
+        const index = row.captures[i];
+        const slot = row.slots[index];
+        const suffix = slot.mode === "" ? "" : ".Value";
+        lines.add(`        private ref ${typeName(slot.type)} v${index} => ref context.Data<E${row.method}>().f${i}${suffix};`);
+    }
+}
+
+function block(lines: mut<string[]>, row: Routine): void {
     lines.add("        private struct Slots {");
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
         const slot = row.slots[i];
-        if (slot.captured || row.omitted.has(i)) continue;
+        if (!row.nativeSlots.has(i)) continue;
         const name = typeName(slot.type);
         const storage = slot.mode === "" ? name : `Address<${name}>`;
         lines.add(`            internal ${storage} f${i};`);
@@ -16,10 +30,9 @@ function fields(lines: mut<string[]>, row: Routine): void {
     for (const id of row.environments) lines.add(`            internal E${id} storage${id};`);
     lines.add("        }");
     lines.add("        private Owner slots = Owner.Create<Slots>();");
-    if (row.captures.count !== 0) lines.add("        internal Binding context;");
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
         const slot = row.slots[i];
-        if (slot.captured || row.omitted.has(i)) continue;
+        if (!row.nativeSlots.has(i)) continue;
         const name = typeName(slot.type);
         const place = `slots.Data<Slots>().f${i}`;
         const suffix = slot.mode === "" ? "" : ".Value";
@@ -27,12 +40,6 @@ function fields(lines: mut<string[]>, row: Routine): void {
         lines.add(`        internal ref ${name} v${i} => ref ${place}${suffix};`);
     }
     for (const id of row.environments) lines.add(`        private ref E${id} storage${id} => ref slots.Data<Slots>().storage${id};`);
-    for (let i: uint32 = 0; i < row.captures.count; i += 1) {
-        const index = row.captures[i];
-        const slot = row.slots[index];
-        const suffix = slot.mode === "" ? "" : ".Value";
-        lines.add(`        private ref ${typeName(slot.type)} v${index} => ref context.Data<E${row.method}>().f${i}${suffix};`);
-    }
 }
 
 export function activation(lines: mut<string[]>, row: Routine, outcome: Type): void {
@@ -49,12 +56,10 @@ export function activation(lines: mut<string[]>, row: Routine, outcome: Type): v
     const base = row.asyncIterator ? `AsyncIterator<${row.result.item}>` : row.iterator ? `Iterator<${row.result.item}>` : row.result.runner;
     lines.add(`    private sealed class A${row.method} : ${base}`);
     lines.add("    {");
-    if (row.managedLocals) {
-        for (const id of row.inputs) lines.add(`        internal ${typeName(row.slots[id].type)} v${id};`);
-    } else fields(lines, row);
+    fields(lines, row);
     if (row.asyncIterator) lines.add(`        protected override async global::System.Collections.Generic.IAsyncEnumerator<${row.result.item}> Produce()`);
     else if (row.iterator) lines.add(`        protected override global::System.Collections.Generic.IEnumerator<${row.result.item}> Produce()`);
     else lines.add(`        internal async global::System.Threading.Tasks.Task<${typeName(outcome)}> Execute()`);
     lines.add("        {");
-    if (!row.managedLocals) lines.add("        try {");
+    if (row.hasBlock()) lines.add("        try {");
 }

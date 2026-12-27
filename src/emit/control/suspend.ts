@@ -1,7 +1,8 @@
 import type { LivePlace } from "@core/bodies/release";
 import type { PlaceId } from "@core/storage/place";
+import { base } from "@program/reads/slot-access";
 import { LoanSources } from "@program/loans/sources";
-import type { Verified } from "@core/bodies/verified";
+import { type Verified, useLend } from "@core/bodies/verified";
 import type { Plan } from "../slots/plan.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
@@ -86,56 +87,78 @@ export function nativeIterator(row: Routine): boolean {
     return true;
 }
 
-// A CLR iterator can hoist an ordinary value. An actual address, including
-// one kept by another live slot, needs the activation's stable native block.
-function address(code: Verified, row: Routine, place: PlaceId): boolean {
-    const root = code.body.place(place).root;
-    return is<Id<Slot>>(root) && row.slots[root.position].mode !== "";
+// Every path in one activation must name the same location, including a
+// path bypassing the suspension. A captured slot already has its context.
+function retain(row: mut<Routine>, slot: uint32): void {
+    if (!row.slots[slot].captured && !row.omitted.has(slot)) row.nativeSlots.add(slot);
 }
 
-function stable(plan: Plan, row: Routine, live: LivePlace, sources: LoanSources): boolean {
-    const code: borrow<Verified> = plan.code;
-    if (live.stableAddress || address(code, row, live.place)) return true;
+function backing(code: Verified, place: PlaceId, row: mut<Routine>): void {
+    const root = code.body.place(place).root;
+    if (is<Id<Slot>>(root)) retain(row, root.position);
+}
+
+function stable(code: Verified, live: LivePlace, sources: LoanSources, row: mut<Routine>): void {
+    const root = code.body.place(live.place).root;
+    if (is<Id<Slot>>(root)) {
+        if (live.stableAddress || row.slots[root.position].mode !== "") retain(row, root.position);
+        const origins = sources.of(root);
+        for (let i: uint32 = 0; i < origins.count(); i += 1) retain(row, origins.at(i).position);
+    }
     for (let i: uint32 = 0; i < live.supports.count; i += 1) {
         let next = code.at(live.supports, i);
         while (true) {
             const support = code.support(next);
-            if (address(code, row, support.at) || address(code, row, support.backing)) return true;
+            backing(code, support.at, row);
+            backing(code, support.backing, row);
             const parent = support.parent;
             if (parent === null || !support.needsParent) break;
             next = parent;
         }
     }
-    const root = code.body.place(live.place).root;
-    if (!is<Id<Slot>>(root)) return false;
-    const origins = sources.of(root);
-    for (let i: uint32 = 0; i < origins.count(); i += 1) {
-        if (row.slots[origins.at(i).position].mode !== "") return true;
-    }
-    return false;
 }
 
-function stored(plan: Plan, row: Routine): boolean {
+// Account also for addresses taken by the C# ABI within one segment.
+// Taking a raw pointer to a movable hoisted local is unsafe even there.
+function addresses(code: Verified, row: mut<Routine>): void {
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const uses = code.uses(id);
+        for (let i: uint32 = 0; i < uses.count; i += 1) {
+            const use = code.use(code.at(uses, i));
+            if (!use.action.same(useLend)) continue;
+            const recipient = use.recipient;
+            if (is<Id<Slot>>(recipient) && row.slots[recipient.position].mode === "" &&
+                row.slots[recipient.position].type.scalar) continue;
+            const root = base(code.body, use.subject);
+            if (root !== null) retain(row, root.position);
+        }
+    }
+}
+
+export function frameSlots(plan: Plan, row: mut<Routine>): void {
     const code: borrow<Verified> = plan.code;
     const sources = new LoanSources(plan.program, plan.shapes.selected.contents, code);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
         if (!is<Yield | Await>(op) && !(is<Advance>(op) && is<Produce>(op.item) && op.item.waits)) continue;
         const live = code.live(id);
-        for (let i: uint32 = 0; i < live.count; i += 1) {
-            if (stable(plan, row, code.livePlace(code.at(live, i)), sources)) return true;
-        }
+        for (let i: uint32 = 0; i < live.count; i += 1) stable(code, code.livePlace(code.at(live, i)), sources, row);
     }
-    return false;
+    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+        const slot = row.slots[i];
+        if (slot.captured || row.omitted.has(i)) continue;
+        const type = slot.type;
+        if (type.address || type.borrowed || type.view || (slot.mode !== "" && !row.atBinding.has(i)) ||
+            (!type.scalar && type.runner === "" && type.keyword !== "ErrorValue")) row.nativeSlots.add(i);
+    }
+    addresses(code, row);
 }
 
-export function directIterator(plan: Plan, row: Routine): boolean {
+export function directIterator(row: Routine): boolean {
     if (!row.iterator || row.captures.count !== 0 || row.environments.count !== 0 || row.fallible) return false;
     for (const id of row.inputs) if (row.slots[id].mode !== "") return false;
-    let loans = false;
     for (const slot of row.slots) {
         if (slot.type.storage() || slot.type.address || slot.type.borrowed || slot.type.view) return false;
-        if (slot.mode !== "") loans = true;
     }
     let offered = false;
     for (let i: uint32 = 0; i < row.statements.count; i += 1) {
@@ -145,29 +168,13 @@ export function directIterator(plan: Plan, row: Routine): boolean {
         if (i + 1 === row.statements.count || !is<EndPark>(row.statements[i + 1])) return false;
         if (item.item !== null) offered = true;
     }
-    return offered && (!loans || !stored(plan, row));
-}
-
-// A CLR ref can live within one segment. A suspended address or a
-// borrowed input needs the existing stable activation instead.
-export function managedLocals(plan: Plan, row: Routine): boolean {
-    if (row.captures.count !== 0 || row.environments.count !== 0) return false;
-    for (const id of row.inputs) if (row.slots[id].mode !== "") return false;
-    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
-        if (row.omitted.has(i)) continue;
-        const slot = row.slots[i];
-        const type = slot.type;
-        if (type.address || type.borrowed || type.view) return false;
-        if (!type.scalar && type.runner === "" && type.keyword !== "ErrorValue") return false;
-        if (slot.mode !== "" && !row.atBinding.has(i)) return false;
-    }
-    return !stored(plan, row);
+    return offered && !row.hasBlock();
 }
 
 // A native async move has no item occupancy beyond the plain CLR value.
 // Unopened disposal will not enter the iterator, even for a finally.
 export function nativeMoves(row: mut<Routine>): void {
-    if (!row.managedLocals || !nativeIterator(row)) return;
+    if (row.hasBlock() || row.captures.count !== 0 || !nativeIterator(row)) return;
     for (const id of row.inputs) if (!row.slots[id].type.scalar) return;
     let waits = false;
     let offers = false;
