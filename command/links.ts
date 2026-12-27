@@ -206,5 +206,8 @@ function declarationOf(row: ExternalSite): Declaration {
     const result = new Expected(row.result.convention, row.result.type, row.result.callback, false, false);
     const name = row.constructs ? "__init__" : row.name;
     const member = new Member(row.id, row.declaringClass ?? "", name);
-    return new Declaration(member, row.method, row.fails, move(inputs), move(result));
+    let declaration = new Declaration(member, row.method, row.fails, move(inputs), move(result));
+    for (let i: uint32 = 0; i < rowCount(row.providers); i += 1) declaration.providers.add(rowAt(row.providers, i));
+    declaration.rawSpan = row.rawSpan;
+    return move(declaration);
 }

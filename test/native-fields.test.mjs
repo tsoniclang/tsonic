@@ -159,6 +159,33 @@ test("a native union arm keeps its provider alignment through a loan and a move"
     assert.equal(out, "end 42\n");
 });
 
+for (const index of [0, 1]) test("a returned loan names input " + index + " even when both types match", () => {
+    const at = placed("origin-" + index, "test/command/hello", []);
+    const names = ["first", "second"];
+    writeFileSync(join(at, "src/main.ts"), [
+        'import { pick } from "./loans";',
+        'export function main(): void {',
+        '    const first = "one"; const second = "two";',
+        '    const result = pick(first, second);',
+        '    if (result === "") throw new Error("empty");',
+        '}',
+    ].join("\n"));
+    writeFileSync(join(at, "src/__init__.mojo"), "");
+    writeFileSync(join(at, "src/loans.ts"),
+        "export declare function pick(first: string, second: string): borrow<string, " + names[index] + ">;\n");
+    const inputs = names.map((_, i) => ({ escapes: i === index ? "result" : "no" }));
+    writeFileSync(join(at, "src/loans.rules.json"), JSON.stringify({
+        pick: { fails: false, requires: "nothing", thread: "program", inputs },
+    }));
+    for (const [i, name] of names.entries()) {
+        writeFileSync(join(at, "src/loans.mojo"),
+            "def pick(first: String, second: String) -> ref[" + name + "] String:\n    return " + name + "\n");
+        const { code, errors } = run(at, "check");
+        assert.equal(code, i === index ? 0 : 1, errors);
+        if (i !== index) assert.match(errors, /src\/main\.ts:4:20 MOJO_LINK .*another pick/);
+    }
+});
+
 function writeToken(at) {
     writeFileSync(join(at, "src/token.ts"), "export declare class Token implements ImplicitlyCopyable { constructor(); } export declare function valid(value: Token): boolean;\n");
     writeFileSync(join(at, "src/__init__.mojo"), "");

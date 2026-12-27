@@ -48,6 +48,8 @@ export class ExternalSite {
     readonly fails: boolean;
     inputs: List<ExternalInput>;
     readonly result: ExternalInput;
+    readonly providers: List<uint32>;
+    readonly rawSpan: boolean;
 
     constructor(program: Program, external: External) {
         const module = program.module(external.module);
@@ -86,7 +88,7 @@ export class ExternalSite {
             const convention = owned ? "var" : input.content.mutable() ? "mut" : "imm";
             if (program.types.kind(input.type).same(kindCallable)) {
                 const kind = device === null ? "Callback" : "DeviceCallback";
-                const available = device !== null || nativeCallback(program, input.type);
+                const available = device !== null || (nativeCallback(program, input.type) && callableInput(external, position, owned));
                 appendRow(this.inputs, new ExternalInput(owned ? "var" : "imm", available ? kind : "", true, false, false));
                 continue;
             }
@@ -101,8 +103,34 @@ export class ExternalSite {
         const result = span && signature.content.mutable()
             ? around("MutSpan", signatureType(program, external, program.types.argument(signature.result, 0)))
             : signatureType(program, external, signature.result);
+        this.providers = resultProviders(program, external);
+        this.rawSpan = span && (external.rules.effects.condition !== null || role === "read");
         this.result = new ExternalInput(reference ? "ref" : "", result, callback, false, false);
     }
+}
+
+function callableInput(external: External, position: uint32, takes: boolean): boolean {
+    if (takes) return true;
+    const receiver = external.signature.receiver;
+    if (receiver && position === 0) return true;
+    const rule = rowAt(external.rules.inputs.parameters, receiver ? position - 1 : position);
+    return !rule.retained && !rule.calls.later;
+}
+
+// Hidden loop and state arguments belong to the native signature alone.
+function resultProviders(program: Program, external: External): List<uint32> {
+    const signature = external.signature;
+    let result = createList<uint32>();
+    if (signature.content.owned()) return move(result);
+    const binding = program.types.binding(signature.origins);
+    for (let i: uint32 = 0; i < binding.count(); i += 1) {
+        const source = binding.at(i);
+        if (source.fieldCount() !== 0) continue;
+        const parameter = source.parameter;
+        const offset: uint32 = signature.receiver ? 1 : 0;
+        appendRow(result, parameter === null ? 0 : parameter + offset);
+    }
+    return move(result);
 }
 
 // A host wrapper can expose one encoded field to a native device operation.

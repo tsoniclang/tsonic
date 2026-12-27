@@ -47,6 +47,8 @@ export class Declaration {
     readonly fails: boolean;
     readonly inputs: Expected[];
     readonly result: Expected;
+    providers: uint32[];
+    rawSpan: boolean;
 
     constructor(member: Member, method: boolean, fails: boolean, inputs: owned<Expected[]>, result: owned<Expected>) {
         this.id = member.id;
@@ -56,6 +58,8 @@ export class Declaration {
         this.fails = fails;
         this.inputs = move(inputs);
         this.result = move(result);
+        this.providers = [];
+        this.rawSpan = false;
     }
 
     // `count(var String)`, as a message shows it.
@@ -222,10 +226,37 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
         const result = row.result === "" ? "NoneType" : row.result.startsWith("ref[") ? row.result.slice(row.result.start.after("ref[") ?? row.result.start) : row.result;
         const lent = result.split("] ");
         const type = row.result.startsWith("ref[") ? lent.slice(1).join("] ") : result;
+        if (row.result.startsWith("ref[") && !borrows(row, declaration, ahead.count, lent[0])) return null;
+        if (!spanOrigin(row, declaration, ahead.count)) return null;
         if (row.result.startsWith("ref[") !== (declaration.result.convention === "ref") || !fits(type, declaration.result.type, parameters, match)) return null;
     }
     link.required = replace(match.required, []);
     return move(link);
+}
+
+// A projected place keeps the origin of its root. Mojo doc calls a
+// subscript ["element"]. An unsafe or untracked origin names no input.
+function borrows(row: DocFunction, declaration: Declaration, hidden: uint32, origin: string): boolean {
+    const root = origin.split(".")[0].split("[")[0];
+    for (const slot of declaration.providers) {
+        const position = slot === 0 && declaration.method ? 0 : slot + hidden;
+        if (row.inputs[position].name === root) return true;
+    }
+    return false;
+}
+
+function spanOrigin(row: DocFunction, declaration: Declaration, hidden: uint32): boolean {
+    if (!declaration.result.type.startsWith("Span[") && !declaration.result.type.startsWith("MutSpan[")) return true;
+    const type = typeText(row.result);
+    if (type === null || type.inputs.count !== 2 || declaration.providers.count === 0) return false;
+    const origin = type.inputs[1].name;
+    if (origin === "ImmUnsafeAnyOrigin" || origin === "MutUnsafeAnyOrigin") return declaration.rawSpan;
+    for (const slot of declaration.providers) {
+        const position = slot === 0 && declaration.method ? 0 : slot + hidden;
+        const input = typeText(row.inputs[position].type);
+        if (input !== null && input.inputs.count === 2 && input.inputs[1].name === origin) return true;
+    }
+    return false;
 }
 
 export function structOf(module: DocModule, name: string): borrow<DocStruct | null, module> {
