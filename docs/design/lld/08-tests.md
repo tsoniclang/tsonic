@@ -281,7 +281,7 @@ algorithms in JavaScript. The basic operations include 64-bit chains, the list g
 matrix multiplication, and the growth group appends text to a local or a field. The other operations include
 map removal, a caught exception and shared references. The waits group takes its sources and clock declaration from shared part 12. Keep the generator and five nested calls.
 Compare immediate and periodic async sequences, a synchronous sequence with a waiting body, delegation, recursive traversal, consumption through a parameter and a field, and a break followed by a fresh sequence.
-Use native `function*`, `async function*`, `yield*` and the corresponding JS loops. Bind `tick` to one `setImmediate` turn on both sides. In addition to the sums, check 0, 98 and 65 turns at 100,000 inputs for `asyncReady`, `asyncWaiting` and `bodyWaiting`. Use the ordinary limit for each new pair.
+Use native `function*`, `async function*`, `yield*` and the corresponding JS loops. Bind `tick` to one `setImmediate` turn on both sides. In addition to the sums, check 0, 98 and 65 turns at 100,000 inputs for `asyncReady`, `asyncWaiting` and `bodyWaiting`. Use the ordinary limit except for `tree` below.
 Use the same integer widths, checked failures, UTF-8 byte counts and inputs on both sides.
 
 `test/cost/pairs.test.mjs` compares results on small inputs. Run `node test/cost/pairs.mjs` for timing, with
@@ -307,6 +307,7 @@ The observations below are the ratios of the smallest of 15 samples on Linux x64
 | `largeCut` | 1.28 | 1.5 | The same position and order checks carry the source range of a possible error, even for a short result in a large string. |
 | `countedWords` | 1.17 | 1.5 | The map keeps a stable entry with its key and value. The handwritten map stores the count directly. |
 | `removals` | 1.14 | 1.5 | Insertion checks for an existing entry before replacing its value, so a loan keeps its place and an old value can be released. Removal takes the value out of that entry. |
+| `tree` | 1.147 | 1.25 | Each level forwards each item through a separate request and yield to preserve the checked loan ends and close paths. |
 | `depth12` | 1.26 | 1.5 | Both functions use `a`, `b` and `n` after `await`. Generated code preserves `int32` arithmetic for the recursive arguments and the result. The handwritten code uses ordinary JavaScript numbers. |
 
 ### Compiler baseline for 0.3.0
