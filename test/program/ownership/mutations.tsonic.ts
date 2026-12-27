@@ -2,10 +2,10 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, type Flag, type FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
 import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, type Use, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
-import { type Answer, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, type Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
+import { AfterLoop, type Answer, Breaking, Closer, ClosingBody, Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
     type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
 import { Write } from "../../../src/core/operations/transfer.js";
-import { validInstall } from "../../../src/verify/checks/departures.js";
+import { validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
 import { blockOccurrences } from "../../../src/core/bodies/walk.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Join } from "../../../src/core/operations/build.js";
@@ -332,6 +332,12 @@ function twistRoute(facts: mut<Facts>, change: string): void {
     const at = new Id<OperationRow>(6);
     const jump = facts.pool.at(facts.operations.at(at).starts, 0);
     if (change === "false exclusion") facts.answers.exchange(jump, new Impossible(facts.proofs.add(new Unreachable())));
+    if (change === "break to step") {
+        const loop = new Id<LoopMark>(0);
+        const route = facts.routes.add(new Route(new Breaking(loop), null, new LoopStep(loop)));
+        facts.arrivals.append(new Context(null, null));
+        facts.answers.exchange(jump, new Possible(route));
+    }
     if (change === "exchange jump") {
         const loop = new Id<LoopMark>(0);
         const route = facts.routes.add(new Route(new Continuing(loop), null, new LoopStep(loop)));
@@ -367,6 +373,49 @@ export function ticketMutation(change: string): boolean {
     if (change === "wrong use" || change === "swapped uses") twistUse(facts, change);
     twistFrame(facts, change);
     twistRoute(facts, change);
+    changeWait(facts, change);
     const checked = new Verified(move(body), move(facts));
     return validateBody(checked);
+}
+
+export function transfers(change: string): boolean {
+    const loop = new Id<LoopMark>(0);
+    const other = new Id<LoopMark>(1);
+    const error = new Id<Slot>(1);
+    const handler = new Handler(new Id<OperationRow>(0), error);
+    if (change === "break") return validPair(new Route(new Breaking(loop), null, new AfterLoop(loop)));
+    if (change === "continue") return validPair(new Route(new Continuing(loop), null, new LoopStep(loop)));
+    if (change === "continue step") return validPair(new Route(new Continuing(loop), null, new LoopBody(loop)));
+    if (change === "break to step") return validPair(new Route(new Breaking(loop), null, new LoopStep(loop)));
+    if (change === "continue after") return validPair(new Route(new Continuing(loop), null, new AfterLoop(loop)));
+    if (change === "other loop") return validPair(new Route(new Continuing(loop), null, new LoopStep(other)));
+    if (change === "close to handler") return validPair(new Route(new ClosingBody(error), null, handler));
+    const why: Raising | ClosingBody = change === "closed as ordinary" ? new Raising(error) : new ClosingBody(error);
+    const lost = change === "lost close error" ? null : change === "changed error" ? new Id<Slot>(2) : error;
+    const route = new Route(why, null, new Closer(lost));
+    return validPair(route) && validFailure(true, route);
+}
+
+function changeWait(f: mut<Facts>, change: string): void {
+    const task = new Id<OperationRow>(11);
+    const failure = f.pool.at(f.operations.at(task).starts, 1);
+    const waiting = new Id<Waiting>(1);
+    const error = new Id<Slot>(1);
+    if (change === "false finalizer" || change === "stale arrival") {
+        const wrong = new Id<Waiting>(0);
+        const reason = new Raising(error);
+        const route = f.routes.add(new Route(reason, null, new Finalizer(change === "false finalizer" ? wrong : waiting)));
+        f.arrivals.append(new Context(wrong, null));
+        f.answers.exchange(failure, new Possible(route));
+    }
+    if (change === "other protect") {
+        const old = f.waiting.pop();
+        f.waiting.add(new Waiting(task, old.reason, old.resume, old.parent, old.closing));
+    }
+    if (change === "handler beside") {
+        const to = new Handler(new Id<OperationRow>(3), error);
+        const route = f.routes.add(new Route(new Raising(error), null, to));
+        f.arrivals.append(new Context(null, null));
+        f.answers.exchange(failure, new Possible(route));
+    }
 }

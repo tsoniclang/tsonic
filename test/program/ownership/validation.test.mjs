@@ -81,3 +81,12 @@ test("Ticket crosses the production publication boundary including its failed an
         refused(() => client.ticketMutation(bad), bad);
     }
 });
+
+test("P6 jumps use the matching loop and the reason of an uncaught error survives a close", () => {
+    for (const good of ["break", "continue", "continue step", "failed close"]) assert.equal(client.transfers(good), true, good);
+    for (const bad of ["break to step", "continue after", "other loop", "close to handler", "closed as ordinary",
+        "lost close error", "changed error"]) refused(() => client.transfers(bad), bad);
+    for (const bad of ["break to step", "false finalizer", "other protect", "handler beside", "stale arrival"]) {
+        refused(() => client.ticketMutation(bad), bad);
+    }
+});

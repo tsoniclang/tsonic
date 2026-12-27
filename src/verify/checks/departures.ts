@@ -8,7 +8,7 @@ import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, Run
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
 import { AfterLoop, type Answer, Breaking, Closer, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Stop, Unreachable, Value, Caller, CallerError, ClosingBody, Completed, Empty, EnterBody, FailedEnd, Finalizer, First, Handler,
-    Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route,
+    Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route, type Reason,
     Shorten, type Start, type StartId, Suspend, type Site, Void } from "../../core/bodies/ways.js";
 import { Call } from "../../core/operations/call.js";
 import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
@@ -306,7 +306,7 @@ function endBlock(checked: Verified, blocks: Blocks, index: uint32, route: Route
     return is<Completed>(to) && to.operation.same(id);
 }
 
-function validEdge(checked: Verified, blocks: Blocks, edge: Edge, route: Route): boolean {
+function validEdge(checked: Verified, blocks: Blocks, edge: Edge, route: Route, closing: boolean): boolean {
     const id = edge.operation;
     const op = checked.body.rows.operations.at(id).operation;
     const way = edge.way;
@@ -317,9 +317,9 @@ function validEdge(checked: Verified, blocks: Blocks, edge: Edge, route: Route):
         if (next === 0) return endBlock(checked, blocks, blocks.enclosing.at(id.position), route);
         return is<Normal>(route.reason) && is<Next>(to) && to.operation.position + 1 === next;
     }
-    if (way.same(wayFailed)) return checked.fails(id) && is<Raising>(route.reason);
+    if (way.same(wayFailed)) return checked.fails(id) && validFailure(closing, route);
     if (way.same(wayClosed)) return suspends(op) && is<ClosingBody>(route.reason);
-    if (way.same(wayLeft)) return is<Leave>(op) && validLeave(op, route);
+    if (way.same(wayLeft)) return is<Leave>(op) && validLeave(op, route, closing);
     if (!is<First>(to) || !is<Normal>(route.reason) || to.block.position === 0) return false;
     if (blocks.parent.at(to.block.position) !== id.position) return false;
     if (way.same(wayEnded)) return is<Advance>(op);
@@ -328,12 +328,12 @@ function validEdge(checked: Verified, blocks: Blocks, edge: Edge, route: Route):
     return blocks.arm.at(to.block.position) === side;
 }
 
-function validLeave(op: Leave, route: Route): boolean {
+function validLeave(op: Leave, route: Route, closing: boolean): boolean {
     const exit = op.exit;
     const reason = route.reason;
     if (is<BreakExit>(exit)) return is<Breaking>(reason) && reason.loop.same(exit.loop);
     if (is<ContinueExit>(exit)) return is<Continuing>(reason) && reason.loop.same(exit.loop);
-    if (is<ThrowExit>(exit)) return is<Raising>(reason);
+    if (is<ThrowExit>(exit)) return validFailure(closing, route);
     if (!is<Returning>(reason)) return false;
     const value = exit.value;
     const result = reason.result;
@@ -354,6 +354,7 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
     const replacement = facts.replaced.at(id);
     if (replacement !== null && replacement.position >= facts.replacements.count()) return false;
     if (is<Replace>(site) !== (replacement !== null)) return false;
+    if (is<Possible>(answer) && !validContext(checked, blocks, start, answer)) return false;
     if (is<EnterBody>(site)) return entry(checked, start, answer);
     if (is<Empty>(site)) {
         if (site.block.position >= facts.blocks.count() || facts.blocks.at(site.block).count !== 0) return false;
@@ -361,7 +362,7 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
         return endBlock(checked, blocks, site.block.position, facts.routes.at(answer.route));
     }
     if (is<FailedEnd>(site)) {
-        if (site.action.position >= facts.actions.count()) return false;
+        if (is<Possible>(answer) && !validFailure(closing !== null, facts.routes.at(answer.route))) return false;
         return sameAnswer(facts.actions.at(site.action).failure, answer);
     }
     const opId = operationOf(site);
@@ -373,7 +374,7 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
     if (is<Impossible>(answer)) return validProof(checked, opId, site, facts.proofs.at(answer.proof));
     if (!checked.reached(opId)) return false;
     const route = facts.routes.at(answer.route);
-    if (is<Edge>(site)) return validEdge(checked, blocks, site, route);
+    if (is<Edge>(site)) return validEdge(checked, blocks, site, route, closing !== null);
     if (is<Replace>(site)) return validInstall(checked, opId, route);
     const to = route.to;
     if (is<Suspend>(site)) return closing === null && is<Paused>(to) && to.point.same(opId);
@@ -396,44 +397,88 @@ function validProof(checked: Verified, id: OperationId, site: Site, proof: Proof
     return !is<Choose>(op);
 }
 
-function validRoute(checked: Verified, route: Route): boolean {
-    const facts: borrow<Facts> = checked.facts;
-    const rows: borrow<BodyRows> = checked.body.rows;
-    const action = route.first;
-    if (action !== null && action.position >= facts.actions.count()) return false;
+// A failure during close can still be handled inside cleanup. Escaping
+// that cleanup keeps the close and its last error together.
+export function validFailure(closing: boolean, route: Route): boolean {
     const reason = route.reason;
-    if (is<Breaking>(reason) && reason.loop.position >= rows.loops.count()) return false;
-    if (is<Continuing>(reason) && reason.loop.position >= rows.loops.count()) return false;
-    if (is<Raising>(reason) && reason.error.position >= rows.slots.count()) return false;
-    if (is<ClosingBody>(reason)) {
-        const error = reason.error;
-        if (error !== null && error.position >= rows.slots.count()) return false;
-    }
-    if (is<Returning>(reason)) {
-        const result = reason.result;
-        if (is<Value>(result) && result.slot.position >= rows.slots.count()) return false;
-    }
+    if (!closing || is<Handler>(route.to)) return is<Raising>(reason);
+    return is<ClosingBody>(reason) && reason.error !== null;
+}
+
+export function validPair(route: Route): boolean {
+    const reason = route.reason;
     const to = route.to;
-    if (is<First>(to)) return to.block.position < facts.blocks.count();
-    if (is<Next>(to)) return to.operation.position < rows.operations.count();
-    if (is<Completed>(to)) return to.operation.position < rows.operations.count();
-    if (is<LoopBody>(to)) return to.loop.position < rows.loops.count();
-    if (is<LoopStep>(to)) return to.loop.position < rows.loops.count();
-    if (is<AfterLoop>(to)) return is<Breaking>(reason) && to.loop.same(reason.loop);
-    if (is<Handler>(to)) {
-        if (to.protect.position >= rows.operations.count()) return false;
-        const protect = rows.operations.at(to.protect).operation;
-        if (!is<Protect>(protect) || !is<Raising>(reason)) return false;
-        const handler = protect.handler;
-        return handler !== null && to.error.same(handler.error);
+    if (is<Finalizer>(to)) return true;
+    if (is<Continuing>(reason)) {
+        if (is<LoopStep>(to)) return reason.loop.same(to.loop);
+        return is<LoopBody>(to) && reason.loop.same(to.loop);
     }
-    if (is<Finalizer>(to)) return to.waiting.position < facts.waiting.count();
-    if (is<ResumeWaiting>(to)) return to.waiting.position < facts.waiting.count();
-    if (is<Paused>(to)) return to.point.position < rows.operations.count() && to.frame.position < facts.frames.count();
-    if (is<CallerError>(to)) return is<Raising>(reason) && reason.error.same(to.error);
-    if (is<Caller>(to)) return delivers(checked, route, to);
-    if (is<Closer>(to)) return is<ClosingBody>(reason);
-    return is<Normal>(reason);
+    if (is<Breaking>(reason)) return is<AfterLoop>(to) && reason.loop.same(to.loop);
+    if (is<Returning>(reason)) return is<Caller>(to);
+    if (is<Raising>(reason)) return is<Handler>(to) || (is<CallerError>(to) && to.error.same(reason.error));
+    if (is<ClosingBody>(reason)) {
+        if (!is<Closer>(to)) return false;
+        const error = reason.error;
+        const given = to.error;
+        return error === null ? given === null : given !== null && error.same(given);
+    }
+    return is<First>(to) || is<Next>(to) || is<Completed>(to) || is<LoopBody>(to) || is<LoopStep>(to)
+        || is<Paused>(to) || is<ResumeWaiting>(to) || is<Stop>(to) || (is<Caller>(to) && is<Void>(to.result));
+}
+
+function saved(reason: Reason, pending: Reason): boolean {
+    if (is<Breaking>(reason)) return is<Breaking>(pending) && reason.loop.same(pending.loop);
+    if (is<Continuing>(reason)) return is<Continuing>(pending) && reason.loop.same(pending.loop);
+    if (is<Raising>(reason)) return is<Raising>(pending);
+    if (is<ClosingBody>(reason)) return is<ClosingBody>(pending) && (reason.error === null) === (pending.error === null);
+    if (is<Returning>(reason)) return is<Returning>(pending);
+    return is<Normal>(pending);
+}
+
+// Index of the child that covers the departure. Null excludes a handler
+// in a sibling, even when that handler uses the same error slot.
+function branch(blocks: Blocks, index: uint32, protect: OperationId): uint32 | null {
+    let at = index;
+    while (at !== 0) {
+        const parent = blocks.parent.at(at);
+        if (parent === protect.position) return blocks.arm.at(at);
+        at = blocks.enclosing.at(parent);
+    }
+    return null;
+}
+
+function validContext(checked: Verified, blocks: Blocks, start: Start, answer: Possible): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const route = facts.routes.at(answer.route);
+    const to = route.to;
+    const arrival = checked.arrival(answer.route);
+    const waiting = start.waiting;
+    const closing = start.closing;
+    if (is<Caller>(to) || is<CallerError>(to) || is<Stop>(to) || is<Closer>(to)) return arrival.waiting === null && arrival.closing === null;
+    if (is<ResumeWaiting>(to)) return waiting !== null && waiting.same(to.waiting);
+    if (!is<Handler>(to) && !is<Finalizer>(to)) return true;
+    const protect = is<Handler>(to) ? to.protect : facts.waiting.at(to.waiting).protect;
+    const op = checked.body.rows.operations.at(protect).operation;
+    if (!is<Protect>(op)) return false;
+    const site = start.site;
+    const source = operationOf(site);
+    let child: uint32 | null = null;
+    if (source !== null) child = branch(blocks, blocks.enclosing.at(source.position), protect);
+    if (is<Empty>(site)) child = branch(blocks, site.block.position, protect);
+    if (child === null && !is<FailedEnd>(site)) return false;
+    if (is<Handler>(to)) {
+        const handler = op.handler;
+        if (handler === null || !handler.error.same(to.error) || (child !== null && child !== 0)) return false;
+        if (closing !== null && branch(blocks, blocks.enclosing.at(facts.closings.at(closing).point.position), protect) !== null) return false;
+        return true;
+    }
+    if (op.finalizer === null || (child !== null && child !== 0 && (op.handler === null || child !== 1))) return false;
+    const pushed = facts.waiting.at(to.waiting);
+    const parent = pushed.parent;
+    const now = arrival.waiting;
+    if (now === null || !now.same(to.waiting) || !saved(route.reason, pushed.reason)) return false;
+    if (parent === null ? waiting !== null : waiting === null || !parent.same(waiting)) return false;
+    return saved(pushed.reason, facts.routes.at(pushed.resume).reason);
 }
 
 function delivers(checked: Verified, route: Route, to: Caller): boolean {
@@ -502,7 +547,9 @@ export function validDepartures(checked: Verified): boolean {
     let starts = new Starts(n);
     for (let i: uint32 = 0; i < facts.routes.count(); i += 1) {
         const id = new Id<Route>(i);
-        if (!validRoute(checked, facts.routes.at(id))) return false;
+        const route = facts.routes.at(id);
+        const to = route.to;
+        if (!validPair(route) || (is<Caller>(to) && !delivers(checked, route, to))) return false;
         const context = facts.arrivals.at(id);
         const waiting = context.waiting;
         const closing = context.closing;
