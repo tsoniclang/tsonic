@@ -7,11 +7,10 @@ import type { Body } from "@core/bodies/body";
 import { Begin, Complete } from "@core/operations/build";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Compare } from "@core/operations/compute";
-import type { OperationRow } from "@core/operations/operation";
 import { type Operand, type Place, type PlaceId, SharedStep, TargetStep } from "@core/storage/place";
-import { isResult, type Slot, type SlotId } from "@core/storage/slot";
+import type { Slot, SlotId } from "@core/storage/slot";
 import { Split } from "@core/operations/split";
-import { Borrow, Copy, Write } from "@core/operations/transfer";
+import { Borrow, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
 import { familyList, familyMap } from "@types/builtins/operations";
 import { compareIdentity, PlainSubject } from "@types/domains/operators";
@@ -42,7 +41,7 @@ export class FixedTypes {
                 ((selected.outside.crosses(type) || owners.reached(type)) && open(program, shape))) this.changed.replace(i, 1);
         }
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-            if (selected.index.body(i)) this.body(program, shapes, selected.bodies.code(program, i));
+            if (selected.index.body(i)) this.body(program, shapes, selected.bodies.code(program, i), selected.bodies.form(program, i).receiver);
         }
         // A borrowed part can expose a change just as an owned part can.
         selected.contents.named().spread(this.changed);
@@ -50,10 +49,10 @@ export class FixedTypes {
 
     fixed(type: TypeId): boolean { return this.changed.at(type.position) === 0; }
 
-    private body(this: mut<FixedTypes>, program: Program, shapes: Shapes, code: Verified): void {
+    private body(this: mut<FixedTypes>, program: Program, shapes: Shapes, code: Verified, receiver: SlotId | null): void {
         const body: borrow<Body> = code.body;
         const order = written(body, body.root);
-        const shown = handedOut(body);
+        const shown = receiver !== null && handedOut(code, receiver);
         // Slots with an object that is not complete yet. The one of a constructor stays so in the whole body.
         let building = zeros(body.slotCount());
         for (let position: uint32 = 0; position < order.count(); position += 1) {
@@ -61,14 +60,17 @@ export class FixedTypes {
             if (!code.reached(id)) continue;
             const operation = body.row(id).operation;
             if (is<Begin>(operation)) {
-                const kept = shown && isResult(body.slot(operation.result));
+                const kept = shown && receiver !== null && receiver.same(operation.result);
                 building.replace(operation.result.position, kept ? 0 : 1);
             }
             else if (is<Complete>(operation)) building.replace(operation.object.position, 0);
             else if (is<Write>(operation)) {
                 const place = body.place(operation.place);
                 const root = place.root;
-                if (is<Id<Slot>>(root) && place.steps.count === 1 && building.at(root.position) !== 0 && !replaces(code, id)) continue;
+                if (is<Id<Slot>>(root) && place.steps.count === 1 && building.at(root.position) !== 0) {
+                    // A private receiver is unfinished until the constructor returns, even on a later store.
+                    if ((receiver !== null && receiver.same(root)) || !replaces(code, id)) continue;
+                }
                 this.change(program, shapes, body, operation.place);
             } else if (is<Borrow>(operation)) {
                 if (operation.access.mutable()) this.change(program, shapes, body, operation.place);
@@ -133,26 +135,12 @@ function open(program: Program, shape: Shape): boolean {
     return false;
 }
 
-// The object that a constructor builds, or null in another function.
-function constructed(body: Body): SlotId | null {
-    const allOperations = body.operationCount();
-    for (let position: uint32 = 0; position < allOperations; position += 1) {
-        const operation = body.row(new Id<OperationRow>(position)).operation;
-        if (is<Begin>(operation) && isResult(body.slot(operation.result))) return operation.result;
-    }
-    return null;
-}
-
-// Whether a constructor copies or lends its object as a whole, so that a later write can be seen from outside.
-function handedOut(body: Body): boolean {
-    const result = constructed(body);
-    if (result === null) return false;
-    const allOperations = body.operationCount();
-    for (let position: uint32 = 0; position < allOperations; position += 1) {
-        const operation = body.row(new Id<OperationRow>(position)).operation;
-        const place = is<Copy>(operation) ? operation.place : is<Borrow>(operation) ? operation.place : null;
-        if (place === null) continue;
-        const slot = wholeSlot(body, place);
+// A method may see a complete set of fields before the constructor returns.
+function handedOut(code: Verified, result: SlotId): boolean {
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const operation = code.body.row(id).operation;
+        if (!is<Borrow>(operation)) continue;
+        const slot = wholeSlot(code.body, operation.place);
         if (slot !== null && slot.same(result)) return true;
     }
     return false;
