@@ -55,7 +55,7 @@ allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity comparePosition
     CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
-allow("types/builtins/operations", `familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtErrorText
+allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtErrorText
     builtWeaken builtUpgrade builtLoad builtStore builtLock builtCount builtAdd builtInsert builtAppend
     builtAppendOwned builtPop builtRemove builtExchange builtClear builtReserve builtResize appends builtPart
     builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
@@ -68,7 +68,7 @@ allow("types/builtins/operations", `familyList familyText familyMap familyPlace 
     builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
     BuiltIn`);
 allow("core/storage/block", `Block`);
-allow("core/storage/constant", `ScalarConstant TextConstant PatternConstant AbsentConstant AggregateConstant ChangedElement FilledConstant
+allow("core/storage/constant", `StaticConstant ScalarConstant TextConstant PatternConstant AbsentConstant AggregateConstant ChangedElement FilledConstant
     CallableConstant Constant ConstantId`);
 allow("core/storage/delivery", `Delivery`);
 allow("core/storage/key", `InstanceKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
@@ -114,7 +114,9 @@ allow("platform/wide", `Wide wideWord wideInteger truncateWide appendDigit addWi
 allow("platform/words", `hashPair`);
 
 allow("types/rows/type-rows", "Type TypeId TypeRow TypeRange Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId");
-allow("types/rows/origins", "ResultBinding ResultBindingId ResultMode Provider ResultOrigin OriginExtent valueMode readMode mutableMode");
+allow("types/builtins/open-numbers", "OpenNumber");
+allow("names/declarations/core", "CoreMarker");
+allow("types/rows/origins", "Origin ResultBinding ResultBindingId ResultMode Provider ResultOrigin OriginExtent valueMode readMode mutableMode");
 allow("types/rows/type-names", "TypeKind typeName");
 allow("types/formation/formation", "Types");
 allow("syntax/tokens/operators", `NumericOperator opAdd opSubtract opMultiply opDivide opRemainder opPower opBitAnd opBitOr opBitXor
@@ -169,14 +171,15 @@ allow("program/rows/outline", "Outline Spot");
 allow("program/rows/operands", "Operands");
 allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots");
 allow("program/reads/read-rule", "Placement Original Moment");
-allow("program/reads/nesting", "Placement placement");
+allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
 allow("program/types/type-contents", "TypeContents TypeEdge PartPath");
 allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
 allow("program/targets/selection/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
-allow("program/targets/callers", "startsTask uses Reached");
+allow("program/targets/selection/demand", "DemandIndex");
+allow("program/targets/callers", "startsTask uses Reached Callers");
 allow("program/targets/outside", "Outside");
 allow("program/targets/control/frames", "Frames makerOf frameBody");
 allow("program/targets/control/stays", "Stays");
@@ -189,7 +192,7 @@ allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing releasedElement");
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
@@ -203,7 +206,7 @@ const fields = new Map([
         slotCount operationCount scopeCount loopCount placeCount`)],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
-    ["Types", words(`staticValue at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+    ["Types", words(`binding staticValue at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]
 ]);
 
@@ -366,7 +369,8 @@ function use(checker, node, fail) {
     checkImport(node, checker, fail);
     if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
         for (const {path, name} of owners(checker, node.expression)) {
-            if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)) {
+            if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)
+                && !(path === "program/reads/nesting" && name === "Site")) {
                 fail(node, "cannot construct " + name);
             }
         }

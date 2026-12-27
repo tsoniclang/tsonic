@@ -134,8 +134,9 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     let walk = new Forward<Subject, State>(course.body, conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
+    const empty = createList<Outcome>();
     const outcomes = move(walk.outcomes);
-    walk.outcomes = createList<Outcome>();
+    walk.outcomes = move(empty);
     rule.records.points = move(walk).takePoints();
     requestComparisons(course, rule.records);
     solveComparisons(course, rule.records);
