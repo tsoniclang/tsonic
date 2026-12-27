@@ -178,6 +178,7 @@ the generated sources. Never ask for a prior assembly for those sources.
 
 Before accepting package assets, compare the evaluated direct PackageReference
 names and version requirements with the selected framework's restore record.
+Compare numeric components without leading zeroes and ignore build metadata after `+`.
 Reject additions, removals or changed requirements. For example, changing
 P from 1.0.0 to 2.0.0 invalidates the record even if P still has a DLL.
 NuGet alone resolves the graph. Do not compare with a selected transitive version.
