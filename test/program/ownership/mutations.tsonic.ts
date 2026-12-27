@@ -2,10 +2,11 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Edge, wayLeft } from "../../../src/core/bodies/edge.js";
 import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, type Flag, type FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
-import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, type Use, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
+import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, None, Outcome, Use, UseDetails, useRead, useTake, usePut, useEnd, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
 import { AfterLoop, type Answer, Breaking, Closer, Closing, ClosingBody, Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
     type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
 import { Write } from "../../../src/core/operations/transfer.js";
+import { validEvidence } from "../../../src/verify/checks/evidence.js";
 import { Blocks, validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
 import { blockOccurrences } from "../../../src/core/bodies/walk.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
@@ -19,7 +20,7 @@ import { CallSignature, Input } from "../../../src/core/storage/signature.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { LoopMark, ScopeMark, rootScope } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
+import { ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { Slot, localSlot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -465,4 +466,44 @@ export function nestedTransfer(change: string): boolean {
     const checked = new Verified(move(body), move(f));
     let blocks = new Blocks(checked.facts.blocks.count(), checked.body.rows.operations.count(), 1);
     return blocks.check(checked) && validContext(checked, blocks, cut, answer);
+}
+
+// Read index, take incoming value, put at the destination. The old end
+// itself reads the index and ends the occupied element.
+export function indexedUses(change: string): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const type = new Id<TypeRow>(0);
+    const value = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const old = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, scope));
+    const index = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, scope));
+    const step = rows.steps.add(new ElementStep(index, type, null));
+    const path = rows.pool.single(step);
+    const place = rows.places.add(new Place(old, path, type));
+    const write = add(rows, new Write(place, value, null));
+    const root = one(rows, write);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    let f = new Facts(neverFails);
+    const read = new UseDetails(new None(), readPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
+    const take = new UseDetails(place, ownedPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
+    const put = new UseDetails(new None(), ownedPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
+    let uses = new IdList<Use>();
+    if (change !== "missing read") uses.append(f.uses.add(new Use(write, 0, useRead, change === "root" ? old : index, read)));
+    const takeOrder = uses.count();
+    uses.append(f.uses.add(new Use(write, takeOrder, useTake, value, change === "recipient" ? put : take)));
+    const putOrder = uses.count();
+    uses.append(f.uses.add(new Use(write, putOrder, usePut, place, put)));
+    const run = f.pool.run(uses);
+    f.operations.append(new OperationFacts(new Outcome(true, false, true), new Run<Start>(0, 0),
+        new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), run));
+    const release = f.releases.add(new Release(place, type, always, false));
+    const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
+    const end = f.actions.add(new Action(scope, new RunEnd(release), null, no, new Run<FlagChange>(0, 0)));
+    let ends = new IdList<Use>();
+    if (change !== "missing end read") ends.append(f.uses.add(new Use(end, 0, useRead, index, read)));
+    const endOrder = ends.count();
+    ends.append(f.uses.add(new Use(end, endOrder, useEnd, place, put)));
+    f.actionUses.append(f.pool.run(ends));
+    const checked = new Verified(move(body), move(f));
+    return validEvidence(checked);
 }

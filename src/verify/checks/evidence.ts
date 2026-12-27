@@ -1,8 +1,11 @@
 import { Id } from "../../base/identity/id.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
+import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
+import { rowAt, rowCount } from "../../platform/list.js";
+import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { type Action, type ActionId, IfReady, RunEnd } from "../../core/bodies/release.js";
-import { type Facts, type Frame, frameError, frameExhausted, frameRequest, frameValue, useEnd, useTake, type Verified } from "../../core/bodies/verified.js";
+import { type Facts, type Frame, frameError, frameExhausted, frameRequest, frameValue, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
 import { Paused, Possible, ResumeWaiting, type Start, type StartId, Suspend, type WaitingId } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -115,31 +118,31 @@ function sameSite(a: OperationId | ActionId, b: OperationId | ActionId): boolean
     return is<Id<OperationRow>>(b) && a.same(b);
 }
 
+function sameSubject(a: Subject, b: Subject): boolean {
+    if (is<Id<Place>>(a)) return is<Id<Place>>(b) && a.same(b);
+    if (is<Id<Slot>>(a)) return is<Id<Slot>>(b) && a.same(b);
+    return is<Id<Constant>>(b) && a.same(b);
+}
+
+function sameRecipient(a: Recipient, b: Recipient): boolean {
+    if (is<None>(a)) return is<None>(b);
+    if (is<Callee>(a)) return is<Callee>(b);
+    if (is<Thread>(a)) return is<Thread>(b);
+    if (is<Id<Place>>(a)) return is<Id<Place>>(b) && a.same(b);
+    return is<Id<Slot>>(b) && a.same(b);
+}
+
 function ordered(checked: Verified, site: OperationId | ActionId): boolean {
     const facts: borrow<Facts> = checked.facts;
     const uses = checked.uses(site);
+    const expected = is<Id<Action>>(site) ? orderedActionUses(checked.body, facts, site) : orderedUses(checked.body, site);
+    if (uses.count !== rowCount(expected)) return false;
     for (let i: uint32 = 0; i < uses.count; i += 1) {
         const use = facts.uses.at(facts.pool.at(uses, i));
+        const operand = rowAt(expected, i);
         if (use.order !== i || !sameSite(use.site, site)) return false;
-    }
-    if (is<Id<Action>>(site)) {
-        const work = facts.actions.at(site).work;
-        if (is<RunEnd>(work)) {
-            if (uses.count !== 1) return false;
-            const use = facts.uses.at(facts.pool.at(uses, 0));
-            const subject = use.subject;
-            return use.action.same(useEnd) && is<Id<Place>>(subject) && subject.same(facts.releases.at(work.step).place);
-        }
-    } else {
-        const op = checked.body.rows.operations.at(site).operation;
-        if (is<Await>(op)) {
-            if (uses.count === 0) return false;
-            const use = facts.uses.at(facts.pool.at(uses, 0));
-            const subject = use.subject;
-            const task = op.task;
-            if (!use.action.same(useTake)) return false;
-            if (is<Id<Slot>>(task)) return is<Id<Slot>>(subject) && task.same(subject);
-        }
+        if (!use.action.same(operand.action) || !sameSubject(use.subject, operand.subject)) return false;
+        if (!use.access.same(operand.access) || !sameRecipient(use.recipient, operand.recipient)) return false;
     }
     return true;
 }

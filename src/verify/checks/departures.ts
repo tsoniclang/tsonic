@@ -19,7 +19,7 @@ import { rootScope, type ScopeId, type ScopeMark } from "../../core/storage/mark
 import type { Taken } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Slot } from "../../core/storage/slot.js";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 
 function sameValue(left: Taken, right: Taken): boolean {
@@ -464,7 +464,10 @@ function retained(checked: Verified, blocks: Blocks, start: Start, at: uint32): 
     const facts: borrow<Facts> = checked.facts;
     let waiting: WaitingId | null = start.waiting;
     let closing: ClosingId | null = start.closing;
+    let left = facts.waiting.count();
     while (waiting !== null) {
+        if (left === 0) throw new Error("Cycle in waiting parents");
+        left -= 1;
         const row = facts.waiting.at(waiting);
         const protect = checked.body.rows.operations.at(row.protect).operation;
         const side = branch(blocks, at, row.protect);

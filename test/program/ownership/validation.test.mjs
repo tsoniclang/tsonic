@@ -97,3 +97,10 @@ test("P6 displaces just the waiting rows crossed by an error or a jump from a fi
     }
     for (const bad of ["keep displaced", "drop outer", "keep close"]) refused(() => client.nestedTransfer(bad), bad);
 });
+
+test("P5 checks the index read before both the incoming transfer and old end", () => {
+    assert.equal(client.indexedUses("valid"), true);
+    for (const change of ["missing read", "root", "recipient", "missing end read"]) {
+        refused(() => client.indexedUses(change), change);
+    }
+});
