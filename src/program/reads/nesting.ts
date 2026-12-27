@@ -20,7 +20,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Pool } from "../../core/storage/pool.js";
 export { Original } from "./read-rule.js";
 import type { Run } from "../../core/storage/run.js";
-import { Replace } from "../../core/bodies/ways.js";
+import { Possible, Replace } from "../../core/bodies/ways.js";
 import { Begin } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 
@@ -118,7 +118,8 @@ function replaces(code: Verified, id: OperationId): boolean {
     const starts = code.starts(id);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = code.at(starts, i);
-        if (is<Replace>(code.start(start).site) && !is<FirstStore>(code.replaced(start))) return true;
+        if (!is<Replace>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+        if (!is<FirstStore>(code.replaced(start))) return true;
     }
     return false;
 }

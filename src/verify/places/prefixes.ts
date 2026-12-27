@@ -7,7 +7,7 @@ import { Inputs } from "../../core/bodies/inputs.js";
 import { Occupied } from "../../core/bodies/release.js";
 import { Arm, Direct, type Facts, Prefix, type PrefixSource } from "../../core/bodies/verified.js";
 import { last } from "../../core/bodies/walk.js";
-import { Replace } from "../../core/bodies/ways.js";
+import { Possible, Replace } from "../../core/bodies/ways.js";
 import { Join, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
 import { Choose, Leave, Scope } from "../../core/operations/control.js";
@@ -53,7 +53,7 @@ function occupied(facts: Facts, write: OperationId): boolean {
     let found = false;
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = facts.pool.at(starts, i);
-        if (!is<Replace>(facts.starts.at(start).site)) continue;
+        if (!is<Replace>(facts.starts.at(start).site) || !is<Possible>(facts.answers.at(start))) continue;
         const prior = facts.replaced.at(start);
         if (prior === null || !is<Occupied>(facts.replacements.at(prior))) return false;
         found = true;

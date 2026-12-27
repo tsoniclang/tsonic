@@ -3,7 +3,7 @@ import { type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { type TypeRow, type TypeId } from "../../src/types/rows/type-rows.js";
 import { Uint32Vector, zeros } from "../../src/base/identity/uint32-vector.js";
 import { orderedUses, orderedActionUses, type OperandUse } from "../../src/core/bodies/uses.js";
-import { Start, Replace, type Waiting, Impossible, ResolvedEffect } from "../../src/core/bodies/ways.js";
+import { Start, Replace, Route, Normal, Completed, Possible, type Waiting, Impossible, ResolvedEffect } from "../../src/core/bodies/ways.js";
 import { base } from "../../src/program/reads/slot-access.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Arena } from "../../src/base/identity/arena.js";
@@ -200,11 +200,19 @@ function code(writer: owned<Writer>, root: uint32): Verified {
 }
 
 function replacement(facts: mut<Facts>, id: Id<OperationRow>): Run<Start> {
-    const start = facts.starts.add(new Start(new Replace(id), null, null));
+    // An excluded context has no replacement. Keep it first to test that the
+    // reader still checks every possible context of this Write.
+    let starts = new IdList<Start>();
+    starts.append(facts.starts.add(new Start(new Replace(id), null, null)));
+    facts.answers.append(new Impossible(facts.proofs.add(new ResolvedEffect())));
+    facts.replaced.append(null);
+    starts.append(facts.starts.add(new Start(new Replace(id), null, null)));
+    const route = facts.routes.add(new Route(new Normal(), null, new Completed(id)));
+    facts.answers.append(new Possible(route));
     const part = facts.parts.add(new RemainingParts(slotAt(0), new Whole(), reverseAcquisition));
     const old = facts.replacements.add(new Occupied(part));
     facts.replaced.append(old);
-    return facts.pool.single(start);
+    return facts.pool.run(starts);
 }
 
 // The interpreter compares by storage. Resolve every actual use by its site
