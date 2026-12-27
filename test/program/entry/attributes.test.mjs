@@ -79,6 +79,28 @@ export function skip(): int32 {
     assert.deepEqual(api.selectedSubjects(program, "skip"), []);
 });
 
+test("only a reached write selects the annotation of a local declared without a value", () => {
+    const program = compile(`
+attr(deprecated("old"), { total: deprecated("field") });
+type Old = { total: int32 };
+type Other = { total: int32 };
+export function read(): int32 {
+    let x: Old;
+    x = { total: 2 };
+    x = { total: 3 };
+    return x.total;
+}
+export function skip(): int32 {
+    let x: Old;
+    if (false) x = { total: 2 };
+    let y: Other;
+    y = { total: 3 };
+    return y.total;
+}`);
+    assert.deepEqual(api.selectedSubjects(program, "read"), ["Old", "Old.total"]);
+    assert.deepEqual(api.selectedSubjects(program, "skip"), []);
+});
+
 test("a selected class includes its field and used method", () => {
     const program = compile(`
 attr(deprecated("class"), { total: deprecated("field"), read: deprecated("method"), unused: deprecated("unused") });

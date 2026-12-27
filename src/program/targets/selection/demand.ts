@@ -9,6 +9,7 @@ import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js"
 import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
 import { Yield } from "../../../core/operations/control.js";
 import type { Operation } from "../../../core/operations/operation.js";
+import { Write } from "../../../core/operations/transfer.js";
 import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
 import type { ClosureId, ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
 import { Cleanup, partType } from "../../../core/storage/layout.js";
@@ -224,6 +225,11 @@ class Discovery {
 
     private operation(this: mut<Discovery>, context: Context, body: Body, op: Operation, at: UseSite, asyncItems: boolean): void {
         if (is<Call>(op)) this.call(context, op, at);
+        else if (is<Write>(op) && this.subjects !== null) {
+            const root = body.place(op.place).root;
+            const name = is<Id<Slot>>(root) ? body.slot(root).name : null;
+            if (name !== null) this.subject(name.origin);
+        }
         else if (is<InterfaceBuild>(op)) {
             this.put(op.delivery, delivery, at);
             if (op.access.owned()) this.put(op.delivery, ownership, at);

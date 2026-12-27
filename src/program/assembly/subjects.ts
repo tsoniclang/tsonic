@@ -228,7 +228,9 @@ export function subjectLinks(bindings: Bindings): PairIndex {
                 is<Construct>(row) ? row.target : is<CaseTest>(row) ? row.type : null;
             if (part === null) continue;
             const root = part.of(site);
-            references(bindings, links, site, root, syntax.subtreeEnd(root));
+            // An uninitialized declaration emits no operation. Its writes name the slot.
+            const owner = is<Uninitialized>(row) ? row.name.of(site) : site;
+            references(bindings, links, owner, root, syntax.subtreeEnd(root));
         }
     }
     return move(links);
