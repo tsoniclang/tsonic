@@ -16,16 +16,16 @@ export function delivery(program: Program, layout: mut<Layout>, choices: Alterna
     let row = new Dispatch(type, result);
     row.slot = slot;
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        const input = program.input(program.at(signature.inputs, i));
         const field = layout.select(program, input.type);
         if (field === null) return null;
         row.inputs.add(parameter(field, input.content, 0));
     }
     for (const index of choices.deliveries[type]) {
-        const item = program.rows.deliveries.at(new Id<DeliveryKey>(index));
-        const id = program.rows.pool.at(item.functions, slot);
-        const own = program.rows.instances.at(id).signature;
-        const first = program.rows.inputs.at(program.rows.pool.at(own.inputs, 0));
+        const item = program.delivery(new Id<DeliveryKey>(index));
+        const id = program.at(item.functions, slot);
+        const own = program.instance(id).signature;
+        const first = program.input(program.at(own.inputs, 0));
         const concrete = layout.select(program, item.concrete);
         if (concrete === null) return null;
         row.receivers.add(new Receiver(index, concrete, mode(first.content)));

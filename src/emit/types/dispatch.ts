@@ -53,9 +53,9 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
             done.add(key);
             let row = slot === null ? signature(program, layout, targetType) : delivery(program, layout, choices, targetType, slot);
             if (row === null) {
-                const count = program.rows.instances.count();
-                const at = method.method < count ? program.rows.instances.at(new Id<InstanceKey>(method.method)).origin :
-                    program.rows.closures.at(new Id<ClosureKey>(method.method - count)).origin;
+                const count = program.instances();
+                const at = method.method < count ? program.instance(new Id<InstanceKey>(method.method)).origin :
+                    program.closure(new Id<ClosureKey>(method.method - count)).origin;
                 return internal(slot === null ? "function value alternatives" : "interface delivery", siteOf(program, at));
             }
             if (slot === null) alternatives(program, choices, row, targetType);

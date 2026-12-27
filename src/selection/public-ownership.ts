@@ -1,10 +1,12 @@
+import { Cleanup } from "@core/storage/layout";
+import { identity } from "../layout/class.js";
 import { TypeContents } from "@program/types/type-contents";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 export class PublicOwnership {
     readonly contents: TypeContents;
@@ -17,14 +19,15 @@ export class PublicOwnership {
         let finishes = zeros(program.types.count());
         let drops = zeros(program.types.count());
         let hidden = zeros(program.types.count());
-        for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
-            const layout = program.rows.classes.at(new Id<ClassLayout>(i));
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
+            if (layout === null) continue;
             const at = layout.type.position;
             if (layout.requiresFinish) finishes.replace(at, 1);
-            const cleanup = program.rows.cleanup(layout.type);
-            if (cleanup !== null && cleanup.hook !== null) drops.replace(at, 1);
+            const cleanup = program.cleanup(layout.type);
+            if (is<Cleanup>(cleanup) && cleanup.hook !== null) drops.replace(at, 1);
             for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
-                const field = program.rows.fields.at(program.rows.pool.at<Field>(layout.fields, j));
+                const field = program.field(program.at<Field>(layout.fields, j));
                 if (field.restricted) hidden.replace(at, 1);
             }
         }
@@ -41,9 +44,9 @@ export class PublicOwnership {
     privateState(id: TypeId): boolean { return this.hidden.at(id.position) !== 0; }
 
     handle(program: Program, id: TypeId): boolean {
-        if (program.rows.shared(id)) return true;
+        if (identity(program, id)) return true;
         if (!this.privateState(id) && this.drops.at(id.position) === 0) return false;
-        const row = program.rows.classLayout(id);
+        const row = program.classLayout(id);
         return row !== null && row.form.category === null && row.form.external === null && !row.form.device;
     }
 }

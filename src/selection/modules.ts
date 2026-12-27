@@ -43,7 +43,7 @@ export function selectProgram(program: Program, options: CSharpOptions): Selecti
         return move(library);
     }
     const main = rowAt(entries, 0).instance;
-    const instance = program.rows.instances.at(main);
+    const instance = program.instance(main);
     const result = instance.signature.result;
     const waits = program.types.kind(result).same(kindTask);
     if (!program.types.kind(waits ? program.types.argument(result, 0) : result).same(kindVoid) || instance.signature.inputs.count !== 0) {
@@ -56,7 +56,7 @@ export function selectProgram(program: Program, options: CSharpOptions): Selecti
 // This precedes both public projection and supplier resolution.
 function deviceUse(program: Program, reach: Reach): Refusal | null {
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const external = program.rows.externals.at(reach.externals.at(i));
+        const external = program.external(reach.externals.at(i));
         const device = external.rules.effects.device;
         let required = device !== null && device.place;
         for (let j: uint32 = 0; j < rowCount(external.rules.inputs.parameters); j += 1) {

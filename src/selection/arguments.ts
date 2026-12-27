@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { kindSequence, kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
@@ -27,7 +28,7 @@ export function metadata(type: Type): string {
 }
 
 function ownerName(program: Program, layout: Layout, id: TypeId): string | null {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null || !identifier(row.name)) return null;
     const owner = layout.nativeModules.get(program.site(row.origin).module.position);
     if (owner === null) return null;
@@ -91,7 +92,7 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         return new Transport(access.read() ? new Type("UnionLoan") : type, clrHandle(program, actual) ? managedType() : foreignType(), armTag(program, actual), owner);
     }
     const plain = transport(program, actual);
-    if (plain === null && ((!opaqueValue(program, actual) && !ownStruct(program, actual)) || program.rows.cleanup(actual) !== null)) return null;
+    if (plain === null && ((!opaqueValue(program, actual) && !ownStruct(program, actual)) || is<Cleanup>(program.cleanup(actual)))) return null;
     const scalar = plain ?? layout.select(program, actual);
     if (scalar === null || scalar.keyword === "void" || (plain === null && scalar.storage())) return null;
     const type = layout.select(program, id);
@@ -206,7 +207,7 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
 // An exclusive loan of a class whose fields are all scalar uses a
 // provider value passed by ref. No hook or ownership travels with it.
 export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null || row.form.reference || row.form.category !== null && !row.form.category.called("value") || row.fields.count === 0) return null;
     const owner = ownerName(program, layout, id);
     if (owner === null) return null;
@@ -214,7 +215,7 @@ export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId)
     if (type === null || type.separate) return null;
     let fields: string[] = [];
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const field: borrow<Field> = fieldAt(program, id, i);
+        const field: Field = fieldAt(program, id, i);
         const part = transport(program, field.type);
         if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) return null;
         fields.add(field.restricted ? "" : field.name);

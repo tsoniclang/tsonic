@@ -1,6 +1,6 @@
-import { Id } from "@base/identity/id";
+import { identity } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
-import type { ExportedAlias, Entry } from "@program/rows/boundary";
+import type { Entry } from "@program/rows/boundary";
 import { TypeNames } from "@program/targets/type-names";
 import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
@@ -65,10 +65,10 @@ export class Names {
     }
 
     describe(program: Program, id: TypeId, handle: boolean): PublicType {
-        const layout = program.rows.classLayout(id);
+        const layout = program.classLayout(id);
         const alias = this.shared.alias(id);
         const code = this.shared.code(id);
-        const kind = handle ? (program.rows.shared(id) ? "reference" : "owner") : layout === null ? "record" : "class";
+        const kind = handle ? (identity(program, id) ? "reference" : "owner") : layout === null ? "record" : "class";
         const raw = layout !== null ? layout.name : alias !== null ? alias.name : "Record_" + code;
         const origin = layout !== null ? layout.origin : alias !== null ? alias.origin : null;
         const at = origin === null ? null : siteOf(program, origin);
@@ -80,8 +80,8 @@ export class Names {
             type.instance = at.instance;
             type.start = at.start;
         }
-        for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-            const row = program.rows.aliases.at(new Id<ExportedAlias>(i));
+        for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+            const row = program.alias(i);
             if (row.type.same(id) && this.shared.selected(row.root) && row.name !== raw) type.aliases.add(row.name);
         }
         return move(type);

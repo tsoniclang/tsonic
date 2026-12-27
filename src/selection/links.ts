@@ -17,7 +17,7 @@ export function selectLinks(program: Program, reach: Reach, layout: mut<Layout>,
     let result: Adapter[] = [];
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const key = reach.externals.at(i);
-        const external = program.rows.externals.at(key);
+        const external = program.external(key);
         const found = supply.at(i);
         const at = siteOf(program, rowAt(reach.origins, i));
         if (found === null) return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}.`, at);

@@ -23,7 +23,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         let i = row.captures.count;
         while (i !== 0) {
             i -= 1;
-            const field = body.rows.slots.at(new Id<Slot>(row.captures[i]));
+            const field = body.slot(new Id<Slot>(row.captures[i]));
             if (!field.content.owned() || !layout.releasing.has(field.type)) continue;
             if (layout.releasing.throws(field.type)) end.collecting = true;
             let place = new Reference(0);

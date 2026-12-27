@@ -22,8 +22,8 @@ export class Alternatives {
         let native = new Set<uint32>();
         for (let n: uint32 = 0; n < reach.externals.count(); n += 1) native.add(reach.externals.at(n).position);
         this.deliveries = new Map<uint32, Set<uint32>>();
-        for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
-            const item = program.rows.constants.at(new Id<Constant>(i));
+        for (let i: uint32 = 0; i < program.values(); i += 1) {
+            const item = program.value(new Id<Constant>(i));
             if (!is<CallableConstant>(item)) continue;
             const target = item.target;
             if (is<Id<InstanceKey>>(target)) {
@@ -37,10 +37,10 @@ export class Alternatives {
         for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
             const code: borrow<Verified> = bodies.code(program, reach.bodies.at(i));
             for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
-                const row: borrow<Operation> = code.body.rows.operations.at(point).operation;
-                if (is<ClosureBuild>(row)) this.add(code.body.rows.slots.at(row.result).type.position, bodies.closure(row.body));
+                const row: Operation = code.body.row(point).operation;
+                if (is<ClosureBuild>(row)) this.add(code.body.slot(row.result).type.position, bodies.closure(row.body));
                 if (!is<InterfaceBuild>(row)) continue;
-                const seen = program.rows.deliveries.at(row.delivery).seen.position;
+                const seen = program.delivery(row.delivery).seen.position;
                 if (!this.deliveries.has(seen)) this.deliveries.set(seen, new Set<uint32>());
                 this.deliveries[seen].add(row.delivery.position);
             }
@@ -54,7 +54,7 @@ export class Alternatives {
 
     requirement(program: Program, type: uint32, position: uint32): CallSignature | null {
         if (!this.deliveries.has(type)) return null;
-        const key = program.rows.requirementAt(new Id<TypeRow>(type), position);
-        return program.rows.requirements.at(key).signature;
+        const key = program.requirementAt(new Id<TypeRow>(type), position);
+        return program.requirement(key).signature;
     }
 }

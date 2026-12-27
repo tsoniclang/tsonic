@@ -1,6 +1,7 @@
+import { identity } from "../../layout/class.js";
 import type { Shapes } from "../../layout/size.js";
 import { optionalTags } from "../values/union.js";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import { Type } from "../../tree/type.js";
 import { sequenceType } from "../../layout/shape.js";
@@ -10,12 +11,12 @@ import { OptionalElement, CollectionCall, Literal, Member, Reference } from "../
 import { Assign, ReleaseValue } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
-export function unpack(program: Program, rows: BodyRows, operation: Unpack, routine: mut<Routine>): void {
+export function unpack(program: Program, rows: Body, operation: Unpack, routine: mut<Routine>): void {
     for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
-        const slot = rows.pool.at(operation.parts, i);
+        const slot = rows.at(operation.parts, i);
         let value = new Reference(operation.value.position);
-        const owner = rows.slots.at(operation.value).type;
-        if (program.rows.shared(owner)) value.fields.add(new Member("object", owner.position));
+        const owner = rows.slot(operation.value).type;
+        if (identity(program, owner)) value.fields.add(new Member("object", owner.position));
         value.fields.add(new Member("f", i));
         const output = routine.slots[slot.position];
         const loan = output.mode !== "";
@@ -42,9 +43,9 @@ function clear(slot: uint32, routine: mut<Routine>): void {
     routine.statements.add(new ReleaseValue(new Reference(slot), null, true));
 }
 
-export function unpackList(shapes: Shapes, rows: BodyRows, row: UnpackList, routine: mut<Routine>): boolean {
+export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, routine: mut<Routine>): boolean {
     const program: borrow<Program> = shapes.program;
-    const type = rows.slots.at(row.value).type;
+    const type = rows.slot(row.value).type;
     const form = sequenceType(shapes, type);
     if (form === null || !form.block) return false;
     const slot = row.value.position;
@@ -56,11 +57,11 @@ export function unpackList(shapes: Shapes, rows: BodyRows, row: UnpackList, rout
     const element = program.types.argument(type, 0);
     let start: uint32 = 0;
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
-        const named = rows.elements.at(rows.pool.at(row.named, i));
+        const named = rows.element(rows.at(row.named, i));
         if (skipped !== null) range(skipped.position, slot, start, named.position, routine);
         start = named.position + 1;
         const target = named.slot.position;
-        if (count === null && rows.slots.at(named.slot).type.same(element)) {
+        if (count === null && rows.slot(named.slot).type.same(element)) {
             let at = new CollectionCall(slot, "", "TakeAt");
             at.arguments.add(new Literal(new Type("uint"), 0, named.position));
             let take = new Assign(target, move(at));
@@ -87,11 +88,11 @@ export function unpackList(shapes: Shapes, rows: BodyRows, row: UnpackList, rout
 
 // Without a shared skipped slot, unclaimed positions owe no user
 // release. Their storage claims still have to end, in descending order.
-function unused(rows: BodyRows, row: UnpackList, routine: mut<Routine>): void {
+function unused(rows: Body, row: UnpackList, routine: mut<Routine>): void {
     let end: uint32 = row.others.tail === null ? 4294967295 : row.width;
     let count = row.named.count;
     while (true) {
-        const next: uint32 = count === 0 ? 0 : rows.elements.at(rows.pool.at(row.named, count - 1)).position;
+        const next: uint32 = count === 0 ? 0 : rows.element(rows.at(row.named, count - 1)).position;
         const start: uint32 = count === 0 ? 0 : next + 1;
         if (start < end) {
             let call = new CollectionCall(row.value.position, "", "EndRange");

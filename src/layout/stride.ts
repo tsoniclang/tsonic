@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import type { Field } from "@core/storage/layout";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -5,7 +6,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindArray, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindFloat16, kindBFloat16,
     kindInt32, kindUInt32, kindFloat32, kindInt64, kindUInt64, kindFloat64, kindString, kindError, kindList,
     kindSlice, kindCallable, kindInterface, kindMap, kindSet, kindUnion, kindAbsence, kindNever, kindUnknown } from "@types/domains/domains";
-import { clrHandle, opaqueValue, fieldAt, inlineCount, ownStruct } from "./class.js";
+import { identity, clrHandle, opaqueValue, fieldAt, inlineCount, ownStruct } from "./class.js";
 import { type Shapes, separate } from "./size.js";
 
 class Stride implements ImplicitlyCopyable {
@@ -70,11 +71,11 @@ function shape(shapes: Shapes, id: TypeId): Stride {
         return extent(item, count);
     }
     if (k.same(kindUnion)) return variant(shapes, id);
-    if (!ownStruct(program, id) || program.rows.shared(id) || separate(shapes, id)) return new Stride(8, 8, true);
-    const fields = program.rows.fieldsOf(id);
-    let item = new Stride(0, 1, program.rows.cleanup(id) !== null);
+    if (!ownStruct(program, id) || identity(program, id) || separate(shapes, id)) return new Stride(8, 8, true);
+    const fields = program.fieldsOf(id);
+    let item = new Stride(0, 1, is<Cleanup>(program.cleanup(id)));
     if (fields !== null) for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field: borrow<Field> = fieldAt(program, id, i);
+        const field: Field = fieldAt(program, id, i);
         const part = field.content.owned() ? shape(shapes, field.type) : borrowed(program, field.type);
         item.bytes = rounded(item.bytes, part.align) + part.bytes;
         if (item.bytes > 4096) return new Stride(4097, 8, true);
@@ -95,7 +96,7 @@ function borrowed(program: Program, type: TypeId): Stride {
 
 function variant(shapes: Shapes, id: TypeId): Stride {
     const program: borrow<Program> = shapes.program;
-    let payload = new Stride(1, 1, program.rows.cleanup(id) !== null);
+    let payload = new Stride(1, 1, is<Cleanup>(program.cleanup(id)));
     for (let i: uint32 = 0; i < program.types.memberCount(id); i += 1) {
         const part = shape(shapes, program.types.member(id, i));
         if (part.bytes > payload.bytes) payload.bytes = part.bytes;

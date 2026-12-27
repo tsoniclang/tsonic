@@ -1,7 +1,7 @@
 import type { Shapes } from "../../layout/size.js";
 import { domainBFloat16, domainFloat16 } from "@names/declarations/standard";
 import { signedInteger } from "@types/domains/numbers";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Arithmetic, Convert, Unary } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
 import { opAdd, opSubtract, opMultiply, opBitAnd, opBitOr, opBitXor, opDivide, opRemainder, opPower, opShiftLeft,
@@ -54,11 +54,11 @@ function ordinaryDivision(row: Arithmetic, divisor: Operand): boolean {
     return divisor.low !== 4294967295 || (name === "long" && divisor.high !== 4294967295);
 }
 
-export function binaryNumber(shapes: Shapes, rows: BodyRows, row: Arithmetic): Assign | null {
+export function binaryNumber(shapes: Shapes, rows: Body, row: Arithmetic): Assign | null {
     const program: borrow<Program> = shapes.program;
     const left = operand(shapes, rows, row.left);
     const right = operand(shapes, rows, row.right);
-    const type = plainType(program.types.kind(rows.slots.at(row.result).type));
+    const type = plainType(program.types.kind(rows.slot(row.result).type));
     if (left === null || right === null || type === null) return null;
     const direct = ordinaryDivision(row, right);
     const op = direct ? (row.operator.same(opDivide) ? "/" : "%") : arithmetic(row);
@@ -72,10 +72,10 @@ export function binaryNumber(shapes: Shapes, rows: BodyRows, row: Arithmetic): A
     return new Assign(row.result.position, new NumericCall(method, type, move(left), move(right)));
 }
 
-export function unaryNumber(shapes: Shapes, rows: BodyRows, row: Unary): Assign | null {
+export function unaryNumber(shapes: Shapes, rows: Body, row: Unary): Assign | null {
     const program: borrow<Program> = shapes.program;
     const value = operand(shapes, rows, row.operand);
-    const type = plainType(program.types.kind(rows.slots.at(row.result).type));
+    const type = plainType(program.types.kind(rows.slot(row.result).type));
     if (type === null || value === null) return null;
     const op = row.operator;
     if (!op.same(opPositive) && !op.same(opNegate) && !op.same(opComplement)) return null;
@@ -83,10 +83,10 @@ export function unaryNumber(shapes: Shapes, rows: BodyRows, row: Unary): Assign 
     return new Assign(row.result.position, new Cast(type, symbol, move(value), row.policy.same(modeChecked), false));
 }
 
-export function conversion(shapes: Shapes, rows: BodyRows, row: Convert): Assign | null {
+export function conversion(shapes: Shapes, rows: Body, row: Convert): Assign | null {
     const program: borrow<Program> = shapes.program;
     const value = operand(shapes, rows, row.operand);
-    const type = plainType(program.types.kind(rows.slots.at(row.result).type));
+    const type = plainType(program.types.kind(rows.slot(row.result).type));
     if (type === null || value === null) return null;
     const truncate = row.rule.same(convertTruncateOrFault);
     const exact = truncate || row.policy.same(modeChecked);

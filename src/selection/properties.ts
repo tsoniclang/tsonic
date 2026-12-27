@@ -2,7 +2,7 @@ import type { Operation } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
 import type { Place } from "@core/storage/place";
 import { FieldStep, SharedStep } from "@core/storage/place";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Slot } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
 import { Borrow } from "@core/operations/transfer";
@@ -20,14 +20,14 @@ class Field {
     }
 }
 
-function address(program: Program, rows: BodyRows, place: Place, target: Field, borrowing: boolean): boolean {
+function address(program: Program, rows: Body, place: Place, target: Field, borrowing: boolean): boolean {
     const root = place.root;
-    let owner = is<Id<Slot>>(root) ? rows.slots.at(root).type : program.rows.moduleConstants.at(root).type;
+    let owner = is<Id<Slot>>(root) ? rows.slot(root).type : program.constant(root).type;
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        const step = rows.steps.at(rows.pool.at(place.steps, i));
+        const step = rows.step(rows.at(place.steps, i));
         if (is<SharedStep>(step)) {
             for (let j: uint32 = 0; j < step.fields.count; j += 1) {
-                const member = rows.members.at(rows.pool.at(step.fields, j));
+                const member = rows.member(rows.at(step.fields, j));
                 const position = member.position;
                 if (member.member.same(target.type) && position !== null && position === target.index) return true;
             }
@@ -46,15 +46,15 @@ export function needsAddress(program: Program, tree: Tree, type: TypeId, field: 
     const bodies = new BodyList(program);
     const target = new Field(type, field);
     for (const method of tree.methods) {
-        const rows: borrow<BodyRows> = bodies.code(program, method.method).body.rows;
-        for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
-            const place = rows.places.at(new Id<Place>(i));
+        const rows: borrow<Body> = bodies.code(program, method.method).body;
+        for (let i: uint32 = 0; i < rows.placeCount(); i += 1) {
+            const place = rows.place(new Id<Place>(i));
             if (address(program, rows, place, target, false)) return true;
         }
         const code: borrow<Verified> = bodies.code(program, method.method);
         for (let i = code.nextReached(0); i !== null; i = code.nextReached(i.position + 1)) {
-            const op: borrow<Operation> = rows.operations.at(i).operation;
-            if (is<Borrow>(op) && address(program, rows, rows.places.at(op.place), target, true)) return true;
+            const op: Operation = rows.row(i).operation;
+            if (is<Borrow>(op) && address(program, rows, rows.place(op.place), target, true)) return true;
         }
     }
     return false;

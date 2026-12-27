@@ -64,7 +64,11 @@ function entry(path) {
     const names = [...sources.get(path).toString().matchAll(/^export function (\w+)\(/gm)].map(match => match[1]);
     return ["src/" + path, names];
 }
-const exports = Object.fromEntries([entry("frontend/index.ts"), entry("backend/src/index.ts"), ...fixtures]);
+const exports = Object.fromEntries([entry("backend/src/index.ts"), ...fixtures]);
+if (cases && process.argv[4] !== "--ticket") {
+    const [path, names] = entry("frontend/index.ts");
+    exports[path] = names;
+}
 await put("tsonic.json", JSON.stringify(cases ? { targets: { js: { exports } } } :
     {main:"src/backend/command/main.ts",targets:["js"]}));
 const result = spawnSync(process.execPath,[join(js,"dist/start.mjs"),action],{cwd,stdio:"inherit"});

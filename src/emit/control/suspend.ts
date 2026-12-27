@@ -103,7 +103,7 @@ export function directIterator(plan: Plan, row: Routine): boolean {
     if (!offered) return false;
     const code: borrow<Verified> = plan.code;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!is<Yield>(code.body.rows.operations.at(id).operation)) continue;
+        if (!is<Yield>(code.body.row(id).operation)) continue;
         for (const scope of scopes) {
             if (plan.outline.within(plan.outline.scope(new Id<ScopeMark>(scope)), id)) return false;
         }

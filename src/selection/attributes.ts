@@ -1,3 +1,4 @@
+import { neverFails } from "@core/bodies/verified";
 import type { ClassLayout } from "@core/storage/layout";
 import type { Routine } from "../tree/routine.js";
 import { Line, Else, End, Return, Unreachable, If, Assign } from "../tree/statement.js";
@@ -61,10 +62,10 @@ function symbol(program: Program, options: CSharpOptions, row: Request, tree: mu
     const text = program.attributes.text(row);
     for (const method of tree.methods) if (method.symbol !== null && method.symbol === text) return false;
     for (let i: uint32 = 0; i < options.entries.count(); i += 1) {
-        const entry = program.rows.entries.at(options.entries.at(i));
-        const instance = program.rows.instances.at(entry.instance);
+        const entry = program.entry(options.entries.at(i).position);
+        const instance = program.instance(entry.instance);
         if (!instance.origin.node.same(row.subject.node)) continue;
-        if (instance.code.facts.fails || instance.form.waits || instance.form.yields) return false;
+        if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) return false;
         for (let n: uint32 = 0; n < tree.methods.count; n += 1) {
             if (tree.methods[n].method !== entry.instance.position) continue;
             const result = tree.methods[n].result;
@@ -83,8 +84,8 @@ function symbol(program: Program, options: CSharpOptions, row: Request, tree: mu
 function methods(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const method = tree.methods[i].method;
-        if (method >= program.rows.instances.count()) continue;
-        const source = program.rows.instances.at(new Id<InstanceKey>(method));
+        if (method >= program.instances()) continue;
+        const source = program.instance(new Id<InstanceKey>(method));
         if (!source.origin.node.same(row.subject.node)) continue;
         let index = row.parameter;
         if (index !== null && source.signature.receiver) index += 1;
@@ -125,7 +126,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
     const layout: borrow<Layout> = subjects.layout;
     for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
         const type = layout.structs[i];
-        const source: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        const source: borrow<ClassLayout | null> = program.classLayout(type);
         if (source === null) continue;
         let index: uint32 | null = null;
         if (row.place.same(attrField)) {

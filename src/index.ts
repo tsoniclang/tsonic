@@ -27,8 +27,8 @@ export function emitCSharp(program: Program, options: CSharpOptions): CSharpEmis
 export function externalIds(program: Program): string[] {
     let result: string[] = [];
     let seen = new Set<string>();
-    for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
-        const row = program.rows.externals.at(new Id<ExternalKey>(i));
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const row = program.external(new Id<ExternalKey>(i));
         if (seen.add(row.rules.id)) result.add(row.rules.id);
     }
     return move(result);
@@ -39,8 +39,8 @@ export function externalIds(program: Program): string[] {
 export function supplySerialSource(program: Program, options: mut<CSharpOptions>, key: string, owner: string, member: string): void {
     const path = qualified(owner);
     if (path === null || !identifier(member)) invalidRange("Invalid source binding");
-    for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
-        const row = program.rows.externals.at(new Id<ExternalKey>(i));
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const row = program.external(new Id<ExternalKey>(i));
         if (row.rules.id !== key) continue;
         const index = options.names.suppliers.count;
         supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));

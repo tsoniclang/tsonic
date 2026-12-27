@@ -1,5 +1,5 @@
 import type { Shapes } from "../../layout/size.js";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { find } from "./map.js";
 import { Find, Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
 import type { Operation } from "@core/operations/operation";
@@ -22,7 +22,7 @@ function comparison(row: Compare): string | null {
     return null;
 }
 
-export function compute(shapes: Shapes, rows: BodyRows, row: Operation): Assign | null {
+export function compute(shapes: Shapes, rows: Body, row: Operation): Assign | null {
     if (is<Find>(row)) return find(shapes, rows, row);
     if (is<Not>(row)) {
         const value = operand(shapes, rows, row.operand);

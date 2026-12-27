@@ -84,7 +84,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let used = new Runtime();
     used.include(tree, types);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        if (!program.rows.externals.at(reach.externals.at(i)).rules.effects.independent) used.tasks = true;
+        if (!program.external(reach.externals.at(i)).rules.effects.independent) used.tasks = true;
     }
     if (layout.widths.has(0)) used.collections = true;
     publicRuntime(selection, used);
@@ -108,7 +108,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         const source = part.source;
         let name = "M0";
         if (source !== null && parts.count > 1) {
-            const row = program.rows.modules.at(new Id<ModuleKey>(source));
+            const row = program.module(new Id<ModuleKey>(source));
             const hash: borrow<((text: string) => string) | null> = options.digest;
             name = hash === null ? `Module${source}` : "M_" + hash(row.packageInstance + "\u0000" + row.name);
         }

@@ -1,6 +1,6 @@
 import type { Shapes } from "../../layout/size.js";
 import type { TypeId } from "@types/rows/type-rows";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
@@ -22,15 +22,15 @@ export function optionalTags(program: Program, element: TypeId): uint32[] {
     return move(tags);
 }
 
-export function test(shapes: Shapes, rows: BodyRows, operation: Test): Assign | null {
+export function test(shapes: Shapes, rows: Body, operation: Test): Assign | null {
     const program: borrow<Program> = shapes.program;
-    const place = rows.places.at(operation.place);
+    const place = rows.place(operation.place);
     const source = operand(shapes, rows, operation.place);
     if (source === null) return null;
     let check = new ArmTest(move(source));
     let matches = false;
     for (let i: uint32 = 0; i < operation.arms.count; i += 1) {
-        const type = rows.pool.at(operation.arms, i);
+        const type = rows.at(operation.arms, i);
         check.tags.add(armTag(program, type));
         if (type.same(place.type)) matches = true;
     }
@@ -38,9 +38,9 @@ export function test(shapes: Shapes, rows: BodyRows, operation: Test): Assign | 
     return new Assign(operation.result.position, move(check));
 }
 
-export function widenValue(shapes: Shapes, rows: BodyRows, operation: Widen): Assign | null {
+export function widenValue(shapes: Shapes, rows: Body, operation: Widen): Assign | null {
     const program: borrow<Program> = shapes.program;
-    const access = rows.slots.at(operation.result).content;
+    const access = rows.slot(operation.result).content;
     let source = argumentValue(shapes, operation.value, access.read());
     if (source === null) return null;
     if (access.read()) {

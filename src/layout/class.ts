@@ -6,30 +6,30 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function fieldRun(program: Program, type: TypeId): Run<Field> {
-    const fields = program.rows.fieldsOf(type);
+    const fields = program.fieldsOf(type);
     if (fields === null) throw new Error("A type without fields");
     return fields;
 }
 
-export function fieldAt(program: Program, type: TypeId, position: uint32): borrow<Field, program> {
-    return program.rows.fields.at(program.rows.pool.at(fieldRun(program, type), position));
+export function fieldAt(program: Program, type: TypeId, position: uint32): Field {
+    return program.field(program.at(fieldRun(program, type), position));
 }
 
 export function platformOwner(program: Program, type: TypeId): boolean {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     if (row === null || row.form.device || row.form.reference) return false;
     const category = row.form.category;
     return category !== null && category.called("owner") && !program.copies(type);
 }
 
 export function clrHandle(program: Program, id: TypeId): boolean {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
-    return program.types.argumentCount(id) === 0 || program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
+    return program.types.argumentCount(id) === 0 || program.module(program.site(row.origin).module).packageInstance === assemblyInstance;
 }
 
 export function nativeHandle(program: Program, type: TypeId): boolean {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     if (row === null || row.form.device || row.form.reference || row.fields.count !== 0) return false;
     const category = row.form.category;
     return category !== null && category.called("handle") && program.copies(type);
@@ -38,7 +38,7 @@ export function nativeHandle(program: Program, type: TypeId): boolean {
 // Native value declarations with a type argument and a static width
 // use the supplier's generic struct over exact inline storage.
 export function inlineCount(program: Program, type: TypeId): uint32 | null {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     if (row === null || row.form.reference || row.fields.count !== 0 || !program.copies(type)) return null;
     const category = row.form.category;
     if (category === null || !category.called("value") || program.types.argumentCount(type) !== 2) return null;
@@ -51,16 +51,21 @@ export function inlineCount(program: Program, type: TypeId): uint32 | null {
 // A provider value with no public shape is still the complete CLR
 // value, including its private state. Fixed-width providers have their own ABI.
 export function opaqueValue(program: Program, type: TypeId): boolean {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     if (row === null || row.form.external === null || row.form.device || row.form.reference || row.fields.count !== 0) return false;
     const category = row.form.category;
     return category !== null && category.called("value") && program.copies(type) && inlineCount(program, type) === null;
 }
 
 export function ownStruct(program: Program, type: TypeId): boolean {
-    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
-    if (layout === null) return program.rows.recordLayout(type) !== null;
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
+    if (layout === null) return program.recordLayout(type) !== null;
     const category = layout.form.category;
     if (category !== null && category.called("value") && layout.fields.count !== 0 && inlineCount(program, type) === null) return true;
     return layout.form.external === null && layout.form.category === null && !layout.form.device;
+}
+
+export function identity(program: Program, type: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
+    return layout !== null && layout.form.reference;
 }

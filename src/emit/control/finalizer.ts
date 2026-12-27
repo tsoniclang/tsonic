@@ -30,8 +30,8 @@ function forward(code: Verified, routine: mut<Routine>, slot: uint32): void {
     if (!read.take || read.lend || read.retain || read.address || read.constant || read.fields.count !== 0 || read.materialize !== null || read.arm !== null) return;
     const source = read.slot;
     if (!installation(routine.statements[producer - 1], source)) return;
-    const from = code.body.rows.slots.at(new Id<Slot>(source));
-    const to = code.body.rows.slots.at(new Id<Slot>(slot));
+    const from = code.body.slot(new Id<Slot>(source));
+    const to = code.body.slot(new Id<Slot>(slot));
     if (!isTemporary(from) || !isResult(to) || !from.type.same(to.type)) return;
     if (routine.slots[source].captured || routine.slots[source].mode !== "" || routine.lent.has(source)) return;
     routine.statements.remove(n - 1);
@@ -55,7 +55,7 @@ export class Finalizers {
         while (depth !== 0) {
             depth -= 1;
             const guard = this.guards[depth];
-            const run = code.facts.operations.at(guard).continuations;
+            const run = code.continuations(guard);
             for (let i: uint32 = 0; i < run.count; i += 1) {
                 const edge = code.facts.continuations.at(code.facts.pool.at(run, i)).edge;
                 if (edge.way.same(wayLeft) && edge.operation.same(id)) {
@@ -80,11 +80,11 @@ export class Finalizers {
 
     resume(code: Verified, guard: OperationId, routine: mut<Routine>): void {
         routine.statements.add(new Resume(guard.position));
-        const run = code.facts.operations.at(guard).continuations;
+        const run = code.continuations(guard);
         for (let i: uint32 = 0; i < run.count; i += 1) {
             const edge = code.facts.continuations.at(code.facts.pool.at(run, i)).edge;
             if (!edge.way.same(wayLeft)) continue;
-            const row: borrow<Operation> = code.body.rows.operations.at(edge.operation).operation;
+            const row: Operation = code.body.row(edge.operation).operation;
             if (!is<Leave>(row) || is<ThrowExit>(row.exit)) continue;
             routine.statements.add(new When(new Passage(guard.position, edge.operation.position)));
             this.leave(code, edge.operation, row, routine);

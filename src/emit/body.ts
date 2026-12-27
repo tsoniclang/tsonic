@@ -3,7 +3,7 @@ import { bindRead } from "./slots/lending.js";
 import { catchForm } from "@program/targets/regions";
 import { Start, Yield, Advance, Await, Background } from "@core/operations/control";
 import { suspend, request } from "./control/suspend.js";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { Pin, Unpin } from "@core/operations/transfer";
 import { openStorage, closeStorage } from "./releases/ending.js";
@@ -42,12 +42,12 @@ import { operand } from "./slots/operand.js";
 function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>, guarded: boolean): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
     const code: borrow<Verified> = frame.plan.code;
-    const row: borrow<OperationRow> = code.body.rows.operations.at(id);
+    const row: OperationRow = code.body.row(id);
     const operation: borrow<Operation> = row.operation;
     if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
-    const rows: borrow<BodyRows> = code.body.rows;
+    const rows: borrow<Body> = code.body;
     const site = program.site(row.origin);
-    const module = program.rows.modules.at(site.module);
+    const module = program.module(site.module);
     const root = frame.plan.sourceRoot;
     const path = module.language() || root.isEmpty ? "" : module.path.startsWith("/") ? module.path : root + module.path;
     const line: uint32 = module.language() ? 0 : program.position(site.module, site.start).line;
@@ -107,14 +107,14 @@ function advance(frame: mut<Frame>, id: OperationId, operation: Advance, routine
 
 function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
-    const rows: borrow<BodyRows> = frame.plan.code.body.rows;
-    const row: borrow<OperationRow> = rows.operations.at(id);
+    const rows: borrow<Body> = frame.plan.code.body;
+    const row: OperationRow = rows.row(id);
     const operation: borrow<Operation> = row.operation;
     if (is<Call>(operation) && is<SlotTarget>(operation.target)) {
-        const receiver = rows.taken.at(rows.pool.at(operation.inputs, 0));
+        const receiver = rows.taken(rows.at(operation.inputs, 0));
         // All inputs have already been evaluated. The closed program has
         // no possible receiver and thus no callable signature to invent.
-        if (is<Id<Slot>>(receiver) && !frame.plan.choices.deliveries.has(rows.slots.at(receiver).type.position)) {
+        if (is<Id<Slot>>(receiver) && !frame.plan.choices.deliveries.has(rows.slot(receiver).type.position)) {
             routine.statements.add(new Unreachable());
             return null;
         }
@@ -193,10 +193,10 @@ export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: m
 
 function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, routine: mut<Routine>): Refusal | null {
     for (let i = first; i < end; i += 1) {
-        const id = frame.plan.code.body.rows.operation(block, i);
+        const id = frame.plan.code.body.operation(block, i);
         if (!frame.plan.code.reached(id)) continue;
         const facts = frame.plan.code.facts.operations.at(id);
-        const leaves = is<Leave>(frame.plan.code.body.rows.operations.at(id).operation);
+        const leaves = is<Leave>(frame.plan.code.body.row(id).operation);
         const catches = guardsFailure(frame, id);
         if (catches) {
             let start = new Try(null);
@@ -228,7 +228,7 @@ function writeStatements(frame: mut<Frame>, block: Block, routine: mut<Routine>)
 }
 
 function protect(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refusal | null {
-    const row: borrow<Operation> = frame.plan.code.body.rows.operations.at(id).operation;
+    const row: Operation = frame.plan.code.body.row(id).operation;
     if (!is<Protect>(row)) throw new Error("Expected Protect");
     const handler = row.handler;
     const finalizer = row.finalizer;
@@ -256,8 +256,8 @@ function protect(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Ref
         // A replaced return can have a different type from the body's
         // result. Never emit a CLR return for a continuation that cannot resume.
         for (let i: uint32 = 0; i < finalizer.body.count; i += 1) {
-            const step = frame.plan.code.body.rows.operation(finalizer.body, i);
-            if (frame.plan.code.reached(step) && !frame.plan.code.facts.operations.at(step).completes) return null;
+            const step = frame.plan.code.body.operation(finalizer.body, i);
+            if (frame.plan.code.reached(step) && !frame.plan.code.completes(step)) return null;
         }
         restoreCases(frame, id, handler !== null, false, routine);
         frame.guards.resume(frame.plan.code, id, routine);

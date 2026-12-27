@@ -1,6 +1,6 @@
 import type { Shapes } from "../../layout/size.js";
 import { Id } from "@base/identity/id";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Join } from "@core/operations/build";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Slot } from "@core/storage/slot";
@@ -57,36 +57,36 @@ function parseMethod(program: Program, target: BuiltInTarget): string | null {
     return `ParseInteger<${number.keyword}>`;
 }
 
-export function textCall(shapes: Shapes, rows: BodyRows, row: Call, target: BuiltInTarget): Assign | null {
+export function textCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTarget): Assign | null {
     const program: borrow<Program> = shapes.program;
     const built = target.operation;
     const name = built.same(builtParse) ? parseMethod(program, target) : method(built);
     if (name === null) return null;
     let call = new TextCall(name);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        const value = whole(shapes, rows.taken.at(rows.pool.at(row.inputs, i)));
+        const value = whole(shapes, rows.taken(rows.at(row.inputs, i)));
         if (value === null) return null;
         call.arguments.add(move(value));
     }
     const slot = row.result;
     if (slot === null) return null;
-    const result = rows.slots.at(slot).type;
+    const result = rows.slot(slot).type;
     if (tagged(program, result)) call.optional = new Type(`T${result.position}`);
     let assign = new Assign(slot.position, move(call));
     assign.install = storage(shapes, result);
     return move(assign);
 }
 
-export function joinText(shapes: Shapes, rows: BodyRows, row: Join): Assign | null {
+export function joinText(shapes: Shapes, rows: Body, row: Join): Assign | null {
     const program: borrow<Program> = shapes.program;
     let call = new TextCall("Concat");
     let direct = true;
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        const part = rows.taken.at(rows.pool.at(row.parts, i));
+        const part = rows.taken(rows.at(row.parts, i));
         let value = whole(shapes, part);
         if (is<Reference>(value)) {
             if (!is<Id<Slot>>(part)) return null;
-            const kind = program.types.kind(rows.slots.at(part).type);
+            const kind = program.types.kind(rows.slot(part).type);
             value.take = kind.same(kindString);
             if ((kind.same(kindInt8) ||
                 kind.same(kindUInt8) ||

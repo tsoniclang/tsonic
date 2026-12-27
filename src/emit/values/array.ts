@@ -1,5 +1,5 @@
 import type { Shapes } from "../../layout/size.js";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { zeroArray } from "./constant.js";
 import { type ArrayBuild, ArrayFill } from "@core/operations/build";
 import { sequenceType } from "../../layout/shape.js";
@@ -9,7 +9,7 @@ import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { whole } from "../slots/operand.js";
 
-export function array(shapes: Shapes, rows: BodyRows, row: ArrayBuild | ArrayFill, routine: mut<Routine>): boolean {
+export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, routine: mut<Routine>): boolean {
     const type = sequenceType(shapes, row.type);
     if (type === null || !type.block) return false;
     if (is<ArrayFill>(row)) {
@@ -33,7 +33,7 @@ export function array(shapes: Shapes, rows: BodyRows, row: ArrayBuild | ArrayFil
     init.install = true;
     routine.statements.add(move(init));
     for (let i: uint32 = 0; i < row.elements.count; i += 1) {
-        let value = whole(shapes, rows.taken.at(rows.pool.at(row.elements, i)));
+        let value = whole(shapes, rows.taken(rows.at(row.elements, i)));
         if (value === null) return false;
         if (type.ownsElements() && is<Reference>(value)) value.take = true;
         let place = new Reference(row.result.position);

@@ -7,7 +7,7 @@ import { Assign } from "../../tree/statement.js";
 export function view(plan: Plan, row: InterfaceBuild, routine: mut<Routine>): boolean {
     const source = row.value.position;
     const result = row.result.position;
-    const delivery = plan.program.rows.deliveries.at(row.delivery);
+    const delivery = plan.program.delivery(row.delivery);
     const type = routine.slots[source].type;
     if (row.access.mutable()) return false;
     let assign = new Assign(result, new View(row.delivery.position, source, row.access.owned(), type, delivery.concrete.position));

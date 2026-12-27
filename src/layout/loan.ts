@@ -1,4 +1,4 @@
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
@@ -29,8 +29,8 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean): Typ
 }
 
 // The saved value of a read loan already contains the address.
-export function lend(rows: BodyRows, value: Reference): boolean {
+export function lend(rows: Body, value: Reference): boolean {
     if (value.descriptor) return false;
     if (value.constant || value.fields.count !== 0) return true;
-    return !rows.slots.at(new Id<Slot>(value.slot)).content.read();
+    return !rows.slot(new Id<Slot>(value.slot)).content.read();
 }

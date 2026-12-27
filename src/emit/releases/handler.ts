@@ -11,7 +11,7 @@ import { on } from "./flags.js";
 import { propagate, release } from "./release.js";
 
 export function guardsFailure(frame: Frame, id: OperationId): boolean {
-    return (frame.plan.code.facts.operations.at(id).fails && needsHandler(frame, id, wayFailed)) ||
+    return (frame.plan.code.fails(id) && needsHandler(frame, id, wayFailed)) ||
         (frame.plan.exits.shortensThrows(id) && needsHandler(frame, id, wayReleased));
 }
 
@@ -19,7 +19,7 @@ export function guardsFailure(frame: Frame, id: OperationId): boolean {
 // releasing a taken result belongs to scope completion below.
 export function failed(frame: Frame, id: OperationId, routine: mut<Routine>): void {
     if (frame.plan.exits.shortensThrows(id)) released(frame, id, routine);
-    if (frame.plan.code.facts.operations.at(id).fails) edge(frame, id, wayFailed, routine);
+    if (frame.plan.code.fails(id)) edge(frame, id, wayFailed, routine);
 }
 
 function released(frame: Frame, id: OperationId, routine: mut<Routine>): void {

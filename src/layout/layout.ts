@@ -41,13 +41,11 @@ export class Layout {
         this.declarations = new Map<string, string>();
         this.nativeModules = new Map<uint32, string>();
         let own = zeros(program.types.count());
-        for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
-            const row = program.rows.classes.at(new Id<ClassLayout>(i));
-            if (row.form.reference || wide(shapes, row.type) || clrHandle(program, row.type) || platformOwner(program, row.type)) own.replace(row.type.position, 1);
-        }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (nativeBlock(program.types.kind(type)) || separate(shapes, type)) own.replace(i, 1);
+            const row: borrow<ClassLayout | null> = program.classLayout(type);
+            if (nativeBlock(program.types.kind(type)) || separate(shapes, type) || (row !== null &&
+                (row.form.reference || wide(shapes, type) || clrHandle(program, type) || platformOwner(program, type)))) own.replace(i, 1);
         }
         const bodies = new BodyList(program);
         this.contents = new TypeContents(program);
@@ -131,7 +129,7 @@ export class Layout {
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
         if (handle.keyword === "Managed") return handle;
         if (opaqueValue(program, type)) {
-            const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+            const row: borrow<ClassLayout | null> = program.classLayout(type);
             if (row === null || !this.nativeModules.has(program.site(row.origin).module.position)) return null;
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
                 if (this.select(program, program.types.argument(type, i)) === null) return null;
@@ -159,7 +157,7 @@ export class Layout {
     private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {
         const fields = fieldRun(program, type);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field: borrow<Field> = fieldAt(program, type, i);
+            const field: Field = fieldAt(program, type, i);
             // The address cell has fixed size. Its target may mention
             // this same aggregate through a loan and a list header.
             if (!field.content.owned() && this.active.has(field.type.position)) continue;

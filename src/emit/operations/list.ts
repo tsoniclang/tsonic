@@ -2,7 +2,7 @@ import type { Shapes } from "../../layout/size.js";
 import { loan } from "../../layout/loan.js";
 import { optionalTags } from "../values/union.js";
 import { Id } from "@base/identity/id";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Call } from "@core/operations/call";
 import { type Bound, through } from "@core/operations/compute";
 import type { Split } from "@core/operations/split";
@@ -34,39 +34,39 @@ function method(built: BuiltIn): string | null {
     return null;
 }
 
-export function listCall(shapes: Shapes, rows: BodyRows, row: Call, built: BuiltIn): Assign | null {
+export function listCall(shapes: Shapes, rows: Body, row: Call, built: BuiltIn): Assign | null {
     const program: borrow<Program> = shapes.program;
     const name = method(built);
     if (name === null || row.inputs.count === 0) return null;
-    const source = rows.taken.at(rows.pool.at(row.inputs, 0));
+    const source = rows.taken(rows.at(row.inputs, 0));
     if (!is<Id<Slot>>(source)) return null;
-    const type = sequenceType(shapes, rows.slots.at(source).type);
+    const type = sequenceType(shapes, rows.slot(source).type);
     if (type === null) return null;
     if (type.policy !== null && (built.same(builtResize) || built.same(builtAppend)) &&
-        movableOnly(shapes, program.types.argument(rows.slots.at(source).type, 0))) return null;
+        movableOnly(shapes, program.types.argument(rows.slot(source).type, 0))) return null;
     if (built.same(builtPop)) {
         const slot = row.result;
         if (slot === null) return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
-        const element = program.types.argument(rows.slots.at(source).type, 0);
-        if (absence(program, rows.slots.at(slot).type)) return new Assign(slot.position, new DefaultValue());
-        const result = new Type(`T${rows.slots.at(slot).type.position}`);
+        const element = program.types.argument(rows.slot(source).type, 0);
+        if (absence(program, rows.slot(slot).type)) return new Assign(slot.position, new DefaultValue());
+        const result = new Type(`T${rows.slot(slot).type.position}`);
         let read = new OptionalElement(source.position, null, result, armTag(program, element));
         read.tags = optionalTags(program, element);
         let pop = new Assign(slot.position, move(read));
-        pop.install = storage(shapes, rows.slots.at(slot).type);
+        pop.install = storage(shapes, rows.slot(slot).type);
         return move(pop);
     }
     const result = row.result;
     const discarded = result === null && built.same(builtRemove);
-    const seed = built.same(builtResize) ? rows.taken.at(rows.pool.at(row.inputs, 2)) : null;
+    const seed = built.same(builtResize) ? rows.taken(rows.at(row.inputs, 2)) : null;
     const borrowed = seed !== null && is<Id<Slot>>(seed) &&
-        loan(program, rows.slots.at(seed).type, rows.slots.at(seed).content.read());
+        loan(program, rows.slot(seed).type, rows.slot(seed).content.read());
     let call = new CollectionCall(source.position, "", borrowed ? "ResizeOwned" : discarded ? "DiscardAt" : name);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
-        let value = whole(shapes, rows.taken.at(rows.pool.at(row.inputs, i)));
+        let value = whole(shapes, rows.taken(rows.at(row.inputs, i)));
         if (value === null) return null;
         if (borrowed && i === 2 && is<Reference>(value)) {
-            value.materialize = program.types.argument(rows.slots.at(source).type, 0).position;
+            value.materialize = program.types.argument(rows.slot(source).type, 0).position;
         }
         const takes = type.ownsElements() && ((i === 1 && built.same(builtAdd)) || (i === 2 && built.same(builtInsert)));
         if ((takes || (i === 2 && built.same(builtAppendOwned))) && is<Reference>(value)) value.take = true;
@@ -77,7 +77,7 @@ export function listCall(shapes: Shapes, rows: BodyRows, row: Call, built: Built
     return move(assign);
 }
 
-export function bound(shapes: Shapes, rows: BodyRows, row: Bound): Assign | null {
+export function bound(shapes: Shapes, rows: Body, row: Bound): Assign | null {
     const index = operand(shapes, rows, row.index);
     const size = operand(shapes, rows, row.length);
     if (index === null || size === null) return null;
@@ -87,7 +87,7 @@ export function bound(shapes: Shapes, rows: BodyRows, row: Bound): Assign | null
     return new Assign(null, move(check));
 }
 
-export function split(shapes: Shapes, rows: BodyRows, row: Split, routine: mut<Routine>): boolean {
+export function split(shapes: Shapes, rows: Body, row: Split, routine: mut<Routine>): boolean {
     const left = operand(shapes, rows, row.at);
     const right = operand(shapes, rows, row.at);
     if (left === null || right === null) return false;

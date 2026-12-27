@@ -64,7 +64,7 @@ function localEnvironments(code: Verified): Set<uint32> {
     let result = new Set<uint32>();
     let stays: Stays | null = null;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const row: borrow<Operation> = code.body.rows.operations.at(id).operation;
+        const row: Operation = code.body.row(id).operation;
         if (!is<ClosureBuild>(row) || row.captures.count === 0) continue;
         if (stays === null) stays = new Stays(code.body);
         if (stays.inside(id)) result.add(id.position);

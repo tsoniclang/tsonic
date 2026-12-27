@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import { storage } from "../../layout/shape.js";
 import { Steps, stepRelease } from "./step.js";
 import { ByFlag, Either, type Release } from "@core/bodies/release";
@@ -11,17 +12,17 @@ export function releaseIssue(plan: Plan): string | null {
     for (let list: uint32 = 1; list < plan.releases.lists(); list += 1) {
         const step = plan.code.facts.releases.at(plan.releases.first(list));
         if (is<Either>(step)) continue;
-        const place = placeValue(plan.shapes, plan.code.body.rows, step.place);
+        const place = placeValue(plan.shapes, plan.code.body, step.place);
         if (place === null) return "cleanup of a projected or captured place";
     }
     return null;
 }
 
 function action(plan: Plan, step: Release, routine: mut<Routine>): void {
-    const place = placeValue(plan.shapes, plan.code.body.rows, step.place);
+    const place = placeValue(plan.shapes, plan.code.body, step.place);
     if (place === null) throw new Error("A release needs an address");
     if (!place.constant && routine.lent.has(place.slot)) return;
-    if (!step.plain || plan.program.rows.cleanup(step.type) === null) stepRelease(new Steps(plan.shapes, plan.releasing), step.type, place, routine, null);
+    if (!step.plain || !is<Cleanup>(plan.program.cleanup(step.type))) stepRelease(new Steps(plan.shapes, plan.releasing), step.type, place, routine, null);
     else if (storage(plan.shapes, step.type)) routine.statements.add(new ReleaseValue(move(place), null, true));
 }
 

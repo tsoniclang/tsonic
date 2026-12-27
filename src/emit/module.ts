@@ -53,8 +53,8 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         routine.outcome = inner;
     }
     const body: borrow<Body> = instance.code.body;
-    for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
-        const slot = body.rows.slots.at(new Id<Slot>(i));
+    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
+        const slot = body.slot(new Id<Slot>(i));
         const type = program.types.kind(slot.type).same(kindNever) ? new Type("byte") : layout.select(program, slot.type);
         if (type === null || type.keyword === "void") {
             const name = slot.name;
@@ -63,10 +63,10 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         routine.slots.add(variable(slot, type));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
-        routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
+        routine.inputs.add(body.at<Slot>(body.inputs, i).position);
     }
     for (let i: uint32 = 0; i < body.captures.count; i += 1) {
-        const slot = body.rows.pool.at<Slot>(body.captures, i).position;
+        const slot = body.at<Slot>(body.captures, i).position;
         routine.captures.add(slot);
         routine.slots[slot].captured = true;
     }
@@ -95,8 +95,8 @@ export function reserveModule(program: Program, reach: Reach, layout: mut<Layout
     for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
         const method = reach.bodies.at(i);
         const row = method < bodies.instances ?
-            reserve(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method))) :
-            reserve(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)));
+            reserve(program, method, layout, program.instance(new Id<InstanceKey>(method))) :
+            reserve(program, method, layout, program.closure(new Id<ClosureKey>(method - bodies.instances)));
         if (is<Refusal>(row)) return row;
         tree.methods.add(move(row));
     }
@@ -128,8 +128,8 @@ export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, 
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const method = tree.methods[i].method;
         const issue = method < bodies.instances ?
-            instanceBody(program, layout, program.rows.instances.at(new Id<InstanceKey>(method)), choices, tree.methods[i]) :
-            instanceBody(program, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)), choices, tree.methods[i]);
+            instanceBody(program, layout, program.instance(new Id<InstanceKey>(method)), choices, tree.methods[i]) :
+            instanceBody(program, layout, program.closure(new Id<ClosureKey>(method - bodies.instances)), choices, tree.methods[i]);
         if (issue !== null) return issue;
     }
     const data = lentConstants(program, layout, tree);
