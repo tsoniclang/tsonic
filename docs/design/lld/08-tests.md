@@ -155,10 +155,11 @@ Execute each Bound per part 0, including test builds.
 
 Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. Keep correctness, conformance and readable source.
 
-Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full and early iteration. The two recorded Rust exceptions are:
+Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
 - `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
 - `cuts` at 3.0. Each Position keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
+- `passed` and `stored` at 2.50. A parameter or field hides the producer. Its erased round costs one indirect call per item. A loop over a known local maker needs none. On Rust `51a260716` the two pairs took 84,341 and 84,831 ns for 100,003 inputs against 35,301 and 35,480 ns by hand. A program-wide enum would duplicate the round for every producer and consumer pair.
 
 Use the five shared inputs, clock declaration and clock rules of part 12,
 Cost on each target. Rust owns the matching `hand.rs` files and the clock
