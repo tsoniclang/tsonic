@@ -350,19 +350,20 @@ class Discovery {
         if (this.index.host(i)) selected.hosts.append(new Id<KernelInstance>(i));
     }
 
-    private deviceBody(this: mut<Discovery>, context: Context, number: uint32, site: UseSite): void {
+    private deviceBody(this: mut<Discovery>, context: Context, launch: KernelLaunch, index: uint32, site: UseSite): void {
+        const number = rowAt(context.program.kernels.devices, index).body;
         if (number < context.program.instances()) this.put(new Id<InstanceKey>(number), kernelFunction, site);
         else this.put(new Id<ClosureKey>(number - context.program.instances()), kernelArrow, site);
         const checked = context.bodies.code(context.program, number);
         const order = written(checked.body, checked.body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
-            if (!checked.reached(id)) continue;
+            if (!launch.plan.usesCall(index, id)) continue;
             const row = checked.body.row(id);
             const op = row.operation;
-            if (!is<Call>(op)) continue;
+            if (!is<Call>(op)) throw new Error("Expected a checked device call");
             const external = externalOfTarget(op.target);
-            if (external === null) continue;
+            if (external === null) throw new Error("Expected an external device call");
             const rule = context.program.external(external).rules.effects.device;
             if (rule === null) throw new Error("Missing device operation");
             const at = new UseSite(row.origin, site.home, new Source(row.origin, i), number, id);
@@ -392,10 +393,8 @@ class Discovery {
             selected.launches.append(new Id<KernelLaunch>(i));
             for (let j: uint32 = 0; j < launch.devices.count(); j += 1) {
                 const index = launch.devices.at(j);
-                if (!this.index.device(index)) continue;
-                selected.devices.append(new Id<KernelInstance>(index));
-                const body = rowAt(context.program.kernels.devices, index).body;
-                this.deviceBody(context, body, site);
+                if (this.index.device(index)) selected.devices.append(new Id<KernelInstance>(index));
+                this.deviceBody(context, launch, index, site);
             }
         }
     }

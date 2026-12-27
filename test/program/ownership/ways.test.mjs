@@ -303,3 +303,44 @@ export function two(): int32 { const right = new Point(2); return call(() => use
     assert.deepEqual([...api.selectedOrigins(program, "one")], ["left", "left"]);
     assert.deepEqual([...api.selectedOrigins(program, "two")], ["right", "right"]);
 });
+
+test("device demand uses consistent paths from every selected launch", () => {
+    const facts = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
+    const named = [
+        { name: "each", facts: { ...facts, thread: "program", inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }] } },
+        { name: "supports", facts: { ...facts, device: true, deviceRole: "has", inputs: [{}] } },
+        { name: "host", facts },
+        { name: "wide", facts: { ...facts, device: true } },
+        { name: "small", facts: { ...facts, device: true } },
+    ].map(row => ({ ...row, id: "test#" + row.name }));
+    const source = `
+import { each, supports, host, wide, small } from "./edge";
+function both(): void { if (supports("wide")) wide(); else small(); }
+function other(): void { small(); }
+export function first(): void {
+    each(i => { if (supports("wide")) { both(); if (!supports("wide")) { host(); other(); } } });
+}
+export function second(): void { each(i => { if (!supports("wide")) both(); }); }
+export function run(): void { first(); second(); }
+`;
+    const edge = `
+export declare function each(f: (i: uint32) => void): void;
+export declare function supports(name: string): boolean;
+export declare function host(): void;
+export declare function wide(): void;
+export declare function small(): void;
+`;
+    const modules = [
+        { instance: "app", module: "entry", logical: "entry.ts", text: source },
+        { instance: "app", module: "edge", logical: "edge.ts", text: edge, named },
+    ];
+    const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
+    const { program, diagnostics } = api.checkSource(build(api, project));
+    assert.deepEqual([...diagnostics].map(d => d.code), []);
+    assert.ok(program);
+    const common = ["External", "each", "Capability", "supports"];
+    assert.deepEqual([...api.deviceUses(program, "first")], [...common, "Device", "wide"]);
+    assert.deepEqual([...api.deviceUses(program, "second")], [...common, "Device", "small"]);
+    assert.deepEqual([...api.deviceUses(program, "run")], [...common, "Device", "wide", "Device", "small"]);
+    assert.deepEqual(["first", "second", "run"].map(entry => api.selectedDevices(program, entry)), [2, 2, 3]);
+});

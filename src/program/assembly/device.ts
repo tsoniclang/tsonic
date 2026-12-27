@@ -1,4 +1,5 @@
-import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Inputs, resultOf } from "../../core/bodies/inputs.js";
 import { blocksOf } from "../../core/bodies/walk.js";
@@ -185,6 +186,7 @@ class Inspection {
         if (device === null || !nativeFeatures(this.program, item, this.types.plan, guard)) {
             return this.visits.refuse(issueKERNEL02, origin, index, reports);
         }
+        this.types.plan.noteCall(this.visits.at(index).device, id);
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) this.visits.follow(index, id, guard, i + 1);
         const role = device.role;
         if (role === null) return true;
@@ -251,7 +253,12 @@ class Inspection {
         return variants(this.types.plan, answers, 0, this.visits.site(0), reports);
     }
 
-    finish(this: owned<Inspection>): KernelPlan {
+    finish(this: owned<Inspection>, devices: mut<Uint32Vector>): KernelPlan {
+        let seen = new PairIndex();
+        for (let i: uint32 = 0; i < this.visits.count(); i += 1) {
+            const device = this.visits.at(i).device;
+            if (seen.insert(device, 0, 0) === null) devices.append(device);
+        }
         const empty = new KernelPlan();
         const plan = move(this.types.plan);
         this.types.plan = move(empty);
@@ -268,7 +275,9 @@ export function checkDevices(program: mut<Program>, bindings: Bindings, reports:
     for (let i: uint32 = 0; i < rowCount(program.kernels.launches); i += 1) {
         let inspection = new Inspection(program, bindings, i);
         if (!inspection.inspect(program, reports)) return false;
-        const plan = move(inspection).finish();
+        let devices = new Uint32Vector(0xffff_ffff);
+        const plan = move(inspection).finish(devices);
+        editRow(program.kernels.launches, i).devices = move(devices);
         editRow(program.kernels.launches, i).plan = move(plan);
     }
     return true;

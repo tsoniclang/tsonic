@@ -337,23 +337,7 @@ class Selection {
         for (let i: uint32 = 0; i < rowCount(work.kernels.devices); i += 1) {
             if (!this.visit(context, demands, work, true, i)) return false;
         }
-        for (let i: uint32 = 0; i < rowCount(work.kernels.launches); i += 1) {
-            reached(work.kernels.devices, editRow(work.kernels.launches, i));
-        }
         return true;
-    }
-}
-
-function reached(devices: List<KernelInstance>, launch: mut<KernelLaunch>): void {
-    let seen = new PairIndex();
-    seen.insert(launch.entry, 0, 0);
-    launch.devices.append(launch.entry);
-    for (let i: uint32 = 0; i < launch.devices.count(); i += 1) {
-        const edges: borrow<PairIndex> = rowAt(devices, launch.devices.at(i)).calls;
-        for (let j: uint32 = 0; j < edges.count(); j += 1) {
-            const child = edges.valueAt(j);
-            if (seen.insert(child, 0, 0) === null) launch.devices.append(child);
-        }
     }
 }
 

@@ -300,3 +300,20 @@ export function selectedOrigins(program: Program, entry: string): List<string> {
     }
     return move(origins);
 }
+
+export function deviceUses(program: Program, entry: string): List<string> {
+    const selected = named(program, "entry", entry);
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const demand = rowAt(selected.demand, i);
+        const id = demand.subject;
+        if (!is<Id<ExternalKey>>(id)) continue;
+        appendRow(result, demand.reason);
+        appendRow(result, program.external(id).name);
+    }
+    return move(result);
+}
+
+export function selectedDevices(program: Program, entry: string): uint32 {
+    return named(program, "entry", entry).kernels.devices.count();
+}
