@@ -15,6 +15,7 @@ Use hand-authored bodies with independently expected recipients and ordered effe
 | Case | Distinguishing observation |
 | --- | --- |
 | [Ticket](checked-program.md#one-body-from-source-to-departures) with zero and three successful rounds | Normal, failed call, failed delivery and closed wait each reach record and the ticket end once. Only close ends the outstanding work. |
+| A program class `HeldTicket` owns one external `Ticket`. Its hook closes a sequence. | Even if close fails, end the field once, then deliver the error to the caller or closer. Reject the mutation that gives the hook to an external class. |
 | Yield, then close before and after handoff | The first producer ends the item. The second leaves it to its recipient. A failed end continues with the remaining actions. |
 | Return displaced by a failing end | An ordinary result is lost at the selected region. A constructor handler can still read and complete its receiver. |
 | Two orders of field arrival, then replacement | Check reverse acquisition until complete. Replacement retains rank, even on a failed old end. |
