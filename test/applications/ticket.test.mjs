@@ -95,8 +95,9 @@ test("the Ticket hook closes an unread sequence once and its failure supersedes 
         ` });
         const { events } = await import(path("../ticket.mjs"));
         const { run } = await import(path(project.exports[0].module));
-        if (fault === "none") assert.equal(await run({}), undefined);
-        else await assert.rejects(run({}), { message: "bad close" });
+        const held = { ticket: {} };
+        if (fault === "none") assert.equal(await run(held), undefined);
+        else await assert.rejects(run(held), { message: "bad close" });
         const entered = fault === "both" ? ["more", "check"] : ["more"];
         assert.deepEqual(events, [...entered, "record", "endTicket", "close"]);
     }
