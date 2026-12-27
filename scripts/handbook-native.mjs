@@ -51,6 +51,14 @@ function body(name, waits, lines) {
 }
 
 // A helper outside each project can see only its exported functions.
+function generated(files, stem) {
+    let name = stem;
+    for (let i = 1; [".ts", ".cs", ".rs", ".mojo", ".rules.json"].some(ext => files.has("src/" + name + ext)); i++) {
+        name = stem + "_" + i;
+    }
+    return name + ".ts";
+}
+
 export function application(projects) {
     const files = new Map(), imports = [], statements = [];
     let async = false;
@@ -65,12 +73,13 @@ export function application(projects) {
         const waits = calls.some(call => call.wait);
         const names = calls.map((call, i) => call.name + " as given" + i);
         const from = 'import { ' + names.join(", ") + ' } from "./' + folder + outcome.file.slice(4) + '";\n';
-        files.set("src/verify" + index + ".ts", from + body("verify", waits, calls.flatMap(check)));
-        imports.push('import { verify as run' + index + ' } from "./verify' + index + '.ts";');
+        const caller = generated(files, "verify" + index);
+        files.set("src/" + caller, from + body("verify", waits, calls.flatMap(check)));
+        imports.push('import { verify as run' + index + ' } from "./' + caller + '";');
         statements.push((waits ? "await " : "") + "run" + index + "();");
         async ||= waits;
     });
-    const entry = "src/main.ts";
+    const entry = "src/" + generated(files, "main");
     files.set(entry, imports.join("\n") + "\n" + body("main", async, statements));
     return { files, entry };
 }
