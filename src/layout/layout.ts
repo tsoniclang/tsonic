@@ -50,6 +50,10 @@ export class Layout {
     unsafeCalls: Uint32Vector;
     lazyConstants: Uint32Vector;
 
+    ends(type: TypeId): boolean {
+        return this.releasing.has(type) && this.selection.index.release(type);
+    }
+
     fixed(type: TypeId): boolean {
         return this.selection.contents.functions(type) || this.selection.contents.interfaces(type) || this.carriesLoan(type);
     }

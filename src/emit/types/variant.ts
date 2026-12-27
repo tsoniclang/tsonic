@@ -23,10 +23,10 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (lent === null) return false;
         loans.append(tree.variants.add(new Variant(armName(arm), lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
-        const release = layout.releasing.has(arm) && layout.selection.index.release(arm);
+        const release = layout.ends(arm);
         if (release) releases = true;
         const child = layout.releasing.group(arm);
-        const recursive = group !== null && child !== null && child === group;
+        const recursive = release && group !== null && child !== null && child === group;
         arms.append(tree.variants.add(new Variant(armName(arm), type, release, release && layout.releasing.throws(arm), recursive)));
     }
     const run = tree.variants.run(arms);

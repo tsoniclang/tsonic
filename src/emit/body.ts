@@ -151,7 +151,7 @@ export class Writer {
         if (is<Background>(op)) return detach(tree, this.ending, program, id);
         if (is<InterfaceBuild>(op)) return view(tree, this.frame, program, code, op);
         if (is<ClosureBuild>(op)) return this.closures.make(tree, program, code, id);
-        if (is<Unpack>(op) || is<UnpackList>(op)) return parts(tree, this.frame, program, code, op);
+        if (is<Unpack>(op) || is<UnpackList>(op)) return parts(tree, this.frame, program, code, id);
         if (is<Split>(op)) return split(tree, this.frame, program, code, id);
         if (is<Find>(op)) return find(tree, this.frame, program, code, id);
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);

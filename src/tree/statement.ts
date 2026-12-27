@@ -373,13 +373,13 @@ export class Pair implements ImplicitlyCopyable {
 
 export class Destination implements ImplicitlyCopyable {
     readonly field: string;
-    readonly position: uint32;
+    readonly gap: uint32;
     readonly target: Id<Binding>;
     readonly next: Id<Expression> | null;
-    constructor(position: uint32, target: Id<Binding>, next: Id<Expression> | null, field: string) {
+    constructor(gap: uint32, target: Id<Binding>, next: Id<Expression> | null, field: string) {
         this.field = field;
         this.next = next;
-        this.position = position;
+        this.gap = gap;
         this.target = target;
     }
 }
@@ -389,8 +389,10 @@ export class Remainder implements ImplicitlyCopyable {
     readonly skipped: Id<Binding> | null;
     readonly tail: Id<Binding> | null;
     readonly fixed: boolean;
+    readonly gap: uint32;
 
-    constructor(count: Id<Binding> | null, skipped: Id<Binding> | null, tail: Id<Binding> | null, fixed: boolean) {
+    constructor(count: Id<Binding> | null, skipped: Id<Binding> | null, tail: Id<Binding> | null, fixed: boolean, gap: uint32) {
+        this.gap = gap;
         this.count = count;
         this.skipped = skipped;
         this.tail = tail;

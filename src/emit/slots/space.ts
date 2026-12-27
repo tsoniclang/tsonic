@@ -1,4 +1,5 @@
-import { ByFlag, type Release, type Waiting } from "@core/bodies/release";
+import { IdList } from "@base/identity/list";
+import { type Action, type ActionId, ByFlag, Possible, type Release, RunEnd, Select, type Waiting } from "@core/bodies/release";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import type { PlaceId } from "@core/storage/place";
@@ -17,9 +18,43 @@ import type { Retained } from "@program/targets/control/releases";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 
+// A match on the saved continuation cannot prove which earlier move ran.
+// Walk only the supplied cleanup suffixes, once per action. The selected
+// arm still owns the end. The other arms need no initialized Rust value.
+function resumed(code: Verified, layout: Layout, manual: mut<Uint32Vector>): void {
+    if (code.waitingCount() === 0) return;
+    let actions = new IdList<Action>();
+    let seen = zeros(code.actionCount());
+    for (let i: uint32 = 0; i < code.waitingCount(); i += 1) {
+        enqueue(actions, seen, code.route(code.waiting(new Id<Waiting>(i)).resume).first);
+    }
+    for (let i: uint32 = 0; i < actions.count(); i += 1) {
+        const action = code.action(actions.at(i));
+        enqueue(actions, seen, action.then);
+        const failure = action.failure;
+        if (is<Possible>(failure)) enqueue(actions, seen, code.route(failure.route).first);
+        const work = action.work;
+        if (is<Select>(work)) {
+            enqueue(actions, seen, work.yes);
+            enqueue(actions, seen, work.no);
+        } else if (is<RunEnd>(work)) {
+            const release = code.release(work.step);
+            const root = code.body.place(release.place).root;
+            if (is<Id<Slot>>(root) && layout.releasing.has(release.type)) manual.replace(root.position, 1);
+        }
+    }
+}
+
+function enqueue(actions: mut<IdList<Action>>, seen: mut<Uint32Vector>, id: ActionId | null): void {
+    if (id === null || seen.at(id.position) !== 0) return;
+    seen.replace(id.position, 1);
+    actions.append(id);
+}
+
 // Rust cannot relate a conditional move to a separate boolean.
-export function manualSlots(code: Verified): Uint32Vector {
+export function manualSlots(code: Verified, layout: Layout): Uint32Vector {
     let manual = zeros(code.body.slotCount());
+    resumed(code, layout, manual);
     for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
         const step = code.release(new Id<Release>(i));
         if (!is<ByFlag>(step.when)) continue;

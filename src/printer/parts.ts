@@ -42,16 +42,14 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
         out.text(decimal(row.width));
         out.text("));");
     } else out.text("let mut items = source.into_iter();");
-    let from: uint32 = 0;
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
         const target = tree.destinations.at(tree.destinations.item(row.named, i));
-        gap(out, target.position - from, skipped !== null);
+        gap(out, target.gap, skipped !== null);
         const next = target.next;
         if (next === null) assign(out, tree, target.target, "items.next().unwrap()");
         else assign(out, tree, target.target, next);
-        from = target.position + 1;
     }
-    gap(out, row.width - from, skipped !== null);
+    gap(out, rest.gap, skipped !== null);
     out.line();
     if (tail === null && skipped !== null) out.text("skipped.extend(items);");
     else if (tail === null || count !== null) out.text("drop(items);");

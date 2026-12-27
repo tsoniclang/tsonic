@@ -96,7 +96,7 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
     }
 });
 
-function nativeExample(declaration, entryText, name, conversions, waits, close = null) {
+function nativeExample(declaration, entryText, name, conversions, future) {
     const edge = input("edge", declaration);
     const facts = { fails: false, thread: "program", requires: "nothing", inputs: conversions.slice(0, -1).map(() => conversions.at(-1) === "borrow" ? { escapes: "result" } : {}) };
     edge.named = [{ name, id: "edge#" + name, facts }];
@@ -107,7 +107,7 @@ function nativeExample(declaration, entryText, name, conversions, waits, close =
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#" + name, "native::" + name);
     for (const conversion of conversions) api.linkValue(options, conversion);
-    api.linkNeeds(options, "none", waits ? "none" : null, close, "safe");
+    api.linkNeeds(options, "none", future ? "none" : null, future ? future.close : null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.find(row => row.path === "lib.rs").text;
@@ -121,7 +121,7 @@ test("a borrowed native result retains the argument address", () => {
 
 test("a native future starts under the loop and propagates close", () => {
     const emit = close => nativeExample("export declare function later(): Task<int32>;",
-        "export async function run(): Task<int32> { return await later(); }", "later", ["direct"], true, close);
+        "export async function run(): Task<int32> { return await later(); }", "later", ["direct"], { close });
     // Only the returned future may cross the suspension, never the call's input loans.
     const order = /(_v\d+) = tsonic_runtime::native\(\|\| native::later\(\)\);\s*[^;]*task::begin_with\(tsonic_runtime::native_future\(\1, /;
     for (const close of [null, "native::close"]) {

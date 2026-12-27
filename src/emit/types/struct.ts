@@ -92,7 +92,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
 function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId): Cleanup | Refusal | null {
-    if (!layout.releasing.has(type) || !layout.selection.index.release(type)) return null;
+    if (!layout.ends(type)) return null;
     const cleanup = program.cleanup(type);
     if (!is<CleanupRow>(cleanup) && layout.releasing.group(type) === null) return null;
     const row: borrow<ClassLayout | null> = program.classLayout(type);
@@ -110,7 +110,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         body.append(tree.addStatement(!instance.code.effect().same(neverFails) ? new Attempt(call, true) : new Evaluate(call)));
     }
     if (recursive) {
-        if (!schedule(tree, program, layout.releasing, type, body)) return internal("recursive field release", site);
+        if (!schedule(tree, program, layout, type, body)) return internal("recursive field release", site);
         return new Cleanup(tree.block(body), layout.releasing.throws(type), true);
     }
     if (!is<CleanupRow>(cleanup)) return null;

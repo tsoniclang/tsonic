@@ -83,7 +83,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const result = contentType(tree, forms, waits && !yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
     if (result === null) return internal("result representation", place);
     const body: borrow<Body> = instance.code.body;
-    const manual = manualSlots(instance.code);
+    const manual = manualSlots(instance.code, layout);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     const receiver = environmentInput(tree, inputs, instance.captures);
