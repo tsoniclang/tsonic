@@ -15,6 +15,8 @@ function signature(row: Publication): string {
 
 class Arguments {
     inputs: string[];
+    publicInputs: string[];
+    forward: string[];
     args: string[];
     conversions: string[];
     ends: string[];
@@ -24,6 +26,8 @@ class Arguments {
     waits: boolean;
     constructor() {
         this.inputs = [];
+        this.publicInputs = [];
+        this.forward = [];
         this.args = [];
         this.conversions = [];
         this.ends = [];
@@ -33,10 +37,13 @@ class Arguments {
         this.waits = false;
     }
 
-    add(this: mut<Arguments>, slot: Transport, waits: boolean): void {
+    add(this: mut<Arguments>, slot: Transport, waits: boolean, parameter: string): void {
         const i = this.inputs.count;
         const mutable = slot.mode === "ref ";
-        this.inputs.add(`${mutable ? "ref " : ""}${slot.native} a${i}`);
+        const mode = mutable ? "ref " : "";
+        this.publicInputs.add(`${mode}${slot.native} @${parameter}`);
+        this.forward.add(`${mode}@${parameter}`);
+        this.inputs.add(`${mode}${slot.native} a${i}`);
         if (slot.handleId !== null) {
             if (waits && slot.mode !== "") this.waits = true;
             this.locals.add(`        using var lease${i} = a${i}.Cell.Acquire(${slot.mode !== "in "});`);
@@ -60,7 +67,7 @@ class Arguments {
         }
         const width = slot.extent;
         if (!slot.type.block && width !== null) {
-            this.conversions.add(`            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException(nameof(a${i}));`);
+            this.conversions.add(`            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException("${parameter}");`);
         }
         if (waits && slot.conversion === "LentDelegate") this.waits = true;
         const stable = waits && slot.mode !== "";
@@ -88,11 +95,18 @@ class Arguments {
     }
 }
 
-function method(lines: mut<string[]>, row: Publication, hosted: boolean, notice: string): void {
+// Public argument names may hide any local, type or helper used for conversion.
+// The reserved private name is outside the image of memberName.
+function method(lines: mut<string[]>, row: Publication, hosted: boolean, notice: string, index: uint32): void {
     let plan = new Arguments();
-    for (const slot of row.inputs) plan.add(slot, row.waits && !row.inlineTask);
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
+    }
     const prefix = plan.waits ? "async " : "";
-    lines.add(`    ${notice}public static ${prefix}${signature(row)} @${row.native}(${plan.inputs.join(", ")})`);
+    const target = `Encoded_Call${index}`;
+    const result = signature(row);
+    lines.add(`    ${notice}public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => ${target}(${plan.forward.join(", ")});`);
+    lines.add(`    private static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
     lines.add("    {");
     if (hosted) lines.add("        _ = Loop.Current;");
     for (const local of plan.locals) lines.add(local);
@@ -152,7 +166,10 @@ export function library(namespaceName: string, rows: Publication[], hosted: Set<
         if (!owners.add(row.owner)) continue;
         lines.add(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
         lines.add("{");
-        for (const item of rows) if (item.owner === row.owner) method(lines, item, hosted.has(item.id), notices.methods.get(item.id) ?? "");
+        for (let i: uint32 = 0; i < rows.count; i += 1) {
+            const item: borrow<Publication> = rows[i];
+            if (item.owner === row.owner) method(lines, item, hosted.has(item.id), notices.methods.get(item.id) ?? "", i);
+        }
         lines.add("}");
     }
     return lines.join("\n") + "\n";

@@ -22,10 +22,9 @@ import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection } from "../tree/publication.js";
 import { identity, ownStruct, fieldAt, fieldRun } from "../layout/class.js";
-import { identifier } from "./names.js";
 import { transport } from "./arguments.js";
 
-import { Names, encoded } from "./public-names.js";
+import { Names, encoded, memberName } from "./public-names.js";
 import type { PublicType } from "../tree/publication.js";
 
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
@@ -125,9 +124,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
     const result = forms.boundary(shapes, payload);
     if (result === null) return forms.error(program, payload, "Return a value with a public CLR representation.");
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
-    if (!identifier(entry.name) || entry.name.startsWith("Encoded_")) {
-        row.native = "Encoded" + encoded(entry.name);
-    }
+    row.native = memberName(entry.name);
     if (read && result.handleId !== null) return forms.error(program, payload, "A borrowed owner cannot become a CLR owner. Return an owned handle or a snapshot.");
     if (read && !result.type.scalar && !program.types.kind(sig.result).same(kindString) &&
         !(ownStruct(program, sig.result) && program.copies(sig.result) && !result.type.indirect)) {
@@ -141,6 +138,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
         const body: borrow<Body> = instance.code.body;
         const name = body.slot(body.at(body.inputs, i)).name;
         const label = name === null ? null : name.text;
+        row.parameters.add(label === null ? `Encoded_Arg${i}` : memberName(label));
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
         const slice = program.types.kind(input.type).same(kindSlice);
         let field = slice ? forms.slice(shapes, input.type, input.content.mutable(), !waits) :
@@ -420,8 +418,7 @@ class Forms {
                 slotCopy.exportOnly = true;
             }
             if (part.exportOnly) slotCopy.exportOnly = true;
-            const name = !identifier(field.name) || field.name === slotCopy.native || field.name.startsWith("Encoded_") ?
-                "Encoded" + encoded(field.name) : field.name;
+            const name = field.name === slotCopy.native ? "Encoded" + encoded(field.name) : memberName(field.name);
             this.path = path;
             description.parts.add(name + ": " + part.native);
             shape.names.add(name);

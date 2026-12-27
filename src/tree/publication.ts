@@ -8,6 +8,7 @@ export class Publication {
     readonly id: uint32;
     readonly result: Transport;
     inputs: Transport[];
+    parameters: string[];
     types: PublicType[];
     shapes: Projection[];
     inlineTask: boolean;
@@ -23,6 +24,7 @@ export class Publication {
         this.id = id;
         this.result = result;
         this.inputs = [];
+        this.parameters = [];
         this.types = [];
         this.shapes = [];
         this.inlineTask = false;

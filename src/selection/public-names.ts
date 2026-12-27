@@ -13,9 +13,13 @@ export function encoded(name: string): string {
     return parts.join("");
 }
 
-function spelling(name: string): string {
+export function memberName(name: string): string {
     if (!identifier(name) || name.startsWith("Encoded_")) return "Encoded" + encoded(name);
-    return className(name);
+    return name;
+}
+
+function spelling(name: string): string {
+    return className(memberName(name));
 }
 
 function moduleName(stem: string): string {

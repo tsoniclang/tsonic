@@ -568,3 +568,21 @@ test("a refused projection uses the selected value export and keeps its field pa
         assert.match(report, /CSHARP_EXPORT.*parameter p\.cb.*immediate delegate/);
     }
 });
+
+test("public parameters keep their names without shadowing the conversion body", () => {
+    const cwd = library(["show","update"], `
+export function show(result: string, M0: int32, params: int32, Encoded_x: int32, $x: int32): string {
+    return result + "-" + \`\${M0 + params + Encoded_x + $x}\`;
+}
+export function update(Text: mut<int32>, a0: int32): void { Text += a0; }`);
+    run(cwd,`class Probe {
+    static void Main() {
+        var value = Api.show(@params:3, Encoded_36_120:5, M0:2, result:"sum",
+            Encoded_69_110_99_111_100_101_100_95_120:4);
+        if (value != "sum-14") throw new Exception(value);
+        int n = 9;
+        Api.update(a0:5, Text:ref n);
+        if (n != 14) throw new Exception("ref");
+    }
+}`);
+});
