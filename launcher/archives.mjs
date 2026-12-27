@@ -219,14 +219,25 @@ function inventory(source, dry) {
     return row;
 }
 
+// Either host can supply files. Match a rooted path, not a component
+// such as /home/tables/ in the TypeScript library's web links.
+const buildPath = /(?<![\w./%~-])\/(?:(?:home|Users)\/[^/\0\r\n]+\/|(?:private\/)?(?:tmp|var\/folders)\/)/;
+
 function inspect(file, folder) {
     const path = file.path;
     assert.doesNotMatch(path, /\.(mojopkg|mojoc)$/);
     assert.doesNotMatch(path, /(^|\/)(\.temp|\.analysis|tests?|\.git)(\/|$)|\.test\./);
     const bytes = readFileSync(join(folder, path));
     assert.equal(bytes.length, file.size, path);
-    for (const prefix of [homedir() + "/", "/tmp/claude-", "/.worktrees/", root + "/"]) {
+    for (const prefix of [homedir() + "/", "/.worktrees/", root + "/"]) {
         assert.ok(!bytes.includes(prefix), "Local path in " + path);
+    }
+    assert.ok(!buildPath.test(bytes.toString("latin1")), "Local path in " + path);
+    // Native strings can be UTF-16 and need not start at an even offset.
+    if (bytes.includes("/\0")) {
+        for (const offset of [0, 1]) {
+            assert.ok(!buildPath.test(bytes.toString("utf16le", offset)), "Local path in " + path);
+        }
     }
 }
 
