@@ -1,12 +1,27 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { symlink } from "node:fs/promises";
 import { manifest, roots, version } from "../../libraries/tool.mjs";
+
+test("staging without the backend API reports the build step before creating any output", async () => {
+    const root = mkdtempSync(join(tmpdir(), "rust unbuilt "));
+    const scripts = join(root, "scripts");
+    mkdirSync(scripts);
+    await symlink(fileURLToPath(new URL("../../node_modules", import.meta.url)), join(root, "node_modules"), "dir");
+    for (const file of ["command-package.mjs", "target-sources.mjs"]) {
+        copyFileSync(new URL("../../scripts/" + file, import.meta.url), join(scripts, file));
+    }
+    const destination = join(root, "command");
+    const result = spawnSync(process.execPath, [join(scripts, "command-package.mjs"), destination], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /npm run build -- --runtime/);
+    assert.equal(existsSync(destination), false);
+});
 
 test("the command package finds its native files through linked script and output folders", async () => {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-command-"));

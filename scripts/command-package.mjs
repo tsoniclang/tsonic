@@ -55,6 +55,9 @@ async function forNode(write, output, sources) {
 }
 
 export async function commandPackage(directory) {
+    if (!existsSync(platform)) {
+        throw new Error("Missing dist/compiler/platform.mjs. Run npm run build -- --runtime in tsonic-rust before staging the command.");
+    }
     await mkdir(directory, { recursive: true });
     // Node resolves the native re-exports from the real location of the generated package.
     const output = await realpath(directory);
