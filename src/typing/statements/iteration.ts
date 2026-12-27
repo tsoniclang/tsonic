@@ -1,4 +1,5 @@
 import { issueLOOP03 } from "../../diagnostics/codes.js";
+import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { spelling } from "../../names/declarations/declaration.js";
@@ -65,7 +66,13 @@ export class Visited implements ImplicitlyCopyable {
         const first = insideAt(kind);
         if (!stepped && data.waits) {
             const site = context.bindings.syntax().span(value.node);
-            reports.report(Finding.difference(issueLOOP03, site, null, "AsyncSequence", term(context, value.type)));
+            const actual = term(context, value.type);
+            if (kind.same(kindSequence)) {
+                const detail = new Advice(issueLOOP03.diagnostic, "AsyncSequence", actual, "Use a plain for loop with a synchronous sequence.");
+                reports.report(Finding.advised(detail, site, null));
+            } else {
+                reports.report(Finding.difference(issueLOOP03, site, null, "AsyncSequence", actual));
+            }
             return null;
         }
         // The storage of a temporary lives as long as the loop.

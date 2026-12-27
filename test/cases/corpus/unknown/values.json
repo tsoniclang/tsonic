@@ -1,6 +1,25 @@
 {
   "rules": [
     {
+      "rule": "An abrupt argument ends evaluation before Unknown.from can wrap a value",
+      "cases": [
+        {
+          "name": "abrupt-argument",
+          "library": true,
+          "source": [
+            "function fail(): never { throw new Error(\"end\"); }",
+            "export function run(): int32 {",
+            "    try { const value = Unknown.from(fail()); }",
+            "    catch (e) { if (e.message === \"end\") return 1; }",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
       "rule": "each question answers for its own kind and gives null for the others",
       "cases": [
         {

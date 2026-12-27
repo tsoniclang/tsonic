@@ -107,7 +107,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOOP03", "at": "plain()", "start": 112, "end": 119, "expected": "AsyncSequence", "actual": "Sequence" }
+            { "code": "LOOP03", "at": "plain()", "start": 112, "end": 119, "expected": "AsyncSequence", "actual": "Sequence", "reason": "Use a plain for loop with a synchronous sequence." }
           ]
         },
         {
