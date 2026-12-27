@@ -36,7 +36,7 @@ export class Written implements ImplicitlyCopyable {
 // Whether a sequence that is closed before its first request has something to release. Then its body begins with a `yield`.
 function prepared(source: Source, exits: Exits): boolean {
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        if (is<Start>(source.code.body.rows.operations.at(id).operation)) return starts(source, exits, id);
+        if (is<Start>(source.code.body.row(id).operation)) return starts(source, exits, id);
     }
     return false;
 }
@@ -58,7 +58,7 @@ export function start(frame: mut<Frame>, source: Source, exits: Exits, id: Opera
 }
 
 export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing: Closing, id: OperationId): void {
-    const operation = source.code.body.rows.operations.at(id).operation;
+    const operation = source.code.body.row(id).operation;
     if (is<Yield>(operation)) {
         const value = incoming(frame, source, operation.value, null).value;
         if (closing.marks(id)) closing.give(frame, value);

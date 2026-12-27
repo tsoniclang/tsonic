@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { LoopId, LoopMark } from "@core/storage/marks";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { Block } from "@core/storage/block";
 import type { OperationId } from "@core/operations/operation";
 import { BuiltInTarget, Call } from "@core/operations/call";
@@ -180,22 +180,22 @@ class Walk implements ImplicitlyCopyable {
 }
 
 function numberIs(source: Source, id: ConstantId, value: uint32): boolean {
-    const row = source.program.rows.constants.at(id);
+    const row = source.program.value(id);
     return is<ScalarConstant>(row) && row.value.bits.high === 0 && row.value.bits.low === value;
 }
 
-function uses(rows: BodyRows, operand: Operand, slot: SlotId): boolean {
+function uses(rows: Body, operand: Operand, slot: SlotId): boolean {
     if (!is<Id<Place>>(operand)) return false;
-    const root = wholeSlot(rows.places.at(operand));
+    const root = wholeSlot(rows.place(operand));
     return root !== null && root.same(slot);
 }
 
 function unitStep(source: Source, loop: Loop, index: SlotId): boolean {
-    const rows: borrow<BodyRows> = source.code.body.rows;
-    const scope = rows.operations.at(rows.operation(loop.step, 0)).operation;
+    const rows: borrow<Body> = source.code.body;
+    const scope = rows.row(rows.operation(loop.step, 0)).operation;
     if (!is<Scope>(scope) || scope.body.count !== 2) return false;
-    const add = rows.operations.at(rows.operation(scope.body, 0)).operation;
-    const write = rows.operations.at(rows.operation(scope.body, 1)).operation;
+    const add = rows.row(rows.operation(scope.body, 0)).operation;
+    const write = rows.row(rows.operation(scope.body, 1)).operation;
     if (!is<Arithmetic>(add) || !add.operator.same(opAdd) || add.fails || !uses(rows, add.left, index)) return false;
     const one = add.right;
     if (is<Id<Place>>(one) || !numberIs(source, one, 1)) return false;
@@ -207,12 +207,12 @@ function unitStep(source: Source, loop: Loop, index: SlotId): boolean {
 // The local needs an initial write before its first test. The second write is the step.
 export function unitCounter(source: Source, homes: Homes, loop: Loop): boolean {
     if (loop.step.count !== 1) return false;
-    const rows: borrow<BodyRows> = source.code.body.rows;
-    const scope = rows.operations.at(rows.operation(loop.step, 0)).operation;
+    const rows: borrow<Body> = source.code.body;
+    const scope = rows.row(rows.operation(loop.step, 0)).operation;
     if (!is<Scope>(scope) || scope.body.count < 2) return false;
     const last = scope.body.count - 1;
-    const write = rows.operations.at(rows.operation(scope.body, last)).operation;
-    const add = rows.operations.at(rows.operation(scope.body, last - 1)).operation;
+    const write = rows.row(rows.operation(scope.body, last)).operation;
+    const add = rows.row(rows.operation(scope.body, last - 1)).operation;
     if (!is<Write>(write) || !is<Arithmetic>(add) || !add.operator.same(opAdd) || add.fails) return false;
     if (!add.domain.same(domainInt32) && !add.domain.same(domainUInt32)) return false;
     const value = write.value;
@@ -240,31 +240,31 @@ export function countedStep(tree: mut<Tree>, test: ExpressionId, step: Expressio
 }
 
 function traversal(source: Source, homes: Homes, block: Block, loop: Loop): Walk | null {
-    const rows: borrow<BodyRows> = source.code.body.rows;
+    const rows: borrow<Body> = source.code.body;
     if (loop.body.count !== 1 || loop.step.count !== 1) return null;
-    const scope = rows.operations.at(rows.operation(loop.body, 0)).operation;
+    const scope = rows.row(rows.operation(loop.body, 0)).operation;
     if (!is<Scope>(scope) || scope.body.count < 4) return null;
     const round = scope.body;
-    const compare = rows.operations.at(rows.operation(round, 0)).operation;
-    const leave = rows.operations.at(rows.operation(round, 1)).operation;
-    const read = rows.operations.at(rows.operation(round, 2)).operation;
-    const write = rows.operations.at(rows.operation(round, 3)).operation;
+    const compare = rows.row(rows.operation(round, 0)).operation;
+    const leave = rows.row(rows.operation(round, 1)).operation;
+    const read = rows.row(rows.operation(round, 2)).operation;
+    const write = rows.row(rows.operation(round, 3)).operation;
     if (!is<Compare>(compare) || !is<Choose>(leave) || !is<Borrow>(read) || !is<Write>(write)) return null;
-    const place = rows.places.at(read.place);
+    const place = rows.place(read.place);
     const root = place.root;
     if (!is<Id<Slot>>(root) || !isLoop(source.slot(root)) || !source.slot(root).content.read()) return null;
-    if (place.steps.count !== 2 || !is<TargetStep>(rows.steps.at(rows.pool.at(place.steps, 0)))) return null;
-    const element = rows.steps.at(rows.pool.at(place.steps, 1));
+    if (place.steps.count !== 2 || !is<TargetStep>(rows.step(rows.at(place.steps, 0)))) return null;
+    const element = rows.step(rows.at(place.steps, 1));
     if (!is<ElementStep>(element) || element.bound !== null || !read.access.read()) return null;
     const index = element.index;
     if (!is<Id<Slot>>(index) || !isLoop(source.slot(index))) return null;
-    const start = rows.operations.at(rows.operation(block, block.count - 2)).operation;
+    const start = rows.row(rows.operation(block, block.count - 2)).operation;
     if (!is<Write>(start) || !uses(rows, start.place, index)) return null;
     const zero = start.value;
     if (is<Id<Slot>>(zero) || !numberIs(source, zero, 0) || !unitStep(source, loop, index)) return null;
     if (!compare.relation.same(relationLess) || !uses(rows, compare.left, index)) return null;
     const limit = compare.right;
-    const item = wholeSlot(rows.places.at(write.place));
+    const item = wholeSlot(rows.place(write.place));
     if (item === null || source.addressed(item) || source.boxed(item) || source.addressed(read.result)) return null;
     const from = write.value;
     if (!is<Id<Slot>>(from) || !from.same(read.result) || !homes.receiver(item).same(item)) return null;
@@ -275,13 +275,13 @@ function traversal(source: Source, homes: Homes, block: Block, loop: Loop): Walk
         return new Walk(root, item, round, 1);
     }
     if (!is<ListShape>(shape) || shape.packed || block.count < 6) return null;
-    const length = rows.operations.at(rows.operation(block, block.count - 4)).operation;
+    const length = rows.row(rows.operation(block, block.count - 4)).operation;
     if (!is<Call>(length)) return null;
     const target = length.target;
     if (!is<BuiltInTarget>(target) || !target.operation.same(builtCount)) return null;
-    const store = rows.operations.at(rows.operation(block, block.count - 3)).operation;
+    const store = rows.row(rows.operation(block, block.count - 3)).operation;
     if (!is<Write>(store)) return null;
-    const count = wholeSlot(rows.places.at(store.place));
+    const count = wholeSlot(rows.place(store.place));
     if (count === null || !isLoop(source.slot(count)) || !uses(rows, limit, count)) return null;
     return new Walk(root, item, round, 4);
 }
@@ -294,19 +294,19 @@ export class Walks {
     private items: Uint32Vector;
 
     constructor(source: Source, homes: Homes) {
-        const rows: borrow<BodyRows> = source.code.body.rows;
-        const count = rows.loops.count();
-        const allOperations = rows.operations.count();
+        const rows: borrow<Body> = source.code.body;
+        const count = rows.loopCount();
+        const allOperations = rows.operationCount();
         this.skip = zeros(count === 0 ? 0 : allOperations);
         this.lists = zeros(count);
         this.items = zeros(count);
         if (count === 0) return;
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-            const scope = rows.operations.at(id).operation;
+            const scope = rows.row(id).operation;
             if (!is<Scope>(scope) || scope.body.count < 3) continue;
             const block = scope.body;
             const last = block.count - 1;
-            const loop = rows.operations.at(rows.operation(block, last)).operation;
+            const loop = rows.row(rows.operation(block, last)).operation;
             if (!is<Loop>(loop)) continue;
             const walk = traversal(source, homes, block, loop);
             if (walk === null) continue;

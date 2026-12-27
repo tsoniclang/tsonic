@@ -85,7 +85,7 @@ function translate(program: Program, layout: Layout, links: Links, runtime: mut<
         if (is<Refusal>(tree)) return tree;
         if (is<InternalError>(tree)) return move(tree);
         const printed = printModule(tree);
-        const module = program.rows.modules.at(links.modules.at(file).module);
+        const module = program.module(links.modules.at(file).module);
         appendRow(files, new JavaScriptFile(links.modules.at(file).path, printed.text, module.language() ? null : module.path, printed.mappings));
     }
     return move(files);
@@ -120,7 +120,7 @@ export function emitProject(program: Program, options: JavaScriptOptions): JavaS
     if (application) {
         const main = rowAt(publications.rows, 0);
         // The body of an `async` function has no result itself, so the signature says it.
-        const result = program.types.at(program.rows.instances.at(main.instance).signature.result).shape;
+        const result = program.types.at(program.instance(main.instance).signature.result).shape;
         const waits = is<LibraryType>(result) && result.family.same(libraryTask);
         appendRow(files, startModule(rowAt(exports, 0), waits));
     }

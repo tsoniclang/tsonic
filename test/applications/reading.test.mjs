@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compileClient } from "@tsonic/host/build";
+
+test("only a direct successful Next can consume the expression without a statement", async () => {
+    const api = await compileClient("test/applications/reading.ts", { hostRoots: ["test/program/ownership/ticket.tsonic.ts"] });
+    const program = api.ticketProgram();
+    assert.equal(api.expressionInputs(program, 4), 0);
+    assert.equal(api.expressionInputs(program, 5), 1);
+    assert.equal(api.expressionInputs(program, 10), 0);
+    assert.equal(api.expressionInputs(program, 11), 1);
+    assert.equal(api.immediate(program, 4), 5);
+    assert.equal(api.immediate(program, 10), 11);
+    assert.equal(api.immediate(program, 5), null);
+    assert.equal(api.immediate(program, 6), null);
+    assert.equal(api.immediate(program, 11), null);
+});

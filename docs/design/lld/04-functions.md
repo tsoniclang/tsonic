@@ -11,6 +11,7 @@ P0 “Operations” and “Results” supply operand order, checks, effects and 
 | emit/frame/storage | JS expressions for each slot and key | |
 | emit/slots/levels | native lexical blocks | source scope checks |
 | emit/slots/plan | bindings and protection from P24 `project` regions, exits and cases | route construction |
+| emit/control/next | immediate consumer only on a direct Next without intervening actions in every completing context | destination of each start |
 | emit/control/depth | iterative traversal of nested blocks | language limits |
 | emit/slots/homes | for each slot the block and the operation where it is declared, and whether it is a constant | |
 | emit/slots/variable | for each operation or `try` the slots that are declared before it | where a slot belongs: `emit/slots/homes` |

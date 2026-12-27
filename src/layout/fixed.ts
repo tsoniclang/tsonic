@@ -12,7 +12,6 @@ import { type Operand, type Place, type PlaceId, SharedStep, TargetStep } from "
 import { isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { Split } from "@core/operations/split";
 import { Borrow, Copy, Write } from "@core/operations/transfer";
-import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { CallSignature } from "@core/storage/signature";
 import { familyList, familyMap } from "@types/builtins/operations";
@@ -73,7 +72,7 @@ export class FixedTypes {
         if (is<ObjectShape>(shape)) {
             const fields = shape.fields;
             for (let position: uint32 = 0; position < fields.count; position += 1) {
-                this.contain(type, program.rows.fields.at(program.rows.pool.at(fields, position)).type);
+                this.contain(type, program.field(program.at(fields, position)).type);
             }
         } else if (is<ArrayShape>(shape)) this.contain(type, shape.element);
         else if (is<ListShape>(shape)) this.contain(type, shape.element);
@@ -103,14 +102,14 @@ export class FixedTypes {
     }
 
     private body(this: mut<FixedTypes>, program: Program, shapes: Shapes, body: Body): void {
-        const order = written(body.rows, body.root);
+        const order = written(body, body.root);
         const shown = handedOut(body);
         // Slots with an object that is not complete yet. The one of a constructor stays so in the whole body.
-        let building = zeros(body.rows.slots.count());
+        let building = zeros(body.slotCount());
         for (let position: uint32 = 0; position < order.count(); position += 1) {
-            const operation = body.rows.operations.at(order.at(position)).operation;
+            const operation = body.row(order.at(position)).operation;
             if (is<Begin>(operation)) {
-                const kept = shown && isResult(body.rows.slots.at(operation.result));
+                const kept = shown && isResult(body.slot(operation.result));
                 building.replace(operation.result.position, kept ? 0 : 1);
             }
             else if (is<Complete>(operation)) building.replace(operation.object.position, 0);
@@ -133,23 +132,23 @@ export class FixedTypes {
 
     // The halves are loans of the elements.
     private split(this: mut<FixedTypes>, body: Body, split: Split): void {
-        const row = body.rows.slots.at(split.source);
+        const row = body.slot(split.source);
         if (row.content.mutable()) this.changed.replace(row.type.position, 1);
     }
 
     // The object that directly contains the storage of the place.
     private change(this: mut<FixedTypes>, program: Program, shapes: Shapes, body: Body, id: PlaceId): void {
-        const place = body.rows.places.at(id);
-        const root = rootType(program, body.rows, place);
-        const depth = storageDepth(body.rows, shapes, place, root);
+        const place = body.place(id);
+        const root = rootType(program, body, place);
+        const depth = storageDepth(body, shapes, place, root);
         if (depth === 0) return;
-        const last = stepAt(body.rows, place, depth - 1);
+        const last = stepAt(body, place, depth - 1);
         if (is<TargetStep>(last)) return;
         // Each member can be the object.
         for (let position: uint32 = 0; is<SharedStep>(last) && position < last.fields.count; position += 1) {
-            this.changed.replace(body.rows.members.at(body.rows.pool.at(last.fields, position)).member.position, 1);
+            this.changed.replace(body.member(body.at(last.fields, position)).member.position, 1);
         }
-        this.changed.replace(typeAfter(body.rows, place, depth - 1, root).position, 1);
+        this.changed.replace(typeAfter(body, place, depth - 1, root).position, 1);
     }
 
     private compare(this: mut<FixedTypes>, program: Program, shapes: Shapes, body: Body, compare: Compare): void {
@@ -162,43 +161,43 @@ export class FixedTypes {
     // A copy of a handle is the same object, so its copies stay equal.
     private identity(this: mut<FixedTypes>, program: Program, shapes: Shapes, body: Body, operand: Operand): void {
         if (!is<Id<Place>>(operand)) throw new Error("Expected a place for an identity comparison");
-        const place = body.rows.places.at(operand);
-        const type = typeAfter(body.rows, place, place.steps.count, rootType(program, body.rows, place));
+        const place = body.place(operand);
+        const type = typeAfter(body, place, place.steps.count, rootType(program, body, place));
         if (!is<HandleShape>(shapes.at(type))) this.changed.replace(type.position, 1);
     }
 
     // Code that sees an interface can reach every class behind it, and what its functions take and return.
     private views(this: mut<FixedTypes>, program: Program): void {
-        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
-            const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
+        for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
+            const delivery = program.delivery(new Id<DeliveryKey>(position));
             this.inside.connect(delivery.seen.position, delivery.concrete.position);
             for (let member: uint32 = 0; member < delivery.functions.count; member += 1) {
-                const instance = program.rows.pool.at(delivery.functions, member);
-                this.reach(program, delivery.seen, program.rows.instances.at(instance).signature);
+                const instance = program.at(delivery.functions, member);
+                this.reach(program, delivery.seen, program.instance(instance).signature);
             }
         }
     }
 
     private reach(this: mut<FixedTypes>, program: Program, seen: TypeId, signature: CallSignature): void {
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-            this.inside.connect(seen.position, program.rows.inputs.at(program.rows.pool.at(signature.inputs, position)).type.position);
+            this.inside.connect(seen.position, program.input(program.at(signature.inputs, position)).type.position);
         }
         this.inside.connect(seen.position, signature.result.position);
     }
 
     private boundary(this: mut<FixedTypes>, program: Program): void {
-        for (let position: uint32 = 0; position < program.rows.externals.count(); position += 1) {
-            this.visible(program, program.rows.externals.at(new Id<ExternalKey>(position)).signature);
+        for (let position: uint32 = 0; position < program.externals(); position += 1) {
+            this.visible(program, program.external(new Id<ExternalKey>(position)).signature);
         }
-        for (let position: uint32 = 0; position < program.rows.entries.count(); position += 1) {
-            const entry = program.rows.entries.at(new Id<Entry>(position));
-            this.visible(program, program.rows.instances.at(entry.instance).signature);
+        for (let position: uint32 = 0; position < program.entries(); position += 1) {
+            const entry = program.entry(position);
+            this.visible(program, program.instance(entry.instance).signature);
         }
     }
 
     private visible(this: mut<FixedTypes>, program: Program, signature: CallSignature): void {
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-            this.outside.replace(program.rows.inputs.at(program.rows.pool.at(signature.inputs, position)).type.position, 1);
+            this.outside.replace(program.input(program.at(signature.inputs, position)).type.position, 1);
         }
         this.outside.replace(signature.result.position, 1);
     }
@@ -210,17 +209,17 @@ function open(program: Program, shape: Shape): boolean {
     if (!is<ObjectShape>(shape)) return false;
     const fields = shape.fields;
     for (let position: uint32 = 0; position < fields.count; position += 1) {
-        if (!program.rows.fields.at(program.rows.pool.at(fields, position)).frozen) return true;
+        if (!program.field(program.at(fields, position)).frozen) return true;
     }
     return false;
 }
 
 // The object that a constructor builds, or null in another function.
 function constructed(body: Body): SlotId | null {
-    const allOperations = body.rows.operations.count();
+    const allOperations = body.operationCount();
     for (let position: uint32 = 0; position < allOperations; position += 1) {
-        const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) return operation.result;
+        const operation = body.row(new Id<OperationRow>(position)).operation;
+        if (is<Begin>(operation) && isResult(body.slot(operation.result))) return operation.result;
     }
     return null;
 }
@@ -229,9 +228,9 @@ function constructed(body: Body): SlotId | null {
 function handedOut(body: Body): boolean {
     const result = constructed(body);
     if (result === null) return false;
-    const allOperations = body.rows.operations.count();
+    const allOperations = body.operationCount();
     for (let position: uint32 = 0; position < allOperations; position += 1) {
-        const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+        const operation = body.row(new Id<OperationRow>(position)).operation;
         if (is<Copy>(operation)) {
             if (whole(body, operation.place, result)) return true;
         } else if (is<Borrow>(operation)) {
@@ -242,14 +241,14 @@ function handedOut(body: Body): boolean {
 }
 
 function whole(body: Body, id: PlaceId, slot: SlotId): boolean {
-    const place = body.rows.places.at(id);
+    const place = body.place(id);
     const root = place.root;
     return place.steps.count === 0 && is<Id<Slot>>(root) && root.same(slot);
 }
 
 // The first write of a field while the object is built.
 function construction(body: Body, building: Uint32Vector, id: PlaceId): boolean {
-    const place = body.rows.places.at(id);
+    const place = body.place(id);
     const root = place.root;
     return is<Id<Slot>>(root) && place.steps.count === 1 && building.at(root.position) !== 0;
 }

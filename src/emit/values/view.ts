@@ -49,7 +49,7 @@ export function memberName(layout: Layout, seen: TypeId, position: uint32): stri
 }
 
 export function viewName(program: Program, id: DeliveryId): string {
-    const shown = program.rows.classLayout(program.rows.deliveries.at(id).concrete);
+    const shown = program.classLayout(program.delivery(id).concrete);
     return shown === null ? "view" : concat(shown.name, "_view");
 }
 

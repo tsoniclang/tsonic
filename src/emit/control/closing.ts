@@ -33,15 +33,15 @@ export class Closing {
 
     constructor(source: Source, outline: Outline, exits: Exits) {
         const code: borrow<Verified> = source.code;
-        const allOperations = code.body.rows.operations.count();
+        const allOperations = code.body.operationCount();
         this.handlers = zeros(allOperations);
         this.waits = zeros(allOperations);
         this.needed = false;
-        this.left = zeros(code.body.rows.loops.count());
-        this.continued = zeros(code.body.rows.loops.count());
+        this.left = zeros(code.body.loopCount());
+        this.continued = zeros(code.body.loopCount());
         this.closing = null;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const operation = code.body.rows.operations.at(id).operation;
+            const operation = code.body.row(id).operation;
             if (!source.form.waits && is<Yield>(operation)) this.outward(code, source.releases, outline, exits, id);
         }
         if (this.needed) this.transfers(code, outline);
@@ -49,13 +49,13 @@ export class Closing {
 
     // A finalizer that runs because of the closing can leave to a loop outside of it. That ends the closing.
     private transfers(this: mut<Closing>, code: Verified, outline: Outline): void {
-        const allOperations = code.body.rows.operations.count();
+        const allOperations = code.body.operationCount();
         let finalizers = zeros(allOperations);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (this.waits.at(id.position) !== 0) findFinalizers(code, outline, id, finalizers);
         }
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const operation = code.body.rows.operations.at(id).operation;
+            const operation = code.body.row(id).operation;
             if (!is<Leave>(operation)) continue;
             const exit = operation.exit;
             if (is<BreakExit>(exit) && crosses(code, outline, finalizers, id, exit.loop)) this.left.replace(exit.loop.position, 1);
@@ -69,7 +69,7 @@ export class Closing {
         let block = outline.spot(wait).block;
         while (block !== 0) {
             const owner = new Id<OperationRow>(outline.owner(block) - 1);
-            const operation = code.body.rows.operations.at(owner).operation;
+            const operation = code.body.row(owner).operation;
             if (is<Scope>(operation) && closeThrows(code, releases, exits, wait, operation)) fails = true;
             if (is<Protect>(operation)) {
                 if (fails && operation.handler !== null && block === outline.inside(owner)) {
@@ -137,7 +137,7 @@ function findFinalizers(code: Verified, outline: Outline, wait: OperationId, fin
     let block = outline.spot(wait).block;
     while (block !== 0) {
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
-        const operation = code.body.rows.operations.at(owner).operation;
+        const operation = code.body.row(owner).operation;
         if (is<Protect>(operation) && operation.finalizer !== null && !outline.last(block)) finalizers.replace(owner.position, 1);
         block = outline.spot(owner).block;
     }
@@ -148,7 +148,7 @@ function crosses(code: Verified, outline: Outline, finalizers: Uint32Vector, id:
     let block = outline.spot(id).block;
     while (block !== 0) {
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
-        const operation = code.body.rows.operations.at(owner).operation;
+        const operation = code.body.row(owner).operation;
         if (is<Loop>(operation) && operation.mark.same(loop)) return false;
         if (finalizers.at(owner.position) !== 0 && outline.last(block)) return true;
         block = outline.spot(owner).block;

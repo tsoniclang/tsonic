@@ -45,11 +45,11 @@ function limited(program: Program, layout: Layout, module: OutputModule): Refusa
 }
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
-    const code: borrow<Verified> = program.rows.instances.at(id).code;
-    link.begin(program, program.rows.instances.at(id).origin);
-    const source = new Source(program, layout, code, layout.bodies.instance(id), program.rows.instances.at(id).form);
+    const code: borrow<Verified> = program.instance(id).code;
+    link.begin(program, program.instance(id).origin);
+    const source = new Source(program, layout, code, layout.bodies.instance(id), program.instance(id).form);
     const plan = new Plan(source);
-    let frame = new Frame(link, code.body.rows.slots.count());
+    let frame = new Frame(link, code.body.slotCount());
     const written = writeBody(frame, source, plan);
     const binding = link.instance(program, id);
     functionNote(link.tree, program, id, binding);
@@ -57,7 +57,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
 }
 
 function writeGlobal(link: mut<Link>, program: Program, layout: Layout, id: ModuleConstantId): void {
-    const row = program.rows.moduleConstants.at(id);
+    const row = program.constant(id);
     link.begin(program, row.origin);
     const value = newConstant(link, program, layout, row.value);
     const binding = link.constantBinding(program, id);
@@ -98,11 +98,11 @@ function writeAll(link: mut<Link>, program: Program, layout: Layout, module: Out
 function nameAt(program: Program, module: OutputModule, origin: Origin): string {
     for (let position: uint32 = 0; position < module.members.functions.count(); position += 1) {
         const id = module.members.functions.at(position);
-        if (program.rows.instances.at(id).origin.node.same(origin.node)) return textOfInstance(program, id);
+        if (program.instance(id).origin.node.same(origin.node)) return textOfInstance(program, id);
     }
     for (let position: uint32 = 0; position < module.members.constants.count(); position += 1) {
         const id = module.members.constants.at(position);
-        if (program.rows.moduleConstants.at(id).origin.node.same(origin.node)) return constantName(program, id);
+        if (program.constant(id).origin.node.same(origin.node)) return constantName(program, id);
     }
     return "a module";
 }

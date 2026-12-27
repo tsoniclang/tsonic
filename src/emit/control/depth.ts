@@ -1,5 +1,5 @@
 import type { Block } from "@core/storage/block";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { ClosureBuild } from "@core/operations/build";
 import type { InstanceId } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
@@ -31,9 +31,9 @@ export function tooDeep(program: Program, bodies: BodyList, instance: InstanceId
     appendRow(open, new Level(first, bodies.code(program, first).body.root, 1));
     while (rowCount(open) !== 0) {
         const level = popRow(open);
-        const rows: borrow<BodyRows> = bodies.code(program, level.body).body.rows;
+        const rows: borrow<Body> = bodies.code(program, level.body).body;
         for (let position: uint32 = 0; position < level.block.count; position += 1) {
-            const row = rows.operations.at(rows.operation(level.block, position));
+            const row = rows.row(rows.operation(level.block, position));
             const operation = row.operation;
             if (is<ClosureBuild>(operation) && program.kernels.deviceOnly(bodies.closure(operation.body))) continue;
             const inside: List<Block> = blocksOf(operation);

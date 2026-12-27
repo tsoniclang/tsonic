@@ -1,4 +1,3 @@
-import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
 import type { InstanceId } from "@core/storage/key";
@@ -43,7 +42,7 @@ export class Publications {
     }
 
     add(this: mut<Publications>, program: Program, row: Entry): Refusal | null {
-        const origin = program.rows.instances.at(row.instance).origin;
+        const origin = program.instance(row.instance).origin;
         if (callable(row.name)) {
             return new Refusal(codeExport, "Export then under a different name for safe dynamic import", siteOf(program, origin));
         }
@@ -59,10 +58,10 @@ function refuse(message: string): Refusal { return new Refusal(codeExport, messa
 
 // The only function that the root exports under this name.
 function named(program: Program, choice: ExportName): Entry | Refusal {
-    if (choice.root.position >= program.rows.modules.count()) return refuse("Selected module is not a library root");
+    if (choice.root.position >= program.modules()) return refuse("Selected module is not a library root");
     let found: InstanceId | null = null;
-    for (let position: uint32 = 0; position < program.rows.entries.count(); position += 1) {
-        const entry = program.rows.entries.at(new Id<Entry>(position));
+    for (let position: uint32 = 0; position < program.entries(); position += 1) {
+        const entry = program.entry(position);
         if (!entry.root.same(choice.root) || entry.name !== choice.name) continue;
         if (found !== null && !found.same(entry.instance)) {
             return new Refusal(codeExport, concat("Several concrete entries for export ", choice.name), null);
@@ -70,14 +69,14 @@ function named(program: Program, choice: ExportName): Entry | Refusal {
         found = entry.instance;
     }
     if (found !== null) return new Entry(choice.root, choice.name, found);
-    const module = program.rows.modules.at(choice.root).name;
+    const module = program.module(choice.root).name;
     return refuse(concat(concat("Missing concrete function export ", choice.name), concat(" in ", module)));
 }
 
 function choose(program: Program, choice: ExportChoice): Entry | Refusal {
     if (is<ExportName>(choice)) return named(program, choice);
-    if (choice.position >= program.rows.entries.count()) return refuse("Entry belongs to another checked program");
-    return program.rows.entries.at(choice);
+    if (choice.position >= program.entries()) return refuse("Entry belongs to another checked program");
+    return program.entry(choice.position);
 }
 
 // The functions that the caller can use: `main` of an application, or what was selected from the roots of a library.
@@ -87,7 +86,7 @@ export function selectExports(program: Program, options: JavaScriptOptions): Pub
     const main = program.main;
     if (main !== null) {
         if (count !== 0) return refuse("Application emission uses the selected main entry");
-        const instance = program.rows.instances.at(main);
+        const instance = program.instance(main);
         const refused = result.add(program, new Entry(instance.module, instance.name, main));
         if (refused !== null) return refused;
         return move(result);

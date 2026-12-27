@@ -27,7 +27,7 @@ export class Loans {
     constructor(program: Program, shapes: Shapes, bodies: BodyList) {
         let names = createList<PlaceLoans>();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
-            appendRow(names, new PlaceLoans(bodies.code(program, body).body.rows));
+            appendRow(names, new PlaceLoans(bodies.code(program, body)));
         }
         const flow = new LoanFlow(program, bodies);
         let edges = new LoanEdges(program, shapes, bodies, flow, names);

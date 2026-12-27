@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { Body, BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { ClosureBuild } from "@core/operations/build";
 import { Protect } from "@core/operations/control";
 import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
@@ -11,7 +11,8 @@ import { type Continuation, Release, type ScopeExit } from "@core/bodies/release
 import { isLocal, isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
-import { Inputs, partSlots, resultOf } from "@core/bodies/inputs";
+import { partSlots, resultOf } from "@core/bodies/inputs";
+import { inputSlot } from "../../layout/model/input.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { replacedBy } from "../../layout/loans/place.js";
 import { slotRoot, storageDepth, wholeSlot } from "../../layout/model/place.js";
@@ -20,6 +21,7 @@ import type { Levels } from "./levels.js";
 import { same } from "../adapters/helper.js";
 import { finished, Literals } from "./literal.js";
 import { type Outline, Spot } from "@program/rows/outline";
+import { directNext } from "../control/next.js";
 import type { Source } from "../frame/source.js";
 
 // Where a slot is declared, and how.
@@ -39,7 +41,7 @@ export class Home implements ImplicitlyCopyable {
 
 // The variable that a write of the place assigns, or null. An arm of an untagged union is the variable itself.
 function assigned(source: Source, id: PlaceId): SlotId | null {
-    const rows: borrow<BodyRows> = source.code.body.rows;
+    const rows: borrow<Body> = source.code.body;
     const place = source.place(id);
     const root = slotRoot(place);
     const depth = storageDepth(rows, source.layout.shapes, place, source.slot(root).type);
@@ -51,18 +53,18 @@ function assigned(source: Source, id: PlaceId): SlotId | null {
 
 // The slots with a write that is not followed by the return of this slot, or with a finalizer in between. A literal ends at
 // the return.
-function delayed(code: Verified, outline: Outline, literals: Literals): Uint32Vector {
-    const rows: borrow<BodyRows> = code.body.rows;
-    let result = zeros(rows.slots.count());
+function delayed(code: Verified, literals: Literals): Uint32Vector {
+    const rows: borrow<Body> = code.body;
+    let result = zeros(rows.slotCount());
     for (let position: uint32 = 0; position < code.facts.continuations.count(); position += 1) {
         const value = code.facts.continuations.at(new Id<Continuation>(position)).value;
         if (value !== null) result.replace(value.position, 1);
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const operation = rows.operations.at(id).operation;
+        const operation = rows.row(id).operation;
         if (literals.has(id)) {
             const built = builtObject(code.body, operation);
-            if (built === null || isResult(rows.slots.at(built))) continue;
+            if (built === null || isResult(rows.slot(built))) continue;
         }
         const other = resultOf(operation);
         if (other !== null) result.replace(other.position, 1);
@@ -71,10 +73,10 @@ function delayed(code: Verified, outline: Outline, literals: Literals): Uint32Ve
             for (let part: uint32 = 0; part < parts.count(); part += 1) result.replace(parts.at(part).position, 1);
         }
         if (!is<Write>(operation)) continue;
-        const place = rows.places.at(operation.place);
+        const place = rows.place(operation.place);
         const root = slotRoot(place);
-        const next = outline.following(rows, id);
-        const given = next === null ? null : finished(rows.operations.at(next).operation);
+        const next = directNext(code, id);
+        const given = next === null ? null : finished(rows.row(next).operation);
         if (place.steps.count !== 0 || given === null || !given.same(root)) result.replace(root.position, 1);
     }
     return move(result);
@@ -107,7 +109,7 @@ export class Homes {
 
     constructor(source: Source, outline: Outline, exits: Exits, levels: Levels) {
         const code: borrow<Verified> = source.code;
-        const slots = code.body.rows.slots.count();
+        const slots = code.body.slotCount();
         this.blocks = zeros(slots);
         this.positions = zeros(slots);
         this.writes = zeros(slots);
@@ -121,16 +123,16 @@ export class Homes {
         this.copies = zeros(slots);
         this.names = zeros(slots);
         this.placed = zeros(slots);
-        this.passed = zeros(code.body.rows.operations.count());
+        this.passed = zeros(code.body.operationCount());
         let uses = new Uses(source.releases.lists());
         this.operations(source, levels, uses);
         leaving(source, exits, levels, uses);
         this.releases(source, levels, uses);
         for (let position: uint32 = 0; position < slots; position += 1) if (this.first(code, levels, position)) this.starts.replace(position, 1);
         this.pass(source);
-        const late = delayed(code, outline, this.literals);
+        const late = delayed(code, this.literals);
         for (let position: uint32 = 0; position < slots; position += 1) {
-            if (!isResult(code.body.rows.slots.at(new Id<Slot>(position)))) continue;
+            if (!isResult(code.body.slot(new Id<Slot>(position)))) continue;
             if (this.reads.at(position) === 0 && late.at(position) === 0) this.direct.replace(position, 1);
             // The return reads it.
             this.reads.replace(position, 1);
@@ -149,13 +151,13 @@ export class Homes {
 
     // Looks for slots without a name that only pass their value on to one that is declared behind them.
     private pass(this: mut<Homes>, source: Source): void {
-        const rows: borrow<BodyRows> = source.code.body.rows;
-        for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
+        const rows: borrow<Body> = source.code.body;
+        for (let position: uint32 = 0; position < rows.slotCount(); position += 1) {
             const id = new Id<Slot>(position);
             const copy = this.copies.at(position);
             const alone = this.reads.at(position) === 1 && this.writes.at(position) === 1 && this.starts.at(position) !== 0;
             if (copy === 0 || !alone || source.name(id) !== null || source.addressed(id) || source.lent(id)) continue;
-            const value = resultOf(rows.operations.at(new Id<OperationRow>(copy - 1)).operation);
+            const value = resultOf(rows.row(new Id<OperationRow>(copy - 1)).operation);
             if (value === null || this.reads.at(value.position) !== 1 || source.lent(value)) continue;
             const taker = this.takers.at(value.position);
             const name = taker === 0 ? null : this.declared(source, new Id<OperationRow>(taker - 1));
@@ -174,11 +176,11 @@ export class Homes {
 
     // The slot that is declared by this write, or null.
     private declared(source: Source, id: OperationId): SlotId | null {
-        const rows: borrow<BodyRows> = source.code.body.rows;
-        const write = rows.operations.at(id).operation;
+        const rows: borrow<Body> = source.code.body;
+        const write = rows.row(id).operation;
         if (!is<Write>(write)) throw new Error("Expected the write that takes the value");
-        const root = wholeSlot(rows.places.at(write.place));
-        if (root === null || isResult(rows.slots.at(root))) return null;
+        const root = wholeSlot(rows.place(write.place));
+        if (root === null || isResult(rows.slot(root))) return null;
         return this.starts.at(root.position) !== 0 && this.writers.at(root.position) === id.position + 1 ? root : null;
     }
 
@@ -262,11 +264,11 @@ export class Homes {
 
     // The value of a whole slot, or of what a loan for reading refers to if the loan is the value itself.
     private copied(this: mut<Homes>, source: Source, place: Place, id: OperationId): void {
-        const rows: borrow<BodyRows> = source.code.body.rows;
+        const rows: borrow<Body> = source.code.body;
         const root = place.root;
         if (!is<Id<Slot>>(root) || place.steps.count > 1) return;
         if (place.steps.count === 1) {
-            const step = rows.steps.at(rows.pool.at(place.steps, 0));
+            const step = rows.step(rows.at(place.steps, 0));
             if (!is<TargetStep>(step) || source.slot(root).content.mutable() || !same(source.layout, step.type)) return;
         }
         this.copies.replace(root.position, id.position + 1);
@@ -274,16 +276,16 @@ export class Homes {
 
     private operations(this: mut<Homes>, source: Source, levels: Levels, uses: mut<Uses>): void {
         const code: borrow<Verified> = source.code;
-        const rows: borrow<BodyRows> = code.body.rows;
-        let inputs = new Inputs();
+        const rows: borrow<Body> = code.body;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (source.spared(id)) continue;
-            const operation = rows.operations.at(id).operation;
+            const operation = rows.row(id).operation;
             const spot = levels.operation(id);
-            inputs.read(rows, operation);
+            const inputs = code.uses(id);
             const object = this.literals.has(id) ? builtObject(code.body, operation) : null;
-            for (let input: uint32 = 0; input < inputs.count(); input += 1) {
-                const slot = inputs.at(input).slot;
+            for (let input: uint32 = 0; input < inputs.count; input += 1) {
+                const slot = inputSlot(code, code.use(code.at(inputs, input)));
+                if (slot === null) continue;
                 if (object === null || !slot.same(object)) this.use(source, slot, levels, spot);
             }
             if (object !== null && !is<Write>(operation)) this.write(object, levels, id);
@@ -294,7 +296,7 @@ export class Homes {
             if (result !== null && !this.literals.has(id)) this.write(result, levels, id);
             if (result !== null && is<Copy | Move | Borrow>(operation)) this.placed.replace(result.position, 1);
             const from = is<Copy>(operation) ? operation.place : is<Move>(operation) ? operation.place : null;
-            if (from !== null) this.copied(source, rows.places.at(from), id);
+            if (from !== null) this.copied(source, rows.place(from), id);
             if (is<Parts>(operation)) this.fill(partSlots(rows, operation), levels, id);
             const loan = replacedBy(rows, operation);
             const named = loan === null ? null : source.named(loan);
@@ -312,11 +314,11 @@ export class Homes {
 
     // A closure uses the captured place itself. If it replaces a whole variable, this is one more write.
     private captures(this: mut<Homes>, source: Source, levels: Levels, build: ClosureBuild, spot: Spot): void {
-        const rows: borrow<BodyRows> = source.code.body.rows;
+        const rows: borrow<Body> = source.code.body;
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
-            const id = rows.captures.at(rows.pool.at(build.captures, position)).source;
+            const id = rows.capture(rows.at(build.captures, position)).source;
             this.place(source, levels, id, spot);
-            const place = rows.places.at(id);
+            const place = rows.place(id);
             const root = slotRoot(place);
             if (!source.slot(root).content.owned() || source.boxed(root)) continue;
             if (storageDepth(rows, source.layout.shapes, place, source.slot(root).type) !== 0) continue;
@@ -328,12 +330,12 @@ export class Homes {
     }
 
     private place(this: mut<Homes>, source: Source, levels: Levels, id: PlaceId, spot: Spot): void {
-        const rows: borrow<BodyRows> = source.code.body.rows;
-        const place = rows.places.at(id);
+        const rows: borrow<Body> = source.code.body;
+        const place = rows.place(id);
         const root = place.root;
         if (is<Id<Slot>>(root)) this.use(source, root, levels, spot);
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-            const index = selector(rows.steps.at(rows.pool.at(place.steps, position)));
+            const index = selector(rows.step(rows.at(place.steps, position)));
             if (index !== null) this.use(source, index, levels, spot);
         }
     }
@@ -393,5 +395,5 @@ function leaving(source: Source, exits: Exits, levels: Levels, uses: mut<Uses>):
 // The object that an operation of a literal builds. `Begin` reads nothing.
 function builtObject(body: Body, operation: Operation): SlotId | null {
     if (!is<Write>(operation)) return finished(operation);
-    return slotRoot(body.rows.places.at(operation.place));
+    return slotRoot(body.place(operation.place));
 }

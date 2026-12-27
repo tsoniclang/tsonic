@@ -77,7 +77,7 @@ This is the complete inventory of source, command, build and example files, incl
 | `src` | `src/index.ts` |
 | `src/emit` | `src/emit/attributes.ts`, `src/emit/body.ts`, `src/emit/module.ts` |
 | `src/emit/adapters` | `src/emit/adapters/convert.ts`, `src/emit/adapters/helper.ts`, `src/emit/adapters/library.ts`, `src/emit/adapters/memory.ts`, `src/emit/adapters/table.ts` |
-| `src/emit/control` | `src/emit/control/closing.ts`, `src/emit/control/control.ts`, `src/emit/control/depth.ts`, `src/emit/control/part.ts`, `src/emit/control/scope.ts`, `src/emit/control/suspend.ts` |
+| `src/emit/control` | `src/emit/control/closing.ts`, `src/emit/control/control.ts`, `src/emit/control/depth.ts`, `src/emit/control/next.ts`, `src/emit/control/part.ts`, `src/emit/control/scope.ts`, `src/emit/control/suspend.ts` |
 | `src/emit/frame` | `src/emit/frame/closed.ts`, `src/emit/frame/expression.ts`, `src/emit/frame/frame.ts`, `src/emit/frame/link.ts`, `src/emit/frame/source.ts`, `src/emit/frame/storage.ts` |
 | `src/emit/operations` | `src/emit/operations/build.ts`, `src/emit/operations/call.ts`, `src/emit/operations/closure.ts`, `src/emit/operations/compute.ts`, `src/emit/operations/list.ts`, `src/emit/operations/map.ts`, `src/emit/operations/parts.ts`, `src/emit/operations/transfer.ts` |
 | `src/emit/releases` | `src/emit/releases/flags.ts`, `src/emit/releases/handler.ts`, `src/emit/releases/release.ts`, `src/emit/releases/tails.ts`, `src/emit/releases/unwind.ts` |
@@ -85,7 +85,7 @@ This is the complete inventory of source, command, build and example files, incl
 | `src/emit/values` | `src/emit/values/array.ts`, `src/emit/values/constant.ts`, `src/emit/values/lock.ts`, `src/emit/values/number.ts`, `src/emit/values/pattern.ts`, `src/emit/values/place.ts`, `src/emit/values/shared.ts`, `src/emit/values/slice.ts`, `src/emit/values/text.ts`, `src/emit/values/union.ts`, `src/emit/values/unknown.ts`, `src/emit/values/view.ts` |
 | `src/layout` | `src/layout/counts.ts`, `src/layout/layout.ts` |
 | `src/layout/loans` | `src/layout/loans/addresses.ts`, `src/layout/loans/forms.ts`, `src/layout/loans/place.ts` |
-| `src/layout/model` | `src/layout/model/memory.ts`, `src/layout/model/place.ts`, `src/layout/model/shape.ts`, `src/layout/model/union.ts`, `src/layout/model/view.ts` |
+| `src/layout/model` | `src/layout/model/input.ts`, `src/layout/model/memory.ts`, `src/layout/model/place.ts`, `src/layout/model/shape.ts`, `src/layout/model/union.ts`, `src/layout/model/view.ts` |
 | `src/printer` | `src/printer/code.ts`, `src/printer/mapping.ts`, `src/printer/module.ts`, `src/printer/names.ts`, `src/printer/numbers.ts`, `src/printer/repeats.ts`, `src/printer/strength.ts`, `src/printer/words.ts`, `src/printer/writer.ts` |
 | `src/project` | `src/project/declarations.ts`, `src/project/emission.ts`, `src/project/files.ts`, `src/project/manifest.ts`, `src/project/start.ts`, `src/project/types.ts` |
 | `src/runtime` | `src/runtime/catalog.ts`, `src/runtime/fault.mjs`, `src/runtime/files.ts`, `src/runtime/release.mjs` |

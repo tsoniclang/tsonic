@@ -47,13 +47,13 @@ function passing(layout: Layout, node: uint32, place: boolean): string {
 }
 
 function describe(program: Program, layout: Layout, links: Links, row: Entry): JavaScriptExport {
-    const instance = program.rows.instances.at(row.instance);
+    const instance = program.instance(row.instance);
     const body = layout.bodies.instance(row.instance);
     let parameters = createList<string>();
     const count = instance.signature.inputs.count;
     for (let position: uint32 = 0; position < count; position += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(instance.signature.inputs, position));
-        const slot = instance.code.body.rows.pool.at(instance.code.body.inputs, position);
+        const input = program.input(program.at(instance.signature.inputs, position));
+        const slot = instance.code.body.at(instance.code.body.inputs, position);
         const place = replaceable(program.types, input.type, input.content.mutable());
         appendRow(parameters, passing(layout, layout.loans.slot(body, slot), place));
     }
@@ -78,7 +78,7 @@ export function bindingRows(program: Program, used: IdList<ExternalKey>, links: 
     for (let position: uint32 = 0; position < rowCount(links); position += 1) {
         const link = rowAt(links, position);
         if (link.target.specifier === "") continue;
-        appendRow(rows, new JavaScriptBinding(link.id, program.rows.externals.at(used.at(position)).name, link.target.specifier));
+        appendRow(rows, new JavaScriptBinding(link.id, program.external(used.at(position)).name, link.target.specifier));
     }
     return move(rows);
 }

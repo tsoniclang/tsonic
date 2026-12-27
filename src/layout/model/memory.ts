@@ -65,7 +65,7 @@ export class SharedMemory {
         if (form !== null && form.reference) return null;
         let total: uint32 = 0;
         for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(shape.fields, position));
+            const field = program.field(program.at(shape.fields, position));
             if (!field.content.owned()) return null;
             const size = this.measure(program, shapes, field.type, depth + 1);
             if (size === null) return null;

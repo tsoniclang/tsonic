@@ -34,7 +34,7 @@ class Visible {
     private several(this: mut<Visible>, program: Program, type: TypeId, shape: Shape): void {
         if (is<ObjectShape>(shape) && shape.form === null) {
             for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-                this.add(program.rows.fields.at(program.rows.pool.at(shape.fields, position)).type);
+                this.add(program.field(program.at(shape.fields, position)).type);
             }
         } else if (is<UnionShape>(shape)) {
             for (let position: uint32 = 0; position < shape.count; position += 1) this.add(program.types.alternative(type, position));
@@ -74,11 +74,11 @@ class Visible {
 // Why code outside cannot call an exported function, or null.
 export function checkEntries(program: Program, layout: Layout, entries: List<Entry>): Refusal | null {
     for (let position: uint32 = 0; position < rowCount(entries); position += 1) {
-        const instance = program.rows.instances.at(rowAt(entries, position).instance);
+        const instance = program.instance(rowAt(entries, position).instance);
         const signature = instance.signature;
         let visible = new Visible(program.types.count());
         for (let input: uint32 = 0; input < signature.inputs.count; input += 1) {
-            visible.add(program.rows.inputs.at(program.rows.pool.at(signature.inputs, input)).type);
+            visible.add(program.input(program.at(signature.inputs, input)).type);
         }
         visible.add(signature.result);
         const found = visible.marked(program, layout);

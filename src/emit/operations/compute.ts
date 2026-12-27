@@ -30,21 +30,21 @@ function compared(frame: mut<Frame>, source: Source, compare: Compare, value: Op
     const subject = compare.subject;
     if (!is<PlainSubject>(subject) || !subject.same(compareIdentity) || !is<Id<Place>>(value)) return result;
     const place = source.place(value);
-    const type = typeAfter(source.code.body.rows, place, place.steps.count, source.rootType(place));
+    const type = typeAfter(source.code.body, place, place.steps.count, source.rootType(place));
     return is<ViewShape>(source.layout.shapes.at(type)) ? member(frame.link.tree, result, "value") : result;
 }
 
 // Whether the operation names this type. It can name none.
 function names(source: Source, operation: Test, type: TypeId): boolean {
     for (let position: uint32 = 0; position < operation.arms.count; position += 1) {
-        if (source.code.body.rows.pool.at(operation.arms, position).same(type)) return true;
+        if (source.code.body.at(operation.arms, position).same(type)) return true;
     }
     return false;
 }
 
 function test(frame: mut<Frame>, source: Source, operation: Test): ExpressionId {
     const place = source.place(operation.place);
-    const union = typeAfter(source.code.body.rows, place, place.steps.count, source.rootType(place));
+    const union = typeAfter(source.code.body, place, place.steps.count, source.rootType(place));
     let value = placeValue(frame, source, operation.place);
     const arms = operation.arms;
     if (arms.count === 0 || !is<UnionShape>(source.layout.shapes.at(union))) {
@@ -53,12 +53,12 @@ function test(frame: mut<Frame>, source: Source, operation: Test): ExpressionId 
         if (is<Id<Slot>>(root) && source.nested(root) && !frame.stable(value)) frame.statement(new Evaluate(value));
         return frame.link.tree.expressions.add(new TruthLiteral(names(source, operation, union)));
     }
-    const twice = arms.count > 1 || testsTwice(source.layout, union, source.code.body.rows.pool.at(arms, 0));
+    const twice = arms.count > 1 || testsTwice(source.layout, union, source.code.body.at(arms, 0));
     // A variable cannot change inside one expression.
     if (twice && !is<Reference>(frame.link.tree.expressions.at(value))) value = frame.keep(value, null);
-    let result = active(frame.link.tree, source.layout, union, value, source.code.body.rows.pool.at(arms, 0));
+    let result = active(frame.link.tree, source.layout, union, value, source.code.body.at(arms, 0));
     for (let position: uint32 = 1; position < arms.count; position += 1) {
-        const next = active(frame.link.tree, source.layout, union, value, source.code.body.rows.pool.at(arms, position));
+        const next = active(frame.link.tree, source.layout, union, value, source.code.body.at(arms, position));
         result = binary(frame.link.tree, operatorOr, result, next);
     }
     return result;

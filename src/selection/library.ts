@@ -204,7 +204,7 @@ export function places(program: Program, external: External): uint32 {
     const signature = external.signature;
     let result: uint32 = replaceable(program.types, signature.result, signature.content.mutable()) ? 1 : 0;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+        const input = program.input(program.at(signature.inputs, position));
         if (replaceable(program.types, input.type, input.content.mutable())) result += 1;
     }
     return result;
@@ -248,7 +248,7 @@ export class FunctionLinks {
         }
         this.starts.append(rowCount(supplied.fields));
         this.native = new NativeValues(program, shapes, this.conversions);
-        this.positions = zeros(program.rows.externals.count());
+        this.positions = zeros(program.externals());
     }
 
     at(external: ExternalId): FunctionLink {
@@ -261,10 +261,10 @@ export class FunctionLinks {
     direct(program: Program, id: ExternalId): boolean {
         const link = this.at(id);
         if (!link.form.same(formNative) || !link.target.access.same(accessNamed) || link.member !== null) return false;
-        const signature = program.rows.externals.at(id).signature;
+        const signature = program.external(id).signature;
         if (this.native.changes(signature.result) && !replaceable(program.types, signature.result, signature.content.mutable())) return false;
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+            const input = program.input(program.at(signature.inputs, position));
             if (this.native.changes(input.type) && !replaceable(program.types, input.type, input.content.mutable())) return false;
         }
         return true;
@@ -313,7 +313,7 @@ function wanted(program: Program, external: External, link: FunctionLink): uint3
 function lendsTask(program: Program, external: External, native: NativeValues): boolean {
     const signature = external.signature;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+        const input = program.input(program.at(signature.inputs, position));
         if (!input.content.owned() && !input.content.mutable() && native.holdsTask(input.type)) return true;
     }
     return false;
@@ -328,7 +328,7 @@ export function selectLinks(program: Program, shapes: Shapes, used: IdList<Exter
     let links = new FunctionLinks(program, shapes, supplied);
     for (let position: uint32 = 0; position < used.count(); position += 1) {
         const id = used.at(position);
-        const external = program.rows.externals.at(id);
+        const external = program.external(id);
         const found = supply.at(position);
         let problem: string | null = null;
         if (found === null) problem = " has no link";

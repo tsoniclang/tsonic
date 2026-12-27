@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { DeliveryKey } from "@core/storage/key";
 import type { Cleanup, Field } from "@core/storage/layout";
 import { ElementStep, FieldStep, SharedStep, TargetStep } from "@core/storage/place";
@@ -26,8 +26,8 @@ export const loanCapture: uint32 = 2;
 export const loanName: uint32 = 3;
 export const loanTemporary: uint32 = 4;
 
-function slotRole(program: Program, rows: BodyRows, names: PlaceLoans, id: SlotId): uint32 {
-    const slot = rows.slots.at(id);
+function slotRole(program: Program, rows: Body, names: PlaceLoans, id: SlotId): uint32 {
+    const slot = rows.slot(id);
     if (!replaceable(program.types, slot.type, slot.content.mutable())) return loanValue;
     // A capture that gets another loan is a variable like any other.
     if (is<CaptureSlot>(slot.role) && !names.written(id)) return loanCapture;
@@ -38,8 +38,8 @@ function slotRole(program: Program, rows: BodyRows, names: PlaceLoans, id: SlotI
 function loanRoles(program: Program, bodies: BodyList, flow: LoanFlow, names: List<PlaceLoans>): Uint32Vector {
     let roles = zeros(flow.nodes.count());
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
-        const rows: borrow<BodyRows> = bodies.code(program, body).body.rows;
-        for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
+        const rows: borrow<Body> = bodies.code(program, body).body;
+        for (let position: uint32 = 0; position < rows.slotCount(); position += 1) {
             const id = new Id<Slot>(position);
             const role = slotRole(program, rows, rowAt(names, body), id);
             roles.replace(flow.nodes.slot(body, id), role);
@@ -47,7 +47,7 @@ function loanRoles(program: Program, bodies: BodyList, flow: LoanFlow, names: Li
     }
     for (let position: uint32 = 0; position < program.rows.fields.count(); position += 1) {
         const id = new Id<Field>(position);
-        const field = program.rows.fields.at(id);
+        const field = program.field(id);
         if (!replaceable(program.types, field.type, field.content.mutable())) roles.replace(flow.nodes.field(id), loanValue);
     }
     // The hook of a type gets the object from `emit/release`.
@@ -72,9 +72,9 @@ class Lent {
 }
 
 function lentPlace(program: Program, shapes: Shapes, bodies: BodyList, keys: mut<Keys>, lent: LentPlace): Lent {
-    const rows: borrow<BodyRows> = bodies.code(program, lent.body).body.rows;
-    const place = rows.places.at(lent.place);
-    const root = rows.slots.at(slotRoot(place)).type;
+    const rows: borrow<Body> = bodies.code(program, lent.body).body;
+    const place = rows.place(lent.place);
+    const root = rows.slot(slotRoot(place)).type;
     const depth = storageDepth(rows, shapes, place, root);
     if (depth === 0) return new Lent(false, true, keys.constant("0"));
     const last = stepAt(rows, place, depth - 1);
@@ -82,7 +82,7 @@ function lentPlace(program: Program, shapes: Shapes, bodies: BodyList, keys: mut
     if (is<ElementStep>(last)) return new Lent(false, false, keyVaries);
     if (!is<FieldStep>(last)) return new Lent(false, false, keys.constant(is<SharedStep>(last) ? last.name : "value"));
     const field = fieldAt(program, shapes, typeAfter(rows, place, depth - 1, root), last.position);
-    return new Lent(false, false, keys.constant(program.rows.fields.at(field).name));
+    return new Lent(false, false, keys.constant(program.field(field).name));
 }
 
 // The edges between loans that pass an address on in JavaScript, and what is known where a loan begins.
@@ -123,8 +123,8 @@ export class LoanEdges {
 
     // A value that is not a loan for change is put into an array if the functions of the interface need an address.
     private views(this: mut<LoanEdges>, program: Program, flow: LoanFlow): void {
-        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
-            const view = flow.nodes.view(program.rows.deliveries.at(new Id<DeliveryKey>(position)).seen);
+        for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
+            const view = flow.nodes.view(program.delivery(new Id<DeliveryKey>(position)).seen);
             if (view === null) throw new Error("Missing interface");
             let stored = flow.owned(view);
             for (let edge = flow.firstTo(view); edge !== 0; edge = flow.nextTo(edge)) if (this.value(flow.edge(edge - 1).from)) stored = true;

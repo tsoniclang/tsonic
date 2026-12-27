@@ -35,7 +35,7 @@ export class OutputModules {
     private positions: Uint32Vector;
 
     constructor(program: Program, publications: List<Entry>, reach: Reach) {
-        const count = program.rows.modules.count();
+        const count = program.modules();
         this.rows = createList<OutputModule>();
         this.positions = zeros(count);
         let groups = new ReachedModules(program, reach);

@@ -11,7 +11,7 @@ import type { Link } from "./frame/link.js";
 import type { Source } from "./frame/source.js";
 
 export function functionNote(tree: mut<Tree>, program: Program, id: InstanceId, binding: Id<Binding>): void {
-    const row = program.attributes.find(program.rows.instances.at(id).origin, attrDeprecated);
+    const row = program.attributes.find(program.instance(id).origin, attrDeprecated);
     if (row !== null) tree.deprecate(binding, program.attributes.text(row));
 }
 
@@ -19,7 +19,7 @@ export function inputNote(tree: mut<Tree>, source: Source, position: uint32, bin
     if (source.body >= source.layout.bodies.instances) return;
     const program: borrow<Program> = source.program;
     if (program.attributes.count() === 0) return;
-    const origin = program.rows.instances.at(new Id<InstanceKey>(source.body)).origin;
+    const origin = program.instance(new Id<InstanceKey>(source.body)).origin;
     const row = program.attributes.parameter(origin, position, attrDeprecated);
     if (row !== null) tree.deprecate(binding, program.attributes.text(row));
 }

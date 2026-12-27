@@ -63,7 +63,7 @@ export function passedKey(tree: mut<Tree>, address: Address): ExpressionId {
 }
 
 export function fieldRow(source: Source, type: TypeId, position: uint32): Field {
-    return source.program.rows.fields.at(fieldAt(source.program, source.layout.shapes, type, position));
+    return source.program.field(fieldAt(source.program, source.layout.shapes, type, position));
 }
 
 function fieldNode(source: Source, type: TypeId, position: uint32): uint32 {
@@ -123,7 +123,7 @@ export function operand(frame: mut<Frame>, source: Source, value: Operand): Expr
 }
 
 function typeBefore(source: Source, place: Place, position: uint32): TypeId {
-    return typeAfter(source.code.body.rows, place, position, source.rootType(place));
+    return typeAfter(source.code.body, place, position, source.rootType(place));
 }
 
 function rootReached(frame: mut<Frame>, source: Source, place: Place): Reached {
@@ -140,7 +140,7 @@ function rootReached(frame: mut<Frame>, source: Source, place: Place): Reached {
 function walk(frame: mut<Frame>, source: Source, place: Place, count: uint32): Reached {
     let reached = rootReached(frame, source, place);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const step = stepAt(source.code.body.rows, place, position);
+        const step = stepAt(source.code.body, place, position);
         const value = is<TargetStep>(step) ? referent(frame, source, place, position, reached) : follow(frame, source, step, typeBefore(source, place, position), reached.value);
         reached = new Reached(value, reached.value);
     }
@@ -219,7 +219,7 @@ function heldAddress(frame: mut<Frame>, source: Source, place: Place, position: 
         if (known !== null) return new Address(reached.value, null, known);
         return new Address(reached.value, source.nested(root) ? frame.next() : frame.storage.key(root), null);
     }
-    const step = stepAt(source.code.body.rows, place, position - 1);
+    const step = stepAt(source.code.body, place, position - 1);
     if (!is<FieldStep>(step)) throw new Error("Only a slot or a field holds a loan");
     const type = typeBefore(source, place, position - 1);
     const node = fieldNode(source, type, step.position);
@@ -260,7 +260,7 @@ export function storageNode(source: Source, id: PlaceId): uint32 | null {
     const place = source.place(id);
     const count = place.steps.count;
     if (count === 0) return source.node(slotRoot(place));
-    const step = stepAt(source.code.body.rows, place, count - 1);
+    const step = stepAt(source.code.body, place, count - 1);
     return is<FieldStep>(step) ? fieldNode(source, typeBefore(source, place, count - 1), step.position) : null;
 }
 
@@ -280,7 +280,7 @@ export function stored(frame: mut<Frame>, source: Source, id: PlaceId): Stored {
     const place = source.place(id);
     const count = place.steps.count;
     const reached = walk(frame, source, place, count);
-    if (count !== 0 && !is<FieldStep>(stepAt(source.code.body.rows, place, count - 1))) return new Stored(reached.value, null);
+    if (count !== 0 && !is<FieldStep>(stepAt(source.code.body, place, count - 1))) return new Stored(reached.value, null);
     const address = heldAddress(frame, source, place, count, reached);
     return new Stored(reached.value, address === null ? null : address.key);
 }
@@ -289,7 +289,7 @@ export function stored(frame: mut<Frame>, source: Source, id: PlaceId): Stored {
 export function keyedField(source: Source, id: PlaceId): boolean {
     const place = source.place(id);
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-        const step = stepAt(source.code.body.rows, place, position);
+        const step = stepAt(source.code.body, place, position);
         if (!is<FieldStep>(step)) continue;
         const type = typeBefore(source, place, position);
         if (fieldKeyed(source, type, step.position)) return true;
@@ -306,10 +306,10 @@ export function placeValue(frame: mut<Frame>, source: Source, id: PlaceId): Expr
 // Where the place is. Two loans of it have the same address.
 export function placeAddress(frame: mut<Frame>, source: Source, id: PlaceId): Address {
     const place = source.place(id);
-    const depth = storageDepth(source.code.body.rows, source.layout.shapes, place, source.rootType(place));
+    const depth = storageDepth(source.code.body, source.layout.shapes, place, source.rootType(place));
     if (depth === 0) return new Address(frame.storage.box(slotRoot(place)), null, "0");
     const reached = walk(frame, source, place, depth - 1);
-    const step = stepAt(source.code.body.rows, place, depth - 1);
+    const step = stepAt(source.code.body, place, depth - 1);
     if (is<TargetStep>(step)) {
         const address = heldAddress(frame, source, place, depth - 1, reached);
         if (address === null) throw new Error("The loan has no address");

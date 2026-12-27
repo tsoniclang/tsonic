@@ -60,10 +60,10 @@ function arrange(frame: mut<Frame>, source: Source, homes: Homes, end: Operation
     for (let i: uint32 = 0; i < count; i += 1) ordered.append(values.at(i));
     for (let i: uint32 = 0; i < count; i += 1) {
         part = homes.priorWrite(part);
-        const write = source.code.body.rows.operations.at(part).operation;
+        const write = source.code.body.row(part).operation;
         if (!is<Write>(write)) throw new Error("Expected a record write");
         const place = source.place(write.place);
-        const field = source.code.body.rows.steps.at(source.code.body.rows.pool.at(place.steps, 0));
+        const field = source.code.body.step(source.code.body.at(place.steps, 0));
         if (!is<FieldStep>(field)) throw new Error("Expected a record field");
         ordered.replace(field.position, values.at(count - 1 - i));
     }
@@ -89,7 +89,7 @@ function elements(frame: mut<Frame>, source: Source, operation: ArrayBuild): Exp
     if (!is<ArrayShape | ListShape>(shape)) throw new Error("Expected an array or a list");
     let items = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.elements.count; position += 1) {
-        const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.elements, position));
+        const value = source.code.body.taken(source.code.body.at(operation.elements, position));
         items.append(incoming(frame, source, value, null).value);
     }
     return arrayOf(frame.link, shape, items);

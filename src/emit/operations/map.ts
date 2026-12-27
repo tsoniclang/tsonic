@@ -75,7 +75,7 @@ function clear(frame: mut<Frame>, source: Source, type: TypeId, shape: MapShape,
 export function mapCall(frame: mut<Frame>, source: Source, operation: Call, target: BuiltInTarget, inputs: mut<IdList<Expression>>): ExpressionId | null {
     const wanted: BuiltIn = target.operation;
     const map = inputs.at(0);
-    if (wanted.same(builtFound)) return foundEntry(frame, source, source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, 0)), map);
+    if (wanted.same(builtFound)) return foundEntry(frame, source, source.code.body.taken(source.code.body.at(operation.inputs, 0)), map);
     if (wanted.same(builtFirst)) return frame.link.invoke1(runtimeFirst, map);
     // The entry is a cursor, which knows its map.
     if (wanted.same(builtFollowing)) return frame.link.invoke1(runtimeFollowing, inputs.at(1));

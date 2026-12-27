@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { TypeId } from "@types/rows/type-rows";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Advance } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
@@ -50,85 +50,85 @@ export class Source {
         this.form = form;
         this.releases = new Releases(code, layout.releasing, zeros(code.facts.releases.count()));
         this.nesting = nesting(code);
-        this.captured = zeros(code.body.rows.slots.count());
-        this.kept = zeros(code.body.rows.slots.count());
-        this.pins = zeros(code.body.rows.slots.count());
-        this.iterators = zeros(form.waits ? code.body.rows.slots.count() : 0);
-        this.cursors = zeros(code.body.rows.slots.count());
-        for (let position: uint32 = 0; position < code.body.rows.slots.count(); position += 1) {
+        this.captured = zeros(code.body.slotCount());
+        this.kept = zeros(code.body.slotCount());
+        this.pins = zeros(code.body.slotCount());
+        this.iterators = zeros(form.waits ? code.body.slotCount() : 0);
+        this.cursors = zeros(code.body.slotCount());
+        for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
             const named = this.named(new Id<Slot>(position));
-            if (named !== null) this.keep(code.body.rows, named);
+            if (named !== null) this.keep(code.body, named);
         }
-        for (let position: uint32 = 0; position < code.body.rows.places.count(); position += 1) this.slices(code.body.rows, new Id<Place>(position));
+        for (let position: uint32 = 0; position < code.body.placeCount(); position += 1) this.slices(code.body, new Id<Place>(position));
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const operation = code.body.rows.operations.at(id).operation;
-            if (is<ClosureBuild>(operation)) this.captures(code.body.rows, operation);
+            const operation = code.body.row(id).operation;
+            if (is<ClosureBuild>(operation)) this.captures(code.body, operation);
             else if (is<Advance>(operation) && operation.waits) this.iterators.replace(operation.sequence.position, 1);
             else if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
-            else this.walks(code.body.rows, operation);
+            else this.walks(code.body, operation);
         }
     }
 
     // Only the dedicated loop slot is closed by JavaScript itself.
     iterator(place: PlaceId): boolean {
         if (!this.form.waits) return false;
-        const slot = wholeSlot(this.code.body.rows, place);
+        const slot = wholeSlot(this.code.body, place);
         return slot !== null && this.iterators.at(slot.position) !== 0;
     }
 
     // The entry of a loop goes from the call that gives it into the slot of the loop, and from there into temporaries.
-    private walks(this: mut<Source>, rows: BodyRows, operation: Operation): void {
+    private walks(this: mut<Source>, rows: Body, operation: Operation): void {
         if (is<Call>(operation)) {
             const target = operation.target;
             const result = operation.result;
             if (result === null || !is<BuiltInTarget>(target)) return;
             if (target.operation.same(builtFirst) || target.operation.same(builtFollowing)) this.cursors.replace(result.position, 1);
         } else if (is<Copy>(operation)) {
-            const from = rows.places.at(operation.place);
+            const from = rows.place(operation.place);
             const root = from.root;
             if (from.steps.count === 0 && is<Id<Slot>>(root) && this.cursor(root)) this.cursors.replace(operation.result.position, 1);
         } else if (is<Write>(operation)) {
-            const to = rows.places.at(operation.place).root;
+            const to = rows.place(operation.place).root;
             const value = operation.value;
             if (is<Id<Slot>>(value) && is<Id<Slot>>(to) && this.cursor(value)) this.cursors.replace(to.position, 1);
         }
     }
 
-    private captures(this: mut<Source>, rows: BodyRows, build: ClosureBuild): void {
+    private captures(this: mut<Source>, rows: Body, build: ClosureBuild): void {
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
-            const capture = rows.captures.at(rows.pool.at(build.captures, position));
+            const capture = rows.capture(rows.at(build.captures, position));
             const value = capture.value;
-            if (!temporary(rows, value) || rows.slots.at(value).content.owned()) continue;
+            if (!temporary(rows, value) || rows.slot(value).content.owned()) continue;
             this.captured.replace(value.position, 1);
             this.keep(rows, capture.source);
         }
     }
 
     // The expression of an element of a slice uses the slice twice.
-    private slices(this: mut<Source>, rows: BodyRows, id: PlaceId): void {
-        const place = rows.places.at(id);
+    private slices(this: mut<Source>, rows: Body, id: PlaceId): void {
+        const place = rows.place(id);
         const root = place.root;
         if (!is<Id<Slot>>(root) || !temporary(rows, root)) return;
-        if (throughSlice(rows, this.layout.shapes, place, rows.slots.at(root).type)) this.kept.replace(root.position, 1);
+        if (throughSlice(rows, this.layout.shapes, place, rows.slot(root).type)) this.kept.replace(root.position, 1);
     }
 
     // The place is used more than once, so the temporaries in it need variables.
-    private keep(this: mut<Source>, rows: BodyRows, id: PlaceId): void {
-        const place = rows.places.at(id);
+    private keep(this: mut<Source>, rows: Body, id: PlaceId): void {
+        const place = rows.place(id);
         const root = place.root;
         if (is<Id<Slot>>(root) && temporary(rows, root)) this.kept.replace(root.position, 1);
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-            const index = selector(rows.steps.at(rows.pool.at(place.steps, position)));
+            const index = selector(rows.step(rows.at(place.steps, position)));
             if (index !== null) this.kept.replace(index.position, 1);
         }
     }
 
-    slot(id: SlotId): Slot { return this.code.body.rows.slots.at(id); }
+    slot(id: SlotId): Slot { return this.code.body.slot(id); }
     name(id: SlotId): string | null {
         const name = this.slot(id).name;
         return name === null ? null : name.text;
     }
-    place(id: PlaceId): Place { return this.code.body.rows.places.at(id); }
+    place(id: PlaceId): Place { return this.code.body.place(id); }
 
     // Whether the value of a temporary is written where it is used.
     nested(id: SlotId): boolean {
@@ -168,11 +168,11 @@ export class Source {
         return this.layout.loans.addressed(node) && this.layout.loans.key(node) === null;
     }
 
-    rootType(place: Place): TypeId { return rootType(this.program, this.code.body.rows, place); }
+    rootType(place: Place): TypeId { return rootType(this.program, this.code.body, place); }
 }
 
 // What a failure of the operation names.
 export function faultSite(source: Source, id: OperationId, operation: string): FaultSite {
-    const site = source.program.site(source.code.body.rows.operations.at(id).origin);
+    const site = source.program.site(source.code.body.row(id).origin);
     return new FaultSite(operation, site.start, site.end);
 }

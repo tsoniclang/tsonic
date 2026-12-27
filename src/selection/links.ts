@@ -47,9 +47,9 @@ class Home implements ImplicitlyCopyable {
 function instanceAt(position: uint32): InstanceId { return new Id<InstanceKey>(position); }
 // A constant of a class has the name of the class in front: `Math_PI`.
 export function constantName(program: Program, id: ModuleConstantId): string {
-    const row = program.rows.moduleConstants.at(id);
+    const row = program.constant(id);
     const owner = row.owner;
-    return owner === null ? row.name : concat(concat(program.rows.nameOfDeclaration(owner), "_"), row.name);
+    return owner === null ? row.name : concat(concat(program.name(owner), "_"), row.name);
 }
 
 function constantAt(position: uint32): ModuleConstantId { return new Id<ModuleConstantKey>(position); }
@@ -74,11 +74,11 @@ export class Links {
         this.names = new ExportedNames();
         const files = this.modules.count();
         for (let file: uint32 = 0; file < files; file += 1) appendRow(this.exported, createList<ExportLink>());
-        for (let position: uint32 = 0; position < program.rows.instances.count(); position += 1) {
-            appendRow(this.instances, new Home(program.rows.instances.at(instanceAt(position)).module, null));
+        for (let position: uint32 = 0; position < program.instances(); position += 1) {
+            appendRow(this.instances, new Home(program.instance(instanceAt(position)).module, null));
         }
-        for (let position: uint32 = 0; position < program.rows.moduleConstants.count(); position += 1) {
-            appendRow(this.constants, new Home(program.rows.moduleConstants.at(constantAt(position)).module, null));
+        for (let position: uint32 = 0; position < program.constants(); position += 1) {
+            appendRow(this.constants, new Home(program.constant(constantAt(position)).module, null));
         }
         for (let position: uint32 = 0; position < rowCount(publications); position += 1) this.publish(rowAt(publications, position));
         this.linkInstances(program, reach);
@@ -101,7 +101,7 @@ export class Links {
             if (reach.linkedInstances.at(position) === 0 || home.name !== null) continue;
             const module = home.module;
             const id = instanceAt(position);
-            const name = this.free(module, program.rows.instances.at(id).name);
+            const name = this.free(module, program.instance(id).name);
             this.add(module, new ExportLink(id, name));
             replaceRow(this.instances, position, new Home(module, name));
         }

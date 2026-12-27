@@ -27,12 +27,12 @@ function fields(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, 
     let object = slotValue(frame, source, value);
     let used: uint32 = 0;
     for (let position: uint32 = 0; position < parts.count; position += 1) {
-        if (homes.read(source.code.body.rows.pool.at(parts, position))) used += 1;
+        if (homes.read(source.code.body.at(parts, position))) used += 1;
     }
     if (used === 0) frame.effect(object);
     if (used > 1) object = frame.keep(object, null);
     for (let position: uint32 = 0; position < parts.count; position += 1) {
-        const slot = source.code.body.rows.pool.at(parts, position);
+        const slot = source.code.body.at(parts, position);
         if (!homes.read(slot)) continue;
         const part = member(frame.link.tree, object, fieldRow(source, type, position).name);
         give(frame, source, homes, slot, new Stored(part, null));
@@ -118,7 +118,7 @@ class Elements implements ImplicitlyCopyable {
 }
 
 function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
-    return source.code.body.rows.elements.at(source.code.body.rows.pool.at(named, position));
+    return source.code.body.element(source.code.body.at(named, position));
 }
 
 // The positions with a name, or those before `width` without one.

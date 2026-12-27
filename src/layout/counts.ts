@@ -112,7 +112,7 @@ export class Threads {
         if (form !== null && form.reference) this.bound.replace(type.position, 1);
         const fields = shape.fields;
         for (let position: uint32 = 0; position < fields.count; position += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, position));
+            const field = program.field(program.at(fields, position));
             if (field.content.owned()) around.connect(field.type.position, type.position);
             else this.bound.replace(type.position, 1);
         }

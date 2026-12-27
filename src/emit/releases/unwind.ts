@@ -146,9 +146,9 @@ function releaseClass(link: mut<Link>, types: Closed, whole: Part, shape: Object
     let parts = new Parts(types, type);
     const object = hooked(link, types, parts.chain, type, whole.value);
     for (let position: uint32 = 0; position < cleanup.parts.count; position += 1) {
-        const part = types.program.rows.parts.at(types.program.rows.pool.at(cleanup.parts, position));
+        const part = types.program.part(types.program.at(cleanup.parts, position));
         if (!is<FieldPart>(part) || !types.layout.releasing.has(part.type)) continue;
-        const field = types.program.rows.fields.at(types.program.rows.pool.at(shape.fields, part.position));
+        const field = types.program.field(types.program.at(shape.fields, part.position));
         const inside = member(link.tree, object, field.name);
         parts.add(link, part.type, inside);
     }

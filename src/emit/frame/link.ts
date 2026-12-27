@@ -129,7 +129,7 @@ export class Link {
         this.tree = new Tree();
         this.links = links;
         this.id = links.modules.at(file).module;
-        this.module = program.rows.modules.at(links.modules.at(file).module);
+        this.module = program.module(links.modules.at(file).module);
         this.imports = createList<Import>();
         this.items = createList<ModuleItem>();
         this.runtimeNames = new TextIndex(0xffff_fff0);
@@ -276,7 +276,7 @@ export class Link {
         const known = this.instances.at(id.position);
         if (known !== null) return known;
         const link = this.links.instance(this.id, id);
-        const binding = this.use(program.rows.instances.at(id).name, link);
+        const binding = this.use(program.instance(id).name, link);
         this.instances.add(id.position, binding);
         return binding;
     }
@@ -297,7 +297,7 @@ export class Link {
         const known = this.externals.at(id.position);
         if (known !== null) return known;
         const link = this.links.functions.at(id);
-        const name = link.constructs() ? link.target.name : program.rows.externals.at(id).name;
+        const name = link.constructs() ? link.target.name : program.external(id).name;
         if (this.links.functions.direct(program, id)) {
             const imported = this.library(link.target, name);
             this.externals.add(id.position, imported);

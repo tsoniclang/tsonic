@@ -20,10 +20,10 @@ import { memberName, viewName } from "../values/view.js";
 
 // The functions of the class, and its release.
 function table(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId): ExpressionId {
-    const row = program.rows.deliveries.at(id);
+    const row = program.delivery(id);
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < row.functions.count; position += 1) {
-        const binding = link.instance(program, program.rows.pool.at(row.functions, position));
+        const binding = link.instance(program, program.at(row.functions, position));
         const callee = reference(link.tree, binding);
         fields.append(link.tree.fields.add(new FieldValue(memberName(layout, row.seen, position), callee)));
     }

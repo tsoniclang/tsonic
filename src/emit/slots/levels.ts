@@ -25,11 +25,11 @@ export class Levels {
     private depths: Uint32Vector;
 
     constructor(outline: Outline, regions: Regions, body: Body) {
-        const count = outline.count() + body.rows.scopes.count();
+        const count = outline.count() + body.scopeCount();
         this.blocks = outline.count();
-        this.order = written(body.rows, body.root);
-        this.ranks = zeros(body.rows.operations.count());
-        this.inside = zeros(body.rows.operations.count());
+        this.order = written(body, body.root);
+        this.ranks = zeros(body.operationCount());
+        this.inside = zeros(body.operationCount());
         this.outer = zeros(count);
         this.places = zeros(count);
         this.depths = zeros(count);
@@ -60,7 +60,7 @@ export class Levels {
         const scope = outline.scopeOf(block);
         const region = scope === null ? null : regions.at(scope);
         for (let position: uint32 = 0; position < outline.size(block); position += 1) {
-            const id = outline.operation(body.rows, new Spot(block, position));
+            const id = outline.operation(body, new Spot(block, position));
             if (scope === null || region === null || position < region.first || position > region.last) {
                 this.inside.replace(id.position, level);
                 continue;

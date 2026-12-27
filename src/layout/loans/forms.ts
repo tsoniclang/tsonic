@@ -1,8 +1,6 @@
-import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { move, type mut, type uint32 } from "@platform/core";
 import type { BodyList } from "@program/rows/body-list";
-import type { Entry } from "@program/rows/boundary";
 import type { LoanFlow } from "@program/loans/flow";
 import { inputCount } from "@program/loans/nodes";
 import type { Program } from "@program/rows/program";
@@ -12,8 +10,8 @@ import { type LoanEdges, loanCapture, loanName, loanTemporary } from "./edges.js
 // Code outside the program gives a base and a key, and gets them.
 function keysOutside(program: Program, bodies: BodyList, flow: LoanFlow, edges: mut<LoanEdges>): void {
     edges.begin(flow.nodes.outside, keyVaries);
-    for (let position: uint32 = 0; position < program.rows.entries.count(); position += 1) {
-        const instance = program.rows.entries.at(new Id<Entry>(position)).instance;
+    for (let position: uint32 = 0; position < program.entries(); position += 1) {
+        const instance = program.entry(position).instance;
         const body = bodies.instance(instance);
         for (let input: uint32 = 0; input < inputCount(program, instance); input += 1) {
             const node = flow.nodes.slots.listed(program, bodies, body, false, input);

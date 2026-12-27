@@ -25,8 +25,8 @@ export class Views {
         this.first = zeros(program.types.count());
         this.members = new PairIndex();
         this.names = createList<string>();
-        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
-            const seen = program.rows.deliveries.at(new Id<DeliveryKey>(position)).seen.position;
+        for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
+            const seen = program.delivery(new Id<DeliveryKey>(position)).seen.position;
             if (this.first.at(seen) !== 0) continue;
             this.first.replace(seen, position + 1);
             this.table(program, new Id<DeliveryKey>(position));
@@ -34,10 +34,10 @@ export class Views {
     }
 
     private table(this: mut<Views>, program: Program, id: DeliveryId): void {
-        const row = program.rows.deliveries.at(id);
+        const row = program.delivery(id);
         const start = rowCount(this.names);
         for (let position: uint32 = 0; position < row.functions.count; position += 1) {
-            const wanted = program.rows.instances.at(program.rows.pool.at(row.functions, position)).name;
+            const wanted = program.instance(program.at(row.functions, position)).name;
             let name = wanted;
             for (let number: uint32 = 1; this.taken(start, name); number += 1) name = concat(concat(wanted, "_"), decimal(number));
             this.members.insert(row.seen.position, position, rowCount(this.names));
@@ -61,6 +61,6 @@ export class Views {
     function(program: Program, seen: TypeId, position: uint32): InstanceId | null {
         const first = this.first.at(seen.position);
         if (first === 0) return null;
-        return program.rows.pool.at(program.rows.deliveries.at(new Id<DeliveryKey>(first - 1)).functions, position);
+        return program.at(program.delivery(new Id<DeliveryKey>(first - 1)).functions, position);
     }
 }

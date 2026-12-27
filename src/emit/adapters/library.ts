@@ -40,7 +40,7 @@ function nativeWay(link: Link, type: TypeId, taking: boolean): Passage { return 
 
 // A function of a native file. A place is a base and a key, and everything else is converted if its type says so.
 function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLink): Routine {
-    const external = types.program.rows.externals.at(id);
+    const external = types.program.external(id);
     const signature = external.signature;
     const method = row.target.access.same(accessObject);
     let parameters = new IdList<Binding>();
@@ -48,7 +48,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     // Whether the object of a method is a place itself.
     let placed = false;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-        const input = types.program.rows.inputs.at(types.program.rows.pool.at(signature.inputs, position));
+        const input = types.program.input(types.program.at(signature.inputs, position));
         const place = replaceable(types.program.types, input.type, input.content.mutable());
         const value = parameter(link, parameters);
         if (position === 0) placed = method && place;
@@ -82,7 +82,7 @@ function parameter(link: mut<Link>, parameters: mut<IdList<Binding>>): Expressio
 
 // A function or a value of a library. All values are converted on their way.
 function carried(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLink): Routine {
-    const signature = types.program.rows.externals.at(id).signature;
+    const signature = types.program.external(id).signature;
     let parameters = new IdList<Binding>();
     let inputs = new IdList<Expression>();
     let self: ExpressionId | null = null;
@@ -93,7 +93,7 @@ function carried(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLi
             self = input;
             continue;
         }
-        const type = types.program.rows.inputs.at(types.program.rows.pool.at(signature.inputs, position)).type;
+        const type = types.program.input(types.program.at(signature.inputs, position)).type;
         inputs.append(converted(link, types, new Passage(part, type, false), input));
         part = link.links.functions.conversions.after(part);
     }
@@ -126,11 +126,11 @@ function called(link: mut<Link>, types: Closed, row: FunctionLink, result: Passa
 
 // The constructor of a class of plain data. An optional field begins empty.
 function made(link: mut<Link>, types: Closed, id: ExternalId): Routine {
-    const shape = types.layout.shapes.object(types.program.rows.externals.at(id).signature.result);
+    const shape = types.layout.shapes.object(types.program.external(id).signature.result);
     let parameters = new IdList<Binding>();
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const name = types.program.rows.fields.at(types.program.rows.pool.at(shape.fields, position)).name;
+        const name = types.program.field(types.program.at(shape.fields, position)).name;
         if (fieldOf(link, shape, name).optional) {
             const empty = nothing(link.tree);
             fields.append(link.tree.fields.add(new FieldValue(name, empty)));
@@ -158,7 +158,7 @@ function fieldOf(link: Link, shape: ObjectShape, name: string): FieldLink {
 
 function typeOf(types: Closed, shape: ObjectShape, name: string): TypeId {
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const field = types.program.rows.fields.at(types.program.rows.pool.at(shape.fields, position));
+        const field = types.program.field(types.program.at(shape.fields, position));
         if (field.name === name) return field.type;
     }
     throw new Error("A link for a field that plain data does not have");
@@ -224,7 +224,7 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
     const value = reference(link.tree, input);
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const field = types.program.rows.fields.at(types.program.rows.pool.at(shape.fields, position));
+        const field = types.program.field(types.program.at(shape.fields, position));
         const own = member(link.tree, value, field.name);
         const way = nativeWay(link, field.type, taking);
         const next = converted(link, types, way, own);

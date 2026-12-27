@@ -1,4 +1,4 @@
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "@core/bodies/edge";
@@ -53,8 +53,8 @@ export class Scopes {
         this.cases = createList<Cases>();
         this.open = createList<Open>();
         this.known = new Uint32Vector(0xffff_ffff);
-        this.places = zeros(source.code.body.rows.scopes.count());
-        const count: uint32 = source.form.waits ? source.code.body.rows.loops.count() : 0;
+        this.places = zeros(source.code.body.scopeCount());
+        const count: uint32 = source.form.waits ? source.code.body.loopCount() : 0;
         this.requests = zeros(count);
         this.loops = zeros(count);
     }
@@ -64,11 +64,11 @@ export class Scopes {
     // A round of a sequence starts with Advance in its own scope. JavaScript asks for the item outside that scope.
     loop(this: mut<Scopes>, frame: mut<Frame>, id: OperationId, loop: Loop): void {
         if (!this.source.form.waits || loop.body.count === 0) return;
-        const rows: borrow<BodyRows> = this.source.code.body.rows;
-        const round = rows.operations.at(rows.operation(loop.body, 0)).operation;
+        const rows: borrow<Body> = this.source.code.body;
+        const round = rows.row(rows.operation(loop.body, 0)).operation;
         if (!is<Scope>(round) || round.body.count === 0) return;
         const first = rows.operation(round.body, 0);
-        const advance = rows.operations.at(first).operation;
+        const advance = rows.row(first).operation;
         if (!is<Advance>(advance) || !advance.waits) return;
         this.requests.replace(loop.mark.position, first.position + 1);
         this.loops.replace(loop.mark.position, id.position + 1);
@@ -89,7 +89,7 @@ export class Scopes {
 
     // Before an operation. What is computed so far is computed with the old numbers.
     before(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): void {
-        const step = this.source.code.body.rows.operations.at(operation).operation;
+        const step = this.source.code.body.row(operation).operation;
         if (is<Advance>(step) && step.waits) return;
         this.on(frame, operation, wayFailed);
         this.on(frame, operation, wayClosed);
@@ -244,7 +244,7 @@ export class Scopes {
         if (throws) this.on(frame, operation, wayReleased);
         this.handlers.inPlace(frame, this.flags, lists);
         if (!this.source.form.waits) return;
-        const leave = this.source.code.body.rows.operations.at(operation).operation;
+        const leave = this.source.code.body.row(operation).operation;
         if (!is<Leave>(leave)) return;
         const exit = leave.exit;
         if (is<ContinueExit>(exit)) this.again(frame, exit.loop);

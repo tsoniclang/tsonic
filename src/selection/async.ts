@@ -1,4 +1,4 @@
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -28,14 +28,14 @@ function thenable(program: Program, layout: Layout, type: TypeId): boolean {
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
         if (program.types.kind(arm).same(kindTask)) return true;
-        const table = program.rows.interfaceLayout(arm);
+        const table = program.interfaceLayout(arm);
         if (table !== null) for (let n: uint32 = 0; n < table.requirements.count; n += 1) {
             if ((layout.views.name(arm, n) ?? "") === "then") return true;
         }
-        const fields = program.rows.fieldsOf(arm);
+        const fields = program.fieldsOf(arm);
         if (fields === null) continue;
         for (let j: uint32 = 0; j < fields.count; j += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, j));
+            const field = program.field(program.at(fields, j));
             if (field.name !== "then") continue;
             for (let k: uint32 = 0; k < program.types.memberCount(field.type); k += 1) {
                 if (program.types.kind(program.types.member(field.type, k)).same(kindCallable)) return true;
@@ -51,7 +51,7 @@ function needsStart(program: Program, layout: Layout, call: Call): boolean {
     const code: borrow<Verified> = layout.bodies.code(program, body);
     for (let i: uint32 = 0; i < code.facts.exits.count(); i += 1) {
         const exit = code.facts.exits.at(new Id<ScopeExit>(i));
-        if (!exit.edge.way.same(wayClosed) || !is<Start>(code.body.rows.operations.at(exit.edge.operation).operation)) continue;
+        if (!exit.edge.way.same(wayClosed) || !is<Start>(code.body.row(exit.edge.operation).operation)) continue;
         let next = exit.releases;
         while (next !== null) {
             const row = code.facts.lists.at(next);
@@ -115,10 +115,10 @@ class Owners {
         this.fields = fields;
         this.program = program;
         this.code = code;
-        this.fillers = new Fillers(code.body.rows);
-        let advanced = zeros(code.body.rows.slots.count());
+        this.fillers = new Fillers(code.body);
+        let advanced = zeros(code.body.slotCount());
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const op = code.body.rows.operations.at(id).operation;
+            const op = code.body.row(id).operation;
             if (is<Advance>(op)) advanced.replace(op.sequence.position, 1);
         }
         this.lists = new Uint32Vector(code.facts.lists.count());
@@ -141,12 +141,12 @@ class Owners {
         const kind = this.program.types.kind(step.type);
         if (kind.same(kindTask) || this.fields.at(step.type.position) !== 0) return true;
         if (!kind.same(kindAsyncSequence)) return false;
-        const rows: borrow<BodyRows> = this.code.body.rows;
-        const slot = rows.places.at(step.place).root;
+        const rows: borrow<Body> = this.code.body;
+        const slot = rows.place(step.place).root;
         if (!is<Id<Slot>>(slot) || advanced.at(slot.position) !== 0) return false;
         const by = makerOf(rows, this.fillers, slot);
         if (by === null) return false;
-        const call = rows.operations.at(by).operation;
+        const call = rows.row(by).operation;
         return is<Call>(call) && needsStart(this.program, layout, call);
     }
 
@@ -155,14 +155,14 @@ class Owners {
         if (found === 0) return null;
         const release = this.code.facts.releases.at(new Id<ReleaseStep>(found - 1));
         if (!is<Release>(release)) return null;
-        const rows: borrow<BodyRows> = this.code.body.rows;
-        const site = siteOf(this.program, rows.operations.at(id).origin);
-        const root = rows.places.at(release.place).root;
+        const rows: borrow<Body> = this.code.body;
+        const site = siteOf(this.program, rows.row(id).origin);
+        const root = rows.place(release.place).root;
         const field = this.fields.at(release.type.position);
         if (field !== 0) {
-            const member = this.program.rows.fields.at(new Id<Field>(field - 1));
+            const member = this.program.field(new Id<Field>(field - 1));
             const text = concat(concat("Await the task before storing its result, or make field '", member.name), "' nullable, move the task out and restore null before awaiting it.");
-            const owner = is<Id<Slot>>(root) ? rows.slots.at(root).name : null;
+            const owner = is<Id<Slot>>(root) ? rows.slot(root).name : null;
             let problem = new Refusal(codeTask, text, owner === null ? site : siteOf(this.program, owner.origin));
             const origin = member.origin;
             if (origin !== null) problem.related = siteOf(this.program, origin);
@@ -174,8 +174,8 @@ class Owners {
         let answer = new Refusal(task ? codeTask : codeUnstarted, message, site);
         if (is<Id<Slot>>(root)) {
             const by = makerOf(rows, this.fillers, root);
-            const name = rows.slots.at(root).name;
-            if (by !== null) answer.related = siteOf(this.program, rows.operations.at(by).origin);
+            const name = rows.slot(root).name;
+            if (by !== null) answer.related = siteOf(this.program, rows.row(by).origin);
             else if (name !== null) answer.related = siteOf(this.program, name.origin);
         }
         return answer;
@@ -189,13 +189,13 @@ function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Ve
     const bad = form.waits && !form.yields && result !== null && thenable(program, layout, result.type);
     const owners = new Owners(program, layout, code, fields);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const row = code.body.rows.operations.at(id);
+        const row = code.body.row(id);
         const operation = row.operation;
         let type: TypeId | null = null;
-        if (is<Await>(operation) && operation.result !== null) type = code.body.rows.slots.at(operation.result).type;
+        if (is<Await>(operation) && operation.result !== null) type = code.body.slot(operation.result).type;
         if (form.waits && is<Yield>(operation)) {
             const value = operation.value;
-            if (is<Id<Slot>>(value)) type = code.body.rows.slots.at(value).type;
+            if (is<Id<Slot>>(value)) type = code.body.slot(value).type;
         }
         if (bad || (type !== null && thenable(program, layout, type))) {
             return new Refusal(codeThen, "Promise resolution would unwrap this value. Put it in a record before returning or yielding it.", siteOf(program, row.origin));

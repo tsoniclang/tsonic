@@ -9,6 +9,7 @@ Read P0 “Slots and places”, “Control, releases and failure” and “Verif
 | layout/loans/addresses | storage needed at a JS address | permission to change |
 | layout/loans/forms | JS passing convention by access | relations between loans |
 | layout/loans/place | expressions for supplied paths | origins and lifetime |
+| layout/model/input | root binding needed for a checked use, including projected writes | access order |
 | layout/model/place | the storage of a place, the type after each step, the type of a function or an interface value | expressions |
 | emit/operations/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
 | emit/values/place | a place as an expression, or as base and key | |

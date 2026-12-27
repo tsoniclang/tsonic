@@ -1,11 +1,9 @@
 import type { Types } from "@types/formation/formation";
-import { Id } from "@base/identity/id";
 import { TextIndex } from "@base/text/text-index";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
-import type { ExportedAlias } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { kindError, kindFloat16, kindMatch, kindNever, kindPosition, kindRecord, kindRegExp, kindVoid } from "@types/domains/domains";
@@ -64,9 +62,9 @@ export class PublicTypes {
         this.program = program;
         this.layout = layout;
         this.names = new PairIndex();
-        this.indirect = new TextIndex(program.rows.aliases.count());
-        for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-            const row = program.rows.aliases.at(new Id<ExportedAlias>(i));
+        this.indirect = new TextIndex(program.aliases());
+        for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+            const row = program.alias(i);
             if (!row.root.same(root)) continue;
             this.names.insert(row.type.position, 0, i);
             if (!aliasName(row.name)) this.indirect.intern(row.name);
@@ -81,7 +79,7 @@ export class PublicTypes {
     write(d: mut<Declaration>, type: TypeId): void {
         const name = this.names.lookup(type.position, 0);
         if (name === null) this.expand(d, type);
-        else d.out.text(this.local(d.prefix, this.program.rows.aliases.at(new Id<ExportedAlias>(name)).name));
+        else d.out.text(this.local(d.prefix, this.program.alias(name).name));
     }
 
     expand(d: mut<Declaration>, type: TypeId): void {
@@ -174,8 +172,8 @@ export class PublicTypes {
     private object(d: mut<Declaration>, shape: ObjectShape): void {
         d.out.text("{ ");
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
-            const id = this.program.rows.pool.at(shape.fields, i);
-            const field = this.program.rows.fields.at(id);
+            const id = this.program.at(shape.fields, i);
+            const field = this.program.field(id);
             if (field.restricted) continue;
             if (field.frozen) d.out.text("readonly ");
             property(d.out, field.name);
@@ -294,7 +292,7 @@ export class PublicTypes {
     // Share one symbol across roots. Its literal value distinguishes closed instances, including generic ones.
     private handle(d: mut<Declaration>, type: TypeId): void {
         const shape = this.program.types.at(type).shape;
-        if (is<ClassType>(shape)) this.brand(d, type, this.program.rows.nameOfDeclaration(shape.declaration));
+        if (is<ClassType>(shape)) this.brand(d, type, this.program.name(shape.declaration));
         else d.out.text("unknown /* opaque JavaScript value */");
     }
 
@@ -324,7 +322,7 @@ export class PublicTypes {
     private view(d: mut<Declaration>, type: TypeId): void {
         const shape = this.program.types.at(type).shape;
         d.out.text("/* Obtain from the library. The caller cannot build the dispatch table. */ ");
-        if (is<InterfaceType>(shape)) this.brand(d, type, this.program.rows.nameOfDeclaration(shape.declaration));
+        if (is<InterfaceType>(shape)) this.brand(d, type, this.program.name(shape.declaration));
         else d.out.text("unknown /* unavailable interface */");
         if (this.layout.views.name(type, 0) === null) return;
         d.out.text(" & { readonly value: unknown; ");

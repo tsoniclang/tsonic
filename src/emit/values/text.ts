@@ -193,7 +193,7 @@ export function textCall(frame: mut<Frame>, source: Source, id: OperationId, tar
 // The type of a part, or null for a text that is a constant.
 function partType(source: Source, value: Taken): TypeId | null {
     if (!is<Id<Constant>>(value)) return source.slot(value).type;
-    const constant = source.program.rows.constants.at(value);
+    const constant = source.program.value(value);
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
 
@@ -211,7 +211,7 @@ export function joined(frame: mut<Frame>, source: Source, operation: Join): Expr
     let parts = new IdList<Expression>();
     let texts = false;
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
-        const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.parts, position));
+        const value = source.code.body.taken(source.code.body.at(operation.parts, position));
         const type = partType(source, value);
         const show = shown(source, type);
         const given = incoming(frame, source, value, null).value;

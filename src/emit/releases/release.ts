@@ -8,7 +8,7 @@ import { isLocal } from "@core/storage/slot";
 import type { InstanceId } from "@core/storage/key";
 import { ByFlag, Either, Release, type ReleaseStep } from "@core/bodies/release";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
-import { type Cleanup, FieldPart } from "@core/storage/layout";
+import { Cleanup, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -66,8 +66,8 @@ export class Chain {
 }
 
 export function cleanupOf(program: Program, type: TypeId): Cleanup {
-    const cleanup = program.rows.cleanup(type);
-    if (cleanup === null) throw new Error("A release of a type without a cleanup");
+    const cleanup = program.cleanup(type);
+    if (!is<Cleanup>(cleanup)) throw new Error("A release of a type without a cleanup");
     return cleanup;
 }
 
@@ -125,7 +125,7 @@ export function keyed(program: Program, layout: Layout, hook: InstanceId): boole
 
 function partsMatter(program: Program, layout: Layout, cleanup: Cleanup): boolean {
     for (let position: uint32 = 0; position < cleanup.parts.count; position += 1) {
-        const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, position));
+        const part = program.part(program.at(cleanup.parts, position));
         if (is<FieldPart>(part) && layout.releasing.has(part.type)) return true;
     }
     return false;

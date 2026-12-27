@@ -14,7 +14,7 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
         if (!layout.shapes.closed(type)) continue;
-        const row = program.rows.classLayout(type);
+        const row = program.classLayout(type);
         if (row === null) continue;
         const category = row.form.category;
         if (category === null || !category.same(categoryOwner)) continue;
