@@ -270,7 +270,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 - A finalizer in a finalizer where the inner one is left by a return that replaces the result, and one where the evaluation of the new result fails. Unequal groups in both, while the outer walk records no facts.
 - Random bodies with nested `Protect`, loops, returns, jumps and throws in every phase. The interpreter runs them with the facts of verify and checks that each owner is released exactly once. A second implementation of the rules, by enumeration of paths, gives the same findings.
 - Exact exits, flags and continuations of small bodies: a result that is replaced, one that is abandoned by `break` and by an error and then returned again, an error that waits, a finalizer in a finalizer with two groups each, a loop in a finalizer, a handler that throws, a handler that nothing reaches.
-- Keep every failure program of the [reference release](12-cases.md#6-whole-projects). Compare codes, positions and related positions. Check the emitted JavaScript of accepted programs with an error at each operation that can fail.
+- Keep all failure programs in the shared corpus, including every failure program retained from `@tsonic/javascript` 0.2.0. Use the [current expectations of part 12 section 6](12-cases.md#6-whole-projects). Compare codes, positions and related positions. Check the emitted JavaScript of accepted programs with an error at each operation that can fail.
 - A finalizer after 1,000 operations that can fail, and finalizers in finalizers up to the depth limit, with the work that they are charged.
 
 ## Required results
