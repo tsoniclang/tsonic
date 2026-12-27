@@ -13,7 +13,14 @@ const { checkTargetReads } = await shared("target-reads.mjs");
 test("all JavaScript compiler inputs read the checked program only through part 24", async () => {
     const sources = new Map();
     await targetSources(process.cwd(), (path, bytes) => sources.set(path, bytes.toString()), () => {});
-    sources.set("compiler/target.d.ts", await readFile("compiler/target.d.ts", "utf8"));
+    for (const folder of ["command", "compiler", "libraries"]) {
+        for (const file of await filesOf(folder)) {
+            if (/\.(ts|js|mjs|mts)$/.test(file)) sources.set(file, await readFile(file, "utf8"));
+        }
+    }
+    for (const file of ["command/target.ts", "command/reader.mojo.ts", "libraries/describe.mjs", "compiler/target.d.ts"]) {
+        assert.ok(sources.has(file), file);
+    }
     assert.ok(sources.has("src/index.ts"));
     assert.ok(sources.has(formats().source));
     checkTargetReads(sources);

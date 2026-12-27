@@ -2,13 +2,13 @@
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { programModules } from "@index";
-import type { ModuleRow } from "@public/program";
+import { Id } from "@base/identity/id";
+import type { ModuleKey } from "@source/project";
 import { commandLine, pathArgument } from "@command/output/line";
 import { Output } from "@command/output/output";
 import { realFolder, shown } from "@command/package/sources";
 import { Answer } from "@command/project/answer";
-import { Plan } from "@command/project/plan";
+import { type Entry, Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { installed } from "@command/package/npm";
@@ -60,7 +60,11 @@ export class JavaScript implements Target {
         const preparation = prepareJavaScript(program, choices);
         const issue = preparation.issue;
         if (issue !== null) {
-            output.refuse("JS_EXPORT", issue.reason);
+            const at = issue.position;
+            if (at !== null && at < plan.entries.count) {
+                const entry: borrow<Entry> = plan.entries[at];
+                output.refuse("JS_EXPORT", `${issue.reason} concrete function export ${entry.name} in ${entry.module}`);
+            } else output.refuse("JS_EXPORT", issue.reason);
             return;
         }
         const request: borrow<JavaScriptRequest | null> = preparation.request;
@@ -124,10 +128,9 @@ function write(project: JavaScriptProject, output: mut<Output>, folder: string):
 
 // The position in the program of a module of the package itself.
 function rootOf(program: Program, module: string): uint32 {
-    const rows = programModules(program);
-    for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
-        const row: borrow<ModuleRow> = rowAt(rows, position);
-        if (row.instance === "project" && row.module === module) return position;
+    for (let position: uint32 = 0; position < program.modules(); position += 1) {
+        const row = program.module(new Id<ModuleKey>(position));
+        if (row.packageInstance === "project" && row.name === module) return position;
     }
     throw new Error(`The program has no module ${module}`);
 }

@@ -163,7 +163,7 @@ $ check
 ! tsonic.json JS_EXPORT Missing concrete function export none in index.ts
 = 1
 -- tsonic.json
-{ "targets": { "js": { "exports": { "src/index.ts": ["every"] } } } }
+{ "targets": { "js": { "exports": { "src/index.ts": ["either", "every"] } } } }
 $ check
 ! tsonic.json JS_EXPORT Missing concrete function export every in index.ts
 = 1
