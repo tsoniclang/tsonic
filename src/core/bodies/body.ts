@@ -1,3 +1,4 @@
+import type { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { IdList } from "../../base/identity/list.js";
 import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -81,4 +82,20 @@ export class Body {
         this.result = result;
         this.root = root;
     }
+
+    at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
+    operation(block: Block, position: uint32): OperationId { return this.rows.operation(block, position); }
+    row(id: Id<OperationRow>): OperationRow { return this.rows.operations.at(id); }
+    slot(id: Id<Slot>): Slot { return this.rows.slots.at(id); }
+    place(id: Id<Place>): Place { return this.rows.places.at(id); }
+    step(id: Id<Step>): Step { return this.rows.steps.at(id); }
+    taken(id: Id<Taken>): Taken { return this.rows.taken.at(id); }
+    member(id: Id<MemberField>): MemberField { return this.rows.members.at(id); }
+    capture(id: Id<Capture>): Capture { return this.rows.captures.at(id); }
+    element(id: Id<NamedElement>): NamedElement { return this.rows.elements.at(id); }
+    slotCount(): uint32 { return this.rows.slots.count(); }
+    operationCount(): uint32 { return this.rows.operations.count(); }
+    scopeCount(): uint32 { return this.rows.scopes.count(); }
+    loopCount(): uint32 { return this.rows.loops.count(); }
+    placeCount(): uint32 { return this.rows.places.count(); }
 }

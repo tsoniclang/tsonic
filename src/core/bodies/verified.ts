@@ -394,6 +394,29 @@ export class Verified {
         this.facts = move(rows);
     }
 
+    at<T>(run: Run<T>, position: uint32): Id<T> { return this.facts.pool.at(run, position); }
+    block(id: Id<Block>): Block { return this.facts.blocks.at(id); }
+    start(id: Id<Start>): Start { return this.facts.starts.at(id); }
+    route(id: Id<Route>): Route { return this.facts.routes.at(id); }
+    action(id: Id<Action>): Action { return this.facts.actions.at(id); }
+    release(id: Id<Release>): Release { return this.facts.releases.at(id); }
+    remaining(id: Id<RemainingParts>): RemainingParts { return this.facts.parts.at(id); }
+    field(id: Id<FieldPosition>): FieldPosition { return this.facts.fields.at(id); }
+    replacement(id: Id<Replacement>): Replacement { return this.facts.replacements.at(id); }
+    flag(id: Id<Flag>): Flag { return this.facts.flags.at(id); }
+    change(id: Id<FlagChange>): FlagChange { return this.facts.changes.at(id); }
+    exit(id: Id<ScopeExit>): ScopeExit { return this.facts.exits.at(id); }
+    proof(id: Id<Proof>): Proof { return this.facts.proofs.at(id); }
+    closing(id: Id<Closing>): Closing { return this.facts.closings.at(id); }
+    waiting(id: Id<Waiting>): Waiting { return this.facts.waiting.at(id); }
+    support(id: Id<Support>): Support { return this.facts.supports.at(id); }
+    livePlace(id: Id<LivePlace>): LivePlace { return this.facts.live.at(id); }
+    frameRow(id: Id<Frame>): Frame { return this.facts.frames.at(id); }
+    delivery(id: Id<FrameDelivery>): FrameDelivery { return this.facts.deliveries.at(id); }
+    use(id: Id<Use>): Use { return this.facts.uses.at(id); }
+    prefixRow(id: Id<Prefix>): Prefix { return this.facts.prefixes.at(id); }
+    source(id: Id<PrefixSource>): PrefixSource { return this.facts.sources.at(id); }
+
     effect(): Effect { return this.facts.effect; }
     flags(): Run<Flag> { return this.conditions; }
     reached(id: OperationId): boolean { return this.facts.operations.at(id).outcome.reached; }

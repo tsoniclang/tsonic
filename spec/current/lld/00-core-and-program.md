@@ -146,6 +146,12 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
     Evidence     = (ordered uses, conversions, control answers, effects,
                     reach and completion, live places, supports, frames, permissions)
 
+**Typed reads.** In the compiler, `at(run, position)` on Program, Body or Verified gives the typed id from the run of that owner. `Body.operation(block, position)` gives an operation id. The logical `row(id)` query has one typed name per table, so a caller gets the indicated row without a cast.
+
+- Body uses `row`, `slot`, `place`, `step`, `taken`, `member`, `capture`, `element`. The first gives the operation row. Use `slotCount`, `operationCount`, `scopeCount`, `loopCount` and `placeCount` for their extents.
+- Verified uses `block`, `start`, `route`, `action`, `release`, `remaining`, `field`, `replacement`, `flag`, `change`, `exit`, `proof`, `closing`, `waiting`, `support`, `livePlace`, `frameRow`, `delivery`, `use`, `prefixRow`, `source`. The `frame(start)` and `prefix(write)` queries have their separate meanings in section 6.
+- Program uses `instance`, `closure`, `external`, `delivery`, `module`, `constant`, `value`, `component`, `input`, `field`, `requirement`, `part`. `entry(position)` and `alias(position)` follow declaration order. Plural table queries in section 7 give counts for indexing. `name(id)` on Program gives a declaration name. A written slot name is part of the slot row.
+
 Use these productions by reference, without a second inventory of their fields.
 
 - [Section 7](#7-declarations-values-and-entry-points) gives the fields of the program tables, including applications, signatures, layouts, fields and requirements, constants and their components, deliveries, external rules, entries, names and sites. A closed type is a concrete type with all type and static arguments supplied. Type evidence carries the declared copy and finish properties and the thread proofs obtained for that type. Exported aliases, checked attributes and kernel declarations retain their subjects. No output selection, provider binding, native layout or launch strategy is implied.

@@ -240,6 +240,38 @@ export class Program {
         this.main = main;
     }
 
+    at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
+    entry(position: uint32): Entry { return this.rows.entries.at(new Id<Entry>(position)); }
+    alias(position: uint32): ExportedAlias { return this.rows.aliases.at(new Id<ExportedAlias>(position)); }
+    instance(id: Id<InstanceKey>): borrow<Instance, this> { return this.rows.instances.at(id); }
+    closure(id: Id<ClosureKey>): borrow<Closure, this> { return this.rows.closures.at(id); }
+    external(id: Id<ExternalKey>): borrow<External, this> { return this.rows.externals.at(id); }
+    delivery(id: Id<DeliveryKey>): Delivery { return this.rows.deliveries.at(id); }
+    module(id: Id<ModuleKey>): Module { return this.rows.modules.at(id); }
+    constant(id: Id<ModuleConstantKey>): ModuleConstant { return this.rows.moduleConstants.at(id); }
+    value(id: Id<Constant>): Constant { return this.rows.constants.at(id); }
+    component(id: Id<ChangedElement>): ChangedElement { return this.rows.changes.at(id); }
+    input(id: Id<Input>): Input { return this.rows.inputs.at(id); }
+    field(id: Id<Field>): Field { return this.rows.fields.at(id); }
+    requirement(id: Id<Requirement>): Requirement { return this.rows.requirements.at(id); }
+    part(id: Id<CleanupPart>): CleanupPart { return this.rows.parts.at(id); }
+    entries(): uint32 { return this.rows.entries.count(); }
+    aliases(): uint32 { return this.rows.aliases.count(); }
+    modules(): uint32 { return this.rows.modules.count(); }
+    instances(): uint32 { return this.rows.instances.count(); }
+    closures(): uint32 { return this.rows.closures.count(); }
+    constants(): uint32 { return this.rows.moduleConstants.count(); }
+    values(): uint32 { return this.rows.constants.count(); }
+    deliveries(): uint32 { return this.rows.deliveries.count(); }
+    externals(): uint32 { return this.rows.externals.count(); }
+
+    classLayout(type: TypeId): borrow<ClassLayout | null, this> { return this.rows.classLayout(type); }
+    recordLayout(type: TypeId): borrow<RecordLayout | null, this> { return this.rows.recordLayout(type); }
+    interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> { return this.rows.interfaceLayout(type); }
+    fieldsOf(type: TypeId): Run<Field> | null { return this.rows.fieldsOf(type); }
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> { return this.rows.requirementAt(type, position); }
+    name(id: DeclarationId): borrow<string, this> { return this.rows.nameOfDeclaration(id); }
+
     sendable(type: TypeId): boolean { return this.rows.requested(type, sendable); }
     shareable(type: TypeId): boolean { return this.rows.requested(type, shareable); }
 

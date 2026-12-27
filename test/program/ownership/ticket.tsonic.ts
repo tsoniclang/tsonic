@@ -42,7 +42,7 @@ import { CallSignature, Definition, Input } from "../../../src/core/storage/sign
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { ExternalRules, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import { categoryOwner } from "../../../src/source/facts.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 
 function request(step: Advance, waits: boolean, restores: boolean): boolean {
     const output = resultOf(step);
@@ -196,7 +196,7 @@ function slot(index: uint32): Id<Slot> { return new Id<Slot>(index); }
 function scope(index: uint32): Id<ScopeMark> { return new Id<ScopeMark>(index); }
 function place(index: uint32): Id<Place> { return new Id<Place>(index); }
 
-class TicketTypes implements ImplicitlyCopyable {
+export class TicketTypes implements ImplicitlyCopyable {
     readonly ticket: TypeId;
     readonly task: TypeId;
     readonly test: TypeId;
@@ -289,7 +289,7 @@ function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: str
     rows.externals.append(new External(source, new Overload(null, 0), application, signature, move(rules)));
 }
 
-function ticketRows(types: Types, t: TicketTypes): ProgramRows {
+export function ticketRows(types: Types, t: TicketTypes): ProgramRows {
     let rows = new ProgramRows();
     rows.modules.append(new Module("ticket", "run", "run.ts"));
     rows.modules.append(new Module("", "", ""));
@@ -545,6 +545,11 @@ export function ticketCandidate(): Program {
     const body = makeBody(t);
     const facts = makeFacts(body, t);
     const code = new Verified(move(body), move(facts));
+    return assembleTicket(move(types), t, move(rows), move(code));
+}
+
+export function assembleTicket(types: owned<Types>, t: TicketTypes, source: owned<ProgramRows>, code: owned<Verified>): Program {
+    let rows = move(source);
     const module = new Id<ModuleKey>(0);
     const definition = new Definition(originAt(0), module, "run");
     const application = new Application(null, new Run<TypeRow>(0, 0));
@@ -573,16 +578,19 @@ export function ticketProgram(): Program {
 
 export function ticketTrace(): boolean {
     const program = ticketProgram();
-    const code: borrow<Verified> = program.rows.instances.at(new Id<InstanceKey>(0)).code;
+    const code: borrow<Verified> = program.instance(new Id<InstanceKey>(0)).code;
     if (!code.fails(op(8)) || !code.fails(op(11)) || code.fails(op(10)) || code.completes(op(6))) return false;
     if (code.continuations(op(0)).count !== 3 || code.facts.blocks.count() !== 12) return false;
-    const pause = code.facts.pool.at(code.starts(op(11)), 3);
+    const firstOp = code.body.operation(code.body.root, 0);
+    if (!is<Protect>(code.body.row(firstOp).operation) || program.external(new Id<ExternalKey>(1)).name !== "check") return false;
+    if (!code.body.slot(code.body.at(code.body.inputs, 0)).scope.same(rootScope())) return false;
+    const pause = code.at(code.starts(op(11)), 3);
     const frame = code.frame(pause);
     const outstanding = frame.outstanding;
     if (outstanding === null || outstanding.position !== 4 || frame.deliveries.count !== 2) return false;
     const close = code.answer(frame.close);
     if (!is<Possible>(close) || code.exits(frame.close).count !== 3) return false;
-    const first = code.facts.routes.at(close.route).first;
+    const first = code.route(close.route).first;
     if (first === null || first.position !== 0 || code.uses(first).count !== 1) return false;
     return code.facts.uses.count() === 6 && code.uses(op(11)).count === 1 && code.facts.actions.count() === 2;
 }
