@@ -191,12 +191,14 @@ allow("program/targets/releasing", "Releasing releasedElement");
 
 const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Inputs Operands Fillers Outline Cursor SlotNumbers");
 const fields = new Map([
-    ["Program", words(`main entries attributes kernels aliases site position name types type modules module instances instance closure closures
-        constant constants component components value values delivery deliveries externals external inputs input fields field fieldsOf classLayout recordLayout
-        interfaceLayout requirementAt cleanup copies sendable shareable requiresFinish endKind`)],
-    ["Verified", words(`body row starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
+    ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
+        constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
+        interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
+    ["Verified", words(`body at block start route action release remaining field replacement flag change exit proof closing waiting support
+        livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
         live frame uses conversion request prefix state project`)],
-    ["Body", words("inputs captures result root rootScope error row operation")],
+    ["Body", words(`inputs captures result root rootScope error row operation at slot place step taken member capture element
+        slotCount operationCount scopeCount loopCount placeCount`)],
     ["Supply", words("at repeated")],
     ["Types", words(`at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]

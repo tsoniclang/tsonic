@@ -91,6 +91,14 @@ test("part 24 exposes the variants of departures and deliveries without their co
             Void, Value, type BlockId, type Site } from "@core/bodies/ways";
         import { frameValue, frameError, frameRequest, frameExhausted } from "@core/bodies/verified";
         import { FirstStore, Conditional, Occupied, ifReady } from "@core/bodies/release";
+        import type { Program } from "@program/rows/program";
+        import type { Verified } from "@core/bodies/verified";
+        function first(p: Program, v: Verified) {
+            const body = v.body;
+            const op = body.row(body.operation(body.root, 0));
+            const entry = p.entry(0);
+            return v.start(v.at(v.boundaries(body.rootScope), 0));
+        }
     `;
     check(reads);
     assert.throws(() => check(reads + "new Normal();"), /cannot construct Normal/);
