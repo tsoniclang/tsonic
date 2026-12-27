@@ -1,9 +1,9 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { type Edge, wayCompleted, wayReleased } from "../../core/bodies/edge.js";
+import { type Edge, wayCompleted } from "../../core/bodies/edge.js";
 import type { ScopeId } from "../../core/storage/marks.js";
-import { Advance, Yield } from "../../core/operations/control.js";
+import { Advance, Produce, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { InputSlot, Slot } from "../../core/storage/slot.js";
 import type { Write } from "../../core/operations/transfer.js";
@@ -19,7 +19,7 @@ import { Misuse } from "../places/journal.js";
 import { type ListId, type ListRow, noReleases } from "../places/lists.js";
 import type { Holdings, Records } from "../places/records.js";
 import { givenBy } from "../state/returns.js";
-import { empty, present, type State, type StateId, unfinished, unsure, whole } from "../state/state.js";
+import { empty, present, type State, type StateId, incomplete, unsure, whole } from "../state/state.js";
 import { dutyOf, type Subject, type SubjectId } from "../state/subjects.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
@@ -29,9 +29,11 @@ const anyClass = "A value of a type parameter can have a @finish method, so it i
 export class Request {
     readonly scope: ScopeId;
     readonly edge: Edge;
+    readonly failedEnd: boolean;
     reports: mut<Reports, reports>;
 
-    constructor(scope: ScopeId, edge: Edge, reports: mut<Reports>) {
+    constructor(scope: ScopeId, edge: Edge, reports: mut<Reports>, failedEnd: boolean) {
+        this.failedEnd = failedEnd;
         this.scope = scope;
         this.edge = edge;
         this.reports = reports;
@@ -41,11 +43,11 @@ export class Request {
     site(records: Records): Span {
         if (this.normal()) return records.evidence.span(records.scopes.closing(records.body, this.scope));
         const spilled = records.spilled;
-        return spilled !== null && this.edge.way.same(wayReleased) ? spilled : records.span(this.edge.operation);
+        return spilled !== null && this.failedEnd ? spilled : records.span(this.edge.operation);
     }
 
     // The normal end of a scope.
-    normal(): boolean { return this.edge.way.same(wayCompleted); }
+    normal(): boolean { return !this.failedEnd && this.edge.way.same(wayCompleted); }
 }
 
 // Work that belongs to the way out. False if it is refused.
@@ -89,7 +91,7 @@ function relays(records: Records, subject: SubjectId, edge: Edge): boolean {
     for (let position: uint32 = 0; position < records.body.rows.operations.count(); position += 1) {
         const row: OperationRow = records.body.rows.operations.at(new Id<OperationRow>(position));
         const operation = row.operation;
-        if (is<Advance>(operation) && operation.sequence.same(sequence)) return row.origin.node.same(at.origin.node);
+        if (is<Advance>(operation) && is<Produce>(operation.item) && operation.source.same(sequence)) return row.origin.node.same(at.origin.node);
     }
     return false;
 }
@@ -257,7 +259,7 @@ export function given(records: Records, subject: SubjectId, edge: Edge): boolean
 
 // What one owner releases that can be there. Null if the work is refused.
 export function contribution(records: mut<Records>, held: Holdings, subject: SubjectId, call: mut<Request>): ListId | null {
-    if (stateOf(records.subjects, held, subject).same(unfinished())) return unfinishedObject(records, held, subject, call);
+    if (incomplete(stateOf(records.subjects, held, subject))) return unfinishedObject(records, held, subject, call);
     if (terminal(records, subject)) return ending(records, held, subject, call);
     return owner(records, held, subject, call);
 }

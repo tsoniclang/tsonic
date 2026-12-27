@@ -66,6 +66,8 @@ class Answers implements Evidence {
     isNever(type: TypeId): boolean { return false; }
     settles(type: TypeId): boolean { return true; }
     mayFail(external: ExternalId): boolean { return true; }
+    executionMayFail(external: ExternalId): boolean { return false; }
+    closeMayFail(external: ExternalId): boolean { return false; }
     independent(external: ExternalId): boolean { return true; }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     obliged(type: TypeId): Span | null { return null; }

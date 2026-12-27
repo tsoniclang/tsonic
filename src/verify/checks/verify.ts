@@ -1,11 +1,11 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
-import { Fillers } from "../../core/bodies/fillers.js";
+import type { Fillers } from "../../core/bodies/fillers.js";
 import { Place, type Step } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
-import { Facts, Verified } from "../../core/bodies/verified.js";
+import { Facts, neverFails, type Outcome, releaseFailureOnly, Verified, writtenFailurePossible } from "../../core/bodies/verified.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Region } from "../../flow/regions.js";
@@ -23,6 +23,8 @@ import type { Handover } from "../releases/handover.js";
 import { type Journal, Misuse } from "../places/journal.js";
 import { Loans } from "./loans.js";
 import { Ownership } from "./ownership.js";
+import { solveComparisons } from "../places/overlap.js";
+import { checkComparisons, requestComparisons } from "./scan.js";
 import { type NewPlace, publish } from "../releases/publish.js";
 import { lends } from "../obligations/quiet.js";
 import { crossed } from "../releases/retention.js";
@@ -82,13 +84,12 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
     return result;
 }
 
-// One for each copy that nothing needs. Null if there is a finding or if the work is refused.
-function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): Uint32Vector | null {
-    if (!lends(course.body, course.evidence)) return zeros(course.body.rows.operations.count());
-    let rule = new Loans(course, owners.records.scopes, handover, owners.fallible, suppliers);
+// All loan requests use the settled comparison answers from the owner walk.
+function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): boolean {
+    if (!lends(course.body, course.evidence)) return true;
+    let rule = new Loans(course, owners.records, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body, owners.conditions);
-    if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) return null;
-    return rule.spares.found(course.body);
+    return walk.run(course, rule, reports) && clean(rule.blame.journal, reports);
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.
@@ -107,7 +108,7 @@ function checkSuspensions(course: Course, owners: Ownership, suppliers: Supplier
 
 // The places that the facts name and that the body does not have yet. Null if there are no facts.
 function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): List<NewPlace> | null {
-    const fillers = new Fillers(course.body.rows);
+    const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
     if (conditions === null) return null;
     const suppliers = new Suppliers(course.body.rows, fillers);
@@ -116,14 +117,19 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     let walk = new Forward<Subject, State>(course.body, conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
+    const outcomes = move(walk.outcomes);
+    walk.outcomes = createList<Outcome>();
+    rule.records.points = move(walk).takePoints();
+    requestComparisons(course, rule.records);
+    solveComparisons(course, rule.records);
+    checkComparisons(course, rule.records);
     const owned = clean(rule.records.journal, reports);
-    const spares = checkLoans(course, rule, suppliers, handover, reports);
-    if (spares === null || !owned) return null;
+    if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) return null;
     const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) return null;
     crossed(handover, rule.records, survivors);
-    relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));
-    const places = publish(rule.records, walk.outcomes, survivors, spares, facts);
+    relate(handover.threads, handover.owner, rule.records, outcomes, new Reading(course, suppliers));
+    const places = publish(rule.records, outcomes, survivors, facts);
     facts.ends = move(fallible).takeEnds();
     return move(places);
 }
@@ -143,9 +149,9 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
 // Null after a finding or if the work is refused. `reports` has the reason. After the last body the caller has to solve
 // the demands that the handovers have recorded.
 export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
-    let facts = new Facts();
     const owner = bodyOf(handover.owner);
-    facts.fails = effects.fails(owner);
+    const status = effects.of(effects.row(owner));
+    let facts = new Facts(status.written ? writtenFailurePossible : status.fails ? releaseFailureOnly : neverFails);
     const places = analyse(new Course(body, effects, evidence, askRight), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);

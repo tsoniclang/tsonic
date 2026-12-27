@@ -4,7 +4,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Advance, Leave, ReturnExit } from "../../core/operations/control.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayReleased } from "../../core/bodies/edge.js";
-import { FieldStep, type Place, type PlaceId } from "../../core/storage/place.js";
+import { FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
 import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, LivePlace, Release, ReleaseList, type ReleaseListId, type ReleaseStep,
     ScopeExit } from "../../core/bodies/release.js";
 import { Run } from "../../core/storage/run.js";
@@ -25,10 +25,10 @@ import { ArrivalSubject, FieldSubject, type Subject, type SubjectId } from "../s
 // A place that a release names. The body gets it after the analysis, with the next free id.
 export class NewPlace {
     readonly slot: SlotId;
-    readonly steps: List<FieldStep>;
+    readonly steps: List<Step>;
     readonly type: TypeId;
 
-    constructor(slot: SlotId, steps: owned<List<FieldStep>>, type: TypeId) {
+    constructor(slot: SlotId, steps: owned<List<Step>>, type: TypeId) {
         this.slot = slot;
         this.steps = move(steps);
         this.type = type;
@@ -274,7 +274,7 @@ class Publisher {
         return this.facts.pool.run(rows);
     }
 
-    operations(this: mut<Publisher>, survivors: Survivors, spares: Uint32Vector): void {
+    operations(this: mut<Publisher>, survivors: Survivors): void {
         const count = this.records.body.rows.operations.count();
         let previous = zeros(count);
         for (let entry: uint32 = 0; entry < this.records.journal.count(); entry += 1) {
@@ -292,7 +292,6 @@ class Publisher {
             if (old === 0 && waiting.count === 0 && live.count === 0) this.facts.operations.append(plain(outcome));
             else this.facts.operations.append(new OperationFacts(outcome,
                 old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
-            this.facts.spare.append(spares.at(row) !== 0);
         }
     }
 
@@ -316,7 +315,7 @@ class Publisher {
 }
 
 // The fields from the slot to the subject.
-function path(records: Records, subject: SubjectId): List<FieldStep> {
+function path(records: Records, subject: SubjectId): List<Step> {
     let fields = new IdList<Subject>();
     let at: Subject = records.subjects.at(subject);
     let id = subject;
@@ -325,18 +324,18 @@ function path(records: Records, subject: SubjectId): List<FieldStep> {
         id = at.object;
         at = records.subjects.at(id);
     }
-    let result = createList<FieldStep>();
+    let result = createList<Step>();
     for (let position = fields.count(); position > 0; position -= 1) {
         const field = records.subjects.at(fields.at(position - 1));
-        if (is<FieldSubject>(field)) appendRow(result, new FieldStep(field.position, field.type));
+        if (is<FieldSubject>(field)) appendRow<Step>(result, new FieldStep(field.position, field.type));
     }
     return move(result);
 }
 
 // Fills the facts, and gives the places that the body still needs.
-export function publish(records: Records, outcomes: List<Outcome>, survivors: Survivors, spares: Uint32Vector, facts: mut<Facts>): List<NewPlace> {
+export function publish(records: Records, outcomes: List<Outcome>, survivors: Survivors, facts: mut<Facts>): List<NewPlace> {
     let publisher = new Publisher(records, outcomes, facts);
-    publisher.operations(survivors, spares);
+    publisher.operations(survivors);
     publisher.scopes();
     const none = createList<NewPlace>();
     const places = move(publisher.places);

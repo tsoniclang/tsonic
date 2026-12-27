@@ -196,6 +196,8 @@ export class Answers implements Evidence, SourceIndex {
     settles(type: TypeId): boolean { return true; }
     // Even external operations can fail, and those from ten on are tied to their thread.
     mayFail(external: ExternalId): boolean { return external.position % 2 === 0; }
+    executionMayFail(external: ExternalId): boolean { return (external.position & 2) !== 0; }
+    closeMayFail(external: ExternalId): boolean { return (external.position & 4) !== 0; }
     independent(external: ExternalId): boolean { return external.position < 10; }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     // The class of a ticket that is `kept` has to be finished, but the storage around it does not.

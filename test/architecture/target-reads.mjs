@@ -175,21 +175,21 @@ allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
-allow("program/targets/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
+allow("program/targets/selection/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
 allow("program/targets/callers", "startsTask uses");
 allow("program/targets/outside", "Outside");
-allow("program/targets/frames", "Frame");
-allow("program/targets/stays", "Stays Mark");
-allow("program/targets/regions", "Region Regions");
-allow("program/targets/cases", "Case Cases");
-allow("program/targets/releases", "Projection project Retained");
+allow("program/targets/control/frames", "Frames makerOf frameBody");
+allow("program/targets/control/stays", "Stays");
+allow("program/targets/control/regions", "Region");
+allow("program/targets/control/cases", "Case");
+allow("program/targets/control/releases", "Projection project Retained");
 allow("program/targets/type-names", "TypeNames");
 allow("program/targets/supply", "Supply");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing releasedElement");
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         entryId constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout

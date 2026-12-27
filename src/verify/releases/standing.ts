@@ -3,7 +3,6 @@ import { IdList } from "../../base/identity/list.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
-import { wayReleased } from "../../core/bodies/edge.js";
 import type { ScopeId, ScopeMark } from "../../core/storage/marks.js";
 import { type Slot, type SlotId } from "../../core/storage/slot.js";
 import { move, type mut, type uint32 } from "../../platform/core.js";
@@ -15,7 +14,7 @@ import type { Holdings, Records } from "../places/records.js";
 import { admitted, contribution, given, type Request, terminal } from "./release.js";
 import { returnOf } from "../state/returns.js";
 import type { Scopes } from "../state/scopes.js";
-import { present, unfinished } from "../state/state.js";
+import { incomplete, present } from "../state/state.js";
 import type { SubjectId } from "../state/subjects.js";
 
 // The owners of one scope that contribute to its list, from the last one in the order of release to the first one.
@@ -124,7 +123,7 @@ export class Standing {
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
         const own = given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
         if (own === null) return null;
-        const varies = own.same(noReleases()) || state.same(unfinished()) || terminal(records, subject);
+        const varies = own.same(noReleases()) || incomplete(state) || terminal(records, subject);
         if (varies) this.ask(slot, call.scope);
         return own;
     }
@@ -133,7 +132,7 @@ export class Standing {
     departing(this: mut<Standing>, records: mut<Records>, held: Holdings, call: mut<Request>): ListId | null {
         this.follow(records, held);
         const edge = call.edge;
-        const exit = edge.way.same(wayReleased) ? returnOf(records.body, edge.operation) : null;
+        const exit = call.failedEnd ? returnOf(records.body, edge.operation) : null;
         if (exit !== null) return this.undelivered(records, held, call, exit.value);
         const scope = call.scope;
         const number = this.numbers.at(scope.position);

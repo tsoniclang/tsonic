@@ -10,7 +10,7 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { FunctionEnd, FunctionEnds } from "../../core/bodies/verified.js";
 import { Write } from "../../core/operations/transfer.js";
-import { type borrow, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Course } from "../effects/course.js";
 import type { Evidence } from "../state/evidence.js";
@@ -85,6 +85,7 @@ export class Fallible {
     private lists: Uint32Vector;
     // One more than the scope that is left, or zero for what a write releases, and the operation.
     private places: PairIndex;
+    private points: PairIndex;
     // For each scope one more than the first operation that was noted for it.
     private starts: Uint32Vector;
     // Whether a slot of the body has such a release, or leads to a value that has one.
@@ -96,6 +97,7 @@ export class Fallible {
         this.suppliers = suppliers;
         this.types = new PairIndex();
         this.places = new PairIndex();
+        this.points = new PairIndex();
         this.starts = zeros(course.body.rows.scopes.count());
         this.any = false;
         const count = course.body.rows.slots.count();
@@ -195,8 +197,17 @@ export class Fallible {
         return this.type(records.body.rows.places.at(step.place).type);
     }
 
-    note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId): void {
-        this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, 0);
+    atPoint(scope: ScopeId | null, operation: OperationId, point: uint32 | null): boolean {
+        if (point === null) throw new Error("Missing departure point");
+        const place = this.places.lookup(scope === null ? 0 : scope.position + 1, operation.position);
+        return place !== null && this.points.lookup(place, point) !== null;
+    }
+
+    note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId, point: uint32 | null): void {
+        if (point === null) throw new Error("Missing departure point");
+        const index = this.places.count();
+        const knownPlace = this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, index);
+        this.points.insert(knownPlace === null ? index : knownPlace, point, 0);
         if (scope === null) return;
         const known = this.starts.at(scope.position);
         if (known === 0 || operation.position + 1 < known) this.starts.replace(scope.position, operation.position + 1);
