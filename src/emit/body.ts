@@ -27,13 +27,13 @@ import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
 import { unpackList, unpack } from "./operations/parts.js";
 import { rootScope, type ScopeId } from "@core/storage/marks";
-import { wayEnded, wayCompleted, wayLeft, wayYes, wayNo, wayFailed } from "@core/bodies/edge";
+import { wayEnded, wayCompleted, wayLeft, wayYes, wayNo } from "@core/bodies/edge";
 import type { Frame } from "./frame/frame.js";
 import { restoreCases } from "./control/scope.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { propagate } from "./releases/release.js";
-import { previous, edge, handler, needsHandler } from "./releases/handler.js";
+import { previous, edge, handler, guardsFailure, failed } from "./releases/handler.js";
 import { Cleanup, ReceiveItem, EndCondition } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
@@ -197,7 +197,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         if (!frame.plan.code.reached(id)) continue;
         const facts = frame.plan.code.facts.operations.at(id);
         const leaves = is<Leave>(frame.plan.code.body.rows.operations.at(id).operation);
-        const catches = facts.fails && needsHandler(frame, id);
+        const catches = guardsFailure(frame, id);
         if (catches) {
             let start = new Try(null);
             start.operation = id.position;
@@ -209,7 +209,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         if (invalid !== null) return invalid;
         if (catches) {
             routine.statements.add(new Cleanup(id.position));
-            edge(frame, id, wayFailed, routine);
+            failed(frame, id, routine);
             routine.statements.add(new EndCondition(false));
             routine.statements.add(new End());
         }
