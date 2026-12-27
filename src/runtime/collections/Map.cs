@@ -231,7 +231,12 @@ internal struct MapBlock<K, V, Policy, Values>
     private void Install(uint link, V value)
     {
         ref V slot = ref ValueAt(link);
-        if (!Values.Releases) { slot = value; return; }
+        if (Values.Releases) ReplaceOwner(ref slot, value);
+        else slot = value;
+    }
+
+    private static void ReplaceOwner(ref V slot, V value)
+    {
         V old = slot;
         slot = default;
         try { Values.End(ref old); }

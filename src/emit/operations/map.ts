@@ -27,7 +27,7 @@ function method(built: BuiltIn): string | null {
     return null;
 }
 
-export function mapCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTarget): Assign | null {
+export function mapCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTarget, lookups: mut<Set<uint32>>): Assign | null {
     const program: borrow<Program> = shapes.program;
     const built = target.operation;
     const slot = row.result;
@@ -55,6 +55,10 @@ export function mapCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTa
     if (discard && built.same(builtTake)) operation = "Discard";
     if (discard && built.same(builtGet)) operation = "ReadAndEnd";
     let call = new MemberCall(move(receiver), operation);
+    // One number per map type. It can come from another table or an
+    // earlier iteration. Put checks it against the live entries.
+    if (operation === "Get") lookups.add(target.type.position);
+    if (operation === "Get" || (operation === "Put" && lookups.has(target.type.position))) call.lookup = target.type.position;
     const takes = built.same(builtPut) || built.same(builtReplace) || built.same(builtInclude);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(shapes, rows.taken(rows.at(row.inputs, i)));

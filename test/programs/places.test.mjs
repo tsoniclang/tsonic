@@ -72,8 +72,16 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     let table = new Map<string, int32>();
     table.set("one", 1);
     table.set("two", 2);
+    let other = new Map<string, int32>();
+    other.set("two", 20);
+    table.set("two", (other.get("two") ?? 0) - 18);
+    if (table["one"] !== 1 || table["two"] !== 2) throw new Error("foreign entry");
     const first = table.replace("one", 3);
+    const saved = table.get("one") ?? 0;
     const second = table.remove("one");
+    table.set("one", saved - 2);
+    table.set("one", (table.get("one") ?? 0) + 1);
+    if (table["one"] !== 2) throw new Error("stale entry");
     table.set("one", 1);
     let order: int32 = 0;
     for (const entry of table) order = order * 10 + entry.value;
@@ -93,6 +101,7 @@ test("map updates preserve order and removed keys reenter at the end", () => {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const code = moduleSource(cwd);
+    assert.match(code, /uint (link\d+) = 0;[\s\S]*?\.Get\([^,]+, out \1\)[\s\S]*?\.Put\([^;]+, \1\);/);
     assert.match(code, /\.TryNextLive\(ref scan/);
     assert.match(code, /\.TryNextScalar\(ref scan/);
     assert.match(code, /uint extent\d+ = v\d+\.Count\(\)/);

@@ -215,7 +215,7 @@ function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall): strin
         else parts.add(text);
     }
     if (is<MemberCall>(call) && call.lookup !== null) {
-        parts.add(call.method === "Get" ? `out uint link${call.lookup}` : `link${call.lookup}`);
+        parts.add(call.method === "Get" ? `out link${call.lookup}` : `link${call.lookup}`);
     }
     if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
     const inputs = parts.join(", ");

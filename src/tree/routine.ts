@@ -17,6 +17,7 @@ export class Routine {
     attributes: Attribute[];
     flags: uint32[];
     selectors: Set<uint32>;
+    lookups: Set<uint32>;
     collecting: boolean;
     fallible: boolean;
     returns: Set<uint32>;
@@ -44,6 +45,7 @@ export class Routine {
         this.attributes = [];
         this.flags = [];
         this.selectors = new Set<uint32>();
+        this.lookups = new Set<uint32>();
         this.inputs = [];
         this.collecting = false;
         this.fallible = false;

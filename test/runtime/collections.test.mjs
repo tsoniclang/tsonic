@@ -58,17 +58,22 @@ class Probe
     static MapBlock<int,int,Key,Value> table;
     static ListBlock<int,Value> list;
 
-    static void Replace()
+    static void Replace(bool known)
     {
+        trace = "";
         table.Put(1, 3); table.Put(2, 4);
         uint id = table.Require(1);
         inspect = () => {
             if (table.ValueAt(id) != 0 || table.KeyAt(id) != 1) throw new Exception("installed early");
         };
         lookups = 0;
-        try { table.Put(11, 5); throw new Exception("missed failure"); }
+        try {
+            if (known) table.Put(11, 5, id);
+            else table.Put(11, 5);
+            throw new Exception("missed failure");
+        }
         catch (Fault e) when (e.Message == "3") {}
-        if (trace != "K11V3" || table.ValueAt(id) != 5 || lookups != 1) throw new Exception(trace);
+        if (trace != "K11V3" || table.ValueAt(id) != 5 || lookups != (known ? 0 : 1)) throw new Exception(trace);
         if (table.Replace(12, 6) != 4 || trace != "K11V3K12") throw new Exception("replace consumed old");
         inspect = () => {};
         table.Put(3, 7);
@@ -123,7 +128,7 @@ class Probe
         try { Value.End(ref head); throw new Exception(); } catch (Fault e) when (e.Message == "1") {}
         if (trace != "V3V2V5V4V1" || list.HasStorage) throw new Exception(trace);
     }
-    static void Main() { Replace(); Shrink(); BoundsAndUnpack(); }
+    static void Main() { Replace(false); Replace(true); Shrink(); BoundsAndUnpack(); }
 }`;
 
 test("collection changes publish the specified state before each possibly failing end", () => {
