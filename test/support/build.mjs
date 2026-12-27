@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -45,11 +45,25 @@ export function target(folder) {
     return process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_TARGET_DIR) : join(folder, "target");
 }
 
-export function execute(cwd, tool, args, env = {}) {
-    const child = spawnSync(tool, args, {
+function settings(cwd, env) {
+    return {
         cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 32 * 1024 * 1024,
         env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "1", CARGO_TARGET_DIR: target(cwd), ...env },
+    };
+}
+
+export function executeAsync(cwd, tool, args, env = {}) {
+    return new Promise((resolve, reject) => {
+        const child = execFile(tool, args, settings(cwd, env), (error, stdout, stderr) => {
+            if (error && (error.killed || error.signal || !Number.isInteger(error.code))) return reject(error);
+            resolve({ status: error?.code ?? 0, stdout, stderr });
+        });
+        child.stdin.end();
     });
+}
+
+export function execute(cwd, tool, args, env = {}) {
+    const child = spawnSync(tool, args, settings(cwd, env));
     if (child.error) throw child.error;
     assert.equal(child.signal, null, child.stderr);
     return child;
