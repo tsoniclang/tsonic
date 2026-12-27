@@ -289,7 +289,7 @@ function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: str
     rows.externals.append(new External(source, new Overload(null, 0), application, signature, move(rules)));
 }
 
-export function ticketRows(types: Types, t: TicketTypes): ProgramRows {
+export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null): ProgramRows {
     let rows = new ProgramRows();
     rows.modules.append(new Module("ticket", "run", "run.ts"));
     rows.modules.append(new Module("", "", ""));
@@ -298,7 +298,7 @@ export function ticketRows(types: Types, t: TicketTypes): ProgramRows {
     rows.addClass(new ClassLayout(originAt(1), t.ticket, "Ticket", form, new Run<Field>(0, 0)));
     rows.addEvidence(t.ticket, false, false);
     rows.addEvidence(t.task, false, false);
-    rows.addCleanup(new Cleanup(t.ticket, null, new Run<CleanupPart>(0, 0)));
+    rows.addCleanup(new Cleanup(t.ticket, hook, new Run<CleanupPart>(0, 0)));
     rows.addCleanup(new Cleanup(t.task, null, new Run<CleanupPart>(0, 0)));
     imported(rows, types, 0, "more", t.test);
     imported(rows, types, 1, "check", t.nothing);
@@ -541,15 +541,15 @@ export function ticketFacts(): Facts {
 export function ticketCandidate(): Program {
     let types = new Types();
     const t = new TicketTypes(types);
-    let rows = ticketRows(types, t);
+    let rows = ticketRows(types, t, null);
     const body = makeBody(t);
     const facts = makeFacts(body, t);
     const code = new Verified(move(body), move(facts));
-    return assembleTicket(move(types), t, move(rows), move(code));
+    addRun(types, t, rows, move(code));
+    return ticketSites(move(types), move(rows));
 }
 
-export function assembleTicket(types: owned<Types>, t: TicketTypes, source: owned<ProgramRows>, code: owned<Verified>): Program {
-    let rows = move(source);
+export function addRun(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned<Verified>): void {
     const module = new Id<ModuleKey>(0);
     const definition = new Definition(originAt(0), module, "run");
     const application = new Application(null, new Run<TypeRow>(0, 0));
@@ -557,6 +557,10 @@ export function assembleTicket(types: owned<Types>, t: TicketTypes, source: owne
     const signature = new CallSignature(rows.pool.single(input), false, t.task, ownedPassing, types.ownedBinding());
     rows.instances.append(new Instance(definition, application, taskForm, signature, move(code)));
     rows.entries.add(new PublicEntry(module, "run", new Id<InstanceKey>(0)));
+}
+
+export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Program {
+    const module = new Id<ModuleKey>(0);
     let sites = new Table<Node, Site>();
     for (let i: uint32 = 0; i < 20; i += 1) {
         const at = sourceLine(i) * 64 + i;
