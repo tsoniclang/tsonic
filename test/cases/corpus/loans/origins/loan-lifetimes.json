@@ -258,7 +258,8 @@
             "export function f(): int32 { const r = new F(3); const o = new P(1); let s = new V(o); { const q: borrow<F> = r; s = new V(q.parsed); } return s.p.n; }"
           ],
           "library": true,
-          "accepted": ["f"]
+          "accepted": ["f"],
+          "calls": [{"call": "f", "gives": 3}]
         },
         {
           "name": "view-through-named-loan-of-block-loses-backing",
@@ -298,7 +299,8 @@
             "export function f(): int32 { const r = new P(3); const o = new P(1); let s = new V(o); { const v = new V(r); s = new V(v.p); } return s.p.n; }"
           ],
           "library": true,
-          "accepted": ["f"]
+          "accepted": ["f"],
+          "calls": [{"call": "f", "gives": 3}]
         },
         {
           "name": "view-through-named-view-of-block-loses-backing",

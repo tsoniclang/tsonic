@@ -377,7 +377,8 @@
             "export function run(): int32 { const x: int32 = 4; let v = new V(x); v = new V(v.n); return v.n; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         },
         {
           "name": "loan-of-the-old-value-in-the-new-one-loses-backing",
