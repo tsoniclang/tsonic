@@ -17,7 +17,7 @@ function compile(text, native = null) {
     if (native !== null) {
         api.addModule(project, "app", "native.ts", Buffer.from(native));
         const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
-        nameAll(api, project, "app", "native.ts", native, [{ id: "native#pass", name: "pass", facts }]);
+        nameAll(api, project, { instance: "app", module: "native.ts" }, native, [{ id: "native#pass", name: "pass", facts }]);
     }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
@@ -25,6 +25,15 @@ function compile(text, native = null) {
     assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
     return result.program;
 }
+
+test("closed classes report their own mandatory finish independently of drop", () => {
+    const program = compile(`
+class Work { @finish end(this: owned<Work>): void {} }
+class File { @drop close(this: mut<File>): void {} }
+export function run(w: owned<Work>, f: owned<File>): void { move(w).end(); }`);
+    const rows = range(api.classCount(program)).map(i => [api.className(program,i),api.requiresFinish(program,i)]);
+    assert.deepEqual(Object.fromEntries(rows), {Work:true, File:false});
+});
 
 // The named nodes of a program: `f.x` a slot, `f` a result, `arrow 1` the first arrow, `Class#x` a field.
 function flowOf(text, native = null) {
@@ -408,6 +417,7 @@ function sourcesOf(text) {
     return {
         of: name => [...slots].filter(([, slot]) => api.refers(sources, slots.get(name), slot)).map(([other]) => other).sort(),
         last: name => { assert.ok(slots.has(name), name); return api.value(last, slots.get(name)); },
+        finalCopy: name => { assert.ok(slots.has(name), name); return api.finalCopy(program, sources, body, slots.get(name)); },
         size: name => api.blockSize(program, body, slots.get(name)),
     };
 }
@@ -562,4 +572,23 @@ export function run(call: (f: (p: mut<Point>) => mut<Point>) => void): void {}`)
         }
     }
     assert.ok(give.origins("named.p").includes("outside"));
+});
+
+test("the last operation of a slot distinguishes reads in the same statement and includes its loans", () => {
+    function last(body) {
+        const sample = `
+function pair(left: owned<string>, right: string): string { return left + right; }
+function other(left: string, right: owned<string>): string { return left + right; }
+export function run(next: owned<string | null>, use: boolean): string {
+    if (next === null) return "";
+    ${body}
+}`;
+        return sourcesOf(sample).finalCopy("next");
+    }
+    assert.equal(last('if (use) return next; return "";'), 1);
+    assert.equal(last("return next + next;"), 2);
+    assert.equal(last("return pair(next, next);"), 0);
+    assert.equal(last("return other(next, next);"), 0);
+    assert.equal(last('let text = ""; while (use) { text = next; break; } return text;'), 0);
+    assert.equal(last('try { return next; } finally { if (use) throw new Error("late"); }'), 0);
 });

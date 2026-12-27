@@ -19,7 +19,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": -2147483648
+              "gives": -2147483648, "evaluation": "CODE03"
             }
           ]
         },
@@ -40,7 +40,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 0
+              "gives": 0, "evaluation": "CODE03"
             }
           ]
         },
@@ -61,7 +61,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": -2147483648
+              "gives": -2147483648, "evaluation": "CODE03"
             }
           ]
         },
@@ -83,7 +83,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 0
+              "gives": 0, "evaluation": "CODE03"
             }
           ]
         }
@@ -108,7 +108,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": -2147483648
+              "gives": -2147483648, "evaluation": "CODE03"
             }
           ]
         },
@@ -129,7 +129,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 0
+              "gives": 0, "evaluation": "CODE03"
             }
           ]
         }

@@ -1,0 +1,294 @@
+{
+  "rules": [
+    {
+      "rule": "One named calculation retains its identity in its declaring body and is evaluated separately for each application.",
+      "cases": [
+        {
+          "name": "one-name",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function fit<N extends comptime<uint32>>(a: int32[N], b: int32[N]): uint32 { return N; }",
+            "",
+            "function rows<N extends comptime<uint32>>(): uint32 {",
+            "    const size = N * 2;",
+            "    const a: int32[size] = new int32[size]();",
+            "    const b = new int32[size]();",
+            "    return fit(a, b) + length<size>();",
+            "}",
+            "export function small(): uint32 { return rows<0>(); }",
+            "export function large(): uint32 { return rows<5>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "small", "with": [], "gives": 0}, {"call": "large", "with": [], "gives": 20}]
+        },
+        {
+          "name": "same-constant",
+          "source": [
+            "function nonzero<N extends comptime<uint32>>(offset: uint32): uint32 {",
+            "    return N + offset;",
+            "}",
+            "function batch<N extends comptime<uint32>>(offset: uint32): uint32 {",
+            "    const size = N * 2;",
+            "    return nonzero<size>(offset);",
+            "}",
+            "function wide<N extends comptime<uint32>>(offset: uint32): uint32 {",
+            "    const size = N + 2;",
+            "    return nonzero<size>(offset);",
+            "}",
+            "export function read(i: uint32): uint32 { return batch<4>(i) + wide<6>(i) + nonzero<8>(i); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [0], "gives": 24}, {"call": "read", "with": [2], "gives": 30}]
+        },
+        {
+          "name": "through-an-arrow",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function item<N extends comptime<uint32>>(i: uint32): int32 {",
+            "    const size = N * 2;",
+            "    const find = (row: int32[size]): int32 => {",
+            "        const at: Index<size> | null = Index.from<size>(i);",
+            "        if (at === null) return -1;",
+            "        return row[at] + int32(length<size>());",
+            "    };",
+            "    return find(new int32[size]());",
+            "}",
+            "export function read(i: uint32): int32 { return item<2>(i); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "read", "with": [0], "gives": 4},
+            {"call": "read", "with": [3], "gives": 4},
+            {"call": "read", "with": [4], "gives": -1}
+          ]
+        },
+        {
+          "name": "loop-and-early-return",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function loop<N extends comptime<uint32>>(n: uint32): uint32 {",
+            "    const size = N * 2;",
+            "    if (n === 0) return length<size>();",
+            "    let sum: uint32 = 0;",
+            "    for (let i: uint32 = 0; i < n; i++) {",
+            "        const list = new int32[size]();",
+            "        sum += list.slice(0).count;",
+            "    }",
+            "    return sum;",
+            "}",
+            "export function run(n: uint32): uint32 { return loop<3>(n); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [0], "gives": 6},
+            {"call": "run", "with": [1], "gives": 6},
+            {"call": "run", "with": [4], "gives": 24}
+          ]
+        },
+        {
+          "name": "guarded-count-down",
+          "source": [
+            "function total<N extends comptime<uint32>>(): uint32 {",
+            "    if (N === 0) return 0;",
+            "    const size = N === 0 ? uint32(0) : N - 1;",
+            "    return N + total<size>();",
+            "}",
+            "export function run(): uint32 { return total<4>(); }",
+            "export function empty(): uint32 { return total<0>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": 10}, {"call": "empty", "with": [], "gives": 0}]
+        },
+        {
+          "name": "open-checked-field",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function apply<N extends comptime<uint32>>(): uint32 {",
+            "    const item = { row: { length: N + 1 }, offset: N * 2 };",
+            "    const words: int32[item.row.length] = new int32[item.row.length]();",
+            "    return words.slice(0).count + length<item.offset>();",
+            "}",
+            "export function first(): uint32 { return apply<1>(); }",
+            "export function second(): uint32 { return apply<4>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "first", "with": [], "gives": 4}, {"call": "second", "with": [], "gives": 13}]
+        },
+        {
+          "name": "open-domain",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function widened<N extends comptime<int16>>(): uint32 {",
+            "    const size = N + 1;",
+            "    const words: int32[size] = new int32[size]();",
+            "    return words.slice(0).count + length<size>();",
+            "}",
+            "export function empty(): uint32 { return widened<-1>(); }",
+            "export function some(): uint32 { return widened<2>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "empty", "with": [], "gives": 0}, {"call": "some", "with": [], "gives": 6}]
+        },
+        {
+          "name": "unconditional-request",
+          "source": [
+            "function total<N extends comptime<int32>>(): int32 {",
+            "    if (N === 0) return 0;",
+            "    const size = N - 1;",
+            "    return N + total<size>();",
+            "}",
+            "export function run(): int32 { return total<4>(); }",
+            "export function empty(): int32 { return total<0>(); }"
+          ],
+          "library": true,
+          "limits": {"instances": 32},
+          "limited": {"dimension": "instances"}
+        },
+        {
+          "name": "distinct-calculations",
+          "source": [
+            "function fit<N extends comptime<uint32>>(a: int32[N], b: int32[N]): uint32 { return N; }",
+            "function run<N extends comptime<uint32>>(): uint32 {",
+            "    const left = N * 2;",
+            "    const right = N * 2;",
+            "    const a = new int32[left]();",
+            "    const b = new int32[right]();",
+            "    return fit(a, b);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "start": 276,
+              "end": 277,
+              "at": "b",
+              "related": [{"start": 54, "end": 65, "at": "b: int32[N]"}]
+            }
+          ]
+        },
+        {
+          "name": "distinct-direct",
+          "source": [
+            "function fit<N extends comptime<uint32>>(a: int32[N], b: int32[N]): uint32 { return N; }",
+            "function run<N extends comptime<uint32>>(): uint32 {",
+            "    const a = new int32[N * 2]();",
+            "    const b = new int32[N * 2]();",
+            "    return fit(a, b);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "start": 228,
+              "end": 229,
+              "at": "b",
+              "related": [{"start": 54, "end": 65, "at": "b: int32[N]"}]
+            }
+          ]
+        },
+        {
+          "name": "distinct-projections",
+          "source": [
+            "function fit<N extends comptime<uint32>>(a: int32[N], b: int32[N]): uint32 { return N; }",
+            "function run<N extends comptime<uint32>>(): uint32 {",
+            "    const pair = { left: N * 2, right: N * 2 };",
+            "    const a = new int32[pair.left]();",
+            "    const b = new int32[pair.right]();",
+            "    return fit(a, b);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "start": 285,
+              "end": 286,
+              "at": "b",
+              "related": [{"start": 54, "end": 65, "at": "b: int32[N]"}]
+            }
+          ]
+        },
+        {
+          "name": "escape-inferred",
+          "source": [
+            "function make<N extends comptime<uint32>>() {",
+            "    const size = N * 2;",
+            "    return new int32[size]();",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "start": 9,
+              "end": 13,
+              "at": "make",
+              "related": [{"start": 50, "end": 69, "at": "const size = N * 2;"}]
+            }
+          ]
+        },
+        {
+          "name": "escape-in-closure",
+          "source": [
+            "function make<N extends comptime<uint32>>() {",
+            "    const size = N * 2;",
+            "    return (): int32[size] => new int32[size]();",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "start": 9,
+              "end": 13,
+              "at": "make",
+              "related": [{"start": 50, "end": 69, "at": "const size = N * 2;"}]
+            }
+          ]
+        },
+        {
+          "name": "bad-index",
+          "source": [
+            "function first<N extends comptime<uint32>>(): int32 {",
+            "    const size = N * 2;",
+            "    const row = new int32[size]();",
+            "    return row[1];",
+            "}",
+            "export function run(): int32 { return first<1>() + first<0>(); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "INDEX01",
+              "start": 128,
+              "end": 129,
+              "at": "1",
+              "related": [{"start": 124, "end": 127, "at": "row"}, {"start": 185, "end": 195, "at": "first<0>()"}]
+            }
+          ]
+        },
+        {
+          "name": "local-in-signature",
+          "source": [
+            "export function read(): int32[size] { const size = 2; return [3,4]; }"
+          ],
+          "library": true,
+          "refused": [{"code": "BIND02", "start": 30, "end": 34, "at": "size", "related": []}]
+        }
+      ]
+    }
+  ]
+}

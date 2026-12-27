@@ -67,7 +67,7 @@
       { "name": "variable", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { let m: uint32 = \"x\"; return q<m>(); }"],
-        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 111, "end": 114, "related": [ { "at": "uint32", "start": 102, "end": 108 } ] }, { "code": "KIND03", "at": "m", "start": 125, "end": 126, "related": [ { "at": "N extends comptime<uint32>", "start": 11, "end": 37 } ] } ] },
+        "refused": [{"code":"BODY02","at":"\"x\"","start":111,"end":114,"expected":"UInt32","actual":"String","expectedSource":"uint32","actualSource":"string","related":[{"at":"uint32","start":102,"end":108}]},{"code":"CONST03","at":"m","start":125,"end":126,"reason":"A mutable local has no compile-time value.","related":[{"at":"let m: uint32 = \"x\";","start":95,"end":115}]}] },
       { "name": "variable-of-a-pattern", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { let { a }: { a: uint32 } = { a: \"x\" }; return q<a>(); }"],
@@ -75,12 +75,12 @@
       { "name": "running-value", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(k: uint32): uint32 { const m: uint32 = k; return q<m>(); }"],
-        "refused": [ { "code": "KIND03", "at": "m", "start": 134, "end": 135, "related": [ { "at": "N extends comptime<uint32>", "start": 11, "end": 37 } ] } ] },
+        "refused": [{"code":"CONST03","at":"m","start":134,"end":135,"reason":"This input is known only when the program runs.","related":[{"at":"k","start":122,"end":123},{"at":"const m: uint32 = k;","start":104,"end":124}]}] },
       { "name": "running-value-in-a-request", "library": true, "source": [
         "function p(n: uint32): uint32 { return n; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(k: uint32): uint32 { const m: uint32 = comptime(p(k)); return q<m>(); }"],
-        "refused": [ { "code": "KIND03", "at": "m", "start": 191, "end": 192, "related": [ { "at": "N extends comptime<uint32>", "start": 55, "end": 81 } ] } ] }
+        "refused": [{"code":"CONST03","at":"m","start":191,"end":192,"reason":"This input is known only when the program runs.","related":[{"at":"k","start":177,"end":178},{"at":"const m: uint32 = comptime(p(k));","start":148,"end":181}]}] }
     ] }
   ]
 }

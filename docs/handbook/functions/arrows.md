@@ -34,7 +34,7 @@ With zero or several parameters use parentheses. A block needs `return` for each
 export function charge(): int32 {
     const base = (): int32 => 50;
     const cost = (units: int32, rate: int32): int32 => {
-        if (units <= 0) return 0;
+        if (units <= 0) { return 0; }
         return base() + units * rate;
     };
     return cost(2, 20);

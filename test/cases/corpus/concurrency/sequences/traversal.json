@@ -53,7 +53,7 @@
           "name": "observe-each-part-of-the-library",
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 1162}, {"call": "run", "with": [false], "gives": 1126}],
+          "calls": [{"call": "run", "with": [true], "gives": 1162, "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": 1126, "evaluation": "CONST03"}],
           "modules": [
             {
               "instance": "app",

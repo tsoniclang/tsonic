@@ -1,0 +1,176 @@
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { issueATTR02 } from "../../diagnostics/codes.js";
+import { chargePublication } from "../../diagnostics/dimensions.js";
+import { Finding } from "../../diagnostics/finding.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { scalarAt, unitLength } from "../../platform/strings.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
+import { attrClass, attrConstructor, attrField, attrFunction, attrMethod, attrParameter, attrRecord } from "../../source/facts.js";
+import { Constructor, Contract, Field, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { Identifier } from "../../syntax/nodes/production.js";
+import { TypeSequence } from "../../syntax/nodes/type-syntax.js";
+import { contractClass, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import { AttributeMember, AttributeSubject } from "../rows/attributes.js";
+
+// Functions use the definition as their origin. A class and its fields use the written name.
+export function subjectOf(bindings: Bindings, id: DeclarationId): AttributeSubject | null {
+    const syntax = bindings.syntax();
+    const site = bindings.definition(id);
+    const data = syntax.production(site);
+    const origin = new Origin(site, roleWritten);
+    if (!is<Identifier>(syntax.production(bindings.nameNode(id)))) return null;
+    const label = spelling(syntax, bindings.nameNode(id));
+    if (is<Routine>(data) && data.body !== null) return new AttributeSubject(id, origin, attrFunction, label, null);
+    if (is<Contract>(data) && data.role.same(contractClass)) {
+        return new AttributeSubject(id, new Origin(bindings.nameNode(id), roleWritten), attrClass, label, null);
+    }
+    if (is<TypeAlias>(data)) {
+        const shape = syntax.production(data.target.of(site));
+        if (is<TypeSequence>(shape) && shape.role.same(sequenceRecord)) return new AttributeSubject(id, origin, attrRecord, label, null);
+    }
+    return null;
+}
+
+class Named implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly subject: AttributeSubject;
+    constructor(name: string, subject: AttributeSubject) {
+        this.name = name;
+        this.subject = subject;
+    }
+}
+
+export function phrase(first: string, middle: string, last: string): string {
+    let text = createText();
+    appendText(text, first);
+    appendText(text, middle);
+    appendText(text, last);
+    return finishText(text);
+}
+
+function classMember(bindings: Bindings, owner: string, id: DeclarationId): Named | null {
+    const syntax = bindings.syntax();
+    const site = bindings.definition(id);
+    const data = syntax.production(site);
+    const name = bindings.nameNode(id);
+    if (is<Routine>(data) && !is<Identifier>(syntax.production(data.name.of(site)))) return null;
+    if (!is<Constructor | Routine | Field>(data)) return null;
+    const origin = new Origin(is<Field>(data) ? name : site, roleWritten);
+    const place = is<Field>(data) ? attrField : is<Constructor>(data) ? attrConstructor : attrMethod;
+    const label = spelling(syntax, name);
+    return new Named(label, new AttributeSubject(id, origin, place, phrase(owner, ".", label), null));
+}
+
+function entry(syntax: Syntax, subject: AttributeSubject, index: uint32): Named | null {
+    const id = subject.origin.node;
+    const data = syntax.production(id);
+    if (is<Routine>(data)) {
+        const param = syntax.child(id, data.parameters.inputs.first + index);
+        const item = syntax.production(param);
+        if (!is<Parameter>(item) || !is<Identifier>(syntax.production(item.name.of(param)))) return null;
+        const name = spelling(syntax, item.name.of(param));
+        const fieldName = phrase(subject.label, ".", name);
+        return new Named(name, new AttributeSubject(subject.declaration, subject.origin, attrParameter, fieldName, new AttributeMember(name, index)));
+    }
+    if (!is<TypeAlias>(data)) return null;
+    const field = syntax.child(data.target.of(id), index);
+    const name = spelling(syntax, syntax.child(field, 0));
+    const fieldName = phrase(subject.label, ".", name);
+    return new Named(name, new AttributeSubject(subject.declaration, subject.origin, attrField, fieldName, new AttributeMember(name, null)));
+}
+
+// Edit distance using one row. Charge the work only when there is a miss.
+function distance(have: string, want: string, syntax: Syntax, site: NodeId, reports: mut<Reports>): uint32 {
+    const width = unitLength(have);
+    const height = unitLength(want);
+    let row = new Uint32Vector(width + 1);
+    for (let x: uint32 = 0; x <= width; x += 1) row.append(x);
+    for (let y: uint32 = 0; y < height; y += 1) {
+        if (!reports.admitWork(chargePublication, width + 1, syntax.span(site))) return 0;
+        let diagonal = y;
+        row.replace(0, y + 1);
+        for (let x: uint32 = 0; x < width; x += 1) {
+            const before = row.at(x + 1);
+            const left = row.at(x);
+            const inserted = before < left ? before + 1 : left + 1;
+            const changed = (scalarAt(have, x) ?? 0) === (scalarAt(want, y) ?? 0) ? diagonal : diagonal + 1;
+            row.replace(x + 1, changed < inserted ? changed : inserted);
+            diagonal = before;
+        }
+    }
+    return row.at(width);
+}
+
+function length(bindings: Bindings, subject: AttributeSubject): uint32 {
+    const site = bindings.definition(subject.declaration);
+    const syntax = bindings.syntax();
+    const data = syntax.production(site);
+    if (is<Contract>(data)) return data.members.count;
+    if (is<Routine>(data)) return data.parameters.inputs.count;
+    return is<TypeAlias>(data) ? syntax.childCount(data.target.of(site)) : 0;
+}
+
+function named(bindings: Bindings, subject: AttributeSubject, position: uint32): Named | null {
+    if (!subject.place.same(attrClass)) return entry(bindings.syntax(), subject, position);
+    return classMember(bindings, subject.label, bindings.declarationAt(subject.declaration.position + 1 + position));
+}
+
+function suggestion(bindings: Bindings, subject: AttributeSubject, site: NodeId, reports: mut<Reports>): string | null {
+    const syntax = bindings.syntax();
+    const wanted = spelling(syntax, site);
+    const count = length(bindings, subject);
+    let best: uint32 = 0xffff_ffff;
+    let match: string | null = null;
+    let available = createText();
+    let shown: uint32 = 0;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const candidate = named(bindings, subject, i);
+        if (candidate === null) continue;
+        if (shown < 3) {
+            appendText(available, shown === 0 ? " Available names include " : ", ");
+            appendText(available, candidate.name);
+            shown += 1;
+        }
+        const cost = distance(candidate.name, wanted, syntax, site, reports);
+        if (reports.stopped()) return null;
+        if (cost < best) {
+            best = cost;
+            match = candidate.name;
+        }
+    }
+    const relation = subject.place.same(attrFunction) ? " is not a parameter of " : " is not a member of ";
+    const message = phrase(wanted, relation, subject.label);
+    if (match === null) return message;
+    const lengthA = unitLength(match);
+    const lengthB = unitLength(wanted);
+    if (best > (lengthA > lengthB ? lengthA : lengthB) / 3) return phrase(message, ".", finishText(available));
+    return phrase(message, ". Did you mean ", phrase(match, "?", ""));
+}
+
+export function namedSubject(bindings: Bindings, subject: AttributeSubject, site: NodeId, reports: mut<Reports>): AttributeSubject | null {
+    const syntax = bindings.syntax();
+    const wanted = spelling(syntax, site);
+    const count = length(bindings, subject);
+    if (!reports.admitWork(chargePublication, count, syntax.span(site))) return null;
+    let found: AttributeSubject | null = null;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const candidate = named(bindings, subject, i);
+        if (candidate === null || candidate.name !== wanted) continue;
+        if (found !== null) {
+            const problem = phrase(wanted, " is ambiguous in ", subject.label);
+            reports.report(Finding.hinted(issueATTR02, syntax.span(site), syntax.span(found.origin.node), problem));
+            return null;
+        }
+        found = candidate.subject;
+    }
+    if (found !== null) return found;
+    const reason = suggestion(bindings, subject, site, reports);
+    if (!reports.stopped()) reports.report(Finding.hinted(issueATTR02, syntax.span(site), null, reason));
+    return null;
+}

@@ -26,7 +26,7 @@ A `void` function can reach the closing brace or use a bare `return` to stop ear
 
 ```ts {file="count.ts" call='count()' gives='2'}
 function add(count: mut<int32>, items: int32): void {
-    if (items < 0) return;
+    if (items < 0) { return; }
     count += items;
 }
 
@@ -44,7 +44,7 @@ A function promising a value cannot reach the end without giving one. The closin
 
 ```ts {file="empty.ts" refused="BODY01"}
 export function charge(items: int32): int32 {
-    if (items > 0) return 300;
+    if (items > 0) { return 300; }
 }
 ```
 
@@ -57,7 +57,7 @@ Supply the missing result. A path that throws or runs forever never reaches the 
 
 ```ts {file="delivery.ts" call='[charge(0),charge(2)]' gives='[0,300]'}
 export function charge(items: int32): int32 {
-    if (items > 0) return 300;
+    if (items > 0) { return 300; }
     return 0;
 }
 ```
@@ -70,7 +70,7 @@ function invalid(): never {
 }
 
 export function charge(items: int32): int32 {
-    if (items < 0) return invalid();
+    if (items < 0) { return invalid(); }
     return items * 100;
 }
 ```
@@ -107,7 +107,7 @@ A local helper can omit the result type. The compiler combines the types of reac
 
 ```ts {file="discount.ts" call='discount()' gives='0'}
 function coupon(member: boolean) {
-    if (member) return 50;
+    if (member) { return 50; }
     return null;
 }
 
@@ -120,7 +120,7 @@ Separate returns of `1` and `1.5` give two types. A single conditional expressio
 
 ```ts {file="mixed.ts" refused="RESULT02"}
 function coupon(member: boolean) {
-    if (member) return 50;
+    if (member) { return 50; }
 }
 ```
 
@@ -144,7 +144,7 @@ function change(due: int32, paid: int32): int32 {
 }
 
 function dollars(count: int32): string {
-    if (count === 1) return "1 dollar";
+    if (count === 1) { return "1 dollar"; }
     return `${count} dollars`;
 }
 

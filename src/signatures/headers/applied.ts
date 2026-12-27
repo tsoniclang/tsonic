@@ -4,7 +4,7 @@ import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
-import { type ExternalRules, OperationRule, type RulesId } from "../../source/external.js";
+import { type ExternalRules, type RulesId } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
 import { kindNever } from "../../types/domains/domains.js";
 import type { Environment } from "../../types/rows/environments.js";
@@ -112,6 +112,6 @@ export function appliedRules(bindings: Bindings, headers: mut<Headers>, operatio
     if (reason === null && effects.ends !== null && ends !== null && effects.ends !== ends) {
         reason = ends ? "it is stated that it never ends, but it has a result here" : "it is stated that it can end, but it has no result here";
     }
-    const closed = rules.applied(new OperationRule(effects.mayFail, ends, effects.independent, effects.condition, reason));
+    const closed = rules.applied(effects.applied(ends, reason));
     return headers.apply(operation.rules, owner, domain, move(closed));
 }

@@ -66,7 +66,7 @@ A `Position` belongs to a text. Use it only with equal text. In the table `p` an
 ```ts {file="path.ts" call='[name("out/log.txt"), name("log.txt")]' gives='["log.txt", "log.txt"]'}
 export function name(path: string): string {
     const slash = path.findLast("/");
-    if (slash === null) return path;
+    if (slash === null) { return path; }
     return path.slice(slash.after("/") ?? path.end);
 }
 ```
@@ -91,7 +91,7 @@ Group zero is the whole match. Asking for a group outside the pattern throws. A 
 ```ts {file="ticket.ts" call='ticket("Seat D-12")' gives='"12"'}
 export function ticket(label: string): string {
     const found = /[A-Z]-(?<place>\d+)/.find(label);
-    if (found === null) return "unassigned";
+    if (found === null) { return "unassigned"; }
     return found.group("place") ?? "unassigned";
 }
 ```

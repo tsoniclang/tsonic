@@ -3,7 +3,7 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -88,6 +88,8 @@ export class TypedRows {
     private changing: PairIndex;
     // The arguments that the called function gets as a copy.
     private copied: PairIndex;
+    // The one subscript whose range the author acknowledged, by expression ID.
+    private accesses: PairIndex;
     arrows: List<TypedBody>;
     requirements: List<Requirement>;
     private captures: List<CapturedPlace>;
@@ -129,6 +131,7 @@ export class TypedRows {
         this.written = new PairIndex();
         this.changing = new PairIndex();
         this.copied = new PairIndex();
+        this.accesses = new PairIndex();
         this.arrows = createList<TypedBody>();
         this.requirements = createList<Requirement>();
         this.captures = createList<CapturedPlace>();
@@ -171,6 +174,7 @@ export class TypedRows {
         discard(this.written, mark.expressions);
         discard(this.changing, mark.expressions);
         discard(this.copied, mark.expressions);
+        discard(this.accesses, mark.expressions);
         while (rowCount(this.arrows) > mark.arrows) popRow(this.arrows);
         while (rowCount(this.captures) > mark.captures) popRow(this.captures);
         while (rowCount(this.requirements) > mark.requirements) popRow(this.requirements);
@@ -248,6 +252,14 @@ export class TypedRows {
     change(this: mut<TypedRows>, id: ExpressionId): void { this.changing.insert(id.position, 0, 0); }
     changes(id: ExpressionId): boolean { return this.changing.lookup(id.position, 0) !== null; }
 
+    acknowledge(this: mut<TypedRows>, id: ExpressionId): void {
+        const meaning = this.expressions.at(id).meaning;
+        const element = is<View>(meaning) ? meaning.base : id;
+        this.accesses.insert(element.position, 0, 0);
+    }
+
+    acknowledged(id: ExpressionId): boolean { return this.accesses.lookup(id.position, 0) !== null; }
+
     copy(this: mut<TypedRows>, id: ExpressionId): void { this.copied.insert(id.position, 0, 0); }
     copies(id: ExpressionId): boolean { return this.copied.lookup(id.position, 0) !== null; }
 
@@ -265,7 +277,7 @@ export class TypedRows {
         return new ArrowValue(node, position, first, rowCount(places), moving);
     }
 
-    captured(arrow: ArrowValue, position: uint32): CapturedPlace { return rowAt(this.captures, arrow.first + position); }
+    captured(arrow: ArrowValue, position: uint32): borrow<CapturedPlace, this> { return rowAt(this.captures, arrow.first + position); }
 
     valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
         const first = this.arguments.count();
@@ -280,11 +292,11 @@ export class TypedRows {
     }
 
     call(this: mut<TypedRows>, target: Selected, receiver: ExpressionId | null,
-        inputs: IdList<TypedExpression>, quotes: Quotes | null): DirectCall {
+        inputs: IdList<TypedExpression>, quotes: Quotes | null, acknowledged: boolean): DirectCall {
         const first = this.arguments.count();
         if (receiver !== null) this.arguments.append(receiver);
         this.append(inputs);
-        return new DirectCall(target, first, this.arguments.count() - first, quotes);
+        return new DirectCall(target, first, this.arguments.count() - first, quotes, acknowledged);
     }
 
     private append(this: mut<TypedRows>, inputs: IdList<TypedExpression>): void {
@@ -312,9 +324,9 @@ export class TypedRows {
         return first;
     }
 
-    sourceField(source: RecordSource, position: uint32): SourceField { return rowAt(this.fields, source.first + position); }
+    sourceField(source: RecordSource, position: uint32): borrow<SourceField, this> { return rowAt(this.fields, source.first + position); }
 
-    part(record: RecordValue, position: uint32): RecordPart { return rowAt(this.parts, record.first + position); }
+    part(record: RecordValue, position: uint32): borrow<RecordPart, this> { return rowAt(this.parts, record.first + position); }
 
     joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
         const first = this.arguments.count();

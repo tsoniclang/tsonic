@@ -126,6 +126,7 @@ class Search {
 
     private variable(this: mut<Search>, types: Types, part: Part): void {
         const variable = types.variable(part.type);
+        if (types.bounds.plainBound(variable.declaration, variable.position)) return;
         let owner = editRow(this.owners, part.owner);
         const declaration = owner.declaration;
         if (declaration === null || !declaration.same(variable.declaration)) {

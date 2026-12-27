@@ -151,9 +151,8 @@
             "const n = 2; export function run(): int32 { const xs = new int32[n](); return xs[0]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND03", "at": "n", "start": 65, "end": 66, "related": [] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":0}]
         },
         {
           "name": "exported",

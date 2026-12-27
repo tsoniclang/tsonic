@@ -1,3 +1,4 @@
+import { fit } from "../../types/formation/static.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import { WrittenRange } from "./requests.js";
 import { NamedTypes } from "./named-types.js";
@@ -68,11 +69,15 @@ export class Ranges {
         const syntax = bindings.syntax();
         const start = written.root.position;
         const direct = written.direct;
-        const role = written.role;
         const pattern = written.pattern(syntax);
         const behind: uint32 = pattern === null ? 0 : syntax.subtreeEnd(pattern);
         for (let after = written.end; after > start; after -= 1) {
             if (pattern !== null && after === behind) after = pattern.position;
+            const extent = bindings.beforeExtent(after);
+            if (extent !== null && extent >= start) {
+                after = extent + 1;
+                continue;
+            }
             const node = new Id<Node>(after - 1);
             const kind = syntax.production(node);
             if (bindings.originTerm(node) || partOnly(kind)) continue;
@@ -92,6 +97,10 @@ export class Ranges {
                     : target !== null && is<TypeBinder>(target) ? this.annotations.get(typeSource(target).site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
+                else if (term !== null && types.staticDomain(term) !== null) {
+                    const fitted = fit(types, term, domain, syntax.span(node), reports);
+                    if (fitted !== null) this.annotations.assign(node, fitted);
+                }
                 else if (!reports.report(Finding.plain(issueKIND03,
                     syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
                 continue;
@@ -112,8 +121,14 @@ export class Ranges {
             if (reports.stopped()) return false;
             if (type !== null) this.annotations.assign(node, type);
         }
+        return this.check(bindings, types, written, reports);
+    }
+
+    private check(this: mut<Ranges>, bindings: Bindings, types: mut<Types>, written: WrittenRange, reports: mut<Reports>): boolean {
+        const role = written.role;
+        const syntax = bindings.syntax();
         if (role !== null && (role.local() || role.pattern())) {
-            const site = new Id<Node>(start);
+            const site = written.root;
             const type = this.annotations.get(site);
             if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
                 const position = this.position(site, role.local());

@@ -25,7 +25,7 @@ import type { Production } from "../../../src/syntax/nodes/production.js";
 import type { Syntax } from "../../../src/syntax/tree/tree.js";
 import { kindCallable, kindStaticValue, kindTypeConstructor } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
-import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import { StaticCalculation, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
 // Reopen the input modules with the compiler's own discovery and parser. Published programs retain origins, not syntax.
 function source(project: mut<SourceProject>): Syntax {
@@ -83,6 +83,7 @@ function collectTypes(found: mut<Observations>, program: Program, pending: mut<I
         const id = pending.pop();
         if (seen.at(id.position) !== 0) continue;
         seen.replace(id.position, 1);
+        if (types.open(id)) throw new Error("Open type in a closed body");
         const kind = types.kind(id);
         if (kind.same(kindStaticValue) || kind.same(kindTypeConstructor)) continue;
         appendRow(found.types, types.at(id));
@@ -100,6 +101,20 @@ function collectTypes(found: mut<Observations>, program: Program, pending: mut<I
             pending.append(program.rows.fields.at(program.rows.pool.at(layout.fields, i)).type);
         }
     }
+}
+
+// Negative control. Give the collector an actual open size from the template.
+export function observeOpenSize(program: Program): void {
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const id = new Id<TypeRow>(i);
+        if (!is<StaticCalculation>(program.types.at(id).shape)) continue;
+        let found = new Observations();
+        let pending = new IdList<TypeRow>();
+        pending.append(id);
+        collectTypes(found, program, pending);
+        return;
+    }
+    throw new Error("Missing open size in the control");
 }
 
 export function observe(program: Program, project: mut<SourceProject>, entry: uint32): Observations {

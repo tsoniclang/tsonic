@@ -1,0 +1,262 @@
+{
+  "rules": [
+    {
+      "rule": "Every signed and unsigned static input takes a known integer by exact value without changing the source domain.",
+      "cases": [
+        {
+          "name": "width8",
+          "source": [
+            "function readSigned<N extends comptime<int8>>(): int8 { return N; }",
+            "const lowSigned: int16 = -128;",
+            "const highSigned: int16 = 127;",
+            "const exactSigned: uint8 = 7;",
+            "export function lowerSigned(): int8 { return readSigned<lowSigned>(); }",
+            "export function higherSigned(): int8 { return readSigned<highSigned>(); }",
+            "export function middleSigned(): int8 { return readSigned<exactSigned>(); }",
+            "function readUnsigned<N extends comptime<uint8>>(): uint8 { return N; }",
+            "const lowUnsigned: int16 = 0;",
+            "const highUnsigned: int16 = 255;",
+            "const exactUnsigned: int8 = 7;",
+            "export function lowerUnsigned(): uint8 { return readUnsigned<lowUnsigned>(); }",
+            "export function higherUnsigned(): uint8 { return readUnsigned<highUnsigned>(); }",
+            "export function middleUnsigned(): uint8 { return readUnsigned<exactUnsigned>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "lowerSigned", "with": [], "gives": -128},
+            {"call": "higherSigned", "with": [], "gives": 127},
+            {"call": "middleSigned", "with": [], "gives": 7},
+            {"call": "lowerUnsigned", "with": [], "gives": 0},
+            {"call": "higherUnsigned", "with": [], "gives": 255},
+            {"call": "middleUnsigned", "with": [], "gives": 7}
+          ]
+        },
+        {
+          "name": "width8-outside",
+          "source": [
+            "function readSigned<N extends comptime<int8>>(): int8 { return N; }",
+            "export function fail0Signed(): int8 { const wrong0Signed: int16 = -129; return readSigned<wrong0Signed>(); }",
+            "export function fail1Signed(): int8 { const wrong1Signed: int16 = 128; return readSigned<wrong1Signed>(); }",
+            "function readUnsigned<N extends comptime<uint8>>(): uint8 { return N; }",
+            "export function fail0Unsigned(): uint8 { const wrong0Unsigned: int16 = -1; return readUnsigned<wrong0Unsigned>(); }",
+            "export function fail1Unsigned(): uint8 { const wrong1Unsigned: int16 = 256; return readUnsigned<wrong1Unsigned>(); }"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "CONST03", "start": 158, "end": 170, "at": "wrong0Signed", "related": []},
+            {"code": "CONST03", "start": 266, "end": 278, "at": "wrong1Signed", "related": []},
+            {"code": "CONST03", "start": 452, "end": 466, "at": "wrong0Unsigned", "related": []},
+            {"code": "CONST03", "start": 569, "end": 583, "at": "wrong1Unsigned", "related": []}
+          ]
+        },
+        {
+          "name": "width16",
+          "source": [
+            "function readSigned<N extends comptime<int16>>(): int16 { return N; }",
+            "const lowSigned: int32 = -32768;",
+            "const highSigned: int32 = 32767;",
+            "const exactSigned: uint16 = 7;",
+            "export function lowerSigned(): int16 { return readSigned<lowSigned>(); }",
+            "export function higherSigned(): int16 { return readSigned<highSigned>(); }",
+            "export function middleSigned(): int16 { return readSigned<exactSigned>(); }",
+            "function readUnsigned<N extends comptime<uint16>>(): uint16 { return N; }",
+            "const lowUnsigned: int32 = 0;",
+            "const highUnsigned: int32 = 65535;",
+            "const exactUnsigned: int16 = 7;",
+            "export function lowerUnsigned(): uint16 { return readUnsigned<lowUnsigned>(); }",
+            "export function higherUnsigned(): uint16 { return readUnsigned<highUnsigned>(); }",
+            "export function middleUnsigned(): uint16 { return readUnsigned<exactUnsigned>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "lowerSigned", "with": [], "gives": -32768},
+            {"call": "higherSigned", "with": [], "gives": 32767},
+            {"call": "middleSigned", "with": [], "gives": 7},
+            {"call": "lowerUnsigned", "with": [], "gives": 0},
+            {"call": "higherUnsigned", "with": [], "gives": 65535},
+            {"call": "middleUnsigned", "with": [], "gives": 7}
+          ]
+        },
+        {
+          "name": "width16-outside",
+          "source": [
+            "function readSigned<N extends comptime<int16>>(): int16 { return N; }",
+            "export function fail0Signed(): int16 { const wrong0Signed: int32 = -32769; return readSigned<wrong0Signed>(); }",
+            "export function fail1Signed(): int16 { const wrong1Signed: int32 = 32768; return readSigned<wrong1Signed>(); }",
+            "function readUnsigned<N extends comptime<uint16>>(): uint16 { return N; }",
+            "export function fail0Unsigned(): uint16 { const wrong0Unsigned: int32 = -1; return readUnsigned<wrong0Unsigned>(); }",
+            "export function fail1Unsigned(): uint16 { const wrong1Unsigned: int32 = 65536; return readUnsigned<wrong1Unsigned>(); }"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "CONST03", "start": 163, "end": 175, "at": "wrong0Signed", "related": []},
+            {"code": "CONST03", "start": 274, "end": 286, "at": "wrong1Signed", "related": []},
+            {"code": "CONST03", "start": 463, "end": 477, "at": "wrong0Unsigned", "related": []},
+            {"code": "CONST03", "start": 583, "end": 597, "at": "wrong1Unsigned", "related": []}
+          ]
+        },
+        {
+          "name": "width32",
+          "source": [
+            "function readSigned<N extends comptime<int32>>(): int32 { return N; }",
+            "const lowSigned: int64 = -2147483648;",
+            "const highSigned: int64 = 2147483647;",
+            "const exactSigned: uint32 = 7;",
+            "export function lowerSigned(): int32 { return readSigned<lowSigned>(); }",
+            "export function higherSigned(): int32 { return readSigned<highSigned>(); }",
+            "export function middleSigned(): int32 { return readSigned<exactSigned>(); }",
+            "function readUnsigned<N extends comptime<uint32>>(): uint32 { return N; }",
+            "const lowUnsigned: int64 = 0;",
+            "const highUnsigned: int64 = 4294967295;",
+            "const exactUnsigned: int32 = 7;",
+            "export function lowerUnsigned(): uint32 { return readUnsigned<lowUnsigned>(); }",
+            "export function higherUnsigned(): uint32 { return readUnsigned<highUnsigned>(); }",
+            "export function middleUnsigned(): uint32 { return readUnsigned<exactUnsigned>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "lowerSigned", "with": [], "gives": -2147483648},
+            {"call": "higherSigned", "with": [], "gives": 2147483647},
+            {"call": "middleSigned", "with": [], "gives": 7},
+            {"call": "lowerUnsigned", "with": [], "gives": 0},
+            {"call": "higherUnsigned", "with": [], "gives": 4294967295},
+            {"call": "middleUnsigned", "with": [], "gives": 7}
+          ]
+        },
+        {
+          "name": "width32-outside",
+          "source": [
+            "function readSigned<N extends comptime<int32>>(): int32 { return N; }",
+            "export function fail0Signed(): int32 { const wrong0Signed: int64 = -2147483649; return readSigned<wrong0Signed>(); }",
+            "export function fail1Signed(): int32 { const wrong1Signed: int64 = 2147483648; return readSigned<wrong1Signed>(); }",
+            "function readUnsigned<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function fail0Unsigned(): uint32 { const wrong0Unsigned: int64 = -1; return readUnsigned<wrong0Unsigned>(); }",
+            "export function fail1Unsigned(): uint32 { const wrong1Unsigned: int64 = 4294967296; return readUnsigned<wrong1Unsigned>(); }"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "CONST03", "start": 168, "end": 180, "at": "wrong0Signed", "related": []},
+            {"code": "CONST03", "start": 284, "end": 296, "at": "wrong1Signed", "related": []},
+            {"code": "CONST03", "start": 473, "end": 487, "at": "wrong0Unsigned", "related": []},
+            {"code": "CONST03", "start": 598, "end": 612, "at": "wrong1Unsigned", "related": []}
+          ]
+        },
+        {
+          "name": "width64",
+          "source": [
+            "function readSigned<N extends comptime<int64>>(): int64 { return N; }",
+            "const lowSigned: int64 = -9223372036854775808;",
+            "const highSigned: int64 = 9223372036854775807;",
+            "const exactSigned: uint64 = 7;",
+            "export function lowerSigned(): int64 { return readSigned<lowSigned>(); }",
+            "export function higherSigned(): int64 { return readSigned<highSigned>(); }",
+            "export function middleSigned(): int64 { return readSigned<exactSigned>(); }",
+            "function readUnsigned<N extends comptime<uint64>>(): uint64 { return N; }",
+            "const lowUnsigned: int64 = 0;",
+            "const highUnsigned: uint64 = 18446744073709551615;",
+            "const exactUnsigned: int64 = 7;",
+            "export function lowerUnsigned(): uint64 { return readUnsigned<lowUnsigned>(); }",
+            "export function higherUnsigned(): uint64 { return readUnsigned<highUnsigned>(); }",
+            "export function middleUnsigned(): uint64 { return readUnsigned<exactUnsigned>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "lowerSigned", "with": [], "gives": {"integer": "-9223372036854775808"}},
+            {"call": "higherSigned", "with": [], "gives": {"integer": "9223372036854775807"}},
+            {"call": "middleSigned", "with": [], "gives": {"integer": "7"}},
+            {"call": "lowerUnsigned", "with": [], "gives": {"integer": "0"}},
+            {"call": "higherUnsigned", "with": [], "gives": {"integer": "18446744073709551615"}},
+            {"call": "middleUnsigned", "with": [], "gives": {"integer": "7"}}
+          ]
+        },
+        {
+          "name": "width64-outside",
+          "source": [
+            "function readSigned<N extends comptime<int64>>(): int64 { return N; }",
+            "export function fail0Signed(): int64 { const wrong0Signed: uint64 = 9223372036854775808; return readSigned<wrong0Signed>(); }",
+            "function readUnsigned<N extends comptime<uint64>>(): uint64 { return N; }",
+            "export function fail0Unsigned(): uint64 { const wrong0Unsigned: int64 = -1; return readUnsigned<wrong0Unsigned>(); }"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "CONST03", "start": 177, "end": 189, "at": "wrong0Signed", "related": []},
+            {"code": "CONST03", "start": 366, "end": 380, "at": "wrong0Unsigned", "related": []}
+          ]
+        },
+        {
+          "name": "known-flag",
+          "source": [
+            "function flag<Enabled extends comptime<boolean>>(): boolean { return Enabled; }",
+            "function yes(): boolean { return true; }",
+            "export function positive(): boolean { const b = yes(); return flag<b>(); }",
+            "export function negative(): boolean { const b = !yes(); return flag<b>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "positive", "with": [], "gives": true}, {"call": "negative", "with": [], "gives": false}]
+        },
+        {
+          "name": "flag-at-integer",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function read(): uint32 { const wrong = true; return length<wrong>(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "KIND03", "start": 135, "end": 140, "at": "wrong", "related": []}]
+        },
+        {
+          "name": "integer-at-flag",
+          "source": [
+            "function flag<Enabled extends comptime<boolean>>(): boolean { return Enabled; }",
+            "export function read(): boolean { const wrong = 0; return flag<wrong>(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "KIND03", "start": 143, "end": 148, "at": "wrong", "related": []}]
+        },
+        {
+          "name": "overflow-before-fitting",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function delta(n: int8): int8 { return checked(n + 1); }",
+            "export function read(): uint32 { const bad = delta(127); return length<bad>(); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "start": 197,
+              "end": 200,
+              "at": "bad",
+              "related": [
+                {"start": 159, "end": 182, "at": "const bad = delta(127);"},
+                {"start": 171, "end": 181, "at": "delta(127)"},
+                {"start": 116, "end": 121, "at": "n + 1"}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "array-negative",
+          "source": [
+            "export function read(): uint32 { const x = -1; const a = new int32[x](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST03", "start": 67, "end": 68, "at": "x", "related": []}]
+        },
+        {
+          "name": "array-too-large",
+          "source": [
+            "export function read(): uint32 { const x: uint64 = 4294967296; const a = new int32[x](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST03", "start": 83, "end": 84, "at": "x", "related": []}]
+        }
+      ]
+    }
+  ]
+}

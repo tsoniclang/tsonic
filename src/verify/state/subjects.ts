@@ -115,7 +115,7 @@ export class Subjects {
         this.sizes = move(sizes);
     }
 
-    at(id: SubjectId): Subject { return this.rows.at(id); }
+    at(id: SubjectId): borrow<Subject, this> { return this.rows.at(id); }
     count(): uint32 { return this.rows.count(); }
 
     parts(id: SubjectId): uint32 { return this.sizes.at(id.position); }
@@ -192,11 +192,15 @@ export class Subjects {
         return duty.same(dutyFinish) ? leniency(this.evidence, this.type(id)) : duty;
     }
 
+    // The declared obligation of the owner, also when the effects walk counts a finish as a release.
+    finishes(id: SubjectId): boolean {
+        return !this.duty(id).same(dutyNothing) && this.evidence.duty(this.type(id)).same(dutyFinish);
+    }
+
     // Whether the value can be in an arm of a union that needs less than the type says. The walk for the effects asks this too: a
     // value that is known to need nothing does not fail there.
     varies(id: SubjectId): boolean {
-        const type = this.type(id);
-        return !this.duty(id).same(dutyNothing) && this.evidence.armCount(type) !== 0 && this.evidence.duty(type).same(dutyFinish);
+        return this.evidence.armCount(this.type(id)) !== 0 && this.finishes(id);
     }
 
     fieldCount(id: SubjectId): uint32 { return this.evidence.fieldCount(this.type(id)); }

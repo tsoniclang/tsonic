@@ -1,4 +1,4 @@
-import { domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
+import { domainFloat16, domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
 import { floating } from "./domains.js";
 import { type ArithmeticPolicy, type Fault, faultOverflow, faultConversionRange, faultShiftRange,
     faultZeroDivisor, faultBounds, modeChecked } from "./operators.js";
@@ -11,7 +11,7 @@ import { createFloatCodec, type FloatCodec, packFloat, unpackFloat } from "../..
 import { addWide, andWide, compareWide, invertWide, multiplyWide, negateWide, orWide, quotientWide,
     remainderWide, shiftLeftWide, shiftRightWide, signedWide, subtractWide, truncateWide, unsignedWide,
     type Wide, wideBits, wideInteger, wideWord, xorWide } from "../../platform/wide.js";
-import { floatBits, signedInteger, widthOf } from "./numbers.js";
+import { floatBits, narrow16, signedInteger, widen16, widthOf } from "./numbers.js";
 
 function integer(bits: NumericBits, domain: NumericDomain): Wide {
     return signedInteger(domain) ? signedWide(wideInteger(bits), widthOf(domain)) : wideInteger(bits);
@@ -63,38 +63,46 @@ export class Calculation {
 
     bounds(this: mut<Calculation>): null { return this.fail(faultBounds); }
 
+    private read(this: mut<Calculation>, bits: NumericBits, domain: NumericDomain): float64 {
+        if (widthOf(domain) === 16) return unpackFloat(this.codec, widen16(bits, domain), true);
+        return unpackFloat(this.codec, bits, domain.same(domainFloat32));
+    }
+
+    private rounded(this: mut<Calculation>, value: float64, domain: NumericDomain): NumericBits {
+        const bits = packFloat(this.codec, value, domain.same(domainFloat32));
+        return widthOf(domain) === 16 ? narrow16(bits, domain) : bits;
+    }
+
     convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain,
         mode: ArithmeticPolicy): NumericBits | null {
         if (source.same(destination)) return bits;
         if (floating(source)) {
-            const value = unpackFloat(this.codec, bits, source.same(domainFloat32));
-            if (floating(destination)) return packFloat(this.codec, value, destination.same(domainFloat32));
+            const value = this.read(bits, source);
+            if (floating(destination)) return this.rounded(value, destination);
             const truncated = truncateWide(value);
             if (truncated === null) return this.fail(faultConversionRange);
             return store(truncated, destination, true) ?? this.fail(faultConversionRange);
         }
         const value = integer(bits, source);
         if (!floating(destination)) return store(value, destination, mode.same(modeChecked)) ?? this.fail(faultOverflow);
-        const width = widthOf(destination);
-        const result = compareWide(value, wideWord(0)) < 0 ? floatBits(negateWide(value), wideWord(1), false, true, width)
-            : floatBits(value, wideWord(1), false, false, width);
+        const negative = compareWide(value, wideWord(0)) < 0;
+        const result = floatBits(negative ? negateWide(value) : value, wideWord(1), false, negative, destination);
+        if (result === null && destination.same(domainFloat16)) return new NumericBits(0, negative ? 0xfc00 : 0x7c00);
         if (result === null) throw new Error("Fixed integer exceeds float range");
         return result;
     }
 
     equal(this: mut<Calculation>, left: NumericBits, right: NumericBits, domain: NumericDomain): boolean {
         if (!floating(domain)) return left.high === right.high && left.low === right.low;
-        const single = domain.same(domainFloat32);
-        const first = unpackFloat(this.codec, left, single);
-        return first === unpackFloat(this.codec, right, single);
+        const first = this.read(left, domain);
+        return first === this.read(right, domain);
     }
 
     compare(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain,
         first: NumericBits, second: NumericBits): boolean {
         if (floating(domain)) {
-            const single = domain.same(domainFloat32);
-            const left = unpackFloat(this.codec, first, single);
-            const right = unpackFloat(this.codec, second, single);
+            const left = this.read(first, domain);
+            const right = this.read(second, domain);
             if (operator.same(opLess)) return left < right;
             if (operator.same(opLessEqual)) return left <= right;
             if (operator.same(opGreater)) return left > right;
@@ -159,10 +167,9 @@ export class Calculation {
     calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, mode: ArithmeticPolicy,
         first: NumericBits, second: NumericBits | null): NumericBits | null {
         if (floating(domain)) {
-            const single = domain.same(domainFloat32);
-            const left = unpackFloat(this.codec, first, single);
-            const right: float64 = second === null ? 0 : unpackFloat(this.codec, second, single);
-            return packFloat(this.codec, floatOperation(operator, left, right), single);
+            const left = this.read(first, domain);
+            const right: float64 = second === null ? 0 : this.read(second, domain);
+            return this.rounded(floatOperation(operator, left, right), domain);
         }
         if (operator.same(opPower) && second !== null) return this.power(domain, first, second.low, mode.same(modeChecked));
         const result = this.integerOperation(operator, domain, first, second);

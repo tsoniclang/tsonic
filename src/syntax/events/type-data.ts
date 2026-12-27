@@ -5,7 +5,7 @@ import { ArrayType, FunctionType, GroupedType, NegativeArgument, TypeApplication
 
 export function application(parts: Children): TypeApplication { return new TypeApplication(parts.at(0), parts.from(1)); }
 
-export function arrayType(parts: Children): ArrayType { return new ArrayType(parts.at(0), parts.from(1)); }
+export function arrayType(parts: Children, construction: boolean): ArrayType { return new ArrayType(parts.at(0), parts.from(1), construction); }
 
 // If there is a default, it is the last part.
 export function typeParameter(parts: Children, defaulted: boolean): TypeParameter {

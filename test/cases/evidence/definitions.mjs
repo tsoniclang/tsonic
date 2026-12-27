@@ -9,8 +9,7 @@ const operations = readdirSync(new URL("core/operations/", source)).filter(name 
     .map(name => "core/operations/" + name.slice(0, -3)).sort();
 const domains = "types/domains/domains";
 
-// The additional text is used only by the negative control.
-export function definitions(extra = "") {
+function readDefinitions(extra) {
     const classes = new Map(), unions = new Map(), kinds = [], conversions = [];
     for (const file of [...operations, "syntax/nodes/statement", "types/rows/type-rows", domains]) {
         const text = read(file) + (file === domains ? extra : "");
@@ -32,6 +31,10 @@ export function definitions(extra = "") {
             }
         }
     }
+    return { classes, unions, kinds, conversions };
+}
+
+function formDefinitions(classes, unions, kinds, conversions) {
     function members(name) {
         if (unions.has(name)) return unions.get(name).flatMap(members);
         assert.ok(classes.has(name), "No definition of " + name);
@@ -78,8 +81,16 @@ export function definitions(extra = "") {
         ...conversions.map(name => '        if (value === "' + name + '") appendRow(result, "Conversion/' + name + '");'), "    }");
     // Part 0 excludes these operations from a published program. Part 12 distinguishes a value from a type-level argument.
     for (const name of ["Operation/OpenCompute", "Operation/Quoted", "Type/Variable", "Type/SelfType", "Type/Application", "Type/Wildcard",
-        "Type/ConstructorType", "Type/StaticValue", "Kind/kindVariable", "Kind/kindSelf", "Kind/kindApplication", "Kind/kindWildcard",
+        "Type/ConstructorType", "Type/StaticValue", "Type/StaticCalculation",
+        "Kind/kindVariable", "Kind/kindSelf", "Kind/kindApplication", "Kind/kindWildcard",
         "Kind/kindTypeConstructor", "Kind/kindStaticValue"]) assert.ok(required.delete(name), "Obsolete distinction for " + name);
+    return { code, imports, required };
+}
+
+// The additional text is used only by the negative control.
+export function definitions(extra = "") {
+    const { classes, unions, kinds, conversions } = readDefinitions(extra);
+    const { code, imports, required } = formDefinitions(classes, unions, kinds, conversions);
     const text = [
         'import { is, move, type uint32 } from "../../src/platform/core.js";',
         'import { appendRow, createList, type List, rowAt, rowCount } from "../../src/platform/list.js";',

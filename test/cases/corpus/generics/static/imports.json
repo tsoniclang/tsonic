@@ -69,17 +69,17 @@
       ]
     },
     {
-      "rule": "an exported int32 constant is rejected at the static argument with the binder related",
+      "rule": "a fitting exported int32 constant supplies a uint32 argument",
       "cases": [
         {
-          "name": "exported-int32-constant-rejected-at",
+          "name": "exported-int32-constant-fits",
           "modules": [
             {
               "instance": "app",
               "module": "entry",
               "logical": "entry.ts",
               "path": "src/entry.ts",
-              "text": "import { width as alias } from \"./relay.js\"; const named=pick<alias>(); const literal=pick<4>(); function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}"
+              "text": "import { width as alias } from \"./relay.js\"; const named=pick<alias>(); const literal=pick<4>(); function pick<N extends comptime<uint32>>():uint32{return N;}export function run(): uint32 { return named + literal; }"
             },
             {
               "instance": "app",
@@ -96,9 +96,9 @@
               "text": "export const extent:int32 = 4;"
             }
           ],
-          "refused": [
-            { "code": "KIND03", "at": "alias", "start": 62, "end": 67, "related": [{ "at": "N extends comptime<uint32>", "start": 111, "end": 137 }] }
-          ]
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
         }
       ]
     },

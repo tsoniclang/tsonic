@@ -1,6 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { Origin, roleAcknowledged, roleWritten } from "../../core/storage/origin.js";
 import { CallableConstant } from "../../core/storage/constant.js";
 import type { BodyId, ExternalId } from "../../core/storage/key.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -49,7 +49,7 @@ export function directed(frame: mut<Frame>, row: TypedExpression, call: DirectCa
     const mode = frame.targets.resultAccess(selected);
     const result = resultOfExpression(frame, row.type, mode);
     const target = frame.targets.call(selected, quotes === null ? null : quotes.place);
-    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
+    frame.emit(new Origin(row.node, call.acknowledged ? roleAcknowledged : roleWritten), new Call(result, target, run));
     return result;
 }
 

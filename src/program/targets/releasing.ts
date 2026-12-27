@@ -35,7 +35,8 @@ function hidden(program: Program, bodies: BodyList, owners: mut<Graph>): void {
 }
 
 function captured(rows: BodyRows, owners: mut<Graph>): void {
-    for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+    const allOperations = rows.operations.count();
+    for (let position: uint32 = 0; position < allOperations; position += 1) {
         const build = rows.operations.at(new Id<OperationRow>(position)).operation;
         if (!is<ClosureBuild>(build)) continue;
         const type = rows.slots.at(build.result).type;

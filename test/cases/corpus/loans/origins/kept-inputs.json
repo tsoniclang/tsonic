@@ -177,7 +177,7 @@
           "library": true,
           "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function run():int32{let e=new Events();const n=new Shared<int32>(7);e.on(move(()=>n.value));return e.read();}"],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         },
         {
           "name": "a-borrowed-closure-can-be-called-immediately",
@@ -244,7 +244,7 @@
           "library": true,
           "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "async function pause():Task<int32>{return 1;}", "async function later(f:owned<Callback>):Task<int32>{const x=await pause();let e=new Events();e.on(move(f));return e.read();}", "export async function run():Task<int32>{return await later(()=>7);}"],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         },
         {
           "name": "across-wait-lent",
@@ -257,7 +257,7 @@
           "library": true,
           "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "async function pause():Task<int32>{return 1;}", "async function later(f:owned<Callback>):Task<int32>{let e=new Events();e.on(move(f));const x=await pause();return e.read();}", "export async function run():Task<int32>{return await later(()=>7);}"],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         },
         {
           "name": "stored-before-wait-lent",
@@ -270,7 +270,7 @@
           "library": true,
           "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function* later(f:owned<Callback>):Sequence<int32>{let e=new Events();e.on(move(f));yield e.read();}", "export function run():int32{let n1:int32=0;for(const x of later(()=>7))n1+=x;return n1;}"],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         },
         {
           "name": "sequence-lent",

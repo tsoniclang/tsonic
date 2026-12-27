@@ -20,7 +20,7 @@
             {
               "call": "run",
               "with": [],
-              "gives": 1
+              "gives": 1, "evaluation": "CONST03"
             }
           ]
         },
@@ -49,7 +49,7 @@
             {
               "call": "run",
               "with": [],
-              "gives": 1
+              "gives": 1, "evaluation": "CONST03"
             }
           ]
         },
@@ -79,7 +79,7 @@
             {
               "call": "run",
               "with": [],
-              "gives": 2
+              "gives": 2, "evaluation": "CONST03"
             }
           ]
         }

@@ -80,14 +80,16 @@ Releasing recursive data does not need a deeper native stack for each link. Clos
 
 ## Catch an error from closing a task
 
-A [task](../concurrency/async.md) can be waiting when its owner goes away. Closing it runs its `finally`. If that throws, the remaining releases still happen. The last error replaces any earlier error on the way to the handler.
+The next examples use [immediate close](../mojo/limits.md#wait-for-work-and-handle-errors). With [deferred cleanup](../javascript/limits.md#work-with-promises-and-async-generators), an error path can release the result later, after the other owners in this block. To order that cleanup explicitly, await the task. A [call as a statement](../concurrency/tasks.md#run-work-in-the-background) transfers ownership to the background.
 
-```ts {file="cancel.ts" call="lastError()" gives='"first"'}
-async function tick(): Task<void> {}
+A [task](../concurrency/async.md) can be waiting when its owner goes away. Closing it runs its `finally`. If that throws, the remaining releases still happen. The last error replaces any earlier error on the way to the handler. Here [`schedulerWait`](../libraries/globals.md#wait-between-attempts) keeps each task pending until a later turn.
+
+```ts {file="cancel.ts" target="mojo" call="lastError()" gives='"first"'}
+import { schedulerWait } from "node:timers/promises";
 
 async function upload(name: string): Task<void> {
     try {
-        await tick();
+        await schedulerWait(1);
     } finally {
         throw new Error(name);
     }
@@ -108,12 +110,12 @@ The second upload closes first, replacing `stop` with `second`. The first upload
 
 Replacement also finishes before an error from cleanup reaches the handler. The old task has gone and the handler finds `null`. After a failed release during a clear, the collection is empty.
 
-```ts {file="replace.ts" call="cancel()" gives="true"}
-async function tick(): Task<void> {}
+```ts {file="replace.ts" target="mojo" call="cancel()" gives="true"}
+import { schedulerWait } from "node:timers/promises";
 
 async function send(): Task<void> {
     try {
-        await tick();
+        await schedulerWait(1);
     } finally {
         throw new Error("Incomplete");
     }
@@ -132,19 +134,19 @@ export function cancel(): boolean {
 
 The same rule applies to a shorter list after `resize`. Here the last [shared owner](../concurrency/shared.md) of a pending task goes away. Even when that task throws during close, the handler sees the requested length. The extra argument gives `resize` a value to copy if it needs to grow the list.
 
-```ts {file="shrink.ts" call="left()" gives="1"}
-async function tick(): Task<void> {}
+```ts {file="shrink.ts" target="mojo" call="left()" gives="1"}
+import { schedulerWait } from "node:timers/promises";
 
 async function send(): Task<void> {
     try {
-        await tick();
+        await schedulerWait(1);
     } finally {
         throw new Error("Cancelled");
     }
 }
 
 export function left(): uint32 {
-    const first = new Shared<Task<void>>(tick());
+    const first = new Shared<Task<void>>(schedulerWait(1));
     let work: Shared<Task<void>>[] = [
         copy(first), new Shared<Task<void>>(send())
     ];
@@ -222,7 +224,9 @@ class Scanner {
 
     constructor(log: Log, numbered: boolean) {
         this.power = new Power(log);
-        if (!numbered) throw new Error("No number");
+        if (!numbered) {
+            throw new Error("No number");
+        }
         this.serial = 120;
         throw new Error("Test failed");
     }

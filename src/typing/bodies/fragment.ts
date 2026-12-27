@@ -3,7 +3,7 @@ import { IdList } from "../../base/identity/list.js";
 import { issueLOCAL03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
-import { LocalValue } from "../../names/declarations/symbol.js";
+import { BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
 import { kindBoolean, kindVoid } from "../../types/domains/domains.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, type mut, type owned } from "../../platform/core.js";
@@ -23,7 +23,7 @@ import { held } from "../inference/interfaces.js";
 import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
-import { checkExpression } from "../expressions/spine.js";
+import { checkExpression, selectPath } from "../expressions/spine.js";
 import { resolve } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
@@ -83,7 +83,10 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
     }
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || rows.faulty()) return null;
-    const type = expected ?? rows.expressions.at(id).type;
+    const path = context.selection;
+    const selected = path === null ? id : selectPath(context, rows, path, id, reports);
+    if (selected === null) return null;
+    const type = context.selection === null && expected !== null ? expected : rows.expressions.at(selected).type;
     if (context.headers.types().kind(type).same(kindVoid)) {
         const syntax = context.bindings.syntax();
         const site = context.bindings.nameNode(context.declaration);
@@ -91,7 +94,7 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
         return null;
     }
     const output = new BodyResult(type, ownedPassing, false);
-    const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
+    const result = new Result(output, annotation ?? node).take(context, rows, source, selected, reports);
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const exit = rows.statement(source, result);
     const root = expressionBody(rows, source, exit);
@@ -123,16 +126,18 @@ function around(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, bef
     for (let i = source.position; i < end; i += 1) {
         const node = new Id<Node>(i);
         const value = context.bindings.reads(node) ? context.bindings.value(node) : null;
+        if (is<BinderValue | ParameterValue | QuotedValue>(value)) return false;
         if (!is<LocalValue>(value)) continue;
         const site = value.site;
         if (rows.locals.settled(site) || context.headers.learned(site) !== null) continue;
         const data = context.bindings.syntax().production(site);
-        if (!is<Local>(data) || !data.role.same(localConst)) continue;
+        if (!is<Local>(data) || !data.role.same(localConst)) return false;
         // One of an arrow in the expression is declared there.
         if (context.bindings.syntax().subtreeEnd(site) > source.position) continue;
         if (!around(context, rows, data.value.of(site), before, reports)) return false;
         const made = declare(context, rows, site, data, reports);
-        if (!is<Declaration>(made) || made.initializer === null || !rows.known.settled(made.initializer)) return false;
+        if (!is<Declaration>(made) || made.initializer === null) return false;
+        if (context.headers.types().open(rows.locals.at(made.local).type)) return false;
         before.append(rows.statement(site, made));
     }
     return true;
@@ -148,11 +153,12 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) return null;
-    const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
-    if (id === null || rows.faulty() || !rows.known.settled(id)) return null;
+    const request = new Request(source, expected, false, false);
+    const id = checkExpression(context, rows, request, reports);
+    if (id === null || rows.faulty()) return null;
     const type = expected ?? rows.expressions.at(id).type;
     const types = context.headers.types();
-    if (types.numbers(type) === null && !types.kind(type).same(kindBoolean)) return null;
+    if (types.open(type) || (types.numbers(type) === null && !types.kind(type).same(kindBoolean))) return null;
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped() || reports.findingCount() !== start || rows.faulty()) return null;

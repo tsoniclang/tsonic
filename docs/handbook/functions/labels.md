@@ -13,7 +13,7 @@ export function first(): int32 {
     const sizes = [2, 8, 12];
     let chosen = 0;
     for (const size of sizes) {
-        if (size < 5) continue;
+        if (size < 5) { continue; }
         chosen = size;
         break;
     }
@@ -31,7 +31,7 @@ In a `for` with three parts, `continue` still runs the step. In `while` and `do`
 export function odd(): int32 {
     let sum = 0;
     for (let day = 1; day <= 5; day++) {
-        if (day % 2 === 0) continue;
+        if (day % 2 === 0) { continue; }
         sum += day;
     }
     return sum;
@@ -49,7 +49,7 @@ export function inspected(): int32 {
     search: for (const row of rows) {
         for (const taken of row) {
             checks++;
-            if (!taken) break search;
+            if (!taken) { break search; }
         }
     }
     return checks;
@@ -66,7 +66,7 @@ export function complete(): int32 {
     let count = 0;
     rows: for (const row of rows) {
         for (const item of row) {
-            if (item === 0) continue rows;
+            if (item === 0) { continue rows; }
         }
         count++;
     }

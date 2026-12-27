@@ -1,0 +1,527 @@
+{
+  "rules": [
+    {
+      "rule": "A static use preserves the declared or inferred type and the overload selected at an ordinary call.",
+      "cases": [
+        {
+          "name": "overload-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "export function run(): string {",
+            "    const n = BIG ? 2 : 5; const m = BIG ? 2 : 5;",
+            "    return show(n) + show(m);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "intint"}]
+        },
+        {
+          "name": "overload-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "export function run(): string {",
+            "    const n = BIG ? 2 : 5; const m = BIG ? 2 : 5;",
+            "    const a = new int32[m]();",
+            "    return show(n) + show(m);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "intint"}]
+        },
+        {
+          "name": "int32-argument-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function takes(n: int32): int32 { return n; }",
+            "export function run(): int32 {",
+            "    const n = BIG ? 2 : 5;",
+            "    return takes(n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": 2}]
+        },
+        {
+          "name": "int32-argument-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function takes(n: int32): int32 { return n; }",
+            "export function run(): int32 {",
+            "    const n = BIG ? 2 : 5;",
+            "    const a = new int32[n]();",
+            "    return takes(n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": 2}]
+        },
+        {
+          "name": "int64-argument-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function takes(n: int64): int64 { return n; }",
+            "export function run(): int64 {",
+            "    const n = BIG ? 2 : 5;",
+            "    return takes(n);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "start": 148,
+              "end": 149,
+              "at": "n",
+              "related": [{"start": 42, "end": 50, "at": "n: int64"}],
+              "expected": "Int64",
+              "actual": "Int32"
+            }
+          ]
+        },
+        {
+          "name": "int64-argument-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function takes(n: int64): int64 { return n; }",
+            "export function run(): int64 {",
+            "    const n = BIG ? 2 : 5;",
+            "    const a = new int32[n]();",
+            "    return takes(n);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "start": 178,
+              "end": 179,
+              "at": "n",
+              "related": [{"start": 42, "end": 50, "at": "n: int64"}],
+              "expected": "Int64",
+              "actual": "Int32"
+            }
+          ]
+        },
+        {
+          "name": "uint8-argument-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function takes(n: uint8): uint8 { return n; }",
+            "export function run(): uint8 {",
+            "    const n = BIG ? 2 : 5;",
+            "    return takes(n);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "start": 148,
+              "end": 149,
+              "at": "n",
+              "related": [{"start": 42, "end": 50, "at": "n: uint8"}],
+              "expected": "UInt8",
+              "actual": "Int32"
+            }
+          ]
+        },
+        {
+          "name": "uint8-argument-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function takes(n: uint8): uint8 { return n; }",
+            "export function run(): uint8 {",
+            "    const n = BIG ? 2 : 5;",
+            "    const a = new int32[n]();",
+            "    return takes(n);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "start": 178,
+              "end": 179,
+              "at": "n",
+              "related": [{"start": 42, "end": 50, "at": "n: uint8"}],
+              "expected": "UInt8",
+              "actual": "Int32"
+            }
+          ]
+        },
+        {
+          "name": "signed-negative-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function offset<N extends comptime<int32>>(): int32 { return N; }",
+            "export function run(): int32 {",
+            "    const k = BIG ? -1 : 2;",
+            "    return k;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": -1}]
+        },
+        {
+          "name": "signed-negative-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function offset<N extends comptime<int32>>(): int32 { return N; }",
+            "export function run(): int32 {",
+            "    const k = BIG ? -1 : 2;",
+            "    const a = offset<k>();",
+            "    return k;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": -1}]
+        },
+        {
+          "name": "larger-than-int32-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): int32 {",
+            "    const n = BIG ? 3000000000 : 5;",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM01",
+              "start": 144,
+              "end": 154,
+              "at": "3000000000",
+              "related": [],
+              "expected": "Int32",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "larger-than-int32-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): int32 {",
+            "    const n = BIG ? 3000000000 : 5;",
+            "    const a = size<n>();",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM01",
+              "start": 144,
+              "end": 154,
+              "at": "3000000000",
+              "related": [],
+              "expected": "Int32",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "named-chain-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    const a = BIG ? 2 : 5; const b = a;",
+            "    return show(a) + show(b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "intint"}]
+        },
+        {
+          "name": "named-chain-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    const a = BIG ? 2 : 5; const b = a;",
+            "    const result = size<b>();",
+            "    return show(a) + show(b);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "intint"}]
+        },
+        {
+          "name": "module-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "const n = BIG ? 2 : 5;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    return show(n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "module-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "const n = BIG ? 2 : 5;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    const result = size<n>();",
+            "    return show(n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "static-member-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "class Tile { static readonly n = BIG ? 2 : 5; }",
+            "export function run(): string {",
+            "    return show(Tile.n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "static-member-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "class Tile { static readonly n = BIG ? 2 : 5; }",
+            "export function run(): string {",
+            "    const result = size<Tile.n>();",
+            "    return show(Tile.n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        }
+      ]
+    },
+    {
+      "rule": "A named request preserves the type of its inputs through expressions, records, booleans and template texts.",
+      "cases": [
+        {
+          "name": "call-ordinary",
+          "source": [
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function width(): int32 { return 7; }",
+            "export function run(): string {",
+            "    const n = width();",
+            "    return show(n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "call-static",
+          "source": [
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function width(): int32 { return 7; }",
+            "export function run(): string {",
+            "    const n = width();",
+            "    const result = size<n>();",
+            "    return show(n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "record-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    const info = { width: BIG ? 2 : 5 };",
+            "    return show(info.width);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "record-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    const info = { width: BIG ? 2 : 5 };",
+            "    const a = new int32[info.width]();",
+            "    return show(info.width);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "nested-record-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    const info = { frame: { width: BIG ? 2 : 5 } };",
+            "    return show(info.frame.width);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "nested-record-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function show(n: int32): string { return \"int\"; }",
+            "function show(n: uint32): string { return \"uint\"; }",
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "export function run(): string {",
+            "    const info = { frame: { width: BIG ? 2 : 5 } };",
+            "    const a = new int32[info.frame.width]();",
+            "    return show(info.frame.width);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "int"}]
+        },
+        {
+          "name": "text-ordinary",
+          "source": [
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function label(s: string): string { return s; }",
+            "export function run(): string {",
+            "    const text = `ok${2}`; const n = text === \"ok2\" ? 2 : 5;",
+            "    return label(text);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "ok2"}]
+        },
+        {
+          "name": "text-static",
+          "source": [
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function label(s: string): string { return s; }",
+            "export function run(): string {",
+            "    const text = `ok${2}`; const n = text === \"ok2\" ? 2 : 5;",
+            "    const row = size<n>();",
+            "    return label(text);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": "ok2"}]
+        },
+        {
+          "name": "flag-ordinary",
+          "source": [
+            "const BIG: boolean = true;",
+            "function flag<B extends comptime<boolean>>(): boolean { return B; }",
+            "export function run(): boolean {",
+            "    const enabled = BIG ? true : false;",
+            "    return enabled;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": true}]
+        },
+        {
+          "name": "flag-static",
+          "source": [
+            "const BIG: boolean = true;",
+            "function flag<B extends comptime<boolean>>(): boolean { return B; }",
+            "export function run(): boolean {",
+            "    const enabled = BIG ? true : false;",
+            "    const use = flag<enabled>();",
+            "    return enabled;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [], "gives": true}]
+        },
+        {
+          "name": "mixed-arms-ordinary",
+          "source": [
+            "function f<N extends comptime<uint32>>(): uint32 {",
+            "    const width = N === 0 ? 1 : N;",
+            "    return width;",
+            "}",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "mixed-arms-static",
+          "source": [
+            "function f<N extends comptime<uint32>>(): uint32 {",
+            "    const width = N === 0 ? 1 : N;",
+            "    const a = new int32[width]();",
+            "    return width;",
+            "}",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        }
+      ]
+    }
+  ]
+}

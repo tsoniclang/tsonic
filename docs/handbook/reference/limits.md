@@ -34,7 +34,7 @@ Use [Index.from](../collections/indexes.md) to check an input before reading. Th
 export function label(number: uint32): string {
     const labels = ["A", "B", "C"];
     const position = Index.from<3>(number);
-    if (position === null) return "Missing";
+    if (position === null) { return "Missing"; }
     return labels[position];
 }
 ```
@@ -67,7 +67,7 @@ The [command](../command-line/limits.md#find-which-limit-applies) lists the budg
 
 ## Read the cost of a constant
 
-A required calculation in [comptime](../compile-time/comptime.md) shares its allowance with the other calculations in the project. This includes work needed to generate functions. The three allowances measure different things.
+A required calculation in [comptime](../compile-time/comptime.md) shares its allowance with the other calculations in the project. This includes work needed to generate functions and to evaluate [fixed sizes and static arguments](../compile-time/static.md), including one calculation for each distinct application of an open request. The three allowances measure different things.
 
 | Allowance | Limit | What counts |
 | --- | ---: | --- |
@@ -80,7 +80,9 @@ Returning from a call frees a frame. Steps and bytes already charged stay on the
 ```ts {file="labels.ts" call="cards()" gives="120"}
 function foldedCards(packs: int32): int32 {
     let cards = 0;
-    for (let pack = 0; pack < packs; pack++) cards += 12;
+    for (let pack = 0; pack < packs; pack++) {
+        cards += 12;
+    }
     return cards;
 }
 
@@ -106,7 +108,7 @@ Check the divisor first if no units is a valid input.
 
 ```ts {file="cost.ts" call="cost()" gives="0"}
 function each(cents: int32, units: int32): int32 {
-    if (units === 0) return 0;
+    if (units === 0) { return 0; }
     return cents / units;
 }
 

@@ -6,7 +6,7 @@ import type { ClassLayout, Field } from "../../../src/core/storage/layout.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
-import { Borrow } from "../../../src/core/operations/transfer.js";
+import { Borrow, Copy } from "../../../src/core/operations/transfer.js";
 import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
@@ -59,6 +59,9 @@ export function guardNode(flow: LoanFlow, type: uint32): uint32 | null { return 
 export function viewNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.view(new Id<TypeRow>(type)); }
 export function releasedNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.released(new Id<TypeRow>(type)); }
 
+export function requiresFinish(program: Program, position: uint32): boolean {
+    return program.rows.classes.at(new Id<ClassLayout>(position)).requiresFinish;
+}
 export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
 export function className(program: Program, position: uint32): string { return program.rows.classes.at(new Id<ClassLayout>(position)).name; }
 export function fieldCount(program: Program, position: uint32): uint32 { return program.rows.classes.at(new Id<ClassLayout>(position)).fields.count; }
@@ -188,6 +191,27 @@ export function lastUses(program: Program, sources: LoanSources, body: uint32): 
     const code = new BodyList(program).code(program, body);
     const outline = new Outline(code.body);
     return sources.lastUses(code, outline);
+}
+export function lastOperations(program: Program, sources: LoanSources, body: uint32): Uint32Vector {
+    const code = new BodyList(program).code(program, body);
+    const outline = new Outline(code.body);
+    return sources.lastOperations(code, outline);
+}
+
+// The ordinal of the last operation if it is a copy of this slot. Count copies in the same statement separately.
+export function finalCopy(program: Program, sources: LoanSources, body: uint32, slot: uint32): uint32 {
+    const code = new BodyList(program).code(program, body);
+    const last = lastOperations(program, sources, body).at(slot);
+    let copies: uint32 = 0;
+    for (let i: uint32 = 0; i < last; i += 1) {
+        const op = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
+        if (!is<Copy>(op)) continue;
+        const root = code.body.rows.places.at(op.place).root;
+        if (!is<Id<Slot>>(root) || root.position !== slot) continue;
+        copies += 1;
+        if (i + 1 === last) return copies;
+    }
+    return 0;
 }
 export function size(rows: Uint32Vector): uint32 { return rows.count(); }
 export function value(rows: Uint32Vector, position: uint32): uint32 { return rows.at(position); }

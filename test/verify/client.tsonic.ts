@@ -93,15 +93,15 @@ export class Answer {
     }
 }
 
-export function check(body: owned<Body>, effects: Effects, types: Types, role: string, work: uint32, text: string): Answer {
+export function check(body: owned<Body>, effects: Effects, evidence: Answers, work: uint32): Answer {
     let reports = createReports(work);
     let demands = new Demands();
     let threads = new Threads();
     let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), demands, threads, null);
-    const verified = verify(move(body), effects, new Answers(text, types, role), handover, reports);
+    const verified = verify(move(body), effects, evidence, handover, reports);
     const whole = demands.solve(reports) && threads.solve(reports);
     const stopped = reports.stopped();
-    const findings = stopped || !reports.hasErrors() ? null : reports.rejection(new Answers(text, types, role));
+    const findings = stopped || !reports.hasErrors() ? null : reports.rejection(evidence);
     if (!whole) return new Answer(null, move(findings), stopped);
     return new Answer(move(verified), move(findings), stopped);
 }

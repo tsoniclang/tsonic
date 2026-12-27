@@ -35,9 +35,8 @@ function closed(code, type) {
     return it;
 }
 
-// An owner of a class without a hook has a plain release at the end. This is one step.
-test("each action has its cost", () => {
-    const cases = {
+function valueActionCases() {
+    return {
         "a number": [code => code.compute(code.temporary(code.program.int32), "Add", 1, 2), 1, 0],
         "a text": [code => code.writeConstant([code.local(code.program.text)], code.program.textValue("long text")), 1, 0],
         "an object": [(code, program) => made(code, point(program)), 4 + 1, 32 + 32],
@@ -74,6 +73,11 @@ test("each action has its cost", () => {
             callee.input(type, "read");
             code.call(callee.done("callee"), [{ constant: program.aggregate(type, [1, 2].map(value => program.number(value))) }]);
         }, 2, 64 + 16],
+    };
+}
+
+function flowActionCases() {
+    return {
         "a round": [(code, program) => {
             const { int32, truth } = program, rounds = code.local(int32);
             code.writeConstant([rounds], program.number(0));
@@ -121,6 +125,11 @@ test("each action has its cost", () => {
         }, 6 + 1 + 3, 48 + 48 + 80],
         "a fault": [code => code.compute(code.temporary(code.program.int32), "Divide", 2, 0), 1, 32 + 8],
     };
+}
+
+// An owner of a class without a hook has a plain release at the end. This is one step.
+test("each action has its cost", () => {
+    const cases = { ...valueActionCases(), ...flowActionCases() };
     for (const [name, [write, steps, bytes]] of Object.entries(cases)) assert.deepEqual(cost(write).slice(0, 2), [steps, bytes], name);
 });
 

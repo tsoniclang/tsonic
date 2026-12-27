@@ -74,12 +74,14 @@ export class FieldHeader implements ImplicitlyCopyable {
     readonly access: ResultMode;
     // It is `readonly`.
     readonly frozen: boolean;
+    readonly restricted: boolean;
 
-    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, frozen: boolean) {
+    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, frozen: boolean, restricted: boolean) {
         this.owner = owner;
         this.type = type;
         this.access = access;
         this.frozen = frozen;
+        this.restricted = restricted;
     }
 }
 
@@ -162,7 +164,7 @@ export class Declarations {
     }
 
     count(): uint32 { return this.headers.count(); }
-    at(id: DeclarationId): Header | null { return this.headers.at(id); }
+    at(id: DeclarationId): borrow<Header | null, this> { return this.headers.at(id); }
 
     contract(this: mut<Declarations>, rules: owned<ExternalRules>): RulesId {
         const id = new Id<ExternalRules>(this.contracts.count());

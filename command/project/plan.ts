@@ -1,6 +1,7 @@
 // What is built, and where its parts are.
 import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
+import { Entries } from "../settings/exports";
 import { Span, TextValue } from "../settings/value";
 
 // A function for callers in the language of the platform.
@@ -17,18 +18,20 @@ export class Entry {
     }
 }
 
-export class Plan {
+export class Plan implements Entries {
     readonly folder: string;
     // The folder of the sources, from the package.
     private readonly source: string;
     // The folder of the output. It need not exist yet.
     readonly output: string;
+    readonly test: boolean;
     entries: Entry[];
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
     private natives: Map<string, string>;
 
-    constructor(folder: string, source: string, output: string) {
+    constructor(folder: string, source: string, output: string, test: boolean) {
+        this.test = test;
         this.folder = folder;
         this.source = source;
         this.output = output;

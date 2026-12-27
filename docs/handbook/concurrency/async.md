@@ -21,7 +21,28 @@ export async function invoice(): Task<int32> {
 
 The call to `price` gives a task. The expression `await price()` gives the number 80. Inside an `async` function, return the number itself. The function delivers it through the task.
 
-A JavaScript promise can have many readers. A Tsonic task has one owner, who can take the result only once.
+The task from `price()` is already complete. The code after `await price()` may continue immediately or on a later turn. Do not rely on other work running in between.
+
+Check the [target restrictions](../reference/targets.md#tasks-and-async-sequences) before returning another task as a result.
+
+A task has one owner, who can take the result only once.
+
+For a library call from outside Tsonic, follow the host example for
+[JavaScript](../javascript/embedding.md), [Mojo](../mojo/embedding.md),
+[C#](../csharp/embedding.md#call-a-library-with-tasks) or
+[Rust](../rust/embedding.md#call-a-library-with-tasks).
+A .NET caller awaits the task on the library host. A Rust caller runs
+the future on the library’s thread loop.
+
+## Read a TypeScript task type
+
+`Task` is the name of the type. For code from TypeScript, the compiler accepts `Promise<T>` and treats it as `Task<T>` on every target. Write `Task` in new code. The alias is a type only. Using the alias as a value in `new Promise(...)` or `Promise.all(...)` gives [BIND04](../start/diagnostics.md). Use an async function and `await`. A task has no `then` method. A type argument is required. The wrong number gives SIG03.
+
+```ts {file="typescript.ts" call="await price()" gives="80"}
+export async function price(): Promise<int32> {
+    return 80;
+}
+```
 
 ## Give a task a name
 

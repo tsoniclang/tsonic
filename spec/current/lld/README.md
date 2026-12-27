@@ -1,38 +1,46 @@
 # Low-level design
 
-The [high-level design](../HLD.md) says what the compiler consists of. These files say how each part is built. A file is written before the code of its part.
+The [high-level design](../HLD.md) says what the compiler consists of. These files describe the shared compiler. The JavaScript, Mojo, C# and Rust backends each have a separate design in their target repository. A file is written before the code of its part.
 
-| Part | Contents | File | State |
-| ---: | --- | --- | --- |
-| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) | built |
-| 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) | built |
-| 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) | built |
-| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) | built |
-| 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) | built |
-| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) | built |
-| 6 | closures, retention | [06-closures.md](06-closures.md) | built |
-| 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) | built |
-| 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) | built |
-| 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) | built for JavaScript and Mojo |
-| 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) | built |
-| 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | built for JavaScript and Mojo |
-| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | built |
-| 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | built for JavaScript and Mojo |
-| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | shared contract and JavaScript and Mojo readers within their [documented limits](14-descriptions.md#11-what-is-built-and-what-a-target-needs) |
-| 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | built for JavaScript and Mojo |
-| 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | JavaScript reference packages, partial Mojo packages |
-| 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) | built for JavaScript and Mojo |
-| 18 | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | built for JavaScript and Mojo |
-| 19 | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) | built for JavaScript and Mojo |
-| 20 | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) | built for JavaScript and Mojo |
-| 21 | the command line | [21-command.md](21-command.md) | built for JavaScript and Mojo |
-| 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | built |
-| 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
-| 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
-| | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) | built |
-| | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | built |
+See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for supported features and provider requirements.
 
-The [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md), [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md) and [.NET](https://github.com/tsoniclang/tsonic-cil) backends each describe the scope of their implementations.
+| Part | Contents | File |
+| ---: | --- | --- |
+| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) |
+| 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) |
+| 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) |
+| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) |
+| 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) |
+| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) |
+| 6 | closures, retention | [06-closures.md](06-closures.md) |
+| 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) |
+| 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) |
+| 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) |
+| 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) |
+| 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) |
+| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) |
+| 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) |
+| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) |
+| 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) |
+| 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) |
+| 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) |
+| 18 | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) |
+| 19 | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) |
+| 20 | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) |
+| 21 | the command line | [21-command.md](21-command.md) |
+| 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) |
+| 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) |
+| 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) |
+| 25 | kernels and device instances | [25-kernels.md](25-kernels.md) |
+| 27 | declaration and member attributes | [27-attributes.md](target-access/27-attributes.md) |
+| 28 | one access without a bounds check | [28-access.md](target-access/28-access.md) |
+| 29 | vectors on the processor | [29-simd.md](target-access/29-simd.md) |
+| 30 | storage and addresses | [30-memory.md](target-access/30-memory.md) |
+| | JavaScript tree, printer, runtime, project | [JavaScript part 1](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md) |
+| | reading npm packages | [JavaScript part 6](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) |
+
+The [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md) and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md) designs describe the scope of their implementations.
+The [C#](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/coverage.md) and [Rust](https://github.com/tsoniclang/tsonic-rust/blob/main/docs/design/coverage.md) tables map the same rules to backends in their respective design documents.
 
 ## Compiler modules
 
@@ -62,10 +70,10 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | names/bindings | Assigns each newly introduced name to a scope and its enclosing declaration | declarations | ambient arguments closure heads inputs locals members quoted | — | 01 13 22 | binding |
 | names/modules | Resolves paths, components, exports and namespaces between modules | bindings declarations | ambient-names discovery links namespaces paths relative resolution | components stars | 01 13 | binding |
 | names/resolution | Resolves occurrences and orders type names, including generated code | bindings declarations modules | computed scopes type-order | class-constants resolve-names | 01 13 23 | binding |
-| types/domains | Defines the permitted operations and exact arithmetic of each scalar domain | — | arithmetic domains literals numbers operators steps value | — | 01 20 | types |
+| types/domains | Defines the permitted operations and exact arithmetic of each scalar domain | — | arithmetic domains integers literals numbers operators steps value | — | 01 20 | types |
 | types/rows | Defines how a type and the inputs it refers to are represented | domains | described environments origins records sequences type-names type-rows unions | — | 01 20 22 | types |
 | types/builtins | Determines the signature and possible failure of an operation on a type | domains rows | faults open-numbers operations | — | 01 08 | types |
-| types/formation | Checks bounds and interns closed and open types including quotations | builtins domains rows | bounds formation quotations | — | 01 22 | types |
+| types/formation | Checks bounds and interns closed and open types including quotations | builtins domains rows | bounds formation quotations static | — | 01 22 | types |
 | types/relations | Determines how a type changes or compares under a supplied binding | builtins domains formation rows | keys origin-projection patterns relations requirements substitution type-text | — | 01 | types |
 | signatures/inputs | Determines which values and loans a declaration accepts | — | external inputs kinds loan-contents numeric-bounds origin-paths origins static supply type-syntax | — | 01 14 | signatures |
 | signatures/types | Resolves the declared types needed before a signature can be published | inputs | annotations ast-types capabilities categories publication results storage threads | computed named-types ranges requests | 01 14 20 22 23 | signatures |
@@ -92,7 +100,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | typing/bodies | Drives checking of a whole body and publishes its result | branches choices closures context expressions inference inputs patterns places resources rows statements | check forwarding fragment | compiling settling | 02 07 14 22 | program/typing |
 | core/storage | Defines the storage and identities referenced by core operations | — | block constant delivery key layout marks origin place pool run signature slot | — | 00 | program |
 | core/operations | Defines the closed union of operations, including control exits and transfers | storage | build call compute control operation parts split transfer | — | 00 17 20 | program |
-| core/bodies | Builds and traverses the control structure of a verified body | operations storage | body builder edge fillers function inputs release verified walk ways | — | 00 | program |
+| core/bodies | Builds and traverses the control structure of a verified body | operations storage | body builder edge element-uses fillers function inputs release verified walk ways | — | 00 | program |
 | lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | — | construction errors frame required | — | 02 03 07 08 | program |
 | lowering/values | Produces the operand or result of a built-in expression | frame | conditions operators values | — | 02 | program/typing |
 | lowering/places | Identifies storage and transfers ownership or access to it | frame values | pins places transfers unions | — | 03 04 | program/ownership |
@@ -109,17 +117,17 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | evaluate/state | Maintains the state and resource consumption of a running evaluation | — | account activity constants frame location machine memory outcome source value | entries flags | 07 | evaluate/client |
 | evaluate/operations | Computes an operation result from the values held by the interpreter | state | build compute computed describe lists maps parts texts transfer | digits letter-rows letters | 07 20 22 23 | evaluate |
 | evaluate/control | Determines the next operation and unwinds a completed or failing call | operations state | result run | call control release | 07 | evaluate |
-| program/rows | Defines the data of a closed program and how its bodies are addressed | — | body-list boundary externals intact made operands order outline program | — | 00 02 09 23 | program/entry |
+| program/rows | Defines the data of a closed program and how its bodies are addressed | — | attributes body-list boundary externals intact kernel-checks kernels made operands order outline program | — | 00 02 09 23 25 27 | program/entry |
 | program/projection | Interprets a choice in a template under a particular application | rows | answers applications decisions deliveries | — | 05 07 | program |
 | program/types | Calculates layouts and type contents used by the closed program | projection rows | contents declarations layouts placement type-contents type-text | — | 00 02 03 09 | program |
-| program/targets | Determines which operations and storage a target must retain | rows types | cases exits outside reach refusal regions releases releasing reliances shared-owners supply | callers frames stays | 00 09 24 | program/ownership |
+| program/targets | Determines which operations and storage a target must retain | rows types | cases exits flags outside reach refusal regions releases releasing reliances shared-owners supply type-names | callers frames stays | 00 09 24 | program/ownership |
 | program/reads | Counts reads and writes of each slot and decides whether a target can defer a read | types | nesting | late-reads read-rule slot-access | 00 | program |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | rows targets types | flow nodes promises table | place positions scan sources | 00 03 | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | loans projection rows types | demand entries instantiate pending sites targets translation | — | 02 04 05 | program/entry |
 | program/templates | Determines which bodies and inputs have to be ready to check a template | applications projection rows targets | bonds dependencies groups initializers needs remaining requests templates | sources | 02 05 06 07 09 | program |
 | program/search | Discovers the bodies and generated functions required by each entry | applications projection rows templates types | activations bodies waiting walk | search | 02 05 07 23 | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | applications projection rows search templates types | constants outcomes prerequisites | evaluation fixed-values fragments private values | 07 13 | program |
-| program/assembly | Produces the closed program after all required bodies have been checked | applications evaluation projection rows search templates | compile | rounds | 02 23 | program/entry |
+| program/assembly | Produces the closed program after all required bodies have been checked | applications evaluation projection rows search templates | compile | arguments attributes device features functions kernels rounds storage subjects uniformity | 02 23 25 27 | program/entry |
 | project | Collects project inputs, descriptions and source requests before checking | — | check input-data project wanted | collection descriptions input places | 01 02 13 14 | project |
 | public | Projects internal results into public interface rows | — | check diagnostic issue limit program wanted | — | 11 | public |
 | . | Exposes the entry functions of the compiler to its host | — | index | — | 11 | public |

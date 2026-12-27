@@ -12,7 +12,9 @@ A map operation visits each element in order and stores the result of a function
 export function labels(): string {
     const prices: int32[] = [30, 90];
     let names: string[] = [];
-    for (const price of prices) names.add(`${price} cents`);
+    for (const price of prices) {
+        names.add(`${price} cents`);
+    }
     return names.join(", ");
 }
 ```
@@ -20,7 +22,10 @@ export function labels(): string {
 To reuse the loop, pass the conversion as an input. The [type parameters](../generics/functions.md) give names to the input and result types. A [slice](slices.md) accepts a list, a fixed array or part of either.
 
 ```ts {file="prices.ts" call="labels()" gives='"30 cents, 90 cents, 125 cents"'}
-function map<T, U>(items: Slice<T>, convert: (item: T) => U): origins<U[], items | convert> {
+function map<T, U>(
+    items: Slice<T>,
+    convert: (item: T) => U
+): origins<U[], items | convert> {
     let result: U[] = [];
     result.reserve(items.count);
     for (const item of items) {
@@ -49,7 +54,7 @@ export function names(): string {
     const stops = ["Pier", "", "Garden"];
     let open: string[] = [];
     for (const stop of stops) {
-        if (!stop.isEmpty) open.add(stop);
+        if (!stop.isEmpty) { open.add(stop); }
     }
     return open.join(", ");
 }
@@ -64,7 +69,7 @@ function filter<T extends ImplicitlyCopyable>(
 ): origins<T[], items> {
     let result: T[] = [];
     for (const item of items) {
-        if (keep(item)) result.add(item);
+        if (keep(item)) { result.add(item); }
     }
     return move(result);
 }
@@ -84,7 +89,9 @@ A reduction carries a running result from one item to the next. Start at zero to
 export function sum(): int32 {
     const prices = [30, 90, 125];
     let total = 0;
-    for (const price of prices) total = checked(total + price);
+    for (const price of prices) {
+        total = checked(total + price);
+    }
     return total;
 }
 ```
@@ -106,7 +113,9 @@ function reduce<T>(
 
 export function sum(): int32 {
     const prices = [30, 90, 125];
-    return reduce<int32>(prices, 0, (total, price) => checked(total + price));
+    return reduce<int32>(
+        prices, 0, (total, price) => checked(total + price)
+    );
 }
 ```
 
@@ -118,29 +127,46 @@ For `find`, return the first element that passes the test. For `includes`, stop 
 
 ```ts {file="search.ts" call="search()" gives='"8, true, true, false"'}
 function find(items: Slice<int32>): int32 | null {
-    for (const item of items) if (item > 5) return item;
+    for (const item of items) {
+        if (item > 5) {
+            return item;
+        }
+    }
     return null;
 }
 
 function includes(items: Slice<int32>, number: int32): boolean {
-    for (const item of items) if (item === number) return true;
+    for (const item of items) {
+        if (item === number) {
+            return true;
+        }
+    }
     return false;
 }
 
 function some(items: Slice<int32>): boolean {
-    for (const item of items) if (item > 5) return true;
+    for (const item of items) {
+        if (item > 5) {
+            return true;
+        }
+    }
     return false;
 }
 
 function every(items: Slice<int32>): boolean {
-    for (const item of items) if (item <= 5) return false;
+    for (const item of items) {
+        if (item <= 5) {
+            return false;
+        }
+    }
     return true;
 }
 
 export function search(): string {
     const weights = [3, 8, 6];
     const first = find(weights) ?? 0;
-    return `${first}, ${includes(weights, 6)}, ${some(weights)}, ${every(weights)}`;
+    return `${first}, ${includes(weights, 6)}, ` +
+        `${some(weights)}, ${every(weights)}`;
 }
 ```
 
@@ -153,7 +179,10 @@ The slice is [borrowed for change](../ownership/ownership.md). The same function
 ```ts {file="queue.ts" call="queue()" gives='"Noa, Lee, Alex"'}
 type Job = { name: string, priority: int32 };
 
-function sort<T>(items: mut<Slice<T>>, before: (a: T, b: T) => boolean): void {
+function sort<T>(
+    items: mut<Slice<T>>,
+    before: (a: T, b: T) => boolean
+): void {
     let next: uint32 = 1;
     while (next < items.count) {
         let here = next;
@@ -210,7 +239,8 @@ function sort<T extends ImplicitlyCopyable>(
             let a = start;
             let b = middle;
             while (a < middle || b < end) {
-                if (a === middle || (b < end && before(items[b], items[a]))) {
+                if (a === middle ||
+                    (b < end && before(items[b], items[a]))) {
                     next.add(items[b]);
                     b++;
                 } else {
@@ -233,7 +263,7 @@ export function queue(): string {
     ];
     sort<Job>(jobs, (a, b) => a.priority < b.priority);
     let names: string[] = [];
-    for (const job of jobs) names.add(job.name);
+    for (const job of jobs) { names.add(job.name); }
     return names.join(", ");
 }
 ```

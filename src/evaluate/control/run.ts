@@ -3,7 +3,7 @@ import type { Id } from "../../base/identity/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
-import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
+import { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
@@ -148,7 +148,7 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         || is<Leave>(operation)) {
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
-    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
+    else if (is<Start | Background>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
         return new Prohibited(machine.keepTrail(source), false, null);
     } else {
         const fault = simple(machine, source, account, code, operation);

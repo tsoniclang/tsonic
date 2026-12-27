@@ -51,7 +51,7 @@ A failure can leave the function just like a return. The new list might never ar
 type Desk = { orders: string[] };
 
 function load(open: boolean): string[] {
-    if (!open) throw new Error("Closed");
+    if (!open) { throw new Error("Closed"); }
     return ["bread"];
 }
 
@@ -74,7 +74,7 @@ Use [replace](replace.md) to keep the old value in place until the new one is re
 type Desk = { orders: string[] };
 
 function load(open: boolean): string[] {
-    if (!open) throw new Error("Closed");
+    if (!open) { throw new Error("Closed"); }
     return ["bread"];
 }
 
@@ -116,7 +116,7 @@ function collect(tray: mut<Tray>): string[] | null {
 export function pages(): uint32 {
     let tray: Tray = { pages: ["one", "two"] };
     const old = collect(tray);
-    if (old === null) return 0;
+    if (old === null) { return 0; }
     return old.count;
 }
 ```

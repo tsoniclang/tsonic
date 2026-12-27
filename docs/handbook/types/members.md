@@ -96,7 +96,7 @@ export function space(): uint32 {
 }
 ```
 
-A class constant can supply a fixed size or a case of a `switch`. A class with type parameters has one constant for all its instances. It cannot use those parameters in the constant.
+A class constant can supply a fixed size or a case of a `switch`. A value independent of the class arguments is shared. A [size that uses a static parameter](../generics/classes.md#give-a-size-a-name) belongs to each application of the class.
 
 ```ts {file="frame.ts" call='first()' gives='8'}
 class Frame {
@@ -109,7 +109,7 @@ export function first(): uint8 {
 }
 ```
 
-Use a named import of `Frame` to write `Frame.width` in a type. In an expression, a namespace import also works, as in `network.Frame.width`. A public constant is exported with its class.
+A named import gives you `Frame.width`. A namespace import gives you `network.Frame.width`. A public constant is exported with its class.
 
 ## Keep changing state on an instance
 

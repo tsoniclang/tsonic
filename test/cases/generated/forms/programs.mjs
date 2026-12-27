@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { runSet } from "../run.mjs";
 import { Body, Random } from "./bodies.mjs";
-import { answer, copied, owned, prelude, probes, questions, unprobed } from "./values.mjs";
+import { answer, copied, owned, prelude, probes, questions, sequences, unprobed } from "./values.mjs";
 
 // One random program in four forms that have to give the same result. Two are generic. In the other two each function is
 // written out for each of its types. One of each has a guard in every function: a test that could throw and never does, so
@@ -31,15 +31,16 @@ function probe(name, type, { id, arm }) {
 }
 
 class Program {
-    constructor(seed) {
+    constructor(seed, fixture) {
+        this.fixture = fixture;
         const random = new Random(seed);
         this.seed = seed;
         this.copyable = random.below(2) === 0;
         this.kind = ["plain", "async", "sequence"][seed % 3];
-        this.values = this.copyable ? copied : owned;
+        this.values = this.copyable ? copied : owned(fixture);
         const count = 2 + random.below(2);
         this.bodies = [];
-        for (let i = 0; i < count; i += 1) this.bodies.push(new Body(random, i, this.copyable, this.kind).parts());
+        for (let i = 0; i < count; i += 1) this.bodies.push(new Body(random, i, this.copyable, this.kind, fixture).parts());
         this.types = [];
         while (this.types.length < 4) {
             const type = random.of(Object.keys(this.values));
@@ -80,7 +81,7 @@ return \`\${out}\${log.value.n.load()} live \${log.value.live.load()}\`; }`;
         const maker = `const l = copy(log); const m = new Shared<Maker<${shape}>>(new Maker<${shape}>(move((): ${shape} => ${value.replace(/\blog\b/g, "l")})));`;
         if (this.kind === "sequence") return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;
         if (this.seed % 5 !== 0) return `${maker} const r = await ${call}; out += \`r\${r} \`;`;
-        return `${maker} const r = ${call}; await none(); await none(); note(log, 8);`;
+        return `${maker} const r = ${call}; await none(); await none(); note(log, 8);${this.fixture.await("r")}`;
     }
 
     // Every body with every type is also used from outside, so none is left out.
@@ -96,7 +97,7 @@ return \`\${out}\${log.value.n.load()} live \${log.value.live.load()}\`; }`;
         const spell = parts => parts.map(part => typeof part === "string" ? part : part.call !== undefined ? `f${part.call}<${part.arg}>`
             : `if (${questions[part.test].text}(${part.on})) { ${spell(part.yes)} } else { ${spell(part.no)} }`).join(" ");
         const last = this.bodies.length - 1;
-        return [prelude, constant, this.copyable ? "" : probe("probe<T>", "T", { id: "has<{ id: int32 }>(v)", arm: anyProbe }),
+        return [prelude(this.fixture), constant, this.copyable ? "" : probe("probe<T>", "T", { id: "has<{ id: int32 }>(v)", arm: anyProbe }),
             ...[...helpers.keys()].map(name => open(helper(name, bound))),
             ...this.bodies.map((parts, i) => open(this.define(`f${i}`, bound, spell(parts)))),
             this.run(type => `f${last}<${type}>`), ...this.entries((i, type) => `f${i}<${type}>`)].join("\n");
@@ -105,7 +106,7 @@ return \`\${out}\${log.value.n.load()} live \${log.value.live.load()}\`; }`;
     written() {
         const closed = new Closed(this), last = this.bodies.length - 1;
         const uses = [this.run(type => closed.name(`f${last}`, type)), ...this.entries((i, type) => closed.name(`f${i}`, type))];
-        return [prelude, constant, ...closed.functions(), ...uses].join("\n");
+        return [prelude(this.fixture), constant, ...closed.functions(), ...uses].join("\n");
     }
 }
 
@@ -151,33 +152,34 @@ class Closed {
     }
 }
 
-export function formsOf(seed) {
-    const program = new Program(seed), generic = program.generic(), written = program.written();
+export function formsOf(seed, fixture = sequences) {
+    const program = new Program(seed, fixture), generic = program.generic(), written = program.written();
     const plain = text => text.replaceAll("GUARD ", ""), guarded = text => text.replaceAll("GUARD", guard);
     return { generic: plain(generic), "generic with guards": guarded(generic), written: plain(written), "written with guards": guarded(written) };
 }
 
 // The four bodies have the same trace. Closing the sequence of seed seven would suspend.
-export async function compareForms(compiler, size, options) {
+export async function compareForms(compiler, size, options, fixture = sequences) {
     const groups = [];
     function* programs() {
         for (let seed = 1; seed <= size; seed += 1) {
             const group = [];
-            for (const [form, source] of Object.entries(formsOf(seed))) {
+            for (const [form, source] of Object.entries(formsOf(seed, fixture))) {
                 const name = "forms " + seed + " " + form;
                 const refused = seed !== 7 ? null : Array(form.startsWith("generic") ? 1 : 4).fill("CLOSE01");
                 group.push(name);
-                yield { name, source, turn: true, refused };
+                yield { name, source, turn: true, boundary: fixture.boundary, refused };
             }
             assert.equal(group.length, 4);
             if (seed !== 7) groups.push(group);
         }
     }
     const { answers, counts } = await runSet(compiler, programs(), options);
+    assert.equal(counts.calls, groups.length * 4);
     for (const group of groups) {
         let first;
         for (const name of group) {
-            if (!answers.has(name)) continue; // The runner has checked the target's pending list.
+            assert.ok(answers.has(name), name);
             const [result] = answers.get(name);
             assert.match(result.gives, / live 0$/, name + " " + JSON.stringify(result));
             first ??= result;

@@ -318,7 +318,7 @@
           ],
           "ambient": {"app": ["g"]},
           "accepted": ["f"],
-          "calls": [{"call": "f", "gives": 1}]
+          "calls": [{"call": "f", "gives": 1, "evaluation": "CONST03"}]
         }
       ]
     },

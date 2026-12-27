@@ -250,8 +250,9 @@ export class HeaderInputs {
         const count = syntax.childCount(list);
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = syntax.child(list, i);
+            if (bindings.computedExtent(argument)) continue;
             const source = bindings.inputSource(argument);
-            if (!is<ConstantValue>(source)) continue;
+            if (!is<ConstantValue>(source) || bindings.associated(source.owner) !== null) continue;
             for (let j: uint32 = 0; j < family.count(); j += 1) {
                 if (!reports.admitWork(chargeDependency, 1, syntax.span(argument))) return false;
                 const definition = bindings.definition(bindings.overload(family, j));
@@ -295,12 +296,21 @@ export class HeaderInputs {
                 continue;
             }
             if (runs && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
+            if (!runs && bindings.computedExtent(site)) {
+                const member = bindings.selectedConstant(site);
+                if (member !== null) {
+                    this.add(subject, new NeedConstant(site, member));
+                    continue;
+                }
+            }
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
             const partial = places.leavesOut(bindings, site);
+            if (runs && bindings.computedExtent(site)) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
                 if (is<ConstantValue>(source)) {
                     const need = new NeedConstant(site, source.owner);
+                    if (runs && bindings.associated(source.owner) !== null) continue;
                     if (runs) this.request(need, consumer);
                     else this.add(subject, need);
                 }

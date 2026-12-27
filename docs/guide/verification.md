@@ -65,7 +65,7 @@ The compiler emits itself, and the result does it again. From the first text of 
 
 ## Known limits
 
-- **Workers.** [Only documented handles](../handbook/modules/embedding.md#use-the-same-output-in-workers) with transferable payloads can move between agents running the same build. Mutexes need a supported fixed layout. A receiver that dies before releasing a transferred owner leaks it. Cloning a raw interface value can silently discard methods and cleanup.
+- **Workers.** [Only documented handles](../handbook/javascript/embedding.md#use-the-same-output-in-workers) with transferable payloads can move between agents running the same build. Mutexes need a supported fixed layout. A receiver that dies before releasing a transferred owner leaks it. Cloning a raw interface value can silently discard methods and cleanup.
 - **Platform.** The complete tests run on Linux x64.
 - **Origins.** A generic [pair with ambiguous inputs](../handbook/ownership/views.md) needs explicit field origins. A returned callable or interface may retain an input. Use `owned<boolean>` for the flag of a factory when its result must be independent.
 - **Fixed arrays.** The compiler refuses implicit and explicit copies of an array.

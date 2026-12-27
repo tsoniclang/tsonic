@@ -55,9 +55,11 @@ A list whose elements can be `null` has no `pop`. An empty list would give the s
 ```ts {file="readings.ts" call="last()" gives='"No reading"'}
 export function last(): string {
     let readings: (int32 | null)[] = [7, null];
-    if (readings.count === 0) return "No entries";
+    if (readings.count === 0) {
+        return "No entries";
+    }
     const value = readings.remove(readings.count - 1);
-    if (value === null) return "No reading";
+    if (value === null) { return "No reading"; }
     return `${value}`;
 }
 ```

@@ -123,7 +123,7 @@
             "export function run():int32{const log=new Shared<Log>(new Log());let n:int32=0;{let x=new Item(copy(log),3);{const old=replace(x,new Item(copy(log),7));n=log.value.n.load();}n=n*10+log.value.n.load();}return n*10+log.value.n.load();}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 37 }]
+          "calls": [{ "call": "run", "gives": 37, "evaluation": "CONST03" }]
         }
       ]
     },

@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { PlaceId } from "../../core/storage/place.js";
-import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { SubjectId } from "../state/subjects.js";
 
 // Releases a slot or a field. `flagged` is true if it is there only on some paths, and then its flag decides.
@@ -84,9 +84,9 @@ export class Lists {
     }
 
     count(): uint32 { return this.rows.count(); }
-    at(list: ListId): ListRow { return this.rows.at(list); }
+    at(list: ListId): borrow<ListRow, this> { return this.rows.at(list); }
     steps(): uint32 { return this.known.count(); }
-    step(id: Id<ListStep>): ListStep { return this.known.at(id); }
+    step(id: Id<ListStep>): borrow<ListStep, this> { return this.known.at(id); }
 
     private link(this: mut<Lists>, step: Id<ListStep>, rest: ListId): ListId {
         const known = this.longer.lookup(step.position, rest.position);

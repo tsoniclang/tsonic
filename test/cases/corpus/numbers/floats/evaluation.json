@@ -84,6 +84,77 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "float16 and bfloat16 round directly, preserve the selected type and print its shortest digits",
+      "cases": [
+        {
+          "name": "small-direct-rounding",
+          "source": [
+            "function half(x: float64): float16 { return float16(x); }",
+            "function short(x: float64): bfloat16 { return bfloat16(x); }",
+            "const a: float16 = half(1.0004882812500002);",
+            "const b: bfloat16 = short(1.0039062500000002);",
+            "const c: float16 = 1.000488281250000000001;",
+            "const d: bfloat16 = 1.003906250000000000001;",
+            "export function direct(x: float64, y: float64): boolean {",
+            "  return a === 1.0009765625 && b === 1.0078125 && c === a && d === b && half(x) === a && short(y) === b",
+            "      && half(float64(float32(x))) === 1 && short(float64(float32(y))) === 1;",
+            "}"
+          ],
+          "calls": [{ "call": "direct", "with": [1.0004882812500002, 1.0039062500000002], "gives": true }],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "small-generic-domains",
+          "source": [
+            "function halfway<T extends float16 | bfloat16>(x: T): T { return x + 0.0009765625; }",
+            "function different<T extends float16 | bfloat16>(x: T, b: boolean): T { return b ? 1.0078125 : x % 1.5; }",
+            "export function check(x: float16, y: bfloat16): boolean {",
+            "  const xs: float16[] = [x, halfway(x), different(x, false)];",
+            "  const ys: bfloat16[] = [y, halfway(y), different(y, true)];",
+            "  return xs[1] === 1.0009765625 && ys[1] === 1 && xs[2] === 1 && ys[2] === 1.0078125;",
+            "}"
+          ],
+          "calls": [{ "call": "check", "with": [1, 1], "gives": true }],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "small-text-and-parse",
+          "source": [
+            "export function show(x: string, y: string): string {",
+            "  const a = float16.parse(x); const b = bfloat16.parse(y);",
+            "  if (a === null || b === null) return `none`;",
+            "  return `${a} / ${b}`;",
+            "}"
+          ],
+          "calls": [
+            { "call": "show", "with": ["1.000488281250000000001", "1.003906250000000000001"], "gives": "1.001 / 1.01" },
+            { "call": "show", "with": ["1.00048828125", "1.00390625"], "gives": "1 / 1" },
+            { "call": "show", "with": ["-0.0", "0.1"], "gives": "-0 / 0.1" },
+            { "call": "show", "with": ["6e-8", "9e-41"], "gives": "6e-8 / 9e-41" },
+            { "call": "show", "with": ["65520", "1"], "gives": "none" },
+            { "call": "show", "with": ["1", "1e39"], "gives": "none" }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "small-exact-integer",
+          "source": [
+            "function rounded(v: uint64): bfloat16 { return bfloat16(v); }",
+            "const first: bfloat16 = rounded(9259400833873739777);",
+            "export function integer(v: uint64): boolean {",
+            "  return rounded(v) === first && first === 9295429630892703744 && bfloat16(float64(v)) === 9223372036854775808;",
+            "}"
+          ],
+          "calls": [{ "call": "integer", "with": [{ "integer": "9259400833873739777" }], "gives": true }],
+          "library": true,
+          "accepted": true
+        }
+      ]
     }
   ]
 }

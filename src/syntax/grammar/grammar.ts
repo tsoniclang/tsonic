@@ -1,3 +1,5 @@
+import { chargeExpression } from "../../diagnostics/dimensions.js";
+import { Member } from "../nodes/expression.js";
 import { memberNameRole, bindingNameRole } from "../tokens/leaves.js";
 import { issueSYN03, issueSYN05 } from "../../diagnostics/codes.js";
 import { type Actual, Advice, Term } from "../../diagnostics/detail.js";
@@ -9,7 +11,7 @@ import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
-import { type Completions } from "../events/events.js";
+import { Children, type Completions } from "../events/events.js";
 import { otherForm, refusedForm } from "./left-out.js";
 import type { Scanner } from "../tokens/scan.js";
 
@@ -99,10 +101,19 @@ export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, r
     return scanner.scan(reports);
 }
 
-export function memberName(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+// A selection in an expression or a qualified static input.
+export function selection(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    const receiver = events.at(events.count() - 1);
+    const first = events.count() - receiver.width;
+    if (!reports.admitNodes(chargeExpression, 2, scanner.span()) || !scanner.scan(reports)) return false;
+    const finish = scanner.end();
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "Expression");
     events.text(memberNameRole, scanner.span(), scanner.decodedName());
-    return scanner.scan(reports);
+    if (!scanner.scan(reports)) return false;
+    const parts = new Children(events, first);
+    const data = new Member(parts.at(0), parts.at(1));
+    events.close(data, scanner.range(receiver.span.start(), finish), first);
+    return true;
 }
 
 // The token there. A text, a number or the end of the file is not repeated.

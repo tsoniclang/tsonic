@@ -1,0 +1,110 @@
+{
+  "rules": [
+    {
+      "rule": "Promise as a type name resolves to Task after declarations and imports",
+      "cases": [
+        {
+          "name": "both-directions",
+          "source": [
+            "async function make(): Promise<int32> { return 6; }",
+            "async function take(value: owned<Promise<int32>>): Task<int32> { return await move(value); }",
+            "export async function run(): Task<int32> {",
+            "    const first: Task<int32> = make();",
+            "    const second: Promise<int32> = take(move(first));",
+            "    return await move(second);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6, "evaluation": "CONST03"}]
+        },
+        {
+          "name": "child-task-in-a-record",
+          "source": [
+            "type Pair = { first: int32; child: Promise<int32> };",
+            "async function inner(): Promise<int32> { return 7; }",
+            "async function outer(): Task<Pair> { return { first: 3, child: inner() }; }",
+            "export async function run(): Task<int32> {",
+            "    const pair: Promise<Pair> = outer();",
+            "    const { first, child } = await move(pair);",
+            "    const second = await move(child);",
+            "    return first * 10 + second;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 37, "evaluation": "CONST03"}]
+        },
+        {
+          "name": "generic-field",
+          "source": [
+            "class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }",
+            "async function make(): Task<int32> { return 8; }",
+            "export async function run(): Task<int32> {",
+            "    const box: Box<Task<int32>> = new Box<Promise<int32>>(make());",
+            "    const { value } = move(box);",
+            "    return await move(value);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8, "evaluation": "CONST03"}]
+        },
+        {
+          "name": "nullable-task",
+          "source": [
+            "async function make(): Task<int32> { return 9; }",
+            "function maybe(yes: boolean): Promise<int32> | null { if (yes) return make(); return null; }",
+            "export async function run(yes: boolean): Task<int32> {",
+            "    const item: Task<int32> | null = maybe(yes);",
+            "    if (item === null) return 0;",
+            "    return await move(item);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true], "gives": 9, "evaluation": "CONST03"},
+            {"call": "run", "with": [false], "gives": 0, "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "user-class",
+          "source": [
+            "class Promise { value: int32; constructor(value: int32) { this.value = value; } }",
+            "export function run(): int32 { const own: Promise = new Promise(10); return own.value; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
+        },
+        {
+          "name": "imported-class",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { Promise } from \"./own.ts\";", "export function run(): int32 { const own: Promise = new Promise(11); return own.value; }"]},
+            {"instance": "app", "module": "own.ts", "text": "export class Promise { value: int32; constructor(value: int32) { this.value = value; } }"}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "type-only-with-one-argument",
+          "source": [
+            "export function construct(): void { new Promise<int32>(); }",
+            "export function member(): void { Promise.all(); }",
+            "export function none(v: Promise): void {}",
+            "export function two(v: Promise<int32, string>): void {}"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "BIND04", "at": "Promise", "start": 40, "end": 47, "spelling": "Promise", "reason": "Promise means the type Task here. Use an async function to create a task and await to read its result."},
+            {"code": "BIND04", "at": "Promise", "start": 93, "end": 100, "spelling": "Promise", "reason": "Promise means the type Task here. Use an async function to create a task and await to read its result."},
+            {"code": "SIG03", "at": "Promise", "start": 134, "end": 141, "expected": 1, "actual": 0},
+            {"code": "SIG03", "at": "Promise<int32, string>", "start": 175, "end": 197, "expected": 1, "actual": 2}
+          ]
+        }
+      ]
+    }
+  ]
+}

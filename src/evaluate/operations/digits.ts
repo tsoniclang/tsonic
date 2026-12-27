@@ -1,43 +1,16 @@
+import { digitsOf, whole } from "../../types/domains/integers.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
-import { addWide, compareWide, lowWord, multiplyWide, negateWide, quotientWide, remainderWide, shiftLeftWide, signedWide, type Wide,
-    wideInteger, wideLength, wideWord } from "../../platform/wide.js";
+import { addWide, compareWide, lowWord, multiplyWide, quotientWide, remainderWide, shiftLeftWide, type Wide,
+    wideLength, wideWord } from "../../platform/wide.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { floating } from "../../types/domains/domains.js";
 import { powerOfTen } from "../../types/domains/literals.js";
-import { signedInteger, widthOf } from "../../types/domains/numbers.js";
+import { biasOf, fractionOf, widthOf } from "../../types/domains/numbers.js";
 
 const zero: uint32 = 0x30;
-
-// The decimal digits, the last one first.
-function digitsOf(value: owned<Wide>): Uint32Vector {
-    let digits = new Uint32Vector(0xffff_ffff);
-    let rest = move(value);
-    const ten = wideWord(10);
-    while (wideLength(rest) !== 0) {
-        digits.append(lowWord(remainderWide(rest, ten)));
-        rest = quotientWide(rest, ten);
-    }
-    if (digits.count() === 0) digits.append(0);
-    return move(digits);
-}
-
-function whole(bits: NumericBits, domain: NumericDomain): string {
-    let output = createText();
-    let value = wideInteger(bits);
-    if (signedInteger(domain)) {
-        value = signedWide(value, widthOf(domain));
-        if (compareWide(value, wideWord(0)) < 0) {
-            appendText(output, "-");
-            value = negateWide(value);
-        }
-    }
-    const digits = digitsOf(move(value));
-    for (let left = digits.count(); left > 0; left -= 1) appendScalar(output, zero + digits.at(left - 1));
-    return finishText(output);
-}
 
 // The value and half the distances to its neighbours, all over one denominator.
 class Interval {
@@ -77,12 +50,6 @@ class Interval {
     high(): boolean {
         const order = compareWide(addWide(this.value, this.above), this.unit);
         return this.closed ? order >= 0 : order > 0;
-    }
-
-    // Whether ten times the value and its upper bound are still less than one unit.
-    small(): boolean {
-        const order = compareWide(multiplyWide(addWide(this.value, this.above), wideWord(10)), this.unit);
-        return this.closed ? order < 0 : order <= 0;
     }
 
     grow(this: mut<Interval>, factor: Wide): void { this.unit = multiplyWide(this.unit, factor); }
@@ -126,11 +93,13 @@ function shortest(interval: mut<Interval>): Shortest {
         interval.scale(factor);
         point -= jump;
     }
-    while (interval.high()) {
+    // Choose the decade of the value. If its interval includes the next power of ten,
+    // the last digit in this decade can still be closer, e.g. 9e-41 for the least bfloat16.
+    while (compareWide(interval.value, interval.unit) >= 0) {
         interval.grow(ten);
         point += 1;
     }
-    while (interval.small()) {
+    while (compareWide(multiplyWide(interval.value, ten), interval.unit) < 0) {
         interval.scale(ten);
         point -= 1;
     }
@@ -146,7 +115,12 @@ function shortest(interval: mut<Interval>): Shortest {
         // The nearer one of the two, and in the middle between them the even one.
         const order = compareWide(shiftLeftWide(interval.value, 1), interval.unit);
         const up = high && (!low || order > 0 || (order === 0 && (digit & 1) !== 0));
-        digits.append(up ? digit + 1 : digit);
+        // A carry past nine can only occur on the first digit. Otherwise high() would
+        // already have accepted the shorter prefix with its last digit rounded up.
+        if (up && digit === 9) {
+            digits.append(1);
+            point += 1;
+        } else digits.append(up ? digit + 1 : digit);
         return new Shortest(move(digits), point);
     }
 }
@@ -188,24 +162,27 @@ function written(output: mut<TextPieces>, digits: Uint32Vector, point: uint32): 
     for (let left = size.count(); left > 0; left -= 1) appendScalar(output, zero + size.at(left - 1));
 }
 
-function real(bits: NumericBits, single: boolean): string {
-    const field = single ? bits.low : bits.high;
-    const fraction: uint32 = single ? 23 : 20;
-    const mask: uint32 = single ? 0x7f_ffff : 0xf_ffff;
-    const largest: uint32 = single ? 0xff : 0x7ff;
+function real(bits: NumericBits, domain: NumericDomain): string {
+    const size = widthOf(domain);
+    const lowOnly = size !== 64;
+    const width = fractionOf(domain);
+    const bias = biasOf(domain);
+    const field = lowOnly ? bits.low : bits.high;
+    const fraction: uint32 = lowOnly ? width : 20;
+    const one: uint32 = 1;
+    const mask = (one << fraction) - 1;
+    const largest = 2 * bias + 1;
     const exponent = (field >> fraction) & largest;
     const above = field & mask;
-    const empty = above === 0 && (single || bits.low === 0);
+    const empty = above === 0 && (lowOnly || bits.low === 0);
     if (exponent === largest && !empty) return "NaN";
     let output = createText();
-    if (field >> 31 !== 0) appendText(output, "-");
+    if (field >> (size === 16 ? 15 : 31) !== 0) appendText(output, "-");
     if (exponent === largest) appendText(output, "Infinity");
     else if (exponent === 0 && empty) appendText(output, "0");
     else {
-        const width: uint32 = single ? 23 : 52;
-        let significand = single ? wideWord(above) : addWide(shiftLeftWide(wideWord(above), 32), wideWord(bits.low));
+        let significand = lowOnly ? wideWord(above) : addWide(shiftLeftWide(wideWord(above), 32), wideWord(bits.low));
         if (exponent !== 0) significand = addWide(significand, shiftLeftWide(wideWord(1), width));
-        const bias: uint32 = single ? 127 : 1023;
         const power: uint32 = exponent === 0 ? 1 : exponent;
         let interval = new Interval(significand, power, bias + width, empty && exponent > 1);
         const number = shortest(interval);
@@ -217,5 +194,5 @@ function real(bits: NumericBits, single: boolean): string {
 // A number as text: whole numbers in full, others with the fewest digits that mean the same number.
 export function numberText(bits: NumericBits, domain: NumericDomain): string {
     if (!floating(domain)) return whole(bits, domain);
-    return real(bits, widthOf(domain) === 32);
+    return real(bits, domain);
 }

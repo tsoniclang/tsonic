@@ -1,45 +1,115 @@
-// Where the program of a target is, and how a system is told to start it.
-import { accessSync, constants, statSync } from "node:fs";
-import { posix, win32 } from "node:path";
+import { spawn } from "node:child_process";
+import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-function startable(path, windows) {
+export const targets = new Map([
+    ["js", "@tsonic/javascript"], ["mojo", "@tsonic/mojo"],
+    ["csharp", "@tsonic/csharp"], ["rust", "@tsonic/rust"],
+]);
+
+const platforms = [
+    { os: "linux", cpu: "x64", libc: "glibc" },
+    { os: "darwin", cpu: "arm64" },
+    { os: "linux", cpu: "arm64", libc: "glibc", enabled: false },
+];
+export const hosts = platforms.filter(row => row.enabled !== false);
+export const suffix = row => row.os + "-" + row.cpu;
+
+export function select(os, cpu, libc) {
+    const host = hosts.find(row => row.os === os && row.cpu === cpu && row.libc === libc);
+    if (host) return host;
+    const label = row => suffix(row) + (row.os === "linux" ? " " + (row.libc ?? "unknown libc") : "");
+    throw new Error("Unsupported host " + label({ os, cpu, libc }) + ". Supported hosts: " + hosts.map(label).join(", ") + ".");
+}
+
+export function machine() {
+    if (process.platform !== "linux") return select(process.platform, process.arch);
+    const report = process.report.getReport();
+    const libc = report.header.glibcVersionRuntime ? "glibc" : report.sharedObjects.some(name => name.includes("musl")) ? "musl" : undefined;
+    return select(process.platform, process.arch, libc);
+}
+
+const manifest = folder => JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+
+// Only local npm folders participate, including hoisted packages in a workspace.
+export function installed(start, name) {
+    for (let here = start;; here = dirname(here)) {
+        const path = join(here, "node_modules", name);
+        let folder;
+        try {
+            folder = realpathSync(path);
+        } catch (error) {
+            if (error.code !== "ENOENT") throw error;
+        }
+        if (folder) {
+            const data = manifest(folder);
+            if (data.name !== name) throw new Error("Expected " + name + " in " + folder + ".");
+            return { folder, data };
+        }
+        if (dirname(here) === here) return null;
+    }
+}
+
+export function executable(backend, host) {
+    const { data, folder } = backend;
+    const name = data.name + "-" + suffix(host);
+    const required = data.optionalDependencies?.[name];
+    const binary = installed(folder, name);
+    if (!binary) {
+        throw new Error("Missing " + name + ". Run npm install --include=optional in this project. Check for --omit=optional.");
+    }
+    if (!required || required !== data.version || binary.data.version !== required) {
+        throw new Error(name + " has version " + binary.data.version + ", required " + data.version +
+            ". Install again from the lock file with npm ci --include=optional.");
+    }
+    const entry = binary.data.exports?.["./compiler"];
+    if (typeof entry !== "string" || !entry.startsWith("./") || entry.split("/").includes("..")) {
+        throw new Error(name + " must export ./compiler.");
+    }
+    const path = join(binary.folder, entry);
+    if (!statSync(path).isFile()) throw new Error("Expected an executable file at " + path + ".");
+    accessSync(path, constants.X_OK);
+    return path;
+}
+
+function start(path, args) {
+    return new Promise((resolve, reject) => {
+        const child = spawn(path, args, { stdio: "inherit" });
+        const signals = ["SIGINT", "SIGTERM", "SIGHUP"].map(signal => {
+            const forward = () => child.kill(signal);
+            process.on(signal, forward);
+            return () => process.off(signal, forward);
+        });
+        child.once("error", reject);
+        child.once("close", (code, signal) => {
+            for (const detach of signals) detach();
+            resolve({ code, signal });
+        });
+    });
+}
+
+export async function run(programs, args) {
+    for (const path of programs) {
+        const { code, signal } = await start(path, args);
+        if (signal) {
+            process.kill(process.pid, signal);
+            return;
+        }
+        if (code !== 0) {
+            process.exitCode = code;
+            return;
+        }
+    }
+}
+
+// A backend package contains this same module as its direct executable entry.
+if (import.meta.main) {
     try {
-        // Windows has no right to execute. There the ending of the name decides.
-        if (!windows) accessSync(path, constants.X_OK);
-        return statSync(path).isFile();
-    } catch {
-        return false;
+        const folder = import.meta.dirname;
+        const path = executable({ folder, data: manifest(folder) }, machine());
+        await run([path], process.argv.slice(2));
+    } catch (error) {
+        console.error(error.message);
+        process.exitCode = 3;
     }
-}
-
-export const isTarget = word => /^[a-z][a-z0-9-]*$/.test(word);
-
-// The places of a program in the order in which they are tried: node_modules/.bin from this folder upwards, then the search path.
-export function placesOf(program, { platform, folder, path = "" }) {
-    const windows = platform === "win32", { dirname, join, delimiter } = windows ? win32 : posix, folders = [];
-    for (let at = folder; ; at = dirname(at)) {
-        folders.push(join(at, "node_modules", ".bin"));
-        if (dirname(at) === at) break;
-    }
-    // An empty part of the search path would be the current folder.
-    folders.push(...path.split(delimiter).filter(part => part !== ""));
-    return folders.flatMap(place => (windows ? [".exe", ".cmd"] : [""]).map(ending => join(place, program + ending)));
-}
-
-export function find(program, system) {
-    return placesOf(program, system).find(path => startable(path, system.platform === "win32")) ?? null;
-}
-
-// An argument as a program for Windows reads it: in quotes, a quote with `\` before it, and each `\` before a quote doubled.
-const quoted = word => `"${word.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`;
-// `^` takes the meaning of the next character away. With a `^` before each quote too, `cmd.exe` never sees a text in quotes.
-const guarded = text => text.replace(/[()\][%!^"`<>&|;, *?]/g, "^$&");
-
-// What `spawn` gets: a file, its arguments, and options. Null if an argument cannot be passed.
-export function startOf(path, words, { platform, shell = "cmd.exe" }) {
-    if (platform !== "win32" || !path.endsWith(".cmd")) return { file: path, words, options: {} };
-    if (words.some(word => /[\r\n]/.test(word))) return null;
-    // The file of commands puts its arguments into a line of its own, which is read again.
-    const line = [guarded(path), ...words.map(word => guarded(guarded(quoted(word))))].join(" ");
-    return { file: shell, words: ["/d", "/s", "/c", `"${line}"`], options: { windowsVerbatimArguments: true } };
 }

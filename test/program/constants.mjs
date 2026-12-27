@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-export function checkConstants(client, check, accepted) {
+function constantInitializerTests(client, check, accepted) {
     test("module initializers share a single private helper and retain only the values", () => {
         const declarations = Array.from({ length: 100 }, (_, i) => `const n${i}: int32 = twice(${i});`).join("\n");
         const program = accepted(check({ "entry.ts": `
@@ -12,6 +12,19 @@ export function checkConstants(client, check, accepted) {
         assert.equal(client().instanceCount(program), 1);
         assert.equal(client().moduleConstantCount(program), 100);
         assert.equal(client().constantCount(program), 100);
+    });
+
+    test("a method outside the published program reads a nested aggregate", () => {
+        const program = accepted(check({ "entry.ts": `
+            type Entry = { inner: { value: int32 } };
+            function table(): Entry[2] { return [{ inner: { value: 3 } }, { inner: { value: 7 } }]; }
+            class Reader {
+                read(): int32 { return comptime(table())[1].inner.value; }
+            }
+            export function run(): int32 { return comptime(new Reader().read()); }
+        ` }));
+        assert.equal(client().instanceCount(program), 1);
+        assert.equal(client().moduleConstantCount(program), 0);
     });
 
     test("a typed read in a skipped arm does not request the value", () => {
@@ -35,7 +48,9 @@ export function checkConstants(client, check, accepted) {
                 [[code, "x", ["y", "z", "x"]]]);
         }
     });
+}
 
+function constantFailureTests(check, accepted) {
     test("an unused failed constant is diagnosed once, and an unrelated initializer still executes", () => {
         const text = "const one = 7/0; const two = one; const three = 1%0; export function run(): void {}";
         const result = check({ "entry.ts": text });
@@ -77,7 +92,9 @@ export function checkConstants(client, check, accepted) {
             export function run(): uint32 { return n; }
         ` }));
     });
+}
 
+function constantEvaluationTests(client, check, accepted) {
     test("early static calls use closed helpers and later calls reuse the same proof", () => {
         const program = accepted(check({ "entry.ts": `
             type size = string;
@@ -120,7 +137,9 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
             [["CONST04", "comptime(uint32(1)/0)"]]);
     });
+}
 
+function constantRequestTests(client, check, accepted) {
     test("requests in ordinary functions retain no private helpers or runtime arguments", () => {
         const program = accepted(check({ "entry.ts": `
             function twice(n: int32): int32 { return n + n; }
@@ -162,7 +181,9 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
             [["CONST02", "f", ["g()", "f()"]]]);
     });
+}
 
+function constantTemplateTests(client, check, accepted) {
     test("independent faults survive a binding failure and failed inputs never repeat their report", () => {
         const text = `
             const a = b; const b = 1 / 0; const c = b;
@@ -191,7 +212,9 @@ export function checkConstants(client, check, accepted) {
         ` });
         assert.deepEqual(overlap.diagnostics.map(d => d.code), ["ACCESS03"]);
     });
+}
 
+function constantCallbackTests(check, accepted) {
     test("the template counts failure and thread dependence only for the adjacent callback", () => {
         function failure(call) {
             return check({ "entry.ts": `
@@ -218,7 +241,9 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(failure("k();").diagnostics.map(d => d.code), ["FINISH02"]);
         assert.deepEqual(thread("k();").diagnostics.map(d => d.code), ["SEND01"]);
     });
+}
 
+function constantPrivateTests(client, check, accepted) {
     test("only the application that supplied an invalid shift is related to its diagnostic", () => {
         const text = `
             function shift<T>(n: int32): int32 { return n << comptime(is<T>(true) ? 32 : 0); }
@@ -258,4 +283,14 @@ export function checkConstants(client, check, accepted) {
         const overlap = free("true || both(x, x)");
         assert.deepEqual(overlap.diagnostics.map(d => d.code), ["ACCESS03"]);
     });
+}
+
+export function checkConstants(client, check, accepted) {
+    constantInitializerTests(client, check, accepted);
+    constantFailureTests(check, accepted);
+    constantEvaluationTests(client, check, accepted);
+    constantRequestTests(client, check, accepted);
+    constantTemplateTests(client, check, accepted);
+    constantCallbackTests(check, accepted);
+    constantPrivateTests(client, check, accepted);
 }

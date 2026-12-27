@@ -34,7 +34,7 @@ function sameSite(site: { readonly start: number; readonly end: number } | undef
     assert.deepEqual([site?.start, site?.end], [start, end]);
 }
 
-function single(text: string, code: string, start: number, end: number, nodes = 0xffffffff, diagnostics = 0xffffffff) {
+function single(text: string, code: string, start: number, end: number, { nodes = 0xffffffff, diagnostics = 0xffffffff } = {}) {
     const { reports, syntax } = parsed(text, nodes, diagnostics);
     const diagnostic = only(reports, syntax);
     assert.equal(diagnostic?.code, code);
@@ -113,7 +113,7 @@ test("refuses nodes before scanning the trailing comment", () => {
     const denied = refused(text, 5, 0);
     assert.deepEqual([denied.nodeCount(), denied.errorCount()], [5, 0]);
     assert.equal(denied.limit(new Catalog()).charge.operation(), "SYN01");
-    const { reports } = single(text, "SYN01", 32, 34, 5, 1);
+    const { reports } = single(text, "SYN01", 32, 34, { nodes: 5, diagnostics: 1 });
     assert.equal(reports.nodeCount(), 5);
 });
 

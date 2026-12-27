@@ -165,6 +165,7 @@ export class Snapshot implements ImplicitlyCopyable {
             frame.remember(this.id, inside);
             return;
         }
+        let check: uint32 | null = null;
         if (bound !== null) {
             const growing = lengthVaries(frame.targets.kind(bound));
             if (growing && list === null) return;
@@ -172,9 +173,9 @@ export class Snapshot implements ImplicitlyCopyable {
             const left = operand(frame, index);
             const right = operand(frame, length);
             const source = rows.expressions.at(part.base).node;
-            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, source, true));
+            check = frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, source, true, rows.acknowledged(this.id))).position;
         }
-        const step = frame.builder.rows.steps.add(new ElementStep(index, row.type));
+        const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));
         frame.remember(this.id, step);
     }
 }

@@ -21,9 +21,13 @@ class Product {
 }
 
 function names(type: TypeAst): string {
-    if (!is<RecordType | ClassType>(type)) throw new Error("Expected fields");
+    if (!is<RecordType | ClassType>(type)) {
+        throw new Error("Expected fields");
+    }
     let list: string[] = [];
-    for (const field of type.fields) list.add(field.name);
+    for (const field of type.fields) {
+        list.add(field.name);
+    }
     return list.join(", ");
 }
 
@@ -49,7 +53,9 @@ class Badge {
 }
 
 function summary(type: TypeAst): string {
-    if (!is<ClassType>(type)) throw new Error("Expected a class");
+    if (!is<ClassType>(type)) {
+        throw new Error("Expected a class");
+    }
     return `${type.fields.count} public, hidden ${type.hidden}`;
 }
 
@@ -75,8 +81,12 @@ class Booking {
 }
 
 function summary(type: TypeAst): string {
-    if (!is<ClassType>(type)) throw new Error("Expected a class");
-    if (type.construction === null) throw new Error("No unique constructor");
+    if (!is<ClassType>(type)) {
+        throw new Error("Expected a class");
+    }
+    if (type.construction === null) {
+        throw new Error("No unique constructor");
+    }
     const plan: borrow<ConstructorAst> = type.construction;
     return `${plan.inputs.count} inputs, ${plan.missing.count} missing`;
 }
@@ -99,8 +109,12 @@ class Cart {
 }
 
 function first(type: TypeAst): string {
-    if (!is<ClassType>(type)) throw new Error("Expected a class");
-    if (type.construction === null) throw new Error("Expected a constructor");
+    if (!is<ClassType>(type)) {
+        throw new Error("Expected a class");
+    }
+    if (type.construction === null) {
+        throw new Error("Expected a constructor");
+    }
     const input: borrow<InputAst> = type.construction.inputs[0];
     return `${input.name} ${input.owned} ${input.rest}`;
 }
@@ -121,7 +135,9 @@ type Minutes = int32;
 type Journey = { walk: Minutes, ride: int32 };
 
 function equal(type: TypeAst): boolean {
-    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    if (!is<RecordType>(type)) {
+        throw new Error("Expected a record");
+    }
     return type.fields[0].type.same(type.fields[1].type);
 }
 
@@ -148,11 +164,15 @@ function headings(type: TypeAst, prefix: string): string[] {
         const path = prefix + field.name;
         if (is<RecordType>(child)) {
             const nested = headings(child, path + ".");
-            for (const name of nested) names.add(name);
-        } else if (is<BasicType>(child)) {
-            names.add(path);
+            for (const name of nested) {
+                names.add(name);
+            }
         } else {
-            throw new Error("Use a basic field or a nested record");
+            if (is<BasicType>(child)) {
+                names.add(path);
+            } else {
+                throw new Error("Use a basic field or a nested record");
+            }
         }
     }
     return move(names);

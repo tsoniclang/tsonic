@@ -4,7 +4,8 @@ import { sequence } from "../events/type-data.js";
 import { plain } from "../events/declaration-data.js";
 import { TypeAlias, Contract, ContractHeader } from "../nodes/declaration.js";
 import { Members, Opening } from "./members.js";
-import { issueBIND01, issueSYN05 } from "../../diagnostics/codes.js";
+import { Call } from "../nodes/expression.js";
+import { issueATTR01, issueBIND01, issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeClass, chargeModule, chargeType } from "../../diagnostics/dimensions.js";
 import { tokenAssign, tokenAt, tokenComma, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLess,
     tokenRBrace, tokenSemicolon, tokenStar, tokenWord } from "../tokens/terminals.js";
@@ -13,7 +14,7 @@ import { type Reports } from "../../diagnostics/reports.js";
 import { SourceCursor } from "../../source/cursor.js";
 import type { UnitSource } from "../../source/project.js";
 import { Span } from "../../source/span.js";
-import { move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Child } from "../nodes/children.js";
 import { Children, Completions } from "../events/events.js";
 import { binding, failure, unsupported, keyword, reserved, word } from "../grammar/grammar.js";
@@ -21,7 +22,7 @@ import { readModuleList } from "../grammar/modules.js";
 import { builtin, readBound, readType, typeParameters } from "../grammar/types.js";
 import { Scanner } from "../tokens/scan.js";
 import { Skim } from "../grammar/skim.js";
-import { readConstant } from "./statements.js";
+import { readConstant, readValue } from "./statements.js";
 import { SyntaxBuilder } from "../events/builder.js";
 import type { FileTree } from "../events/file-tree.js";
 import { FunctionModifier } from "../tokens/modifier.js";
@@ -157,6 +158,19 @@ class Parser {
             const types = keyword(this.scanner, "type");
             if (types && !this.scanner.scan(reports)) return false;
             return readModuleList(this.scanner, builder, start, types ? moduleTypeImport : moduleImport, reports);
+        }
+        if (keyword(this.scanner, "attr")) {
+            let events = new Completions();
+            if (!readValue(this.scanner, events, reports, 0)) return false;
+            const root = events.at(events.count() - 1);
+            if (!is<Call>(root.data)) {
+                reports.report(Finding.plain(issueATTR01, root.span, null));
+                return false;
+            }
+            if (!builder.appendItem(move(events), reports)) return false;
+            if (this.scanner.kind().same(tokenSemicolon)) return this.scanner.scan(reports);
+            return this.scanner.lineBefore() || this.scanner.kind().same(tokenEnd)
+                || failure(this.scanner, reports, "Semicolon", "Declaration");
         }
         const exported = this.scanner.kind().same(tokenExport);
         if (exported && !this.scanner.scan(reports)) return false;

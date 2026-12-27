@@ -96,7 +96,7 @@ To report a missing floor without throwing, [check the position](../collections/
 export function floor(position: uint32): string | null {
     const floors = ["Entry", "Offices", "Roof"];
     const index = Index.from<3>(position);
-    if (index === null) return null;
+    if (index === null) { return null; }
     return floors[index];
 }
 ```
@@ -123,7 +123,8 @@ return names.count;
 Here is how the command reports the two locations.
 
 ```text
-src/queue.ts:6:12 LOCAL01 This binding may be uninitialized or already consumed.
+src/queue.ts:6:12 LOCAL01 This binding may be uninitialized or already
+consumed.
   related src/queue.ts:4:9
 ```
 

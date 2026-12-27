@@ -24,7 +24,11 @@ export class ElementStep implements ImplicitlyCopyable {
     readonly index: SlotId | ConstantId;
     readonly type: TypeId;
 
-    constructor(index: SlotId | ConstantId, type: TypeId) {
+    // Position of the Bound operation in this body, absent for a statically valid index.
+    readonly bound: uint32 | null;
+
+    constructor(index: SlotId | ConstantId, type: TypeId, bound: uint32 | null) {
+        this.bound = bound;
         this.index = index;
         this.type = type;
     }

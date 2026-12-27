@@ -20,7 +20,9 @@ test("every program of the corpus has a text for each instance and answers about
             for (const body of range(api.bodyCount(program))) {
                 assert.notEqual(api.bodyText(program, body), "");
                 const sources = api.loanSources(program, body);
-                api.lastUses(program, sources, body);
+                const uses = api.lastUses(program, sources, body);
+                const operations = api.lastOperations(program, sources, body);
+                assert.equal(api.size(operations), api.size(uses));
                 for (const slot of range(api.slotCount(program, body))) api.refers(sources, slot, slot);
             }
             for (const type of range(api.typeCount(program))) assert.notEqual(api.typeText(program, type), "");

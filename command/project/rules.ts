@@ -7,7 +7,7 @@ import { read } from "../settings/read";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong, placeOf } from "../settings/value";
 import { Constant, allow } from "./answer";
 
-const truths = ["fails", "ends", "reenters", "identity"];
+const truths = ["fails", "ends", "reenters", "identity", "device", "encoded", "devicePlace"];
 const categories = ["value", "owner", "handle"];
 const effects = ["none", "contents", "replace"];
 const times = ["during", "later", "repeated", "foreign", "overlapping"];
@@ -92,6 +92,10 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void 
         const value = row.truth(name);
         if (value !== null) stateFact(project, id, "whole", 0, name, yes(value.value));
     }
+    for (const key of ["deviceRole", "deviceFeature"]) {
+        const value = row.text(key);
+        if (value !== null) stateFact(project, id, "whole", 0, key, value.text);
+    }
     const category = word(row, "category", categories);
     if (category !== null) stateFact(project, id, "whole", 0, "category", category);
     const release = word(row, "release", ["platform", "finish"]);
@@ -172,7 +176,7 @@ function each(project: mut<SourceProject>, row: mut<Fields>, id: string, name: s
 
 // What is stated about a function that the platform gets.
 function called(project: mut<SourceProject>, row: mut<Fields>, part: Part): void {
-    const accepts = word(row, "accepts", ["no", "native", "passes"]);
+    const accepts = word(row, "accepts", ["no", "native", "passes", "kernel"]);
     if (accepts !== null) stateFact(project, part.id, part.subject, part.position, "accepts", accepts);
     const calls = words(row, "calls", times);
     if (calls === null) return;

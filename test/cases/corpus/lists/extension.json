@@ -1,0 +1,160 @@
+{
+  "rules": [
+    {
+      "rule": "An extension by spread reads the prefix before the new element and writes only on success",
+      "cases": [
+        {
+          "name": "extend-from-another-field-of-the-same-owner",
+          "source": [
+            "class Writer {",
+            "    output: string; unit: string; xs: uint8[]; ys: uint8[];",
+            "    constructor(unit: string) { this.output = \"\"; this.unit = unit; this.xs = []; this.ys = [1, 2]; }",
+            "    put(this: mut<Writer>): void {",
+            "        this.output += this.unit; this.xs = [...this.xs, ...this.ys];",
+            "    }",
+            "}",
+            "export function run(unit: string): string {",
+            "    let w = new Writer(unit); w.put(); w.put(); w.ys[0] = 7;",
+            "    return `${w.output}/${w.xs.count}/${w.xs[0]}/${w.xs[3]}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["  "], "gives": "    /4/1/2" },
+            { "call": "run", "with": ["λ"], "gives": "λλ/4/1/2" }
+          ]
+        },
+        {
+          "name": "overlapping-slice-keeps-the-original-items",
+          "source": [
+            "export function run(): string {",
+            "    let a: string[] = [\"a\", \"b\", \"c\"];",
+            "    const view = a.slice(1);",
+            "    a = [...a, ...view]; a = [...a, ...a.slice(2, 4)]; a = [...a, ...a];",
+            "    return a.join(\"\");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "abcbccbabcbccb" }]
+        },
+        {
+          "name": "receive-chunks-in-a-field-after-the-slice-check",
+          "source": [
+            "class Buffer {",
+            "    data: uint8[];",
+            "    constructor() { this.data = [9]; }",
+            "    receive(this: mut<Buffer>, input: Slice<uint8>, end: uint32): void { this.data = [...this.data, ...input.slice(1, end)]; }",
+            "}",
+            "export function run(end: uint32): string {",
+            "    let b = new Buffer(); const input: uint8[] = [1, 2, 3, 4];",
+            "    b.receive(input, 3);",
+            "    try { b.receive(input, end); } catch { return `caught:${b.data.count}:${b.data[2]}`; }",
+            "    return `${b.data.count}:${b.data[b.data.count - 1]}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [4], "gives": "6:4" },
+            { "call": "run", "with": [1], "gives": "3:3" },
+            { "call": "run", "with": [9], "gives": "caught:3:3" }
+          ]
+        },
+        {
+          "name": "list-extension-by-disjoint-and-overlapping-runs",
+          "source": [
+            "class Writer {",
+            "    data: uint8[];",
+            "    constructor() { this.data = []; }",
+            "    receive(this: mut<Writer>, input: Slice<uint8>, a: uint32, b: uint32): void { this.data = [...this.data, ...input.slice(a, b)]; }",
+            "}",
+            "function extend(xs: mut<uint8[]>, ys: uint8[]): void { xs = [...xs, ...ys]; }",
+            "function self(xs: mut<uint8[]>): void { xs = [...xs, ...xs]; }",
+            "function sub(xs: mut<uint8[]>): void { xs = [...xs, ...xs.slice(1)]; }",
+            "function alias(xs: mut<uint8[]>): void { const rest = xs.slice(1); xs = [...xs, ...rest]; }",
+            "export function run(): uint32 {",
+            "    let xs: uint8[] = [0]; const ys: uint8[] = [1, 2, 3];",
+            "    extend(xs, ys); self(xs); sub(xs); alias(xs);",
+            "    let w = new Writer();",
+            "    w.receive(ys, 1, 3);",
+            "    return xs.count + w.data.count;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 31 }]
+        },
+        {
+          "name": "partial-and-different-prefixes-are-still-copied",
+          "source": [
+            "export function run(n: int32): int32 {",
+            "    let a: int32[] = [1, 2, 3]; let b: int32[] = [8];",
+            "    a = [...a.slice(1), n]; b = [...a, 4]; a[0] = 9;",
+            "    return b[0] * 1000 + b[1] * 100 + b[2] * 10 + b[3];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5], "gives": 2354 }]
+        },
+        {
+          "name": "failed-element-keeps-the-old-list",
+          "source": [
+            "function part(fail: boolean): string { if (fail) throw new Error(\"missing\"); return \"tail\"; }",
+            "export function run(fail: boolean): string {",
+            "    let a: string[] = [\"head\"];",
+            "    try { a = [...a, part(fail)]; } catch { return `${a.count}:${a[0]}`; }",
+            "    return `${a.count}:${a[0]}:${a[1]}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": "1:head" },
+            { "call": "run", "with": [false], "gives": "2:head:tail" }
+          ]
+        },
+        {
+          "name": "spread-keeps-the-prefix-before-a-call-that-changes-it",
+          "source": [
+            "function change(a: mut<int32[]>): int32 { a[0] = 8; a.add(9); return 3; }",
+            "export function run(): int32 {",
+            "    let a: int32[] = [1, 2]; a = [...a, change(a)];",
+            "    return a[0] * 100 + a[1] * 10 + a[2];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "spread-back-to-local-field-and-add-to-element",
+          "source": [
+            "class Row {",
+            "    values: int32[];",
+            "    constructor() { this.values = []; }",
+            "    push(this: mut<Row>, n: int32): void { this.values.add(n); }",
+            "    parts(this: mut<Row>, n: int32): void { this.values = [...this.values, n]; }",
+            "}",
+            "function add(rows: mut<int32[][]>, i: uint32, n: int32): void { rows[i].add(n); }",
+            "export function run(n: int32): int32 {",
+            "    let a: int32[] = [1, 2];",
+            "    a = [...a, n];",
+            "    let row = new Row();",
+            "    row.push(n);",
+            "    row.parts(n);",
+            "    let rows: int32[][] = [[0]];",
+            "    add(rows, 0, n);",
+            "    return a[2] + row.values[1] + rows[0][1];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [7], "gives": 21 }]
+        }
+      ]
+    }
+  ]
+}

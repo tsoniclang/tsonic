@@ -96,7 +96,7 @@ The receiving function needs a `mut` parameter. This lets it invoke the callback
 
 ```ts {file="visit.ts" call='sum()' gives='10'}
 function visit(items: int32[], take: mut<(n: int32) => void>): void {
-    for (const item of items) take(item);
+    for (const item of items) { take(item); }
 }
 
 export function sum(): int32 {
@@ -113,7 +113,7 @@ A test outside an arrow may have stopped being true by the time a caller invokes
 
 ```ts {file="outside.ts" refused="FIELD04"}
 function discount(coupon: { cents: int32 } | null): int32 {
-    if (coupon === null) return 100;
+    if (coupon === null) { return 100; }
     const read = (): int32 => coupon.cents;
     return 100 - read();
 }
@@ -148,7 +148,7 @@ function each(
     jobs: Delivery[],
     visit: mut<(job: Delivery) => void>
 ): void {
-    for (const job of jobs) visit(job);
+    for (const job of jobs) { visit(job); }
 }
 
 export function report(): string {
@@ -161,8 +161,12 @@ export function report(): string {
         { route: "Park", minutes: 42 }
     ];
     let tally = (job: Delivery): void => {
-        if (job.minutes > deadline) late++;
-        else prompt++;
+        if (job.minutes > deadline) {
+            late++;
+        }
+        else {
+            prompt++;
+        }
     };
     each(jobs, tally);
     return `${late} late, ${prompt} on time`;

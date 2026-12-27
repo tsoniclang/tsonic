@@ -10,7 +10,7 @@ A packing machine makes stacks of six. The last stack may be shorter. Each call 
 
 ```ts {file="stack.ts" call='stacks(14)' gives='3'}
 export function stacks(items: int32): int32 {
-    if (items <= 0) return 0;
+    if (items <= 0) { return 0; }
     return 1 + stacks(items - 6);
 }
 ```
@@ -23,7 +23,7 @@ Even when the first return is a number, the compiler needs the type of the other
 
 ```ts {file="cycle.ts" refused="RESULT01"}
 function packs(items: int32) {
-    if (items <= 0) return 0;
+    if (items <= 0) { return 0; }
     return 1 + packs(items - 6);
 }
 ```
@@ -41,12 +41,12 @@ In this schedule the first three days are work days. Two days off follow. The re
 
 ```ts {file="schedule.ts" call='[work(1),work(4),work(6)]' gives='["work","off","work"]'}
 export function work(day: int32): string {
-    if (day <= 3) return "work";
+    if (day <= 3) { return "work"; }
     return off(day - 3);
 }
 
 function off(day: int32) {
-    if (day <= 2) return "off";
+    if (day <= 2) { return "off"; }
     return work(day - 2);
 }
 ```
@@ -69,7 +69,9 @@ class Folder {
 
 function count(folder: Folder): int32 {
     let total = folder.local;
-    for (const child of folder.children) total += count(child);
+    for (const child of folder.children) {
+        total += count(child);
+    }
     return total;
 }
 
@@ -86,7 +88,7 @@ A helper without any return expression has type `void`. The compiler can establi
 
 ```ts {file="countdown.ts" call='remaining()' gives='0'}
 function drain(items: mut<int32>) {
-    if (items <= 0) return;
+    if (items <= 0) { return; }
     items--;
     drain(items);
 }

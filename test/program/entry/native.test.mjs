@@ -21,7 +21,7 @@ function compile(text, { client = api, native = null, named = [], library = fals
     client.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (native !== null) {
         client.addModule(project, "app", "native.ts", Buffer.from(native));
-        nameAll(client, project, "app", "native.ts", native, named);
+        nameAll(client, project, { instance: "app", module: "native.ts" }, native, named);
     }
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);
@@ -398,4 +398,153 @@ test("the answers for every program of the corpus are those of a second calculat
     }
     assert.deepEqual(wrong.slice(0, 20), []);
     assert.ok(programs > 1000, String(programs));
+});
+
+test("an external keeps the source position of its overload including unused declarations", () => {
+    const types = ["boolean", "int32", "string"];
+    const declarations = prefix => types.map(t => `${prefix}tag(x: ${t}): int32;`).join("\n");
+    const native = `${declarations("export declare function ")}
+export declare class C { ${declarations("static ")} }`;
+    const named = [{ name: "C", id: "owner", facts: { category: "owner", release: "platform" } }];
+    for (const prefix of ["", "C."]) {
+        for (const type of types) named.push({ name: `${prefix}tag(${type})`, id: "op" + (9 - named.length),
+            facts: { ...free, reenters: false, inputs: [{ keeps: false, escapes: "no" }] } });
+    }
+    const program = compile(`import { C, tag } from "./native.js";
+export function f(): int32 { return tag("x") + C.tag("x"); }`, { native, named, library: true });
+    assert.deepEqual(range(2).map(i => api.externalClass(program, i)), [null, "C"]);
+    assert.deepEqual(range(2).map(i => api.externalOverload(program, i)), [2, 2]);
+});
+
+test("static native members retain their declaring classes without any class layout", () => {
+    const native = `export declare class First<T> { private data: T[]; static size(): int32; }
+export declare class Second { static size(): int32; }
+export declare function size(): int32;`;
+    const owner = { category: "owner", release: "platform" }, operation = { ...free, reenters: false, inputs: [] };
+    const named = Object.entries({ First: owner, Second: owner, "First.size": operation, "Second.size": operation, size: operation })
+        .map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
+    const program = compile(`import { First, Second, size } from "./native.js";
+export function f(): int32 { return First.size() + Second.size() + size(); }`, { native, named, library: true });
+    assert.equal(api.classLayouts(program), 0);
+    assert.deepEqual(range(3).map(i => api.externalOverload(program, i)), [0, 0, 0]);
+    assert.deepEqual(range(3).map(i => api.externalClass(program, i)), ["First", "Second", null]);
+    assert.deepEqual(range(3).map(i => api.externalConstructs(program, i)), [false, false, false]);
+});
+
+test("a static factory keeps its own result even when that result contains its class", () => {
+    const native = `export declare class File {
+    constructor();
+    static open(): File;
+    static openTask(): Task<File>;
+    size(): int32;
+}`;
+    const operation = { ...free, reenters: false, inputs: [] };
+    const named = Object.entries({ File: { category: "owner", release: "platform" }, "File.constructor": operation,
+        "File.open": operation, "File.openTask": operation, "File.size": { ...operation, receiver: { escapes: "no" } } })
+        .map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
+    const program = compile(`import { File } from "./native.js";
+export function f(): Task<File> { const a = new File(); const b = File.open(); a.size(); return File.openTask(); }`,
+        { native, named, library: true });
+    assert.deepEqual(range(4).map(i => api.externalClass(program, i)), ["File", "File", "File", "File"]);
+    assert.deepEqual(range(4).map(i => api.externalConstructs(program, i)), [true, false, false, false]);
+    assert.deepEqual(range(4).map(i => api.externalResult(program, i)), ["File", "File", "int32", "Task<File>"]);
+});
+
+test("interface slots without calls or deliveries retain closed inputs, results and origins", () => {
+    const program = compile(`
+interface Cell<T> {
+    get(): T;
+    put(this: mut<this>, value: T): void;
+    view(): borrow<T, this>;
+    echo(source: T): borrow<T, source>;
+}
+export function observe(a: Cell<int32>, b: Cell<string>): void {}
+`, { library: true });
+    const types = typesOf(program);
+    for (const item of ["int32", "string"]) {
+        const receiver = `Cell<${item}>`, type = at(types, receiver);
+        assert.equal(api.requirementsOf(program, type), 4);
+        assert.equal(api.slotInput(program, type, 0, 0), receiver);
+        assert.equal(api.slotResult(program, type, 0), item);
+        assert.equal(api.slotInput(program, type, 1, 1), item);
+        assert.equal(api.slotResult(program, type, 1), "void");
+        assert.equal(api.mutableReceiver(program, type, 0), false);
+        assert.equal(api.mutableReceiver(program, type, 1), true);
+        assert.equal(api.loanOrigin(program, type, 2), null);
+        assert.equal(api.loanOrigin(program, type, 3), 0);
+    }
+});
+
+test("an interface receiver is independent of which implementation is delivered first", () => {
+    for (const [first, second] of [["A", "B"], ["B", "A"]]) {
+        const program = compile(`
+interface Size { size(): int32; }
+class A implements Size { size(): int32 { return 1; } }
+class B implements Size { size(): int32 { return 2; } }
+export function select(flag: boolean): Size { if (flag) return new ${first}(); return new ${second}(); }
+`, { library: true });
+        const type = at(typesOf(program), "Size");
+        assert.equal(api.slotInput(program, type, 0, 0), "Size");
+        assert.equal(api.slotResult(program, type, 0), "int32");
+    }
+});
+
+test("recursive slots and a class used only by a slot have closed layouts", () => {
+    const program = compile(`
+class Item { value: int32; constructor() { this.value = 1; } }
+interface Chain<T> { next(): Chain<T>; read(): T; }
+export function observe(c: Chain<Item>): void {}
+`, { library: true });
+    const type = at(typesOf(program), "Chain<Item>");
+    assert.equal(api.slotResult(program, type, 0), "Chain<Item>");
+    assert.equal(api.slotResult(program, type, 1), "Item");
+    assert.equal(api.classLayouts(program), 1);
+});
+
+test("a library slot keeps its external id and its applied signature", () => {
+    const project = projectOf({
+        modules: [{ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts",
+            text: 'import { Src } from "lib"; export function see(s: Src<string>): void {}' }],
+        library: true, maps: [["app", "lib", ["sys", "lib"]]],
+        libraries: [{ instance: "sys", module: "lib", native: "Lib", content: "1",
+            items: [{ id: "Src", name: "Src", text: "export interface Src<T>", facts: {},
+                members: [{ id: "Src.0", text: "next(this: mut<this>): T;", facts: {} }] }] }]
+    });
+    const result = api.checkSource(build(api, project));
+    assert.deepEqual([...result.diagnostics], []);
+    const program = result.program, type = at(typesOf(program), "Src<string>");
+    assert.equal(api.requirement(program, 0, 0), "Src.0");
+    assert.equal(api.slotResult(program, type, 0), "string");
+    assert.equal(api.mutableReceiver(program, type, 0), true);
+});
+
+test("outside owners can use every slot but the program receives only reached results", () => {
+    for (const [result, call, enters] of [["Shared<P>", "", false], ["Shared<P>", "r.get();", true],
+        ["Shared<P> | null", "r.get();", true], ["Weak<P>", "r.get();", true]]) {
+        const program = compile(`class P {} interface R { get(): ${result}; }
+export function read(r: R): void { ${call} }`, { library: true });
+        const payload = at(typesOf(program), "P");
+        assert.equal(api.cross(api.owners(program), payload), true, result);
+        assert.equal(api.outsideGives(program, payload), enters, result);
+    }
+});
+
+test("the arguments of a slot travel back to the receiver's provider", () => {
+    for (const mode of ["Shared<P>", "mut<Shared<P>>"]) {
+        const program = compile(`class P {} interface R { put(x: ${mode}): void; }
+export function pass(r: R): void { let x = new Shared<P>(new P()); r.put(x); }`, { library: true });
+        const payload = at(typesOf(program), "P");
+        assert.equal(api.cross(api.owners(program), payload), true);
+        assert.equal(api.outsideGives(program, payload), mode.startsWith("mut"));
+    }
+});
+
+test("a private interface and its implementation need no outside owners", () => {
+    for (const prefix of ["", "export "]) {
+        const program = compile(`class P {} interface R { get(): Shared<P>; }
+class S implements R { get(): Shared<P> { return new Shared<P>(new P()); } }
+${prefix}function make(): R { return new S(); }
+export function read(): void { make().get(); }`, { library: true });
+        assert.equal(api.cross(api.owners(program), at(typesOf(program), "P")), prefix !== "");
+    }
 });

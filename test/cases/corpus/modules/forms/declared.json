@@ -57,7 +57,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "another-private-field",
@@ -80,7 +80,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "one-field-at-the-end-in-place-of-the-beginning",
@@ -312,7 +312,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "method-with-other-names",

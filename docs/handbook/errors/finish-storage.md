@@ -64,7 +64,9 @@ export function issued(): int32 {
     let adults = 0;
     let children = 0;
     {
-        const tickets: Ticket[2] = [new Ticket(adults), new Ticket(children)];
+        const tickets: Ticket[2] = [
+            new Ticket(adults), new Ticket(children)
+        ];
         const [adult, child] = move(tickets);
         move(adult).issue();
         move(child).issue();
@@ -93,7 +95,9 @@ class Desk {
     }
 
     @finish close(this: owned<Desk>): void {
-        if (this.next !== null) move(this.next).issue();
+        if (this.next !== null) {
+            move(this.next).issue();
+        }
     }
 }
 ```
@@ -111,7 +115,9 @@ class Ticket {
 }
 
 function offer(place: mut<Ticket | null>, ready: boolean): void {
-    if (ready && place === null) place = new Ticket();
+    if (ready && place === null) {
+        place = new Ticket();
+    }
 }
 
 export function book(ready: boolean): void {
@@ -120,7 +126,7 @@ export function book(ready: boolean): void {
         offer(place, ready);
         place = new Ticket();
     }
-    if (place !== null) move(place).issue();
+    if (place !== null) { move(place).issue(); }
 }
 ```
 
@@ -135,15 +141,17 @@ class Ticket {
 }
 
 function offer(place: mut<Ticket | null>, ready: boolean): void {
-    if (ready && place === null) place = new Ticket();
+    if (ready && place === null) {
+        place = new Ticket();
+    }
 }
 
 export function book(ready: boolean): boolean {
     let place: Ticket | null = null;
     offer(place, ready);
     const needed = place === null;
-    if (place === null) place = new Ticket();
-    if (place !== null) move(place).issue();
+    if (place === null) { place = new Ticket(); }
+    if (place !== null) { move(place).issue(); }
     return needed;
 }
 ```
@@ -160,18 +168,22 @@ class Desk {
     constructor() { this.next = null; }
 
     reserve(this: mut<Desk>): void {
-        if (this.next === null) this.next = new Ticket();
+        if (this.next === null) {
+            this.next = new Ticket();
+        }
     }
 
     issue(this: mut<Desk>): int32 {
         const old = replace(this.next, null);
-        if (old === null) return 0;
+        if (old === null) { return 0; }
         move(old).issue();
         return 1;
     }
 
     @finish close(this: owned<Desk>): void {
-        if (this.next !== null) move(this.next).issue();
+        if (this.next !== null) {
+            move(this.next).issue();
+        }
     }
 }
 
@@ -196,7 +208,9 @@ class Booking {
     seats: int32;
     constructor(seats: int32) {
         this.seats = seats;
-        if (seats <= 0) throw new Error("Choose a seat");
+        if (seats <= 0) {
+            throw new Error("Choose a seat");
+        }
     }
     @finish confirm(this: owned<Booking>): void {}
 }
@@ -208,8 +222,8 @@ export function book(): void {
 ```
 
 ```errors
-if (seats <= 0) throw new Error("Choose a seat");
-                ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
+throw new Error("Choose a seat");
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
 Check the input first. A rejected count now leaves no booking. A successful constructor hands a complete booking to the caller.
@@ -218,7 +232,9 @@ Check the input first. A rejected count now leaves no booking. A successful cons
 class Booking {
     seats: int32;
     constructor(seats: int32) {
-        if (seats <= 0) throw new Error("Choose a seat");
+        if (seats <= 0) {
+            throw new Error("Choose a seat");
+        }
         this.seats = seats;
     }
     @finish confirm(this: owned<Booking>): void {}

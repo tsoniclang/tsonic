@@ -15,7 +15,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 5
+              "gives": 5, "evaluation": "CODE03"
             }
           ]
         },
@@ -34,7 +34,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "high"
+              "gives": "high", "evaluation": "CODE03"
             }
           ]
         },
@@ -57,7 +57,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "one,1,2"
+              "gives": "one,1,2", "evaluation": "CODE03"
             }
           ]
         },
@@ -80,7 +80,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "7 6"
+              "gives": "7 6", "evaluation": "CODE03"
             }
           ]
         },
@@ -101,7 +101,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 54
+              "gives": 54, "evaluation": "CODE03"
             }
           ]
         },
@@ -118,7 +118,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 4
+              "gives": 4, "evaluation": "CODE03"
             }
           ]
         },
@@ -134,7 +134,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 3
+              "gives": 3, "evaluation": "CODE03"
             }
           ]
         },
@@ -188,7 +188,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "age=36;name=Ada;"
+              "gives": "age=36;name=Ada;", "evaluation": "CODE03"
             }
           ]
         },
@@ -217,7 +217,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "2 7"
+              "gives": "2 7", "evaluation": "CODE03"
             }
           ]
         },
@@ -253,7 +253,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "{name=Ada;tags=[x,y,];}"
+              "gives": "{name=Ada;tags=[x,y,];}", "evaluation": "CODE03"
             }
           ]
         }
@@ -280,7 +280,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "qab0"
+              "gives": "qab0", "evaluation": "CODE03"
             }
           ]
         },
@@ -297,7 +297,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "c"
+              "gives": "c", "evaluation": "CODE03"
             }
           ]
         },
@@ -318,7 +318,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "big"
+              "gives": "big", "evaluation": "CODE03"
             }
           ]
         },
@@ -341,7 +341,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "g"
+              "gives": "g", "evaluation": "CODE03"
             }
           ]
         },
@@ -360,7 +360,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "cat"
+              "gives": "cat", "evaluation": "CODE03"
             }
           ]
         }
@@ -392,7 +392,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "5 6 3 4"
+              "gives": "5 6 3 4", "evaluation": "CODE03"
             }
           ]
         }

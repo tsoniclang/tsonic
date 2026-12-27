@@ -7,6 +7,7 @@ import { is, move, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { ambientFinding, type AmbientMatch } from "../bindings/ambient.js";
+import { taskAlias } from "../declarations/core.js";
 import { nameId, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
 import type { Links } from "./links.js";
@@ -33,6 +34,9 @@ export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: No
     const name = spelling(syntax, site);
     if (match !== null && !is<Targets>(match)) return ambientFinding(match, span, name);
     const later = syntax.computed(site) && links.describes(syntax, syntax.homeOf(site));
+    if (!later && name === taskAlias && code.diagnostic.name === issueBIND04.diagnostic.name && links.type(heads, nameId(syntax, site)) === null) {
+        return Finding.explainedName(code, span, name, "Promise means the type Task here. Use an async function to create a task and await to read its result.");
+    }
     return Finding.named(later ? issueCODE06 : code, span, name, null);
 }
 

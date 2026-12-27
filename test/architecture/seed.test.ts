@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import { checkBoundaries, checkImport, checkMap } from "./modules.ts";
@@ -63,7 +63,7 @@ test("the written files of each stage match the low-level design", () => {
     const written = new Set<string>();
     const owners = new Map<string, string>();
     const directory = "spec/current/lld";
-    for (const file of readdirSync(directory).filter(name => /^\d+-.*\.md$/.test(name))) {
+    for (const file of readdirSync(directory, { recursive: true, encoding: "utf8" }).filter(name => /^\d+-.*\.md$/.test(basename(name)))) {
         const text = readFileSync(join(directory, file), "utf8");
         for (const line of text.split("\n")) {
             if (!/^\| (?:[a-z][a-z0-9-]*\/|index \|)/.test(line)) continue;
@@ -71,7 +71,7 @@ test("the written files of each stage match the low-level design", () => {
             assert.ok(row, file + " has an invalid file row " + line);
             const path = row[1] + ".ts";
             assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
-            if (!row[2]) owners.set(path, file.slice(0, 2));
+            if (!row[2]) owners.set(path, basename(file).slice(0, 2));
             (row[2] ? planned : written).add(path);
         }
     }

@@ -12,7 +12,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 19 }]
+          "calls": [{ "call": "run", "gives": 19, "evaluation": "CODE03" }]
         },
         {
           "name": "a-handler-that-nothing-reaches",
@@ -22,7 +22,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3 }]
+          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
         },
         {
           "name": "a-value-to-finish-across-a-call-that-fails",
@@ -60,7 +60,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1 }]
+          "calls": [{ "call": "run", "gives": 1, "evaluation": "CODE03" }]
         },
         {
           "name": "a-release-that-fails-after-a-text-of-another-round",
@@ -91,7 +91,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1 }]
+          "calls": [{ "call": "run", "gives": 1, "evaluation": "CODE03" }]
         },
         {
           "name": "a-type-whose-text-fails",

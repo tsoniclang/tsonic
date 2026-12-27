@@ -19,10 +19,10 @@ export class Externals {
     }
 
     count(): uint32 { return this.keys.count(); }
-    at(id: ExternalId): InstanceKey { return this.keys.at(id.position); }
+    at(id: ExternalId): borrow<InstanceKey, this> { return this.keys.at(id.position); }
 
     // The signature and the contract have the type arguments in them.
-    header(id: ExternalId): CallableHeader { return this.headers.at(id); }
+    header(id: ExternalId): borrow<CallableHeader, this> { return this.headers.at(id); }
     rules(id: owned<ExternalId>): borrow<ExternalRules> { return this.contracts.at(id); }
 
     lookup(key: InstanceKey): ExternalId {

@@ -18,7 +18,7 @@ class Courier implements Shipping {
 }
 
 function service(home: boolean): Shipping {
-    if (home) return new Courier();
+    if (home) { return new Courier(); }
     return new Pickup();
 }
 
@@ -46,7 +46,9 @@ class Delivery implements Service {
 export function total(): int32 {
     const extras: Service[] = [new Packing(), new Delivery()];
     let cents = 0;
-    for (const extra of extras) cents += extra.fee();
+    for (const extra of extras) {
+        cents += extra.fee();
+    }
     return cents;
 }
 ```
@@ -133,7 +135,7 @@ class Coupon implements Discount {
     constructor(amount: int32) { this.amount = amount; }
 
     apply(cents: int32): int32 {
-        if (cents < this.amount) return 0;
+        if (cents < this.amount) { return 0; }
         return cents - this.amount;
     }
 }
@@ -174,7 +176,8 @@ function sold(pass: Pass | null): string {
 
 export function choice(): string {
     const hidden: Pass = new Week();
-    return kind(new Week()) + ", " + kind(hidden) + ", " + sold(new Week());
+    return kind(new Week()) + ", " +
+        kind(hidden) + ", " + sold(new Week());
 }
 ```
 

@@ -18,7 +18,7 @@
             "class Box<N extends comptime<int32>>{log:Shared<Log>;constructor(x:Shared<Log>){this.log=copy(x);}@drop end(this:mut<Box<N>>):void{if(comptime(N===comptime(same(0))))this.log.value.n.store(1);else this.log.value.n.store(this.log.value.n.load()*10+N);}}",
             "export function run():int32{const l=new Shared<Log>(new Log());{const a=new Box<0>(l);}{const b=new Box<3>(l);}return l.value.n.load();}"
           ],
-          "accepted": ["run"], "calls": [{"call": "run", "gives": 13}]
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 13, "evaluation": "CONST03"}]
         },
         {
           "name": "private-cleanup-arrow", "library": true,
@@ -45,7 +45,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 44 }]
+          "calls": [{ "call": "run", "gives": 44, "evaluation": "CONST03" }]
         },
         {
           "name": "array",
@@ -57,7 +57,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 44 }]
+          "calls": [{ "call": "run", "gives": 44, "evaluation": "CONST03" }]
         },
         {
           "name": "map",
@@ -69,7 +69,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "union",
@@ -81,7 +81,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 5 }]
+          "calls": [{ "call": "run", "gives": 5, "evaluation": "CONST03" }]
         },
         {
           "name": "optional",
@@ -93,7 +93,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "record",
@@ -105,7 +105,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "shared",
@@ -117,7 +117,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "closure",
@@ -129,7 +129,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 64 }]
+          "calls": [{ "call": "run", "gives": 64, "evaluation": "CONST03" }]
         },
         {
           "name": "argument",
@@ -142,7 +142,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "field-of-a-type",
@@ -155,7 +155,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "result-of-a-task",
@@ -168,7 +168,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "across-a-suspension",
@@ -182,7 +182,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 94 }]
+          "calls": [{ "call": "run", "gives": 94, "evaluation": "CONST03" }]
         },
         {
           "name": "interface",
@@ -196,7 +196,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 54 }]
+          "calls": [{ "call": "run", "gives": 54, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -214,7 +214,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "other-class",
@@ -227,7 +227,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 62 }]
+          "calls": [{ "call": "run", "gives": 62, "evaluation": "CONST03" }]
         },
         {
           "name": "class-that-only-the-method-makes",
@@ -240,7 +240,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 82 }]
+          "calls": [{ "call": "run", "gives": 82, "evaluation": "CONST03" }]
         },
         {
           "name": "for-a-type",
@@ -253,7 +253,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "type-tests",
@@ -266,7 +266,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4242 }]
+          "calls": [{ "call": "run", "gives": 4242, "evaluation": "CONST03" }]
         },
         {
           "name": "finish-method",
@@ -278,7 +278,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 5 }]
+          "calls": [{ "call": "run", "gives": 5, "evaluation": "CONST03" }]
         },
         {
           "name": "field-of-a-class-with-finish",
@@ -291,7 +291,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 65 }]
+          "calls": [{ "call": "run", "gives": 65, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -309,7 +309,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 6 }]
+          "calls": [{ "call": "run", "gives": 6, "evaluation": "CONST03" }]
         },
         {
           "name": "local-without-a-value",
@@ -321,7 +321,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 0 }]
+          "calls": [{ "call": "run", "gives": 0, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -339,7 +339,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "in-a-constant",
@@ -354,7 +354,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "in-a-generic-function",
@@ -369,7 +369,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 3 }]
+          "calls": [{ "call": "run", "gives": 3, "evaluation": "CONST03" }]
         },
         {
           "name": "without-type-parameters",
@@ -385,7 +385,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         },
         {
           "name": "field-in-a-list",
@@ -403,7 +403,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{ "call": "run", "gives": 4 }]
+          "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]
         }
       ]
     },

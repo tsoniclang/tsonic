@@ -1,0 +1,154 @@
+{
+  "rules": [
+    {
+      "rule": "A run of directives names the next declaration and its explicit members or parameters",
+      "cases": [
+        {
+          "name": "stacked-generic",
+          "source": [
+            "const old: string = \"Try double\";",
+            "attr(inline);",
+            "// Both requests belong to twice.",
+            "attr(deprecated(old), { value: deprecated(\"old input\") });",
+            "function twice<T extends int32 | uint32>(value: T): T { return value + value; }",
+            "export function run(): int32 { return twice<int32>(8); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 16}]
+        },
+        {
+          "name": "members-and-constructor",
+          "source": [
+            "attr(deprecated(\"Use Counter\"), { value: deprecated(\"count\"), constructor: deprecated(\"use create\"), get: [inline, deprecated(\"read\")] });",
+            "class Box {",
+            "    value: int32;",
+            "    constructor(value: int32) { this.value = value; }",
+            "    get(): int32 { return this.value; }",
+            "}",
+            "export function run(): int32 { return new Box(13).get(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 13}]
+        },
+        {
+          "name": "record-alias",
+          "source": [
+            "attr(deprecated(\"replace\"), { total: deprecated(\"old field\") });",
+            "type Old = { total: int32 };",
+            "type New = { total: int32 };",
+            "export function run(): int32 { const item: Old = { total: 9 }; const next: New = item; return next.total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
+        },
+        {
+          "name": "ordinary-name-in-body",
+          "source": [
+            "function attr(value: int32): int32 { return value; }",
+            "export function run(): int32 { return attr(6); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6}]
+        },
+        {
+          "name": "no-following-declaration",
+          "source": [
+            "export function run(): int32 { return 6; }",
+            "attr(inline);"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR01", "at": "attr(inline)", "start": 43, "end": 55}]
+        },
+        {
+          "name": "a-constant-intervenes",
+          "source": [
+            "attr(inline);",
+            "const other: int32 = 8;",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR01", "at": "attr(inline)", "start": 0, "end": 12}]
+        },
+        {
+          "name": "inside-a-body",
+          "source": [
+            "export function run(): int32 { attr(inline); return 5; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR01", "at": "attr", "start": 31, "end": 35}]
+        },
+        {
+          "name": "shadowed-directive",
+          "source": [
+            "function attr(x: int32): int32 { return x; }",
+            "attr(1);",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "attr(1)", "start": 45, "end": 52, "reason": "This name does not refer to the language directive attr"}]
+        },
+        {
+          "name": "missing-member-close",
+          "source": [
+            "attr({ heigt: deprecated(\"old\") });",
+            "type Measure = { height: int32, width: int32 };",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "heigt", "start": 7, "end": 12, "reason": "heigt is not a member of Measure. Did you mean height?"}]
+        },
+        {
+          "name": "missing-member-distant",
+          "source": [
+            "attr({ zzz: deprecated(\"old\") });",
+            "type User = { id: int32 };",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "zzz", "start": 7, "end": 10, "reason": "zzz is not a member of User. Available names include id"}]
+        },
+        {
+          "name": "repeated-name",
+          "source": [
+            "attr({ value: deprecated(\"a\"), value: deprecated(\"b\") });",
+            "function read(value: int32): int32 { return value; }",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "value", "start": 31, "end": 36, "related": [{"at": "value", "start": 7, "end": 12}], "reason": "value is given twice on read"}]
+        },
+        {
+          "name": "empty-member-list",
+          "source": [
+            "attr({x: []});",
+            "class Point { x: int32; constructor(x: int32) { this.x = x; } }",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "[]", "start": 9, "end": 11, "reason": "Supply at least one marker for this name"}]
+        },
+        {
+          "name": "empty-directive",
+          "source": [
+            "attr();",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "attr()", "start": 0, "end": 6, "reason": "Supply at least one attribute to attr"}]
+        },
+        {
+          "name": "marker-as-value",
+          "source": [
+            "export function run(): int32 { const x = inline; return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "inline", "start": 41, "end": 47}]
+        }
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@ spec: ["lld/09-concurrency.md", "RESOURCES.md"]
 
 ## Hold a lock for a calculation
 
-A mutex owns the value it protects. Write `using guard = balance.lock()` to wait for exclusive access. The guard is permission to work with that value. On JavaScript a [host with workers](threads.md) can use the same lock on more than one thread. Read and change it through `guard.value`.
+A mutex owns the value it protects. Write `using guard = balance.lock()` to wait for exclusive access. The guard is permission to work with that value. A [host with workers](threads.md) can use the same lock on more than one thread. Read and change it through `guard.value`.
 
 ```ts {file="balance.ts" call="deposit()" gives="45"}
 export function deposit(): int32 {

@@ -1,18 +1,24 @@
+import { CoreDeclaration } from "../../names/declarations/core.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { ModuleConstant } from "../../syntax/nodes/declaration.js";
+import { IdList } from "../../base/identity/list.js";
+import { Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
-import { issueNUM01 } from "../../diagnostics/codes.js";
+import { Assignment } from "../../syntax/nodes/statement.js";
+import { issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { routeClosed } from "../../flow/routes.js";
-import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow } from "../../platform/list.js";
 import { ArrayLiteral, RecordLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Template,
     Unary } from "../../syntax/nodes/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression,
     unaryLogicalNot } from "../../syntax/tokens/operation-roles.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32, kindMap } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -23,15 +29,15 @@ import { Subscript } from "../collections/arrays.js";
 import { noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
 import { coalesce, Fallback } from "../choices/coalesce.js";
-import { CheckedCall, OperatorUse } from "../calls/calls.js";
+import { CheckedCall, Invocation, OperatorUse } from "../calls/calls.js";
 import type { Context, Expectation } from "../context/context.js";
 import { canFail } from "../branches/errors.js";
 import { fail, go } from "../branches/exits.js";
 import { bound } from "../calls/effects.js";
-import { performed } from "../calls/externals.js";
+import { performed, written } from "../calls/externals.js";
 import { guardName } from "../branches/guards.js";
-import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
-    OpenCalculation, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
+import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, StaticRead, type Meaning,
+    OpenCalculation, Projection, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
 import { required } from "./computed.js";
 import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
@@ -137,6 +143,22 @@ class Spine {
         return true;
     }
 
+    private conditional(this: mut<Spine>, context: Context, request: Request, data: Conditional, reports: mut<Reports>): void {
+        const node = request.node;
+        const syntax = context.bindings.syntax();
+        const yes = request.arm(data.consequent.of(node), request.expected);
+        const no = request.arm(data.alternative.of(node), request.expected);
+        const left = request.expected === null && this.calls.stack.peers.inspect(syntax, yes.node, reports) !== null;
+        if (reports.stopped()) return;
+        const right = request.expected === null && this.calls.stack.peers.inspect(syntax, no.node, reports) !== null;
+        if (reports.stopped()) return;
+        const reverse = left && !right;
+        const other = new Otherwise(reverse ? yes : no, reverse, left !== right);
+        this.calls.stack.push(new Alternatives(request, reverse));
+        this.calls.stack.push(new Then(reverse ? no : yes, other));
+        this.calls.stack.push(request.child(data.test.of(node), null));
+    }
+
     // The test and the first arm are there. The other arm is still a request.
     private fallback(this: mut<Spine>, context: mut<Context>, rows: TypedRows, task: Fallback, reports: mut<Reports>): void {
         let arms = new Arms(context, rows, task.choice.test, reports);
@@ -144,8 +166,8 @@ class Spine {
         this.calls.stack.results.append(task.choice.test);
         this.calls.stack.results.append(task.choice.present);
         appendRow(this.forks, move(arms));
-        this.calls.stack.push(new Alternatives(task.request));
-        this.calls.stack.push(new Otherwise(task.choice.fallback));
+        this.calls.stack.push(new Alternatives(task.request, false));
+        this.calls.stack.push(new Otherwise(task.choice.fallback, false, false));
     }
 
     private next(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Pair, reports: mut<Reports>): void {
@@ -228,15 +250,12 @@ class Spine {
             const group = data.operator.same(unaryGroupedExpression);
             this.calls.stack.push(group ? request.arm(operand, request.expected) : request.child(operand, own ? null : request.expected));
         } else if (is<Conditional>(data)) {
-            const yes = request.arm(data.consequent.of(node), request.expected);
-            const no = request.arm(data.alternative.of(node), request.expected);
-            this.calls.stack.push(new Alternatives(request));
-            this.calls.stack.push(new Then(yes, no));
-            this.calls.stack.push(request.child(data.test.of(node), null));
+            this.conditional(context, request, data, reports);
         } else if (is<Index>(data)) {
-            this.calls.stack.push(new Subscript(node));
-            this.calls.stack.push(new Selector(request, data.index.of(node)));
-            this.calls.stack.push(request.child(data.receiver.of(node), null));
+            this.calls.subscript(request, node, data, false);
+        } else if (is<Assignment>(data)) {
+            reports.report(Finding.plain(issueUNSAFE02, syntax.span(node), null));
+            this.calls.stack.results.append(faulty(context, rows, node));
         } else if (is<Member>(data) && !context.bindings.pointed(node)) {
             const receiver = data.receiver.of(node);
             this.calls.stack.base = ungroup(syntax, receiver);
@@ -247,6 +266,8 @@ class Spine {
             this.calls.stack.push(new SelectField(node, data.name.of(node)));
             this.calls.stack.push(request.child(receiver, null));
         } else if (is<Call | Construct>(data)) {
+            if (is<Construct>(data)) sizes(context, rows, data.target.of(node), reports);
+            else if (data.typeArguments !== null) argumentsOf(context, rows, data.typeArguments.of(node), reports);
             this.calls.call(context, rows, request, data, reports);
         } else if (is<Template>(data)) {
             this.calls.stack.push(new Weave(node, data.parts.count));
@@ -259,13 +280,33 @@ class Spine {
             this.records.visit(context, rows, this.calls.stack, new Contest(request, data), reports);
         } else if (is<Arrow>(data)) {
             this.calls.stack.results.append(new ArrowSite(node, node, false).check(context, rows, request.expected, reports));
-        } else {
-            const name = request.leaf(context, rows, reports);
-            const guard = guardName(context, rows, name, this.calls.stack.base, reports);
-            const value = entryName(context, rows, guard, this.calls.stack.base, reports);
-            const refined = refine(context, rows, value, reports);
-            this.calls.stack.results.append(noteFunction(context, rows, refined));
+        } else this.leaf(context, rows, request, reports);
+    }
+
+    private leaf(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request, reports: mut<Reports>): void {
+        const node = request.node;
+        const site = context.bindings.memberSite(node);
+        if (site !== null && context.headers.types().calculations.required(site.position)) {
+            const data = context.bindings.syntax().production(site);
+            const owner = context.bindings.memberAt(site);
+            if (is<ModuleConstant>(data) && owner !== null) {
+                const header = context.headers.typeAt(site);
+                this.calls.stack.push(new Require(site, rows.expressions.count(), null));
+                this.calls.stack.push(new Request(data.value.of(site), header, false, false));
+                return;
+            }
         }
+        const name = request.leaf(context, rows, reports);
+        if (context.bindings.computedExtent(node) && context.bindings.pointed(node)
+            && is<Identifier>(context.bindings.syntax().production(node))) {
+            const field = new SelectField(node, node).select(context, rows, name, reports);
+            this.calls.stack.results.append(field ?? faulty(context, rows, node));
+            return;
+        }
+        const guard = guardName(context, rows, name, this.calls.stack.base, reports);
+        const value = entryName(context, rows, guard, this.calls.stack.base, reports);
+        const refined = refine(context, rows, value, reports);
+        this.calls.stack.results.append(noteFunction(context, rows, refined));
     }
 
     // Both operands are there. `value` is the one that came last.
@@ -328,8 +369,7 @@ class Spine {
         if (is<SelectField>(task)) {
             const field = task.select(context, rows, value, reports);
             if (field === null) return faulty(context, rows, task.node);
-            const refined = refine(context, rows, field, reports);
-            return noteFunction(context, rows, refined);
+            return selectedField(context, rows, task.node, field, reports);
         }
         if (is<Prefix>(task)) return task.request.unary(context, rows, task.unary, value, reports);
         if (is<Joined>(task)) {
@@ -337,7 +377,8 @@ class Spine {
         }
         let arms = popRow(this.forks);
         arms.capture(context, rows, value, reports);
-        const operands = new Operands(this.calls.stack.results.pop(), value);
+        const first = this.calls.stack.results.pop();
+        const operands = task.rightFirst ? new Operands(value, first) : new Operands(first, value);
         const result = operands.choice(context, rows, task.request, this.calls.stack.results.pop(), reports);
         move(arms).finish(context, result, reports);
         return result;
@@ -393,16 +434,19 @@ class Spine {
             else if (is<Then>(task)) {
                 const test = this.calls.stack.results.at(this.calls.stack.results.count() - 1);
                 let arms = new Arms(context, rows, test, reports);
-                arms.enter(context, true);
+                arms.enter(context, !task.second.yes);
                 appendRow(this.forks, move(arms));
-                this.calls.stack.push(new Otherwise(task.no));
-                this.calls.stack.push(task.yes);
+                this.calls.stack.push(task.second);
+                this.calls.stack.push(task.first);
             } else if (is<Otherwise>(task)) {
                 let arms = popRow(this.forks);
-                arms.capture(context, rows, this.calls.stack.results.at(this.calls.stack.results.count() - 1), reports);
-                arms.enter(context, false);
+                const first = this.calls.stack.results.at(this.calls.stack.results.count() - 1);
+                arms.capture(context, rows, first, reports);
+                arms.enter(context, task.yes);
                 appendRow(this.forks, move(arms));
-                this.calls.stack.push(task.arm);
+                const type = rows.expressions.at(first).type;
+                const numeric = task.peer && context.headers.types().numbers(type) !== null;
+                this.calls.stack.push(numeric ? task.request.arm(task.request.node, type) : task.request);
             }
             else if (is<LiteralInput>(task)) {
                 if (reports.admitWork(chargeExpression, 1, context.bindings.syntax().span(task.node))) {
@@ -451,4 +495,105 @@ export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, sta
 export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine(ungroup(context.bindings.syntax(), source));
     return spine.run(context, rows, new Request(source, null, false,false), reports);
+}
+
+function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, reports: mut<Reports>): void {
+    const count = context.bindings.syntax().childCount(list);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const item = context.bindings.syntax().child(list, i);
+        sizes(context, rows, item, reports);
+    }
+}
+
+// Both spellings of a record projection have the same storage path.
+function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, id: ExpressionId): uint32 {
+    const field = rows.expressions.at(id).meaning;
+    if (!is<Projection>(field)) return node.position;
+    const path = rows.places.stable(id);
+    if (path === null) return node.position;
+    return context.extents.insert(path.position, 1, node.position) ?? node.position;
+}
+
+// A size is a request, without a run-time operand of the containing expression.
+export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, reports: mut<Reports>): void {
+    const direct = context.bindings.computedExtent(target);
+    const count: uint32 = direct ? 1 : context.headers.inputs(target);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const node = direct ? target : context.headers.input(target, i);
+        if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) continue;
+        const first = rows.expressions.count();
+        const request = new Request(node, null, false, false);
+        const id = checkExpression(context, rows, request, reports);
+        if (id === null || rows.faulty()) return;
+        const type = rows.expressions.at(id).type;
+        const meaning = rows.expressions.at(id).meaning;
+        if (is<StaticRead>(meaning)) {
+            context.extents.insert(node.position, 0, meaning.term.position);
+            continue;
+        }
+        const site = inputSite(context, rows, node, id);
+        if (!is<Required>(meaning)) rows.expression(node, type, new Required(first, id, false));
+        const term = context.headers.editTypes().computation(context.declaration, site, type);
+        context.extents.insert(node.position, 0, term.position);
+    }
+}
+
+// The initializer is the root of the path, so the same field checks apply as on an ordinary value.
+export function selectPath(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, root: ExpressionId,
+    reports: mut<Reports>): ExpressionId | null {
+    let selected = root;
+    const syntax = context.bindings.syntax();
+    let sites = new IdList<Node>();
+    let site = node;
+    while (!context.bindings.pointed(site)) {
+        const part = syntax.production(site);
+        if (!is<Member>(part)) return null;
+        sites.append(site);
+        site = part.receiver.of(site);
+    }
+    for (let i = sites.count(); i > 0; i -= 1) {
+        const field = sites.at(i - 1);
+        const next = new SelectField(field, context.bindings.syntax().child(field, 1)).select(context, rows, selected, reports);
+        if (next === null) return null;
+        selected = next;
+    }
+    return selected;
+}
+
+function selectedField(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, field: ExpressionId, reports: mut<Reports>): ExpressionId {
+    const site = context.bindings.memberSite(node);
+    if (site !== null) {
+        const member = context.bindings.memberAt(site);
+        const owner = member === null ? null : context.bindings.associated(member);
+        const type = rows.expressions.at(field).type;
+        if (owner !== null) {
+            if (context.application !== null) {
+                const term = context.headers.calculated(site.position, null, context.application.domain);
+                if (term === null) return faulty(context, rows, node);
+                return rows.expression(node, type, context.headers.types().staticValue(term));
+            }
+            context.headers.editTypes().calculations.member(site.position, true);
+            const term = context.headers.editTypes().computation(owner, site.position, type);
+            return rows.expression(node, type, new StaticRead(term, site));
+        }
+    }
+    const refined = refine(context, rows, field, reports);
+    return noteFunction(context, rows, refined);
+}
+
+// Only the intrinsic can turn an arrow assignment into a statement in the enclosing body.
+export function acknowledgedWrite(context: Context, node: NodeId): NodeId | null {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const site = ungroup(syntax, node);
+    const call = syntax.production(site);
+    if (!is<Call>(call) || call.inputs.count !== 1) return null;
+    const callee = ungroup(syntax, call.callee.of(site));
+    if (!bindings.named(callee)) return null;
+    const name = bindings.value(callee);
+    if (!is<CoreDeclaration>(name) || !name.isUnsafeOperation()) return null;
+    const body = written(bindings, new Invocation(site, site, call, false, null));
+    if (body === null) return null;
+    const data = syntax.production(body);
+    return is<Assignment>(data) && is<Index>(syntax.production(ungroup(syntax, data.target.of(body)))) ? body : null;
 }

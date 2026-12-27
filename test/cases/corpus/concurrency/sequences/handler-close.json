@@ -1,0 +1,201 @@
+{
+  "rules": [
+    {
+      "rule": "closing a sequence skips a handler and runs the remaining finalizers and releases in order",
+      "cases": [
+        {
+          "name": "close-and-throw-yield-first",
+          "library": true,
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function note(log: Shared<Log>, n: int32): void { log.value.n.store(10 * log.value.n.load() + n); }",
+            "class Part {",
+            "    log: Shared<Log>;",
+            "    constructor(log: Shared<Log>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Part>): void { note(this.log, 3); }",
+            "}",
+            "",
+            "function* items(log: owned<Shared<Log>>, fail: owned<boolean>): Sequence<int32> {",
+            "    const part = new Part(log);",
+            "    try {",
+            "        try {",
+            "            yield 1;",
+            "            if (fail) throw new Error(\"failure\");",
+            "        } finally { note(log, 1); }",
+            "    } catch (e) { note(log, 2); }",
+            "}",
+            "",
+            "export function run(fail: boolean, stop: boolean): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    for (const v of items(copy(log), fail)) { if (stop) break; }",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                false
+              ],
+              "gives": 13, "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false
+              ],
+              "gives": 123, "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                true
+              ],
+              "gives": 13, "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "close-and-throw-failure-first",
+          "library": true,
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function note(log: Shared<Log>, n: int32): void { log.value.n.store(10 * log.value.n.load() + n); }",
+            "class Part {",
+            "    log: Shared<Log>;",
+            "    constructor(log: Shared<Log>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Part>): void { note(this.log, 3); }",
+            "}",
+            "",
+            "function* items(log: owned<Shared<Log>>, fail: owned<boolean>): Sequence<int32> {",
+            "    const part = new Part(log);",
+            "    try {",
+            "        try {",
+            "            if (fail) throw new Error(\"failure\");",
+            "            yield 1;",
+            "        } finally { note(log, 1); }",
+            "    } catch (e) { note(log, 2); }",
+            "}",
+            "",
+            "export function run(fail: boolean, stop: boolean): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    for (const v of items(copy(log), fail)) { if (stop) break; }",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                false
+              ],
+              "gives": 13, "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false
+              ],
+              "gives": 123, "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                true
+              ],
+              "gives": 13, "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a sequence owns the input before entry and releases the handler owner on every path after entry",
+      "cases": [
+        {
+          "name": "close-in-catch-with-owner",
+          "library": true,
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function note(log: Shared<Log>, n: int32): void { log.value.n.store(10 * log.value.n.load() + n); }",
+            "class Part {",
+            "    log: Shared<Log>;",
+            "    constructor(log: Shared<Log>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Part>): void { note(this.log, 3); }",
+            "}",
+            "",
+            "function* items(part: owned<Part>): Sequence<int32> {",
+            "    try { throw new Error(\"enter handler\"); }",
+            "    catch (e) {",
+            "        const held = move(part);",
+            "        try {",
+            "            yield 1;",
+            "            note(held.log, 4);",
+            "        } finally { note(held.log, 1); }",
+            "        yield 2;",
+            "        note(held.log, 5);",
+            "    }",
+            "}",
+            "",
+            "function consume(log: Shared<Log>, stop: int32): void {",
+            "    const sequence = items(new Part(log));",
+            "    if (stop === 0) return;",
+            "    for (const v of move(sequence)) { if (v === stop) break; }",
+            "}",
+            "",
+            "export function run(stop: int32): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    consume(log, stop);",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 3, "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 13, "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 413, "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 4153, "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

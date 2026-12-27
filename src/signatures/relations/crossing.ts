@@ -12,7 +12,7 @@ import { itemOf, plain } from "../types/categories.js";
 import type { Headers } from "../contracts/completed.js";
 import { FieldHeader } from "../types/publication.js";
 
-const reasonPlain = "a library can only be given numbers, truth values, texts, handles, functions, and values made of these";
+const reasonPlain = "a library can only be given numbers, truth values, texts, handles and functions, also joined in a union. Records are not supported there yet";
 const reasonFinish = "a library cannot be given a value that somebody has to finish";
 
 // The type that a type parameter of a library gets.

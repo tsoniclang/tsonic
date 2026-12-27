@@ -5,7 +5,7 @@ import type { Body } from "./body.js";
 import type { Build } from "../operations/build.js";
 import type { Call } from "../operations/call.js";
 import type { Compute } from "../operations/compute.js";
-import { Advance, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
+import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
     Yield } from "../operations/control.js";
 import { Edge, wayLeft, wayReleased } from "./edge.js";
 import type { ScopeId } from "../storage/marks.js";
@@ -45,7 +45,7 @@ class Sequential implements ImplicitlyCopyable {
 export type { Sequential };
 const sequential = new Sequential();
 
-function ordinary(_operation: Transfer | Compute | Build | Parts | Call | Start | Await | Yield): Sequential {
+function ordinary(_operation: Transfer | Compute | Build | Parts | Call | Start | Background | Await | Yield): Sequential {
     return sequential;
 }
 

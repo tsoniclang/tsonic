@@ -2,12 +2,12 @@ import { type TypeId, type TypeList, type TypeRow, Variable } from "../../types/
 import { ClaimSearch, type Contracts } from "./contracts.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
-import { explicitCopy, implicitCopy, supportsCopy } from "../../types/relations/relations.js";
+import { explicitCopy, implicitCopy, supportsCopy, supportsPlain } from "../../types/relations/relations.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
 import { issueBOUND01 } from "../../diagnostics/codes.js";
 import { kindNominal, kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
-import { sendable, shareable, type TransferCapability } from "../../names/declarations/standard.js";
+import { sendable, shareable } from "../../names/declarations/standard.js";
 import { ThreadBounds, ThreadClaim } from "../types/threads.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
@@ -67,14 +67,18 @@ export function permitsThreads(bounds: ThreadBounds, parameter: Variable, input:
 }
 
 // Whether each value of the type is of one of the numeric types in the bound. A union of them is no member.
-export function permitsNumbers(types: Types, set: NumberSet | null, actual: TypeId): boolean {
+function permitsNumbers(types: Types, set: NumberSet | null, actual: TypeId): boolean {
     if (set === null) return true;
     const given = types.numbers(actual);
     return given !== null && set.contains(given);
 }
 
-export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,
-    reports: mut<Reports>, site: Span): boolean {
+export function permitsValue(types: Types, parameter: Variable, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
+    const owner = parameter.declaration;
+    const slot = parameter.position;
+    if (!permitsNumbers(types, types.bounds.numbers(owner, slot), actual)) return false;
+    if (types.bounds.plainBound(owner, slot) && !supportsPlain(types, actual, reports, site)) return false;
+    const transfer = types.bounds.transferBound(owner, slot);
     if (transfer === null) return true;
     if (types.kind(actual).same(kindVoid)) return false;
     return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
@@ -126,8 +130,8 @@ export class Applications {
             for (let slot = application.first(); slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);
                 const group = claims.groupIndex(types.parameter(owner, slot));
-                const numbers = types.bounds.numbers(owner, slot);
-                if (transfer === null && group === null && !types.bounds.threadConstrained(owner, slot)) continue;
+                if (transfer === null && group === null && !types.bounds.plainBound(owner, slot)
+                    && !types.bounds.threadConstrained(owner, slot)) continue;
                 const binder = syntax.child(parameters, slot);
                 const site = syntax.span(application.site(syntax, slot));
                 const actual = actuals.at(slot);
@@ -135,9 +139,9 @@ export class Applications {
                 if (types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new ThreadInput(actual, site);
-                if (types.kind(actual).same(kindVoid) || !permitsNumbers(types, numbers, actual)
-                    || !permitsThreads(bounds, new Variable(owner, slot, false), input, this.found, reports)
-                    || !permitsTransfer(types, transfer, actual, reports, site)) {
+                const parameter = new Variable(owner, slot, false);
+                if (types.kind(actual).same(kindVoid) || !permitsValue(types, parameter, actual, reports, site)
+                    || !permitsThreads(bounds, parameter, input, this.found, reports)) {
                     if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
                     continue;
                 }

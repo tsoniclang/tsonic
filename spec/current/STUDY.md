@@ -10,7 +10,7 @@ experiments, not promises or source-level exceptions.
 
 ## 1. Method and limits
 
-Local observations dated 2026-12-20: Rust 1.98.1 (2024 edition), .NET SDK
+The observations used Rust 1.98.1 (2024 edition), .NET SDK
 11.0.100 / runtime 11.0.0, Linux x64, Node 26.13.1. Some managed experiments
 used C# to produce CIL; runtime metadata tests used Reflection.Emit. A C#
 diagnostic by itself says nothing definitive about the CLR. The Mojo

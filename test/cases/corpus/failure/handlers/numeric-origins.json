@@ -32,7 +32,7 @@
             {"call": "shift", "with": [32], "throws": "The shift count is out of range"},
             {"call": "narrow", "with": [{"float": "Infinity"}], "throws": "The value does not fit the type"},
             {"call": "at", "with": [2], "throws": "The index is out of range"},
-            {"call": "later", "with": [0], "throws": "Division by zero"}
+            {"call": "later", "with": [0], "throws": "Division by zero", "evaluation": "CONST03"}
           ]
         }
       ]

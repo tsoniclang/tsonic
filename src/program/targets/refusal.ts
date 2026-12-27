@@ -27,11 +27,13 @@ export class Refusal implements ImplicitlyCopyable {
     readonly code: string;
     readonly message: string;
     readonly site: SourceSite | null;
+    related: SourceSite | null;
 
     constructor(code: string, message: string, site: SourceSite | null) {
         this.code = code;
         this.message = message;
         this.site = site;
+        this.related = null;
     }
 }
 

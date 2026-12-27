@@ -58,33 +58,37 @@ export async function both(): Task<int32> {
 }
 ```
 
-## Close work you no longer need
+## Run work in the background
 
-A task belongs to one owner. If the owner lets it go while it waits, closing runs the [`finally` blocks](../errors/finally.md) and releases the local values of the waiting function. Closing passes over its `catch` blocks. An error from cleanup goes to the code that closed the task.
+Write the call as a statement. In a callback, use a block such as `() => { save(); }`. In a conditional statement such as `local ? save() : upload();`, the selected call runs in the background. Every target keeps the task on its thread after the caller returns. The task owns its inputs. It cannot keep a loan of a local or give a result that needs explicit completion. The runtime releases an ordinary result when it arrives. An error reaches the platform's uncaught error handler. Use `await` if you need to handle a failure yourself.
 
-```ts {file="backup.ts" call="preferLocal()" gives='"Closing backup"'}
+```ts {file="main.ts" prints="Starting\nSaved\n"}
 import { schedulerWait } from "node:timers/promises";
+import { console } from "js:globals";
 
-async function backup(): Task<string> {
-    try {
-        await schedulerWait(100);
-        return "Remote";
-    } finally {
-        throw new Error("Closing backup");
-    }
+async function saveReport(): Task<void> {
+    await schedulerWait(1);
+    console.log("Saved");
 }
 
-export function preferLocal(): string {
-    try {
-        const pending = backup();
-        return "Local";
-    } catch (error) {
-        return error.message;
-    }
+export function main(): void {
+    console.log("Starting");
+    saveReport();
 }
 ```
 
-The pending return of `"Local"` is [discarded](../errors/release-order.md). The example throws on purpose to make the close visible. Closing a task ends the wait. Work outside the program might continue. A late result is discarded.
+If you already have a task in a variable, [await it later](async.md#give-a-task-a-name) or pass it to a function that will. Writing `pending;` leaves it in the variable. Writing `move(pending);` alone releases the moved task. Neither starts background work.
+
+## Close work you no longer need
+
+A named task belongs to its owner. Await it or transfer ownership to
+control when cleanup happens. On [JavaScript](../javascript/limits.md#work-with-promises-and-async-generators),
+an ordinary exit that discards an owned task can give a compile error.
+On [Mojo](../mojo/limits.md#wait-for-work-and-handle-errors), cleanup
+can fail as the enclosing block ends. Closing a suspended task on
+[C#](../csharp/limits.md#handle-asynchronous-work) or
+[Rust](../rust/limits.md#wait-for-work) follows the active wait and
+runs cleanup. On an error path some targets let an operation finish later.
 
 ## Wait with a result or an error ready
 
@@ -100,7 +104,7 @@ async function record(): Task<void> {}
 
 async function send(ready: boolean): Task<Receipt> {
     try {
-        if (!ready) throw new Error("missing");
+        if (!ready) { throw new Error("missing"); }
         const receipt = new Receipt("sent");
         return move(receipt);
     } finally {
@@ -123,7 +127,7 @@ The `try` itself has no wait here. If closing a waiting task can reach the `fina
 
 ## Wait for a list of tasks
 
-Tsonic has no built-in equivalent of JavaScript's `Promise.all` or `Promise.race`. To start one request per supplier, put the tasks into a list before waiting. A loop over a list lends each element. Even moving the list into a loop does not give the loop ownership of each task.
+To start one request per supplier, put the tasks into a list before waiting. A loop over a list lends each element. Even moving the list into a loop does not give the loop ownership of each task.
 
 ```ts {file="quotes.ts" refused="MOVE01"}
 async function quote(n: int32): Task<int32> { return n; }
@@ -145,7 +149,7 @@ const cents = await move(task);
                          ^ MOVE01 The source does not grant ownership for this move.
 ```
 
-`remove(0)` takes the first task out of the list and hands it to the caller. This example takes each result in request order. If a wait throws, the remaining tasks still belong to the list and close when it goes away.
+`remove(0)` takes the first task out of the list and hands it to the caller. This example takes each result in request order. If a wait throws, the remaining tasks still belong to the list and follow the [target's release rules](../reference/targets.md#tasks-and-async-sequences) when it goes away.
 
 ```ts {file="quotes.ts" call="await total()" gives="250"}
 import { schedulerWait } from "node:timers/promises";
@@ -157,7 +161,9 @@ async function quote(n: int32): Task<int32> {
 
 export async function total(): Task<int32> {
     let tasks: Task<int32>[] = [];
-    for (const n of [95, 80, 75]) tasks.add(quote(n));
+    for (const n of [95, 80, 75]) {
+        tasks.add(quote(n));
+    }
     let sum = 0;
     while (tasks.count > 0) {
         const task = tasks.remove(0);
@@ -177,7 +183,7 @@ import { schedulerWait } from "node:timers/promises";
 
 async function offer(cents: int32): Task<int32> {
     await schedulerWait(1);
-    if (cents <= 0) throw new Error("No stock");
+    if (cents <= 0) { throw new Error("No stock"); }
     return cents;
 }
 
@@ -195,10 +201,10 @@ export async function compare(): Task<string> {
     const a = await usable(move(first));
     const b = await usable(move(second));
     if (a === null) {
-        if (b === null) return "No offers";
+        if (b === null) { return "No offers"; }
         return `Order at ${b}`;
     }
-    if (b === null) return `Order at ${a}`;
+    if (b === null) { return `Order at ${a}`; }
     const best = a < b ? a : b;
     return `Order at ${best}`;
 }

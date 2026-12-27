@@ -59,20 +59,20 @@
             "quotedText"
           ],
           "calls": [
-            { "call": "equal", "gives": "\"age\" = ?|i:18" },
-            { "call": "different", "gives": "\"age\" <> ?|i:18" },
-            { "call": "less", "gives": "\"age\" < ?|i:18" },
-            { "call": "lessOrEqual", "gives": "\"age\" <= ?|i:18" },
-            { "call": "greater", "gives": "\"age\" > ?|i:18" },
-            { "call": "greaterOrEqual", "gives": "\"age\" >= ?|i:18" },
-            { "call": "isNull", "gives": "\"score\" IS NULL" },
-            { "call": "narrow", "gives": "(\"score\" IS NOT NULL AND \"score\" > ?)|i:0" },
-            { "call": "nullWord", "gives": "\"name\" = ?|s:null" },
-            { "call": "nested", "gives": "\"address.city\" = ?|s:Oslo" },
-            { "call": "prefix", "gives": "\"name\" LIKE ? ESCAPE '!'|s:A!%!_%" },
-            { "call": "escaped", "gives": "\"name\" LIKE ? ESCAPE '!'|s:!!!_%" },
-            { "call": "group", "gives": "(NOT (\"age\" < ? OR \"active\" = ?))|i:18|b:false" },
-            { "call": "quotedText", "gives": "\"name\" = ?|s:O\\Neil \"X\"\n2" }
+            { "call": "equal", "gives": "\"age\" = ?|i:18", "evaluation": "CODE03" },
+            { "call": "different", "gives": "\"age\" <> ?|i:18", "evaluation": "CODE03" },
+            { "call": "less", "gives": "\"age\" < ?|i:18", "evaluation": "CODE03" },
+            { "call": "lessOrEqual", "gives": "\"age\" <= ?|i:18", "evaluation": "CODE03" },
+            { "call": "greater", "gives": "\"age\" > ?|i:18", "evaluation": "CODE03" },
+            { "call": "greaterOrEqual", "gives": "\"age\" >= ?|i:18", "evaluation": "CODE03" },
+            { "call": "isNull", "gives": "\"score\" IS NULL", "evaluation": "CODE03" },
+            { "call": "narrow", "gives": "(\"score\" IS NOT NULL AND \"score\" > ?)|i:0", "evaluation": "CODE03" },
+            { "call": "nullWord", "gives": "\"name\" = ?|s:null", "evaluation": "CODE03" },
+            { "call": "nested", "gives": "\"address.city\" = ?|s:Oslo", "evaluation": "CODE03" },
+            { "call": "prefix", "gives": "\"name\" LIKE ? ESCAPE '!'|s:A!%!_%", "evaluation": "CODE03" },
+            { "call": "escaped", "gives": "\"name\" LIKE ? ESCAPE '!'|s:!!!_%", "evaluation": "CODE03" },
+            { "call": "group", "gives": "(NOT (\"age\" < ? OR \"active\" = ?))|i:18|b:false", "evaluation": "CODE03" },
+            { "call": "quotedText", "gives": "\"name\" = ?|s:O\\Neil \"X\"\n2", "evaluation": "CODE03" }
           ]
         }
       ]
@@ -109,7 +109,7 @@
           ],
           "roots": [["app", "a.ts"]],
           "accepted": ["bound", "boundPrefix"],
-          "calls": [{ "call": "bound", "gives": "\"age\" >= ?|i:65" }, { "call": "boundPrefix", "gives": "(\"age\" >= ? AND \"name\" LIKE ? ESCAPE '!')|i:18|s:A!%!_%" }]
+          "calls": [{ "call": "bound", "gives": "\"age\" >= ?|i:65", "evaluation": "CODE03" }, { "call": "boundPrefix", "gives": "(\"age\" >= ? AND \"name\" LIKE ? ESCAPE '!')|i:18|s:A!%!_%", "evaluation": "CODE03" }]
         }
       ]
     },

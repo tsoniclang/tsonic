@@ -6,7 +6,7 @@ import { Contract, ModuleConstant, Routine } from "../../syntax/nodes/declaratio
 import type { NameId, NodeId } from "../../syntax/nodes/node.js";
 import { PartName } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { CoreCatalog, CoreDeclaration, typeRole, valueRole } from "../declarations/core.js";
+import { CoreCatalog, CoreDeclaration, taskAlias, typeRole, valueRole } from "../declarations/core.js";
 import { type DeclarationId, definitionName, exported, spelling } from "../declarations/declaration.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
     type SourceValue, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
@@ -72,6 +72,7 @@ export class Heads {
     languageNames(syntax: Syntax): List<string> {
         let names = createList<string>();
         for (let word: uint32 = 0; word < this.core.count(); word += 1) appendRow(names, this.core.at(word).name);
+        appendRow(names, taskAlias);
         const file = syntax.language();
         const first = file === null ? syntax.definitionCount() : syntax.firstDefinition(file);
         for (let index = first; index < syntax.definitionCount(); index += 1) {

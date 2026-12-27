@@ -48,11 +48,15 @@ An [ast parameter](../compile-time/expressions.md) gives the compiler the struct
 type Product = { name: string, stock: int32, cents: int32 };
 
 function operation(node: ExpressionAst): string {
-    if (is<OperationAst>(node)) return node.name;
+    if (is<OperationAst>(node)) {
+        return node.name;
+    }
     throw new Error("Expected a comparison");
 }
 
-function inspect(test: ast<(row: Product, limit: int32) => boolean>): string {
+function inspect(
+    test: ast<(row: Product, limit: int32) => boolean>
+): string {
     return comptime(operation(test.result));
 }
 
@@ -68,13 +72,19 @@ This project handles the two integer columns `stock` and `cents`. It accepts `>=
 ```ts {file="unsupported.ts" refused="CONST04"}
 function symbol(node: ExpressionAst): string {
     if (is<OperationAst>(node)) {
-        if (node.name === "greaterOrEqual") return ">=";
-        if (node.name === "lessOrEqual") return "<=";
+        if (node.name === "greaterOrEqual") {
+            return ">=";
+        }
+        if (node.name === "lessOrEqual") {
+            return "<=";
+        }
     }
     throw new Error("Use >= or <=");
 }
 
-function inspect(test: ast<(left: int32, right: int32) => boolean>): string {
+function inspect(
+    test: ast<(left: int32, right: int32) => boolean>
+): string {
     return comptime(symbol(test.result));
 }
 
@@ -104,8 +114,12 @@ function input(node: ExpressionAst, position: uint32): boolean {
 
 function column(node: ExpressionAst): string {
     if (is<FieldRead>(node) && input(node.object, 0)) {
-        if (node.name === "stock") return "stock";
-        if (node.name === "cents") return "cents";
+        if (node.name === "stock") {
+            return "stock";
+        }
+        if (node.name === "cents") {
+            return "cents";
+        }
     }
     throw new Error("Choose stock or cents from the product");
 }
@@ -114,10 +128,16 @@ function inspect(node: ExpressionAst): Comparison {
     if (!is<OperationAst>(node) || node.inputs.count !== 2) {
         throw new Error("Expected a comparison");
     }
-    if (!input(node.inputs[1], 1)) throw new Error("Compare with the limit");
+    if (!input(node.inputs[1], 1)) {
+        throw new Error("Compare with the limit");
+    }
     const name = column(node.inputs[0]);
-    if (node.name === "greaterOrEqual") return { column: name, symbol: ">=" };
-    if (node.name === "lessOrEqual") return { column: name, symbol: "<=" };
+    if (node.name === "greaterOrEqual") {
+        return { column: name, symbol: ">=" };
+    }
+    if (node.name === "lessOrEqual") {
+        return { column: name, symbol: "<=" };
+    }
     throw new Error("Use >= or <=");
 }
 
@@ -137,9 +157,12 @@ export function select(
     );
     let matches: string[] = [];
     for (const product of products) {
-        if (keep(product, threshold)) matches.add(product.name);
+        if (keep(product, threshold)) {
+            matches.add(product.name);
+        }
     }
-    const sql = `SELECT name FROM products WHERE ${rule.column} ${rule.symbol} ?`;
+    const sql =
+        `SELECT name FROM products WHERE ${rule.column} ${rule.symbol} ?`;
     return { sql: sql, value: threshold, matches: move(matches) };
 }
 ```

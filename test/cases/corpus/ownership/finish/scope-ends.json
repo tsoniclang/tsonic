@@ -279,7 +279,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 79}]
+          "calls": [{"call": "run", "gives": 79, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -330,7 +330,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 5}, {"call": "run", "with": [false], "gives": 55}]
+          "calls": [{"call": "run", "with": [true], "gives": 5, "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": 55, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -359,7 +359,7 @@
             "  if (log.value.n.load() === 0) throw new Error(\"no\"); this.z = new K(log, 3); } }",
             "export function run(b: boolean): int32 { const log = new Shared<Log>(new Log()); try { const k = new T(log, b); } catch { return log.value.n.load(); } return log.value.n.load() + 1000; }"
           ],
-          "calls": [{ "call": "run", "with": [true], "gives": 21 }, { "call": "run", "with": [false], "gives": 12 }],
+          "calls": [{ "call": "run", "with": [true], "gives": 21, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 12, "evaluation": "CONST03" }],
           "library": true,
           "accepted": true
         },
@@ -374,7 +374,7 @@
             "  if (log.value.n.load() === 0) throw new Error(\"no\"); this.last = new K(log, 4); } }",
             "export function run(b: boolean): int32 { const log = new Shared<Log>(new Log()); try { const k = new T(log, b); } catch { return log.value.n.load(); } return log.value.n.load() + 1000; }"
           ],
-          "calls": [{ "call": "run", "with": [true], "gives": 321 }, { "call": "run", "with": [false], "gives": 213 }],
+          "calls": [{ "call": "run", "with": [true], "gives": 321, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 213, "evaluation": "CONST03" }],
           "library": true,
           "accepted": true
         }

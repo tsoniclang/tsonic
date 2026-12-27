@@ -123,7 +123,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [5], "gives": 5}]
+          "calls": [{"call": "run", "with": [3], "gives": 3, "evaluation": "CONST03"}, {"call": "run", "with": [5], "gives": 5, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -208,7 +208,7 @@
             "export function f<T>(a: owned<Shared<T>>, b: owned<Weak<T>>, c: owned<Mutex<T>>): void { }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "finish-in-shared-storage-8",
@@ -225,7 +225,7 @@
             "export function f<T>(t: owned<T>): Shared<T> { return new Shared<T>(move(t)); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         }
       ]
     },
@@ -233,12 +233,30 @@
       "rule": "the instance decides whether a result has to be finished",
       "cases": [
         {
+          "name": "finished-through-an-open-result",
+          "source": [
+            "async function first<T extends Movable>(value: owned<Task<T>>): Task<T> { return await move(value); }",
+            "async function one(): Task<int32> { return 1; }",
+            "export async function run(): Task<int32> { return await first(one()); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1, "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
           "name": "unfinished-result-1",
           "source": [
             "export function f<T>(n: owned<Task<T>>): void { }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "unfinished-result-2",
@@ -246,17 +264,7 @@
             "export function f<T>(n: owned<Sequence<T>>): void { }"
           ],
           "library": true,
-          "accepted": true
-        },
-        {
-          "name": "unfinished-result-3",
-          "source": [
-            "function f<T>(n: owned<Task<T>>): void { }",
-            "async function one(): Task<int32> { return 1; }",
-            "export function g(): void { f<int32>(one()); }"
-          ],
-          "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "unfinished-result-4",
@@ -277,7 +285,7 @@
             "export function f<T>(n: owned<W<Task<T>>>): void { }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "unfinished-result-6",
@@ -289,26 +297,6 @@
           "refused": [
             { "code": "FINISH02", "at": "}", "start": 113, "end": 114, "related": [{ "at": "n: owned<W<T>>", "start": 89, "end": 103 }] }
           ]
-        },
-        {
-          "name": "release-an-unobserved-task-of-a-plain-value",
-          "library": true,
-          "source": [
-            "import { later } from \"./turn\";",
-            "async function one(log: owned<Shared<Atomic<int32>>>): Task<int32> {",
-            "    try { await later(); return 1; }",
-            "    finally { log.value.store(7); }",
-            "}",
-            "function discard<T>(n: owned<Task<T>>): void {}",
-            "export function run(): int32 {",
-            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    discard<int32>(one(copy(log)));",
-            "    return log.value.load();",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}],
-          "turn": true
         }
       ]
     }

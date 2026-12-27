@@ -121,40 +121,41 @@
     { "rule": "a size that is not known is refused at its name", "cases": [
       { "name": "unknown-size-of-a-parameter", "library": true, "source": [
         "export function run(n: uint32): void { const f = (x: uint8[n]): void => {}; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":59,"end":60}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":59,"end":60,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "unknown-size-of-a-result", "library": true, "source": [
         "export function run(n: uint32): void { const f = (): uint8[n] => [1, 2]; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":59,"end":60}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":59,"end":60,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "size-from-a-variable", "library": true, "source": [
         "export function run(): void { let n: uint32 = 2; const f = (): uint8[n] => [1, 2]; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":69,"end":70}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":69,"end":70,"reason":"A mutable local has no compile-time value.","related":[{"at":"let n: uint32 = 2;","start":30,"end":48}]}] },
       { "name": "size-of-another-type", "library": true, "source": [
         "const size: int32 = 4;",
         "export function run(): void { const z = (x: uint8[size]): void => { }; }"
-      ], "refused": [{"code":"KIND03","at":"size","start":73,"end":77}] },
+      ], "accepted": ["run"],
+          "calls": [{"call":"run"}] },
       { "name": "unknown-size-in-an-argument", "library": true, "source": [
         "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
         "export function run(n: uint32): uint8 { return each((x: uint8[n]) => x[3]); }"
-      ], "refused": [{"code":"KIND03","at":"n","start":138,"end":139}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":138,"end":139,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "unknown-size-for-overloads", "library": true, "source": [
         "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
         "function each(f: (x: string) => uint8): uint8 { return f(\"a\"); }",
         "export function run(n: uint32): uint8 { return each((x: uint8[n]) => x[3]); }"
-      ], "refused": [{"code":"KIND03","at":"n","start":203,"end":204}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":203,"end":204,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "unknown-size-in-a-loop", "library": true, "source": [
         "function each(f: (x: uint8[4]) => uint8): uint8 { return 1; }",
         "function each(f: (x: string) => uint8): uint8 { return 1; }",
         "export function run(n: uint32): void { while (true) { each((x: uint8[n]) => 1); } }"
-      ], "refused": [{"code":"KIND03","at":"n","start":191,"end":192}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":191,"end":192,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "unknown-size-for-a-generic-function", "library": true, "source": [
         "function apply<T>(f: (x: T) => uint8, value: T): uint8 { return f(value); }",
         "export function run(n: uint32): uint8 { const xs: uint8[4] = [1, 2, 3, 4]; return apply((x: uint8[n]) => x[3], xs); }"
-      ], "refused": [{"code":"KIND03","at":"n","start":174,"end":175}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":174,"end":175,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "unknown-size-in-a-quoted-arrow", "library": true, "source": [
         "const size: uint32 = 4;",
         "function q<T>(value: T, f: ast<(x: T) => uint8>): uint32 { return 1; }",
         "export function run(n: uint32): uint32 { const xs: uint8[4] = [1, 2, 3, 4]; return q(xs, (x: uint8[n]) => 1); }"
-      ], "refused": [{"code":"KIND03","at":"n","start":194,"end":195}] }
+      ], "refused": [{"code":"CONST03","at":"n","start":194,"end":195,"reason":"A parameter gets its value when the program runs.","related":[]}] }
     ] }
   ]
 }

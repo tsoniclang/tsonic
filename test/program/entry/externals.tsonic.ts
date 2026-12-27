@@ -1,7 +1,8 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
 import { ExternalKey } from "../../../src/core/storage/key.js";
-import { type borrow, is, type uint32 } from "../../../src/platform/core.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import { type borrow, Error, is, type uint32 } from "../../../src/platform/core.js";
 import type { External } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { textOfType } from "../../../src/program/types/type-text.js";
@@ -36,4 +37,22 @@ export function valueCount(program: Program, position: uint32): uint32 {
         if (is<Id<ExternalKey>>(target) && target.position === position) count += 1;
     }
     return count;
+}
+
+export function closedType(program: Program, name: string): uint32 {
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!program.types.open(type) && !program.types.at(type).patterned && textOfType(program, type) === name) return i;
+    }
+    throw new Error("Missing closed type");
+}
+
+export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
+
+export function canSend(program: Program, position: uint32): boolean {
+    return program.sendable(new Id<TypeRow>(position));
+}
+
+export function canShare(program: Program, position: uint32): boolean {
+    return program.shareable(new Id<TypeRow>(position));
 }

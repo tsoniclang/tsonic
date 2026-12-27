@@ -3,6 +3,8 @@ import type { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import type { ClassLayout, InterfaceLayout } from "../../../src/core/storage/layout.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
+import { Release, type ReleaseStep } from "../../../src/core/bodies/release.js";
+import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { Copy } from "../../../src/core/operations/transfer.js";
@@ -19,6 +21,7 @@ import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Reach } from "../../../src/program/targets/reach.js";
+import { TypeNames } from "../../../src/program/targets/type-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { ModuleKey } from "../../../src/source/project.js";
@@ -133,6 +136,21 @@ export function reachOf(program: Program, entry: uint32): Reach {
     appendRow(entries, program.rows.entries.at(new Id<Entry>(entry)));
     return new Reach(program, entries);
 }
+export function reachBoth(program: Program, first: uint32, second: uint32): Reach {
+    let entries = createList<Entry>();
+    appendRow(entries, program.rows.entries.at(new Id<Entry>(first)));
+    appendRow(entries, program.rows.entries.at(new Id<Entry>(second)));
+    return new Reach(program, entries);
+}
+export function reachedExternals(reach: Reach): uint32 { return reach.externals.count(); }
+export function localRelease(program: Program, instance: uint32): boolean {
+    const code = new BodyList(program).code(program, instance);
+    for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
+        const step = code.facts.releases.at(new Id<ReleaseStep>(i));
+        if (is<Release>(step) && !step.plain) return true;
+    }
+    return false;
+}
 export function reaches(reach: Reach, instance: uint32): boolean { return reach.instances.at(instance) !== 0; }
 export function linked(reach: Reach, instance: uint32): boolean { return reach.linkedInstances.at(instance) !== 0; }
 export function reachedBodies(reach: Reach): uint32 { return reach.bodies.count(); }
@@ -191,4 +209,51 @@ function agree(body: Body): boolean {
         if (position === 0) return false;
     }
     return block < outline.count();
+}
+
+// Read the actual identities, including the places formed by constructors and ordinary reads.
+export function fieldIdentities(program: Program, owner: uint32): List<uint32> {
+    let result = createList<uint32>();
+    const type = new Id<TypeRow>(owner);
+    const fields = program.rows.fieldsOf(type);
+    if (fields === null) throw new Error("Missing fields");
+    appendRow(result, program.rows.fields.at(program.rows.pool.at(fields, 0)).type.position);
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
+        const body: borrow<Body> = bodies.code(program, i).body;
+        for (let j: uint32 = 0; j < body.rows.places.count(); j += 1) {
+            const place = body.rows.places.at(new Id<Place>(j));
+            const root = place.root;
+            if (place.steps.count === 0 || !is<Id<Slot>>(root) || !body.rows.slots.at(root).type.same(type)) continue;
+            const step = body.rows.steps.at(body.rows.pool.at(place.steps, place.steps.count - 1));
+            if (is<FieldStep>(step) && step.position === 0) appendRow(result, place.type.position);
+        }
+    }
+    return move(result);
+}
+
+export function fieldFlags(program: Program, owner: uint32, position: uint32): string {
+    const fields = program.rows.fieldsOf(new Id<TypeRow>(owner));
+    if (fields === null) throw new Error("Missing fields");
+    const field = program.rows.fields.at(program.rows.pool.at(fields, position));
+    return field.restricted ? (field.frozen ? "private readonly" : "private") : (field.frozen ? "readonly" : "public");
+}
+
+// Observe the same root selection a native emitter makes, without reconstructing alias syntax.
+export function publicResults(program: Program): List<string> {
+    let entries = createList<Entry>();
+    for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+        appendRow(entries, program.rows.entries.at(new Id<Entry>(i)));
+    }
+    const names = new TypeNames(program, entries);
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
+        const entry = program.rows.entries.at(new Id<Entry>(i));
+        const type = program.rows.instances.at(entry.instance).signature.result;
+        const alias = names.alias(type);
+        appendRow(result, entry.name);
+        appendRow(result, alias === null ? "" : alias.name);
+        appendRow(result, names.code(type));
+    }
+    return move(result);
 }

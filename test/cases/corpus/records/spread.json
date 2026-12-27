@@ -316,7 +316,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 453162 }]
+          "calls": [{ "call": "run", "gives": 453162, "evaluation": "CONST03" }]
         },
         {
           "name": "a-later-value-throws",
@@ -327,7 +327,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 321 }]
+          "calls": [{ "call": "run", "gives": 321, "evaluation": "CONST03" }]
         },
         {
           "name": "a-lent-field-with-an-owner",

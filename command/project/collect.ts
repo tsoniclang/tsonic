@@ -6,7 +6,7 @@ import type { SourceProject } from "@project/project";
 import type { WantedRow } from "@public/wanted";
 import { join } from "node:path";
 import { Findings } from "../output/finding";
-import { Located, Package, locate, nativePath, withoutEnding } from "../package/files";
+import { Located, Package, locate, withoutEnding } from "../package/files";
 import { Libraries, Meaning, NoMeaning } from "../package/libraries";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
 import { Settings, settingsName } from "../settings/package";
@@ -116,13 +116,12 @@ export class Collecting {
         const instance = this.libraries.packages[owner].instance;
         if (!this.added.add(`${instance} ${module}`)) return;
         this.open(owner, instance);
-        if (this.libraries.packages[owner].isCommon()) this.refuseNative(owner, module, target);
         const content = this.sources.bytes(file.path, this.findings);
         if (content === null) return;
         const text = string.fromBytes(content);
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, shown(file.path));
-        if (text !== null) this.rules(owner, new Ruled(instance, module, text), file.path);
+        if (text !== null) this.rules(new Ruled(instance, module, text), file.path);
         const form = file.form;
         if (form === null) {
             if (file.own) restrictModule(this.project, instance, module);
@@ -142,17 +141,9 @@ export class Collecting {
         for (const row of settings.uses.ambient) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
     }
 
-    private refuseNative<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, target: T): void {
-        const path = nativePath(this.libraries.packages[owner], withoutEnding(module), target.name(), target.ending());
-        if (isFile(path)) this.findings.add(shown(path), "FILE02", "The library is made for several targets and has a native file for one of them.");
-    }
-
-    private rules(this: mut<Collecting>, owner: uint32, ruled: owned<Ruled>, path: string): void {
+    private rules(this: mut<Collecting>, ruled: owned<Ruled>, path: string): void {
         const beside = `${withoutEnding(path)}.rules.json`;
         if (!isFile(beside)) return;
-        if (this.libraries.packages[owner].isCommon()) {
-            this.findings.add(shown(beside), "FILE02", "The library is made for several targets and has rules for functions of one of them.");
-        }
         const file = this.sources.text(beside, this.findings);
         if (file === null) return;
         stateRules(this.project, ruled, file, this.findings);
@@ -168,7 +159,11 @@ export class Collecting {
             uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, listOf(row.names)));
         }
         const members = listOf(spelledMembers(this.project));
-        const question = new Question(this.libraries.packages[0].folder, move(uses), move(members));
+        let libraries: string[] = [];
+        for (let i: uint32 = 1; i < this.libraries.packages.count; i += 1) {
+            if (this.opened.has(i)) libraries.add(this.libraries.packages[i].folder);
+        }
+        const question = new Question(this.libraries.packages[0].folder, move(uses), move(members), move(libraries));
         const replies = asked(this.project, question, target, this.findings);
         if (!this.findings.none()) return;
         for (let position: uint32 = 0; position < question.uses.count; position += 1) {

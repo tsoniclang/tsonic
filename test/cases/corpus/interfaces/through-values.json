@@ -136,31 +136,31 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "local", "with": [1], "gives": 3},
-            {"call": "events", "gives": [9, 2, 1]},
-            {"call": "loan", "with": [4], "gives": 4},
-            {"call": "events", "gives": [9, 4]},
-            {"call": "moved", "with": [4], "gives": 4},
-            {"call": "events", "gives": [50, 4, 9]},
-            {"call": "moved", "with": [0], "gives": 0},
-            {"call": "events", "gives": [50, 9]},
-            {"call": "early", "with": [1], "gives": 1},
-            {"call": "events", "gives": [50, 1]},
-            {"call": "early", "with": [0], "gives": 6},
-            {"call": "events", "gives": [1]},
-            {"call": "field", "with": [1], "gives": 2},
-            {"call": "events", "gives": [1, 9, 2]},
-            {"call": "nested", "with": [5], "gives": 6},
-            {"call": "events", "gives": [100, 5]},
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "local", "with": [1], "gives": 3, "evaluation": "CONST03"},
+            {"call": "events", "gives": [9, 2, 1], "evaluation": "CONST03"},
+            {"call": "loan", "with": [4], "gives": 4, "evaluation": "CONST03"},
+            {"call": "events", "gives": [9, 4], "evaluation": "CONST03"},
+            {"call": "moved", "with": [4], "gives": 4, "evaluation": "CONST03"},
+            {"call": "events", "gives": [50, 4, 9], "evaluation": "CONST03"},
+            {"call": "moved", "with": [0], "gives": 0, "evaluation": "CONST03"},
+            {"call": "events", "gives": [50, 9], "evaluation": "CONST03"},
+            {"call": "early", "with": [1], "gives": 1, "evaluation": "CONST03"},
+            {"call": "events", "gives": [50, 1], "evaluation": "CONST03"},
+            {"call": "early", "with": [0], "gives": 6, "evaluation": "CONST03"},
+            {"call": "events", "gives": [1], "evaluation": "CONST03"},
+            {"call": "field", "with": [1], "gives": 2, "evaluation": "CONST03"},
+            {"call": "events", "gives": [1, 9, 2], "evaluation": "CONST03"},
+            {"call": "nested", "with": [5], "gives": 6, "evaluation": "CONST03"},
+            {"call": "events", "gives": [100, 5], "evaluation": "CONST03"},
             {"call": "absent", "with": [-1], "gives": 7},
             {"call": "absent", "with": [0], "gives": 0},
-            {"call": "absent", "with": [6], "gives": 6},
-            {"call": "events", "gives": [6]},
-            {"call": "fails", "with": [2], "gives": 6},
-            {"call": "events", "gives": [3]},
-            {"call": "fails", "with": [0], "throws": "Division by zero"},
-            {"call": "events", "gives": [3]}
+            {"call": "absent", "with": [6], "gives": 6, "evaluation": "CONST03"},
+            {"call": "events", "gives": [6], "evaluation": "CONST03"},
+            {"call": "fails", "with": [2], "gives": 6, "evaluation": "CONST03"},
+            {"call": "events", "gives": [3], "evaluation": "CONST03"},
+            {"call": "fails", "with": [0], "throws": "Division by zero", "evaluation": "CONST03"},
+            {"call": "events", "gives": [3], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -202,6 +202,62 @@
           "calls": [
             {"call": "low", "gives": 28},
             {"call": "high", "gives": 1000}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A call through an interface consumes a receiver declared owned",
+      "cases": [
+        {
+          "name": "owned-receiver-through-interface",
+          "library": true,
+          "source": [
+            "interface Sink { take(this: owned<this>): int32; }",
+            "class Item implements Sink { n: int32; constructor(n: int32) { this.n = n; } take(this: owned<Item>): int32 { return this.n; } }",
+            "export function consume(s: owned<Sink>): int32 { return move(s).take(); }",
+            "export function run(x: int32): int32 { return consume(new Item(x)); }"
+          ],
+          "accepted": [
+            "consume",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                14
+              ],
+              "gives": 14
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a nullable interface input accepts null even when the program supplies no implementing class",
+      "cases": [
+        {
+          "name": "interface-only-null-input",
+          "library": true,
+          "source": [
+            "interface Runs { run(): int32; }",
+            "function apply(x: Runs | null): int32 { if (x === null) return 6; return x.run(); }",
+            "export function read(): int32 { return apply(null); }"
+          ],
+          "accepted": ["read"],
+          "calls": [{"call": "read", "gives": 6}]
+        },
+        {
+          "name": "interface-only-null-input-refused",
+          "library": true,
+          "source": [
+            "interface Runs { run(): int32; }",
+            "function apply(x: Runs): int32 { return x.run(); }",
+            "export function read(): int32 { return apply(null); }"
+          ],
+          "refused": [
+            {"code": "CALL03", "at": "null", "start": 129, "end": 133, "related": [{"at": "x: Runs", "start": 48, "end": 55}]}
           ]
         }
       ]

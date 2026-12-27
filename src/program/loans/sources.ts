@@ -6,7 +6,8 @@ import type { BodyRows } from "../../core/bodies/body.js";
 import type { Build } from "../../core/operations/build.js";
 import { Call, type Target, ValueTarget } from "../../core/operations/call.js";
 import { CallableConstant } from "../../core/storage/constant.js";
-import { Advance, Await } from "../../core/operations/control.js";
+import { Advance, Await, Choose, Scope } from "../../core/operations/control.js";
+import { Fillers } from "../../core/bodies/fillers.js";
 import { Inputs, resultOf, partSlots } from "../../core/bodies/inputs.js";
 import type { ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import type { Operation, OperationRow } from "../../core/operations/operation.js";
@@ -19,6 +20,7 @@ import type { Verified } from "../../core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { ResultBinding } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+import { written } from "../rows/order.js";
 import type { Outline } from "../rows/outline.js";
 import type { Program } from "../rows/program.js";
 import type { TypeContents } from "../types/type-contents.js";
@@ -248,7 +250,8 @@ export class LoanSources {
         let inputs = new Inputs();
         let slots = new LoanSlots(program, contents, rows, loans);
         slots.given();
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+        const allOperations = rows.operations.count();
+        for (let position: uint32 = 0; position < allOperations; position += 1) {
             const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
             slots.read(operation);
             inputs.read(rows, operation);
@@ -282,6 +285,34 @@ export class LoanSources {
     // For each slot one more than the position, in the block of its scope, of the last operation that uses the slot or a
     // loan of it. Zero says that nothing uses it. A number above the size of the block is the end of the scope.
     lastUses(code: Verified, outline: Outline): Uint32Vector {
+        return this.positions(code, outline, null);
+    }
+
+    // One more than the identity of the last operation, or zero when no operation alone is known to be last.
+    lastOperations(code: Verified, outline: Outline): Uint32Vector {
+        const rows: borrow<BodyRows> = code.body.rows;
+        const order = written(rows, code.body.root);
+        let ranks = zeros(rows.operations.count());
+        const fillers = new Fillers(rows);
+        for (let i: uint32 = 0; i < order.count(); i += 1) {
+            const id = order.at(i);
+            ranks.replace(id.position, i + 1);
+            const operation = rows.operations.at(id).operation;
+            if (is<Call>(operation)) throughCall(code, fillers, operation, i + 1, ranks);
+        }
+        let result = this.positions(code, outline, ranks);
+        for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
+            const rank = result.at(slot);
+            if (rank === 0) continue;
+            const scope = outline.scope(rows.slots.at(new Id<Slot>(slot)).scope);
+            const last: uint32 = rank > order.count() ? 0 : lastInside(rows, outline, scope, order.at(rank - 1));
+            result.replace(slot, last);
+        }
+        return move(result);
+    }
+
+    // Without ranks, compare uses in the block of the slot. With ranks, distinguish operations of the same statement.
+    private positions(code: Verified, outline: Outline, ranks: Uint32Vector | null): Uint32Vector {
         const rows: borrow<BodyRows> = code.body.rows;
         const count = rows.slots.count();
         let result = zeros(count);
@@ -297,7 +328,7 @@ export class LoanSources {
             const block = outline.scope(rows.slots.at(new Id<Slot>(slot)).scope);
             let last: uint32 = 0;
             for (let next: uint32 = 0; next < reached.found.count(); next += 1) {
-                const use = this.last(rows, outline, block, reached.found.at(next));
+                const use = this.last(rows, outline, block, reached.found.at(next), ranks);
                 if (use > last) last = use;
             }
             result.replace(slot, last);
@@ -312,15 +343,18 @@ export class LoanSources {
         }
     }
 
-    private last(rows: BodyRows, outline: Outline, block: uint32, slot: SlotId): uint32 {
-        const end = outline.size(block) + 1;
+    private last(rows: BodyRows, outline: Outline, block: uint32, slot: SlotId, ranks: Uint32Vector | null): uint32 {
+        const end = ranks === null ? outline.size(block) + 1 : ranks.count() + 1;
         let result: uint32 = 0;
         for (let edge = this.uses.first(slot.position); edge !== 0; edge = this.uses.next(edge)) {
             const operation = new Id<OperationRow>(this.uses.target(edge));
-            const use = outline.within(block, operation) ? outline.inBlock(operation, block) + 1 : end;
+            if (!outline.within(block, operation)) return end;
+            const use = ranks === null ? outline.inBlock(operation, block) + 1 : ranks.at(operation.position);
             if (use > result) result = use;
         }
         if (this.released.at(slot.position) === 0) return result;
+        // A release is not a single read at an operation.
+        if (ranks !== null) return end;
         // The slot is released at the end of its own scope at the latest.
         const own = outline.scope(rows.slots.at(slot).scope);
         const owner = outline.owner(own);
@@ -329,6 +363,29 @@ export class LoanSources {
         const use = outline.within(block, around) ? outline.inBlock(around, block) + 1 : end;
         return use > result ? use : result;
     }
+}
+
+// A spare copy can be a read of the original place until the call returns.
+function throughCall(code: Verified, fillers: Fillers, call: Call, rank: uint32, ranks: mut<Uint32Vector>): void {
+    const rows: borrow<BodyRows> = code.body.rows;
+    for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
+        const input = rows.taken.at(rows.pool.at(call.inputs, position));
+        if (!is<Id<Slot>>(input)) continue;
+        const copy = fillers.inputCopy(input);
+        const source = copy === null ? null : fillers.source(copy);
+        if (source !== null && code.facts.spare.at(source)) ranks.replace(source.position, rank);
+    }
+}
+
+// A scope and a choice cannot take a second way through a use. A loop or a handler can.
+function lastInside(rows: BodyRows, outline: Outline, scope: uint32, operation: Id<OperationRow>): uint32 {
+    let block = outline.spot(operation).block;
+    while (block !== scope) {
+        const owner = new Id<OperationRow>(outline.owner(block) - 1);
+        if (!is<Scope | Choose>(rows.operations.at(owner).operation)) return 0;
+        block = outline.spot(owner).block;
+    }
+    return operation.position + 1;
 }
 
 function releasedSlots(code: Verified): Uint32Vector {

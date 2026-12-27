@@ -245,9 +245,7 @@
             "export function run(x: uint32): uint32 { const n = x; return q<n>(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND03", "at": "n", "start": 126, "end": 127, "related": [{ "at": "M extends comptime<uint32>", "start": 11, "end": 37 }] }
-          ]
+          "refused": [{"code":"CONST03","at":"n","start":126,"end":127,"reason":"This input is known only when the program runs.","related":[{"at":"x","start":114,"end":115},{"at":"const n = x;","start":104,"end":116}]}]
         },
         {
           "name": "no-constant-beside-a-failed-local",
@@ -257,10 +255,7 @@
             "export function run(x: uint32): uint32 { const n = x; const m = comptime(t<33>()); return q<n>() + q<m>(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "NUM04", "at": "N", "start": 71, "end": 72, "related": [{ "at": "uint32(1)", "start": 58, "end": 67 }, { "at": "t<33>()", "start": 212, "end": 219 }] },
-            { "code": "KIND03", "at": "n", "start": 231, "end": 232, "related": [{ "at": "M extends comptime<uint32>", "start": 87, "end": 113 }] }
-          ]
+          "refused": [{"code":"NUM04","at":"N","start":71,"end":72,"expected":31,"actual":33,"related":[{"at":"uint32(1)","start":58,"end":67},{"at":"t<33>()","start":212,"end":219}]},{"code":"CONST03","at":"n","start":231,"end":232,"reason":"This input is known only when the program runs.","related":[{"at":"x","start":190,"end":191},{"at":"const n = x;","start":180,"end":192}]}]
         },
         {
           "name": "no-constant-in-another-function",
@@ -271,10 +266,7 @@
             "export function other(x: uint32): uint32 { const n = x; return q<n>(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "NUM04", "at": "N", "start": 71, "end": 72, "related": [{ "at": "uint32(1)", "start": 58, "end": 67 }, { "at": "t<33>()", "start": 190, "end": 197 }] },
-            { "code": "KIND03", "at": "n", "start": 282, "end": 283, "related": [{ "at": "M extends comptime<uint32>", "start": 87, "end": 113 }] }
-          ]
+          "refused": [{"code":"NUM04","at":"N","start":71,"end":72,"expected":31,"actual":33,"related":[{"at":"uint32(1)","start":58,"end":67},{"at":"t<33>()","start":190,"end":197}]},{"code":"CONST03","at":"n","start":282,"end":283,"reason":"This input is known only when the program runs.","related":[{"at":"x","start":270,"end":271},{"at":"const n = x;","start":260,"end":272}]}]
         }
       ]
     },
@@ -342,10 +334,7 @@
             "export function other(x: Nope): void {}"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND03", "at": "n", "start": 126, "end": 127, "related": [{ "at": "M extends comptime<uint32>", "start": 11, "end": 37 }] },
-            { "code": "BIND02", "at": "Nope", "start": 159, "end": 163, "related": [] }
-          ]
+          "refused": [{"code":"CONST03","at":"n","start":126,"end":127,"reason":"This input is known only when the program runs.","related":[{"at":"x","start":114,"end":115},{"at":"const n = x;","start":104,"end":116}]},{"code":"BIND02","at":"Nope","start":159,"end":163,"spelling":"Nope","related":[]}]
         },
         {
           "name": "a-refused-function-that-two-others-call",

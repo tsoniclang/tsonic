@@ -3,7 +3,7 @@ import { TextIndex } from "../../base/text/text-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { issueLINK09, issueLINK10 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
@@ -47,7 +47,7 @@ export class Ambients {
     addFile(this: mut<Ambients>, targeted: boolean): void { this.targeted.append(targeted ? 1 : 0); }
 
     count(): uint32 { return rowCount(this.rows); }
-    at(position: uint32): AmbientModule { return rowAt(this.rows, position); }
+    at(position: uint32): borrow<AmbientModule, this> { return rowAt(this.rows, position); }
 
     // The module for the files of this package. A module does not look into itself.
     among(position: uint32, file: uint32, key: ModuleKey): AmbientModule | null {

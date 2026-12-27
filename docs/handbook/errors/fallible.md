@@ -131,7 +131,7 @@ function weight(
 }
 
 export function quote(item: string, count: int32): string {
-    if (count < 1) return "No cartons";
+    if (count < 1) { return "No cartons"; }
     const table = loadTable();
     try {
         const total = weight(table, item, count);

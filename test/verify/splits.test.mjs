@@ -56,7 +56,7 @@ test("a loop goes on with a half, and the walk ends", () => {
         assert.deepEqual(check(rounds(inside)), []);
         // The number of places does not grow with the rounds.
         const body = build(client, types, rounds(inside));
-        assert.equal(client.stopped(client.check(body, effects, types, "", 600, text)), false);
+        assert.equal(client.stopped(client.check(body, effects, client.answersFor(text, types, ""), 600)), false);
     }
     // The next round starts in the middle of this one.
     const early = [low, { kind: "choose", test: 9, yes: [], no: [] }];

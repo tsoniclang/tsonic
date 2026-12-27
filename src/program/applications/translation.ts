@@ -1,5 +1,6 @@
+import { IdList } from "../../base/identity/list.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -8,7 +9,7 @@ import { withoutIdleNames } from "../../instances/tidy.js";
 import { arrowsOf, lower } from "../../lowering/statements/lower.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount, swapRows } from "../../platform/list.js";
 import type { InstanceKey } from "../../core/storage/key.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
@@ -16,7 +17,9 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { inferred, type ReturnSource } from "../../signatures/types/results.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { kindVoid } from "../../types/domains/domains.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import { Id } from "../../base/identity/id.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { RequiredSize } from "../../types/rows/environments.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Return, Sequence } from "../../typing/rows/statements.js";
 import { initializer, question } from "../../typing/bodies/fragment.js";
@@ -112,7 +115,7 @@ export class Source {
 
 // What a check adds to the headers. An attempt that came to a function without a result leaves nothing but its work.
 class Traces {
-    private readonly annotations: uint32;
+    readonly annotations: uint32;
     private readonly requirements: SubstitutionMark;
     private readonly claims: uint32;
     private readonly findings: TrialFindings;
@@ -153,20 +156,70 @@ export function request(bindings: Bindings, headers: mut<Headers>, id: Declarati
         traces.drop(headers, reports);
         return body;
     }
+    if (headers.types().calculations.pending !== null) {
+        traces.drop(headers, reports);
+        return null;
+    }
+    if (bindings.associated(id) !== null) headers.rewindAnnotations(traces.annotations);
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));
 }
 
+// The value of an immutable local or of a request, inside a function. A static argument needs it, a test can do without.
+export class Question implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly owner: DeclarationId;
+    readonly needed: boolean;
+
+    readonly size: RequiredSize | null;
+
+    static required(bindings: Bindings, size: RequiredSize): Question {
+        const node = new Id<Node>(size.site);
+        const id = bindings.memberAt(node);
+        if (id === null) throw new Error("Expected an associated constant");
+        return new Question(node, id, true, size);
+    }
+
+    answered(headers: Headers): boolean {
+        return this.size !== null && (headers.types().calculations.required(this.node.position)
+            || headers.calculated(this.node.position, null, this.size.actuals.domain) !== null);
+    }
+
+    key(): uint32 { return this.size === null ? 0 : this.size.actuals.domain + 1; }
+
+    record(headers: mut<Headers>, term: TypeId): void {
+        if (this.size === null) headers.learn(this.node, term);
+        else headers.editTypes().calculations.supply(this.node.position, null, this.size.actuals.domain, term);
+    }
+
+    constructor(node: NodeId, owner: DeclarationId, needed: boolean, size: RequiredSize | null) {
+        this.size = size;
+        this.node = node;
+        this.owner = owner;
+        this.needed = needed;
+    }
+}
+
 // Checks a local or a request by itself. The body around it reports what is wrong there.
-export function ask(bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, node: NodeId,
-    reports: mut<Reports>): Source | Unresolved | null {
+export function ask(bindings: Bindings, headers: mut<Headers>, step: Question, reports: mut<Reports>): Source | Unresolved | null {
+    const node = step.size === null ? step.node : bindings.definition(step.owner);
+    const owner = step.owner;
     const traces = new Traces(headers, reports);
     const unit = new Unit(owner, null, headers.types().existingPrimitive(kindVoid));
     const bodies = new ArrowBodies();
     let trials = new Trials();
     let context = new Context(bindings, headers, bodies, trials, unit);
     context.asked = true;
-    const body = question(context, node, reports);
+    const data = bindings.syntax().production(node);
+    if (step.size !== null) {
+        const parent = bindings.associated(step.owner);
+        if (parent === null) throw new Error("Missing class of a required size");
+        let actuals = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < step.size.actuals.count; i += 1) actuals.append(context.headers.types().argument(step.size.actuals, i));
+        context.application = context.headers.editTypes().environment(parent, actuals, null);
+        if (!step.node.same(node)) context.selection = step.node;
+    }
+    const body = is<ModuleConstant>(data) ? initializer(context, node, data, reports) : question(context, node, reports);
     traces.drop(headers, reports);
     if (is<Unresolved>(body)) return body;
     return body === null || reports.stopped() ? null : new Source(owner, move(body));
@@ -191,6 +244,10 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     if (is<Unresolved>(body)) {
         traces.drop(headers, reports);
         return body;
+    }
+    if (headers.types().calculations.pending !== null) {
+        traces.drop(headers, reports);
+        return null;
     }
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));

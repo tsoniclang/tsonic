@@ -19,10 +19,10 @@ import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
-import { classRole } from "../syntax/tokens/declaration-roles.js";
-import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/nodes/declaration.js";
+import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
+import { Constructor, Contract, externalOperation, Field, Parameter, Routine } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
-import { externalClass } from "../syntax/nodes/production.js";
+import { externalClass, Identifier } from "../syntax/nodes/production.js";
 import type { Syntax } from "../syntax/tree/tree.js";
 import type { DescribedInput, OmissionInput, OmittedRow, ProjectInput, ReferenceInput, StatementInput } from "./input-data.js";
 
@@ -403,6 +403,15 @@ function coded(syntax: Syntax, node: NodeId): boolean {
     return is<Contract | Routine | Constructor>(data) && !external(syntax, node);
 }
 
+// The condition must be acknowledged at an explicit call. A release hook has no such site.
+function checkedCall(syntax: Syntax, node: NodeId): boolean {
+    const data = syntax.production(node);
+    if (is<Constructor>(data)) return data.body !== null;
+    return is<Routine>(data) && (data.body !== null || data.modifiers.role.same(routineRequirement))
+        && data.modifiers.decorator === null
+        && is<Identifier>(syntax.production(data.name.of(node)));
+}
+
 // The one declaration of a file with this name. A name with types also chooses between overloads.
 function named(syntax: Syntax, file: uint32, name: string): NodeId | null {
     const typed = findUnits(name, "(", 0) !== null;
@@ -410,8 +419,10 @@ function named(syntax: Syntax, file: uint32, name: string): NodeId | null {
     let found: NodeId | null = null;
     for (let position = syntax.firstDefinition(file); position < syntax.firstDefinition(file + 1); position += 1) {
         const node = syntax.definition(position);
-        if (!external(syntax, node)) continue;
         const owner = syntax.containingDeclaration(position);
+        if (is<Field>(syntax.production(node))) {
+            if (typed || owner === null || !externalClass(syntax.production(syntax.definition(owner)))) continue;
+        } else if (!external(syntax, node) && !checkedCall(syntax, node)) continue;
         const short = typed && !is<Contract>(syntax.production(node)) ? written(syntax, node)
             : spelling(syntax, definitionName(syntax, node));
         const own = owner === null ? short : memberName(spelling(syntax, definitionName(syntax, syntax.definition(owner))), short);
@@ -485,7 +496,8 @@ export function placeItems(input: ProjectInput, catalog: Catalog, syntax: mut<Sy
                     const node = named(syntax, file, rowAt(row.items, slot).name);
                     // What cannot be read has a finding already.
                     if (node === null && !syntax.file(file).parsed.complete()) continue;
-                    if (node === null || !syntax.items.place(node.position, start + slot)) {
+                    if (node === null || (checkedCall(syntax, node) && syntax.items.at(start + slot).obligation() === null)
+                        || !syntax.items.place(node.position, start + slot)) {
                         return invalid(row, rowAt(row.items, slot).id, "name");
                     }
                 }

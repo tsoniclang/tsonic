@@ -10,7 +10,9 @@ Write `|` between alternatives. A ticket number might be printed as digits or su
 
 ```ts {file="ticket.ts" call='tickets()' gives='"No. 31, AB"'}
 function printTicket(ticket: int32 | string): string {
-    if (is<int32>(ticket)) return `No. ${ticket}`;
+    if (is<int32>(ticket)) {
+        return `No. ${ticket}`;
+    }
     return ticket;
 }
 
@@ -42,7 +44,9 @@ Add `null` to admit absence. The spelling `undefined` denotes the same case. A c
 
 ```ts {file="stock.ts" call='stock()' gives='"empty, 4"'}
 function available(count: int32 | null): string {
-    if (count !== null && count > 0) return `${count}`;
+    if (count !== null && count > 0) {
+        return `${count}`;
+    }
     return "empty";
 }
 
@@ -85,8 +89,8 @@ A function that handles a wider set accepts a value whose alternatives all fit. 
 type Status = string | int32;
 
 function text(value: Status | null): string {
-    if (value === null) return "open";
-    if (is<int32>(value)) return `${value}`;
+    if (value === null) { return "open"; }
+    if (is<int32>(value)) { return `${value}`; }
     return value;
 }
 
@@ -112,7 +116,7 @@ function read(): int32 | null {
 
 export function reading(): int32 {
     const value = read();
-    if (value === null) return 0;
+    if (value === null) { return 0; }
     return value + 1;
 }
 ```
@@ -126,7 +130,7 @@ function clear(value: mut<Box | null>): void {
 }
 
 function weight(value: mut<Box | null>): int32 {
-    if (value === null) return 0;
+    if (value === null) { return 0; }
     clear(value);
     return value.kg;
 }
@@ -165,8 +169,10 @@ type Delivered = { id: int32, signature: string };
 type Parcel = Booked | OnRoad | Delivered;
 
 function status(parcel: Parcel): string {
-    if (is<Booked>(parcel)) return "booked";
-    if (is<OnRoad>(parcel)) return `van ${parcel.van}`;
+    if (is<Booked>(parcel)) { return "booked"; }
+    if (is<OnRoad>(parcel)) {
+        return `van ${parcel.van}`;
+    }
     return "signed by " + parcel.signature;
 }
 

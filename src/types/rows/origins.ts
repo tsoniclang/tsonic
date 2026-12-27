@@ -260,7 +260,7 @@ export class OriginLayouts {
     sites: RecordSites;
     contents: LoanContents;
     // The type parameters whose values never have a loan inside.
-    private numbers: PairIndex;
+    private withoutLoans: PairIndex;
     private parents: PairIndex;
     private classes: PairIndex;
     private paths: List<List<LoanPath>>;
@@ -276,7 +276,7 @@ export class OriginLayouts {
         this.components = new PairIndex();
         this.sites = new RecordSites();
         this.contents = new LoanContents();
-        this.numbers = new PairIndex();
+        this.withoutLoans = new PairIndex();
         this.parents = new PairIndex();
         this.classes = new PairIndex();
         this.paths = createList<List<LoanPath>>();
@@ -315,8 +315,8 @@ export class OriginLayouts {
 
     empty(owner: DeclarationId): boolean { return this.contents.none(owner); }
 
-    declareLoanless(this: mut<OriginLayouts>, owner: DeclarationId, slot: uint32): void { this.numbers.insert(owner.position, slot, 0); }
-    loanless(owner: DeclarationId, slot: uint32): boolean { return this.numbers.lookup(owner.position, slot) !== null; }
+    declareLoanless(this: mut<OriginLayouts>, owner: DeclarationId, slot: uint32): void { this.withoutLoans.insert(owner.position, slot, 0); }
+    loanless(owner: DeclarationId, slot: uint32): boolean { return this.withoutLoans.lookup(owner.position, slot) !== null; }
 
     field(this: mut<OriginLayouts>, field: DeclarationId, owner: DeclarationId): void {
         this.parents.insert(field.position, 0, owner.position);

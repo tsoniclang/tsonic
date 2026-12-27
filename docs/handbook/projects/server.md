@@ -4,6 +4,11 @@ description: "Send a text file in an HTTP request and count its lines as the byt
 spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and-async.md", "lld/08-failure.md"]
 ---
 
+Use the [Node package for your backend](../modules/packages.md).
+On Rust enable the [`http` feature](../rust/libraries.md#enable-the-features-you-use).
+The server and client run in one program, so you need only one
+[platform run command](../command-line/build.md).
+
 ## Decide where a line ends
 
 Count a line for each line feed. Also count a last line with no line feed. Empty input has zero lines. The [character code](../basics/characters.md) of a line feed is 10.
@@ -12,9 +17,13 @@ Count a line for each line feed. Also count a last line with no line feed. Empty
 export function lines(text: string): uint32 {
     let count: uint32 = 0;
     for (const code of text) {
-        if (code === "\n".code) count = checked(count + 1);
+        if (code === "\n".code) {
+            count = checked(count + 1);
+        }
     }
-    if (!text.isEmpty && !text.endsWith("\n")) count = checked(count + 1);
+    if (!text.isEmpty && !text.endsWith("\n")) {
+        count = checked(count + 1);
+    }
     return count;
 }
 ```
@@ -31,7 +40,9 @@ export function splitLine(): uint32 {
     for (const part of parts) {
         for (const byte of part) {
             unfinished = byte !== 10;
-            if (!unfinished) count = checked(count + 1);
+            if (!unfinished) {
+                count = checked(count + 1);
+            }
         }
     }
     return unfinished ? checked(count + 1) : count;
@@ -44,8 +55,8 @@ Accept `POST /lines`. Send 404 for any other path and 405 for a different method
 
 ```ts {file="route.ts" call='[status("POST", "/lines"), status("GET", "/lines"), status("GET", "/")]' gives="[200, 405, 404]"}
 export function status(method: string, path: string): uint32 {
-    if (path !== "/lines") return 404;
-    if (method !== "POST") return 405;
+    if (path !== "/lines") { return 404; }
+    if (method !== "POST") { return 405; }
     return 200;
 }
 ```
@@ -75,10 +86,12 @@ export async function serve(input: owned<IncomingMessage>,
     for await (const part of input.values()) {
         for (const byte of part) {
             unfinished = byte !== 10;
-            if (!unfinished) count = checked(count + 1);
+            if (!unfinished) {
+                count = checked(count + 1);
+            }
         }
     }
-    if (unfinished) count = checked(count + 1);
+    if (unfinished) { count = checked(count + 1); }
     output.setHeader("content-type", "text/plain; charset=utf-8");
     await output.end(`${count}`);
 }
@@ -94,7 +107,11 @@ import { text } from "node:stream/consumers";
 import { stdout } from "node:process";
 import { serve } from "./serve.ts";
 
-async function send(port: uint32, method: string, path: string): Task<void> {
+async function send(
+    port: uint32,
+    method: string,
+    path: string
+): Task<void> {
     let options = new RequestOptions("127.0.0.1", port);
     options.method = method;
     options.path = path;

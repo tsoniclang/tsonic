@@ -4,6 +4,22 @@
       "rule": "A position is found and used with its text",
       "cases": [
         {
+          "name": "mismatch-and-overrun-after-a-mark",
+          "source": [
+            "export function run(t: string, part: string): boolean {",
+            "    const pos = t.find(\"é\");",
+            "    return pos !== null && pos.after(part) !== null;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["aéx", "éx"], "gives": true },
+            { "call": "run", "with": ["aéx", "éy"], "gives": false },
+            { "call": "run", "with": ["aéx", "éxy"], "gives": false }
+          ]
+        },
+        {
           "name": "the-part-between-two-marks",
           "source": "export function run(text: string): string | null { const open = text.find(\"{{\"); if (open === null) return null; const from = open.after(\"{{\"); if (from === null) return null; const to = text.find(\"}}\", from); return to === null ? null : text.slice(from, to); }",
           "library": true,

@@ -204,7 +204,7 @@
           "roots": [["app", "entry.ts"]],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["source"], "gives": "source"}]
+          "calls": [{"call": "run", "with": ["source"], "gives": "source", "evaluation": "CONST03"}]
         }
       ]
     },
@@ -381,7 +381,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 19}]
+          "calls": [{"call": "run", "gives": 19, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -519,7 +519,7 @@
           "roots": [["app", "entry.ts"]],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "ok"}]
+          "calls": [{"call": "run", "gives": "ok", "evaluation": "CONST03"}]
         }
       ]
     }

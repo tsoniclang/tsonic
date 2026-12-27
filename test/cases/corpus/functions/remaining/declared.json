@@ -110,7 +110,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [["x", "y", "z"]], "gives": "[][a/b][x/y/z]"}]
+          "calls": [{"call": "run", "with": [["x", "y", "z"]], "gives": "[][a/b][x/y/z]", "evaluation": "CONST03"}]
         }
       ]
     }

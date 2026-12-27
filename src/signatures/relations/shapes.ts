@@ -42,7 +42,7 @@ export function prepareShape(bindings: Bindings, headers: mut<Headers>, type: Ty
         if (!reports.admitWork(chargePublication, width, site)) return false;
         for (let slot: uint32 = 0; slot < width; slot += 1) {
             const field = bindings.fieldAt(owner, slot);
-            if (offered(bindings, headers, field) && headers.resolveComponent(member, field, site, reports) === null) return false;
+            if (offered(bindings, headers, field) && headers.resolveComponent(bindings, member, field, site, reports) === null) return false;
         }
     }
     return true;

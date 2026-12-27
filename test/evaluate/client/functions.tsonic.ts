@@ -3,7 +3,7 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { type Continuation, type LivePlace, ScopeExit } from "../../../src/core/bodies/release.js";
-import { Facts, OperationFacts, Verified } from "../../../src/core/bodies/verified.js";
+import { Facts, OperationFacts, Outcome, Verified } from "../../../src/core/bodies/verified.js";
 import { Delivery } from "../../../src/core/storage/delivery.js";
 import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../../src/core/bodies/function.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
@@ -17,14 +17,16 @@ import type { Draft } from "./bodies.tsonic.js";
 import { listAt } from "./releases.tsonic.js";
 
 // Functions. `result` is one more than the position of a slot, or zero.
-function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint32): CallSignature {
+export function functionResult(type: uint32, mode: uint32): Result { return new Result(typeAt(type), passing(mode)); }
+
+function signature(builder: mut<Builder>, draft: Draft, output: Result): CallSignature {
     let inputs = new IdList<Input>();
     for (let position: uint32 = 0; position < draft.inputSlots.count(); position += 1) {
         const slot = draft.code.slots.at(draft.inputSlots.at(position));
         inputs.append(builder.rows.inputs.add(new Input(slot.type, slot.content)));
     }
     const run = builder.rows.pool.run(inputs);
-    return new CallSignature(run, false, typeAt(type), passing(mode), builder.types.ownedBinding());
+    return new CallSignature(run, false, output.type, output.content, builder.types.ownedBinding());
 }
 
 // The facts of the operations that have none yet: nothing waits, nothing is released, and the operation completes.
@@ -32,7 +34,7 @@ export function plainFacts(facts: mut<Facts>, count: uint32): void {
     const live = facts.pool.run(new IdList<LivePlace>());
     const continuations = facts.pool.run(new IdList<Continuation>());
     while (facts.operations.count() < count) {
-        facts.operations.append(new OperationFacts(true, true, null, live, continuations));
+        facts.operations.append(new OperationFacts(new Outcome(true, true, true, false), null, live, continuations));
         facts.spare.append(false);
     }
 }
@@ -60,7 +62,7 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
     const continuations = facts.pool.run(new IdList<Continuation>());
     for (let position: uint32 = 0; position < draft.previous.count(); position += 1) {
         const previous = listAt(draft.previous.at(position));
-        facts.operations.append(new OperationFacts(true, draft.completes.at(position) !== 0, previous, live, continuations));
+        facts.operations.append(new OperationFacts(new Outcome(true, true, draft.completes.at(position) !== 0, false), previous, live, continuations));
         facts.spare.append(false);
     }
     plainFacts(facts, body.rows.operations.count());
@@ -74,9 +76,9 @@ function bodyForm(number: uint32): BodyForm {
     return number === 2 ? sequenceForm : asyncSequenceForm;
 }
 
-export function instance(builder: mut<Builder>, draft: owned<Draft>, name: string, result: uint32, type: uint32, mode: uint32): uint32 {
+export function instance(builder: mut<Builder>, draft: owned<Draft>, name: string, result: uint32, output: Result): uint32 {
     const form = bodyForm(draft.form);
-    const header = signature(builder, draft, type, mode);
+    const header = signature(builder, draft, output);
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
     const code = finish(move(draft), result, builder.rows);
@@ -86,7 +88,7 @@ export function instance(builder: mut<Builder>, draft: owned<Draft>, name: strin
 
 export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint32, type: uint32, mode: uint32): uint32 {
     const form = bodyForm(draft.form);
-    const header = signature(builder, draft, type, mode);
+    const header = signature(builder, draft, functionResult(type, mode));
     const position = builder.rows.closures.count();
     const code = finish(move(draft), result, builder.rows);
     builder.rows.closures.append(new Closure(new Id<InstanceKey>(0), origin(), form, header, move(code)));

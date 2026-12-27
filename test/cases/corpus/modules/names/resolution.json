@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "A failed name or import has just its own finding. A known type or a constant of a different domain cannot be an extent.",
+      "rule": "A failed name or import has just its own finding. An extent requires a fitting integer value.",
       "cases": [
         {
           "name": "array-type",
@@ -88,10 +88,10 @@
           "refused": [{"code": "KIND03", "at": "int32", "start": 19, "end": 24}]
         },
         {
-          "name": "wrong-domain",
+          "name": "fitting-domain",
           "library": true,
           "source": ["const width: int32 = 4; function visit(xs: uint8[width]): void {}"],
-          "refused": [{"code": "KIND03", "at": "width", "start": 49, "end": 54}]
+          "accepted": []
         },
         {
           "name": "class-as-source",
@@ -178,7 +178,7 @@
           "library": true,
           "source": ["class Printer<B> { constructor() {} private write<B>(x: B): int32 { return code<(x: B) => int32>({ text: \"(x: B) => x + 1\", types: [] })(x); } print(x: int32): int32 { return this.write(x); } } export function run(): int32 { return new Printer<boolean>().print(7); }"],
           "accepted": true,
-          "calls": [{"call": "run", "gives": 8}]
+          "calls": [{"call": "run", "gives": 8, "evaluation": "CODE03"}]
         },
         {
           "name": "grouped-type-in-pattern",

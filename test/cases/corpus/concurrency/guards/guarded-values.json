@@ -47,9 +47,9 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "reused", "gives": [0, 41, 42, 43, 45]},
-            {"call": "failed", "throws": "Division by zero"},
-            {"call": "reentered", "gives": 2}
+            {"call": "reused", "gives": [0, 41, 42, 43, 45], "evaluation": "CONST03"},
+            {"call": "failed", "throws": "Division by zero", "evaluation": "CONST03"},
+            {"call": "reentered", "gives": 2, "evaluation": "CONST03"}
           ]
         }
       ]
@@ -97,7 +97,7 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "remaining", "gives": {"integer": "42"}}
+            {"call": "remaining", "gives": {"integer": "42"}, "evaluation": "CONST03"}
           ]
         }
       ]
@@ -144,7 +144,7 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "reading", "gives": true}
+            {"call": "reading", "gives": true, "evaluation": "CONST03"}
           ]
         }
       ]
@@ -183,8 +183,8 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "append", "gives": 2},
-            {"call": "change", "gives": [2, 3]}
+            {"call": "append", "gives": 2, "evaluation": "CONST03"},
+            {"call": "change", "gives": [2, 3], "evaluation": "CONST03"}
           ]
         }
       ]

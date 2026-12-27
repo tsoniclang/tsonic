@@ -16,7 +16,7 @@ function expected(holder, place, choice) {
         case "switch": return ordinary([choice + 1]);
         case "loop": return ordinary(choice === 0 ? [1] : [1, 2]);
         case "try": return ordinary(choice === 0 ? [1, 3] : [1, 2, 3]);
-        case "task": return choice === 0 ? { gives: 1, log: [8, ...occurrence(1)] } : { log: [7] };
+        case "task": return { gives: 1, log: [8, ...occurrence(1)] };
         case "thread": return ordinary([choice]);
         case "yield":
         case "await": {
@@ -31,10 +31,11 @@ function expected(holder, place, choice) {
 
 function observations(holder, place) {
     const calls = [{ call: "events", gives: [] }];
-    for (const choice of place === "await" ? [0] : place === "thread" ? [4, 7] : [0, 1]) {
+    const waits = place === "task" || place === "await";
+    for (const choice of waits ? [0] : place === "thread" ? [4, 7] : [0, 1]) {
         const { log, ...value } = expected(holder, place, choice);
-        const args = place === "task" || place === "await" ? [] : [choice];
-        calls.push({ call: place === "task" && choice === 1 ? "cancel" : "run", with: args, ...value });
+        const args = waits ? [] : [choice];
+        calls.push({ call: "run", with: args, ...value });
         calls.push({ call: "events", gives: log });
     }
     return calls;
@@ -109,8 +110,7 @@ export function run(choice: int32): int32[] {
 }`;
         }
         case "task":
-            return `export async function run(): Task<int32> { await later(); note(8); ${setup} ${one} return total; }
-export function cancel(): void { const pending = run(); note(7); }`;
+            return `export async function run(): Task<int32> { await later(); note(8); ${setup} ${one} return total; }`;
         case "thread":
             if (wrong) return sent(holder);
             return transfer + "\n" + sync(holder === "owner" ? stage(holder, "choice", "", "", true)

@@ -9,14 +9,14 @@ import { spelling } from "../../names/declarations/declaration.js";
 import { ClassValue, Family } from "../../names/declarations/symbol.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { Arrow, Call, Construct, Member } from "../../syntax/nodes/expression.js";
+import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { FieldHeader } from "../../signatures/types/publication.js";
 import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
 import { builtLock } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
-import { Collection, measured, placed, wanted, lentElement } from "../collections/arrays.js";
+import { Collection, Subscript, measured, placed, wanted, lentElement } from "../collections/arrays.js";
 import { type Brackets, brackets } from "../collections/brackets.js";
 import { FunctionValue, noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
@@ -36,7 +36,7 @@ import { Explicit } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
 import { Apply, type Solving } from "../calls/application.js";
-import { Elements, FirstElement, Listed, Method, Ready, Replacing, Require, Settle, Through } from "./tasks.js";
+import { Selector, Elements, FirstElement, Listed, Method, Ready, Replacing, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
 import { inRecord, instanceMember, member, SelectField } from "../collections/members.js";
@@ -224,11 +224,28 @@ export class Calls {
         else this.stack.push(new LiteralInput(node, input, literal));
     }
 
-    // `unsafe(() => call)` is the call itself, at this place.
+    // Evaluate receiver, then index. The mark belongs only to the last selection.
+    subscript(this: mut<Calls>, request: Request, node: NodeId, data: Index, trusted: boolean): void {
+        this.stack.push(new Subscript(request.node, trusted));
+        this.stack.push(new Selector(request, data.index.of(node)));
+        this.stack.push(request.child(data.receiver.of(node), null));
+    }
+
+    // Acknowledging a call or a read does not invoke a closure.
     private acknowledge(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, whole: Invocation,
         reports: mut<Reports>): void {
         const inner = acknowledged(context, whole, reports);
-        const data = inner === null ? null : context.bindings.syntax().production(inner.call);
+        const syntax = context.bindings.syntax();
+        if (inner !== null && !is<Invocation>(inner)) {
+            const access = syntax.production(inner);
+            if (is<Index>(access)) {
+                this.subscript(new Request(whole.node, whole.expected, whole.checked, false), inner, access, true);
+                return;
+            }
+            this.stack.results.append(faulty(context, rows, whole.node));
+            return;
+        }
+        const data = inner === null ? null : syntax.production(inner.call);
         if (inner !== null && is<Call>(data)) this.invoke(context, rows, inner, data, reports);
         else if (inner !== null && is<Construct>(data)) this.construct(context, rows, inner, data, reports);
         else this.stack.results.append(faulty(context, rows, whole.node));

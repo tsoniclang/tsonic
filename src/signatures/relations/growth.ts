@@ -14,7 +14,7 @@ import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from 
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { Field } from "../../syntax/nodes/declaration.js";
-import { kindCallable, kindInterface, kindNominal, kindSelf, kindUnion, kindVariable } from "../../types/domains/domains.js";
+import { kindCallable, kindInterface, kindNominal, kindSelf, kindStaticValue, kindUnion, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
@@ -64,7 +64,7 @@ function partCount(types: Types, type: TypeId): uint32 {
     const kind = types.kind(type);
     if (kind.same(kindCallable)) return types.parameterCount(type) + 1;
     // The type of the class that implements the interface. It has the same arguments each time.
-    if (kind.same(kindSelf)) return 0;
+    if (kind.same(kindSelf) || kind.same(kindStaticValue)) return 0;
     return kind.same(kindUnion) ? types.alternativeCount(type) : types.argumentCount(type);
 }
 

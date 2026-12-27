@@ -29,7 +29,7 @@ function label(position) {
 const count = (length, make) => Array.from({ length }, (_, i) => make(i));
 const findings = answer => count(client.findings(answer), i =>
     [client.codeAt(answer, i), label(client.foundAt(answer, i)), label(client.declaredAt(answer, i))].join(" ")).sort();
-const answerOf = (body, role = "suspend") => client.check(build(client, types, body), effects, types, role, most, text);
+const answerOf = (body, role = "suspend") => client.check(build(client, types, body), effects, client.answersFor(text, types, role), most);
 const check = (body, role) => findings(answerOf(body, role));
 function accepted(body, role) {
     const answer = answerOf(body, role);
@@ -58,9 +58,15 @@ test("a name lives across a suspension if it is used later, whatever its type is
     assert.deepEqual(live(accepted(body(int)), 1), []);
 });
 
-test("a temporary lives across the suspension as soon as it is there", () => {
+test("a temporary with a later use lives across the suspension", () => {
     const body = type => ({ slots: [input(type), temporary(task), temporary(int), temporary(type)], operations: [copy(3, 0), call([], 1), wait(1, 2), call([3])] });
     for (const type of [handle, int]) assert.deepEqual(live(accepted(body(type)), 2), ["3"]);
+});
+
+test("a temporary without another read only needs storage for its cleanup", () => {
+    const body = type => ({ slots: [temporary(type), temporary(task)], operations: [call([], 0), call([], 1), wait(1)] });
+    assert.deepEqual(live(accepted(body(int)), 2), []);
+    assert.deepEqual(live(accepted(body(resource)), 2), ["0 owner"]);
 });
 
 test("an owner with a release lives across every suspension until it is moved", () => {
@@ -87,7 +93,7 @@ test("a use after two suspensions gives both, and a join has those of both arms"
     const body = { slots: [input(int), temporary(int), temporary(task, 1), temporary(task, 2), temporary(int)], scopes: 3,
         operations: [copy(1, 0), { kind: "choose", test: 1, yes: [scope(1, call([], 2), wait(2))], no: [scope(2, call([], 3), wait(3))] }, copy(4, 0), call([4])] };
     const answer = accepted(body);
-    assert.deepEqual([live(answer, 2), live(answer, 5)], [["0", "1"], ["0", "1"]]);
+    assert.deepEqual([live(answer, 2), live(answer, 5)], [["0"], ["0"]]);
 });
 
 test("a store ends what was there before", () => {
@@ -169,6 +175,22 @@ test("a handler is not entered when the body is closed", () => {
     const body = { slots: [temporary(task, 2), { kind: "error", type: int, scope: 3 }, temporary(task, 3)], scopes: 4,
         operations: [scope(1, { kind: "protect", body: [scope(2, call([], 0), wait(0))], error: 1, handler: [scope(3, call([], 2), wait(2))] })] };
     assert.deepEqual(check(body), []);
+});
+
+test("an error that waits for a finalizer needs storage even when an unused caught error does not", () => {
+    const liveAtWait = (pending, used) => {
+        const cut = wait(2);
+        const body = [scope(2, set(0), { kind: "throw", error: 0 })];
+        const after = [scope(3, call([], 2), cut, ...used ? [copy(3, 1), call([3])] : [])];
+        const region = pending ? { pending: 1, finalizer: after } : { error: 1, handler: after };
+        const slots = [temporary(int, 2), { kind: "error", type: int, scope: 3 }, temporary(task, 3), temporary(int, 3)];
+        if (pending) slots[1] = temporary(int, 1);
+        const answer = accepted({ slots, scopes: 4, operations: [scope(1, { kind: "protect", body, ...region })] });
+        return live(answer, cut.id);
+    };
+    assert.deepEqual(liveAtWait(true, false), ["1"]);
+    assert.deepEqual(liveAtWait(false, true), ["1"]);
+    assert.deepEqual(liveAtWait(false, false), []);
 });
 
 test("a release that can fail loses what is left behind it", () => {
@@ -256,6 +278,6 @@ test("a thousand suspensions with a thousand locals keep only what is used later
     const answer = accepted(body(1000));
     for (const suspension of [2001, 3001, 3999]) assert.deepEqual(live(answer, suspension), ["0", "14", "21", "28", "7"]);
     // Each suspension looks at every slot that holds something.
-    const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, types, "suspend", work, text));
+    const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, client.answersFor(text, types, "suspend"), work));
     assert.deepEqual([enough(250, 135_000), enough(1000, 2_100_000), enough(1000, 1_000_000)], [true, true, false]);
 });

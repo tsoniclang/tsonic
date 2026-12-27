@@ -4,6 +4,25 @@
       "rule": "integer and floating operators select one numeric domain and a separate result, never an implicit promotion",
       "cases": [
         {
+          "name": "exceptional-constants-and-signed-remainder",
+          "source": [
+            "function divide(a: float64, b: float64): float64 { return a / b; }",
+            "const missing: float64 = divide(0.0, 0.0);",
+            "const below: float64 = divide(-1.0, 0.0);",
+            "export function nan(): float64 { return missing; }",
+            "export function infinite(): float64 { return below; }",
+            "export function remainder(a: float64, b: float64): float64 { return a % b; }"
+          ],
+          "library": true,
+          "accepted": ["nan", "infinite", "remainder"],
+          "calls": [
+            { "call": "nan", "gives": {"float": "NaN"} },
+            { "call": "infinite", "gives": {"float": "-Infinity"} },
+            { "call": "remainder", "with": [-7.25, 2.5], "gives": -2.25 },
+            { "call": "remainder", "with": [1, 0], "gives": {"float": "NaN"} }
+          ]
+        },
+        {
           "name": "integer-floating-operators-select-one-97",
           "source": "function pair(value:float32):float32{return 2 + value;}export function main(): void {}",
           "accepted": true

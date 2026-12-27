@@ -16,7 +16,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 2}]
+          "calls": [{"call": "run", "gives": 2, "evaluation": "CONST03"}]
         },
         {
           "name": "an-item-of-a-loop",
@@ -160,7 +160,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [9], "gives": 10}]
+          "calls": [{"call": "run", "with": [9], "gives": 10, "evaluation": "CONST03"}]
         },
         {
           "name": "a-function-that-is-only-released",

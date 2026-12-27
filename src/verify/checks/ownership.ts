@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { ArrayBuild, Begin, ClosureBuild, Complete } from "../../core/operations/build.js";
 import { Call, elementUse } from "../../core/operations/call.js";
-import { Leave, Advance, Yield } from "../../core/operations/control.js";
+import { Background, Leave, Advance, Yield } from "../../core/operations/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../../core/bodies/edge.js";
 import type { Fillers } from "../../core/bodies/fillers.js";
 import { type OperationInputs, resultOf, returnedTo, partSlots } from "../../core/bodies/inputs.js";
@@ -150,6 +150,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             this.shorten(row, operation);
         } else if (is<ArrayBuild>(row)) listed(this.records, row.type, operation);
         else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
+        else if (is<Background>(row)) delivered(this.records, this.body, row.value, operation);
         else if (is<Yield | Advance>(row)) this.deliver(row, operation);
         return true;
     }

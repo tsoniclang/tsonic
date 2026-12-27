@@ -2,9 +2,9 @@
 // that is only partly there, that has been finished, or that has another one in its place. Something is released afterwards. An
 // instance whose types cannot fail does not take the way, and one whose types can fail does. Each function has a twin with the
 // types of the instance written into it.
-export const head = `
+export const head = fixture => `
 async function none(): Task<void> { }
-async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }
+${fixture?.start ?? 'async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }'}
 class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } add(this: Log, d: int64): void { this.n.store(this.n.load() * 10 + d); } }
 class Quiet { log: Shared<Log>; d: int64; constructor(log: Shared<Log>, d: int64) { this.log = copy(log); this.d = d; } @drop end(this: mut<Quiet>): void { this.log.value.add(this.d); } }
 class Loud { log: Shared<Log>; d: int64; constructor(log: Shared<Log>, d: int64) { this.log = copy(log); this.d = d; } @drop end(this: mut<Loud>): void { this.log.value.add(this.d); const t = start(); } }
@@ -104,7 +104,7 @@ function caller(call, { used, taken }, t, x) {
 }
 
 // Every one of them, or one of `every`: `{ name, template, generic, written }`.
-export function* programs(every = 1, from = 0) {
+export function* programs(every = 1, from = 0, fixture) {
     let count = 0;
     for (const holder of holders) for (const effect of effects) for (const end of ends) for (const gate of gates) for (const guard of guards) {
         // An input does not get another value.
@@ -114,8 +114,8 @@ export function* programs(every = 1, from = 0) {
             if (count % every !== from) continue;
             const body = bodyOf({ holder, effect, end, gate, guard, outside });
             const name = [holder.name, effect.name, end.name, gate.name, guard.name, outside ? "outside" : "inside", bound ? "Copyable" : "any", t, x].join(" / ");
-            const template = `${head}function g<T extends Copyable, X${bound ? " extends Copyable" : ""}>${body.text}\n`;
-            yield { name, template, generic: template + caller(`g<${t}, ${x}>`, body, t, x), written: `${head}function g${written(body.text, t, x)}\n${caller("g", body, t, x)}` };
+            const template = `${head(fixture)}function g<T extends Copyable, X${bound ? " extends Copyable" : ""}>${body.text}\n`;
+            yield { name, template, generic: template + caller(`g<${t}, ${x}>`, body, t, x), written: `${head(fixture)}function g${written(body.text, t, x)}\n${caller("g", body, t, x)}` };
         }
     }
 }

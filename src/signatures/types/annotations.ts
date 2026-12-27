@@ -1,3 +1,4 @@
+import { fit } from "../../types/formation/static.js";
 import { Ranges } from "./ranges.js";
 import { is, move, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole, localRole } from "./requests.js";
@@ -18,8 +19,8 @@ import { type BinderValue, type ClassValue, typeSource } from "../../names/decla
 import { atomicDomain, kindInterface, kindNominal, kindVariable } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { chargeHeaders } from "../../diagnostics/dimensions.js";
-import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07, issueSIG03 } from "../../diagnostics/codes.js";
+import { chargeHeaders, chargePublication } from "../../diagnostics/dimensions.js";
+import { issueKIND01, issueORIGIN01, issueSIG07, issueSIG03 } from "../../diagnostics/codes.js";
 import { externalClass, Identifier } from "../../syntax/nodes/production.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { conventionRoot } from "../inputs/origins.js";
@@ -76,6 +77,42 @@ export class SignatureFormation {
         this.pending = new SignatureWork();
     }
 
+    // Store all the fields before projecting the origins of a callable over this or another class.
+    components(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, type: TypeId, reports: mut<Reports>): boolean {
+        const owner = types.nominalOwner(type);
+        const width = bindings.fieldCount(owner);
+        const syntax = bindings.syntax();
+        const start = types.layouts.components.count();
+        if (!reports.admitWork(chargePublication, width, syntax.span(bindings.definition(owner)))) return false;
+        for (let slot: uint32 = 0; slot < width; slot += 1) {
+            const field = bindings.fieldAt(owner, slot);
+            const node = bindings.definition(field);
+            const template = this.annotations.get(node);
+            if (template === null) throw new Error("Missing declared field type");
+            const actual = this.substitutions.member(types, type, template, reports, syntax.span(node));
+            if (actual === null) {
+                while (types.layouts.components.count() > start) types.layouts.components.pop();
+                return false;
+            }
+            types.layouts.components.insert(type.position, field.position, actual.position);
+        }
+        return true;
+    }
+
+    finishComponents(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, start: uint32, reports: mut<Reports>): boolean {
+        for (let row = start; row < types.layouts.components.count(); row += 1) {
+            const type = new Id<TypeRow>(types.layouts.components.leftAt(row));
+            if (!types.layouts.contents.applied(types.nominalOwner(type))) continue;
+            const node = bindings.syntax().definition(types.layouts.components.rightAt(row));
+            const template = this.annotations.get(node);
+            if (template === null) throw new Error("Missing declared field type");
+            const actual = this.substitutions.member(types, type, template, reports, bindings.syntax().span(node));
+            if (actual === null) return false;
+            types.layouts.components.replaceAt(row, actual.position);
+        }
+        return true;
+    }
+
     work(): borrow<SignatureWork> { return this.pending; }
 
     editWork(this: mut<SignatureFormation>): mut<SignatureWork> { return this.pending; }
@@ -115,22 +152,19 @@ export class SignatureFormation {
         reports: mut<Reports>): boolean {
         const range = this.pending.requests.deferred(root);
         if (range === null || range.count !== terms.count()) throw new Error("Wrong delayed input count");
+        let fitted = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < range.count; i += 1) {
             const site = this.pending.requests.input(range, i);
             const input = bindings.staticInput(site);
-            const domain = types.staticDomain(terms.at(i));
             if (input === null) throw new Error("Missing static input");
-            if (domain === null || !this.annotations.matchesInputDomain(types, input, domain)) {
-                const syntax = bindings.syntax();
-                const related = input.binder === null ? null : syntax.span(input.binder);
-                reports.report(Finding.plain(issueKIND03, syntax.span(site), related));
-                return false;
-            }
+            const domain = this.annotations.inputDomain(types, input);
+            const value = fit(types, terms.at(i), domain, bindings.syntax().span(site), reports);
+            if (value === null) return false;
+            fitted.append(value);
         }
         this.pending.requests.open(range);
         for (let i: uint32 = 0; i < range.count; i += 1) {
-            const site = this.pending.requests.input(range, i);
-            this.annotations.assign(site, terms.at(i));
+            this.annotations.assign(this.pending.requests.input(range, i), fitted.at(i));
         }
         const before = reports.findingCount();
         return this.resume(bindings, types, range, reports) && before === reports.findingCount();

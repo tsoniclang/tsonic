@@ -4,6 +4,33 @@
       "rule": "Two texts are joined with a plus",
       "cases": [
         {
+          "name": "return-joined-text-through-a-union",
+          "source": [
+            "export function run(text: string, yes: boolean): string | int32 {",
+            "    return yes ? text + \"!\" : 7;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["Union_0 Union_1 Union_2 Union_3", true], "gives": "Union_0 Union_1 Union_2 Union_3!" },
+            { "call": "run", "with": ["Union_1", false], "gives": 7 }
+          ]
+        },
+        {
+          "name": "literal-names-and-escape-spellings",
+          "source": [
+            "export function run(text: string): string { return \"tsonic_program.\" + text; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["\\u0061\\b\\f"], "gives": "tsonic_program.\\u0061\\b\\f" },
+            { "call": "run", "with": ["\b\f\u0000\t\"\\a"], "gives": "tsonic_program.\b\f\u0000\t\"\\a" },
+            { "call": "run", "with": ["😀"], "gives": "tsonic_program.😀" }
+          ]
+        },
+        {
           "name": "literals-and-names",
           "source": "export function run(name: string): string { const greeting = \"Hello \" + name + \"!\"; return \"<\" + (greeting + \">\"); }",
           "library": true,
@@ -120,6 +147,193 @@
           "library": true,
           "refused": [
             { "code": "LOCAL02", "at": "text", "start": 50, "end": 54, "related": [{ "at": "text", "start": 38, "end": 42 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Extending a text keeps the prefix and evaluates every later part before the write",
+      "cases": [
+        {
+          "name": "extend-with-numbers-and-truth-values",
+          "source": [
+            "export function run(n: int32, f: float32, yes: boolean): string {",
+            "    let a = \"x\";",
+            "    a = `${a} ${n} ${f} ${yes}`;",
+            "    return a;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [-8, 0.10000000149011612, true], "gives": "x -8 0.1 true" }]
+        },
+        {
+          "name": "different-index-evaluations-select-different-texts",
+          "source": [
+            "function next(n: mut<uint32>): uint32 { const result = n; n += 1; return result; }",
+            "export function run(piece: string): string {",
+            "    let a: string[] = [\"a\", \"b\"]; let n: uint32 = 0;",
+            "    a[next(n)] = a[next(n)] + piece;",
+            "    return `${a[0]}/${a[1]}/${n}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["c"], "gives": "bc/b/2" }]
+        },
+        {
+          "name": "extension-checks-the-destination-first",
+          "source": [
+            "function part(hit: mut<int32>): string { hit += 1; return \"x\"; }",
+            "export function run(i: uint32): string {",
+            "    let a: string[] = [\"a\"]; let hit: int32 = 0;",
+            "    try { a[i] += part(hit); } catch { return `${hit}:${a[0]}`; }",
+            "    return `${hit}:${a[0]}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": "1:ax" },
+            { "call": "run", "with": [1], "gives": "0:a" }
+          ]
+        },
+        {
+          "name": "extend-only-the-selected-element",
+          "source": [
+            "export function run(i: uint32, j: uint32, part: string): string {",
+            "    let a: string[] = [\"a\", \"b\"];",
+            "    a[i] += part;",
+            "    a[i] = a[i] + part;",
+            "    a[i] = a[j] + \"!\";",
+            "    return a[0] + \"/\" + a[1];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0, 1, "x"], "gives": "b!/b" },
+            { "call": "run", "with": [1, 1, "x"], "gives": "a/bxx!" }
+          ]
+        },
+        {
+          "name": "failure-during-a-compound-append",
+          "source": [
+            "function part(fail: boolean): string { if (fail) throw new Error(\"part\"); return \"done\"; }",
+            "export function run(fail: boolean): string {",
+            "    let s = \"start\";",
+            "    try { s += part(fail); } catch { return s; }",
+            "    return s;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": "start" },
+            { "call": "run", "with": [false], "gives": "startdone" }
+          ]
+        },
+        {
+          "name": "failed-last-part-preserves-the-whole-text",
+          "source": [
+            "function part(fail: boolean): string { if (fail) throw new Error(\"part\"); return \"done\"; }",
+            "export function run(fail: boolean): string {",
+            "    let s = \"before\";",
+            "    try { s = s + \"/\" + part(fail); } catch { return \"caught \" + s; }",
+            "    return s;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": "caught before" },
+            { "call": "run", "with": [false], "gives": "before/done" }
+          ]
+        },
+        {
+          "name": "extension-reads-its-own-text",
+          "source": [
+            "export function run(piece: string): string {",
+            "    let text = piece;",
+            "    text += text;",
+            "    text = text + \"-\" + text.slice(text.start);",
+            "    return text;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["ab"], "gives": "abab-abab" }]
+        },
+        {
+          "name": "extension-snapshots-before-a-change",
+          "source": [
+            "function change(value: mut<string>): string { value = \"replacement\"; return \"tail\"; }",
+            "export function run(piece: string): string { let text = piece; text = text + change(text); return text; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["first"], "gives": "firsttail" }]
+        },
+        {
+          "name": "extension-keeps-an-independent-long-copy",
+          "source": [
+            "export function run(piece: string): string {",
+            "    let text = piece + piece + piece;",
+            "    const old = text;",
+            "    text += \"!\";",
+            "    return old + \"/\" + text;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz"], "gives": "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz/abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz!" }]
+        },
+        {
+          "name": "extend-a-captured-text",
+          "source": [
+            "export function run(piece: string): string {",
+            "    let text = \"a\";",
+            "    let extend = (): void => { text += piece; };",
+            "    extend(); extend(); return text;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["b"], "gives": "abb" }]
+        },
+        {
+          "name": "extend-an-exclusive-field-by-a-call",
+          "source": [
+            "function tag(piece: string): string { return \"[\" + piece + \"]\"; }",
+            "class Writer {",
+            "    output: string;",
+            "    constructor() { this.output = \"\"; }",
+            "    put(this: mut<Writer>, s: string): void { this.output += s; this.output = this.output + tag(s); }",
+            "}",
+            "export function run(piece: string): string { let w = new Writer(); w.put(piece); w.put(piece); return w.output; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["x"], "gives": "x[x]x[x]" }]
+        },
+        {
+          "name": "extension-of-a-text-through-each-spelling",
+          "source": [
+            "const tail: string = \"!\";",
+            "export function run(piece: string): string {",
+            "    let s = \"\";",
+            "    s += piece;",
+            "    s = s + piece;",
+            "    s = s + piece + tail;",
+            "    s = `${s}/${piece}/${tail}`;",
+            "    return s;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["ø"], "gives": "øøø!/ø/!" },
+            { "call": "run", "with": [""], "gives": "!//!" }
           ]
         }
       ]

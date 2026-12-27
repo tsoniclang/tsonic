@@ -10,7 +10,9 @@ Use `contains` for a sequence anywhere in the text. Test the beginning with `sta
 
 ```ts {file="files.ts" call='[report("may-sales.csv"), report("may-sales.txt")]' gives="[true, false]"}
 export function report(name: string): boolean {
-    return name.startsWith("may-") && name.contains("sales") && name.endsWith(".csv");
+    return name.startsWith("may-") &&
+        name.contains("sales") &&
+        name.endsWith(".csv");
 }
 ```
 
@@ -21,7 +23,7 @@ Use `trim` to remove Unicode whitespace at both ends. It includes the next-line 
 ```ts {file="label.ts" call='[label("  Tea\u0085"), label(" \t "), label("\uFEFFTea")]' gives='["Tea", "unknown", "\uFEFFTea"]'}
 export function label(text: string): string {
     const clean = text.trim();
-    if (clean.isEmpty) return "unknown";
+    if (clean.isEmpty) { return "unknown"; }
     return clean;
 }
 ```
@@ -51,9 +53,9 @@ Use `find` for the first occurrence and `findLast` for the last. A search gives 
 ```ts {file="filename.ts" call='[leaf("out/new/index.html"), leaf("log")]' gives='["index.html", "log"]'}
 export function leaf(path: string): string {
     const slash = path.findLast("/");
-    if (slash === null) return path;
+    if (slash === null) { return path; }
     const start = slash.after("/");
-    if (start === null) return path;
+    if (start === null) { return path; }
     return path.slice(start);
 }
 ```
@@ -63,11 +65,13 @@ Pass a position as the second argument to continue a search. Searching for an em
 ```ts {file="segment.ts" call='middle("red,green,blue")' gives='"green"'}
 export function middle(line: string): string {
     const first = line.find(",");
-    if (first === null) return "";
+    if (first === null) { return ""; }
     const from = first.after(",");
-    if (from === null) return "";
+    if (from === null) { return ""; }
     const second = line.find(",", from);
-    if (second === null) return line.slice(from);
+    if (second === null) {
+        return line.slice(from);
+    }
     return line.slice(from, second);
 }
 ```
@@ -122,7 +126,7 @@ export function total(input: string): string {
     for (const line of lines) {
         number += 1;
         const entry = line.trim();
-        if (entry.isEmpty) continue;
+        if (entry.isEmpty) { continue; }
 
         const count = quantity(entry);
         if (count === null) {

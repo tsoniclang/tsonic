@@ -1,6 +1,14 @@
 // The classes and functions that every program of this folder has, and the types that a program chooses from, each with a
 // value of it. Every object counts itself in `Log` when it is made and when it is released. A `Bad` also fails then.
-export const prelude = `
+export const sequences = {
+    boundary: true,
+    start: `import { started } from "./boundary";
+function* start(): Sequence<int32> { try { yield 1; } finally { throw new Error("x"); } }`,
+    close: "const t = started(start());",
+    await: name => ` const ${name}Result = await move(${name}); note(log, ${name}Result);`,
+};
+
+export const prelude = fixture => `
 import { later as none } from "./turn";
 class Log {
     n: Atomic<int32>; live: Atomic<int32>; made: Atomic<int32>;
@@ -14,7 +22,7 @@ function born(log: Shared<Log>): int32 {
 }
 function dies(log: Shared<Log>, id: int32): void { log.value.live.store(log.value.live.load() - 1); note(log, id); }
 async function fails(bad: owned<boolean>): Task<void> { await none(); if (bad) throw new Error("f"); }
-async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }
+${fixture.start}
 class Loud {
     log: Shared<Log>; id: int32;
     constructor(log: Shared<Log>) { this.id = born(log); this.log = copy(log); }
@@ -23,7 +31,7 @@ class Loud {
 class Bad {
     log: Shared<Log>; id: int32;
     constructor(log: Shared<Log>) { this.id = born(log); this.log = copy(log); }
-    @drop end(this: mut<Bad>): void { dies(this.log, this.id); if (this.id % 3 !== 0) { const t = start(); } }
+    @drop end(this: mut<Bad>): void { dies(this.log, this.id); if (this.id % 3 !== 0) { ${fixture.close} } }
 }
 class Nest { a: Bad; b: Loud; c: Bad; constructor(log: Shared<Log>) { this.a = new Bad(log); this.b = new Loud(log); this.c = new Bad(log); } }
 interface Thing { size(): int32; }
@@ -37,7 +45,8 @@ class Maker<T> { f: () => T; constructor(f: owned<() => T>) { this.f = move(f); 
 @reference class Cell<T extends Copyable> { v: T; constructor(v: owned<T>) { this.v = move(v); } }
 function idOf(b: Bad): int32 { return b.id; }
 function thing(b: owned<Item>): Thing { return move(b); }
-async function hold(b: owned<Bad>): Task<int32> { try { await none(); return b.id; } finally { } }
+${fixture.boundary ? "function* hold(b: owned<Bad>): Sequence<int32> { yield b.id; }"
+    : "async function hold(b: owned<Bad>): Task<int32> { try { await none(); return b.id; } finally { } }"}
 function closure(b: owned<Bad>): () => int32 { const c = move(b); return move((): int32 => idOf(c)); }
 function maybe(log: Shared<Log>): Bad | null { if (flip(log)) return new Bad(log); return null; }
 function either(log: Shared<Log>): Loud | Bad { if (flip(log)) return new Bad(log); return new Loud(log); }
@@ -66,7 +75,7 @@ export const copied = {
 };
 
 // Types whose values have one owner.
-export const owned = {
+export const owned = fixture => ({
     int32: "5",
     string: '"ab"',
     Loud: "new Loud(log)",
@@ -78,11 +87,11 @@ export const owned = {
     Circle: "new Circle(log, 2)",
     "Shared<Bad>": make,
     Thing: "thing(new Item(log))",
-    "Task<int32>": "hold(new Bad(log))",
+    ...fixture.boundary ? { "Sequence<int32>": "started(hold(new Bad(log)))" } : { "Task<int32>": "hold(new Bad(log))" },
     "(() => int32)": "closure(new Bad(log))",
     "(int32 | { id: int32, b: Bad })": "mixed(log)",
     "Bad[]": "[new Bad(log), new Bad(log), new Bad(log)]",
-};
+});
 
 // The questions of a generic body, and the types for which the answer is yes, or for which the value decides (null).
 export const questions = {

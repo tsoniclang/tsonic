@@ -13,6 +13,7 @@ import { judge } from "./judge.mjs";
 import { runAll } from "./execution/output.mjs";
 import { divided, owners } from "./execution/profile.mjs";
 import { counts, growthTable } from "./execution/report.mjs";
+import { recorded } from "./recorded.mjs";
 import { samples } from "./samples.mjs";
 import { shape, shapeNames, shapeSize } from "./shapes.mjs";
 import { variants } from "./variants.mjs";
@@ -33,6 +34,25 @@ test("the same catalog selects the sources for a comparison and a compiler measu
     assert.equal(await read(projects, "new", "released"), null);
     assert.deepEqual(await read(projects, "both", "released"), { name: "both", ...ordinary });
     assert.deepEqual((await read(projects, "both", "rebuilt")).modules, present.modules);
+});
+
+test("a recorded client uses the manifest field of its compiler", async () => {
+    const base = resolve(".temp");
+    await mkdir(base, { recursive: true });
+    const folder = await mkdtemp(join(base, "replay-"));
+    const corpus = join(folder, "test/replay/corpus");
+    await mkdir(corpus, { recursive: true });
+    const script = 'const entries = JSON.parse(readFileSync(new URL("./out/manifest.json", import.meta.url), "utf8")).entries;\nconst pairs = Object.entries({});\n';
+    await writeFile(join(corpus, "sample.json"), JSON.stringify({
+        arguments: ["--out", "out", "--library", "src.ts", "--export", "f"],
+        files: { "src.ts": "export function f(): void {}", "run1.mjs": script },
+        runs: [{ arguments: ["run1.mjs"] }],
+    }));
+    const projects = await recorded(folder);
+    const now = await read(projects, "recorded/sample", "current");
+    assert.equal(now.files["run1.mjs"], script.replace(".entries;", ".exports;"));
+    const released = await read(projects, "recorded/sample", "released");
+    assert.equal(released.files["run1.mjs"], script);
 });
 
 test("a result is one of five, and the first difference is named", () => {
@@ -121,7 +141,7 @@ test("an output runs with the files beside it, and the name of the first module 
     await mkdir(".temp", { recursive: true });
     const folder = await mkdtemp(resolve(".temp/output-"));
     await mkdir(join(folder, "out"));
-    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ entries: [{ name: "f", module: "module7.mjs" }] }));
+    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ exports: [{ name: "f", module: "module7.mjs" }] }));
     await writeFile(join(folder, "out/module7.mjs"), "export const f = () => 42;\n");
     const files = { "a.mjs": 'import { f } from "./out/@entry"; console.log(f());', "b.mjs": 'throw new RangeError("no");' };
     const runs = await runAll(folder, { files, runs: [{ arguments: ["a.mjs"] }, { arguments: ["b.mjs"] }] });
@@ -133,7 +153,7 @@ test("a project observes each result in call order, including tasks and failures
     const folder = await mkdtemp(resolve(".temp/client-"));
     await mkdir(join(folder, "out"));
     const entries = ["value", "task", "fail", "nothing"].map(name => ({ name, module: "module0.mjs" }));
-    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ entries }));
+    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ exports: entries }));
     await writeFile(join(folder, "out/module0.mjs"), `
         let state = 0;
         export function value(n) { return state + n; }

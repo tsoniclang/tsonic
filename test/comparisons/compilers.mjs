@@ -10,9 +10,9 @@ const host = "@tsonic/host";
 const evidence = { artifact: "platform", dependencyClosure: "platform", importOnlyRun: process.version, inert: true, profile: "Node" };
 
 // Checks two small programs with the compiler that was made, and prints what it says and what the backend writes.
-const client = `import { readFileSync } from "node:fs";
+const client = seed => `import { readFileSync } from "node:fs";
 const api = {};
-for (const { name, module } of JSON.parse(readFileSync("out/manifest.json", "utf8")).entries) api[name] = (await import("./out/" + module))[name];
+for (const { name, module } of JSON.parse(readFileSync("out/manifest.json", "utf8")).${seed ? "entries" : "exports"}) api[name] = (await import("./out/" + module))[name];
 function check(text) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 100000, 10000, 10);
@@ -59,7 +59,7 @@ async function compiler(backend, combined, seed) {
     return {
         modules, roots: modules.map(row => [row.instance, row.module]), library: true, maps,
         limits, exports: { roots }, worker: false, providers: provided.flatMap(row => providersFor(row, "./platform.mjs", evidence)),
-        files: { ...await platform(backend), "client.mjs": client }, runs: [{ arguments: ["client.mjs"] }],
+        files: { ...await platform(backend), "client.mjs": client(seed) }, runs: [{ arguments: ["client.mjs"] }],
     };
 }
 

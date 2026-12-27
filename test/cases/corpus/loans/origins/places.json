@@ -142,7 +142,7 @@
             "export function run(): C { let c = new C(); const n = new Shared<int32>(1); at(c).f = () => n.value; return move(c); }"],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "throws": "no place"}] },
+          "calls": [{"call": "run", "throws": "no place", "evaluation": "CONST03"}] },
         { "name": "a-loan-from-a-call",
           "source": [
             "class In { f: () => int32; constructor() { this.f = () => 1; } }",

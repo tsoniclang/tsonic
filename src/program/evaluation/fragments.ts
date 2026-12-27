@@ -1,3 +1,6 @@
+import type { Source } from "../applications/translation.js";
+import { Roots, Progress } from "../search/waiting.js";
+import { chargeSpecialization } from "../../diagnostics/dimensions.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
@@ -12,7 +15,7 @@ import { Execution } from "./constants.js";
 import { Demand, demandGroup } from "../applications/demand.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { Evaluations } from "./outcomes.js";
-import { type Asked, PrivateGroup, type Reached } from "./private.js";
+import { type Asked, PrivateGroup, OnlyCalls, Reached } from "./private.js";
 import { ProgramRows } from "../rows/program.js";
 
 // One request before the group of the project, with everything that it can reach.
@@ -41,13 +44,44 @@ export class Early {
         this.failed = new IdList<Declaration>();
     }
 
+    // Establish the local types needed to project the calls of this question.
+    private sizes(headers: mut<Headers>, bodies: mut<Bodies>, inputs: Initializers, evaluations: mut<Evaluations>,
+        reports: mut<Reports>): boolean {
+        if (!this.reached.applied || !headers.types().computes()) return true;
+        const asked: borrow<Asked | null> = this.asked;
+        const empty: Source | null = null;
+        const source: borrow<Source | null> = asked === null ? empty : asked.source;
+        const roots = new Roots(this.bindings, inputs, this.reached.constants, source);
+        let progress = new Progress("");
+        progress.definitions = this.bindings.count();
+        for (let round: uint32 = 0; ; round += 1) {
+            const waiting = bodies.waiting(roots, headers, progress, reports);
+            if (reports.stopped()) return false;
+            if (rowCount(waiting) === 0) return true;
+            if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
+            let values = new IdList<Declaration>();
+            for (let i: uint32 = 0; i < this.reached.constants.count(); i += 1) {
+                const id = this.reached.constants.at(i);
+                if (this.constant === null || !this.constant.same(id)) values.append(id);
+            }
+            const part = new Reached(move(values), new IdList<Declaration>(), true, move(waiting), new OnlyCalls());
+            let calls = new Demand(this.bindings, demandGroup);
+            let code = new ProgramRows();
+            const none: Asked | null = null;
+            let group = new PrivateGroup(this.bindings, inputs, part, none);
+            if (!group.verify(headers, bodies, calls, code, reports)) return false;
+            let execution = new Execution(this.bindings, group, bodies, calls, move(code));
+            if (!execution.texts(headers, evaluations, group.textCount(), reports) || reports.hasErrors()) return false;
+        }
+    }
+
     // Null if there is no scalar.
     value(this: mut<Early>, headers: mut<Headers>, bodies: mut<Bodies>, inputs: Initializers, evaluations: mut<Evaluations>,
         reports: mut<Reports>): TypeId | null {
         let demand = new Demand(this.bindings, demandGroup);
         let code = new ProgramRows();
         let group = new PrivateGroup(this.bindings, inputs, this.reached, this.asked);
-        if (!group.verify(headers, bodies, demand, code, reports)) {
+        if (!this.sizes(headers, bodies, inputs, evaluations, reports) || !group.verify(headers, bodies, demand, code, reports)) {
             this.sound = false;
             return null;
         }

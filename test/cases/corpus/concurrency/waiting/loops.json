@@ -11,7 +11,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1256 }]
+          "calls": [{ "call": "run", "gives": 1256, "evaluation": "CONST03" }]
         },
         {
           "name": "an-array",
@@ -21,7 +21,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 10203 }]
+          "calls": [{ "call": "run", "gives": 10203, "evaluation": "CONST03" }]
         },
         {
           "name": "a-text",
@@ -31,7 +31,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1121 }]
+          "calls": [{ "call": "run", "gives": 1121, "evaluation": "CONST03" }]
         },
         {
           "name": "a-map",
@@ -41,7 +41,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "aa1bb2" }]
+          "calls": [{ "call": "run", "gives": "aa1bb2", "evaluation": "CONST03" }]
         },
         {
           "name": "a-set",
@@ -51,7 +51,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "-a-b" }]
+          "calls": [{ "call": "run", "gives": "-a-b", "evaluation": "CONST03" }]
         },
         {
           "name": "the-result-of-a-call",
@@ -62,7 +62,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1314 }]
+          "calls": [{ "call": "run", "gives": 1314, "evaluation": "CONST03" }]
         },
         {
           "name": "a-part-of-an-owner",
@@ -74,7 +74,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 102 }]
+          "calls": [{ "call": "run", "gives": 102, "evaluation": "CONST03" }]
         },
         {
           "name": "an-owned-receiver",
@@ -84,7 +84,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3132 }]
+          "calls": [{ "call": "run", "gives": 3132, "evaluation": "CONST03" }]
         },
         {
           "name": "a-name-for-a-part-of-the-item",
@@ -95,7 +95,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "-a1-b2" }]
+          "calls": [{ "call": "run", "gives": "-a1-b2", "evaluation": "CONST03" }]
         },
         {
           "name": "a-loop-in-a-loop",
@@ -105,7 +105,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 122310565 }]
+          "calls": [{ "call": "run", "gives": 122310565, "evaluation": "CONST03" }]
         },
         {
           "name": "the-cursor-of-the-outer-loop",
@@ -115,7 +115,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "-ax-ay-bz" }]
+          "calls": [{ "call": "run", "gives": "-ax-ay-bz", "evaluation": "CONST03" }]
         },
         {
           "name": "the-index-of-the-outer-loop",
@@ -126,7 +126,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "-a-b-c" }]
+          "calls": [{ "call": "run", "gives": "-a-b-c", "evaluation": "CONST03" }]
         },
         {
           "name": "a-constant-index",
@@ -136,7 +136,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 102 }]
+          "calls": [{ "call": "run", "gives": 102, "evaluation": "CONST03" }]
         },
         {
           "name": "break-and-continue",
@@ -146,7 +146,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 103 }]
+          "calls": [{ "call": "run", "gives": 103, "evaluation": "CONST03" }]
         },
         {
           "name": "the-source-after-the-loop",
@@ -156,7 +156,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 454 }]
+          "calls": [{ "call": "run", "gives": 454, "evaluation": "CONST03" }]
         },
         {
           "name": "an-await-in-each-kind-of-loop",
@@ -202,7 +202,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 37521 }]
+          "calls": [{ "call": "run", "gives": 37521, "evaluation": "CONST03" }]
         },
         {
           "name": "a-failure-in-a-round",
@@ -214,7 +214,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 375219 }]
+          "calls": [{ "call": "run", "gives": 375219, "evaluation": "CONST03" }]
         },
         {
           "name": "to-the-end",
@@ -226,7 +226,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 373821 }]
+          "calls": [{ "call": "run", "gives": 373821, "evaluation": "CONST03" }]
         },
         {
           "name": "a-source-without-a-name",
@@ -469,7 +469,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 8}],
+          "calls": [{"call": "run", "gives": 8, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -496,7 +496,7 @@
           "library": true,
           "accepted": ["run"],
           "turn": true,
-          "calls": [{"call": "run", "with": [[[2], [3, 4]], 1], "gives": 7}, {"call": "run", "with": [[[], [7]], 0], "gives": 0}]
+          "calls": [{"call": "run", "with": [[[2], [3, 4]], 1], "gives": 7, "evaluation": "CONST03"}, {"call": "run", "with": [[[], [7]], 0], "gives": 0, "evaluation": "CONST03"}]
         },
         {
           "name": "a-source-that-was-replaced",
@@ -508,7 +508,7 @@
           "library": true,
           "accepted": ["run"],
           "turn": true,
-          "calls": [{"call": "run", "with": [[[2], [3, 4]], 1], "gives": 7}, {"call": "run", "with": [[[], [7]], 0], "gives": 0}]
+          "calls": [{"call": "run", "with": [[[2], [3, 4]], 1], "gives": 7, "evaluation": "CONST03"}, {"call": "run", "with": [[[], [7]], 0], "gives": 0, "evaluation": "CONST03"}]
         }
       ]
     }

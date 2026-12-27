@@ -118,7 +118,11 @@ class Section {
     }
 }
 
-function visit(node: Section, prefix: string, result: mut<string[]>): void {
+function visit(
+    node: Section,
+    prefix: string,
+    result: mut<string[]>
+): void {
     const path = prefix + node.name;
     if (node.children.count === 0) {
         result.add(path);

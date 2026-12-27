@@ -24,7 +24,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "bounds-as-a-set",
@@ -47,7 +47,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "without-bound",
@@ -137,7 +137,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "shape-with-another-type",
@@ -232,7 +232,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T>(a: T[]): void {}" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "generic-bound-set",

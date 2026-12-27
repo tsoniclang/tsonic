@@ -1,6 +1,6 @@
 import {
     Catalog,
-    Counter, ModuleId, ModuleKey, Reports, Scanner, SourceCursor, type TokenKind, UnitSource,
+    Counter, ModuleId, ModuleKey, Reports, Scanner, SourceCursor, type TokenKind, SourcePaths, UnitSource,
     budgetWork, decodeSource, leftValue, tokenName,
 } from "../owners/client.mjs";
 import { test } from "node:test";
@@ -16,7 +16,7 @@ interface ExpectedToken {
 
 function makeUnit(text: string): UnitSource {
     const source = leftValue(decodeSource(new TextEncoder().encode(text), 0xffff_ffff));
-    return new UnitSource(new ModuleId(0), new ModuleKey("app", "entry", 0), "entry.ts", "entry.ts", source, null);
+    return new UnitSource(new ModuleId(0), new ModuleKey("app", "entry", 0), new SourcePaths("entry.ts", "entry.ts"), source, null);
 }
 
 function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner: Scanner; cursor: SourceCursor; reports: Reports } {

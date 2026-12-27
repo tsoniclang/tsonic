@@ -61,7 +61,7 @@ const places = [
     { id: "local in an arrow", p: "a", write: body("const f = () => { let a = make(log);", "}; f(); f();") },
     { id: "local in a sequence", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); yield 1; ${s} yield 2; }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(copy(log), c)) { if (n > 2) return; } }`] },
     { id: "local in a sequence that is left", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); ${s} yield 1; log.value.load(); }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(copy(log), c)) { if (c) return; } }`] },
-    { id: "local in a task that is closed", p: "a", write: s => ["async function wait(): Task<void> {}", `async function later(log: owned<${shared}>, c: owned<boolean>): Task<void> { let a = make(log); ${s} await wait(); }`, `function work(log: ${shared}, c: boolean): void { later(copy(log), c); }`] },
+    { id: "local in a task", p: "a", task: true, write: s => ["async function wait(): Task<void> {}", `async function later(log: owned<${shared}>, c: owned<boolean>): Task<void> { let a = make(log); ${s} await wait(); }`, `function work(log: ${shared}, c: boolean): void { later(copy(log), c); }`] },
     { id: "field of a receiver that is owned", p: "this.k", write: s => [`class Work { k: K; b: int32; constructor(k: owned<K>) { this.k = move(k); this.b = 1; } go(this: owned<Work>, log: ${shared}, c: boolean): void { ${s} } }`, `function work(log: ${shared}, c: boolean): void { new Work(make(log)).go(log, c); }`] },
     { id: "local in a generic function", p: "a", write: s => [`function inner<T extends ImplicitlyCopyable>(log: ${shared}, c: boolean, u: T): void { let a = make(log); ${s} }`, `function work(log: ${shared}, c: boolean): void { inner<int32>(log, c, 1); }`] },
 ];
@@ -136,13 +136,17 @@ export const run = [`export function run(c: boolean): int32 { const log = new ${
 const ofAny = new Set(["loan", "second move", "on one path", "in a loop", "in the handler", "at the end of a block", "filled on one path"]);
 const any = text => text.replace(/\blook\(/g, "lookAny(").replace(/(.*)\btake\(/s, "$1takeAny(");
 
-export function* programs(every = 1) {
+export function* programs(every = 1, wait = false) {
     for (const [a, place] of places.entries()) for (const [b, [way, give]] of ways.entries()) for (const [c, [use, write]] of [...uses, ...(place.whole === undefined ? [] : around)].entries()) {
         if ((a + 3 * b + 5 * c) % every !== 0 || (place.any && !ofAny.has(use))) continue;
         const at = c >= uses.length ? place.whole : place.p;
         const lines = fill => {
             const middle = place.any ? write(at, "GIVE", fill) : write(at, give(place.p), fill);
-            return [...place.write(place.any ? any(middle).replace("GIVE", give(place.p)) : middle), ...run].join("\n");
+            const body = place.write(place.any ? any(middle).replace("GIVE", give(place.p)) : middle);
+            if (place.task && wait) return [body[0], body[1],
+                `export async function run(c: boolean): Task<int32> { const log = new ${shared}(new Atomic<int32>(0)); try { await later(copy(log), c); } catch { log.value.load(); } return log.value.load(); }`,
+            ].join("\n");
+            return [...body, ...run].join("\n");
         };
         const text = lines => [...needed(lines), lines].join("\n"), right = lines(`${place.p} = make(log);`);
         yield { name: [place.id, way, use].join(" / "), code: at === place.p && !at.includes(".") ? "LOCAL01" : "MOVE02", more: true,
@@ -152,10 +156,10 @@ export function* programs(every = 1) {
 
 // The right programs, `size` of them in one source. Each has a function `run…` with its number, which gives how many objects were made,
 // plus 1000 for each that was released, plus 1000000 for each that was released again.
-export function* sources(size, every) {
+export function* sources(size, every, wait = false) {
     let rows = [];
     const all = () => ({ source: [...declarations, ...rows.map(row => row.text)].join("\n"), rows });
-    for (const { name, lines } of programs(every)) {
+    for (const { name, lines } of programs(every, wait)) {
         const number = rows.length;
         rows.push({ name, call: `run${number}`, text: lines.replace(/\b(run|work|inner|steps|wait|later|Work)\b/g, `$1${number}`) });
         if (rows.length === size) {

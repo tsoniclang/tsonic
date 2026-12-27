@@ -15,12 +15,22 @@ const orders = {
 
 // The statements of a module in another order, or null if there is nothing to move.
 function moved(text, order) {
-    const file = ts.createSourceFile("module.ts", text, ts.ScriptTarget.Latest, true), rows = [...file.statements];
-    if (file.parseDiagnostics.length !== 0 || rows.length < 2) return null;
-    const next = order(rows), named = row => ts.isFunctionDeclaration(row) ? row.name?.text : undefined;
-    const left = new Map();
-    for (const row of rows) if (named(row) !== undefined) left.set(named(row), [...left.get(named(row)) ?? [], row]);
-    return next.map(row => named(row) === undefined ? row : left.get(named(row)).shift()).map(row => text.slice(row.getFullStart(), row.end)).join("\n") + "\n";
+    const file = ts.createSourceFile("module.ts", text, ts.ScriptTarget.Latest, true);
+    if (file.parseDiagnostics.length !== 0) return null;
+    const rows = [], left = new Map();
+    let start = 0;
+    for (const row of file.statements) {
+        if (ts.isExpressionStatement(row) && ts.isCallExpression(row.expression)
+            && ts.isIdentifier(row.expression.expression) && row.expression.expression.text === "attr") continue;
+        const name = ts.isFunctionDeclaration(row) ? row.name?.text : undefined;
+        const part = { name, text: text.slice(start, row.end) };
+        if (name !== undefined) left.set(name, [...left.get(name) ?? [], part]);
+        rows.push(part);
+        start = row.end;
+    }
+    if (rows.length < 2) return null;
+    const moved = order(rows).map(row => row.name === undefined ? row : left.get(row.name).shift());
+    return moved.map(row => row.text).join("\n") + "\n" + text.slice(start);
 }
 
 // What is found, without the places. A circle has a finding at each order, but at another of its members.
@@ -34,6 +44,9 @@ test("each order gives the same order of the same rows", () => {
     }
     assert.equal(moved("function f(): void {}\nconst a = 1;\nfunction f(x: int32): void {}", orders.reversed).replaceAll("\n", ""),
         "function f(): void {}const a = 1;function f(x: int32): void {}");
+    const attributed = 'attr(inline);attr(deprecated("a"));function a(): void {}const b = 1;attr(inline);';
+    assert.equal(moved(attributed, orders.reversed).replaceAll("\n", ""),
+        'const b = 1;attr(inline);attr(deprecated("a"));function a(): void {}attr(inline);');
 });
 
 test("a project with its declarations and modules in another order has the same outcome", async () => {

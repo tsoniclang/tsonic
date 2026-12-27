@@ -250,7 +250,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "true false true true false"
+              "gives": "true false true true false", "evaluation": "CODE03"
             }
           ]
         },

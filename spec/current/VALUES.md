@@ -45,14 +45,28 @@ classify over/underflow against the requested format or report a resource error.
   of a shift and of `**` receive the expected type of the result, whatever their form:
   `return (ready ? 1 : 0) | flags`. It never selects an overload by return type. Once a binding
   or computation has a type, it is not a literal at a subsequent use.
+- In `test ? first : second` an expected type takes precedence. Otherwise,
+  when just one arm is a numeric literal or a built-in calculation on
+  literals alone, it takes the numeric type of the other arm, as beside
+  an operator. This includes signs and parentheses. Nested choices resolve
+  from the inside out. Two literal arms keep their usual defaults. Both
+  arms must fit, even when the test is known.
 - Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
-- Floating formats are IEEE binary32 and binary64, round to nearest, ties
-  to even per operation. Preserve subnormals and signed zero. A finite
+- `float16` is IEEE binary16 with five exponent bits and ten fraction bits.
+  `bfloat16` has eight exponent bits and seven fraction bits. `float32`
+  and `float64` are IEEE binary32 and binary64. Each has a distinct type.
+  Each operation rounds to its own type, to nearest with ties to even.
+  The context and operator rules above apply at every width.
+  A target may contract a multiply and an addition or subtraction into
+  one operation if that is its default. For example, `a * b + c` may round
+  once or twice. Programs must not rely on the last digits across targets.
+  This does not change operand evaluation order or permit reassociation.
+  Preserve subnormals, signed zero, infinities and NaN. Do not flush
+  subnormals to zero. NaN payload bits are not observable. A finite
   literal overflowing to infinity is rejected. Underflow rounds normally.
-  No implicit contraction, flush to zero or fast-math reassociation. NaN
-  payload bits are not a source observation.
+  Literal and explicit conversions keep the rules in this document.
 
 ```ts
 const minimum: int32 = -2147483648;
@@ -114,6 +128,10 @@ or `await` directly before the left side is refused, as in TypeScript: write
 
 ## Explicit numeric conversions
 
+The [vector library](lld/target-access/29-simd.md) applies these conversions
+to each element of a cast. Part 29 specifies reduction order, saturation and
+when a floating multiply and add may fuse.
+
 The canonical scalar call `D(x)` requires exactly one numeric source. A
 bare integral token going directly into `D` must fit its requested integer
 destination; use an established source to intentionally narrow. An explicit
@@ -127,7 +145,14 @@ default. No conversions between boolean, string, identity and numbers.
 | Float | Integer | Truncate toward zero; fault if nonfinite or the truncated result is outside range. No saturation. |
 | Float | Float | Round in the requested format, preserving sign of zero and IEEE exceptional classes. Finite overflow in a conversion can produce infinity. |
 
-Counterexample: the integer 9,223,372,586,610,589,697 is one above the
+Round from the actual source. For example, `float16(1.0004882812500002)`
+rounds up to `1.0009765625`. Rounding first to `float32` would give the
+midpoint and the final result would be `1`. For `bfloat16`,
+`1.0039062500000002` similarly rounds up to `1.0078125`. A finite
+established integer such as `int32(65520)` converts to `float16`
+infinity. A literal required to fit directly in `float16` must be finite.
+
+The integer 9,223,372,586,610,589,697 is one above the
 midpoint between two adjacent binary32 values. Converting through binary64
 first produces the lower result, 9,223,372,036,854,775,808. Direct rounding
 produces 9,223,373,136,366,403,584. A backend must preserve the latter.

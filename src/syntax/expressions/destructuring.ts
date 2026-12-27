@@ -1,3 +1,4 @@
+import type { ReadExpression } from "../grammar/types.js";
 import { issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -13,7 +14,7 @@ import type { Scanner } from "../tokens/scan.js";
 import { tokenAssign, tokenColon, tokenComma, tokenLBrace, tokenName, tokenRBrace, tokenRBracket, tokenSpread } from "../tokens/terminals.js";
 
 // Reads a whole expression with its blocks. The grammar of statements supplies it.
-export type ReadExpression = (scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32) => boolean;
+
 
 class PartsReader {
     private scanner: mut<Scanner, scanner>;

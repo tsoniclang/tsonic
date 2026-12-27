@@ -482,7 +482,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 11 }]
+          "calls": [{ "call": "run", "with": [], "gives": 11, "evaluation": "CONST03" }]
         },
         {
           "name": "a-calculation-that-can-fail",

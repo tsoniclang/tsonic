@@ -20,19 +20,19 @@
           "library": true,
           "accepted": ["items", "order", "temporary", "left", "same"],
           "calls": [
-            { "call": "items", "with": [0], "gives": 567 },
-            { "call": "items", "with": [1], "gives": 567 },
-            { "call": "items", "with": [2], "gives": 567 },
-            { "call": "order", "with": [0, 9], "gives": 12223 },
-            { "call": "order", "with": [1, 9], "gives": 12223 },
-            { "call": "order", "with": [2, 9], "gives": 12223 },
-            { "call": "order", "with": [0, 1], "gives": 1223 },
-            { "call": "order", "with": [1, 1], "gives": 1223 },
-            { "call": "order", "with": [2, 1], "gives": 1223 },
-            { "call": "temporary", "with": [9], "gives": 125262738 },
-            { "call": "temporary", "with": [1], "gives": 125239 },
-            { "call": "left", "gives": 1223 },
-            { "call": "same", "throws": "bad" }
+            { "call": "items", "with": [0], "gives": 567, "evaluation": "CONST03" },
+            { "call": "items", "with": [1], "gives": 567, "evaluation": "CONST03" },
+            { "call": "items", "with": [2], "gives": 567, "evaluation": "CONST03" },
+            { "call": "order", "with": [0, 9], "gives": 12223, "evaluation": "CONST03" },
+            { "call": "order", "with": [1, 9], "gives": 12223, "evaluation": "CONST03" },
+            { "call": "order", "with": [2, 9], "gives": 12223, "evaluation": "CONST03" },
+            { "call": "order", "with": [0, 1], "gives": 1223, "evaluation": "CONST03" },
+            { "call": "order", "with": [1, 1], "gives": 1223, "evaluation": "CONST03" },
+            { "call": "order", "with": [2, 1], "gives": 1223, "evaluation": "CONST03" },
+            { "call": "temporary", "with": [9], "gives": 125262738, "evaluation": "CONST03" },
+            { "call": "temporary", "with": [1], "gives": 125239, "evaluation": "CONST03" },
+            { "call": "left", "gives": 1223, "evaluation": "CONST03" },
+            { "call": "same", "throws": "bad", "evaluation": "CONST03" }
           ]
         },
         {

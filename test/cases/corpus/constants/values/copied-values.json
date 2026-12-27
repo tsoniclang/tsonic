@@ -316,6 +316,39 @@
           "refused": [{"code": "DROP03", "at": "{ throw new Error(\"drop\"); }", "start": 44, "end": 72, "related": [{"at": "@drop end(this: mut<Bad>): void { throw …", "start": 12, "end": 72}]}]
         }
       ]
+    },
+    {
+      "rule": "each owned use of a computed array gets fresh list storage and a required calculation cannot read an input",
+      "cases": [
+        {
+          "name": "comptime-array-owned-storage",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "function make(): Row[1] { return [[9]]; }",
+            "function data(): Row[1] { return comptime(make()); }",
+            "export function read(): int32 {",
+            "    let a = data();",
+            "    a[0][0] = 4;",
+            "    const b = data();",
+            "    return a[0][0] + b[0][0];",
+            "}"
+          ],
+          "accepted": ["read"],
+          "calls": [{"call": "read", "gives": 13}]
+        },
+        {
+          "name": "comptime-array-owned-storage-refused",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "export function read(x: Row[1]): uint32 { return comptime(x)[0].count; }"
+          ],
+          "refused": [
+            {"code": "CONST03", "at": "comptime(x)", "start": 69, "end": 80, "related": [{"at": "x", "start": 78, "end": 79}]}
+          ]
+        }
+      ]
     }
   ]
 }

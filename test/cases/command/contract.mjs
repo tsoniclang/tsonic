@@ -48,10 +48,34 @@ export async function checkContract(command, folder) {
     report(command, folder);
     interruptions(command, folder);
     checks(command, folder);
+    reservations(command, folder);
     limits(command, folder);
 }
 
 function report(command, folder) {
+    test("an edited build resolves an input named by the target and the module once", async () => {
+        const at = join(folder, "one-input");
+        await write(at, {
+            ...sources,
+            "tsonic.json": sources["tsonic.json"].replace('"links": true', '"reads": "src/native.native"'),
+            "count.mjs": `import fs from "node:fs";
+                import { syncBuiltinESMExports } from "node:module";
+                const real = fs.realpathSync;
+                let count = 0;
+                fs.realpathSync = Object.assign((path, ...args) => {
+                    if (String(path).endsWith("/src/native.native")) count += 1;
+                    return real(path, ...args);
+                }, real);
+                syncBuiltinESMExports();
+                process.on("exit", () => console.log(count + " resolutions"));`,
+        });
+        const first = await command(at, ["build"]);
+        assert.equal(first.code, 0, first.errors);
+        await write(at, { "src/main.ts": sources["src/main.ts"].replace("3.0", "4.0") });
+        const next = await command(at, ["build"], { before: ["--import", pathToFileURL(join(at, "count.mjs")).href] });
+        assert.equal(next.code, 0, next.errors);
+        assert.match(next.output, /\n1 resolutions\n$/);
+    });
     test("a report reads a source once, also if the way to a limit names it hundreds of times", async () => {
         const at = join(folder, "reads");
         await write(at, {
@@ -178,7 +202,25 @@ function checks(command, folder) {
         const found = await command(cwd, ["check"], options);
         assert.deepEqual(await treeOf(cwd), before);
         assert.equal(found.code, 1);
-        assert.deepEqual(await command(cwd, ["build"], options), found);
+        assert.deepEqual(await command(cwd, ["build"]), found);
+        assert.deepEqual(await treeOf(cwd), before);
+    });
+}
+
+function reservations(command, folder) {
+    test("a build owns its new folder before inspecting the destination and releases it on error", async () => {
+        const cwd = join(folder, "reserve");
+        await write(cwd, sources);
+        assert.equal((await command(cwd, ["build"])).code, 0);
+        const before = await treeOf(cwd);
+        const run = mode => command(cwd, ["build"], { before: ["--import", faults], env: { ...process.env, FAULT_MODE: mode } });
+        const failure = await run("inspect");
+        assert.equal(failure.code, 3, failure.errors);
+        assert.match(failure.errors, /fault inspecting the destination/);
+        assert.deepEqual(await treeOf(cwd), before);
+        const built = await run("claim");
+        assert.equal(built.code, 0, built.errors);
+        assert.deepEqual(await treeOf(cwd), before);
     });
 
     test("of builds at the same time each one is complete or changes nothing", async () => {
@@ -187,7 +229,15 @@ function checks(command, folder) {
         assert.equal((await command(cwd, ["build"])).code, 0);
         const expected = await treeOf(cwd);
         const results = await Promise.all(Array.from({ length: 6 }, () => command(cwd, ["build"])));
-        for (const { code, errors: error } of results) assert.ok(code === 0 || /x\.new|x\.old/.test(error), error);
+        for (const { code, errors } of results) {
+            if (code === 0) continue;
+            if (code === 1) assert.match(errors, /^out\/x FILE04 out\/x\.(new|old) is there\./);
+            else {
+                // A competing build can finish between the failed mkdir and the check for its folder.
+                assert.equal(code, 3, errors);
+                assert.match(errors, /\bEEXIST\b.*\bout[/\\]x\.new\b/);
+            }
+        }
         assert.deepEqual(await treeOf(cwd), expected);
     });
 }

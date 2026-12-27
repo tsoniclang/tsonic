@@ -1,6 +1,10 @@
+import { Id } from "../../base/identity/id.js";
+import { Local } from "../../syntax/nodes/statement.js";
+import { localConst } from "../../syntax/tokens/operation-roles.js";
+import { LocalValue } from "../declarations/symbol.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
-import { is, type mut } from "../../platform/core.js";
+import { is, type mut, type uint32 } from "../../platform/core.js";
 import { Member, Unary } from "../../syntax/nodes/expression.js";
 import { valueNameRole } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
@@ -58,6 +62,23 @@ export class Resolution {
         this.decorators = new Table<Declaration, CoreDeclaration | null>();
         this.language = null;
         this.makes = false;
+    }
+
+    // A needed initializer can in turn read other immutable locals. Each local enters the queue once.
+    dependencies(this: mut<Resolution>, syntax: Syntax, first: uint32): void {
+        for (let i = first; i < this.inputs.required.count(); i += 1) {
+            const site = this.inputs.required.at(i);
+            const owner = this.owners.at(site);
+            if (owner !== null) this.required.insert(owner.position, 0, 0);
+            const data = syntax.production(site);
+            if (is<Local>(data) && !data.role.same(localConst)) continue;
+            const start = is<Local>(data) ? data.value.of(site) : site;
+            const end = syntax.subtreeEnd(start);
+            for (let n = start.position; n < end; n += 1) {
+                const value = this.values.at(new Id<Node>(n));
+                if (is<LocalValue>(value) && value.site.position < start.position) this.inputs.require(value.site, site);
+            }
+        }
     }
 
     callTarget(syntax: Syntax, call: NodeId): ValueBinding | null {

@@ -15,6 +15,23 @@ $ check --diagnostics 0
 ...
 = 2
 
+== help works before a package exists
+$ help
+> Set up the platform project yourself.
+> example init
+> In tsonic.json use "targets": ["x"]
+> https://tsonic.org/handbook/example/build/
+= 0
+- tsonic.json
+- tsconfig.json
+- src
+
+== help takes no further words
+$ help example
+! Usage: tsonic-x new   [--library NAME]
+...
+= 2
+
 == the version comes from the target
 $ --version
 > tsonic-x 1.0.0
@@ -324,4 +341,18 @@ $ check
 export function main(): void {}
 $ check
 ! tsonic.json:1:44 SET03 Only a package with a name has modules that others cannot import.
+= 1
+
+== a present exports object needs a module
+-- tsonic.json
+{ "targets": { "x": { "exports": {} } } }
+$ check
+! tsonic.json:1:23 SET03 At least one module has to be named.
+= 1
+
+== an exported module needs a function
+-- tsonic.json
+{ "targets": { "x": { "exports": {"src/greet.ts": []} } } }
+$ check
+! tsonic.json:1:35 SET03 At least one function has to be named.
 = 1

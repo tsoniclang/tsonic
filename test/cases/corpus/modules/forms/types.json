@@ -11,7 +11,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export interface I<T> { get(a: T): int32; }" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-requirement",
@@ -41,7 +41,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A = int32 | string;" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "same-default",
@@ -51,7 +51,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<K, V = K> = K | V | null;" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-default",
@@ -81,7 +81,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<T> = (a: T) => T | null;" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-alias",
@@ -124,7 +124,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-own-class",
@@ -302,7 +302,7 @@
             {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O & Copyable, _]>>(): void { }"}
           ],
           "roots": [["app","p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-entries",

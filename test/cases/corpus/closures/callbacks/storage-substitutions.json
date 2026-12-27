@@ -48,7 +48,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -103,7 +103,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -154,7 +154,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -206,7 +206,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -258,7 +258,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -311,7 +311,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -415,7 +415,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -467,7 +467,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -520,7 +520,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     }

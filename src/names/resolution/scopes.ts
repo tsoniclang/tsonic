@@ -1,10 +1,16 @@
+import { Member } from "../../syntax/nodes/expression.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { IdList } from "../../base/identity/list.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { issueATTR01, issueATTR02, issueCONST03 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
 import { chargeBinding } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, invalidRange, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../../syntax/tokens/leaves.js";
 import type { ParsedFile } from "../../syntax/events/file.js";
-import type { NameId, NodeId, NodeList } from "../../syntax/nodes/node.js";
+import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { ComputedFunction, Contract, ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import { Identifier } from "../../syntax/nodes/production.js";
@@ -14,29 +20,133 @@ import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
 import { astName, referenceName } from "../declarations/ast-source.js";
 import type { CoreDeclaration } from "../declarations/core.js";
-import { type Declaration, type DeclarationId, exported, nameId, spelling } from "../declarations/declaration.js";
+import { type Declaration, type DeclarationId, beside, exported, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
 import { stateLanguage } from "../declarations/language.js";
 import { parameters, takesRest, typeParameterCount } from "../bindings/inputs.js";
-import { Links } from "../modules/links.js";
+import { Links, MissingMember } from "../modules/links.js";
 import { Declarations, type OperatorGroup } from "../bindings/members.js";
 import { Resolution } from "../modules/resolution.js";
 import { Resolver } from "./resolve-names.js";
-import { DeclaredType, Family, firstSource, type InputSource, type StaticInput, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+import { BinderValue, ConstantValue, DeclaredType, Family, NamespaceValue, TypeBinder, firstSource, type InputSource, type StaticInput, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
 
 export class Bindings {
+    private dependent: PairIndex;
+    private uses: IdList<Node>;
     private tree: Syntax;
     private declared: Declarations;
     private rows: Resolution;
     private readonly symbols: Links;
 
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
+        this.dependent = new PairIndex();
+        this.uses = new IdList<Node>();
         this.tree = move(syntax);
         this.declared = move(declared);
         this.rows = move(rows);
         this.symbols = move(symbols);
+    }
+
+    // A dependent constant has no value independent of its enclosing class application.
+    associated(id: DeclarationId): DeclarationId | null {
+        return this.dependent.lookup(id.position, 0) === null ? null : this.parent(id);
+    }
+
+    memberAt(site: NodeId): DeclarationId | null {
+        const index = this.dependent.lookup(site.position, 1);
+        return index === null ? null : this.declarationAt(index);
+    }
+
+    // Intern a selected path from its constant and successive field names. Only the final selection is a demand.
+    memberSite(node: NodeId): NodeId | null {
+        const position = this.dependent.lookup(node.position, 2);
+        return position === null ? null : new Id<Node>(position);
+    }
+
+    private selection(this: mut<Bindings>, paths: mut<PairIndex>, root: DeclarationId, use: NodeId): void {
+        let site = use;
+        let identity = this.definition(root).position;
+        while (site.position !== 0) {
+            const parent = new Id<Node>(site.position - 1);
+            const data = this.tree.production(parent);
+            if (!is<Member>(data) || !data.receiver.of(parent).same(site)) break;
+            const key = nameId(this.tree, data.name.of(parent));
+            identity = paths.insert(identity, key.position, parent.position) ?? parent.position;
+            site = parent;
+        }
+        this.uses.append(site);
+        this.dependent.insert(site.position, 1, root.position);
+        this.dependent.insert(site.position, 2, identity);
+    }
+
+    memberUses(): borrow<IdList<Node>> { return this.uses; }
+
+    hasAssociated(): boolean { return this.dependent.count() !== 0; }
+
+    // Index the uses first. Forward references and chains then take one visit per edge.
+    associate(this: mut<Bindings>, reports: mut<Reports>): boolean {
+        let candidates = false;
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            const id = this.declarationAt(i);
+            if (!is<ModuleConstant>(this.tree.production(this.definition(id)))) continue;
+            const parent = this.parent(id);
+            if (parent !== null && this.typeCount(parent) !== 0) {
+                candidates = true;
+                break;
+            }
+        }
+        if (!candidates) return true;
+        let paths = new PairIndex();
+        let users = new PairIndex();
+        let counts = new Uint32Vector(this.count());
+        counts.extend(this.count());
+        let pending = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < this.tree.count(); i += 1) {
+            const site = new Id<Node>(i);
+            const value = this.reads(site) ? this.value(site) : this.inputSource(site);
+            if (is<ConstantValue>(value)) {
+                if (this.parent(value.owner) === null) continue;
+                const number = counts.at(value.owner.position);
+                users.insert(value.owner.position, number, i);
+                counts.replace(value.owner.position, number + 1);
+            }
+            if (!is<BinderValue>(value) && !is<TypeBinder>(this.typeTarget(site))) continue;
+            const owner = this.ownerOf(site);
+            if (owner !== null && is<ModuleConstant>(this.tree.production(this.definition(owner)))
+                && this.dependent.insert(owner.position, 0, 0) === null) pending.append(owner);
+        }
+        for (let index: uint32 = 0; index < pending.count(); index += 1) {
+            const constant = pending.at(index);
+            const definition = this.definition(constant);
+            this.dependent.insert(definition.position, 1, constant.position);
+            const parent = this.parent(constant);
+            if (parent === null) continue;
+            for (let j: uint32 = 0; ; j += 1) {
+                const use = users.lookup(constant.position, j);
+                if (use === null) break;
+                const site = new Id<Node>(use);
+                this.selection(paths, constant, site);
+                const owner = this.ownerOf(site);
+                if (owner === null) continue;
+                this.rows.required.insert(owner.position, 0, 0);
+                const outer = this.parent(owner);
+                const data = this.tree.production(this.definition(owner));
+                const local = outer !== null && outer.same(parent);
+                if (local && is<ModuleConstant>(data)) {
+                    if (this.dependent.insert(owner.position, 0, 0) === null) pending.append(owner);
+                } else if (!owner.same(parent) && (!local || beside(data))) {
+                    this.noOwner(site, constant, reports);
+                }
+            }
+        }
+        return !reports.stopped();
+    }
+
+    private noOwner(site: NodeId, constant: DeclarationId, reports: mut<Reports>): void {
+        const note = "This constant needs the static arguments of its class.";
+        reports.report(Finding.hinted(issueCONST03, this.tree.span(site), this.tree.span(this.nameNode(constant)), note));
     }
 
     // Adds a text of `code`, which sees the names of the file `home` and these type parameters. A name without a meaning has a
@@ -52,6 +162,13 @@ export class Bindings {
         if (data.names !== null) this.rows.inputs.surround(this.tree, data.names.of(definition), data.own, binders);
         let resolver = new Resolver(this.tree, this.declared, this.symbols, this.rows, reports);
         resolver.late(node, id.position);
+        if (this.hasAssociated()) {
+            for (let i = node; i < this.tree.count(); i += 1) {
+                const site = new Id<Node>(i);
+                const value = this.reads(site) ? this.value(site) : this.inputSource(site);
+                if (is<ConstantValue>(value) && this.associated(value.owner) !== null) this.noOwner(site, value.owner, reports);
+            }
+        }
         return id;
     }
 
@@ -78,6 +195,27 @@ export class Bindings {
 
     capture(arrow: NodeId, index: uint32): CaptureUse { return this.rows.captures.at(arrow, index); }
 
+    // A directive stands between declarations and has only the scope of its module.
+    private atModule(site: NodeId): ValueBinding | null {
+        const data = this.tree.production(site);
+        if (!is<Identifier>(data)) return null;
+        const name = this.tree.nameId(site, data);
+        const value = this.symbols.value(this.declared.heads, name, false);
+        if (value !== null || this.symbols.broken(name, false) || this.symbols.importedType(name) !== null) return value;
+        const language = this.declared.heads.language(this.tree, spelling(this.tree, site));
+        return language === null ? null : language.value;
+    }
+
+    attributeValue(site: NodeId): ValueBinding | null {
+        const data = this.tree.production(site);
+        if (!is<Member>(data)) return this.atModule(site);
+        const space = this.atModule(data.receiver.of(site));
+        if (!is<NamespaceValue>(space) || space.typeOnly) return null;
+        const name = spelling(this.tree, data.name.of(site));
+        const found = this.symbols.member(this.tree, this.declared.heads, space.module, name);
+        return found === null || is<MissingMember>(found) ? null : found.value;
+    }
+
     family(name: NameId): Family | null {
         const value = this.symbols.value(this.declared.heads, name, false);
         return is<Family>(value) ? value : null;
@@ -85,6 +223,19 @@ export class Bindings {
 
     overload(family: Family, position: uint32): DeclarationId {
         return this.declared.heads.families.at(family, position);
+    }
+
+    // Source order in the declaring scope, before any filtering by visibility or use.
+    overloadPosition(id: DeclarationId): uint32 {
+        const operator = this.operatorMethod(id);
+        const family = operator !== null ? operator.family
+            : this.parent(id) !== null ? this.siblings(id) : this.family(nameId(this.tree, this.nameNode(id)));
+        if (family !== null) {
+            for (let i: uint32 = 0; i < family.count(); i += 1) {
+                if (this.overload(family, i).same(id)) return i;
+            }
+        }
+        throw new Error("Missing declaration in overload family");
     }
 
     exportedValue(name: NameId): ValueBinding | null {
@@ -185,8 +336,23 @@ export class Bindings {
     wildcardOwner(site: NodeId): NodeId | null { return this.rows.inputs.wildcard(site); }
 
     staticBound(binder: NodeId): NodeId | null { return this.rows.inputs.staticBound(this.tree, binder); }
-    inputLocal(site: NodeId): boolean { return this.rows.inputs.local(site); }
+    inputLocal(site: NodeId): boolean { return this.rows.inputs.caller(site) !== null; }
+    inputCaller(site: NodeId): NodeId | null { return this.rows.inputs.caller(site); }
     hasInputCandidates(): boolean { return this.rows.inputs.hasCandidates(); }
+    beforeExtent(end: uint32): uint32 | null { return this.rows.inputs.before(end); }
+    // A long qualified name in a type is a path of selections. Its root can also be a module constant.
+    selectedConstant(site: NodeId): DeclarationId | null {
+        let node = site;
+        while (!this.reads(node)) {
+            const form = this.tree.production(node);
+            if (!is<Member>(form)) return null;
+            node = form.receiver.of(node);
+        }
+        const value = this.value(node);
+        return is<ConstantValue>(value) ? value.owner : null;
+    }
+
+    computedExtent(site: NodeId): boolean { return this.rows.inputs.computed(site); }
     extentArgument(site: NodeId): boolean { return this.rows.inputs.extent(site); }
     staticInput(site: NodeId): StaticInput | null { return this.rows.inputs.staticInput(this.tree, site); }
     inputSource(site: NodeId): InputSource | null { return this.rows.inputs.source(this.tree, site); }
@@ -305,7 +471,7 @@ export class Bindings {
     // Whether the node reads a value by its name.
     reads(node: NodeId): boolean {
         const data = this.tree.production(node);
-        return is<Identifier>(data) ? data.role.same(valueNameRole) : this.pointed(node);
+        return is<Identifier>(data) ? data.role.same(valueNameRole) || this.pointed(node) : this.pointed(node);
     }
 
     pointed(node: NodeId): boolean { return this.rows.pointed.lookup(node.position, 0) !== null; }
@@ -323,6 +489,17 @@ export class Bindings {
 
     requireValue(node: NodeId, reports: mut<Reports>): ValueBinding | null {
         const value = this.value(node);
+        if (is<CoreDeclaration>(value) && (value.isDirective() || value.marker() !== null)) {
+            reports.report(Finding.plain(value.isDirective() ? issueATTR01 : issueATTR02, this.tree.span(node), null));
+            return null;
+        }
+        if (is<Family>(value)) {
+            const slot = this.tree.items.placed(this.definition(value.first).position);
+            if (slot !== null && this.tree.items.at(slot).marker()) {
+                reports.report(Finding.plain(issueATTR02, this.tree.span(node), null));
+                return null;
+            }
+        }
         // The finding about a name behind a module is there already.
         if (value === null && !this.pointed(node)) return missingValue(this.tree, this.symbols, this.declared.heads, node, reports);
         return value;
@@ -350,5 +527,6 @@ export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mu
         tree.withdraw();
         declared.withdraw(tree.definitionCount());
     }
-    return new Bindings(move(tree), move(declared), move(rows), move(symbols));
+    let bindings = new Bindings(move(tree), move(declared), move(rows), move(symbols));
+    return bindings.associate(reports) ? move(bindings) : null;
 }

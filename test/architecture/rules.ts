@@ -14,6 +14,8 @@ export interface Rules {
     // Classes whose constants are compared by their label, each with the file that declares all of them. A repeated label
     // would make two choices of the language equal.
     readonly choices: ReadonlyMap<string, string>;
+    // Vocabulary positions also have a single owner. Their labels live in the spelling tables.
+    readonly positions?: ReadonlyMap<string, string>;
 }
 
 // The position of the folder, or -1. A file beside the folders comes after all of them.
@@ -98,11 +100,22 @@ function declaredIn(tree: ts.SourceFile, name: string): string | undefined {
 
 function checkChoice(rules: Rules, tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {
     const name = node.expression.getText(tree);
-    const owner = rules.choices.get(name);
+    const position = rules.positions?.get(name);
+    const owner = position ?? rules.choices.get(name);
     // Another class can have the same name in another file.
     if (owner === undefined || (declaredIn(tree, name) ?? owner) !== owner) return;
     assert.equal(tree.fileName, owner, name + " belongs to " + owner);
     const inputs: readonly ts.Expression[] = node.arguments ?? [];
+    if (position !== undefined) {
+        const input = inputs[0];
+        assert.ok(inputs.length === 1 && input !== undefined, name + " needs exactly one vocabulary position");
+        if (ts.isIdentifier(input) && input.text === "position" && name !== "Builtin") return;
+        assert.ok(ts.isNumericLiteral(input), name + " needs a vocabulary position");
+        const key = "position/" + Number(input.text);
+        assert.ok(!labels.has(key), "Duplicate vocabulary position " + input.text);
+        labels.add(key);
+        return;
+    }
     const texts = inputs.filter(row => ts.isStringLiteral(row));
     assert.ok(texts.length > 0, name + " needs a literal label");
     for (const [index, label] of texts.entries()) {
@@ -120,6 +133,20 @@ export function checkFunctions(file: string, source: string): void {
         ts.forEachChild(node, visit);
     }
     visit(tree);
+}
+
+// A declaration, its rules and its implementations form one unit in their folder.
+export function directUnits(files: readonly string[]): Map<string, Set<string>> {
+    const units = new Map<string, Set<string>>();
+    for (const file of files) {
+        const folder = posix.dirname(file);
+        const name = posix.basename(file).replace(/(?:\.(?:test|rules|tsonic|d))?\.[^.]+$/, "");
+        const entries = units.get(folder) ?? new Set<string>();
+        entries.add(name);
+        units.set(folder, entries);
+        assert.ok(entries.size <= 20, folder + " has " + entries.size + " units, limit 20");
+    }
+    return units;
 }
 
 // Read actual imports, including types, without interpreting the programs in test strings.
@@ -152,12 +179,28 @@ export function checkTestImports(files: string[], supplied: ReadonlySet<string>)
     }
 }
 
+// Target decisions walk the reached operations of Verified. A dense structural walk names its full extent.
+function checkWalk(file: string, node: ts.PropertyAccessExpression): void {
+    const use = node.parent;
+    if (ts.isCallExpression(use) && use.expression === node) return;
+    assert.notEqual(node.name.text, "reached", file + " must ask Verified.reached about an operation");
+    if (node.name.text !== "operations") return;
+    assert.ok(ts.isPropertyAccessExpression(use) && ts.isCallExpression(use.parent), file + " aliases operations");
+    if (use.name.text === "at") return;
+    const parent = use.parent.parent;
+    if (ts.isCallExpression(parent) && ts.isIdentifier(parent.expression) && parent.expression.text === "zeros") return;
+    assert.ok(ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name) && parent.name.text === "allOperations",
+        file + " must use Verified.nextReached or explicitly name allOperations");
+}
+
 // The files that this one imports. It throws at the first thing that breaks a rule.
 export function inspect(rules: Rules, file: string, source: string): string[] {
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    const reader = rules.folders.includes("emit") || /^program\/(targets|rows|loans|reads)\//.test(file);
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, reader, ts.ScriptKind.TS);
     const dependencies: string[] = [];
     const labels = new Set<string>();
     function visit(node: ts.Node): void {
+        if (reader && ts.isPropertyAccessExpression(node)) checkWalk(file, node);
         if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
             assert.fail(file + " needs an actual row type for " + node.name.text);
         }

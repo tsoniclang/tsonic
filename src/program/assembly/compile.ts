@@ -1,7 +1,9 @@
+import { checkedAttributes } from "./attributes.js";
+import { checkDevices } from "./device.js";
 import { Id } from "../../base/identity/id.js";
 import { Constants, Remains } from "../evaluation/constants.js";
 import { Bodies } from "../search/bodies.js";
-import type { InstanceId, ModuleConstantKey } from "../../core/storage/key.js";
+import type { ExternalKey, InstanceId, ModuleConstantKey } from "../../core/storage/key.js";
 import type { IdList } from "../../base/identity/list.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -14,11 +16,13 @@ import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/heade
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
 import { QuotedArguments } from "../../types/formation/quotations.js";
-import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../../types/rows/type-rows.js";
+import { declaredField } from "../../types/domains/steps.js";
+import { ClassType, ConstructorType, InterfaceType, Signature, type TypeRow } from "../../types/rows/type-rows.js";
 import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
-import { application, library, type Roots } from "../applications/entries.js";
+import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { application, library, publishAliases, type Roots } from "../applications/entries.js";
 import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
@@ -26,6 +30,7 @@ import { Order } from "../evaluation/prerequisites.js";
 import { Program, ProgramRows } from "../rows/program.js";
 import { checkRefused } from "../templates/remaining.js";
 import { Rounds } from "./rounds.js";
+import { prepareKernels } from "./kernels.js";
 import { lines, sites } from "../applications/sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
@@ -95,7 +100,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     const helpers = reachable(bindings, tasks, bodies, constants, reports);
     if (helpers === null) return null;
     let made = new Made();
-    if (!reports.hasErrors() && bindings.makes()) {
+    if (!reports.hasErrors() && (bindings.makes() || tasks.types().computes())) {
         const reader = bindings.syntax().file(roots.positions.at(0)).parsed.unit().key().instance;
         let rounds = new Rounds(bindings, tasks, bodies, constants, made);
         if (!rounds.run(reader, reports) && !reports.hasErrors()) return null;
@@ -118,6 +123,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         const entries = library(bindings, headers, roots, demand, reports);
         if (entries === null) return null;
         rows.entries = move(entries);
+        publishAliases(bindings, headers, roots, rows.aliases);
     }
     if (reports.stopped() || reports.hasErrors()) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
@@ -126,17 +132,18 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     if (!bodies.prove(bindings, headers, reports)) return null;
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
-    bodies.finish(0, headers, demand, rows, reports);
+    if (!bodies.finish(0, headers, demand, rows, reports)) return null;
     return reports.hasErrors() || reports.stopped() ? null : new Start(main, move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
     const syntax = bindings.syntax();
-    rows.addName(id, spelling(syntax, bindings.nameNode(id)));
+    const node = bindings.nameNode(id);
+    // Comparison-only forms have names but no sites in the emitted program.
+    rows.addName(id, spelling(syntax, node), syntax.outlined(node) ? null : new Origin(node, roleWritten));
 }
 
-// The name of each class with a constant and of everything that a closed type names, also if nothing has a value of that
-// type, as with the types of a file for all targets that is not in force.
+// Closed types, class constants and external members can name a class without a layout.
 function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
     for (let position: uint32 = 0; position < types.count(); position += 1) {
         const row = types.at(new Id<TypeRow>(position));
@@ -145,6 +152,19 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
         if (is<ClassType>(shape)) name(bindings, shape.declaration, rows);
         if (is<InterfaceType>(shape)) name(bindings, shape.declaration, rows);
         if (is<ConstructorType>(shape)) name(bindings, shape.declaration, rows);
+        if (is<Signature>(shape)) {
+            const binding = types.binding(shape.binding);
+            for (let i: uint32 = 0; i < binding.count(); i += 1) {
+                for (let j: uint32 = 0; j < binding.at(i).fieldCount(); j += 1) {
+                    const field = declaredField(binding.field(i, j));
+                    if (field !== null) name(bindings, field, rows);
+                }
+            }
+        }
+    }
+    for (let position: uint32 = 0; position < rows.externals.count(); position += 1) {
+        const owner = rows.externals.at(new Id<ExternalKey>(position)).declaringClass;
+        if (owner !== null) name(bindings, owner, rows);
     }
     for (let position: uint32 = 0; position < rows.moduleConstants.count(); position += 1) {
         const owner = rows.moduleConstants.at(new Id<ModuleConstantKey>(position)).owner;
@@ -170,5 +190,13 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
-    return new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
+    let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
+    const attributes = checkedAttributes(bindings, program.rows, reports);
+    if (attributes === null) return null;
+    program.attributes = move(attributes);
+    const kernels = prepareKernels(program, bindings, reports);
+    if (kernels === null) return null;
+    program.kernels = move(kernels);
+    if (!checkDevices(program, bindings, reports)) return null;
+    return move(program);
 }

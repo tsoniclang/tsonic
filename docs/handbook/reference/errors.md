@@ -23,7 +23,7 @@ Choose a wider [number type](../basics/numbers.md).
 export function price(): uint32 { return 350; }
 ```
 
-See [reading compiler errors](../start/diagnostics.md) for a report with several locations. The command also reports [limits](limits.md) and [target errors](targets.md) separately.
+See [reading compiler errors](../start/diagnostics.md) for a report with several locations. The command also reports [limits](limits.md) and [target errors](#target-errors) separately.
 
 ## Project inputs
 
@@ -103,7 +103,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `SIG12` | Stop the repeated construction of larger type arguments. |
 | `KIND01` | Choose the right kind of parameter and combine compatible requirements. |
 | `KIND02` | Match the number and kinds of parameters of the required type constructor. |
-| `KIND03` | Pass a [static value](../generics/values.md) of the declared type. |
+| `KIND03` | Supply a [static value](../generics/values.md) where a value is required. An integer can have any integer type if it fits. |
 | `BOUND01` | Check each requirement in the parameter's [bound](../generics/bounds.md). |
 | `IMPL01` | Provide the missing public instance method. |
 | `IMPL02` | Match the interface method's parameter, receiver and result contracts. |
@@ -172,6 +172,9 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 
 | Code | What to check |
 | --- | --- |
+| `ATTR01` | Place the [attribute](../compile-time/attributes.md) immediately before a declaration that accepts it. |
+| `ATTR02` | Check the marker, destination, member or parameter name and earlier requests for the same subject. |
+| `ATTR03` | Use constant arguments that select one signature and a unique name for each C symbol. |
 | `CONST01` | State a type so that inferring it no longer depends on itself. |
 | `CONST02` | Break the dependency between unfinished constant values. |
 | `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). |
@@ -230,6 +233,19 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `UNSAFE03` | Correct the argument that violates the operation's requirements. |
 | `UNKNOWN01` | Pass a scalar, null or a shareable library handle to [Unknown](../modules/unknown.md). |
 
+## Kernels
+
+The kernel checks apply to the [whole call path](../gpu/kernels.md), including on a host with no device.
+
+| Code | What to check |
+| --- | --- |
+| `KERNEL01` | Capture only device values. Keep loans, text, growable collections and owners with cleanup on the host. |
+| `KERNEL02` | Move a host operation out of the kernel or use a function with a device implementation. |
+| `KERNEL03` | Pass a named function or arrow whose identity is known at the call. |
+| `KERNEL04` | Make the whole group reach the [same barrier](../gpu/groups.md#reach-the-same-barrier), including through helpers and loops. |
+| `KERNEL05` | Avoid changing read-only storage. For an in-place update use [cells](../gpu/buffers.md#choose-an-access-mode) for every access. |
+| `KERNEL06` | Give the device feature or error message as constant text. |
+
 ## Cleanup and concurrency
 
 | Code | What to check |
@@ -248,3 +264,39 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `SUSPEND02` | Use `await` and `yield` only in functions that support them. |
 | `SUSPEND03` | End the borrow or release the lock before waiting. |
 | `SEND01` | Transfer only a value whose contents and cleanup can cross threads. |
+
+## Target errors
+
+For the platform rules and examples, see
+[JavaScript](../javascript/limits.md), [Mojo](../mojo/limits.md),
+[C#](../csharp/limits.md) and [Rust](../rust/limits.md).
+An internal error indicates a compiler failure. Include the source,
+command and compiler version in the report.
+
+| Code | What to check |
+| --- | --- |
+| `JS_ASYNC01` | Await the task, hand it to another owner or start background work. |
+| `JS_ASYNC02` | Put a value that a promise would unwrap into a record before returning or yielding it. |
+| `JS_ASYNC03` | Start the async sequence or transfer it to an owner that will. |
+| `JS_ATTR` | Move a native symbol or imported attribute to a file for a target that supports it. |
+| `JS_EXPORT` | Choose distinct export names and union members a JavaScript caller can distinguish. |
+| `JS_PROVIDER` | Check the native module path and the names it exports. |
+| `JS_LIMIT` | Check the reported limit and reduce the nesting of the selected types or statements. |
+| `JS_INTERNAL` | Report the compiler failure and the JavaScript generation step. |
+| `MOJO_VERSION` | Check the Mojo version in the project’s Pixi environment. |
+| `MOJO_DEPENDENCY` | Install the named native library in that environment. |
+| `MOJO_LINK` | Match the native signature, effects, conversions and type bounds. |
+| `MOJO_ATTRIBUTE` | Check the type’s layout or the [C entry point](../mojo/limits.md#use-native-attributes). |
+| `MOJO_EXPORT` | Check the selected module, function and [Mojo signature](../mojo/limits.md#use-a-public-type). |
+| `CSHARP_PROJECT` | Check the SDK project and restore output. For a missing or invalid pattern reader, reinstall the C# compiler. |
+| `CSHARP_VERSION` | Check the SDK, target framework and reference pack [selected for the project](../csharp/build.md). |
+| `CSHARP_METADATA` | Check that the referenced assemblies exist and can be read. |
+| `CSHARP_LINK` | Supply the matching native implementation, namespace and project reference. |
+| `CSHARP_EXPORT` | Check for a public name collision. Adapt the [first unsupported parameter or result](../csharp/limits.md#change-an-unsupported-signature). |
+| `CSHARP_ATTRIBUTE` | Check the [C signature](../csharp/limits.md#export-a-c-symbol) for `cname` or the [CLR declaration](../csharp/limits.md#give-metadata-a-distinct-owner) that receives the attribute. |
+| `CSHARP_INTERNAL` | Report a C# backend failure with the command, version, source and any reported offset. |
+| `RUST_VERSION` | Check the edition, minimum Rust version, runtime crate and documentation format. |
+| `RUST_LINK` | Check the Cargo entry, features, lockfile, type bounds and [native signature](../rust/limits.md#adapt-a-native-signature). |
+| `RUST_ATTRIBUTE` | Check the marker, its placement, alignment and any C calling convention. |
+| `RUST_EXPORT` | Select concrete functions once per module and check their [public types](../rust/limits.md#use-a-public-type). |
+| `RUST_INTERNAL` | Report the Rust compiler failure with the module and offset if available. |

@@ -68,7 +68,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 99}]
+          "calls": [{"call": "run", "gives": 99, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -339,7 +339,7 @@
           ],
           "library": true,
           "accepted": true,
-          "calls": [{"call": "f", "gives": 1}]
+          "calls": [{"call": "f", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "temporary-waits-2",

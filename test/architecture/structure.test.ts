@@ -15,6 +15,20 @@ test("front end layers own their data and depend only on earlier stages", () => 
     checkStructure(files);
 });
 
+test("readers of a verified body choose reached operations or all positions explicitly", () => {
+    const file = "program/targets/calls.ts";
+    const plain = "for (let i = 0; i < rows.operations.count(); i += 1) read(i)";
+    assert.throws(() => inspect(file, plain), /nextReached/);
+    assert.throws(() => rules.inspect({ ...frontend, folders: ["emit"] }, "emit/body.ts", plain), /nextReached/);
+    assert.throws(() => inspect(file, "const n = rows.operations.count(); while (i < n) i++"), /nextReached/);
+    assert.throws(() => inspect(file, "const rows = code.body.rows.operations"), /aliases operations/);
+    assert.throws(() => inspect(file, "read(code.facts.operations.at(id).reached)"), /Verified.reached/);
+    assert.throws(() => inspect(file, "if (!facts.reached) return"), /Verified.reached/);
+    inspect(file, "const allOperations = rows.operations.count(); for (let i = 0; i < allOperations; i++) read(i)");
+    inspect(file, "const marks = zeros(rows.operations.count()); if (code.reached(id)) read(code.nextReached(0))");
+    inspect("verify/checks/scan.ts", plain);
+});
+
 test("the import reader sees types, re-exports and literal imports outside test strings", () => {
     const example = 'import type { A } from "./a.js"; export * from "../b.js"; import("./c.js"); const text = `import "./d.js";`;';
     assert.deepEqual(rules.relativeImports("example.ts", example), ["./a.js", "../b.js", "./c.js"]);
@@ -83,18 +97,45 @@ test("each syntax choice has a unique reader label", () => {
 });
 
 test("standard spellings and their public domain labels are unique", () => {
-    const first = 'const small = new NumericDomain("int8", "Int8");';
+    const first = 'const small = new NumericSpelling("int8", "Int8");';
     const source = "names/declarations/standard.ts";
-    inspect(source, first + 'const medium = new NumericDomain("int16", "Int16");');
+    inspect(source, first + 'const medium = new NumericSpelling("int16", "Int16");');
     for (const second of ['"int8", "Int16"', '"int16", "Int8"']) {
-        assert.throws(() => inspect(source, first + "const other = new NumericDomain(" + second + ");"), /Duplicate/);
+        assert.throws(() => inspect(source, first + "const other = new NumericSpelling(" + second + ");"), /Duplicate/);
     }
-    const type = 'const array = new Library("Index", true, 1);';
+    const info = 'new LibraryInfo("Index", true, 1);';
+    assert.throws(() => inspect(source, info + info), /Duplicate/);
+    const type = 'const array = new Library(15);';
     assert.throws(() => inspect(source, type + type), /Duplicate/);
     assert.throws(() => inspect("names/declarations/core.ts", type), /belongs to/);
     assert.throws(() => inspect("names/declarations/core.ts", 'import { Library } from "./standard.js";' + type), /belongs to/);
     inspect("names/declarations/core.ts", 'import { Library } from "../../source/project.js";' + type);
     inspect("names/declarations/core.ts", "class Library { constructor(readonly name: string) {} }" + type);
+});
+
+test("type vocabulary positions follow the standard domains, libraries and builtins", () => {
+    const standard = readFileSync("src/names/declarations/standard.ts", "utf8");
+    const types = readFileSync("src/types/domains/domains.ts", "utf8");
+    const rows = [...(standard + types).matchAll(/export const (\w+) = (?:new Kind\()?new (NumericDomain|Library|Builtin)\((\d+)\)/g)];
+    const end = (name: string) => Number(standard.match(new RegExp("const " + name + ": uint32 = (\\d+)"))?.[1]);
+    const numbers = end("numericTypes"), families = end("standardTypes");
+    assert.ok(0 < numbers && numbers < families && families < rows.length && numbers <= 32);
+    for (const [index, [, name, group, position]] of rows.entries()) {
+        assert.equal(Number(position), index, name);
+        assert.equal(group, index < numbers ? "NumericDomain" : index < families ? "Library" : "Builtin", name);
+    }
+    assert.deepEqual(rows.slice(-2).map(row => row[1]), ["kindVariable", "kindApplication"]);
+    const labels = [...types.matchAll(/if \(kind\.same\((\w+)\)\) return "(\w+)";/g)];
+    assert.deepEqual(labels.map(row => row[1]), rows.slice(families).map(row => row[1]));
+    assert.equal(new Set(labels.map(row => row[2])).size, labels.length);
+    for (const [group, ctor] of [["NumericDomain", "NumericSpelling"], ["Library", "LibraryInfo"]]) {
+        const names = [...standard.matchAll(new RegExp("if \\(\\w+\\.same\\((\\w+)\\)\\) return new " + ctor, "g"))];
+        assert.deepEqual(names.map(row => row[1]), rows.filter(row => row[2] === group).map(row => row[1]));
+    }
+    assert.throws(() => inspect("base/a.ts", "new NumericDomain(0)"), /belongs to/);
+    assert.throws(() => inspect("types/domains/domains.ts", "new Builtin()"), /exactly one vocabulary position/);
+    assert.throws(() => inspect("types/domains/domains.ts", "new Builtin(1, 2)"), /exactly one vocabulary position/);
+    assert.throws(() => inspect("types/domains/domains.ts", "new Builtin(1); new Builtin(1)"), /Duplicate/);
 });
 
 test("signature dependencies run from validation through collection to formation", () => {

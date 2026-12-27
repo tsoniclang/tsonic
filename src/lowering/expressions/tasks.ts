@@ -24,7 +24,10 @@ export class Visit implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly mode: PassingMode | null;
 
-    constructor(id: ExpressionId, mode: PassingMode | null) {
+    readonly statement: boolean;
+
+    constructor(id: ExpressionId, mode: PassingMode | null, statement: boolean) {
+        this.statement = statement;
         this.id = id;
         this.mode = mode;
     }

@@ -1,5 +1,5 @@
 import { IdList } from "../../base/identity/list.js";
-import { issueBODY01, issueBODY02, issueFIELD07, issueSWITCH03 } from "../../diagnostics/codes.js";
+import { issueUNSAFE02, issueBODY01, issueBODY02, issueFIELD07, issueSWITCH03 } from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -19,7 +19,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../../syntax/tokens/operation-roles.js";
 import { Assignment, Block, Branch as If, Clause, DoLoop, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
     Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../../syntax/nodes/statement.js";
-import { kindVoid } from "../../types/domains/domains.js";
+import { kindMap, kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { appendRow, rowCount } from "../../platform/list.js";
 import { assign, declare } from "../statements/assignment.js";
@@ -33,7 +33,7 @@ import type { Bodies, Context, Output } from "../context/context.js";
 import { avoidable } from "../branches/endings.js";
 import { errorType } from "../branches/errors.js";
 import { closeGuard, closeScope, fail, go, jump, leave, openFinalizer, openHandler, step } from "../branches/exits.js";
-import type { ExpressionId } from "../rows/expressions.js";
+import { Element, type ExpressionId, View } from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
 import { errorName, thrown } from "../statements/failure.js";
 import { installations } from "../places/installation.js";
@@ -45,12 +45,12 @@ import { conclude, type Returned, type Unresolved, Way } from "../rows/returned.
 import { exits } from "../context/narrowing.js";
 import { Request } from "../choices/operands.js";
 import { settle } from "./settling.js";
-import { checkExpression } from "../expressions/spine.js";
+import { acknowledgedWrite, checkExpression } from "../expressions/spine.js";
 import { Cases } from "../statements/switches.js";
 import { ended, release } from "../branches/releases.js";
 import { refuseLocal } from "../inputs/static.js";
 import { elementType, ownInputs, refuse, suspension, YieldSite } from "../resources/suspension.js";
-import { type Action, asks, type Combine, Branch, Evaluation, Handler, Iteration, Loop, Protect, type Relaying, Return,
+import { type Action, asks, assigned, type Combine, Branch, Evaluation, Handler, Iteration, Loop, Protect, type Relaying, Return,
     Sequence, type Settling, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "../rows/statements.js";
 
 class Checker {
@@ -414,11 +414,25 @@ class Checker {
         if (data.role.same(evaluateRelay)) return this.relay(context, node, data, reports);
         if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) throw new Error("Expected a statement");
         const source = data.expression.of(node);
-        const value = context.bindings.syntax().production(source);
+        const access = acknowledgedWrite(context, source);
+        const write = access ?? source;
+        const value = context.bindings.syntax().production(write);
         if (is<Assignment>(value)) {
-            if (hasParts(context.bindings.syntax(), value.target.of(source))) return distribute(context, this.rows, source, value, reports);
-            if (settles(value.operator)) return settle(context, this.rows, source, value, reports);
-            return assign(context, this.rows, source, value, reports);
+            if (hasParts(context.bindings.syntax(), value.target.of(write))) return distribute(context, this.rows, write, value, reports);
+            let action: Store | Settling | Update | Extend | Combine | null;
+            if (settles(value.operator)) action = settle(context, this.rows, write, value, reports);
+            else action = assign(context, this.rows, write, value, reports);
+            if (access !== null && action !== null) {
+                const target = assigned(action);
+                const meaning = this.rows.expressions.at(target).meaning;
+                const place = is<View>(meaning) ? this.rows.expressions.at(meaning.base).meaning : meaning;
+                if (is<Element>(place) && context.headers.types().kind(this.rows.expressions.at(place.base).type).same(kindMap)) {
+                    reports.report(Finding.plain(issueUNSAFE02, context.bindings.syntax().span(source), null));
+                    return null;
+                }
+                this.rows.acknowledge(target);
+            }
+            return action;
         }
         const id = checkExpression(context, this.rows, new Request(source, null, false,false), reports);
         return id === null ? null : new Evaluation(id);

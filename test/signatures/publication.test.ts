@@ -8,7 +8,9 @@ import {
 } from "../owners/client.mjs";
 
 const dim = "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}";
-const chain = "type Outer=Inner;type Inner=Dim<size>;const size:uint32=4;" + dim;
+const chainFor = (value: string) => "type Outer=Inner;type Inner=Dim<size>;const size:" + value + ";" + dim;
+const chain = chainFor("uint32=4");
+const negative = chainFor("int32=-1");
 
 function prepare(text = chain) {
     const state = resolved(text);
@@ -62,11 +64,26 @@ test("a forward alias waits for its actual dependency and rejects early or repla
     assert.equal(result.typeAt(extent.site())?.position, size.position);
 });
 
-test("a wrong scalar domain fails the exact use and its dependent without a second diagnostic", () => {
-    const { bindings, headers, reports, syntax, key, request, answer, term } = prepare();
+test("a known int32 fits the uint32 input by its value", () => {
+    const { bindings, reports, key, request, answer, term, publish } = prepare(chainFor("int32=4"));
     const outer = key(0), inner = key(1);
     const extent = request(inner);
     const reply = PrerequisiteAnswer.constant(extent, bindings.declarationAt(2), term(4, domainInt32));
+    assert.equal(answer(inner, reply).finished()?.position, 1);
+    assert.equal(answer(outer, PrerequisiteAnswer.dependency(request(outer), inner)).finished()?.position, 0);
+    const fitted = term(4);
+    const result = publish();
+    const alias = result.at(bindings.declarationAt(0))?.alias();
+    assert.ok(alias);
+    assert.equal(result.types().argument(alias, 0).position, fitted.position);
+    assert.equal(reports.errorCount(), 0);
+});
+
+test("an out-of-range constant fails the exact use and its dependent without a second diagnostic", () => {
+    const { bindings, headers, reports, syntax, key, request, answer, term } = prepare(negative);
+    const outer = key(0), inner = key(1);
+    const extent = request(inner);
+    const reply = PrerequisiteAnswer.constant(extent, bindings.declarationAt(2), term(0xffff_ffff, domainInt32));
     const failed = answer(inner, reply);
     assert.equal(failed.failure()?.position, extent.site().position);
     assert.throws(() => answer(inner, reply), /Stale/);
@@ -74,8 +91,9 @@ test("a wrong scalar domain fails the exact use and its dependent without a seco
     assert.equal(through.failure()?.position, extent.site().position);
     assert.equal(reports.errorCount(), 1);
     const diagnostic = reports.rejection(syntax).diagnostics[0];
-    assert.equal(diagnostic?.code, "KIND03");
-    assert.equal(diagnostic?.site.start, chain.indexOf("size"));
+    assert.equal(diagnostic?.code, "CONST03");
+    assert.equal(diagnostic?.reason, "-1 does not fit uint32.");
+    assert.equal(diagnostic?.site.start, negative.indexOf("size"));
     assert.throws(() => headers.publish(reports), /Incomplete/);
 });
 
@@ -141,12 +159,12 @@ test("a delayed binder domain finishes independently of its declaration", () => 
 });
 
 test("failed admission while answering a request cannot produce an empty success", () => {
-    const { bindings, headers, reports } = resolved(chain, 0);
+    const { bindings, headers, reports } = resolved(negative, 0);
     const key = headers.dependency(bindings.declarationAt(1));
     assert.ok(key);
     const pending = headers.state(key).pending();
     assert.ok(pending);
-    const term = numericTerm(headers.editTypes(), domainInt32, new NumericBits(0, 4));
+    const term = numericTerm(headers.editTypes(), domainInt32, new NumericBits(0, 0xffff_ffff));
     const reply = PrerequisiteAnswer.constant(pending, bindings.declarationAt(2), term);
     const state = headers.complete(bindings, key, reply, reports);
     assert.equal(state.failure()?.position, pending.site().position);

@@ -88,7 +88,7 @@ export class Catalog {
 
     hasPackage(instance: string): boolean { return this.packages.lookup(instance) !== null; }
     count(): uint32 { return this.keys.count(); }
-    key(id: ModuleId): ModuleKey { return this.keys.at(id); }
+    key(id: ModuleId): borrow<ModuleKey, this> { return this.keys.at(id); }
 
     restrict(this: mut<Catalog>, id: ModuleId): void { this.restrictions.replace(id.position, 1); }
     restricted(id: ModuleId): boolean { return this.restrictions.at(id.position) !== 0; }

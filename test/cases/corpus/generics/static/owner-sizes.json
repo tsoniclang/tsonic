@@ -1,0 +1,538 @@
+{
+  "rules": [
+    {
+      "rule": "An instance uses its own static arguments when it calculates class constants for a field or signature.",
+      "cases": [
+        {
+          "name": "local-beside-class-result",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size = N * 2;",
+            "    echo(a: owned<int32[Ring.size]>): int32[Ring.size] {",
+            "        const n = N + 1;",
+            "        const scratch = new int32[n]();",
+            "        return move(a);",
+            "    }",
+            "}",
+            "export function run(): int32 { const pair: int32[2] = new Ring<1>().echo([3, 4]); return pair[0] + pair[1]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "local-beside-derived-size",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly base = N;",
+            "    static readonly size = Ring.base * 2;",
+            "    echo(a: owned<int32[Ring.size]>): int32[Ring.size] {",
+            "        const n = N + 1;",
+            "        const scratch = new int32[n]();",
+            "        return move(a);",
+            "    }",
+            "}",
+            "export function run(): int32 { const pair: int32[2] = new Ring<1>().echo([3, 4]); return pair[0] + pair[1]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "record-holding-class-array",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = N * 2;",
+            "    box(): { items: int32[Ring.size] } { const n = N+1; const scratch = new int32[n](); return { items: new int32[Ring.size]() }; }",
+            "}",
+            "export function run(): uint32 { const x = new Ring<2>().box(); return x.items.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "optional-class-array",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = N * 2;",
+            "    get(flag: boolean): int32[Ring.size] | null { const n = N+1; const scratch = new int32[n](); return flag ? new int32[Ring.size]() : null; }",
+            "}",
+            "export function run(): uint32 { const x = new Ring<3>().get(true); return x === null ? 0 : x.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6}]
+        },
+        {
+          "name": "function-returning-class-array",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = N * 2;",
+            "    make(): () => int32[Ring.size] { const n = N+1; const scratch = new int32[n](); return (): int32[Ring.size] => new int32[Ring.size](); }",
+            "}",
+            "export function run(): uint32 { const r = new Ring<4>(); const f = r.make(); return f().slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
+        },
+        {
+          "name": "loan-of-class-array",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = N * 2;",
+            "    see(a: int32[Ring.size]): borrow<int32[Ring.size], a> { const n = N+1; const scratch = new int32[n](); return a; }",
+            "}",
+            "export function run(): uint32 { const r = new Ring<2>(); const a: int32[4] = [1,2,3,4]; return r.see(a).slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "class-record-overload",
+          "source": [
+            "function show<K extends comptime<int32>>(): uint32 { return 1; }",
+            "function show<K extends comptime<uint32>>(): uint32 { return 2; }",
+            "class M<N extends comptime<uint32>> {",
+            "    static readonly s: { h: uint32 } = { h: N + 1 };",
+            "    pick(): uint32 { return show<M.s.h>(); }",
+            "}",
+            "export function run(): uint32 { return new M<4>().pick(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "method-escape-local-array",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size = N * 2;",
+            "    private make() {",
+            "        const n = N + 1;",
+            "        return new int32[n]();",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST03", "at": "make", "start": 87, "end": 91, "related": [{"at": "const n = N + 1;", "start": 104, "end": 120}]}]
+        },
+        {
+          "name": "method-escape-local-function",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size = N * 2;",
+            "    private make() {",
+            "        const n = N + 1;",
+            "        return (): int32[n] => new int32[n]();",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST03", "at": "make", "start": 87, "end": 91, "related": [{"at": "const n = N + 1;", "start": 104, "end": 120}]}]
+        },
+        {
+          "name": "exact-local-int32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const obj: { n: int32 } = { n: 2 };",
+            "    return show<obj.n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "exact-module-int32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "const obj: { n: int32 } = { n: 2 };",
+            "export function run(): int32 {",
+            "    return show<obj.n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "exact-nested-int32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const obj: { row: { n: int32 } } = { row: { n: 2 } };",
+            "    return show<obj.row.n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "exact-calculated-int32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const n: int32 = 2; const next = n + 1;",
+            "    return show<next>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "exact-local-uint32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const obj: { n: uint32 } = { n: 2 };",
+            "    return show<obj.n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "exact-module-uint32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "const obj: { n: uint32 } = { n: 2 };",
+            "export function run(): int32 {",
+            "    return show<obj.n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "exact-nested-uint32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const obj: { row: { n: uint32 } } = { row: { n: 2 } };",
+            "    return show<obj.row.n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "exact-calculated-uint32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const n: uint32 = 2; const next = n + 1;",
+            "    return show<next>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "field-and-constructor",
+          "source": [
+            "class Box<N extends comptime<uint32>> {",
+            "    readonly data: int32[Box.width];",
+            "    constructor(data: owned<int32[Box.width]>) { this.data = move(data); }",
+            "    static readonly width: uint32 = N * 2;",
+            "    read(i: uint32): int32 { return this.data[i]; }",
+            "}",
+            "export function pick(i: uint32): int32 {",
+            "    const small = new Box<1>([4, 5]);",
+            "    const large = new Box<2>([1, 2, 3, 4]);",
+            "    return small.read(i) * 10 + large.read(i + 2);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "pick", "with": [0], "gives": 43}, {"call": "pick", "with": [1], "gives": 54}]
+        },
+        {
+          "name": "input-and-result",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size = N * 2;",
+            "    echo(a: owned<int32[Ring.size]>): int32[Ring.size] { return move(a); }",
+            "}",
+            "export function small(): int32 {",
+            "    const row: int32[2] = new Ring<1>().echo([3, 4]);",
+            "    return row[0] + row[1];",
+            "}",
+            "export function large(): int32 {",
+            "    const row: int32[8] = new Ring<4>().echo([1, 2, 3, 4, 5, 6, 7, 8]);",
+            "    return row[0] + row[7];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "small", "with": [], "gives": 7}, {"call": "large", "with": [], "gives": 9}]
+        },
+        {
+          "name": "links-and-functions",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "const margin: int32 = 3;",
+            "function twice(n: int32): int32 { return n * 2; }",
+            "class Packet<N extends comptime<int32>> {",
+            "    static readonly size = twice(Packet.span) + margin;",
+            "    private static readonly span: int32 = N + 1;",
+            "    create(): uint8[Packet.size] { return new uint8[Packet.size](); }",
+            "    count(): uint32 { return length<Packet.size>(); }",
+            "}",
+            "export function first(): uint32 {",
+            "    const p = new Packet<0>();",
+            "    const a: uint8[5] = p.create();",
+            "    return a.slice(0).count + p.count();",
+            "}",
+            "export function second(): uint32 {",
+            "    const p = new Packet<2>();",
+            "    const a: uint8[9] = p.create();",
+            "    return a.slice(0).count + p.count();",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "first", "with": [], "gives": 10}, {"call": "second", "with": [], "gives": 18}]
+        },
+        {
+          "name": "caller-still-open",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly width = N * 2;",
+            "    buffer(): int32[Ring.width] { return new int32[Ring.width](); }",
+            "    read(a: int32[Ring.width]): uint32 { return a.slice(0).count; }",
+            "}",
+            "function read<N extends comptime<uint32>>(): uint32 {",
+            "    const item = new Ring<N>();",
+            "    const row = item.buffer();",
+            "    return item.read(row);",
+            "}",
+            "export function positive(): uint32 { return read<4>() + read<2>(); }",
+            "export function empty(): uint32 { return read<0>(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "positive", "with": [], "gives": 12}, {"call": "empty", "with": [], "gives": 0}]
+        },
+        {
+          "name": "interface",
+          "source": [
+            "interface Window<W extends comptime<uint32>> { read(a: int32[W]): uint32; }",
+            "class Ring<N extends comptime<uint32>> implements Window<Ring.width> {",
+            "    static readonly width = N * 2;",
+            "    read(a: int32[Ring.width]): uint32 { return a.slice(0).count; }",
+            "}",
+            "function capacity(window: Window<4>): uint32 { return window.read([9, 8, 7, 6]); }",
+            "export function run(n: uint32): uint32 { return capacity(new Ring<2>()) + n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "run", "with": [0], "gives": 4}, {"call": "run", "with": [3], "gives": 7}]
+        },
+        {
+          "name": "two-owner-names",
+          "source": [
+            "class Page<N extends comptime<uint32>> {",
+            "    static readonly size = N * 2;",
+            "    create(): int32[Page.size] { return new int32[Page.size](); }",
+            "}",
+            "class Pair<N extends comptime<uint32>> {",
+            "    static readonly size = N + 1;",
+            "    create(): int32[Pair.size] { return new int32[Pair.size](); }",
+            "}",
+            "export function first(): uint32 {",
+            "    const p: int32[6] = new Page<3>().create();",
+            "    const q: int32[4] = new Pair<3>().create();",
+            "    return p.slice(0).count * 10 + q.slice(0).count;",
+            "}",
+            "export function second(): uint32 {",
+            "    const p: int32[4] = new Page<2>().create();",
+            "    const q: int32[4] = new Pair<3>().create();",
+            "    return p.slice(0).count * 10 + q.slice(0).count;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "first", "with": [], "gives": 64}, {"call": "second", "with": [], "gives": 44}]
+        },
+        {
+          "name": "values-from-another-module",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { Kind as Table } from \"./kind\";",
+                "export function small(): uint32 {",
+                "    const row: uint8[3] = new Table<2>().buffer();",
+                "    return row.slice(0).count;",
+                "}",
+                "export function large(): uint32 {",
+                "    const row: uint8[7] = new Table<6>().buffer();",
+                "    return row.slice(0).count;",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "kind",
+              "logical": "kind.ts",
+              "text": [
+                "export class Kind<N extends comptime<uint32>> {",
+                "    static readonly size: uint32 = N + 1;",
+                "    buffer(): uint8[Kind.size] { return new uint8[Kind.size](); }",
+                "}"
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "small", "with": [], "gives": 3}, {"call": "large", "with": [], "gives": 7}]
+        },
+        {
+          "name": "nested-field",
+          "source": [
+            "class Packet<N extends comptime<uint32>> {",
+            "    static readonly dimensions = { shape: { width: N + 1 } };",
+            "    make(): int32[Packet.dimensions.shape.width] {",
+            "        return new int32[Packet.dimensions.shape.width]();",
+            "    }",
+            "}",
+            "export function empty(): uint32 { const a: int32[1] = new Packet<0>().make(); return a.slice(0).count; }",
+            "export function full(): uint32 { const a: int32[8] = new Packet<7>().make(); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "empty", "with": [], "gives": 1}, {"call": "full", "with": [], "gives": 8}]
+        },
+        {
+          "name": "independent",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly stride: uint32 = 4;",
+            "    read(): uint32 { return Ring.stride + N; }",
+            "}",
+            "export function first(): uint32 { return length<Ring.stride>(); }",
+            "export function more(): uint32 { return new Ring<6>().read(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "first", "with": [], "gives": 4}, {"call": "more", "with": [], "gives": 10}]
+        },
+        {
+          "name": "unbound-owner",
+          "source": [
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N * 2; }",
+            "export function bad(): uint32 { return length<Ring.size>(); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "start": 196,
+              "end": 205,
+              "at": "Ring.size",
+              "related": [{"start": 126, "end": 130, "at": "size"}]
+            }
+          ]
+        },
+        {
+          "name": "wrong-width",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size = N * 2;",
+            "    read(row: int32[Ring.size]): uint32 { return row.slice(0).count; }",
+            "}",
+            "export function bad(): uint32 {",
+            "    const row: int32[3] = [1, 2, 3];",
+            "    return new Ring<2>().read(row);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "start": 247,
+              "end": 250,
+              "at": "row",
+              "related": [{"start": 84, "end": 105, "at": "row: int32[Ring.size]"}]
+            }
+          ]
+        },
+        {
+          "name": "circle",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly x: uint32 = N + Ring.y;",
+            "    static readonly y: uint32 = Ring.x;",
+            "    create(): uint8[Ring.x] { return new uint8[Ring.x](); }",
+            "}",
+            "export function bad(): uint32 { const a = new Ring<2>().create(); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST02",
+              "start": 61,
+              "end": 62,
+              "at": "x",
+              "related": [{"start": 77, "end": 83, "at": "Ring.y"}, {"start": 117, "end": 123, "at": "Ring.x"}]
+            }
+          ]
+        },
+        {
+          "name": "negative",
+          "source": [
+            "class Packet<N extends comptime<int32>> {",
+            "    static readonly width = N - 1;",
+            "    make(): uint8[Packet.width] { return new uint8[Packet.width](); }",
+            "}",
+            "export function bad(): uint32 { const a = new Packet<0>().make(); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "start": 95,
+              "end": 107,
+              "at": "Packet.width",
+              "related": [{"start": 191, "end": 213, "at": "new Packet<0>().make()"}]
+            }
+          ]
+        },
+        {
+          "name": "class-extends",
+          "source": [
+            "class Base<N extends comptime<uint32>> { static readonly size = N * 2; }",
+            "class Child extends Base<2> { data: int32[Base.size]; }"
+          ],
+          "library": true,
+          "refused": [{"code": "SYN03", "start": 85, "end": 92, "at": "extends", "related": []}]
+        }
+      ]
+    }
+  ]
+}

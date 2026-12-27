@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: built for JavaScript and Mojo. [Section 10](#10-targets) specifies the representation for each target. Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
+See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use). [Section 10](#10-targets) specifies the representation for each target. Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 

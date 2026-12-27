@@ -1,3 +1,4 @@
+import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
@@ -7,7 +8,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Siblings } from "../../syntax/nodes/children.js";
-import { ComputedFunction, Constructor, Contract, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
+import { ComputedFunction, Constructor, Contract, ModuleConstant, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { restParameter } from "../../syntax/tokens/declaration-roles.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
@@ -82,6 +83,8 @@ export class Inputs {
     private sources: List<InputSource>;
     private formals: PairIndex;
     private extents: PairIndex;
+    private expressions: PairIndex;
+    required: NodeList;
     private wildcards: PairIndex;
     // The type parameter around a text, by the node that stands for it there.
     private outer: PairIndex;
@@ -97,6 +100,8 @@ export class Inputs {
         this.sources = createList<InputSource>();
         this.formals = new PairIndex();
         this.extents = new PairIndex();
+        this.expressions = new PairIndex();
+        this.required = new IdList<Node>();
         this.wildcards = new PairIndex();
         this.outer = new PairIndex();
     }
@@ -134,9 +139,11 @@ export class Inputs {
         const parent = syntax.containingDeclaration(owner.position);
         if (parent === null) return null;
         const member = syntax.production(syntax.definition(owner.position));
-        if (beside(member)) return null;
         const outer = this.variables.lookup(parent, name.position);
-        return outer === null ? null : rowAt(this.binders, outer);
+        if (outer === null) return null;
+        const binder = rowAt(this.binders, outer);
+        if (!beside(member)) return binder;
+        return is<ModuleConstant>(member) && this.staticBound(syntax, binder.declaration.site) !== null ? binder : null;
     }
 
     staticBound(syntax: Syntax, binder: NodeId): NodeId | null {
@@ -188,22 +195,39 @@ export class Inputs {
 
     add(this: mut<Inputs>, site: NodeId, source: InputSource, binder: NodeId | null): void {
         if (binder !== null) this.formals.insert(site.position, 0, binder.position);
-        if (is<LocalValue>(source)) this.locals.insert(source.site.position, 0, 0);
+        if (is<LocalValue>(source)) this.require(source.site, site);
         this.candidates.insert(site.position, 0, rowCount(this.sources));
         appendRow(this.sources, source);
     }
+
+    require(this: mut<Inputs>, local: NodeId, from: NodeId): void {
+        if (this.locals.insert(local.position, 0, from.position) === null) this.required.append(local);
+    }
+
+    expression(this: mut<Inputs>, syntax: Syntax, site: NodeId): void {
+        if (this.expressions.insert(site.position, 0, 0) !== null) return;
+        this.expressions.insert(syntax.subtreeEnd(site), 1, site.position);
+        this.required.append(site);
+    }
+
+    before(end: uint32): uint32 | null { return this.expressions.lookup(end, 1); }
+    computed(site: NodeId): boolean { return this.expressions.lookup(site.position, 0) !== null; }
 
     markExtent(this: mut<Inputs>, site: NodeId): void { this.extents.insert(site.position, 0, site.position); }
     extent(site: NodeId): boolean { return this.extents.lookup(site.position, 0) !== null; }
     pending(site: NodeId): boolean { return this.formals.lookup(site.position, 0) !== null; }
 
-    local(site: NodeId): boolean { return this.locals.lookup(site.position, 0) !== null; }
+    caller(site: NodeId): NodeId | null {
+        const from = this.locals.lookup(site.position, 0);
+        return from === null ? null : new Id<Node>(from);
+    }
 
     hasCandidates(): boolean {
-        return this.candidates.count() !== 0;
+        return this.candidates.count() !== 0 || this.expressions.count() !== 0;
     }
 
     staticInput(syntax: Syntax, site: NodeId): StaticInput | null {
+        if (this.computed(site)) return new StaticInput(null);
         if (this.extent(site)) return this.candidates.lookup(site.position, 0) === null ? null : new StaticInput(null);
         const target = this.formals.lookup(site.position, 0);
         if (target === null) return null;

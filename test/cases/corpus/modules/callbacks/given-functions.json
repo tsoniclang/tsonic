@@ -113,7 +113,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [" ! "], "gives": ["a!", "b!"]}]
+          "calls": [{"call": "run", "with": [" ! "], "gives": ["a!", "b!"], "evaluation": "CONST03"}]
         }
       ]
     },
@@ -252,7 +252,7 @@
             }
           ],
           "accepted": ["count"],
-          "calls": [{"call": "count", "gives": 12}]
+          "calls": [{"call": "count", "gives": 12, "evaluation": "CONST03"}]
         }
       ]
     }

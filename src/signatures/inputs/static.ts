@@ -2,8 +2,7 @@ import { is, type mut } from "../../platform/core.js";
 import { NegativeArgument } from "../../syntax/nodes/type-syntax.js";
 import { openExtent, type StaticAtom, staticTrueArgument, staticFalseArgument, staticMagnitude } from "../../syntax/tokens/leaves.js";
 import { chargeLiteral } from "../../diagnostics/dimensions.js";
-import { domainFloat32, domainFloat64 } from "../../names/declarations/standard.js";
-import { kindBoolean, numeric } from "../../types/domains/domains.js";
+import { floating, kindBoolean, numeric } from "../../types/domains/domains.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -25,7 +24,7 @@ export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, d
         return types.kind(domain).same(kindBoolean) ? types.constant(truth(form.same(staticTrueArgument))) : null;
     }
     const kind = numeric(types.kind(domain));
-    if (kind === null || kind.same(domainFloat32) || kind.same(domainFloat64)) return null;
+    if (kind === null || floating(kind)) return null;
     const negative = is<NegativeArgument>(form);
     const text = is<NegativeArgument>(form) ? form.magnitude.of(node) : node;
     const span = syntax.span(text);

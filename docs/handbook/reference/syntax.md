@@ -101,10 +101,10 @@ For [overloads](../functions/overloads.md), write one body per declaration. A ge
 | Read nested fields | `const { size: { width = 1 } } = row` | [Supply a default](../functions/destructuring.md#use-a-default) |
 | Assign | `n += 1`, `n++`, `n ??= 0` | [Update a place](operators.md#update-a-place) |
 | Assign several places | `[a, b] = [b, a]`, `({ name: row.name } = item)` | [Prepare all values first](../functions/destructuring.md#assign-several-places) |
-| Test | `if (ready) send(); else wait();` | [Conditions](../functions/conditions.md) |
-| Repeat | `while (ready) step();`, `do step(); while (ready);` | [Loops](../functions/loops.md) |
-| Count | `for (let i = 0; i < 3; i++) step();` | Omit the test for an unconditional loop |
-| Visit | `for (const { key, value } of stock) save(key, value);` | [Iteration](../functions/for-of.md) |
+| Test | `if (ready) { send(); } else { wait(); }` | [Conditions](../functions/conditions.md) |
+| Repeat | `while (ready) { step(); }`, `do { step(); } while (ready);` | [Loops](../functions/loops.md) |
+| Count | `for (let i = 0; i < 3; i++) { step(); }` | Omit the test for an unconditional loop |
+| Visit | `for (const { key, value } of stock) { save(key, value); }` | [Iteration](../functions/for-of.md) |
 | Jump | `break`, `continue`, `break rows`, `continue rows` | [Loop labels](../functions/labels.md) |
 | Match a value | `case -1:`, `case limit:`, `default:` | [Switch cases](../functions/switch.md) |
 | Match a type | `case is<Item>:`, `case has<{ price: int32 }>:`, `case null:` | [Type cases](../functions/switch.md#cover-all-the-types) |
@@ -163,7 +163,9 @@ class Book {
 export function total(): int32 {
     const book = new Book(16);
     let sum = 0;
-    for (const ticket of move(book).items()) sum += ticket;
+    for (const ticket of move(book).items()) {
+        sum += ticket;
+    }
     return sum;
 }
 ```

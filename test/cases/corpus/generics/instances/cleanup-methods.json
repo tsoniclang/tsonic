@@ -107,19 +107,6 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 1 }]
-        },
-        {
-          "name": "an-error-of-a-release",
-          "turn": true,
-          "source": [
-            "import { later as tick } from \"./turn\";",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "class Box<T> { @drop end(this: mut<Box<T>>): void { const t = bad(); } }",
-            "export function run(): int32 { try { const x = new Box<int32>(); } catch { return 1; } return 2; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 1 }]
         }
       ]
     },
@@ -534,7 +521,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 0}, {"call": "run", "with": [false], "gives": 1}]
+          "calls": [{"call": "run", "with": [true], "gives": 0, "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": 1, "evaluation": "CONST03"}]
         }
       ]
     }

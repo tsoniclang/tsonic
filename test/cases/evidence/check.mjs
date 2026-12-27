@@ -42,6 +42,14 @@ function compare(required, seen) {
 function controls(api, required) {
     const added = definitions('\nexport const fresh = new ConversionRule("Unobserved");').required;
     assert.throws(() => compare(added, required), /Missing forms Conversion\/Unobserved/);
+    const computed = { library: true, source: [
+        "function size<N extends comptime<uint32>>(): uint32 { const k = N + 1; const a = new int32[k](); return a.slice(0).count; }",
+        "export function run(): uint32 { return size<3>(); }",
+    ] };
+    const closed = namesFor(api, computed, ["run"]);
+    assert.ok(closed.has("Kind/kindArray") && !closed.has("Kind/kindStaticValue"));
+    const { program } = api.checkSource(build(api, projectOf(computed)));
+    assert.throws(() => api.observeOpenSize(program), /Open type in a closed body/);
     const seen = namesFor(api, { library: true, source: [
         "interface Shape { count(): int32; other(): int32; }",
         "class Box implements Shape { count(): int32 { return 1; } other(): int32 { let y = 1; while (y < 3) y += 1; return y; } }",

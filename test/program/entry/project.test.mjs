@@ -85,6 +85,22 @@ test("mutual recursion reserves each function once and stops at the instance lim
     assert.equal(limited.limit.dimension, "instances");
 });
 
+test("an instance limit shows the recursive call and each request that led to it", () => {
+    const text = [
+        "function total<N extends comptime<int32>>(): int32 {",
+        "    if (N === 0) return 0;",
+        "    const next = N - 1;",
+        "    return N + total<next>();",
+        "}",
+        "export function run(): int32 { return total<4>(); }",
+    ].join("\n");
+    const { limit } = check({ "entry.ts": text }, { instances: 8 });
+    assert.equal(limit.dimension, "instances");
+    assert.equal(limit.operation, "specialization");
+    const path = limit.trail.map(site => text.slice(site.start, site.end));
+    assert.deepEqual(path, [...Array(8).fill("total<next>()"), "total<4>()", "run"]);
+});
+
 test("two uninitialized reads have distinct primary sites and the same declaration", () => {
     const text = "export function run(): int32 {let y: int32; return y + y;}";
     const result = check({ "entry.ts": text });

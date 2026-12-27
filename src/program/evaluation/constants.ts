@@ -1,6 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../../core/storage/constant.js";
+import { AggregateConstant, type Constant, type ConstantId, FilledConstant, ScalarConstant } from "../../core/storage/constant.js";
 import { type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { issueCONST03 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
@@ -34,7 +34,7 @@ import { argumentFailure, type Evaluations, failure, memberFailure } from "./out
 import { ProgramRows } from "../rows/program.js";
 import { check, generic, request, symbolic } from "../applications/translation.js";
 import { textField, typesField } from "../../typing/expressions/computed.js";
-import { Answers } from "../projection/answers.js";
+import { Answers, answerKey } from "../projection/answers.js";
 import { Values, Writer } from "./values.js";
 import type { Waiting } from "../search/waiting.js";
 
@@ -101,11 +101,15 @@ export class Execution {
 
     // An earlier request already paid for this value.
     private supply(this: mut<Execution>, headers: Headers, position: uint32): boolean {
-        const term = position < this.requests.count() ? headers.term(this.requests.at(position)) : null;
+        const application = this.requests.application(position);
+        const key = application === null ? null : application.key;
+        const term = key === null ? (position < this.requests.count() ? headers.term(this.requests.at(position)) : null)
+            : headers.calculated(this.requests.site(this.bindings, position).position, key.owner, key.actuals.domain);
         if (term === null) return false;
         const type = headers.types().staticDomain(term);
         if (type === null) throw new Error("Missing domain of an earlier value");
         const row = new ScalarConstant(type, headers.types().staticValue(term));
+        if (application !== null) this.calls.answers.learn(position, row.value.bits);
         const id = this.rows.constants.add(row);
         this.results.ready.insert(position, 0, id.position);
         return true;
@@ -294,9 +298,17 @@ export class Execution {
             const syntax = this.bindings.syntax();
             const site = this.place(headers, position);
             if (is<Escaped>(result)) {
+                let requests = createList<Span>();
                 const application = this.requests.application(position);
-                const selection = application === null ? null : application.site;
-                reports.report(failure(syntax, site, done.machine.trail(result.trail), result, selection));
+                let caller = this.bindings.inputCaller(this.requests.site(this.bindings, position));
+                while (caller !== null) {
+                    appendRow(requests, syntax.span(caller));
+                    caller = this.bindings.inputCaller(caller);
+                }
+                if (application !== null) appendRow(requests, application.site);
+                const use = this.requests.use(position);
+                if (use !== null) appendRow(requests, use);
+                reports.report(failure(syntax, site, done.machine.trail(result.trail), result, requests));
             } else {
                 const blocked = is<Prohibited>(result) ? memberFailure(this.bindings, headers, site, done.machine, result)
                     ?? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
@@ -371,7 +383,12 @@ export class Execution {
     private note(this: mut<Execution>, headers: mut<Headers>, position: uint32, value: ConstantId): void {
         const scalar = position === this.requests.end() ? null : this.scalar(value);
         if (scalar === null) return;
-        if (this.requests.application(position) !== null) {
+        const application = this.requests.application(position);
+        if (application !== null) {
+            const key = application.key;
+            const node = this.requests.site(this.bindings, position);
+            const known = headers.editTypes().constant(scalar);
+            headers.supply(node.position, key.owner, key.actuals.domain, known);
             this.calls.answers.learn(position, scalar.bits);
             return;
         }
@@ -477,17 +494,17 @@ export class Execution {
         return !reports.hasErrors();
     }
 
-    // Copying the value here leaves the constant table of an unused function untouched.
-    answers(headers: Headers, rows: ProgramRows): Answers {
+    // Aggregates already have a published row. Other operands enter the program only with the body that uses them.
+    answers(headers: Headers): Answers {
         let answers = new Answers();
         for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
             if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null || this.outlined(i)) continue;
             const site = this.requests.site(this.bindings, i);
             const id = this.results.value(i);
             const inner = this.rows.constants.at(id);
-            const value = is<AggregateConstant | FilledConstant>(inner) ? rows.constants.at(this.results.relocate(id)) : inner;
+            const value: ConstantId | Constant = is<AggregateConstant | FilledConstant>(inner) ? this.results.relocate(id) : inner;
             const owner = this.requests.application(i);
-            answers.add(site, value, owner === null ? null : owner.key);
+            answers.add(site, value, owner === null ? null : answerKey(this.bindings, site, owner.key));
         }
         return move(answers);
     }
@@ -562,7 +579,7 @@ export class Constants {
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
         if (!execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);
-        demand.answers = execution.answers(headers, rows);
+        demand.answers = execution.answers(headers);
         if (!this.requests.review(demand.bindings, headers, reports)) return false;
         bodies.settle();
         return true;

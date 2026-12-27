@@ -132,7 +132,7 @@
           ],
           "library": true,
           "accepted": ["f","run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
         },
         {
           "name": "flag-and-null",
@@ -146,7 +146,7 @@
           ],
           "library": true,
           "accepted": ["f","run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
         },
         {
           "name": "the-other-arms",
@@ -160,7 +160,7 @@
           ],
           "library": true,
           "accepted": ["f","run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
         },
         {
           "name": "the-other-arms-in-a-loop",
@@ -174,7 +174,7 @@
           ],
           "library": true,
           "accepted": ["f","run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
         },
         {
           "name": "not-the-arm-or-flag",
@@ -188,7 +188,7 @@
           ],
           "library": true,
           "accepted": ["f","run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
         },
         {
           "name": "a-choice-of-two-tests",
@@ -202,7 +202,7 @@
           ],
           "library": true,
           "accepted": ["f","run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
         },
         {
           "name": "three-tests",
@@ -216,7 +216,7 @@
           ],
           "library": true,
           "accepted": ["f","run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -314,7 +314,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 101 }]
+          "calls": [{ "call": "run", "with": [], "gives": 101, "evaluation": "CONST03" }]
         },
         {
           "name": "beside-a-flag",

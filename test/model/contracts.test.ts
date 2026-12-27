@@ -1,5 +1,5 @@
 import {
-    ModuleId, ModuleKey, NodeId, TypeId, UnitSource, decodeSource, leftValue, newSpan,
+    ModuleId, ModuleKey, NodeId, TypeId, SourcePaths, UnitSource, decodeSource, leftValue, newSpan,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -27,7 +27,7 @@ test("a module key is two scalar strings in the order of their characters, not d
     assert.equal(key.compare(new ModuleKey("ac", "c", 0)), -1);
     assert.equal(new ModuleKey("a", "😃", 0).compare(new ModuleKey("a", "\ue000", 0)), 1);
     const text = leftValue(decodeSource(new TextEncoder().encode("ok"), 2));
-    const unit = new UnitSource(new ModuleId(7), key, "a.ts", "p/a.ts", text, null);
+    const unit = new UnitSource(new ModuleId(7), key, new SourcePaths("a.ts", "p/a.ts"), text, null);
     assert.equal(unit.id().position, 7);
     assert.equal(unit.key().module, "c");
     assert.equal(unit.text().matches(0, 2, "ok"), true);

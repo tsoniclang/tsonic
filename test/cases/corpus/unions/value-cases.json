@@ -155,7 +155,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [1], "gives": 1 }, { "call": "run", "with": [2], "gives": 2 }]
+          "calls": [{ "call": "run", "with": [1], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [2], "gives": 2, "evaluation": "CONST03" }]
         },
         {
           "name": "in-a-loop-with-labels",

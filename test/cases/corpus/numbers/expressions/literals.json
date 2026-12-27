@@ -4,6 +4,22 @@
       "rule": "IEEE literal conversion rounds once, including halfway, carry, signed zero and the subnormal boundary",
       "cases": [
         {
+          "name": "signed-zero-and-a-rounded-single-retain-their-bits",
+          "source": [
+            "const single: float32 = -0.0;",
+            "const wide: float64 = -0.0;",
+            "const fraction: float32 = 0.1;",
+            "const tiny: float32 = 1.40129846e-45;",
+            "export function run(): boolean {",
+            "    if (1.0 / single >= 0.0 || 1.0 / wide >= 0.0) return false;",
+            "    return float64(fraction) > 0.1 && tiny > 0.0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        },
+        {
           "name": "ieee-literal-conversion-rounds-once-1",
           "source": "export function value():float32{return 9223372586610589697;}export function main(): void {}",
           "library": true,

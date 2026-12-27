@@ -123,7 +123,7 @@
           "name": "ends-with-method-of-a-bound",
           "source": "interface Stop { stop(): never; }export function f<S extends Stop>(s: S): boolean { s.stop(); }",
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "ends-with-method-of-an-interface-value",

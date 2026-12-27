@@ -1,25 +1,22 @@
 # tsonic
 
-The command `tsonic` starts the compiler of a target for the language [Tsonic](https://github.com/tsoniclang/tsonic). It contains no compiler.
+The `tsonic` script starts the native compiler installed in your project. Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler.
+
+In a new project choose one backend. For JavaScript run
 
 ```sh
+npm init -y
 npm install --save-dev tsonic @tsonic/javascript
-npx tsonic js new
-npx tsonic js build
+npx tsonic new js
+npx tsonic check
+npx tsonic build
 ```
 
-`tsonic js build` starts `tsonic-js build`, with the same arguments, input, output and exit code. Without this package, `npx tsonic-js build` does the same.
+For Mojo follow the [platform setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/mojo/build.md) and install `@tsonic/mojo` instead. Use `npx tsonic new mojo`. The command generates source files. Run the command printed by the build to compile them with Mojo.
 
-The program `tsonic-TARGET` is taken from `node_modules/.bin` of the current folder or of a folder above it, and otherwise from the search path. If there is none, the exit code is 2.
+Use `npx tsonic --help` for commands and `npx tsonic help js` for JavaScript setup. If npm skipped the host package, run `npm install --include=optional` on the build machine. See [installation](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/start/install.md).
 
-| Target | Package |
-| --- | --- |
-| `js` | [`@tsonic/javascript`](https://github.com/tsoniclang/tsonic-js) |
-
-The [handbook](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/README.md) describes the language and the commands.
-
-Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests.
-
-## License
-
-See [LICENSE](LICENSE).
+For C# install `@tsonic/csharp` and run `npx tsonic new csharp`.
+For Rust install `@tsonic/rust` and run `npx tsonic new rust`.
+Follow the printed setup instructions before running `npx tsonic build`.
+Use the printed platform command to compile the generated source.

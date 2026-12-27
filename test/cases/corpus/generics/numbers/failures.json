@@ -210,7 +210,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [214, 321] }]
+          "calls": [{ "call": "run", "gives": [214, 321], "evaluation": "CONST03" }]
         },
         {
           "name": "a-conversion-out-of-range",
@@ -224,7 +224,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [214, 321] }]
+          "calls": [{ "call": "run", "gives": [214, 321], "evaluation": "CONST03" }]
         }
       ]
     }

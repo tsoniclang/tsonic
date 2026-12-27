@@ -14,8 +14,10 @@ import { CallableHeader } from "../types/publication.js";
 export class Specialization implements ImplicitlyCopyable {
     readonly enclosing: Environment | null;
     readonly callable: Environment | null;
+    readonly locals: Environment | null;
 
-    constructor(enclosing: Environment | null, callable: Environment | null) {
+    constructor(enclosing: Environment | null, callable: Environment | null, locals: Environment | null) {
+        this.locals = locals;
         this.enclosing = enclosing;
         this.callable = callable;
     }
@@ -25,7 +27,10 @@ export class Specialization implements ImplicitlyCopyable {
     }
 
     project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
-        return new Actuals(this.enclosing, this.callable).project(headers, template, site, reports);
+        const result = new Actuals(this.enclosing, this.callable).project(headers, template, site, reports);
+        const locals = this.locals;
+        if (locals === null || result === null || !headers.types().open(result)) return result;
+        return headers.project(locals, result, reports, site);
     }
 
     signature(bindings: Bindings, headers: mut<Headers>, template: CallableHeader, site: Span, reports: mut<Reports>): CallableHeader | null {
@@ -57,8 +62,8 @@ export class Application implements ImplicitlyCopyable {
             enclosing = headers.receiver(owner, reports, site);
             if (enclosing === null) return null;
         }
-        if (argumentsList.count() === 0) return new Specialization(enclosing, null);
+        if (argumentsList.count() === 0) return new Specialization(enclosing, null, null);
         const parameters = headers.bind(this.declaration, argumentsList, reports, site);
-        return parameters === null ? null : new Specialization(enclosing, parameters);
+        return parameters === null ? null : new Specialization(enclosing, parameters, null);
     }
 }

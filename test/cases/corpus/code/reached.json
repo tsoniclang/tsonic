@@ -9,7 +9,7 @@
             "function f<T>():int32{return (()=>code<()=>int32>({text:\"() => 4\",types:[]}))()();}",
             "export function run():int32{return f<int32>();}"
           ],
-          "accepted": ["run"], "calls": [{"call": "run", "gives": 4}]
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 4, "evaluation": "CODE03"}]
         },
         {
           "name": "collected-codeNested", "library": true,
@@ -17,7 +17,7 @@
             "function f<T>():int32{return (()=>(()=>code<()=>int32>({text:\"() => 4\",types:[]}))())()();}",
             "export function run():int32{return f<int32>();}"
           ],
-          "accepted": ["run"], "calls": [{"call": "run", "gives": 4}]
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 4, "evaluation": "CODE03"}]
         },
         {
           "name": "collected-second4", "library": true,
@@ -70,7 +70,7 @@
             "export function run():int32{return code<()=>int32>({text:false&&last()===2?\"()=>1\":\"()=>5\",types:[]})();}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 5 }]
+          "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }]
         },
         {
           "name": "reach-an-unused-function-from-a-constant",

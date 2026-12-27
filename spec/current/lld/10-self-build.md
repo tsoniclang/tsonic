@@ -2,9 +2,27 @@
 
 The compiler and the JavaScript backend are Tsonic projects. The compiler checks and emits its own sources, and the result does the same again. This file says which steps there are, what is compared, and what is measured. Commands are in the rebuild guides of [the frontend](../../../docs/guide/rebuild.md) and of the backend.
 
+## Native commands
+
+The 0.3.0 release includes four native compilers and their libraries on
+Linux x64 and Apple silicon. The Mojo toolchain builds the JavaScript and
+Mojo commands from Mojo output. The .NET 11 SDK builds the C# command
+with NativeAOT. Rust 1.98 builds the Rust command with Cargo.
+The npm [launcher](21-command.md#12-installation-with-npm) remains a script.
+The compiler's build route does not select the target of a user's program.
+
+The [C# compiler project](https://github.com/tsoniclang/tsonic-csharp/blob/main/docs/design/lld/01-output.md#3-names-and-source-locations)
+groups generated methods by module. It disables the trim, AOT and
+single-file analyzers and retains the IL checks at publication.
+
+Each compiler must reproduce its own output from the same sources as
+its bootstrap before release. Compare the complete generated tree,
+including the manifest. See [release archives](21-command.md#release-archives)
+for the installation and host checks.
+
 ## 1. Files
 
-The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.
+The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. For releases on Apple silicon, prepare `dist` for the frontend and each backend and assemble the portable command sources on Linux x64, then compile and package the native commands on the Mac. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.
 
 The recovery guide uses the scripts of each pinned checkout. The historical target has its scripts directly under `scripts`. Only the metadata for repacking is read from the current sibling `tsonic-js`.
 
@@ -12,13 +30,15 @@ No stage of the compiler knows about the self build. There is no option and no b
 
 | File | Owns | Does not |
 | --- | --- | --- |
+| `scripts/editor.mjs` | turn staged library sources into editor declarations, preserving overloads (part 21) | compiler lookup and runtime execution |
 | `scripts/frontend-project.mjs` | writes the project of the frontend: sources, contracts of the platform modules | compile |
 | `scripts/platform/verify.mjs` in `tsonic-js` | compares the platform files with their recorded digests and exported names | build a project |
 | `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |
 | `scripts/build.mjs`, `bootstrap/build.mjs`, `bootstrap/build.d.mts` | the build: `dist` from `src`, with the released compiler. `build.mjs` of `bootstrap` is also what a backend imports to read the sources. | decide what a backend gets |
+| `bootstrap/target-sources.mjs` | reads a target root in path order, adds the four text functions of `src/platform/format.ts` and maps its frontend imports | native implementations |
 | `bootstrap/sources.mjs` | the list of the source files | their contents |
 | `bootstrap/declarations.mjs` | the functions of the platform with their rules, for the released compiler and for this one | implement one |
-| `bootstrap/statements.mjs` | the short form of the rules of a function, and the calls of the interface for it | check a rule |
+| `bootstrap/statements.mjs` | `nameAll` receives the instance and module together and translates compact function rules into interface calls | check a rule |
 | platform/catalog | The declarations and operations supplied by the host | Read a project |
 | `bootstrap/catalog.mjs` | compiles `src/platform/catalog.ts` before everything else | |
 | `bootstrap/project.mjs` | the frontend as a project: files, roots, limits, findings as text | write files |
@@ -34,7 +54,8 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
-| `scripts/handbook.mjs` | compiles and runs the code of the handbook. | |
+| `scripts/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |
+| `scripts/handbook-native.mjs` | shared Tsonic caller for native targets, local C# and Rust projects, builds and execution | selecting examples or expected outcomes |
 | `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
@@ -42,6 +63,8 @@ The path of a compiler file follows the [module map](README.md#compiler-modules)
 A test client imports frontend files by paths relative to the client. The platform declarations in memory have paths under `src/platform` just like files on disk. The structure test in each repository resolves each relative import, re-export and literal dynamic import in the test files against its own folder. Tsonic files can be named without the ending or with `.js`. A declaration file resolves such an import to another declaration file. Other explicit endings, including `.mjs` in the test driver, are used as written. The imported file must be on disk, a declaration of the platform or a source supplied under that path by the application runner. The reader gets the exact paths from the runner. The test client in `test/owners/views.mjs` loads the generated index from the build folder and stays beside `test/owners/client.mjs`. The same reader in `test/architecture/rules.ts` checks both repositories.
 
 `test/architecture/modules.ts` reads the map and the file owners in the parts. The structure tests compare them with all source files, including the entry and the platform catalog. They check the module imports, the public boundary, and the order of layers, including type imports and re-exports. A cycle of permitted imports is a defect even if no pair of files forms a cycle. The checks cover an unlisted file, a private file used from another module, a forbidden import within a layer and a cycle. Section 10 of the high-level design governs folder names, direct units and repeated first words.
+
+The shared inspector in `test/architecture/rules.ts` checks the readers of verified bodies in `program/targets` and the backends. It refuses a direct read of the entry fact and a raw operation count as a loop bound, including a count saved in a local variable. A structural walk over every row names the bound `allOperations`. Allocation of a dense table still uses the full row count. These checks apply after verification, when the fact is available.
 
 ## 2. Generations
 
@@ -57,6 +80,14 @@ Each step runs in a new process and writes a new folder. Generation 1 shows that
 Equal generations do not prove that the output is right. A fault that both the compiler and its output have is not visible in the bytes. So generation 1 also runs the client of the catalog and the case corpus, with the outcomes of [cases](12-cases.md).
 
 ## 3. Rules
+
+The build entry exports `targetSources`, `formats` and `targetInputs`. Each
+backend supplies its own root. The helper lists its `src` files and the
+in-memory format declarations in path order and maps each distinct
+`@folder/name` once. The rules and the operation offsets used at bootstrap
+come from the same declarations. Only the released compiler needs a
+`uint32` import. Compute offsets after selecting that header. Preserve
+the contract bytes and the digest of each existing generation.
 
 - A source of the compiler is not changed to avoid a defect of the compiler. A source that a language rule refuses is changed, and the commit names the rule.
 - A cause that the self build finds gets a case in the corpus, with a source of a few lines, before or with its correction. The self build is too large to show a cause.
@@ -76,7 +107,9 @@ A page teaches one feature. It starts with the simplest use, describes the compl
 
 ### Examples
 
-A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The checker uses these forms:
+A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The same example runs on all four targets unless a fence selects one with `target="js"`, `target="mojo"`, `target="csharp"` or `target="rust"`. Put the JavaScript form first. A project can have shared source and different files or commands for each target. For each target, select the shared fences and those naming that target, then check the project as a unit. Every fence of a checked example belongs to at least one complete project. Unrecognized targets and incomplete projects fail the check. Keep the expected answer with the example.
+
+The checker uses these forms:
 
 | Example | Check |
 | --- | --- |
@@ -84,15 +117,29 @@ A TypeScript fence starts with `ts` and attributes in braces. An attribute value
 | `{file="total.ts" call="total()" throws="No prices"}` | Build and run the call. It must throw with exactly this message. |
 | `{file="total.ts" result="compiles"}` | The compiler accepts the package. |
 | `{file="total.ts" refused="LOCAL01"}` | The compiler refuses it with the listed codes in order, separated by spaces. The following `errors` block shows the source lines and actual messages. |
-| `{file="main.ts" prints="Tea\nCoffee\n"}` | Select this file as the application entry, build, then run with Node in the package folder. Require exit status zero and exactly this standard output, including the final line feed. Each `\n` represents one line feed. |
+| `{file="main.ts" prints="Tea\nCoffee\n"}` | Select this file as the application entry, build and run the program in the package folder. Require exit status zero and exactly this standard output, including the final line feed. Each `\n` represents one line feed. |
 | `{file="main.ts" entry="main" refused="ENTRY02"}` | Select this file as the application entry for a refusal or a `result="compiles"` check. Without an explicit entry these checks use a library. |
 | `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
 
 In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
 
-For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js` and `json` blocks with the same project have paths relative to the package folder. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
+For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js`, `mojo`, `csharp`, `rust` and `json` blocks with the same project have paths relative to the package folder. Mark a JavaScript file or `package.json` for JavaScript, a Mojo file for Mojo, a C# file for C# and a Rust file for Rust. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
 
-`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Every page shows its own files, including those of packages it supplies for a command example. For each example, the checker links only the imported libraries from `TSONIC_NODE_JS`, `TSONIC_GLOBALS_JS` or `TSONIC_JSON` (by default the sibling folders `node-js`, `globals-js` and `libs/json`) into the example’s own package and reports a missing library by name. No downloaded code is needed.
+`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the Mojo driver. `--target=csharp` and `--target=rust` use the same `scripts/handbook-native.mjs` driver with the selected compiler. Each run reports the number of examples checked, the number for other targets alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. All runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
+
+An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are sibling folders with the lowercase target name, for example `node-rust` and `globals-rust`. The packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
+
+For C# and Rust the driver uses the corresponding `TSONIC_CSHARP_COMMAND` or
+`TSONIC_RUST_COMMAND`. Set `TSONIC_CSHARP_RUNTIME` for the bootstrap command and
+`TSONIC_RUST_RUNTIME` to the staged runtime crate. Prepare native project
+references from the packages of the example. Use local SDK and Cargo inputs.
+When the example puts the C# companion in a subfolder, place the shared
+source files and their rules beside it and use the printed entry path.
+JavaScript checks kernels and discovers no devices. Mojo executes them on supported Linux hardware. C# and Rust must reject each of the thirteen GPU examples at
+the import. Check the diagnostic codes in order and the named GPU modules.
+The expected refusals belong to the example data in the runner.
+
+Each JavaScript call runs in a new process. For native targets, put the calls of a page in one application, with a folder per project. Run native files with path-dependent names in separate applications so their names stay unchanged. A generated caller checks the same values and failures in the order written. If a group fails, run each of its projects separately to locate the error. Entries, refusal checks and command projects stay separate.
 
 ### Coverage
 

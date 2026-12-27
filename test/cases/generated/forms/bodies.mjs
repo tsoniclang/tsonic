@@ -61,7 +61,8 @@ const rows = [
 
 export class Body {
     // `index` is the number of the function, `kind` is "plain", "async" or "sequence".
-    constructor(random, index, copyable, kind) {
+    constructor(random, index, copyable, kind, fixture) {
+        this.fixture = fixture;
         this.random = random;
         this.index = index;
         this.copyable = copyable;
@@ -197,7 +198,7 @@ export class Body {
             const use = this.random.of(["if (flip(log)) break;", "", `yield ${name};`, "break;"]);
             block.add(`for (const ${name} of `, callee, `${inputs}) { note(log, ${name}); ${use} } }`);
         } else if (this.random.below(4)) block.add(`const ${name} = await `, callee, `${inputs}; note(log, ${name}); }`);
-        else block.add(`const ${name} = `, callee, `${inputs}; ${this.random.of(["await none();", "", "await none(); await none();"])} }`);
+        else block.add(`const ${name} = `, callee, `${inputs}; ${this.random.of(["await none();", "", "await none(); await none();"])}${this.fixture.await(name)} }`);
     }
 
     closures(block, number) {
@@ -227,7 +228,10 @@ export class Body {
     later(block) {
         const leave = this.kind === "sequence" ? "if (flip(log)) return;" : "if (flip(log)) return 3;";
         const use = this.random.of(["break;", "", leave, "continue;"]), name = this.name();
-        block.add(this.random.of([`const ${name} = later<⟨T⟩>(make());`, `for (const one of parts<⟨T⟩>(make())) { note(log, one); ${use} }`]));
+        const started = this.fixture.boundary && this.kind !== "async"
+            ? `const ${name} = started(parts<⟨T⟩>(make()));`
+            : `const ${name} = later<⟨T⟩>(make());${this.fixture.await(name)}`;
+        block.add(this.random.of([started, `for (const one of parts<⟨T⟩>(make())) { note(log, one); ${use} }`]));
     }
 
     exchange(block) {

@@ -10,7 +10,7 @@ An abstract syntax tree, or AST, describes the structure of a type or an express
 
 ```ts {file="name.ts" call='unit()' gives='"uint16"'}
 function basic(type: TypeAst): string {
-    if (is<BasicType>(type)) return type.name;
+    if (is<BasicType>(type)) { return type.name; }
     throw new Error("Expected a basic measurement type");
 }
 
@@ -27,9 +27,13 @@ An `ArrayType` describes a fixed array by its length and element type. The eleme
 
 ```ts {file="array.ts" call='row()' gives='"4 uint8"'}
 function describe(type: TypeAst): string {
-    if (!is<ArrayType>(type)) throw new Error("Expected a fixed array");
+    if (!is<ArrayType>(type)) {
+        throw new Error("Expected a fixed array");
+    }
     const item = ast(type.element);
-    if (!is<BasicType>(item)) throw new Error("Expected a basic element");
+    if (!is<BasicType>(item)) {
+        throw new Error("Expected a basic element");
+    }
     return `${type.length} ${item.name}`;
 }
 
@@ -42,7 +46,9 @@ A `ListType` also has an `element` but no fixed length. A `MapType` has referenc
 
 ```ts {file="map.ts" call='indexKind()' gives='"string to a list"'}
 function describe(type: TypeAst): string {
-    if (!is<MapType>(type)) throw new Error("Expected a map");
+    if (!is<MapType>(type)) {
+        throw new Error("Expected a map");
+    }
     const key = ast(type.key);
     const value = ast(type.value);
     if (is<BasicType>(key) && is<ListType>(value)) {
@@ -62,14 +68,18 @@ A `UnionType` keeps `null` in the flag `absent`. Its list `members` contains the
 
 ```ts {file="union.ts" call='choices()' gives='"int32, string, absent"'}
 function describe(type: TypeAst): string {
-    if (!is<UnionType>(type)) throw new Error("Expected a union");
+    if (!is<UnionType>(type)) {
+        throw new Error("Expected a union");
+    }
     let names: string[] = [];
     for (const member of type.members) {
         const part = ast(member);
-        if (!is<BasicType>(part)) throw new Error("Expected a basic type");
+        if (!is<BasicType>(part)) {
+            throw new Error("Expected a basic type");
+        }
         names.add(part.name);
     }
-    if (type.absent) names.add("absent");
+    if (type.absent) { names.add("absent"); }
     return names.join(", ");
 }
 
@@ -86,7 +96,7 @@ A helper with `TypeAst` in its signature runs in the compiler. A function that r
 
 ```ts {file="runtime.ts" refused="AST01 AST01"}
 function basic(type: TypeAst): string {
-    if (is<BasicType>(type)) return type.name;
+    if (is<BasicType>(type)) { return type.name; }
     throw new Error("Expected a basic type");
 }
 
@@ -110,7 +120,9 @@ The compiler follows public fields, elements, keys, values and union members. An
 
 ```ts {file="unsupported.ts" refused="AST02"}
 function fields(type: TypeAst): uint32 {
-    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    if (!is<RecordType>(type)) {
+        throw new Error("Expected a record");
+    }
     return type.fields.count;
 }
 
@@ -128,7 +140,9 @@ Use a description of the data you want to examine. A list of strings is supporte
 
 ```ts {file="supported.ts" call='count()' gives='1'}
 function fields(type: TypeAst): uint32 {
-    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    if (!is<RecordType>(type)) {
+        throw new Error("Expected a record");
+    }
     return type.fields.count;
 }
 

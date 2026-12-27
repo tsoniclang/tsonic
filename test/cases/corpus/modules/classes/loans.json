@@ -89,7 +89,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 18}]
+          "calls": [{"call": "run", "gives": 18, "evaluation": "CONST03"}]
         }
       ]
     }

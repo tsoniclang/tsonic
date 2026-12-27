@@ -12,7 +12,7 @@ A loop can read a fixed array, a list or a slice. Write `const` for the current 
 export function sum(): int32 {
     const minutes: int32[] = [20, 15, 10];
     let total = 0;
-    for (const entry of minutes) total += entry;
+    for (const entry of minutes) { total += entry; }
     return total;
 }
 ```
@@ -22,13 +22,15 @@ Even when the item is unused, changing the source would invalidate that borrow.
 ```ts {file="append.ts" refused="LOAN02"}
 export function extend(): void {
     let prices: int32[] = [100, 200];
-    for (const price of prices) prices.add(price);
+    for (const price of prices) {
+        prices.add(price);
+    }
 }
 ```
 
 ```errors
-for (const price of prices) prices.add(price);
-                            ^ LOAN02 This access conflicts with a loan that is still live.
+prices.add(price);
+^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
 Build a second list or use an [index loop](loops.md#update-an-element-by-index) with a fixed end.
@@ -52,13 +54,13 @@ The item binding must use `const`. TypeScript also accepts `let` here.
 ```ts {file="binding.ts" refused="SYN03"}
 export function sum(): int32 {
     let total = 0;
-    for (let n of [2, 4]) total += n;
+    for (let n of [2, 4]) { total += n; }
     return total;
 }
 ```
 
 ```errors
-for (let n of [2, 4]) total += n;
+for (let n of [2, 4]) { total += n; }
      ^ SYN03 expected Const found let The next token does not match the required syntax.
 ```
 
@@ -83,7 +85,7 @@ Each character is a Unicode scalar value of type `uint32`. A character outside t
 ```ts {file="text.ts" call='characters()' gives='3'}
 export function characters(): int32 {
     let count = 0;
-    for (const character of "a🍎b") count++;
+    for (const character of "a🍎b") { count++; }
     return count;
 }
 ```
@@ -114,7 +116,7 @@ export function letters(): string {
     seen.add("a");
     seen.add("b");
     let order = "";
-    for (const letter of seen) order += letter;
+    for (const letter of seen) { order += letter; }
     return order;
 }
 ```
@@ -131,7 +133,7 @@ function* jobs(): Sequence<int32> {
 
 export function first(): int32 {
     const queue = jobs();
-    for (const job of move(queue)) return job;
+    for (const job of move(queue)) { return job; }
     return 0;
 }
 ```
@@ -154,7 +156,7 @@ class Row implements Indexed<int32> {
 
 export function last(): int32 {
     let number = 0;
-    for (const item of new Row()) number = item;
+    for (const item of new Row()) { number = item; }
     return number;
 }
 ```
@@ -187,7 +189,7 @@ export function summary(): string {
     const totals = inventory(lines);
     let report = "";
     for (const { key, value } of totals) {
-        if (report !== "") report += ", ";
+        if (report !== "") { report += ", "; }
         report += `${key} ${value}`;
     }
     return report;

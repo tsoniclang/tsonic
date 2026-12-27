@@ -166,7 +166,8 @@ A nonzero magnitude below 0.000001 or at least 10²¹ uses an exponent. Special 
 
 ```ts {file="scale.ts" call="scale(0)" gives='"1e-7 0.000001 1e+21 Infinity -Infinity NaN"'}
 export function scale(zero: float64): string {
-    return `${1e-7} ${1e-6} ${1e21} ${1.0 / zero} ${-1.0 / zero} ${zero / zero}`;
+    return `${1e-7} ${1e-6} ${1e21} ` +
+        `${1.0 / zero} ${-1.0 / zero} ${zero / zero}`;
 }
 ```
 

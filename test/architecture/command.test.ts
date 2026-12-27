@@ -73,7 +73,9 @@ test("the files and functions of the command are as short as those of the compil
 
 // A target gives its name, and a library is found by the settings of a package.
 test("the command names no target and no library", () => {
-    const named = /^(js|cil|mojo|rust)$|\btsonic-(js|cil|mojo|rust)\b|^(node|js):|^@|\b(npm|nuget)\b/i;
+    const named = /^(js|cil|mojo|rust)$|\btsonic-(js|cil|mojo|rust)\b|^(node|js):|^@.|\b(npm|nuget)\b/i;
+    assert.equal(named.test("@scope/pkg"), true);
+    assert.equal(named.test("@"), false, "An instance separator alone does not name a package");
     for (const [file, source] of sources) assert.deepEqual(textsOf(file, source).filter(text => named.test(text)), [], file);
     assert.deepEqual(textsOf("a.ts", 'import { a } from "node:fs"; const b = `tsonic-js ${c} js`; f("js:x");').filter(text => named.test(text)), ["tsonic-js ", "js:x"]);
 });

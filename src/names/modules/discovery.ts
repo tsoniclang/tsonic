@@ -83,7 +83,7 @@ export class Discovery {
     waitingAt(position: uint32): AddressId { return this.waiting.at(position); }
 
     ambientCount(): uint32 { return rowCount(this.ambients); }
-    ambientAt(position: uint32): AmbientRequest { return rowAt(this.ambients, position); }
+    ambientAt(position: uint32): borrow<AmbientRequest, this> { return rowAt(this.ambients, position); }
 
     // A module that every file of a package can use. It is asked for even if none does.
     ambient(this: mut<Discovery>, owner: string, specifier: string, place: Span, paths: mut<ModulePaths>, reports: mut<Reports>): void {

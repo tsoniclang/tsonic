@@ -10,7 +10,7 @@ import { type OperationInputs, resultOf, returnedTo, partSlots } from "../../cor
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Parts } from "../../core/operations/parts.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { Slot, type SlotId, CaptureSlot } from "../../core/storage/slot.js";
+import { Slot, type SlotId, CaptureSlot, isTemporary } from "../../core/storage/slot.js";
 import { Move, Write } from "../../core/operations/transfer.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { issueCLOSE01, issueSUSPEND03 } from "../../diagnostics/codes.js";
@@ -183,7 +183,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private held: IdList<Slot>;
     private listed: Uint32Vector;
     private followed: uint32;
-    // One for a slot that is always needed later: it has no name, or a release.
+    // A release or an implicit use requires storage even without a subsequent read.
     private needed: Uint32Vector;
     // The chains that each slot was used with.
     private seen: PairIndex;
@@ -210,7 +210,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             const releases = records.subjects.lenient(records.subjects.slot(id)).same(dutyRelease);
             this.listed.append(0);
             const row = course.body.rows.slots.at(id);
-            this.needed.append(!is<CaptureSlot>(row.role) && (releases || row.name === null) ? 1 : 0);
+            const implicit = row.name === null && (!isTemporary(row) || !row.content.owned());
+            this.needed.append(!is<CaptureSlot>(row.role) && (releases || implicit) ? 1 : 0);
         }
     }
 
@@ -303,7 +304,9 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         while (pending.count() !== 0) {
             const next = pending.pop();
             if (!this.survivors.add(cut, next)) continue;
-            if (this.body.rows.slots.at(next).content.owned() || !this.suppliers.lasts(next)) continue;
+            if (this.body.rows.slots.at(next).content.owned()) continue;
+            // An argument can borrow an unnamed result while a later argument waits.
+            if (!this.suppliers.lasts(next) && this.suppliers.temporary(next) === null) continue;
             const parts = this.suppliers.parts(next);
             this.chains.work += parts.count();
             for (let position: uint32 = 0; position < parts.count(); position += 1) pending.append(parts.at(position));
@@ -380,7 +383,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
 
     arrive(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, protect: OperationId, waiting: Departing, reports: mut<Reports>): boolean {
         const slot = waiting.slot;
-        if (slot !== null && waiting.failing) this.store(facts, slot);
+        if (slot !== null && waiting.failing) {
+            // The pending error is consumed by the exit itself, without an explicit operand.
+            if (waiting.waits) this.needed.replace(slot.position, 1);
+            this.store(facts, slot);
+        }
         if (waiting.closing && facts.get(this.whole()) === null) facts.set(this.whole(), this.chains.closing(protect));
         return true;
     }

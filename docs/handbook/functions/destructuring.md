@@ -152,7 +152,9 @@ function size({ width, depth }: Mat): int32 {
 export function area(): int32 {
     const mats: Mat[] = [{ width: 3, depth: 4 }];
     let sum = 0;
-    for (const { width, depth } of mats) sum += size({ width, depth });
+    for (const { width, depth } of mats) {
+        sum += size({ width, depth });
+    }
     return sum;
 }
 ```

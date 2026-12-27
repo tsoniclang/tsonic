@@ -206,7 +206,7 @@ export class Apply implements ImplicitlyCopyable {
         const quotes = invocation.quoted === 0 ? null : takeQuotes(context, rows, target.target, invocation, reports);
         if (quotes === null && invocation.quoted !== 0) valid = false;
         if (!valid || !new ExternalUse(target.target, invocation).permitted(context, rows, inputs, reports)) return faulty(context, rows, node);
-        const selected = rows.call(target.target, target.receiver, inputs, quotes);
+        const selected = rows.call(target.target, target.receiver, inputs, quotes, invocation.acknowledged());
         const id = rows.expression(node, target.result, selected);
         return noteFunction(context, rows, id);
     }

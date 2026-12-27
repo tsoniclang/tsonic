@@ -460,7 +460,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 13}]
+          "calls": [{"call": "run", "gives": 13, "evaluation": "CONST03"}]
         }
       ]
     }

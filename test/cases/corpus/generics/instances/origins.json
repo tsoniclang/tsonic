@@ -85,7 +85,7 @@
           "library": true,
           "source": "async function f<R>(op:()=>R):Task<R>{return op();} function g():void{}export async function run():Task<int32>{await f(g);return 5;}",
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 5}]
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         },
         {
           "name": "conditional-origin-written-void",

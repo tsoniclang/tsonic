@@ -27,7 +27,9 @@ class Palette implements Indexed<string> {
 
 export function names(): string {
     let colours: string[] = [];
-    for (const name of new Palette()) colours.add(name);
+    for (const name of new Palette()) {
+        colours.add(name);
+    }
     return colours.join(" ");
 }
 ```
@@ -52,13 +54,13 @@ class Palette {
 
 export function count(): uint32 {
     let size: uint32 = 0;
-    for (const name of new Palette()) size += 1;
+    for (const name of new Palette()) { size += 1; }
     return size;
 }
 ```
 
 ```errors
-for (const name of new Palette()) size += 1;
+for (const name of new Palette()) { size += 1; }
                    ^ LOOP03 expected Iterable found Palette Only an array, a list, a map, a set, a text, a sequence or a value with exactly one Indexed<T> can stand after of. After for await it is an AsyncSequence.
 ```
 
@@ -71,7 +73,7 @@ A [generic bound](../generics/bounds.md) can ask for `Indexed<int32>`. Both arra
 ```ts {file="sales.ts" call="combined()" gives="22"}
 function total<T extends Indexed<int32>>(items: T): int32 {
     let result = 0;
-    for (const value of items) result += value;
+    for (const value of items) { result += value; }
     return result;
 }
 
@@ -93,14 +95,18 @@ class Seats implements Indexed<int32> {
     count(): uint32 { return 2; }
 
     at(position: uint32): borrow<int32, this> {
-        if (position > 0) throw new Error("Seat is no longer available");
+        if (position > 0) {
+            throw new Error("Seat is no longer available");
+        }
         return this.available[position];
     }
 }
 
 export function list(): int32 {
     let total = 0;
-    for (const seat of new Seats()) total += seat;
+    for (const seat of new Seats()) {
+        total += seat;
+    }
     return total;
 }
 ```
@@ -123,7 +129,9 @@ class Updates implements Indexed<string> {
 
     at(position: uint32): borrow<string, this> {
         const size = this.lines.count;
-        if (position >= size) throw new Error("No such entry");
+        if (position >= size) {
+            throw new Error("No such entry");
+        }
         return this.lines[size - 1 - position];
     }
 }
@@ -132,7 +140,7 @@ export function newest(): string {
     let recent: string[] = [];
     for (const line of new Updates()) {
         recent.add(line);
-        if (recent.count === 2) break;
+        if (recent.count === 2) { break; }
     }
     return recent.join(" / ");
 }

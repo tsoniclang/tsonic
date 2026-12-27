@@ -1,7 +1,7 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { InstanceId } from "../../core/storage/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, hidden, InterfaceLayout, laidOut, PayloadPart, RecordLayout, Requirement, resource } from "../../core/storage/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Run } from "../../core/storage/run.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
@@ -17,12 +17,11 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
-    kindShared, kindRecord, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
+import { kindAtomic, kindCallable, kindArray, kindGuard, kindMutex, kindNominal,
+    kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
-import { requirements } from "../projection/deliveries.js";
 import type { ProgramRows } from "../rows/program.js";
 
 // Release, loan reads and completion follow owned storage in the same containment graph.
@@ -52,16 +51,14 @@ class Reachable {
     }
 }
 
-function open(kind: Kind): boolean { return kind.same(kindVariable) || kind.same(kindApplication); }
-
-// A type of a template whose values perhaps have to be finished. A value that can be copied never has to be.
+// A type of a template whose values perhaps have to be finished. Neither a copyable value nor a Plain value can need a finish.
 function undecided(headers: Headers, type: TypeId): boolean {
-    return open(headers.types().kind(type)) && !offersCopy(headers.types(), type, explicitCopy);
+    return headers.types().arbitrary(type) && !offersCopy(headers.types(), type, explicitCopy);
 }
 
 // A type of a template whose values perhaps have a release, although nobody has to finish them.
 function releasable(headers: Headers, type: TypeId): boolean {
-    return open(headers.types().kind(type)) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
+    return headers.types().arbitrary(type) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
 }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
@@ -150,7 +147,7 @@ export class Layouts {
     }
 
     // The id that a target gave to the declaration, or null.
-    private external(declaration: DeclarationId): string | null {
+    external(declaration: DeclarationId): string | null {
         const items: borrow<Items> = this.bindings.syntax().items;
         const position = items.placed(this.bindings.definition(declaration).position);
         return position === null ? null : items.at(position).id;
@@ -166,7 +163,7 @@ export class Layouts {
     field(headers: Headers, type: TypeId, position: uint32): Field {
         const types: borrow<Types> = headers.types();
         if (types.kind(type).same(kindRecord)) {
-            return new Field(null, types.fieldName(type, position), types.argument(type, position), ownedPassing, false);
+            return new Field(null, types.fieldName(type, position), types.argument(type, position), ownedPassing);
         }
         const owner = types.nominalOwner(type);
         const id = this.bindings.fieldAt(owner, position);
@@ -176,7 +173,8 @@ export class Layouts {
         if (item === null) throw new Error("Missing closed field type");
         const name = this.bindings.nameNode(id);
         const origin = new Origin(name, roleWritten);
-        return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access), info.frozen);
+        const declaration = new FieldDeclaration(origin, info.frozen, info.restricted);
+        return new Field(declaration, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access));
     }
 
     // The platform releases a value of the class.
@@ -308,7 +306,7 @@ export class Layouts {
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const id = this.bindings.fieldAt(headers.types().nominalOwner(type), slot);
-            if (headers.resolveComponent(type, id, site, reports) === null) return false;
+            if (headers.resolveComponent(this.bindings, type, id, site, reports) === null) return false;
             const field = this.field(headers, type, slot);
             if (field.content.owned()) this.contain(headers, type, field.type);
             else this.include(headers, field.type);
@@ -357,16 +355,6 @@ export class Layouts {
     publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
         const types = headers.types();
         const kind = types.kind(type);
-        if (kind.same(kindInterface)) {
-            const owner = types.nominalOwner(type);
-            const name = this.bindings.nameNode(owner);
-            const text = spelling(this.bindings.syntax(), name);
-            const members = requirements(this.bindings, owner);
-            let functions = new IdList<Requirement>();
-            for (let slot: uint32 = 0; slot < members.count(); slot += 1) functions.append(rows.requirements.add(new Requirement(this.external(members.at(slot)))));
-            const run = rows.pool.run(functions);
-            rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, this.external(owner), run));
-        }
         if (kind.same(kindRecord)) {
             this.publishRecord(headers, type, rows);
             return;
@@ -399,8 +387,11 @@ export class Layouts {
         let parts = new IdList<CleanupPart>();
         const fields = this.fields(headers, type, parts, rows);
         const category = header.rule === null ? null : header.rule.category;
-        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner));
-        const layout = new ClassLayout(origin, type, text, form, fields);
+        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner),
+            header.rule === null ? null : header.rule.device);
+        if (header.rule !== null) rows.nativeArguments(types, owner, types.actuals(type));
+        let layout = new ClassLayout(origin, type, text, form, fields);
+        layout.requiresFinish = headers.requiresFinish(owner);
         rows.addClass(layout);
         if (this.releasesValue(type)) {
             const cleanup = new Cleanup(type, hook, rows.pool.run(parts));

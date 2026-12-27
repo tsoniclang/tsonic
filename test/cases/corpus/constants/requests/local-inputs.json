@@ -50,15 +50,16 @@
       { "name": "value-of-running-code", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(k: uint32): uint32 { const n: uint32 = k; const m: uint32 = comptime(q<n>()); return m; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":154,"end":155,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":154,"end":155,"reason":"This input is known only when the program runs.","related":[{"at":"k","start":122,"end":123},{"at":"const n: uint32 = k;","start":104,"end":124}]}] },
       { "name": "variable", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { let n: uint32 = 2; const m: uint32 = comptime(q<n>()); return m; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":143,"end":144,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":143,"end":144,"reason":"A mutable local has no compile-time value.","related":[{"at":"let n: uint32 = 2;","start":95,"end":113}]}] },
       { "name": "another-type", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const n: int32 = 2; const m: uint32 = comptime(q<n>()); return m; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":144,"end":145,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      ], "accepted": ["run"],
+          "calls": [{"call":"run","gives":2}] },
       { "name": "declared-later", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const m: uint32 = comptime(q<n>()); const n: uint32 = 2; return m; }"

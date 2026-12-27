@@ -43,9 +43,11 @@ export async function measured(folder) {
 }
 
 // Runs the output in `folder/out` with the files of the project beside it.
-export async function runAll(folder, { files, runs }) {
+export async function runAll(folder, { files, runs }, kind = "current") {
     if (runs.length === 0) return [];
-    const { entries } = JSON.parse(await readFile(join(folder, "out/manifest.json"), "utf8"));
+    const manifest = JSON.parse(await readFile(join(folder, "out/manifest.json"), "utf8"));
+    const entries = kind === "released" ? manifest.entries : manifest.exports;
+    if (!Array.isArray(entries)) throw new Error("Missing exports in " + kind + " output");
     const resolved = Object.entries(files).map(([name, content]) =>
         [name, typeof content === "string" && entries.length > 0 ? content.replaceAll("./out/@entry", "./out/" + entries[0].module) : content]);
     // Without a package.json here Node reads the one of a folder around it.

@@ -77,7 +77,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [0], "gives": 12 }, { "call": "run", "with": [1], "gives": 21 }, { "call": "run", "with": [2], "gives": 121 }]
+          "calls": [{ "call": "run", "with": [0], "gives": 12, "evaluation": "CONST03" }, { "call": "run", "with": [1], "gives": 21, "evaluation": "CONST03" }, { "call": "run", "with": [2], "gives": 121, "evaluation": "CONST03" }]
         },
         {
           "name": "a-list-of-any-type",

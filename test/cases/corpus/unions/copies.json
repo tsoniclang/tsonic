@@ -186,6 +186,249 @@
      ]
     }
    ]
+  },
+  {
+   "rule": "A final read of a narrowed optional preserves earlier reads, outstanding loans and every cleanup",
+   "cases": [
+    {
+     "name": "earlier-read-outside-a-choice",
+     "library": true,
+     "source": [
+      "function work(next: owned<string | null>, use: boolean): string[] {",
+      "    if (next === null) return [];",
+      "    return [next, use ? next : \"!\"];",
+      "}",
+      "export function run(text: string, use: boolean): string {",
+      "    const pair = work(text + text, use);",
+      "    return pair[0] + pair[1];",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890!" }
+     ]
+    },
+    {
+     "name": "later-read-outside-a-choice",
+     "library": true,
+     "source": [
+      "function work(next: owned<string | null>, use: boolean): string[] {",
+      "    if (next === null) return [];",
+      "    return [use ? next : \"!\", next];",
+      "}",
+      "export function run(text: string, use: boolean): string {",
+      "    const pair = work(text + text, use);",
+      "    return pair[0] + pair[1];",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "!abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }
+     ]
+    },
+    {
+     "name": "both-branches-read-an-optional",
+     "library": true,
+     "source": [
+      "function work(next: owned<string | null>, use: boolean): string[] {",
+      "    if (next === null) return [];",
+      "    return [next, use ? next : next];",
+      "}",
+      "export function run(text: string, use: boolean): string {",
+      "    const pair = work(text + text, use);",
+      "    return pair[0] + pair[1];",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }
+     ]
+    },
+    {
+     "name": "two-reads-in-the-same-branch",
+     "library": true,
+     "source": [
+      "function work(next: owned<string | null>, use: boolean): string[] {",
+      "    if (next === null) return [];",
+      "    return use ? [next, next] : [\"?\", \"!\"];",
+      "}",
+      "export function run(text: string, use: boolean): string {",
+      "    const pair = work(text + text, use);",
+      "    return pair[0] + pair[1];",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "?!" }
+     ]
+    },
+    {
+     "name": "one-arm-takes-the-owner",
+     "library": true,
+     "source": [
+      "class Token {",
+      "    count: Shared<Atomic<int32>>;",
+      "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
+      "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
+      "}",
+      "function maybe(count: Shared<Atomic<int32>>, present: boolean): Shared<Token> | null {",
+      "    if (!present) return null;",
+      "    return new Shared<Token>(new Token(copy(count)));",
+      "}",
+      "function take(item: owned<Shared<Token>>): void {}",
+      "function work(count: Shared<Atomic<int32>>, present: boolean, use: boolean): void {",
+      "    const next = maybe(count, present);",
+      "    if (next === null) return;",
+      "    if (use) take(move(next));",
+      "}",
+      "export function run(present: boolean, use: boolean): int32 {",
+      "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+      "    work(count, present, use);",
+      "    return count.value.load();",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": [true, true], "gives": 1, "evaluation": "CONST03" },
+      { "call": "run", "with": [true, false], "gives": 1, "evaluation": "CONST03" },
+      { "call": "run", "with": [false, false], "gives": 0, "evaluation": "CONST03" }
+     ]
+    },
+    {
+     "name": "a-later-argument-fails-after-taking-the-owner",
+     "library": true,
+     "source": [
+      "class Token {",
+      "    count: Shared<Atomic<int32>>;",
+      "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
+      "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
+      "}",
+      "function maybe(count: Shared<Atomic<int32>>, present: boolean): Shared<Token> | null {",
+      "    if (!present) return null;",
+      "    return new Shared<Token>(new Token(copy(count)));",
+      "}",
+      "function fail(bad: boolean): int32 { if (bad) throw new Error(\"later\"); return 1; }",
+      "function take(item: owned<Shared<Token>>, n: int32): void { item.value.count.value.store(item.value.count.value.load() + n); }",
+      "export function run(bad: boolean): int32 {",
+      "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+      "    const next = maybe(count, true);",
+      "    if (next === null) return -1;",
+      "    try { take(move(next), fail(bad)); } catch { return count.value.load() + 10; }",
+      "    return count.value.load();",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": [true], "gives": 11, "evaluation": "CONST03" },
+      { "call": "run", "with": [false], "gives": 2, "evaluation": "CONST03" }
+     ]
+    },
+    {
+     "name": "a-narrowed-text-with-a-later-failing-operand",
+     "library": true,
+     "source": [
+      "function fail(bad: boolean): string { if (bad) throw new Error(\"later\"); return \"!\"; }",
+      "function take(x: owned<string>, suffix: owned<string>): string { return x + suffix; }",
+      "function work(next: owned<string | null>, bad: boolean): string {",
+      "    if (next === null) return \"missing\";",
+      "    return take(next, fail(bad));",
+      "}",
+      "export function run(text: string, bad: boolean): string {",
+      "    try { return work(text + text, bad); } catch { return \"failed\"; }",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", true], "gives": "failed" },
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", false], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789!" }
+     ]
+    },
+    {
+     "name": "one-branch-uses-a-narrowed-text",
+     "library": true,
+     "source": [
+      "function work(next: owned<string | null>, use: boolean): string {",
+      "    if (next === null) return \"missing\";",
+      "    if (use) return next;",
+      "    return \"unused\";",
+      "}",
+      "export function run(text: string, use: boolean): string { return work(text + text, use); }"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", true], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" },
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", false], "gives": "unused" }
+     ]
+    },
+    {
+     "name": "the-same-statement-keeps-a-loan-of-the-narrowed-text",
+     "library": true,
+     "source": [
+      "function both(x: owned<string>, y: string): string { return x + y; }",
+      "function work(next: owned<string | null>): string {",
+      "    if (next === null) return \"\";",
+      "    const pair: string[] = [next, next];",
+      "    return pair[0] + pair[1] + both(next, next);",
+      "}",
+      "export function run(text: string): string { return work(text + text); }"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789"], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" }
+     ]
+    },
+    {
+     "name": "two-reads-of-one-optional-in-one-list",
+     "library": true,
+     "source": [
+      "function work(next: owned<string | null>): string[] {",
+      "    if (next === null) return [];",
+      "    return [next, next];",
+      "}",
+      "export function run(text: string): string {",
+      "    const pair = work(text + text);",
+      "    return pair[0] + pair[1];",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789"], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" }
+     ]
+    },
+    {
+     "name": "a-reader-uses-the-code-then-keeps-the-position",
+     "library": true,
+     "source": [
+      "class Reader {",
+      "    at: Position; code: uint32;",
+      "    constructor(text: string) { this.at = text.start; this.code = 0; }",
+      "    take(this: mut<Reader>): boolean {",
+      "        const next = this.at.next();",
+      "        if (next === null) return false;",
+      "        this.code = next.code ?? 1114112;",
+      "        this.at = next;",
+      "        return true;",
+      "    }",
+      "}",
+      "export function run(text: string): uint32 {",
+      "    let r = new Reader(text);",
+      "    if (!r.take()) return 0;",
+      "    return r.code;",
+      "}"
+     ],
+     "accepted": ["run"],
+     "calls": [
+      { "call": "run", "with": ["a中abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 20013 },
+      { "call": "run", "with": ["ä😀abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 128512 },
+      { "call": "run", "with": ["a"], "gives": 1114112 },
+      { "call": "run", "with": [""], "gives": 0 }
+     ]
+    }
+   ]
   }
  ]
 }

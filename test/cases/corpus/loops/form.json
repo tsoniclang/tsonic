@@ -111,6 +111,79 @@
           "calls": [{"call": "run", "with": [3], "gives": 12}, {"call": "run", "with": [10], "gives": 33}]
         }
       ]
+    },
+    {
+      "rule": "A continue reaches the step once even if the step waits",
+      "cases": [
+        {
+          "name": "continue-outer-through-a-waiting-step",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(): Task<int32> {",
+            "    let result: int32 = 0;",
+            "    rows: for (let i: int32 = 0; i < 3; i = await step(i)) {",
+            "        for (let j: int32 = 0; j < 3; j += 1) {",
+            "            if (j === i) continue rows;",
+            "            result = result * 10 + i + j;",
+            "        }",
+            "    }",
+            "    return result;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "wait-in-the-body-and-in-the-step",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let result: int32 = 0;",
+            "    for (let i: int32 = 0; i < 4; i = await step(i)) {",
+            "        await later();",
+            "        if (i === stop) break;",
+            "        result = result * 10 + i + 1;",
+            "        continue;",
+            "    }",
+            "    return result;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 12, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 1234, "evaluation": "CONST03" }
+          ]
+        },
+        {
+          "name": "wait-in-the-step-only",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(skip: int32): Task<int32> {",
+            "    let result: int32 = 0;",
+            "    for (let i: int32 = 0; i < 4; i = await step(i)) {",
+            "        if (i === skip) continue;",
+            "        result = result * 10 + i + 1;",
+            "    }",
+            "    return result;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 234, "evaluation": "CONST03" },
+            { "call": "run", "with": [2], "gives": 124, "evaluation": "CONST03" },
+            { "call": "run", "with": [9], "gives": 1234, "evaluation": "CONST03" }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -4,6 +4,42 @@
       "rule": "A borrowed constant survives the branch, call or suspension that chose it.",
       "cases": [
         {
+          "name": "a-field-keeps-a-loan-of-module-text",
+          "source": [
+            "const text: string = \"a module text longer than a short string\";",
+            "class View {",
+            "    text: borrow<string>;",
+            "    constructor(text: string) { this.text = text; }",
+            "}",
+            "export function run(tail: string): string { const v = new View(text); return v.text + tail; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["!"], "gives": "a module text longer than a short string!" }]
+        },
+        {
+          "name": "borrow-an-array-and-a-pattern-in-the-loop-step",
+          "source": [
+            "function blank(): int32[3] { return new int32[3](); }",
+            "function letter(): RegExp { return /z/; }",
+            "function step(a: int32[3], p: RegExp): int32 { return p.test(\"z\") ? 1 + a[0] : 2; }",
+            "export function run(skip: int32): int32 {",
+            "    let value: int32 = 0;",
+            "    for (let i: int32 = 0; i < 4; i += step(comptime(blank()), comptime(letter()))) {",
+            "        if (i === skip) continue;",
+            "        value += i;",
+            "    }",
+            "    return value;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 5, "evaluation": "CONST03" },
+            { "call": "run", "with": [3], "gives": 3, "evaluation": "CONST03" }
+          ]
+        },
+        {
           "name": "present-and-absent-paths",
           "library": true,
           "source": [
@@ -39,7 +75,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "text:text" }]
+          "calls": [{ "call": "run", "gives": "text:text", "evaluation": "CONST03" }]
         },
         {
           "name": "choose-a-module-text",
@@ -93,7 +129,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "this text stays alive after the caller ends:this text stays alive after the caller ends:literal" }]
+          "calls": [{ "call": "run", "gives": "this text stays alive after the caller ends:this text stays alive after the caller ends:literal", "evaluation": "CONST03" }]
         }
       ]
     },

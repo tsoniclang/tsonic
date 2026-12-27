@@ -344,7 +344,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 3540354 }]
+          "calls": [{ "call": "run", "with": [], "gives": 3540354, "evaluation": "CONST03" }]
         },
         {
           "name": "a-pattern",
@@ -396,7 +396,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 35493549 }]
+          "calls": [{ "call": "run", "with": [], "gives": 35493549, "evaluation": "CONST03" }]
         },
         {
           "name": "released-after-a-pause",

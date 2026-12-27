@@ -1,3 +1,4 @@
+import { staticGrades } from "../inputs/static.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { issueCALL04 } from "../../diagnostics/codes.js";
@@ -42,6 +43,8 @@ class Grades {
     type(position: uint32): TypeId { return this.offered.at(position); }
 
     record(this: mut<Grades>, context: mut<Context>, rows: TypedRows, inputs: Solution, reports: mut<Reports>): boolean {
+        const supplied = inputs.invocation.supplied;
+        if (supplied !== null) staticGrades(context, supplied.of(inputs.invocation.call), this.call.target.actuals, this.values);
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
             const type = this.type(i);
             const parameter = inputs.invocation.place(context, this.call, i).type;

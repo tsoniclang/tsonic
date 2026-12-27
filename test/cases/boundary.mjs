@@ -18,6 +18,7 @@ export declare class B implements ImplicitlyCopyable {
     constructor(n: int32);
     value(): int32;
 }
+export declare function started(items: owned<Sequence<int32>>): Sequence<int32>;
 `;
 
 const input = { escapes: "no" }, nonminimum = { ...input, requires: "minimum" };
@@ -40,5 +41,6 @@ export const boundary = {
         item("B", { category: "handle", identity: true }),
         operation("B.constructor", [nonminimum]),
         operation("B.value", [], { receiver: input }),
+        operation("started", [input], { thread: "program" }),
     ],
 };

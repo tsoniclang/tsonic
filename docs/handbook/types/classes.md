@@ -39,7 +39,7 @@ Each successful path through a constructor must give every field a value. A fiel
 class Order {
     fee: int32;
     constructor(urgent: boolean) {
-        if (urgent) this.fee = 500;
+        if (urgent) { this.fee = 500; }
     }
 }
 ```
@@ -161,7 +161,9 @@ class Show {
     }
 
     book(this: mut<this>, seats: int32): int32 {
-        if (seats <= 0 || seats > this.available) return 0;
+        if (seats <= 0 || seats > this.available) {
+            return 0;
+        }
         this.available -= seats;
         return seats * this.cents;
     }

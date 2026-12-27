@@ -1,7 +1,6 @@
 import { appendNumber } from "../../base/text/digits.js";
 import { compareScalars } from "../../base/text/text-order.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { NumericDomain, Library } from "../../names/declarations/standard.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
@@ -10,7 +9,7 @@ import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindL
 import type { Types } from "../formation/formation.js";
 import { signedInteger, widthOf } from "../domains/numbers.js";
 import { typeName } from "../rows/type-names.js";
-import { ConstructorType, type PassingMode, type TypeId, type Variable } from "../rows/type-rows.js";
+import { StaticCalculation, ConstructorType, type PassingMode, type TypeId, type Variable } from "../rows/type-rows.js";
 import type { Scalar } from "../domains/value.js";
 
 // A type can have a text that is much longer than the program, so only this many types are written.
@@ -53,9 +52,9 @@ export class TypeWriter<S extends TypeSource> {
     // A bit pattern that no short text describes is not shown.
     private value(this: mut<TypeWriter<S>>, value: Scalar): void {
         const logical = value.booleanValue();
-        const domain = value.kind.subject;
+        const domain = value.kind.domain();
         if (logical !== null) this.text(logical ? "true" : "false");
-        else if (!is<NumericDomain>(domain) || widthOf(domain) > 32 || (signedInteger(domain) && value.bits.low >= 0x8000_0000)) this.text("…");
+        else if (domain === null || widthOf(domain) > 32 || (signedInteger(domain) && value.bits.low >= 0x8000_0000)) this.text("…");
         else appendNumber(this.output, value.bits.low);
     }
 
@@ -193,14 +192,23 @@ export class TypeWriter<S extends TypeSource> {
             return;
         }
         const kind = source.types().kind(type);
-        const subject = kind.subject;
-        if (is<NumericDomain>(subject)) this.text(subject.name);
+        const subject = kind.domain();
+        if (subject !== null) this.text(subject.name());
         else if (kind.same(kindArray) || kind.same(kindList)) this.array(source, type);
-        else if (is<Library>(subject)) this.applied(source, subject.name, type);
+        else if (kind.library()) this.applied(source, kind.family().name(), type);
         else if (kind.same(kindNominal) || kind.same(kindInterface)) this.applied(source, source.nameOf(source.types().nominalOwner(type)), type);
         else if (kind.same(kindUnion)) this.union(source, type);
         else if (kind.same(kindRecord)) this.record(source, type);
         else if (kind.same(kindCallable)) this.callable(source, type);
+        else if (is<StaticCalculation>(shape)) {
+            const member = source.types().calculations.declaration(shape.site);
+            if (member === null || shape.parameter !== null) this.text("local constant");
+            else {
+                this.text(source.nameOf(shape.declaration));
+                this.text(".");
+                this.text(source.nameOf(member));
+            }
+        }
         else if (kind.same(kindStaticValue)) this.value(source.types().staticValue(type));
         else if (kind.same(kindBoolean)) this.text("boolean");
         else if (kind.same(kindString)) this.text("string");

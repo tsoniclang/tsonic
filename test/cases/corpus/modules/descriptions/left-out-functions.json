@@ -77,7 +77,7 @@
             }
           ],
           "accepted": ["f"],
-          "calls": [{"call": "f", "gives": 1}]
+          "calls": [{"call": "f", "gives": 1, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -464,7 +464,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 4}]
+          "calls": [{"call": "run", "gives": 4, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -477,7 +477,7 @@
             { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "one-that-is-not-named",
@@ -519,7 +519,7 @@
             { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function a(x: int32): void;"], "named": [{ "id": "a", "name": "a( boolean )", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "a(int32)", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }] }
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "overload-without-types",
@@ -590,7 +590,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 21}]
+          "calls": [{"call": "run", "gives": 21, "evaluation": "CONST03"}]
         }
       ]
     }

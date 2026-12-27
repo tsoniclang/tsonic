@@ -1,7 +1,7 @@
-import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt8, NumericDomain } from "../../names/declarations/standard.js";
+import { domainAt, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt64, domainUInt64,
+    NumericDomain, numericTypes } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
-import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericOperator, shift } from "../../syntax/tokens/operators.js";
 import { floating } from "../domains/domains.js";
 import { arithmeticFails, conversionFails } from "./faults.js";
@@ -11,29 +11,9 @@ import { convertingTo, modeChecked, NumericConversion, NumericOperation, Relatio
 import type { TypeId } from "../rows/type-rows.js";
 import { Scalar, zeroBits } from "../domains/value.js";
 
-// How many numeric types there are. The order of their positions is the one in which findings and descriptions name them.
-export const numericTypes: uint32 = 10;
-
-export function domainAt(position: uint32): NumericDomain {
-    if (position === 0) return domainInt8;
-    if (position === 1) return domainInt16;
-    if (position === 2) return domainInt32;
-    if (position === 3) return domainInt64;
-    if (position === 4) return domainUInt8;
-    if (position === 5) return domainUInt16;
-    if (position === 6) return domainUInt32;
-    if (position === 7) return domainUInt64;
-    if (position === 8) return domainFloat32;
-    if (position === 9) return domainFloat64;
-    throw new Error("Expected a numeric type");
-}
-
 function bitOf(domain: NumericDomain): uint32 {
     const one: uint32 = 1;
-    for (let position: uint32 = 0; position < numericTypes; position += 1) {
-        if (domainAt(position).same(domain)) return one << position;
-    }
-    throw new Error("Missing numeric type");
+    return one << domain.position;
 }
 
 // The numeric types that a type can be.
@@ -69,12 +49,14 @@ export const noNumbers = new NumberSet(0);
 export class OpenNumber implements ImplicitlyCopyable {
     readonly type: TypeId;
     private readonly whole: NumericBits;
+    private readonly small: NumericBits;
     private readonly single: NumericBits;
     private readonly double: NumericBits;
 
-    private constructor(type: TypeId, whole: NumericBits, single: NumericBits, double: NumericBits) {
+    private constructor(type: TypeId, whole: NumericBits, small: NumericBits, single: NumericBits, double: NumericBits) {
         this.type = type;
         this.whole = whole;
+        this.small = small;
         this.single = single;
         this.double = double;
     }
@@ -85,12 +67,17 @@ export class OpenNumber implements ImplicitlyCopyable {
             if (set.at(position) && encodeLiteral(value, negative, domainAt(position)) === null) return domainAt(position);
         }
         const whole = set.first(true) === null ? null : encodeLiteral(value, negative, negative ? domainInt64 : domainUInt64);
+        const half = set.has(domainFloat16) ? encodeLiteral(value, negative, domainFloat16) : null;
+        const bfloat = set.has(domainBFloat16) ? encodeLiteral(value, negative, domainBFloat16) : null;
+        const small = new NumericBits(half === null ? 0 : half.low, bfloat === null ? 0 : bfloat.low);
         const single = set.has(domainFloat32) ? encodeLiteral(value, negative, domainFloat32) : null;
         const double = set.has(domainFloat64) ? encodeLiteral(value, negative, domainFloat64) : null;
-        return new OpenNumber(type, whole ?? zeroBits, single ?? zeroBits, double ?? zeroBits);
+        return new OpenNumber(type, whole ?? zeroBits, small, single ?? zeroBits, double ?? zeroBits);
     }
 
     value(domain: NumericDomain): Scalar {
+        if (domain.same(domainFloat16)) return Scalar.number(domain, new NumericBits(0, this.small.high));
+        if (domain.same(domainBFloat16)) return Scalar.number(domain, new NumericBits(0, this.small.low));
         if (domain.same(domainFloat32)) return Scalar.number(domain, this.single);
         if (domain.same(domainFloat64)) return Scalar.number(domain, this.double);
         const width = widthOf(domain);
@@ -101,6 +88,7 @@ export class OpenNumber implements ImplicitlyCopyable {
 
     same(other: OpenNumber): boolean {
         return this.whole.low === other.whole.low && this.whole.high === other.whole.high
+            && this.small.high === other.small.high && this.small.low === other.small.low
             && this.single.low === other.single.low
             && this.double.low === other.double.low && this.double.high === other.double.high;
     }

@@ -65,7 +65,7 @@ Even after a test, the result type of `replace` is the type the place was declar
 
 ```ts {file="nullable.ts" call='take()' gives='8'}
 function remove(slot: mut<int32 | null>): int32 {
-    if (slot === null) return 0;
+    if (slot === null) { return 0; }
     const old = replace(slot, null);
     return old ?? 0;
 }

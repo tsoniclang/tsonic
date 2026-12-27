@@ -19,7 +19,8 @@ import type { Conditions } from "../places/conditions.js";
 import type { Course } from "../effects/course.js";
 import { ChooseFrame, Entry, type Frame, guardBody, guardFinalizer, GuardFrame, guardHandler, LoopFrame, Position, Purpose,
     ScopeFrame } from "../effects/frames.js";
-import { entered, nowhere, Outcome, outcomeOf } from "../effects/outcome.js";
+import { Outcome } from "../../core/bodies/verified.js";
+import { entered, nowhere, outcomeOf } from "../effects/outcome.js";
 import { everything, nothing } from "../state/recording.js";
 import { returnOf } from "../state/returns.js";
 import type { Rule } from "../effects/rule.js";

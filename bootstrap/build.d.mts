@@ -24,6 +24,15 @@ export interface Inputs {
         map: (specifier:string, path:string) => void
     ): void | Promise<void>;
 }
+interface Format {
+    source: string;
+    text: string;
+    rules: Record<string, { inputs: { escapes: "no" }[] }>;
+}
+export function formats(seed?: boolean): Format;
+export function targetSources(root: string | URL, add: (path: string, bytes: Uint8Array, external: Format | null) => void,
+    map: (specifier: string, path: string) => void): Promise<void>;
+export function targetInputs(root: string | URL, seed?: boolean): Required<Pick<Inputs, "extend" | "contracts">>;
 export function frontend(read?: (path:string) => Promise<Uint8Array>): Promise<Sources>;
 export function compile(directory:string, temp:string, options?: Inputs): Promise<readonly {
     name:string; module:string; parameters:string[]; result:string;

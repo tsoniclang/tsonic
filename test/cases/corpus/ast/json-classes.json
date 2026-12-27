@@ -50,10 +50,10 @@
           "roots": [["app", "a.ts"]],
           "accepted": ["staticArgument", "menu", "sourceClass", "transformingConstructor"],
           "calls": [
-            { "call": "staticArgument", "gives": "{\"items\":[1,2,3]}" },
-            { "call": "menu", "gives": "{\"title\":\"File\",\"children\":[{\"title\":\"Open\",\"children\":[]}]}" },
-            { "call": "sourceClass", "gives": "{\"x\":8}" },
-            { "call": "transformingConstructor", "gives": "{\"x\":2}" }
+            { "call": "staticArgument", "gives": "{\"items\":[1,2,3]}", "evaluation": "CODE03" },
+            { "call": "menu", "gives": "{\"title\":\"File\",\"children\":[{\"title\":\"Open\",\"children\":[]}]}", "evaluation": "CODE03" },
+            { "call": "sourceClass", "gives": "{\"x\":8}", "evaluation": "CODE03" },
+            { "call": "transformingConstructor", "gives": "{\"x\":2}", "evaluation": "CODE03" }
           ]
         }
       ]
@@ -87,7 +87,7 @@
           "roots": [["app", "a.ts"]],
           "maps": [["app", "models/point.js", ["models", "point"]]],
           "accepted": ["packageClass"],
-          "calls": [{ "call": "packageClass", "gives": "{\"x\":8}" }]
+          "calls": [{ "call": "packageClass", "gives": "{\"x\":8}", "evaluation": "CODE03" }]
         }
       ]
     },

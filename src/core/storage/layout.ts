@@ -2,8 +2,10 @@ import { insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface
     kindWeak, produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
+import type { DeviceClass } from "../../source/external.js";
 import type { Category } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
+import type { CallSignature } from "./signature.js";
 import type { Run } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 
@@ -21,6 +23,19 @@ export function laidOut(kind: Kind): boolean {
     return kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord) || insideAt(kind) !== null || hidden(kind) || resource(kind);
 }
 
+// A record has no declaration. Its fields are public and writable.
+export class FieldDeclaration implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly frozen: boolean;
+    readonly restricted: boolean;
+
+    constructor(origin: Origin, frozen: boolean, restricted: boolean) {
+        this.origin = origin;
+        this.frozen = frozen;
+        this.restricted = restricted;
+    }
+}
+
 export class Field implements ImplicitlyCopyable {
     // Null for a field of a record, which has no declaration.
     readonly origin: Origin | null;
@@ -29,13 +44,16 @@ export class Field implements ImplicitlyCopyable {
     readonly content: PassingMode;
     // It is declared `readonly`.
     readonly frozen: boolean;
+    // It is declared `private`.
+    readonly restricted: boolean;
 
-    constructor(origin: Origin | null, name: string, type: TypeId, content: PassingMode, frozen: boolean) {
-        this.origin = origin;
+    constructor(declaration: FieldDeclaration | null, name: string, type: TypeId, content: PassingMode) {
+        this.origin = declaration === null ? null : declaration.origin;
         this.name = name;
         this.type = type;
         this.content = content;
-        this.frozen = frozen;
+        this.frozen = declaration !== null && declaration.frozen;
+        this.restricted = declaration !== null && declaration.restricted;
     }
 }
 
@@ -49,7 +67,14 @@ export class ClassForm implements ImplicitlyCopyable {
     // The id that a target gave to the type of a library, or null.
     readonly external: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null) {
+    readonly device: boolean;
+    readonly encoded: boolean;
+    readonly deviceFeature: string | null;
+
+    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: DeviceClass | null) {
+        this.deviceFeature = device === null ? null : device.feature;
+        this.device = device !== null;
+        this.encoded = device !== null && device.encoded;
         this.reference = reference;
         this.category = category;
         this.compares = compares;
@@ -59,6 +84,7 @@ export class ClassForm implements ImplicitlyCopyable {
 
 // A closed class. A `FieldStep` is a position in `fields`.
 export class ClassLayout implements ImplicitlyCopyable {
+    requiresFinish: boolean;
     readonly origin: Origin;
     readonly type: TypeId;
     readonly name: string;
@@ -66,6 +92,7 @@ export class ClassLayout implements ImplicitlyCopyable {
     readonly fields: Run<Field>;
 
     constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field>) {
+        this.requiresFinish = false;
         this.origin = origin;
         this.type = type;
         this.name = name;
@@ -108,7 +135,12 @@ export class Requirement implements ImplicitlyCopyable {
     // The id that a target gave to it, or null.
     readonly external: string | null;
 
-    constructor(external: string | null) { this.external = external; }
+    readonly signature: CallSignature;
+
+    constructor(external: string | null, signature: CallSignature) {
+        this.external = external;
+        this.signature = signature;
+    }
 }
 
 export class FieldPart implements ImplicitlyCopyable {

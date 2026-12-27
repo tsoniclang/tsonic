@@ -118,7 +118,7 @@
           ]
         },
         {
-          "name": "type-that-is-no-size",
+          "name": "fitting-result-as-size",
           "source": [
             "const four: int32 = two() + 2; function two(): int32 { return 2; }",
             "interface I { n(): int32; }",
@@ -130,9 +130,8 @@
             "export function run(): int32 { return m; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND03", "at": "m", "start": 325, "end": 326 }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
         }
       ]
     },

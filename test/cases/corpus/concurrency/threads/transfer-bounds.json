@@ -52,7 +52,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 5}]
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         }
       ]
     },

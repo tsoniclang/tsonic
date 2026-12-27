@@ -191,7 +191,7 @@ function classNode(machine: mut<Machine>, source: Source, account: mut<Account>,
 
 function basicName(kind: Kind): string {
     const domain = numeric(kind);
-    if (domain !== null) return domain.name;
+    if (domain !== null) return domain.name();
     if (kind.same(kindString)) return "string";
     if (kind.same(kindBoolean)) return "boolean";
     if (kind.same(kindAbsence)) return "null";

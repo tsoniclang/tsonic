@@ -178,7 +178,7 @@ export function left(): string {
     let i = scores.count;
     while (i > 0) {
         i--;
-        if (scores[i] < 0) scores.remove(i);
+        if (scores[i] < 0) { scores.remove(i); }
     }
     return `${scores[0]} ${scores[1]}`;
 }

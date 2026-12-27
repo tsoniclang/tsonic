@@ -9,7 +9,10 @@ spec: ["GENERICS.md", "lld/05-generics.md", "lld/20-records-and-patterns.md"]
 The first input determines `T`. That gives the arrow a parameter type. The body can then tell the compiler what `R` should be.
 
 ```ts {file="convert.ts" call='code()' gives='"A9"'}
-function convert<T, R>(item: T, read: (item: T) => R): origins<R, item | read> {
+function convert<T, R>(
+    item: T,
+    read: (item: T) => R
+): origins<R, item | read> {
     return read(item);
 }
 
@@ -51,7 +54,7 @@ class Queue implements Source<string> {
 }
 
 function read<T>(source: Source<T> | null): origins<T | null, source> {
-    if (source === null) return null;
+    if (source === null) { return null; }
     return source.next();
 }
 

@@ -7,6 +7,8 @@ export const budgetNodes: Budget;
 export const budgetWork: Budget;
 export const chargeFunction: Activity;
 export const chargeModule: Activity;
+export const domainFloat16: NumericDomain;
+export const domainBFloat16: NumericDomain;
 export const domainFloat32: NumericDomain;
 export const domainFloat64: NumericDomain;
 export const domainInt16: NumericDomain;

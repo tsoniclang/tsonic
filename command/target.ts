@@ -22,27 +22,22 @@ export interface Target {
     installed(folder: string, application: boolean): Installed[];
     describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
     emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
-    // The files of the platform for a new package.
-    created(folder: string, library: boolean): NewFile[];
+    // The commands and settings printed by new and help.
+    setup(): string;
+    // The handbook folder with the instructions for setting up this platform.
+    handbook(): string;
 }
 
 // An installed package. `instance` identifies the copy, and `folder` is its place.
 export class Installed {
     readonly instance: string;
     readonly folder: string;
+    // Every installation link matters to the output check, including other names of this same package.
+    paths: string[];
 
     constructor(instance: string, folder: string) {
         this.instance = instance;
         this.folder = folder;
-    }
-}
-
-export class NewFile {
-    readonly path: string;
-    readonly text: string;
-
-    constructor(path: string, text: string) {
-        this.path = path;
-        this.text = text;
+        this.paths = [];
     }
 }
