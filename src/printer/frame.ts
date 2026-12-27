@@ -67,7 +67,7 @@ function walkerInputs(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     if (future === null) throw new Error("Expected a direct synchronous maker");
     const call = tree.expressions.at(future);
     if (!is<Invoke>(call)) throw new Error("Missing synchronous producer inputs");
-    out.text("tsonic_runtime::sequence::Direct::Unopened(crate::");
+    out.text("tsonic_runtime::sequence::Direct::Live(crate::");
     out.text(call.module);
     out.text("::Walk_");
     out.text(call.name);

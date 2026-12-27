@@ -227,6 +227,7 @@ test("direct traversal keeps both yields and a failing finalizer at early close"
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /sequence::walk\(/);
+    assert.doesNotMatch(code, /async fn produce_/);
     runClient(project, `
 fn main() {
     tsonic_runtime::start::enter(|| {
@@ -296,6 +297,61 @@ fn main() {
         assert_eq!(library::run(1, true)?, 25);
         assert_eq!(library::run(2, false)?, 12224);
         assert_eq!(library::run(2, true)?, 1245);
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+test("a consuming round relays only an unchanged item and continues at the first unclaimed one", () => {
+    const { project, diagnostic } = emit(`
+        export function* relay(xs: owned<Sequence<int32>>): Sequence<int32> {
+            yield* move(xs);
+        }
+        export function* plus(xs: owned<Sequence<int32>>): Sequence<int32> {
+            for (const x of move(xs)) yield x + 1;
+        }
+        export function read(xs: owned<Sequence<int32>>, stop: boolean): int32 {
+            let n: int32 = 0;
+            for (const x of move(xs)) { n = n * 10 + x; if (stop) break; }
+            return n;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.equal(code.match(/sequence::relay\(/g)?.length, 1);
+    assert.equal(code.match(/sequence::walk\(/g)?.length, 2);
+    assert.equal(code.match(/sequence::prepare\(/g)?.length, 2);
+    runClient(project, `
+use std::cell::Cell;
+use tsonic_runtime::{Owned, TryRelease, sequence::{sequence, Advance}, task::Delivery::*};
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        for changed in [false, true] {
+            for (stop, fail) in [(false, false), (true, false), (true, true)] {
+                let events = &Cell::new(0);
+                let xs = unsafe { sequence(|items| async move {
+                    if let Closed(end) = items.start().await { return Closed(end); }
+                    for x in [1, 2, 3] {
+                        events.set(events.get() * 10 + x);
+                        if let Closed(end) = items.give(x, |_| panic!("claimed")).await {
+                            events.set(events.get() * 10 + 4);
+                            if fail { return Closed(Err(tsonic_runtime::fault::bounds("inner"))); }
+                            return Closed(end);
+                        }
+                    }
+                    events.set(events.get() * 10 + 5);
+                    Delivered(())
+                }) };
+                let Advance::Item(rest, 1) = xs.next() else { panic!() };
+                let input = Owned::new(rest, TryRelease::try_release);
+                let stream = if changed { library::plus(input) } else { library::relay(input) };
+                assert_eq!(events.get(), 1);
+                let result = library::read(stream?, stop);
+                if fail { assert_eq!(result.unwrap_err().place(), "inner"); }
+                else { assert_eq!(result?, if stop { 2 + changed as i32 } else { 23 + 11 * changed as i32 }); }
+                assert_eq!(events.get(), if stop { 124 } else { 1235 });
+            }
+        }
         Ok(())
     }).unwrap();
 }`);

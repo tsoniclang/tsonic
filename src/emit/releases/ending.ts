@@ -233,13 +233,13 @@ export class Ending {
             if (split !== null) {
                 this.actions(tree, first, at, out, split);
                 let suffix = new IdList<Statement>();
-                tree.leave();
+                const index = tree.leave();
                 this.rest(tree, id, split, new Position(at.context, false, at.held, false), suffix);
-                tree.enter(source);
+                tree.enter(index);
                 const reason = this.code.route(id).reason;
                 const error = is<Raising>(reason) || (is<ClosingBody>(reason) && reason.error !== null);
                 const rest = tree.block(suffix);
-                out.append(tree.depart(source, rest, error));
+                out.append(tree.depart(index, rest, error));
                 return;
             }
         }

@@ -96,7 +96,7 @@ export class Layout {
         this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
         const frames = new Frames(program, bodies);
         this.pending = pendingBodies(program, bodies, frames);
-        this.rounds = new Rounds(program, bodies, frames);
+        this.rounds = new Rounds(program, selection, frames);
         this.frames = move(frames);
         this.owners = new SharedOwners(program, selection);
         const contents: borrow<TypeContents> = selection.contents;

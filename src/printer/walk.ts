@@ -31,9 +31,9 @@ export function walker(out: mut<Writer>, tree: Tree, row: Routine): void {
     printType(out, tree, tree.types.at(item));
     out.text(";");
     out.line();
-    out.text("#[inline]");
+    out.text("#[inline(always)]");
     out.line();
-    out.text("fn run(self, opened: bool, mut each: impl FnMut(Self::Item) -> core::ops::ControlFlow<()>) -> tsonic_runtime::task::Delivery<()> {");
+    out.text("fn run(self, opened: bool, each: &mut (impl tsonic_runtime::sequence::Round<Self::Item> + ?Sized)) -> tsonic_runtime::task::Delivery<()> {");
     out.depth += 1;
     out.line();
     out.text("let Self(");

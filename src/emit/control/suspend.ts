@@ -14,7 +14,7 @@ import type { Program } from "@program/rows/program";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 import { Launch } from "../../tree/expression.js";
-import { Assign, PinnedFrame, readyTask, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
+import { walkRound, Assign, PinnedFrame, readyTask, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { starts } from "./control.js";
@@ -104,7 +104,9 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         if (value === null || ready === null) throw new Error("Missing ready item");
         // A synchronous request always claims its item before another close.
         const policy: uint32 = ending.frame.waits ? ending.frame.layout.releasePolicy(code.body.slot(ready).type) : 0;
-        out.append(tree.addStatement(new Offer(value, policy, closed)));
+        const offer = new Offer(value, policy, closed);
+        if (ending.frame.layout.rounds.forwarding(ending.frame.uses.body, id)) tree.forward(offer);
+        out.append(tree.addStatement(offer));
     } else if (is<Start>(op)) out.append(tree.addStatement(new Offer(null, 0, closed)));
     else throw new Error("Expected a suspension");
     ending.paths(tree, paths.completed, false, out);
@@ -119,11 +121,10 @@ export function request(tree: mut<Tree>, ending: Ending, op: Advance, paths: Out
     const failed = ending.block(tree, paths.failed, false);
     const closed = ending.block(tree, paths.closed, true);
     const exits = new RequestExits(exhausted, failed, closed);
-    const row = new Request(ending.frame.name(op.source), ending.frame.name(item.value), item.waits, exits);
-    if (ending.frame.layout.rounds.source(ending.frame.uses.body, paths.operation) !== 0) {
-        tree.requests.add(row);
-        tree.enter(row.source.position);
-    } else out.append(tree.addStatement(row));
+    const mode = ending.frame.layout.rounds.mode(ending.frame.uses.body, paths.operation);
+    const row = new Request(ending.frame.name(op.source), ending.frame.name(item.value), item.waits, exits, mode);
+    if (mode !== 0) tree.begin(row);
+    if (mode !== walkRound) out.append(tree.addStatement(row));
     ending.paths(tree, paths.completed, false, out);
     return new Group(tree.block(out));
 }

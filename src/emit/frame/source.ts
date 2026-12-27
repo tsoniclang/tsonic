@@ -136,7 +136,7 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
     const waiting = layout.selection.bodies.form(program, body).waits;
     let slots = zeros(code.body.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!layout.frames.inside(body, id)) continue;
+        if (!layout.frames.inside(body, id) || layout.rounds.independent(body, id)) continue;
         const call = code.body.row(id).operation;
         if (!is<Call>(call)) continue;
         const target = call.target;

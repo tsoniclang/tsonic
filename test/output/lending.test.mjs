@@ -468,10 +468,11 @@ test("the checked request creates one iterator and retains each round's index", 
 test("a producer restores its owner only when the request delivers an item", () => {
     const { project, diagnostic } = emit(`
         function* rows(): Sequence<int32> { yield 7; yield 9; }
-        export function run(): int32 { return consume(rows()); }
-        function consume(stream: owned<Sequence<int32>>): int32 {
+        async function ready(n: int32): Task<int32> { return n; }
+        export async function run(): Task<int32> { return await consume(rows()); }
+        async function consume(stream: owned<Sequence<int32>>): Task<int32> {
             let total: int32 = 0;
-            for (const item of move(stream)) { total += item; if (total > 0) break; }
+            for (const item of move(stream)) { total += await ready(item); if (total > 0) break; }
             return total;
         }
     `);
@@ -481,7 +482,7 @@ test("a producer restores its owner only when the request delivers an item", () 
     assert.equal(body.match(/items\.give\(/g)?.length, 2);
     assert.match(body, /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, value\) => \{\s*\1 = Some\(rest\);/);
     assert.match(body, /Advance::Exhausted =>/);
-    checkClient(project, `assert_eq!(library::run()?, 7);`);
+    checkClient(project, `assert!(matches!(library::run()?.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`);
 });
 
 test("insertion admits the end and element access still excludes it", () => {

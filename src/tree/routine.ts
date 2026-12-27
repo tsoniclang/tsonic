@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
@@ -16,17 +16,21 @@ export class Convention implements ImplicitlyCopyable {
     }
 }
 
+export const requestsOnly: uint32 = 0;
+export const walkOnly: uint32 = 1;
+export const bothEntries: uint32 = 2;
+
 export class Effects implements ImplicitlyCopyable {
     readonly contract: boolean;
     readonly fails: boolean;
     readonly inline: boolean;
-    readonly direct: boolean;
+    readonly entries: uint32;
     readonly waits: boolean;
     readonly yields: boolean;
     readonly attributes: Run<Mark> | null;
 
-    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean, direct: boolean) {
-        this.direct = direct;
+    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean, entries: uint32) {
+        this.entries = entries;
         this.contract = convention.contract;
         const waits = convention.waits;
         const yields = convention.yields;

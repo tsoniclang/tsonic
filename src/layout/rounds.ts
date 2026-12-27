@@ -8,9 +8,14 @@ import { Advance, Loop, Produce } from "@core/operations/control";
 import { type OperationId, type OperationRow } from "@core/operations/operation";
 import type { InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
-import { is, move, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
-import type { BodyList } from "@program/rows/body-list";
+import type { Selection } from "@program/targets/selection/selection";
+import { CallableConstant, type Constant } from "@core/storage/constant";
+import type { DeliveryKey } from "@core/storage/key";
+import { rowAt, rowCount } from "@platform/list";
+import { bothEntries, requestsOnly, walkOnly } from "../tree/routine.js";
+import { forwardRound, runningRound, walkRound } from "../tree/statement.js";
 import type { Program } from "@program/rows/program";
 import type { Frames } from "@program/targets/control/frames";
 
@@ -24,61 +29,140 @@ export function uniform(code: Verified, result: Id<Slot>, holders: IdList<Slot>)
     return true;
 }
 
-// One index for the calling convention chosen at each marked call.
-// Only shared names the traversal and its request.
-export class Rounds {
-    private readonly starts: Uint32Vector;
-    private readonly sources: Uint32Vector;
-    private readonly producers: Uint32Vector;
-
-    constructor(program: Program, bodies: BodyList, frames: Frames) {
-        let starts = zeros(bodies.count);
-        let sources = new Uint32Vector(0xffff_ffff);
-        let producers = zeros(bodies.count);
-        for (let body: uint32 = 0; body < bodies.count; body += 1) {
-            const code = bodies.code(program, body);
-            const start = sources.count();
-
-            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-                const op = code.body.row(id).operation;
-                if (!is<Call>(op)) continue;
-                const target = op.target;
-                if (!is<Id<InstanceKey>>(target)) continue;
-                const loop = frames.traversal(body, id);
-                if (loop === null) continue;
-                const result = op.result;
-                if (result === null) continue;
-                const stays = new Stays(code);
-                if (!uniform(code, result, stays.holders(result))) continue;
-                const step = code.request(loop);
-                if (step === null) continue;
-                const advance = code.body.row(step).operation;
-                if (!is<Advance>(advance) || !is<Produce>(advance.item)) continue;
-                if (start === sources.count()) {
-                    const allOperations = code.body.operationCount();
-                    sources.extend(start + allOperations);
-                    starts.replace(body, start + 1);
-                }
-                const source = advance.source.position + 1;
-                sources.replace(start + id.position, source);
-                sources.replace(start + loop.position, source);
-                sources.replace(start + step.position, source);
-                producers.replace(bodies.instance(target), 1);
+// Keep both entries for a selected value, interface method or public maker.
+// Concrete calls add only the forms they need.
+function indirect(program: Program, selection: Selection): Uint32Vector {
+    let uses = zeros(selection.bodies.count);
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const id = rowAt(selection.demand, i).subject;
+        if (is<Id<Constant>>(id)) {
+            const value = program.value(id);
+            if (!is<CallableConstant>(value)) continue;
+            const target = value.target;
+            if (is<Id<InstanceKey>>(target)) uses.replace(selection.bodies.instance(target), bothEntries);
+        } else if (is<Id<DeliveryKey>>(id)) {
+            const methods = program.delivery(id).functions;
+            for (let j: uint32 = 0; j < methods.count; j += 1) {
+                uses.replace(selection.bodies.instance(program.at(methods, j)), bothEntries);
             }
         }
-        this.starts = move(starts);
-        this.sources = move(sources);
-        this.producers = move(producers);
+    }
+    for (let i: uint32 = 0; i < selection.bodies.instances; i += 1) {
+        if (selection.index.entry(new Id<InstanceKey>(i))) uses.replace(i, bothEntries);
+    }
+    return move(uses);
+}
+
+const requestUse: uint32 = 3;
+const erased: uint32 = 4;
+const forwarded: uint32 = 5;
+
+// An operation belongs to a consuming round only by part 24. Storage is
+// separate. The same consumer can receive an unopened or a begun handle.
+export class Rounds {
+    private starts: Uint32Vector;
+    private sources: Uint32Vector;
+    private forms: Uint32Vector;
+    private producers: Uint32Vector;
+
+    constructor(program: Program, selection: Selection, frames: Frames) {
+        this.starts = zeros(selection.bodies.count);
+        this.sources = new Uint32Vector(0xffff_ffff);
+        this.forms = new Uint32Vector(0xffff_ffff);
+        this.producers = indirect(program, selection);
+        for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
+            if (!selection.index.body(body)) continue;
+            const code = selection.bodies.code(program, body);
+            const consumers = this.loops(code, frames, body);
+            this.makers(program, code, frames, body, consumers);
+        }
+    }
+
+    private reserve(this: mut<Rounds>, code: Verified, body: uint32): uint32 {
+        const at = this.starts.at(body);
+        if (at !== 0) return at - 1;
+        const start = this.sources.count();
+        const allOperations = code.body.operationCount();
+        const after = start + allOperations;
+        this.sources.extend(after);
+        this.forms.extend(after);
+        this.starts.replace(body, start + 1);
+        return start;
+    }
+
+    private loops(this: mut<Rounds>, code: Verified, frames: Frames, body: uint32): Uint32Vector {
+        let consumers = zeros(0);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            if (!is<Loop>(code.body.row(id).operation) || !frames.walk(body, id, true)) continue;
+            const step = code.request(id);
+            if (step === null) continue;
+            const advance = code.body.row(step).operation;
+            if (!is<Advance>(advance) || !is<Produce>(advance.item)) continue;
+            const start = this.reserve(code, body);
+            if (consumers.count() === 0) consumers = zeros(code.body.slotCount());
+            consumers.replace(advance.source.position, 1);
+            const source = advance.source.position + 1;
+            this.sources.replace(start + id.position, source);
+            this.sources.replace(start + step.position, source);
+            const yieldId = frames.relay(body, id);
+            const mode = yieldId !== null ? forwardRound : frames.walk(body, id, false) ? walkRound : runningRound;
+            this.forms.replace(start + step.position, mode);
+            if (yieldId !== null) this.forms.replace(start + yieldId.position, forwarded);
+        }
+        return move(consumers);
+    }
+
+    private makers(this: mut<Rounds>, program: Program, code: Verified, frames: Frames, body: uint32, consumers: Uint32Vector): void {
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const op = code.body.row(id).operation;
+            if (!is<Call>(op)) continue;
+            const target = op.target;
+            if (!is<Id<InstanceKey>>(target)) continue;
+            const form = program.instance(target).form;
+            if (!form.yields || form.waits) continue;
+            const result = op.result;
+            let use = bothEntries;
+            if (result !== null && frames.inside(body, id)) {
+                const stays = new Stays(code);
+                const holders = stays.holders(result);
+                if (uniform(code, result, holders)) {
+                    const loop = frames.traversal(body, id);
+                    if (loop !== null) {
+                        const source = this.source(body, loop);
+                        this.sources.replace(this.starts.at(body) - 1 + id.position, source);
+                        use = walkOnly;
+                    } else if (!consumed(holders, consumers)) use = requestUse;
+                    else {
+                        const start = this.reserve(code, body);
+                        this.forms.replace(start + id.position, erased);
+                    }
+                }
+            }
+            const old = this.producers.at(target.position);
+            this.producers.replace(target.position, old === 0 || old === use ? use : bothEntries);
+        }
     }
 
     consumer(body: uint32): boolean { return this.starts.at(body) !== 0; }
 
-    producer(body: uint32): boolean { return this.producers.at(body) !== 0; }
+    producer(body: uint32): uint32 {
+        const entries = this.producers.at(body);
+        return entries === requestUse ? requestsOnly : entries;
+    }
 
     source(body: uint32, id: OperationId): uint32 {
         const start = this.starts.at(body);
         return start === 0 ? 0 : this.sources.at(start - 1 + id.position);
     }
+
+    mode(body: uint32, id: OperationId): uint32 {
+        const start = this.starts.at(body);
+        return start === 0 ? 0 : this.forms.at(start - 1 + id.position);
+    }
+
+    independent(body: uint32, id: OperationId): boolean { return this.mode(body, id) === erased; }
+
+    forwarding(body: uint32, id: OperationId): boolean { return this.mode(body, id) === forwarded; }
 
     locals(body: uint32, code: Verified, outline: Outline): Uint32Vector {
         if (this.starts.at(body) === 0) return zeros(0);
@@ -106,4 +190,12 @@ export class Rounds {
         }
         return move(slots);
     }
+}
+
+function consumed(holders: IdList<Slot>, consumers: Uint32Vector): boolean {
+    if (consumers.count() === 0) return false;
+    for (let i: uint32 = 0; i < holders.count(); i += 1) {
+        if (consumers.at(holders.at(i).position) !== 0) return true;
+    }
+    return false;
 }

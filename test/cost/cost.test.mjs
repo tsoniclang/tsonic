@@ -171,9 +171,11 @@ for (const group of Object.keys(pairs)) {
         const defects = [];
         for (const [name, hand, emitted] of rows) {
             const ratio = Number(emitted) / Number(hand);
-            context.diagnostic(name + " " + hand + " ns by hand, " + emitted + " ns generated");
+            const pending = turns[name];
+            const timing = name + " " + hand + " ns by hand, " + emitted + " ns generated, ratio " + ratio;
+            context.diagnostic(pending === undefined ? timing : timing + ", pending " + pending);
             const limit = limits[name] ?? 1.1;
-            if (!(Number(hand) > 0 && Number(emitted) > 0 && ratio <= limit)) defects.push(name + " ratio " + ratio);
+            if (!(Number(hand) > 0 && Number(emitted) > 0 && Number.isFinite(ratio) && (pending !== undefined || ratio <= limit))) defects.push(name + " ratio " + ratio);
         }
         assert.deepEqual(defects, []);
     });

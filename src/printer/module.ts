@@ -11,7 +11,7 @@ import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression, taskResult } from "./code.js";
 import { type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
-import type { Routine } from "../tree/routine.js";
+import { type Routine, walkOnly, bothEntries } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, printType } from "./types.js";
@@ -19,6 +19,7 @@ import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
+    if (row.effects.yields && !row.effects.waits && row.effects.entries === walkOnly) return walker(out, tree, row);
     // Diverging recursion is an explicit contract of a never result.
     if (row.result.name === "core::convert::Infallible") {
         out.text("#[allow(unconditional_recursion)]");
@@ -49,7 +50,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     else if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
     if (row.effects.yields) {
         producer(out, tree, row);
-        if (row.effects.direct) walker(out, tree, row);
+        if (!row.effects.waits && row.effects.entries === bothEntries) walker(out, tree, row);
     } else {
         out.text(" ");
         block(out, tree, row.body);
@@ -61,7 +62,16 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
 function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     const item = row.result.inner;
     if (item === null) throw new Error("Missing producer item type");
-    out.text(" { unsafe { tsonic_runtime::sequence::");
+    const mixed = !row.effects.waits && row.effects.entries === bothEntries;
+    out.text(" { ");
+    if (mixed) {
+        out.text("tsonic_runtime::sequence::prepare(");
+        argumentsOf(out, tree, row);
+        out.text(", |");
+        argumentsOf(out, tree, row);
+        out.text("| ");
+    }
+    out.text("unsafe { tsonic_runtime::sequence::");
     out.text(row.effects.waits ? "async_sequence" : "sequence");
     out.text("(move |items| produce_");
     out.text(row.name);
@@ -70,7 +80,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.text(", ");
         out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
     }
-    out.text(")) } }");
+    out.text(mixed ? ")) }) }" : ")) } }");
     out.line();
     out.text("#[inline]");
     out.line();
@@ -85,6 +95,17 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(") -> tsonic_runtime::task::Delivery<()> ");
     block(out, tree, row.body);
+}
+
+function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
+    out.text("Walk_");
+    out.text(row.name);
+    out.text("(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
+        out.text(", ");
+    }
+    out.text(")");
 }
 
 export function printModule(tree: Tree, root: boolean): string {

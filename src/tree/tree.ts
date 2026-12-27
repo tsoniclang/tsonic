@@ -11,7 +11,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Visit, Depart, Resume, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Visit, Depart, Resume, forwardRound, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -34,23 +34,33 @@ export class Tree {
     mappings: Rows<Mapping>;
     tags: Rows<VariantPath>;
 
-    requests: Rows<Request>;
+    private requests: Rows<Request>;
+    private relay: Offer | null;
+
+    begin(this: mut<Tree>, request: Request): void {
+        const index = this.requests.add(request);
+        this.enter(index.position);
+    }
+
+    forward(this: mut<Tree>, offer: Offer): void { this.relay = offer; }
+
     transfers: Rows<Resume>;
     private targets: Uint32Vector;
     private active: Uint32Vector;
 
-    enter(this: mut<Tree>, source: uint32): void { this.active.append(source); }
+    enter(this: mut<Tree>, index: uint32): void { this.active.append(index); }
     leave(this: mut<Tree>): uint32 { return this.active.pop(); }
     walking(): uint32 | null {
         const n = this.active.count();
-        return n === 0 ? null : this.active.at(n - 1);
+        return n === 0 ? null : this.requests.row(this.active.at(n - 1)).source.position;
     }
 
-    depart(this: mut<Tree>, source: uint32, rest: Block, error: boolean): Id<Statement> {
+    depart(this: mut<Tree>, index: uint32, rest: Block, error: boolean): Id<Statement> {
         const number = this.transfers.count() + 1;
-        this.targets.append(source);
+        this.targets.append(index);
         this.transfers.add(new Resume(number, rest, error));
-        return this.addStatement(new Depart(number, error));
+        const mode = this.requests.row(index).mode;
+        return this.addStatement(new Depart(number, error, mode));
     }
     private localKeys: Uint32Vector;
     private declarations: IdList<Statement>;
@@ -68,17 +78,18 @@ export class Tree {
             if (this.localKeys.at(i) === source) locals.append(this.declarations.at(i));
         }
         const block = this.block(locals);
-        if (this.leave() !== source) throw new Error("Traversal nesting disagrees with the request");
+        const index = this.leave();
+        const request = this.requests.row(index);
+        if (request.source.position !== source) throw new Error("Traversal nesting disagrees with the request");
         let exits = new IdList<Resume>();
         for (let j: uint32 = 0; j < this.targets.count(); j += 1) {
-            if (this.targets.at(j) === source) exits.append(new Id<Resume>(j));
+            if (this.targets.at(j) === index) exits.append(new Id<Resume>(j));
         }
         const routes = this.transfers.run(exits);
-        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            const request = this.requests.row(i);
-            if (request.source.position === source) return new Visit(loop, request, block, routes);
-        }
-        throw new Error("Missing synchronous traversal request");
+        const relay = this.relay;
+        this.relay = null;
+        if ((request.mode === forwardRound) !== (relay !== null)) throw new Error("Missing forwarding yield");
+        return new Visit(loop, request, block, routes, relay);
     }
 
     private nested: Uint32Vector;
@@ -122,6 +133,7 @@ export class Tree {
 
     constructor() {
         this.requests = new Rows<Request>();
+        this.relay = null;
         this.active = new Uint32Vector(0xffff_ffff);
         this.targets = new Uint32Vector(0xffff_ffff);
         this.transfers = new Rows<Resume>();

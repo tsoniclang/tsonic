@@ -3,9 +3,9 @@ import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { decompose, initialize, install, hold } from "./parts.js";
+import { grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { quote } from "./words.js";
-import { Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -34,7 +34,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
-    if (is<Depart>(row)) return depart(out, row);
+    if (is<Depart>(row)) return depart(out, tree, row);
     if (is<Visit>(row)) return visit(out, tree, row);
     if (is<PinnedFrame>(row)) return pinned(out, tree, row);
     if (is<Grow>(row)) return grow(out, tree, row);
@@ -330,6 +330,7 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
 }
 
 function request(out: mut<Writer>, tree: Tree, row: Request): void {
+    if (row.mode !== 0 && out.direct) return;
     const name = binding(tree, row.source);
     const target = binding(tree, row.target);
     out.text("match ");
@@ -448,15 +449,6 @@ function selectElement(out: mut<Writer>, tree: Tree, row: Selection, failed: Blo
     out.text(" };");
 }
 
-function store(out: mut<Writer>, tree: Tree, row: Store): void {
-    const raw = rawPlace(tree, row.place);
-    if (raw) out.text("unsafe { ");
-    plain(out, tree, row.place, true);
-    out.text(" = ");
-    expression(out, tree, row.value);
-    if (raw) out.text(" }");
-}
-
 function pause(out: mut<Writer>, row: Pause): void {
     out.text("break 'finish");
     out.text(decimal(row.target));
@@ -469,41 +461,6 @@ function caught(out: mut<Writer>, row: CatchError): void {
     out.text("break 'catch");
     out.text(decimal(row.target.position));
     out.text(" error;");
-}
-
-function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
-    const active = row.active;
-    if (active !== null) {
-        out.text("if ");
-        out.text(binding(tree, active.name));
-        out.text(" == ");
-        out.text(decimal(active.source));
-        out.text(" ");
-    }
-    out.text("{ let (");
-    const tag = row.tag;
-    if (tag === null) out.text("prefix, suffix");
-    else {
-        if (tag.optional) out.text("Some(");
-        out.text(tag.path);
-        out.text(tag.optional ? "(prefix)), Some(" : "(prefix), ");
-        out.text(tag.path);
-        out.text(tag.optional ? "(suffix))" : "(suffix)");
-    }
-    out.text(") = (");
-    expression(out, tree, row.target);
-    out.text(", ");
-    expression(out, tree, row.suffix);
-    out.text(tag === null ? "); " : ") else { unreachable!() }; ");
-    const items = row.items;
-    if (items === null) out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
-    else if (items.count === 0) out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
-    else for (let i: uint32 = 0; i < items.count; i += 1) {
-        out.text("tsonic_runtime::list::add(prefix, ");
-        expression(out, tree, tree.expressions.item(items, i));
-        out.text("); ");
-    }
-    out.text("core::mem::swap(prefix, suffix); }");
 }
 
 function give(out: mut<Writer>, tree: Tree, row: Offer): void {
@@ -522,6 +479,12 @@ function give(out: mut<Writer>, tree: Tree, row: Offer): void {
 // The step and the round retain their labels. Exhaustion is outside the
 // callback, so the checked end block can transfer to its enclosing loop.
 function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
+    if (row.request.mode !== walkRound && !out.direct) {
+        sequence(out, tree, row.locals);
+        return repeat(out, tree, row.loop);
+    }
+    const forwarded = row.relay;
+    if (forwarded !== null) return relay(out, tree, row, forwarded);
     const label = decimal(row.loop.label);
     const request = row.request;
     out.text("match tsonic_runtime::sequence::walk(&mut ");
@@ -583,7 +546,34 @@ function exits(out: mut<Writer>, tree: Tree, row: Visit): void {
     out.text("Ok(core::ops::ControlFlow::Break(_)) => unreachable!(),");
 }
 
-function depart(out: mut<Writer>, row: Depart): void {
+function relay(out: mut<Writer>, tree: Tree, row: Visit, offer: Offer): void {
+    const request = row.request;
+    out.text("match tsonic_runtime::sequence::relay(&mut ");
+    out.text(binding(tree, request.source));
+    out.text(", each) {");
+    out.depth += 1;
+    out.line();
+    out.text("Ok(core::ops::ControlFlow::Continue(())) => 'outer");
+    out.text(decimal(row.loop.label));
+    out.text(": ");
+    block(out, tree, request.exits.exhausted);
+    out.text(",");
+    out.line();
+    out.text("Ok(core::ops::ControlFlow::Break(())) => { let closed = Ok::<(), tsonic_runtime::Failure>(()); ");
+    failureExit(out, tree, offer.closed);
+    out.text(" },");
+    out.line();
+    out.text("Err(error) => ");
+    failureExit(out, tree, request.exits.failed);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
+function depart(out: mut<Writer>, tree: Tree, row: Depart): void {
+    if (row.mode === forwardRound || (row.mode !== walkRound && !out.direct)) {
+        return block(out, tree, tree.transfers.row(row.number - 1).body);
+    }
     out.text("return core::ops::ControlFlow::Break((");
     out.text(decimal(row.number));
     out.text(row.error ? "u32, Some(error)))" : "u32, None))");

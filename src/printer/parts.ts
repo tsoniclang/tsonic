@@ -3,10 +3,11 @@ import type { Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
-import type { Decompose, Remainder } from "../tree/statement.js";
+import type { Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, EmptyObject, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
+import { rawPlace } from "./access.js";
 import { expression, plain } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
@@ -160,4 +161,48 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObj
     out.text(", ");
     expression(out, tree, row.value);
     out.text(") }");
+}
+
+export function store(out: mut<Writer>, tree: Tree, row: Store): void {
+    const raw = rawPlace(tree, row.place);
+    if (raw) out.text("unsafe { ");
+    plain(out, tree, row.place, true);
+    out.text(" = ");
+    expression(out, tree, row.value);
+    if (raw) out.text(" }");
+}
+
+export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
+    const active = row.active;
+    if (active !== null) {
+        out.text("if ");
+        out.text(binding(tree, active.name));
+        out.text(" == ");
+        out.text(decimal(active.source));
+        out.text(" ");
+    }
+    out.text("{ let (");
+    const tag = row.tag;
+    if (tag === null) out.text("prefix, suffix");
+    else {
+        if (tag.optional) out.text("Some(");
+        out.text(tag.path);
+        out.text(tag.optional ? "(prefix)), Some(" : "(prefix), ");
+        out.text(tag.path);
+        out.text(tag.optional ? "(suffix))" : "(suffix)");
+    }
+    out.text(") = (");
+    expression(out, tree, row.target);
+    out.text(", ");
+    expression(out, tree, row.suffix);
+    out.text(tag === null ? "); " : ") else { unreachable!() }; ");
+    const items = row.items;
+    if (items === null) out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
+    else if (items.count === 0) out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
+    else for (let i: uint32 = 0; i < items.count; i += 1) {
+        out.text("tsonic_runtime::list::add(prefix, ");
+        expression(out, tree, tree.expressions.item(items, i));
+        out.text("); ");
+    }
+    out.text("core::mem::swap(prefix, suffix); }");
 }

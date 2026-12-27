@@ -219,12 +219,18 @@ export class RequestExits implements ImplicitlyCopyable {
     }
 }
 
+export const walkRound: uint32 = 1;
+export const runningRound: uint32 = 2;
+export const forwardRound: uint32 = 3;
+
 export class Request implements ImplicitlyCopyable {
     readonly source: Id<Binding>;
     readonly target: Id<Binding>;
     readonly waits: boolean;
     readonly exits: RequestExits;
-    constructor(source: Id<Binding>, target: Id<Binding>, waits: boolean, exits: RequestExits) {
+    readonly mode: uint32;
+    constructor(source: Id<Binding>, target: Id<Binding>, waits: boolean, exits: RequestExits, mode: uint32) {
+        this.mode = mode;
         this.source = source;
         this.target = target;
         this.waits = waits;
@@ -363,7 +369,9 @@ export const directSequence: uint32 = 6;
 export class Depart implements ImplicitlyCopyable {
     readonly number: uint32;
     readonly error: boolean;
-    constructor(number: uint32, error: boolean) {
+    readonly mode: uint32;
+    constructor(number: uint32, error: boolean, mode: uint32) {
+        this.mode = mode;
         this.number = number;
         this.error = error;
     }
@@ -376,7 +384,9 @@ export class Visit implements ImplicitlyCopyable {
 
     readonly routes: Run<Resume>;
 
-    constructor(loop: Repeat, request: Request, locals: Block, routes: Run<Resume>) {
+    readonly relay: Offer | null;
+    constructor(loop: Repeat, request: Request, locals: Block, routes: Run<Resume>, relay: Offer | null) {
+        this.relay = relay;
         this.routes = routes;
         this.loop = loop;
         this.request = request;
