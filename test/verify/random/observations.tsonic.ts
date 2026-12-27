@@ -417,38 +417,35 @@ export function testBasis(change: uint32): boolean {
     return invalidates(body, left, changed);
 }
 
-import { Callers } from "../../../src/verify/effects/waiting.js";
+import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import { Normal } from "../../../src/core/bodies/ways.js";
-import { completedRoute, resuming } from "../../../src/verify/state/recording.js";
+import { completedRoute, leftRoute, resuming } from "../../../src/verify/state/recording.js";
 
-export function localContinuation(): boolean {
+export function localContinuation(displaced: boolean): boolean {
     const body = looping();
     let graph = new Continuations(body, true);
     const id = new Id<OperationRow>(0);
     const first = graph.child(id, 0, 0);
-    const a = new Callers(first, first);
-    graph.enter(id, 1, new Normal(), completedRoute, a);
+    const route = displaced ? leftRoute : completedRoute;
+    const reason: Returning | Normal = displaced ? new Returning(new Void()) : new Normal();
+    let calls = new Uint32Vector(2);
+    calls.append(first);
+    graph.enter(id, 1, reason, route, calls);
     const inner = graph.here;
-    graph.resume(a, completedRoute);
+    graph.resume(calls, route);
     if (graph.points.phase(graph.here) !== resuming || graph.points.site(graph.here) !== first) return false;
     const destination = graph.here;
     const outer = graph.wait(id, new Returning(new Void()), destination, 0);
     const second = graph.child(id, 0, outer);
-    const b = new Callers(second, second);
-    graph.enter(id, 1, new Normal(), completedRoute, b);
+    calls.replace(0, second);
+    graph.enter(id, 1, reason, route, calls);
     if (graph.here !== inner) return false;
-    graph.resume(b, completedRoute);
-    const incoming = graph.points.predecessor(graph.here, 0);
+    graph.resume(calls, route);
+    if (displaced && (graph.here !== destination || graph.points.incoming(destination) !== 2)) return false;
+    if (!displaced && (graph.frame() !== outer || graph.points.site(graph.here) !== second)) return false;
+    const incoming = graph.points.predecessor(graph.here, displaced ? 1 : 0);
     const mate = graph.points.mate(incoming);
-    if (graph.frame() !== outer || graph.points.site(graph.here) !== second || mate === null || mate !== second) return false;
-    // After displacement, the same local transfer has only one continuation.
-    let both = new Callers(first, first);
-    both.add(second);
-    graph.enter(id, 1, new Normal(), completedRoute, both);
-    graph.resume(both, completedRoute);
-    if (graph.here !== destination || graph.points.incoming(destination) !== 2) return false;
-    const other = graph.points.mate(graph.points.predecessor(destination, 1));
-    return other !== null && other === second;
+    return mate !== null && mate === second;
 }
 
 import { Ways } from "../../../src/core/bodies/ways.js";

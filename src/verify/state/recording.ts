@@ -105,6 +105,8 @@ export class Points {
         return this.releases.rightAt(this.site(point));
     }
 
+    binding(local: uint32, label: uint32): uint32 | null { return this.callers.lookup(local, label); }
+
     // The frame describes the local site. Its outer and resume fields
     // describe the first binding. Each matching edge carries its caller.
     context(this: mut<Points>, local: uint32, label: uint32, frame: ControlFrame): uint32 {

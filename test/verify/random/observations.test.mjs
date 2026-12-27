@@ -452,7 +452,11 @@ test("a sibling assignment keeps the tested arm, a parent or the same field rese
 });
 
 test("the same local entry has one point and resumes its own caller in either enclosing context", async () => {
-    assert.equal((await client).localContinuation(), true);
+    assert.equal((await client).localContinuation(false), true);
+});
+
+test("after displacement both caller edges reach the same outward continuation", async () => {
+    assert.equal((await client).localContinuation(true), true);
 });
 
 test("only a vacant field of a building receiver acquires a new rank", async () => {

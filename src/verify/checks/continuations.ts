@@ -10,7 +10,7 @@ import { Write } from "../../core/operations/transfer.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Matches } from "../../flow/routes.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
-import type { Callers, Departing } from "../effects/waiting.js";
+import type { Departing } from "../effects/waiting.js";
 import { afterOperation, beforeOperation, closedRoute, completedRoute, ControlFrame, departing, emptyBlock, enteringBody,
     everything, failedRoute, leavingBody, leftRoute, Points, type Recording, replacing, resuming, shortening, suspended } from "../state/recording.js";
 
@@ -220,11 +220,15 @@ export class Continuations {
 
     // Enter with the exact caller and control input. Returning to another
     // continuation with the same body is not a legal successor.
-    enter(this: mut<Continuations>, id: OperationId, ordinal: uint32, reason: Reason, route: uint32, calls: Callers): void {
-        this.here = calls.continuation;
-        const outer = this.frame();
-        const resume = this.points.point(this.here, resuming, outer);
-        const frame = this.wait(id, reason, resume, outer);
+    enter(this: mut<Continuations>, id: OperationId, ordinal: uint32, reason: Reason, route: uint32, calls: Uint32Vector): void {
+        this.here = calls.at(0);
+        const local = this.local();
+        let frame = this.points.binding(local, id.position + 1);
+        if (frame === null) {
+            const outer = this.frame();
+            const resume = this.points.point(this.here, resuming, outer);
+            frame = this.wait(id, reason, resume, outer);
+        }
         const entry = this.child(id, ordinal, frame);
         const key = this.callers.entry(entry, route);
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
@@ -236,10 +240,20 @@ export class Continuations {
         this.here = entry;
     }
 
-    resume(this: mut<Continuations>, calls: Callers, route: uint32): void {
+    resume(this: mut<Continuations>, calls: Uint32Vector, route: uint32): void {
         const frame = this.frame();
-        const outer = this.points.frame(calls.continuation);
-        const destination = this.points.point(calls.continuation, resuming, outer);
+        // Normal completion goes back into the caller's enclosing block. An
+        // abrupt reason continues outwards on the saved local route. All
+        // visits must contribute their duties there, even on a later walk
+        // through this guard under a different enclosing transfer.
+        const saved = this.points.frameAt(frame);
+        let destination = saved.resume;
+        if (destination === null) throw new Error("Finalizer without a continuation");
+        if (is<Normal>(saved.reason)) {
+            const caller = calls.at(0);
+            const outer = this.points.frame(caller);
+            destination = this.points.point(caller, resuming, outer);
+        }
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const caller = calls.at(i);
             const key = this.sources.lookup(frame, caller);

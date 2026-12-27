@@ -86,28 +86,14 @@ export class Wait implements ImplicitlyCopyable {
 // All calls in one visit have the same local transfer and input facts.
 // Every call edge keeps its own mate, even when a displaced frame no longer
 // distinguishes the continuation reached on ordinary completion.
-export class Callers {
-    readonly continuation: uint32;
-    private sources: Uint32Vector;
-
-    constructor(continuation: uint32, caller: uint32) {
-        this.continuation = continuation;
-        this.sources = new Uint32Vector(0xffff_ffff);
-        this.sources.append(caller);
-    }
-
-    add(this: mut<Callers>, caller: uint32): void { this.sources.append(caller); }
-    count(): uint32 { return this.sources.count(); }
-    at(i: uint32): uint32 { return this.sources.at(i); }
-}
-
 export class Arrival {
     readonly wait: Wait;
-    callers: Callers;
+    callers: Uint32Vector;
 
-    constructor(wait: Wait, continuation: uint32) {
+    constructor(wait: Wait) {
         this.wait = wait;
-        this.callers = new Callers(continuation, wait.caller());
+        this.callers = new Uint32Vector(0xffff_ffff);
+        this.callers.append(wait.caller());
     }
 }
 
@@ -119,7 +105,6 @@ export function gather(all: mut<List<Wait>>, guard: uint32, start: uint32): List
     let later = createList<Wait>();
     while (rowCount(all) > start) appendRow(later, popRow(all));
     let result = createList<Arrival>();
-    let continuations = new PairIndex();
     let entries = new PairIndex();
     while (rowCount(later) !== 0) {
         const wait = popRow(later);
@@ -128,10 +113,9 @@ export function gather(all: mut<List<Wait>>, guard: uint32, start: uint32): List
             continue;
         }
         const caller = wait.caller();
-        const continuation = continuations.insert(wait.local, 0, caller) ?? caller;
         const prior = entries.insert(wait.local, wait.state, rowCount(result));
-        if (prior === null) appendRow(result, new Arrival(wait, continuation));
-        else editRow(result, prior).callers.add(caller);
+        if (prior === null) appendRow(result, new Arrival(wait));
+        else editRow(result, prior).callers.append(caller);
     }
     return move(result);
 }
