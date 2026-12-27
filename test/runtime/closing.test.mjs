@@ -99,7 +99,21 @@ class Probe
         if (trace != "F7FF") throw new Exception(trace);
     }
 
-    static void Main() => Loop.Run(() => { ChildFirstAction(); Depth(); Occupancy(); });
+    static void Completed()
+    {
+        trace = "";
+        var failed = new Execution<int,Item>().Attach(Task.FromException<int>(new Fault("stored")));
+        failed.End();
+        failed.End();
+        if (trace != "") throw new Exception("ended a missing result");
+        var unread = new Execution<int,Item>().Attach(Task.FromResult(9));
+        try { unread.End(); throw new Exception("lost end failure"); }
+        catch (Fault e) when (e.Message == "unread") {}
+        unread.End();
+        if (trace != "9") throw new Exception(trace);
+    }
+
+    static void Main() => Loop.Run(() => { ChildFirstAction(); Depth(); Occupancy(); Completed(); });
 }`;
 
 const requests = `using System;
