@@ -274,3 +274,41 @@ export function main(): void {
     assert.match(code, /v(\d+)\.Set\(v\d+\.f0\.Copy\(\)\);\s+goto L\1_give;/);
     assert.match(code, /\.Payload \{ a\d+ = v\d+\.f0\.Copy\(\) \}/);
 });
+
+test("adjacent moves and copies preserve the hook order at the call and at scope exit", () => {
+    run(`function mark(log: Shared<Atomic<int32>>, n: int32): void {
+    log.value.store(log.value.load() * 10 + n);
+}
+class Mark {
+    log: Shared<Atomic<int32>>;
+    n: int32;
+    constructor(log: Shared<Atomic<int32>>, n: int32) { this.log = copy(log); this.n = n; }
+    @drop end(this: mut<Mark>): void { mark(this.log, this.n); }
+}
+function f(x: owned<Shared<Mark>>, y: owned<Shared<Mark>>): void {
+    mark(y.value.log, 9);
+}
+function g(x: owned<Shared<Mark>>, y: Shared<Mark>): void {
+    mark(y.value.log, 9);
+}
+function moved(log: Shared<Atomic<int32>>): void {
+    const x = new Shared<Mark>(new Mark(log, 1));
+    const y = new Shared<Mark>(new Mark(log, 2));
+    f(move(x), copy(y));
+    mark(log, 8);
+}
+function lent(log: Shared<Atomic<int32>>): void {
+    const x = new Shared<Mark>(new Mark(log, 1));
+    const y = new Shared<Mark>(new Mark(log, 2));
+    g(copy(x), y);
+    mark(log, 8);
+}
+export function main(): void {
+    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    moved(log);
+    if (log.value.load() !== 9182) throw new Error("move and copy");
+    log.value.store(0);
+    lent(log);
+    if (log.value.load() !== 9821) throw new Error("copy and borrow");
+}`);
+});
