@@ -180,7 +180,7 @@ The shared applications `lent` and `holes` run with `-O0`, `-O3` and the [host m
 | `Move` of an owned variable | `x^`, or `x` for a scalar, scalar union, absence, function or interface value. A module constant and a loan cannot supply an owner. |
 | `Move` out of a field, an element or a block | `x.field^` if Mojo follows it, else `takefrom(place)` of the runtime |
 | `Write` with first storage or a hole | initialize once at Install. Use assignment in tracked storage, `fillplace` in untracked memory |
-| `Write` with an old owner | keep the incoming value separately, follow the old action then Install, including on the checked failure tail |
+| `Write` with an old owner | keep the incoming value separately, follow the old action then Install, including on the checked failure tail. For `x = f(x)` follow a native input reference back to its place, including a selected arm. Materialize the result before assignment when the call reads the destination. Mojo cannot construct into storage still in use |
 | `Write` | `replaced(start)` selects FirstStore, Occupied(parts) or a Conditional flag branch at Replace. Apply only that route. |
 | `replace(place, value)` | `exchangeplace` of the runtime: the old value is the result |
 | `exchange(i, j)` | [part 2](02-values.md#6-lists-and-slices) |
