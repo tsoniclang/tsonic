@@ -48,10 +48,16 @@ completion. A native `Job<T, Policy>` owns a single GCHandle to that
 execution. A take empties the source. Detaching converts the root to a
 managed reference and frees the handle before handing the execution to
 the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
-Place only slots requiring stable backing in the activation's native
-block. Use ordinary managed locals and CLR hoisting for other supported
-values. A pending exception stays on the execution object. Keep language
-error text through the last use. Free the block after the final cleanup.
+Choose backing per slot. Keep addressable records, retained descriptors,
+stored loans and local environments in one stable block. Captures use
+their existing context. Keep CLR locals and fields for independent
+scalars, jobs and ErrorValue even in a body needing that block. Protect
+any root lent as an address, including a capture, a support or an origin
+of a live loan. A ref confined to one segment may stay a CLR ref.
+For `next + join(box, await tick())` keep the actual box and the loan
+stable. Leave next and the wait result to the CLR. Test both the storage
+and the sum. A pending exception stays on the execution object. Keep
+language error text through the last use. Free the block after the final cleanup.
 
 ## 3. Tasks
 
