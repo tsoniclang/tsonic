@@ -82,6 +82,8 @@ Use the finite type and tested path summary in section 3. A fast index may cache
 
 Use this bound only for a shared approximation. Distinguish the actual projected paths on demand for a disputed overlap. A collapsed path cannot establish separation. Keep each backing and its validity together. Never union away a correlation needed to prove that a referent survives.
 
+For inclusive last uses, index the observed uses of each grant. Walk predecessors from those observations back to the granting operation, stopping before a fresh grant. This gives a superset of paths on which another use remains possible. Search forward from the requesting use with matched entries and returns. A successor outside that set needs no further search when no later use has been seen, or when an exit is reachable from it without traversing a matched edge. In the second case report the last use already seen. Compute that exit property once per body. If reaching an exit may require a matching return, continue the search until its caller is established.
+
 ## 5. Retention
 
 **In one body.** `verify/checks/loans` looks at each entry of a kept value. An entry in storage of this body, or in the storage of an input that is a loan, is ORIGIN02. An entry that comes from a loan inside an input makes this body keep that input. A capture counts as an input of the arrow. For a place behind an input the function only keeps an input whose loans the declaration does not show: a function, an interface value or a value whose type is a type argument, as in [part 9](../09-concurrency.md), section 9. A declared loan is ORIGIN02 in the body.
