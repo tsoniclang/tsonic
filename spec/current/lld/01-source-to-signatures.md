@@ -439,6 +439,7 @@ These queries belong to compilation. A query on a mutable type store may intern 
 | | `operatorFamily(owner, operator), overload(family, position)` | Family? or declaration id |
 | | `captureCount(arrow), capture(arrow, position)` | Count or capture use |
 | | `exportSite(name), exportedValue(name), decorator(id)` | Export site?, value symbol? or standard decorator? |
+| | `exportValueSite(name)` | Name of the value export or its star in this module. With no separate export, use the declaration name. |
 | Types | `count(), at(type)` | Row count or interned row |
 | | `primitive(domain)` | Canonical primitive id |
 | | `argument(type or range, slot)` | Actual type id |
