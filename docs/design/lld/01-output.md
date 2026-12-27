@@ -473,7 +473,11 @@ The project requests the runtime files for its selected forms. The [build output
    optimizer on printed strings or second traversal of source syntax.
 
 For `export {f as g}` in api.ts expose `Api.g()`. Keep distinct origins
-through native sharing. Return no files on refusal.
+through native sharing. Locate a refused projection with
+`siteOf(program, entry.origin)` from part 24, Selection, even for a
+re-export. Keep the parameter and field path in the message. Never
+substitute the instance, type, parameter or field origin for the
+selected value's site. Return no files on refusal.
 
 ## 9. Files of a build
 
