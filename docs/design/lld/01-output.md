@@ -255,6 +255,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       architecture/
         structure.test.mjs    this list, the imports of section 2, the length of files
         rules.ts              import order, module inventories and structure constraints
+        access.mjs            owners of native access and calling conventions
       output/
         lending.test.mjs      explicit copies and read loans
         entry.test.mjs        restrictions on single-probe map updates
@@ -328,7 +329,7 @@ The folders have one order: tree, runtime, printer, layout, selection, emit, pro
 | `runtime` | `base` |
 | `layout`, `selection`, `emit`, `project` | [Part 0](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/program/checked-program.md) through [part 24, Files](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md#1-files) |
 | `libraries` | `base`, `platform` |
-| `command` | the shared command, `src/index.ts`, `libraries` |
+| `command` | the shared command and its published inputs under part 24, the Rust API, selection and project, `libraries`, host files, paths and process |
 
 `src` and `libraries` do not know each other. `command` knows both.
 
@@ -362,7 +363,7 @@ Index only the selected demand, including End for a client-owned result at each 
 
 ## 4. Tree
 
-One `Tree` for each output module: rows that refer to each other by position, lists in a pool. `emit` creates bindings with the name that the program has, or none. It never makes a name.
+Give each output module a Tree. Rows refer to positions and lists in a pool. Emit supplies source names or hints for temporaries. The printer allocates local spellings.
 
 | Kind | Rows |
 | --- | --- |
@@ -372,16 +373,16 @@ One `Tree` for each output module: rows that refer to each other by position, li
 | item | use, struct, enum, trait, impl block, function, `const`, `static`, type name |
 
 - **A call that can fail** uses `?` only for direct propagation with no intervening action or change of control. Otherwise the printer writes a match. Its error arm reaches the block for the checked failure route, including any required ends, finalizer or handler. No other row has a way out inside of an expression.
-- **A method** is a function in an impl block of its class. Each has a block of its own at its place in the module, so the order of the functions in the source stays.
+- **A method** has a closed instance like a free function. Pass the receiver first. Keep the instance in its selected home so specializations and overloads cannot collide. Reserve impls for Rust interfaces and adapters.
 - **A struct** has its fields in the order of the layout and a list of what is derived ([part 2](02-values.md#10-copies)).
-- A name for a cast of a pointer stands only in `tree/intrinsic`, and only the files of [part 3, G1](03-loans-and-releases.md#5-rules-for-loans) use it.
+- Cast is numeric only. Use the access rows of [part 3, G1](03-loans-and-releases.md#5-rules-for-loans) for pointers. BinaryOperator and Jump have distinct literal spellings in tree/operator and tree/statement. Convention carries independent wait, yield and contract facts. Only emit/routine for checked bodies and emit/adapters/foreign for native calls supply them.
 
 ## 5. Printer
 
 - Indentation of four spaces, one statement on a line, parentheses only where they are needed. `rustfmt` is not run: it would add a tool to step 1 and changes nothing in the meaning.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
 - **A loan of what is behind a pointer** is written with its reference: `(&*p).len()`. Rust refuses the silent form (R3).
-- **Warnings.** `root` allows, for the whole crate, what the source itself says or what the form of the output makes: names that are not in the style of Rust, unused names, values and results, a `mut` that is not needed, statements that cannot be reached, and operations that need `unsafe` in an `unsafe fn`. All other warnings stay, and the tests refuse them. Per-item attributes come from checked attributes or the Rust representation. Keep warning policy at the crate root.
+- **Warnings.** Deny unsafe operations outside explicit unsafe blocks even in unsafe functions. Allow generated naming, unused bindings, assignments, labels, mutability, unsafe blocks, parentheses and results, dead and unreachable code at the root. Allow uncommon code points only for exports that need them. Limit deprecation allowances to internal use and re-export, and unconditional recursion to routines returning Infallible. Tests reject other warnings.
 - **Depth.** The parser of Rust uses the native stack. `emit` gives a part a name at depth 100.
 
 ## 6. Names
@@ -458,12 +459,12 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `links` | check Rust recipes at Supply positions, report RUST_LINK | matching ids, calling suppliers |
 | `native` | the module of each native file in the output | its contents |
 | `modules` | the path of each output module, its name in the crate, and what is defined in it | names inside |
-| `names`, `taken` | the name of each function and constant in its module or class | names inside a function |
+| `names`, `identifiers` | private names by identity and stable Rust spelling of public names | names inside a function |
 
 - Use the result of part 7's single shared `select`. Carry the first issue back before writing files.
 - For `main()` see [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
 - **A library as output** is a crate with `lib.rs`. Each selected Rust entry has an alias in the root. Re-export it with `pub use` when its signature and behaviour already meet the safe contract. Otherwise emit a wrapper for loans, release or a host runtime context. Sibling native modules must use these entries or uphold the internal facts themselves. A `cname` produces a separate `extern "C"` symbol whose caller must meet the selected ABI and value requirements. A result that is a loan becomes `&'a T` with the lifetime of the input that `origins` names. For several possible origins limit the result to their common lifetime. Express nested borrowed parts on the safe boundary with the corresponding lifetime parameters, including on returned futures and owners. Keep storage fields private to the crate. For a representation that stores a raw address internally, expose a private-field wrapper carrying its borrow with `PhantomData`. Its safe methods must preserve exclusivity and the lifetime of the origin. A raw address alone provides no lifetime evidence. For released owners use the wrapper of part 3. For tasks use the host context of part 5. Return a started handle when every input loan ends on the first poll. If a loan stays live across a wait, return a Rust future bounded by the common lifetime of its backing. Only the client can poll it. A lifetime marker on a scheduled handle would allow a client to forget the handle and release the backing before the next scheduled turn.
-- **Files for a target** (`name.rust.ts`), private modules (`internal`), ambient modules and installed Tsonic packages are finished in the shared compiler and its command. `Program` has only the module that is in force. The key of a module says which file it came from, and `site` gives that file for a message. The path of the output has the logical name, without `.rust`.
+- **Files for a target** (`name.rust.ts`), private modules (`internal`), ambient modules and installed Tsonic packages are finished in the shared compiler and its command. `Program` has only the module that is in force. The key of a module says which file it came from, and `site` gives that file for a message. Only the selected module id enters the private file path. This keeps same-named files of different package instances distinct.
 - Each [link](06-libraries.md#7-links-and-calls) supplies a path, argument and result conversions, safety and any delivery and close adapters.
 
 
@@ -480,7 +481,7 @@ Finish native binding and layout before printing. Diagnose missing, duplicate or
       main.rs or lib.rs               the attributes of the crate, its modules, the start or exports
       manifest.json                   versions, files, exports, types and package identities
       tsonic_types.rs                 records, unions and function types, only if there are any
-      tsonic_program/m<module-id>.rs  one file for each module of the program
+      tsonic_program/m<module-id>.rs  one file for each home with Code demand
 
 Keep module and instance numbers private. Qualify colliding exports by module. Expose selected signature types transitively under `types` with the names of section 6. Keep `tsonic_types` private. Record the public mapping in part 7's manifest. In memory give test clients the printed inputs. Alias the runtime sequences. Expose interface traits and opaque classes. Ordinary records have a field constructor and read accessors. Preserve adapters for loans and releases. No safe method constructs raw loan storage.
 

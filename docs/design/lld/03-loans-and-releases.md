@@ -154,7 +154,7 @@ The shared compiler has proved that the loans of a program are right. Rust check
 
 | | Rule | Owner | Shown by |
 | --- | --- | --- | --- |
-| G1 | Only a checked lending operation grants a loan. Use the original base for raw projections and match only to locate an arm. | `emit/values/place` forms addresses, including Step fields. `emit/types/environment` and `emit/types/interface` handle erased payload casts. `printer/code` prints selected access via `place::project`. | structure |
+| G1 | Only a checked lending operation grants a loan. Use the original base for raw projections and match only to locate an arm. | The access owners below. For inline payloads printer/code and printer/step apply `place::project` to the original base. | structure |
 | G2 | Form safe references for inputs and bindings only within the proved lifetime and alias interval. | layout/loan and adapters | returned field tied to its source |
 | G3 | Preserve ordered effects and the last required backing use. | emit/frame | a computed index before a failing call |
 | G4 | One activation cannot authorize a later one. | emit/operations/argument | two calls returning different origins |
@@ -164,6 +164,12 @@ The shared compiler has proved that the loans of a program are right. Rust check
 | G8 | An empty place is initialized without reading or dropping its previous bits. | emit/operations/transfer | install after a failed end |
 
 The shared proofs cover source legality. A Rust writer still proves validity of its chosen layout, lifetime, alias scope, allocation and caller obligations. A native claim reports the operation, backing, interval and representation. Use it to check the boundary. No local replay of verifier internals.
+
+**Access owners.** Inside emit, values/place, arm, view and union project storage, including loan arms. Only union changes the constness of a pointer by method. Operations/argument, call and transfer adapt checked loans. Operations/list forms the slice base. Releases/ending addresses the owner being ended. Only these roles may request raw addresses. A load belongs to place, arm, view, list, compute or Tree.dereference. Tree.verified marks an unsafe expression. List and union may mark the result of a slice or NonNull operation already in the tree.
+
+For G2, argument, call and transfer can instead form a reference. Temporary references also serve adapters/conversion, control/control, operations/compute, map and prefix, and types/struct. They end with that use. Only emit/routine marks inputs and locals from their layout. Only emit/body binds an iterator element, which Tree marks for its round.
+
+The printer writes raw addresses for projections and erased captures in code, captured fields in names, partial storage in parts and deferred field and arm ends in statement and step. Keep pointer casts there with the access that justifies them. Numeric casts belong to values/number and adapters/conversion.
 
 The bounds of these guarantees matter. Neither compiler can validate the `unsafe` parts of a native file or of the runtime. The runtime has tests of its own in Miri. A native file has the contract of its declaration.
 
@@ -326,7 +332,7 @@ Use part 24's ownership group even for plain ends. Visit a child through Step on
 runtime owns a stack of addresses, callbacks and sequence cursors. Its
 root lives in `ManuallyDrop`. Each callback consumes the owner at one
 address and queues disjoint parts in reverse order of execution.
-`emit/releases/step` passes checked parts and group to the G1 place writer for every raw field address.
+For each checked field in a recursive group, emit/releases/step or emit/types/environment supplies a Defer row. Printer/statement takes the field address from the original Step pointer. Printer/step handles the selected enum arm.
 A hook runs before the fields. Its failure is saved while the remaining
 work continues. A member outside this group can use its usual release.
 For a chain with a text field and an optional next node the shape is

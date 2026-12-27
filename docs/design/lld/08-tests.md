@@ -23,6 +23,7 @@ for each mode. A passing default run alone cannot establish full coverage.
 | --- | --- | --- |
 | `<subject>/<group>.test.mjs` | the group in section 2 in its subject folder in part 1, with its programs, expected results and packages | |
 | `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
+| `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
 | `support/build.mjs` | `cargo` and `rustc` with the limits of section 7, one target folder for each group | |
@@ -144,7 +145,7 @@ starts another. Call a Rust export without an installed loop.
 - Reject a checker re-export, private constructor, hidden table, checked write, fabricated proof, missing answer defaulted to false or second route selector matching work. Verify reached demand and exhaustive part 0 dispatch.
 - Enforce layer order, no cycles or dead declarations and function limits of 60 lines and five inputs.
 - Enforce 600 lines per file and 20 units per folder including tests. Keep subject groups, including three repeated first words.
-- Limit raw address and cast rows to [G1](03-loans-and-releases.md#5-rules-for-loans). Admit safe bindings and inputs only under G2.
+- Limit raw address and cast rows to [G1](03-loans-and-releases.md#5-rules-for-loans). Admit safe bindings and inputs only under G2. Reject a raw address in a reference-only adapter, a pointer cast in a numeric row, a misplaced reference mark and a calling convention from a third producer. Exercise renamed imports. Check that each registered label owner declares the class.
 - Check document links and anchors. Compare `if(c) break; else continue` with the evaluator and other writers. Mutate only one destination with equal empty work. The comparison must fail.
 
 ## 6. Cost
