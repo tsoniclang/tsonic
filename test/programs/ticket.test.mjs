@@ -30,14 +30,13 @@ function emit(api, program) {
 }
 
 const exercise = `
-use library::provider::{prepare, trace, Ticket};
-use tsonic_runtime::{Owned, start, task::Delivery};
+use library::provider::{prepare, trace, ticket};
+use tsonic_runtime::{start, task::Delivery};
 
 fn exercise(limit: u32, mode: &'static str, error: Option<&str>, expected: &[&str]) {
     prepare(limit, mode);
     let result = start::finish(async {
-        let ticket = Owned::new(Ticket, |ticket| { drop(ticket); Ok(()) });
-        let task = library::run(ticket)?;
+        let task = library::run(ticket())?;
         if mode == "close" { return task.close(); }
         match task.wait().await {
             Delivery::Delivered(()) => Ok(()),
@@ -76,16 +75,33 @@ fn main() {
 }
 `;
 
+const plainInput = `
+use tsonic_runtime::{Native, Owned, Release};
+
+pub fn ticket() -> Owned<Native<Ticket>> {
+    Owned::new(Native(Ticket), |value| { value.release(); Ok(()) })
+}
+`;
+
+const heldInput = `
+use tsonic_runtime::{Native, Owned, TryRelease};
+use crate::types::HeldTicket;
+
+pub fn ticket() -> Owned<HeldTicket> {
+    Owned::new(HeldTicket { field0: Native(Ticket) }, TryRelease::try_release)
+}
+`;
+
 test("the published Ticket body runs every observable departure on Rust", async () => {
     const api = await ticketWriter();
-    await run(emit(api, api.ticketProgram()), client);
-    await run(emit(api, api.failingTicketProgram()), failing);
+    await run(emit(api, api.ticketProgram()), client, plainInput);
+    await run(emit(api, api.failingTicketProgram()), failing, heldInput);
 });
 
-async function run(project, client) {
+async function run(project, client, input) {
     const provider = await readFile(new URL("ticket.rs", import.meta.url), "utf8");
     const files = project.files.map(file => file.path === "lib.rs"
         ? { ...file, text: file.text + "\npub mod provider;\n" } : file);
-    files.push({ path: "provider.rs", text: provider });
+    files.push({ path: "provider.rs", text: provider + input });
     runClient({ ...project, files }, client);
 }
