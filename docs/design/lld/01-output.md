@@ -1,5 +1,7 @@
 # 1. Output
 
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+
 From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
@@ -79,29 +81,28 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           place.mojo            the functions that make a loan
           unknown.mojo          values of a library without a type
       layout/                 how values and loans are represented
-        box.ts                types that contain themselves, and which arm of a union is in a block
+        box.ts                boxes for cycles in inline storage
         class.ts              the struct of a class or a record: fields, traits
         constant.ts           where a constant is
-        environment.ts        the environment of each closure: in the frame or in a block
+        environment.ts        owned capture storage and its native field layout
         layout.ts             the answers of all files
-        loan.ts               the form of each loan, and which types contain one
-        raising.ts            which operations and bodies can end with an error
+        loan.ts               the native form of a checked loan
+        raising.ts            Mojo error signatures and try sites from checked answers
         release.ts            which types Mojo releases by itself
         shape.ts              the type of Mojo for a closed type
-        step.ts               which types are released by steps, and the number of each
-        thread.ts             how the owners of a `Shared` are counted
+        step.ts               native step numbers for selected release groups
         union.ts              tag, size and arms of a union
         view.ts               the classes behind each interface
       selection/              what is emitted, into which file, under which name
-        constructors.ts       which functions are constructors, and of which struct
+        constructors.ts       Mojo initializer names for selected constructors
         exports.ts            the functions that a caller of the output can use
         frames.ts             the names and numbers of the frames
         attributes.ts         target placements, storage alignment and C symbol eligibility
-        arguments.ts          native class arguments, release plans and bounds at the use
+        arguments.ts          native class arguments and bounds at selected uses
         links.ts              external operations and what implements them
         modules.ts            which module becomes which file
         qualification.ts      native module paths and qualification of public names
-        callables.ts          the numbers of the functions in each function type and of the classes behind each interface
+        callables.ts          native dispatch numbers for selected alternatives
         closures.ts           the names of the arrows and of their environments
         names.ts              the name of each function and constant in its module
         kernels.ts            device uses and host specializations
@@ -131,7 +132,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           jump.ts               ways out of an outer loop
           part.ts               a complete block with the value that it ends with
           resume.ts             the way back to a point of suspension
-          scope.ts              which releases belong to each way out
+          scope.ts              native blocks for checked destinations
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
           kernel.ts             selected host and device bindings
@@ -152,21 +153,21 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         releases/             the release plan and its edges
           ending.ts             how one value ends: a call of its release
           flags.ts              owners that are there only on some ways
-          handler.ts            the `try` around statements that release the same when they fail
-          release.ts            the lists of releases of a body
+          handler.ts            native try regions for projected cases
+          release.ts            native work at retained actions
           stepped.ts            the step that is written now, and the end of a part in it
           step.ts               the steps of a release of any depth
         slots/                storage and liveness
-          append.ts             which joins and spreads extend their first place at its write
+          append.ts             emit prefix links at Replace
           home.ts               what stores each slot: a variable, a `Space`, a `Keep`, a field
           incoming.ts           the inputs of a function and their names
           field.ts              the fields of the frame of a body that waits
           level.ts              the blocks of the output, and the innermost one around two operations
-          literal.ts            objects that are written with all fields at once
+          literal.ts            field syntax for a proved construction run
           mention.ts            where a body uses each slot
           moved.ts              moves out of a place
           operand.ts            an operand at its use, or a name before
-          plan.ts               the releases of a body that do something, and which slot needs a flag
+          plan.ts               native storage at supplied uses and actions
           point.ts              the points where a body waits
           space.ts              slots whose owner Mojo cannot follow, and how they are declared
           store.ts              the variables before an operation, and the ones that Mojo cannot follow
@@ -248,7 +249,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         format.ts               numbers as text
         format.mojo             its native file
         format.rules.json       the statements about it
-    scripts/                  building with the released compiler
+    scripts/                  building with the published compiler
       build.mjs               builds `dist`
       native-command.mjs      the finished command: its program and the files beside it
       pattern-reader.mjs      `pattern_reader.mojo` from `src/patterns` of the shared compiler
@@ -361,50 +362,42 @@ forms one package from its source folders as described in section 7.
 | --- | --- |
 | `tree`, `printer` | `base`, `platform` |
 | `runtime` | `platform` for its TypeScript catalog |
-| `layout`, `selection`, `emit`, `project` | `Program` and what its rows refer to |
+| layout, selection, emit, project | shared parts 0 and 24 |
 | `libraries` | `platform`, `command/package/metadata` and `command/settings/paths` |
 | `command` | `base`, `platform`, `program` and the shared command. It also reads the target interface, selection, project types and `libraries`. |
 
-- Imports from the shared compiler use the paths of the owning modules. Ids and lists of ids come from `base/identity`, graphs from `base/order`, text indexes from `base/text`. The program exposes its rows through `program/rows`, its decisions for targets through `program/targets` and its loans through `program/loans`. Operators and standard names come from `syntax/tokens/operators` and `names/declarations/standard`.
+- Enforce shared part 24, Files, down to members and construction. Part 8 tests the boundary.
 - `tree` and `printer` do not know Tsonic.
 - `libraries` imports nothing from `src`, and `src` nothing from it. `command` is the only place that knows both.
-- No file of `src` contains the name of a library or compares a name of the program with a text.
+- Test program operations by id and role. Compare text only for the specified native name, path, directive and link contracts. Never recognize a package by source spelling to change an operation.
 - `tree/intrinsic` owns prelude names that bindings can hide. The runtime catalog owns names imported from `tsonic_runtime`. The printer owns fixed syntax.
 
 The order of the folders is that of what one may use. The steps of a build run in another order, which is in [section 9](#9-files-of-a-build).
 
 ## 3. What is read from Program
 
-An answer that is the same for every backend is given by the shared compiler. No file here repeats one.
+Follow `nextReached` for dependencies, `reached` in written order and `allOperations` for shape alone. Local printing indices use scoped ids.
 
-| Question | Answer in Program | Read by |
+| Consumer | Shared input | Mojo decision |
 | --- | --- | --- |
-| functions, closures, their inputs, results, slots | `instances`, `closure`, signatures | `emit/body`, `emit/frame/source` |
-| operations and blocks, in their order | core, `written`, `Outline` | `emit` |
-| operations that can run, in row order or at a given position | `Verified.nextReached(start)`, `Verified.reached(id)` | `selection`, `emit`, `layout` |
-| numbers of bodies and slots | `BodyList` and the slot rows of each body | `layout/layout`, `emit/frame/source` |
-| fields of a class or a record, arms of a union, elements | `classLayout`, `recordLayout`, types | `layout` |
-| loans, functions and interface values contained in a type | `TypeContents` | `layout/layout`, `layout/release` |
-| recursive storage | owned fields, elements and union arms | `layout/box` builds the graph of values stored in place |
-| whether a value can be copied | `copies` | `emit/types/struct`, `selection/arguments` |
-| what a release does; whether it does something or can fail; which releases come back to their type | `cleanup`, `Releasing` | `layout/release`, `emit/releases/release` |
-| release points | exits, replacements, continuations and flags | `emit/slots/plan`, `emit/body`, `emit/releases` and `emit/control` |
-| what can fail, and what ends | `fails`, `completes` | `emit/frame/source`, `emit/body` |
-| which temporaries can be written at their use, and which operations are left out | `lateNesting`, `spares` | `emit/frame/source` |
-| what lives across a suspension | `live` | `emit/slots/home` |
-| which loans of constants can escape | `LoanFlow` | `layout/constant` |
-| functions behind an interface | `delivery`, `interfaceLayout` | `layout/view`, `emit/types/dispatch` |
-| whether an environment or an object stays in the function that makes it | `Stays` | `layout/environment` |
-| which callers need the loop for a task, kept constant or native call | `Callers` | `layout/layout` |
-| whether an owner of a `Shared` can reach another thread | `SharedOwners` | `layout/thread` |
-| external operations | `externals` with ids | `selection/links` |
-| what an export needs | `Reach` | `selection/modules` |
-| the function that starts the program, the functions for callers outside | `main`, `entries` | `selection/exports`, `project/start` |
-| constants of a module and their names, every constant value | `moduleConstants`, `constants` | `selection/names`, `emit/values/constant` |
-| attribute requests by declaration | `attributes` | `selection/attributes`, `selection/modules`, `emit/routine`, `emit/types/struct`, `emit/module` |
-| places in the source | `site`, `position` | `selection/links`, `selection/native`, `emit/frame/link` |
+| selection | entries, demand, names, Outside, deliveries, startsTask, uses | modules, symbols, dispatch |
+| selection/links | Supply, kernels, signatures, attributes | bindings and argument placement |
+| layout | TypeContents, layouts, EndKind | size, alignment, counters, native ends |
+| emit/frame | Body, uses, inside, frame containment | cells and frame layout |
+| emit/control | answer, arrival, project, frame, request | branches and wake entries |
+| emit/releases | state, projected actions, effects, end, replaced | disposal and stores |
+| emit/slots | placement, prefix, live, supports, conversions | temporaries and saved paths |
+| `project` | origins, positions, declaration names, module constants, attributes and entry signatures | UTF-16 diagnostics, imports, launcher and manifest |
 
-`Releasing`, `Stays`, `Frames`, `Callers` and `SharedOwners` are described in part 24 of the specification.
+Read every variant by tag (parts 2–6 and 9). Fail validation on a missing branch. Locate platform refusals at the selected use.
+
+Use SlotName text as a suggestion. A name without text retains its declaration origin. A missing name only needs a generated symbol. Every OriginRole (Acknowledged, Written, Transfer, ImplicitCopy, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted, Suspension) uses the same location path. None dispatches execution. Use Bound.acknowledged and Prefix.canGive directly.
+
+A Function, Method or Constructor attribute names its routine. Class and Record identify declarations, Field and Parameter use the indicated member or input. Read CoreMarker in §8. A native marker without a core tag must have a matching target interpretation or raise MOJO_ATTRIBUTE at its site.
+
+For `x=move(y)` read `replaced` and `state(start,action,place)`. Emit Install once, even after a failed old end.
+
+**Loop ABI.** Mark runtime constants and bindings needing the loop. Use the disjunction of shared `startsTask` and `uses(constants,externals)` for each body, release, value and requirement. Use the type answer for indirect calls, including outside code. Adapt direct entries that omit the parameter. No target dependency search.
 
 ## 4. Tree
 
@@ -436,22 +429,22 @@ A function value uses its named dispatch struct as described in [part 4](04-func
 
   The decorator is fixed syntax in Mojo 1.3.0. It is printed literally, and a function with the same name can stand beside it. `Movable` is a name of the prelude, so it is imported under another name where the module hides it. `Copyable` is added if the language can copy the type ([part 2](02-values.md#10-copies)).
 - The module pass declares all bindings before the first import is written, so a type can be used before its definition.
-- **Warnings.** The printer writes `_ = …` for a discarded result. `test/support/build.mjs` rejects build warnings except those for unused source assignments, constant conditions or operands, dead expressions, unreachable code and unconditional self-recursion. `sourceWarning` checks the source line following an unused assignment diagnostic. A generated `Function_` type with a numeric suffix makes that warning a build failure. A program that requests deprecation warnings must produce the exact diagnostics specified by its test ([part 8](08-tests.md)).
+- Write `_ = …` for discarded values. Apply the warning policy of part 8 to every compiler invocation. Never classify a warning by the spelling of an identifier.
 - **Depth.** `Frame.push` names an expression when its height would exceed 100. Literals have height zero.
 
 ## 6. Names
 
 - The spelling of the program stays. A reserved word is written in backticks. Only an input with the name of a convention (`read`, `imm`, `mut`, `out`, `deinit`) gets a `_` at its end, because Mojo refuses these words there also in backticks. In a constructor `self` is the object, also in backticks, so an input or a variable with this name gets a number there. `union`, `enum` and `guard` are reserved since 1.3.0.
-- Reserve a selected library function's source name in its defining module before naming private methods and helpers. The module path distinguishes different definitions of the same name. Mojo reserves `main` for the launcher. Qualify a conflicting library symbol by its source path.
-- A private name that is taken gets a number: `value_1`. An overloaded function gets one after the first, because Mojo would otherwise choose again between them. A closed instance of a generic function is a function of its own: `first`, `first_1`.
+- Reserve launcher, fixed and public names before private allocation. Use one map for definitions, calls, imports and manifest. Refuse incompatible fixed names at their sites.
+- Number private collisions (`value_1`). Separate closed routines so Mojo never resolves an overload again.
 - `main` is taken in every module except the start file. Mojo sees the start of a program in it wherever it stands, and does not let it raise a `Failure`.
-- A name of the program can hide a name of Mojo's prelude, such as `List`. Then the printer imports the hidden name under a free one, only in this module.
-- **Between modules.** Mojo has no name for an export that differs from the name of the function. So `selection/names` gives every function and constant of a module its name before any module is written. The printer gives the definition exactly this name and moves everything else out of its way.
+- Alias any hidden prelude name actually used. Include `UInt`, `StringSpan` and `TrivialRegisterPassable`. For source `main` and a function already named like its generated alias, allocate a fresh symbol once. Test both entry orders.
+- **Between modules.** Keep each root and exported spelling. In the defining module allocate the function once and publish its actual symbol for all reexports. Resolve public collisions by stable source identity.
 - **A constant of a class** is a constant of the module with the name of both: `Math.PI` is `Math_PI`. So two classes can have a constant with the same name, and a caller in Mojo recognises it. `Program` gives the class beside the name. If a name is taken, it gets a number like every other.
 - **Arrows.** `selection/closures` uses the enclosing function's name with `_closure` for the function and `_captures` for its environment. A collision adds a number.
-- **Generated types.** Use [shared part 24](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md#15-public-type-names). Classes and interfaces keep their names in the defining module. Qualify collisions by module and use a structural code for distinct applications. Records, unions, callables and sequences in `tsonic_types.mojo` keep the first selected exported alias when one exists. Otherwise use their kind prefix and the shared code. Write additional aliases for the same type. The name of a public type never depends on a free number.
-- `selection/modules` takes the functions and constants of each module from the shared `ReachedModules`. It adds modules required by structs and assigns closures to their homes. The module writer leaves constructors to their structs.
-- `selection/modules` uses `tsonic_program/library.mojo` for the empty module path of the language. If a file would collide with another file or folder, it appends a number.
+- Follow shared part 24, Public type names. Keep class and interface names. Qualify collisions by module. Use `names.alias(type)` and forward other aliases. Use the prescribed kind and `names.code(type)` for anonymous structures and the code for distinct applications. Report `collided(type)` extensions. Never use instance numbers in public names.
+- Place instances and constants by module, closures by owner. Use the manifest to report the actual native names.
+- Map the empty language module to `tsonic_program/library.mojo`. Escape colliding paths by source identity.
 
 ## 7. Runtime
 
@@ -465,7 +458,7 @@ The package build collects the runtime sources by their module name across the s
 | `unicode` | tables of Unicode 17.0: white space, case, properties | |
 | `text` | compare, find, split, join (also with numbers as parts), trim, upper and lower, counts, bytes, characters | `fault`, `unicode` |
 | `position` | `Position` and its functions | `text`, `fault` |
-| `block` | `Block`: a value in a block that does not name its type. `Box`: a block with one owner; make, take, free. `Releases`: what is still to be released of types that contain themselves | `count`, `fault`, `place` |
+| `block` | `Block`: a value in a block that does not name its type. `Box`: a block with one owner; make, take, free. `Releases`: pending work for recursive types | `count`, `fault`, `place` |
 | `callback` | `Callback` and the block of a typed `Called` | `fault`, `loop`, `block` |
 | `place` | `lend`, `lendmut`, `lendstate`, `takefrom`, `fillplace`, `exchangeplace`. `Space` stores a variable that can be empty. `Planned` marks a type with a planned release. Helpers release optional values, lists and arrays of that type. `Which` marks a constructor. | |
 | `arm` | tagged union words, conversions, `UnionLoan` and `WideLoan` | `fault`, `place` |
@@ -474,7 +467,7 @@ The package build collects the runtime sources by their module name across the s
 | `map` | `OrderedMap`, used by `Map` and `Set`, with its cursor | `block`, `fault`, `place` |
 | `object` | the object of a function value or an interface value: in the frame or in a block, and with its type again | `block`, `place` |
 | `count` | the strong and the weak count at the beginning of a block, plain or atomic | |
-| `shared` | `Shared`, `Weak`, with atomic or plain counts | `block`, `count`, `place` |
+| `shared` | `Shared`, `Weak`, with local or atomic counts | `block`, `count`, `place` |
 | `mutex` | lock, guard, the failure if the owner locks again | `fault`, `place`, `futex`, `unfair` |
 | `futex`, `unfair` | the system lock selected by `mutex` | `mutex`, `place` |
 | `inbox` | `Token`, the lock, what arrives from other threads | `poller` |
@@ -503,43 +496,39 @@ The package build collects the runtime sources by their module name across the s
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `options` | selected entry indices and supplied links | whether they are valid |
+| `options` | root choices and native bindings | entry validity and reach |
 | `attributes` | check each marker and closed form against Mojo and report `MOJO_ATTRIBUTE` at the marker | reading the directive, evaluating arguments and printing syntax |
-| `exports` | the functions that a caller of the output can use and refusals with `MOJO_EXPORT` | |
-| `links` | one link per reached external operation, callback bindings and MOJO_LINK refusals | native signature matching and argument bounds |
+| `exports` | native ABI eligibility of resolved entries, `MOJO_EXPORT` | searching for matching source entries |
+| links | bind selected Supply rows, `MOJO_LINK` | selecting uses |
 | `native` | external class and function declarations, their source sites and expected signatures | locating a native file, owned by `command/links` |
 | `modules` | the path of each output module, and what is defined in it | names inside |
 | `names`, `taken` | the name of each function and constant in its module | names inside a function |
 
-- **What is emitted** is what `Reach` finds from the exports. A function that nobody needs has no link and no text. A type has a struct if a function names it, also only as its result: nobody else in the program has to use what an exported function gives.
+- Use shared part 24, Selection. Call `select(program,choices)` once. Pass empty choices for an application. For libraries pass ordered ById or ByName requests. Report the first SelectionIssue with its position, including Repeated across both forms. Follow demand in order, retaining first origin per reason and exporting home. Keep type, End, delivery, code, capability and device uses distinct. Supply covers emitted domains only.
 - **An application** exports only `main`. Everything about its start is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
 - **A library as output** has no launcher. For each selected export the manifest lists the public name, generated module and symbol, and whether the call can fail or returns a task. Import that symbol from that module. Parts [2](02-values.md) and [3](03-loans-and-releases.md#3-which-form-a-loan-gets) give the value and loan conventions.
-- **Files for a target** (`name.mojo.ts`), private modules (`internal`), ambient modules and installed Tsonic packages are finished in the shared compiler and its command. `Program` has only the module that is in force. The key of a module says which file it came from, and `site` gives that file for a message. The path of the output has the logical name, without `.mojo`.
+- Use the selected module key for output paths and the original source site for diagnostics. Omit the target suffix.
 - [Part 6](06-libraries.md#7-links-and-calls) defines links and conversions.
 
 The codes are in [section 5 of the HLD](../HLD.md#5-limits-and-refusals).
 
 ### Source attributes
 
-Use [shared part 27](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md).
-Read the checked marker and place kinds. A foreign marker has no meaning
-in Mojo. Report a refusal with the requested marker, target and source
-site. Selection checks the actual representation after naming and before
-writing any file. An attribute cannot add a call or a hidden parameter.
+Read shared part 24, Selection (Names and attributes).
+Take the selected subject kind, original declaration and member or parameter position before erasure. A sorted structural field position is for access only. A foreign marker without a Mojo interpretation gets a refusal with marker, target and source site. Check placement after naming and before output. An attribute cannot add a call or hidden input.
 
-- Use the inline flag of the routine for `@always_inline`. Apply a source
+- Use the inline marker of the routine for `@always_inline`. Apply a source
   hint to each closed function or method, including a device copy. On a
   suspended function the callable entry receives it.
 - For `cname`, require a single emitted host function with a free symbol.
   Reserve `main`. Use a scalar C signature with no receiver, loans, hidden
   inputs, task, sequence or error. A void result is also valid. Write
   `@export("name")` and `abi(.c)` together. Never export a device copy.
-- Use `@align(n)` on the generated struct of a class. Mojo then supplies
-  the alignment and stride of the type, including each typed field and
-  array element. Check the in-place edges of `layout/box` for a path to
-  an unboxed arm in the eight-byte words of a tagged union. A request
-  above eight there is an error. A box or reference breaks this path.
-  A structural record has no distinct alias layout to align.
+- Use `@align(n)` on a class. Check every placement and stride, including
+  fields, arrays and native arms. Walk the inline Mojo field layouts.
+  If an arm exceeds word alignment, use the typed storage of part 2.
+  A structural record alias alone has no distinct layout to align.
+  Refuse an unsatisfied native placement at the selected request.
 - Use `@deprecated` on a routine, constructor or class. Keep deprecation
   of fields and parameters as comments at their declarations. A record
   alias and its named fields get source-located comments in the original
@@ -555,9 +544,10 @@ and marker-site refusals with the command tests.
 
 The shared tests use the same runtime files as this output. Their adapter links a pending operation of the fixture as it would link a native function of a package. A joined build changes module paths to keep the outputs separate. [Part 8](08-tests.md#3-shared-cases) describes the checks.
 
-    options -> exports -> reach -> links -> layout -> argument checks -> modules and names -> emit and print -> start and manifest
+    Program → select → Supply → layout → storage and names
+            → emission → launcher and manifest
 
-Every step before `emit` is finished for the whole program first. If one of them finds something, nothing is emitted.
+Complete planning for the selection before printing. A refusal leaves no files.
 
     out/mojo/
       .tsonic                         the marker of the shared command
@@ -565,7 +555,7 @@ Every step before `emit` is finished for the whole program first. If one of them
       manifest.json                   versions, files, exports and package identities
       tsonic_types.mojo               shared structs or stepped releases, when needed
       tsonic_frames.mojo              frame dispatch or native callback addresses, when needed
-      tsonic_program/<package>/<path>.mojo     one file for each module of the program
+      tsonic_program/<package>/<path>.mojo     one file per emitted module
       tsonic_runtime/<file>.mojo      the whole runtime package
       tsonic_native/<package>         a link to the folder with the native files of that package
 
