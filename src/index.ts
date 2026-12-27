@@ -33,7 +33,7 @@ export function linkField(options: mut<RustOptions>, id: string, source: string,
 
 export function linkClass(options: mut<RustOptions>, id: string, path: string): void {
     options.classes.begin(id, path);
-    options.classes.finish("none", null);
+    options.classes.finish("none", null, "");
 }
 
 export function linkFunction(options: mut<RustOptions>, id: string, path: string): void {
