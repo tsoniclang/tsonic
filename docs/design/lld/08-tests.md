@@ -63,7 +63,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | test/libraries/libraries.test.mjs | the forms, the choice of signatures, the names, Node's modules and the packages in `libraries/packages` | |
 | test/libraries/library-rest.test.mjs | programs that call functions with any number of values: single ones, none, a list and a part of one | |
 | test/emit/adapters/library-links.test.mjs | the links of the packages and of Node's modules, carried out on Node | |
-| test/replay/replay.test.mjs, with `replay/` | the comparison with 0.2.0 ([appendix](#appendix-comparison-with-020)) | what the new compiler does |
+| test/replay/replay.test.mjs, with `replay/` | the command and its clients against [whole programs](#8-whole-programs) | portable language cases |
 
 ### Test inventory
 
@@ -106,32 +106,32 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/program` | `test/program/body.ts`, `test/program/build.mjs`, `test/program/build.ts`, `test/program/client.ts`, `test/program/links.ts`, `test/program/modules.mjs`, `test/program/numbers.ts`, `test/program/output.ts`, `test/program/run.mjs`, `test/program/source.mjs`, `test/program/writer.mjs` |
 | `test/applications` | `test/applications/departures.test.mjs`, `test/applications/operations.test.mjs`, `test/applications/operations.ts`, `test/applications/console.test.mjs`, `test/applications/entry.test.mjs`, `test/applications/reading.test.mjs`, `test/applications/reading.ts`, `test/applications/source.ts`, `test/applications/ticket.test.mjs`, `test/applications/sources.mjs` |
 | `test/project` | `test/project/build.mjs`, `test/project/project.test.mjs`, `test/project/start.test.mjs` |
-| `test/replay` | `test/replay/README.md`, `test/replay/cases.mjs`, `test/replay/command.mjs`, `test/replay/difference.mjs`, `test/replay/intended.mjs`, `test/replay/outcome.mjs`, `test/replay/replay.test.mjs`, `test/replay/run.mjs`, `test/replay/spelling.mjs`, `test/replay/translate.mjs` |
-| `test/replay/corpus/borrows` | `test/replay/corpus/borrows/effectful-callback-selection-precedes-arguments.json`, `test/replay/corpus/borrows/example-selector-writes-through-a-callable.json`, `test/replay/corpus/borrows/handler-sees-the-written-payload-before-the.json`, `test/replay/corpus/borrows/mutable-result-selects-actual-caller-storage.json`, `test/replay/corpus/borrows/named-callback-and-a-contextual-arrow-forward.json`, `test/replay/corpus/borrows/readers-borrow-caller-storage-and-moved.json`, `test/replay/corpus/borrows/receiver-and-array-payloads-retain-the-update.json`, `test/replay/corpus/borrows/replacement-through-a-returned-location-is.json`, `test/replay/corpus/borrows/short-circuit-coalescing-and-assignment-execute.json`, `test/replay/corpus/borrows/two-distant-constant-indices-are-separate.json` |
+| `test/replay` | `test/replay/README.md`, `test/replay/cases.mjs`, `test/replay/command.mjs`, `test/replay/difference.mjs`, `test/replay/outcome.mjs`, `test/replay/replay.test.mjs`, `test/replay/run.mjs` |
+| `test/replay/corpus/borrows` | `test/replay/corpus/borrows/effectful-callback-selection-precedes-arguments.json`, `test/replay/corpus/borrows/example-selector-writes-through-a-callable.json`, `test/replay/corpus/borrows/handler-sees-the-written-payload-before-the.json`, `test/replay/corpus/borrows/mutable-result-selects-actual-caller-storage.json`, `test/replay/corpus/borrows/receiver-and-array-payloads-retain-the-update.json`, `test/replay/corpus/borrows/replacement-through-a-returned-location-is.json`, `test/replay/corpus/borrows/short-circuit-coalescing-and-assignment-execute.json`, `test/replay/corpus/borrows/two-distant-constant-indices-are-separate.json` |
 | `test/replay/corpus/cleanup` | `test/replay/corpus/cleanup/a-drop-hook-can-update-its-own-field-and.json`, `test/replay/corpus/cleanup/a-partially-moved-field-can-be-restored-without.json`, `test/replay/corpus/cleanup/construction-tracks-installation-order-until.json`, `test/replay/corpus/cleanup/fallthrough-return-and-loop-exits-each-release.json`, `test/replay/corpus/cleanup/finally-can-replace-a-pending-owned-return-or.json`, `test/replay/corpus/cleanup/generic-forwarding-preserves-a-mandatory.json`, `test/replay/corpus/cleanup/operand-failure-before-handoff-and-callee.json`, `test/replay/corpus/cleanup/receiver-ownership-crosses-the-same-boundary-as.json`, `test/replay/corpus/cleanup/unwind-retains-the-original-numeric-fault.json` |
 | `test/replay/corpus/closing` | `test/replay/corpus/closing/a-finalizer-of-a-sequence-fails-inside-a-handler.json`, `test/replay/corpus/closing/a-finalizer-of-a-task-fails-inside-a-handler.json` |
 | `test/replay/corpus/cost` | `test/replay/corpus/cost/literal-names-stay-ordinary-data-including-a.json`, `test/replay/corpus/cost/private-constants-stay-inside-field-comparisons.json` |
 | `test/replay/corpus/cost/controls` | `test/replay/corpus/cost/controls/ordinary-and-guarded.json`, `test/replay/corpus/cost/controls/retain-and-weak-upgrade-2.json`, `test/replay/corpus/cost/controls/retain-and-weak-upgrade.json`, `test/replay/corpus/cost/controls/use-real-atomic-storage-and-the.json` |
-| `test/replay/corpus/dispatch` | `test/replay/corpus/dispatch/a-mutable-interface-slot-retains-a-write-made.json`, `test/replay/corpus/dispatch/an-owned-interface-value-invokes-the-actual.json`, `test/replay/corpus/dispatch/one-interface-call-site-accepts-two-verified.json`, `test/replay/corpus/dispatch/two-bounds-select-both-methods-on-the-concrete.json` |
-| `test/replay/corpus/examples` | `test/replay/corpus/examples/application-launches-from-its-own.json`, `test/replay/corpus/examples/audio.json`, `test/replay/corpus/examples/column.json`, `test/replay/corpus/examples/geometry.json`, `test/replay/corpus/examples/levels.json`, `test/replay/corpus/examples/measurement.json`, `test/replay/corpus/examples/meter.json`, `test/replay/corpus/examples/mix.json`, `test/replay/corpus/examples/points.json`, `test/replay/corpus/examples/ramp.json`, `test/replay/corpus/examples/reader.json`, `test/replay/corpus/examples/reservation.json`, `test/replay/corpus/examples/series.json`, `test/replay/corpus/examples/session.json`, `test/replay/corpus/examples/the-drop-diagnostic-also-explains-failure.json`, `test/replay/corpus/examples/transform.json` |
+| `test/replay/corpus/dispatch` | `test/replay/corpus/dispatch/an-owned-interface-value-invokes-the-actual.json` |
+| `test/replay/corpus/examples` | `test/replay/corpus/examples/application-launches-from-its-own.json`, `test/replay/corpus/examples/audio.json`, `test/replay/corpus/examples/column.json`, `test/replay/corpus/examples/geometry.json`, `test/replay/corpus/examples/levels.json`, `test/replay/corpus/examples/measurement.json`, `test/replay/corpus/examples/meter.json`, `test/replay/corpus/examples/mix.json`, `test/replay/corpus/examples/points.json`, `test/replay/corpus/examples/ramp.json`, `test/replay/corpus/examples/reader.json`, `test/replay/corpus/examples/reservation.json`, `test/replay/corpus/examples/series.json`, `test/replay/corpus/examples/session.json`, `test/replay/corpus/examples/transform.json` |
 | `test/replay/corpus/examples/driver` | `test/replay/corpus/examples/driver/explains-primary-and-related-source-2.json`, `test/replay/corpus/examples/driver/explains-primary-and-related-source.json`, `test/replay/corpus/examples/driver/points-to-unknown-escapes-and-the-first-2.json`, `test/replay/corpus/examples/driver/points-to-unknown-escapes-and-the-first.json` |
 | `test/replay/corpus/exports/aliases` | `test/replay/corpus/exports/aliases/exported-name-selects-one-function-2.json`, `test/replay/corpus/exports/aliases/exported-name-selects-one-function.json`, `test/replay/corpus/exports/aliases/function-can-have-several-exported-names.json` |
-| `test/replay/corpus/exports/roots` | `test/replay/corpus/exports/roots/application.json`, `test/replay/corpus/exports/roots/local.json`, `test/replay/corpus/exports/roots/method.json`, `test/replay/corpus/exports/roots/generic.json`, `test/replay/corpus/exports/roots/other-module.json`, `test/replay/corpus/exports/roots/absent.json` |
-| `test/replay/corpus/foreign` | `test/replay/corpus/foreign/a-provider-receives-the-actual-location-retains.json`, `test/replay/corpus/foreign/only-explicit-initialization-causes-work.json`, `test/replay/corpus/foreign/signed-minimum-is-guarded-before-c-abs-and-the.json` |
-| `test/replay/corpus/foreign/refusals` | `test/replay/corpus/foreign/refusals/abi.json`, `test/replay/corpus/foreign/refusals/artifact.json`, `test/replay/corpus/foreign/refusals/dependency.json`, `test/replay/corpus/foreign/refusals/import.json`, `test/replay/corpus/foreign/refusals/inert.json`, `test/replay/corpus/foreign/refusals/profile.json`, `test/replay/corpus/foreign/refusals/revision.json`, `test/replay/corpus/foreign/refusals/unavailable.json` |
+| `test/replay/corpus/exports/roots` | `test/replay/corpus/exports/roots/absent.json`, `test/replay/corpus/exports/roots/application.json`, `test/replay/corpus/exports/roots/generic.json`, `test/replay/corpus/exports/roots/local.json`, `test/replay/corpus/exports/roots/method.json`, `test/replay/corpus/exports/roots/other-module.json` |
+| `test/replay/corpus/foreign` | `test/replay/corpus/foreign/a-provider-receives-the-actual-location-retains.json`, `test/replay/corpus/foreign/native-bindings.json`, `test/replay/corpus/foreign/only-explicit-initialization-causes-work.json`, `test/replay/corpus/foreign/signed-minimum-is-guarded-before-c-abs-and-the.json` |
+| `test/replay/corpus/foreign/refusals` | `test/replay/corpus/foreign/refusals/unavailable.json` |
 | `test/replay/corpus/integration` | `test/replay/corpus/integration/b08-c03-checks-operator-dimensions-in-unused-2.json`, `test/replay/corpus/integration/b08-c03-checks-operator-dimensions-in-unused.json`, `test/replay/corpus/integration/c03-executes-the-operator-through-the-two.json`, `test/replay/corpus/integration/conflicting-generic-actuals-fail-before-emission.json`, `test/replay/corpus/integration/local-conversion-shadows-the-intrinsic.json`, `test/replay/corpus/integration/main-library-stays-inert-and-only-loads-its.json`, `test/replay/corpus/integration/reached-provider-effects-cannot-be-evaluated-or-2.json`, `test/replay/corpus/integration/reached-provider-effects-cannot-be-evaluated-or.json`, `test/replay/corpus/integration/removing-drop-removes-exactly-the-close-event.json`, `test/replay/corpus/integration/worker-library-stays-inert-and-only-loads-its.json` |
-| `test/replay/corpus/integration/source` | `test/replay/corpus/integration/source/worker.json`, `test/replay/corpus/integration/source/native.json`, `test/replay/corpus/integration/source/declared.json`, `test/replay/corpus/integration/source/missing-provider.json` |
+| `test/replay/corpus/integration/source` | `test/replay/corpus/integration/source/declared.json`, `test/replay/corpus/integration/source/missing-provider.json`, `test/replay/corpus/integration/source/native.json`, `test/replay/corpus/integration/source/worker.json` |
 | `test/replay/corpus/integration/start` | `test/replay/corpus/integration/start/main-cleans-up-before-propagating-the.json`, `test/replay/corpus/integration/start/main-loads-silently-and-runs-once.json`, `test/replay/corpus/integration/start/worker-cleans-up-before-propagating-the.json`, `test/replay/corpus/integration/start/worker-loads-silently-and-runs-once.json` |
 | `test/replay/corpus/language` | `test/replay/corpus/language/generic-requirement-that-becomes-nullable.json`, `test/replay/corpus/language/releasable-arm-moved-out-of-a-union.json`, `test/replay/corpus/language/runtime-fault-categories.json`, `test/replay/corpus/language/type-error-together-with-an-ownership-error.json` |
-| `test/replay/corpus/limits` | `test/replay/corpus/limits/depth.json`, `test/replay/corpus/limits/diagnostics.json`, `test/replay/corpus/limits/evaluation-bytes.json`, `test/replay/corpus/limits/evaluation-frames.json`, `test/replay/corpus/limits/instances.json` |
-| `test/replay/corpus/loading/main` | `test/replay/corpus/loading/main/accepts-a-local-then-a-method-then-and-an.json`, `test/replay/corpus/loading/main/can-rename-then-or-link-it-privately.json`, `test/replay/corpus/loading/main/reexported.json`, `test/replay/corpus/loading/main/alias.json`, `test/replay/corpus/loading/main/declared.json` |
-| `test/replay/corpus/loading/worker` | `test/replay/corpus/loading/worker/accepts-a-local-then-a-method-then-and.json`, `test/replay/corpus/loading/worker/can-rename-then-or-link-it-privately.json`, `test/replay/corpus/loading/worker/reexported.json`, `test/replay/corpus/loading/worker/alias.json`, `test/replay/corpus/loading/worker/declared.json` |
+| `test/replay/corpus/limits` | `test/replay/corpus/limits/depth.json`, `test/replay/corpus/limits/diagnostics.json`, `test/replay/corpus/limits/evaluation-bytes.json`, `test/replay/corpus/limits/evaluation-frames.json` |
+| `test/replay/corpus/loading/main` | `test/replay/corpus/loading/main/accepts-a-local-then-a-method-then-and-an.json`, `test/replay/corpus/loading/main/alias.json`, `test/replay/corpus/loading/main/can-rename-then-or-link-it-privately.json`, `test/replay/corpus/loading/main/declared.json`, `test/replay/corpus/loading/main/reexported.json` |
+| `test/replay/corpus/loading/worker` | `test/replay/corpus/loading/worker/accepts-a-local-then-a-method-then-and.json`, `test/replay/corpus/loading/worker/alias.json`, `test/replay/corpus/loading/worker/can-rename-then-or-link-it-privately.json`, `test/replay/corpus/loading/worker/declared.json`, `test/replay/corpus/loading/worker/reexported.json` |
 | `test/replay/corpus/numeric` | `test/replay/corpus/numeric/binary32-rounds-once-per-operation-including.json`, `test/replay/corpus/numeric/checked-narrowing-and-float-conversion-use-the.json`, `test/replay/corpus/numeric/int16-constants-and-live-operations-agree-with.json`, `test/replay/corpus/numeric/int32-constants-and-live-operations-agree-with.json`, `test/replay/corpus/numeric/int64-constants-and-live-operations-agree-with.json`, `test/replay/corpus/numeric/int8-constants-and-live-operations-agree-with.json`, `test/replay/corpus/numeric/uint16-constants-and-live-operations-agree-with.json`, `test/replay/corpus/numeric/uint32-constants-and-live-operations-agree-with.json`, `test/replay/corpus/numeric/uint64-constants-and-live-operations-agree-with.json`, `test/replay/corpus/numeric/uint8-constants-and-live-operations-agree-with.json` |
 | `test/replay/corpus/places` | `test/replay/corpus/places/a-write-survives-a-later-fault-with-its-sibling.json`, `test/replay/corpus/places/evaluate-a-returned-receiver-once-and-arguments.json`, `test/replay/corpus/places/f02-passes-the-caller-s-field-location-to.json` |
-| `test/replay/corpus/selection` | `test/replay/corpus/selection/a-right-owned-product-evaluates-the-original.json`, `test/replay/corpus/selection/absence-is-one-arm-distinct-from-zero-false-and.json`, `test/replay/corpus/selection/copyable-fields-are-independent-while-transfer.json`, `test/replay/corpus/selection/runtime-union-tags-preserve-equal-js-numbers.json` |
-| `test/replay/corpus/selection/specificity` | `test/replay/corpus/selection/specificity/ambiguous-narrow.json`, `test/replay/corpus/selection/specificity/wide-first.json`, `test/replay/corpus/selection/specificity/ambiguous-wide.json`, `test/replay/corpus/selection/specificity/narrow-first.json` |
+| `test/replay/corpus/selection` | `test/replay/corpus/selection/absence-is-one-arm-distinct-from-zero-false-and.json`, `test/replay/corpus/selection/copyable-fields-are-independent-while-transfer.json` |
+| `test/replay/corpus/selection/specificity` | `test/replay/corpus/selection/specificity/ambiguous-narrow.json`, `test/replay/corpus/selection/specificity/ambiguous-wide.json` |
 | `test/replay/corpus/shared` | `test/replay/corpus/shared/generic-construction-copy-upgrade-and-drop.json`, `test/replay/corpus/shared/posting-nested-handles-moves-the-record-once.json`, `test/replay/corpus/shared/shared-count-serializes-final-release-and.json`, `test/replay/corpus/shared/strong-copies-transfer-live-upgrade-and-final.json` |
-| `test/replay/corpus/specialization` | `test/replay/corpus/specialization/c01-nested-constructors-and-a-unary-alias.json`, `test/replay/corpus/specialization/c04-empty-storage-bounded-indices-and-checked-2.json`, `test/replay/corpus/specialization/c04-empty-storage-bounded-indices-and-checked.json`, `test/replay/corpus/specialization/c05-each-sample-demand-shares-code-by-width-and.json`, `test/replay/corpus/specialization/c06-08-required-loops-and-recursion-agree-with-2.json`, `test/replay/corpus/specialization/c06-08-required-loops-and-recursion-agree-with.json`, `test/replay/corpus/specialization/downstream-specializations-evaluate-a-static.json`, `test/replay/corpus/specialization/ordinary-calls-and-user-operators-only-fault.json` |
+| `test/replay/corpus/specialization` | `test/replay/corpus/specialization/c01-nested-constructors-and-a-unary-alias.json`, `test/replay/corpus/specialization/c04-empty-storage-bounded-indices-and-checked.json`, `test/replay/corpus/specialization/c05-each-sample-demand-shares-code-by-width-and.json`, `test/replay/corpus/specialization/ordinary-calls-and-user-operators-only-fault.json` |
 | `test/replay/corpus/suspension` | `test/replay/corpus/suspension/closed-guard-can-precede-a-yield-and-the-next.json`, `test/replay/corpus/suspension/generator-consumes-its-input-before-entry-and.json`, `test/replay/corpus/suspension/moved-closure-carries-transferable-state-in-a.json`, `test/replay/corpus/suspension/suspended-parent-closes-the-child-before-its.json`, `test/replay/corpus/suspension/synchronous-borrowed-prefix-movable-state-and.json` |
 | `test/replay/corpus/worker-locks` | `test/replay/corpus/worker-locks/a-contending-worker-reaches-the-wait-wakes.json`, `test/replay/corpus/worker-locks/nonworker-locking-and-unsupported-worker-2.json`, `test/replay/corpus/worker-locks/nonworker-locking-and-unsupported-worker.json`, `test/replay/corpus/worker-locks/the-worker-path-packs-records-and-every-active-2.json`, `test/replay/corpus/worker-locks/the-worker-path-packs-records-and-every-active.json` |
 | `test/runtime` | `test/runtime/faults.test.mjs`, `test/runtime/runtime.test.mjs`, `test/runtime/thread.mjs` |
@@ -157,7 +157,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | waiting | task completion and late failure, synchronous sequences closed at each yield | [part 5](05-tasks-and-threads.md#12-tests) |
 | libraries | descriptions, links, native files | [part 6](06-libraries.md#12-tests) |
 | command | what the command writes and says, packages from npm | [part 7](07-command.md#7-tests) |
-| replay | the behaviour of 0.2.0, except for the intended differences | [appendix](#appendix-comparison-with-020) |
+| replay | the JavaScript command and clients | [section 8](#8-whole-programs) |
 | cost | size and speed against functions written by hand | section 6 |
 
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
@@ -346,232 +346,27 @@ In separate CPU profiles of 0.3.0, loading the 702 compiler modules in Node took
 
 Apply the same limits to replay and the ordinary runner. A 16-second command is within the command limit. Report a timeout as a failed run.
 
-## Appendix: comparison with 0.2.0
+## 8. Whole programs
 
-The released compiler 0.2.0 is the reference for what the new one does with a whole program. What it did is recorded once in the corpus. Any compiler can then be compared with the record. The comparison knows a compiler only as the path of its command, so nothing depends on the functions of the API.
+Keep a project here only when it checks the JavaScript command, its clients or a JS representation. The common cases own portable questions. Give each project one current rule and one expected outcome. Check the rule against the design before changing an expectation. Never record an answer from the compiler under test.
 
-The tests in `test/**/*.test.mjs` describe the new compiler. They do not know that another one existed.
+Each JSON file under `test/replay/corpus` contains these fields.
 
-### Differences
-
-Differences from 0.2.0 that are intended. The comparison of both compilers names them, and any other difference is a defect.
-
-1. If a release or a finalizer fails while a sequence is closed, no handler around the suspension catches the error. In 0.2.0 the handler ran, the body went on to its next `await`, and what it still owned was not released.
-2. The numbers of the output modules follow the order of the modules in the program, which is the order of their names. 0.2.0 had another order. A caller finds the module of a function in the manifest.
-3. Translate a historical `Cell` for `mut` to `Location`. Even `bump(p:mut<Point>)` takes base and key.
-4. Test independent copies and P0 “Prefix links”.
-5. 0.2.0 took contracts by the offset of a declaration, with a revision, and providers with evidence that loading them does nothing. Now a function without a body has an id. Its rules are in a file beside the declaration and its code in a native file beside both ([part 6](06-libraries.md#8-native-files)), or it belongs to a library. There is no revision, no evidence, no profile of a provider and no choice of a convention, so no program is refused because of them, and a row of `bindings` in the manifest has other fields.
-6. Public fixed byte and float16 arrays use `Uint8Array` and `Float16Array`. Separately check native file conversion to ordinary arrays except for bytes.
-7. The message of a failure of the language is a text, such as `Division by zero`. 0.2.0 had the name of the failure there. The name is still in `category`.
-8. An array whose elements are released is empty afterwards. In 0.2.0 it kept the released elements.
-9. A `Mutex` needs no worker, and its value can have any type. A main thread can wait for a lock. 0.2.0 refused a mutex outside of a worker, in a worker every value without a fixed size, and a lock on the main thread ([part 2](02-values.md#9-shared-weak-atomic-and-mutex)).
-
-**The text of the output.** 
-Replay checks behavior across spelling changes. Keep every Change address even when only fields change.
-### Files
-
-    test/
-      replay/
-        replay.test.mjs       tests of the comparison itself
-        README.md             how to use the command
-        run.mjs               the command: compare or record
-        cases.mjs             reading and writing the corpus
-        command.mjs           one process with a time limit, and one run of a compiler
-        outcome.mjs           what a compiler does with a case
-        translate.mjs         a case of 0.2.0 in the form that this command takes
-        spelling.mjs          a source and a script of 0.2.0 in the present language
-        difference.mjs        two outcomes compared, and the differences that are intended
-        intended.mjs          the rows of intended differences
-
-`cases`, `command` and `spelling` import nothing of the others, and `translate` only `spelling`. `outcome` uses `command`, and `run` uses all of them.
-
-### A case
-
-A file is `corpus/<group>/<name>.json`. The group is the test file that the program comes from. The name is taken from the title of the test, with a number if the test compiles several programs.
-
-| Field | Content |
+| Field | Meaning |
 | --- | --- |
-| `arguments` | the arguments of the command of 0.2.0, without the `node` and the driver before them. The output folder is always `out`. |
-| `files` | the files by their name: sources, `contracts.json`, `providers.json`, the module behind external functions, and the scripts that use the output. The value is a text, or `{ "base64": … }` for a file that is not UTF-8. |
-| `runs` | rows `{ arguments, environment }`: what to run with Node in the folder after the output was written |
-| `recorded` | the outcome with 0.2.0 |
+| `rule` | the owning part and subject or operation |
+| `arguments` | current command arguments after the driver |
+| `files` | project-relative names and current source, settings, native files and clients. Use text or `{base64}` for bytes. |
+| `runs` | ordered client arguments and environment after a successful build |
+| `expected` | accepted with manifest and runs, refused with ordered diagnostics, or limited with its dimension |
 
-A script imports the output, calls it and tests the results. `./out/@entry` in a script stands for the module of the first entry in the manifest, because a compiler is free to name the output modules. A script that only loads every module names them by number. A test that fails is a run that fails, so the empty output and the status 0 of most runs contain what the script has tested.
+Use `node test/replay/run.mjs compare dist/start.mjs` with optional case or group names. Write each project to its own fresh directory with an ES module package. Use `out` for output. A client may use `./out/@entry` for the module of the first export. Load only after a successful command.
 
-The programs are those of the whole-program tests, and those contain every file of `examples`. Two differences between a test and its case:
-- The provider for the C function `abs` is written in JavaScript in the corpus. The provider is not what is compared, and a case then needs no C compiler.
-- A script that passes a loan to `amplify`, `mix` or `addTrack` reads its convention from the manifest. 0.2.0 has a convention `Cell` there.
+Compare the complete manifest including public names, convention of every parameter and result, links and declarations. Number modules by first appearance in exports, carrying the matching declaration along. Check the compiler name and version against the installed package. Check each run's exit status, exact standard output and first named error. A missing file, abnormal termination, timeout or internal error is never a permitted result. Check the code and primary place of every diagnostic in order. Compare a limit by dimension.
 
-Three groups are written for the comparison, because no test had such a program:
-- `closing`: a finalizer that fails while a sequence or a task is closed;
-- `language`: the intended differences of the frontend that a source file can show;
-- `limits`: programs that reach a limit of the frontend.
+Print each difference with case and path, then the totals. Fail on any difference or unknown case. Never accept an absent field as null or a different address convention as equivalent. Keep no translation, alternate expectation or recording mode.
 
-### An outcome
-
-`outcome(case, command, folder)` writes the files into a new folder, runs `node command arguments`, and then the runs, one after the other.
-
-**The form of a case.** A case is written as 0.2.0 takes it. `translated(case)` makes the case for this command ([part 7](07-command.md)), with what was recorded. `record` and `--exact`, which run 0.2.0, use the case as it is.
-
-| 0.2.0 | This command |
-| --- | --- |
-| `--app FILE` or `--library FILE --export NAME`, `--worker`, and every source in the arguments | `tsonic.json` with `main` or `exports`, `worker` and the folder itself as `source`; the arguments are `build` |
-| `main.ts@30`, the place of a finding of the backend | the line and the column |
-| `--contracts FILE`: rows with the offset of each function | `<name>.rules.json` beside the module, with the same facts under the names of the functions. The facts are translated as in the comparison of projects in the frontend (`test/comparisons/providers.mjs`). |
-| `--providers FILE`: rows with a specifier and a symbol | the native file `<name>.mjs` beside the module. If the provider has another name, the native file exports its functions again, because the scripts of the case import the provider. If there are no providers for a module, it has no native file. |
-| rows of `bindings` in the recorded manifest | the row that this command writes for the same function |
-| `import { Shared } from "tsonic/resources"`, and the same for `tsonic/core` and `tsonic/collections` | nothing: the language knows these names. The import is replaced by blanks, so the positions in the messages stay. |
-| `FixedArray<T, N>`, `Fin<N>` | `T[N]`, `Index<N>` |
-| `new FixedArray<T, N>(a, b)`, `new FixedArray<T, N>()` | `[a, b]` with the type `T[N]`, `new T[N]()` |
-| the name of a failure as the message of an error, in the scripts and in the recorded output | the text of the failure |
-| array in a replay client | use the public representation of part 2 and separately the native file conversion of part 6 |
-
-What a contract or a provider says beyond that, such as a revision or evidence, has no place in the new form. A case that 0.2.0 refused only for this reason has a row of intended differences.
-
-| `result` | When | Further fields |
-| --- | --- | --- |
-| `accepted` | status 0 | `manifest`, `runs` |
-| `refused` | status 1, and every line of the error output is a diagnostic or belongs to one | `diagnostics` |
-| `limited` | status 1, and the error output begins with a limit of the frontend that is exceeded | `dimension` |
-| `failed` | everything else: another status, a signal, the time limit, or a text that is not a diagnostic | `error` |
-
-- `manifest` is the content of `manifest.json`. Number the modules in the order in which `exports` names them. For current comparisons translate the 0.2.0 fields `entries` and `launcher`, supply the current target and compiler identity and translate the three former export codes. Exact replay retains their original names.
-- A row of `runs` is `{ status, output, error }`. `error` is the first line of the error output that names an error, or null. The other lines contain paths and positions in the output, which are not compared.
-- A row of `diagnostics` is `{ code, place }` in the order of the command. `place` is `path:line:column` for a diagnostic of the frontend, `path@offset` for one of the emission, or null. The explanation is not part of it, because its wording is free. Related places are not part of it either.
-
-- `dimension` is what the limit counts, for example `evaluationFrames`. The numbers and the exact place are not part of an outcome: the new compiler counts events of the language and has other numbers ([section 11 of the high-level design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/HLD.md)).
-
-The text of the output modules is never read. A compiler that ends with a stack trace is `failed`, so it cannot be mistaken for one that refuses the program.
-
-### How outcomes are compared
-
-Compare complete recorded and found outcomes, with the path of each difference. Translate a historical Cell convention only at a manifest parameter convention. Never normalize stdout, a thrown message, an arbitrary field, or expected JS. A change from "Cell" to "Direct" in stdout must fail. Keep replay translation entirely in tests.
-
-Translate historical failure messages only where the recorded rule explicitly requires it. Compare category, operation and message, including unsigned shift and both half formats. A documented JS_ASYNC01 is a target refusal. An unrelated stack trace after a limit cannot be hidden as a known limit. Require the whole expected outcome and fail any extra error.
-An intended difference is in one of two lists: the list above, or section 11 of `spec/current/HLD.md` in tsonic. A row `{ name, reason, expected }` belongs to one case:
-- `name` is the case;
-- `reason` is `{ document, entry }`: the document and the entry of its list. The entry is the number in the list above and the first words in `HLD.md`, whose list has no numbers;
-- `expected` makes the complete outcome that the new compiler must have from the recorded one.
-
-So a second, unintended difference in the same case is reported, and so is a row whose case does what was recorded. A row for a case that does not exist is an error.
-
-#### The list of the frontend
-
-One row for each entry of the list in `HLD.md`, in its order. The first column has the first words of the entry. A name in the last column is a case of this corpus. A name after the word case belongs to the [cases of the frontend](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md), whose `intended.mjs` has a row for it.
-
-| Entry | Reason | Shown by |
-| --- | --- | --- |
-| Record types and object literals, `has`, `switch` over a union | They are new forms of the language. | the case groups `records` and `unions/switch`; the rule for the forms in `test/cases/comparison/forms.mjs` of the frontend |
-| An import that no module of the program and no library answers is LINK07 | A library is found by its name and not by a file, so the finding says why the name has no answer. | the case group `modules/projects/modules` |
-| `...` is one token | The reader takes the longest token, as for every other sign. | the case group `functions/arguments/parameters` |
-| After an error in the head of a declaration | A finding that only follows from a broken name does not help. | the case group `modules/names/binding` |
-| Generated JS changes | closed operations and uniform Change addresses | replay compares behavior. Separate tests check text, cost and generator stability |
-| A function with a type error | A body with a type error has no complete operations. An ownership error in it can be a consequence of the first error. | `language/type-error-together-with-an-ownership-error` |
-| Work limits count language events | The number of internal rows changes with every change of the compiler. The events belong to the program. | the group `limits`: the dimension is compared, the numbers are not |
-| References from another program | The functions take texts and numbers, and a result is plain rows. A caller has no reference that could belong to another program. | not visible with the command |
-| An input of a call can read what the call changes | The call changes the place after all its inputs were read. | the groups `loans/access/read-before-change`, `loans/access/compound` and `loans/origins/waiting-loans` of the frontend |
-| `replace(place, value)` is new | It is a new operation of the language. | the groups `ownership/places/replace` and `ownership/places/replaced-values` of the frontend |
-| Of several inputs that a result can come from, a number, a truth value or a text that is only read does not count | Nobody means the index of a function that gives an element. | the group `loans/choices/chosen-inputs` of the frontend |
-| A written `null` can be lent for reading | It has no parts and no owner, so nothing can change or end it. | the group `loans/choices/null-loans` of the frontend |
-| A class can implement a generic requirement | The requirement is compared after the substitution. `T \| null` is then the ordinary type `int32 \| null`. | `language/generic-requirement-that-becomes-nullable` |
-| Moving a releasable arm out of a union | The new owner gets the value. 0.2.0 lost it on the way. | `language/releasable-arm-moved-out-of-a-union` |
-| A copy of a project object | A project is an ordinary object with readonly fields. A check that an object is genuine costs an accessor for each field and cannot be written for another target. | not visible with the command; `test/project/input` of the frontend |
-| An input row or a key | The functions take texts, so there is no such object. | not visible with the command |
-| At the normal end of a block | The error happens where the scope ends. The range of the whole block does not say that. | case `classes/fields:constructor-completion-read-authority-visibility-2` |
-| A hole on a failure edge | Each error needs its own repair, so one does not hide another. | cases `ownership/finish/scope-ends:two-owners-on-one-edge` and `a-hole-and-an-owner-on-one-edge` |
-| Cleanup is a use of each loan | The hook runs after the value behind its loan was released, and reads it. | case `ownership/finish/scope-ends:hook-reads-an-owner-that-ends-first` |
-| A temporary whose hook can read a loan | The hook runs at the end of the expression, after the last operand was read. It can change what that operand has read. | case `ownership/finish/scope-ends:later-operand-meets-the-loan-of-a-temporary` |
-| An owner declared in the header of a `for` | The scope of the header ends after the loop on every path, also after a `break`. | case `ownership/fields/loops:outer-for-initializer-field-owners-5` |
-| If the value of an assignment moves the owner | The destination no longer exists when the value is written. The access error alone does not say that. | case `ownership/finish/scope-ends:value-moves-the-owner-of-the-destination` |
-| If one call has two independent access conflicts | Each conflict needs its own repair. | case `arrays/build:choice-indexing-protects-possible-bases-4` |
-| When a loan escapes through a store | Both arms of a choice can lend the same storage. The place of one loan would hide the other path. | case `ownership/finish/scope-ends:either-arm-of-a-choice-escapes` |
-| Source nesting is at most 128 levels | The compiler calls itself for nested source. A fixed number gives the same result on every host and target, and the stack of a host does not. | cases `limits/budgets:blocks-129` and `parentheses-of-a-value-129` |
-| An arithmetic operation, conversion or shift that cannot fail | A path that does not exist needs no owner to be finished on it. The target leaves out the check for the same reason. | cases `failure/releases/cleanup:hook-handles-every-error-body-4` and `failure/handlers/paths:handler-counts-for-end-function-4` |
-| Checks that depend on the paths to a place | Code that no path reaches never runs, so a second store or a wrong path in it changes nothing. | cases `failure/handlers/facts:code-no-path-reaches-says-1` and `failure/handlers/constructors:readonly-field-stored-once-on-7` |
-| A type error behind an operand that never returns | The end of the function is not reached, so no result is missing there. | case `failure/handlers/paths:nothing-follows-operand-never-returns-9` |
-| What a finalizer changes holds after the `try` | The finalizer runs last. The fact from before it can be wrong. | cases `failure/handlers/facts:finalizer-changes-holds-afterwards-5` and `-7` |
-| `return` with its value on the next line | Both changed the meaning of a program without a word: the value was never returned, and the backslash was lost. | `examples/driver/points-to-unknown-escapes-and-the-first` and `-2` |
-| A method such as `on(this: mut<Events>, f: owned<() => void>): void { this.all.add(move(f)); }` | The caller knows which loans a function holds, so the check is there. | the group `loans/origins/kept-inputs` of the frontend |
-| A method that keeps an input cannot supply | A caller of the interface sees only what the interface says. | the group `loans/origins/kept-inputs` of the frontend |
-| A function that stores a view in a `@reference` object | A loan is a value. Whoever gets it by read can store a copy of it just like an owner. | case `closures/callbacks/persistent:function-can-keep-view-only-1` |
-| While a sequence or a task is being closed | Nobody asks the body for a value or gives it one while it is closed. | case `concurrency/waiting/loans:no-suspension-while-sequence-closed-2` |
-| A value that a generator yields | The consumer can keep the value longer than the generator exists. | case `concurrency/waiting/suspend:task-sequence-as-value-6` |
-| Closing a task or a sequence can fail | Closing runs finalizers and hooks of the body. | case `concurrency/waiting/sequences:closing-task-sequence-can-fail-1` |
-| If a release fails after a `return` has its result | The result belongs to nobody then, and a value with a `@drop` method has to be released exactly once. | cases `failure/handlers/released-handlers`, `failure/releases/after-a-finalizer` and `failure/results/several-lost-results` |
-| What a definition does only for some types is decided in the instance | The definition is right for the types for which nothing fails. The instance has the types and says which one is wrong. | cases `generics/instances/cleanup-methods`, `ownership/control/known-arms:an-open-arm-that-an-instance-lets-fail` |
-| An assignment knows what the tests before it say about the old value | A place that was tested as `null` holds nothing that could be lost. | cases `ownership/control/conditions:a-field-that-was-null`, `ownership/control/conditions:an-arm-that-is-released-once`, `generics/instances/identity:after-an-early-return` and those behind it |
-| A part of a condition that never returns is a way out of its own | Each way on which the owner is lost has its place. | case `ownership/control/conditions:with-an-owner-that-is-lost` |
-| A local of a function type that only gets one arrow | What the arrow does is known, so nothing has to be assumed about its thread. | case `concurrency/threads/bounds:variable-that-gets-one-function` |
-| `ast<T>()`, `ast(r)`, an input of the type `ast<F>` | They are new forms of the language. | the case groups `ast` and `code` of the frontend |
-| A bound can be a union of numeric types | A function for several numeric types is written once, and each instance has the operations of its type. | cases `generics/numbers/bounds`, `generics/numbers/members`, `generics/numbers/operators`, `generics/numbers/values`, `generics/numbers/tests`, `generics/numbers/failures` |
-| A generic method can have a result such as `F<B>` | The result is compared after the type constructor of the interface has its value. | cases `interfaces/interfaces:a-class` to `interfaces/interfaces:from-an-owned-value` |
-| A function cannot return a closure whose release uses a loan | The type of a function does not say what its release reads, so a caller could change that value too early. | `test/verify` of the compiler; no older test returns such a closure |
-| A captured value that is missing at the end of an arrow | The end of the body is the point where the captures have to be whole again. | cases `closures/captures/lifetimes:capture-whole-after-each-call-4` and `closure-without-move-cannot-take-2` |
-| If the value of a local was refused | The second finding only follows from the first. | cases `closures/arrows/control:loop-rechecks-delayed-constant-demand-2` and `concurrency/waiting/suspension:task-frame-cannot-retain-borrowed` |
-| FIELD04 names the member and the type of the value | A person sees what the value has instead of the name, and two types with the same short word can be told apart. | cases `classes/fields` and `functions/arguments/written-types` of the frontend |
-| Returning an arrow that changes a local | Types are checked before ownership, and a function with a finding there is not checked for ownership. | cases `closures/captures/variables:move-takes-every-used-variable-8` and `ownership/finish/terminal-ownership:mandatory-owner-cannot-be-captured` |
-| A generic function can put a value of an unknown type | Whether nobody could finish the value depends on the type argument. The same function is correct for a number. | cases `closures/captures/lifetimes:finish-in-closure-9` and `interfaces/interface-duties:interface-of-generic-class-1` of the frontend |
-| FINISH02 for a value in shared storage | The class with the `@finish` method says what is missing. | cases `ownership/transfers/open-ownership:finish-in-shared-storage-1` to `-4` of the frontend |
-| FINISH02 for a value that is overwritten | The declaration says what is lost. The write is already the place of the finding. | cases `ownership/finish/terminal-ownership:mandatory-owner-cannot-be-overwritten` and `classes/hook-declarations:finish-method-cannot-replace-receiver-2` |
-| DROP03 for a hook that hands its receiver on | The place shows the value that has to change. | cases `ownership/finish/terminal-ownership:active-drop-receiver-cannot-be-more-more` and `-more-more-more` |
-| If a place may not be written | The place and the value are two mistakes. A trial of an arrow needs the type of the value. | the group `syntax/recovery` of the frontend |
-| A generic body is refused for an origin only | The body is correct for each `U` without a loan. Only an application knows more. | the group `closures/calls/contextual-calls` of the frontend |
-| An arrow with more parameters | The arrow has to change, and not the choice of the function. | the group `closures/calls/contextual-calls` of the frontend |
-| A hole in the receiver of a method call | The place is the expression with the hole and nothing else. | cases `ownership/fields/nested-fields:nested-field-holes-reject-ancestor-3` and `loans/access/argument-order:lifetime-runs-through-all-arguments-4` |
-| An access in a branch that never returns | No path has both the access and the call. | cases `ownership/transfers/choices:prior-exclusive-grant-blocks-only-8` and `inactive-call-still-checks-own-2` |
-| The thread rule decides a closed type | Whether a value may change its thread depends on the methods that really run. | `test/program` of the compiler |
-| Each type argument that relies on a method | Each type argument needs its own repair. | the files `concurrency/threads/bounds` and `concurrency/threads/transfer` of the frontend |
-| SEND01 is related to the first reason in the source | A release is a reason like an operation. | the group `concurrency/threads/bounds` of the frontend |
-| A value that has to be finished and lives across | The body can be closed at each of these points. | case `concurrency/waiting/loans:what-caller-lends-task-sequence-2` |
-| A task whose result has to be finished | The task still makes the value, and nobody is left who finishes it. | case `concurrency/waiting/suspend:operand-await-values-task-22` |
-| A moving arrow that uses the payload | The payload stays in the shared storage. The arrow needs an owner of the storage. | the file `concurrency/guards/storage-operands` of the frontend |
-| A changeable loan of only a part of a union | A write through the loan would change the value and not the tag. | case `unions/union:part-of-union-lent-for-change-2` |
-| A yielded value gets the element type | A yielded value goes to the consumer as a returned value goes to the caller. | case `concurrency/waiting/sequences:open-types-yielded-values-3` |
-| If the result of an async function depends | The function itself is correct. Only a caller knows how long the loan lasts. | the group `concurrency/waiting/suspension` of the frontend |
-| An object with loans that is made from a temporary | An object whose loan is not used later reads nothing that is gone. | case `concurrency/waiting/sequences:stores-around-suspension-2` |
-| A loan that a suspension has ended | The use is the place that has to change. | case `concurrency/waiting/suspension:view-remains-borrowed-through-owned` |
-| An input that waits for the next one | The loan stays only if it surely refers to one temporary of the frame. | case `concurrency/waiting/suspension:temporary-waits-2` |
-| An owner of an open type that lives across | The value may not live there at all, so its thread is a second question. | case `concurrency/waiting/suspend:owners-live-across-suspension-7` |
-| A task and a sequence stay on the thread that started them | No other thread can go on with a body that waits, so nothing in it changes its thread. | the group `concurrency/threads/one-thread` of the frontend |
-| `await` of something that is not a task | The type of the operand is checked before ownership. | case `concurrency/guards/storage-operands:operands-members-library-types-3` |
-| A constructor that calls a method before | The method can read each field. | `test/verify` of the compiler |
-| For `const x = true \|\| input` | The input is what makes the value unknown. | the group `constants/requests/comptime` of the frontend |
-| If neither operand fits a declared operator | Both operands are wrong, and each can be corrected. | the group `classes/declared-operators` of the frontend |
-| After a refused declaration | What follows from a refused declaration is not a second mistake. | the group `syntax/recovery` of the frontend |
-| A refused expression gives one finding | The second finding only follows from the first. | the group `generics/arguments/wildcards` of the frontend |
-| After `x += f(x)` | The type of a compound assignment is known without its value. | the group `numbers` of the frontend |
-| In the choice between candidates | The answer that is missing can decide whether the body returns. | the group `closures/calls/contextual-calls` of the frontend |
-| Copying a number in an evaluation charges no bytes | The limit for bytes counts what is allocated. | `limits/evaluation-bytes` |
-| Calling a name that is no function | The name has to change. The type arguments follow from it. | case `syntax/names:call-of-name-3` of the frontend |
-| The message of an error | A text says what is wrong. The name of the fault is in the field `category` of the output. | the group `faults`; the translation of a case knows both |
-| A value of an open type that can be copied | It has no release, so nothing has to be finished. | not in the corpus |
-| A value that has to be finished and is overwritten with `null` | A value is lost once. A second finding at the end of the block names a place where nothing is left. | case `ownership/control/known-arms:local-that-has-a-value-on-one-path` of the frontend |
-| Generic definitions are proved before | The program is only formed from generic definitions that are in order. | case `ownership/finish/edges:generic-first-1` of the frontend |
-| A shift width or an index that only the evaluation gives | What is wrong in a function does not depend on what the compiler ran before it checked the function. | the groups `constants/applications/results`, `constants/applications/places`, `constants/failure/later-failures` and `constants/values/captured-values` of the frontend |
-| If the shift width of a function | The width is the mistake. The constant only follows from it. | case `constants/requests/order:width-from-constant-2` of the frontend |
-| If an evaluation fails with an error that a cleanup method lets out | A cleanup method has one answer, whether a constant runs it or not. | the groups `constants/failure/cleanup/constants` and `constants/failure/later-failures` of the frontend |
-| A finding that depends on the type arguments is related to the application that names them | The application gives the values that the finding depends on. | the case `constants/applications/deferred:a-shift-one-call-further` of the frontend |
-| The operands of `&` | The expected type reaches every operand of the other arithmetic operators too. | the group `numbers/integers/bit-operands` of the frontend |
-| A loan that is made from the payload | What is not there cannot be lent, so nothing can change under the loan. | the group `loans/choices/absent-arms` of the frontend |
-
-The last entry of the list says that any other difference is a defect.
-
-### The command
-
-    node test/replay/run.mjs compare DRIVER [CASE ...]
-    node test/replay/run.mjs record DRIVER [CASE ...]
-
-`compare` prints the differences of each case and a count, and ends with status 1 if there is one. Without the name of a case or a group it takes all. For `DRIVER` it accepts the path of a file. `record` writes the outcomes into the corpus. It is used with 0.2.0 only, and again only if a case is added.
-
-Rows apply to the new compiler. To compare 0.2.0 with its own record, `--exact` as the first option ignores them.
-
-Cases are independent, and up to four run at the same time. The folders are created below `.temp` and stay there, so a difference can be examined.
-
-### Tests
-
-`test/replay/replay.test.mjs` uses a small command in place of a compiler. The source says what it does, so each form of an outcome has a test: accepted, refused with each form of a place, limited, a stack trace, and an end by a signal. The other tests change a copy of recorded data in every part (result, code, place, order, manifest, output of a run) and expect exactly this difference, and they check the rules for rows. One test reads the whole corpus: each case is complete, each file of `examples` occurs in one, each row has its case, and each number of `output.md` in a row exists there. Another test compares the table above with the list in `HLD.md`, which it reads beside the installed `@tsonic/host`.
-
-The comparison of 0.2.0 with its record takes about 15 seconds with four at a time. It is done when the corpus changes, not with the tests, because the tests do not download a compiler.
+Test the reader with synthetic commands, a missing manifest, an internal error, a signal, warnings mixed with findings, a changed result or position, an unknown name and clients of renamed modules. Check every corpus file, every client's existence and the presence of every example source.
 
 ### Tests of whole programs
 
