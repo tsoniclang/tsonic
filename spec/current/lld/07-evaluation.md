@@ -17,8 +17,8 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/state/frame | `Frame`: one running body with its slots and the ownership of captures | control |
 | evaluate/state/constants | constant to value, copy of a value, zero value of a type | |
 | evaluate/control/result | the result of an evaluation as constants | |
-| evaluate/state/flags | for each body, which flags an edge changes and which flags belong to a scope. The flags of the running bodies. | |
-| evaluate/state/activity | the unions `Activity` and `Goal`, `Departure` | |
+| evaluate/state/flags | for each body, which flags a start or action changes and which flags belong to a scope. The flags of the running bodies. | |
+| evaluate/state/activity | the unions `Activity` and `Detached`, `Departure` | |
 | evaluate/state/machine | `Machine`: what an evaluation keeps while it waits | running it |
 | evaluate/state/location | the step from a place to its location, and reading and writing there; the inputs and the result of a call | |
 | evaluate/operations/transfer | `Move`, `Copy`, `Borrow`, `Write`, `replace value` | releases |
@@ -138,17 +138,20 @@ The machine has one list of activities. The last one is running.
 | `Steps(cursor)` | the next operation of a block. `Cursor` and what an operation contains come from `core/bodies/walk`. |
 | `InScope(mark, body)` | the end of a scope. The root scope of a body is one too, although no `Scope` operation has its mark. Only a departure ends it. |
 | `InChoice` | the end of the selected block |
-| `InLoop(loop, part)` | the end of body or step |
+| `InLoop(loop, part, cursor)` | the end of body or step. A traversal keeps its next position here, separately from the current item. |
 | `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region. Each region has a scope. Only a present handler gives an `InHandler` |
-| `InFinalizer(protect, waiting)` | the current Waiting row and its actual pending value or error. Even a normal arrival has a resume route. |
-| `Draining(route, action, cursor, error)` | the current checked action, the next remaining part of a range and the last escaping error. Null action means delivery to the route destination. |
+| `InFinalizer(protect, waiting, departure, error)` | the current Waiting row and its actual pending value or error. Even a normal arrival has a resume route. |
+| `Draining(departure, action, cursor, detached, error)` | the current checked action, the next remaining part of a range and the last escaping error. Null action means delivery to the route destination. |
+| `Selected(then)` | the common suffix of a Select. Remove it on failure because the failure route already includes that suffix. |
 | `Discarding(location, type, position)` | the hook, then the parts of one value |
 | `Elements(object, type, left)`, `Captures(environment, closure, left)` | the elements of an array, or what a closure owns, the last one first |
 | `Calling(result)` | the end of a called body |
 | `Hooked` | the end of a hook |
 | `Requested` | the end of the body that is evaluated |
 
-An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on. Control leaves the root block only through a `Leave`, so the end of the root block is a fault of the compiler. A called body and the requested one end by a departure as well.
+Every block leaves by a checked departure, including the empty block. Enter the completed edge of an enclosing operation only on its Completed destination. The root scope can end only by a departure to its caller. The requested body has the evaluator as its caller.
+
+A detached operand stays with the departure while its actions run. For a Write, Held retains the computed destination, the incoming cell and the selected old parts if occupied. For a shortened collection, Shrinking retains the detached interval. For a map hit, Installing retains the entry location, incoming cell and old element type. Nested calls keep these operands with the interrupted action.
 
 **A departure** is `Departure { start: StartId, route: RouteId }`. Get the route from the checked answer for this start. Hold actual values in frame slots. The machine executes the work and transfers to the supplied destination, leaving only the recorded scopes. The following activities implement that transfer.
 
@@ -266,6 +269,7 @@ Bodies are written by hand, as for the backend, so the tests do not wait for low
 | `references.tsonic.ts` | references between the rows of the program |
 | `checked.tsonic.ts` | the facts from verify |
 | `session.tsonic.ts` | one evaluation with its answers |
+| `routes.tsonic.ts` | checked Ticket, traversal cursors, insertion bounds and hand-built departures, including failure after replacement |
 
 The tests:
 - Every operation, each with its smallest body: result, fault, cost.
