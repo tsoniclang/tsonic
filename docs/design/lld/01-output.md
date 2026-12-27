@@ -386,6 +386,10 @@ edge cannot expose an incomplete layout. Borrow field rows from the program
 during selection. The printer shares local spellings, default declarations
 and module constant references within one output, indexed by slot or
 constant id. No name table survives into the next project.
+Shapes borrows the selected module owners directly from OutputNames.
+Resolve native types, including nested arguments, when constructing
+the closed type. Print and check the same spelling. Never link names by
+substitution in C# or a serialized signature. Refuse a missing owner.
 
 Give private types, constants, functions, closures, locals and labels
 distinct prefixes. Row numbers disambiguate private implementations only.
