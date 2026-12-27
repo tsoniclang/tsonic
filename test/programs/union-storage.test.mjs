@@ -151,7 +151,7 @@ export function main(): void {
     const code = readdirSync(folder).filter(name => name.endsWith(".cs"))
         .map(name => readFileSync(join(folder, name), "utf8")).join("\n");
     const method = code.match(/internal static int F(\d+)\(uint v\d+, uint v\d+\)/)[1];
-    assert.equal(code.match(/Bounds\.Below\([^;]+, \d+U\);/g)?.length, 2);
+    assert.equal(code.match(/Bounds\.Below\([^;]+, SiteBase \+ \d+U\);/g)?.length, 2);
     assert.doesNotMatch(code, /catch \(Fault [^)]*\) when/);
     writeFileSync(join(cwd, "Probe.cs"), `using System;
 namespace Tsonic.Generated;

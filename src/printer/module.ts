@@ -257,16 +257,15 @@ function checkSites(parts: mut<Part[]>, initial: uint32, tree: Tree, reader: boo
     let header: string[] = ["    internal static Fault.Site CheckSite(uint id)", "    {"];
     if (reader) {
         header.add("        if (id < PatternReader.M0.SiteCount) return PatternReader.M0.CheckSite(id);");
-        header.add("        id -= PatternReader.M0.SiteCount;");
     }
-    header.add("        return (id >> 8) switch {");
+    header.add("        return ((id - SiteBase) >> 8) switch {");
     let group: string[] = [];
     let id: uint32 = 0;
     for (const row of tree.methods) {
         for (const site of row.sites) {
             if (id % 256 === 0) {
                 const part = id / 256;
-                header.add(`            ${part}U => Sites${part}(id),`);
+                header.add(`            ${part}U => Sites${part}(id - SiteBase),`);
                 group.add(`    private static Fault.Site Sites${part}(uint id) => id switch {`);
             }
             group.add(`        ${id}U => new(${row.method}U, ${site.operation}U, ${quoted(site.path)}, ${site.line}U, ${site.column}U),`);
@@ -284,12 +283,13 @@ function checkSites(parts: mut<Part[]>, initial: uint32, tree: Tree, reader: boo
     }
     header.add("            _ => throw new global::System.InvalidOperationException() };");
     header.add("    }");
+    header.add(`    internal const uint SiteBase = ${reader ? "PatternReader.M0.SiteCount" : "0U"};`);
     header.add(`    internal const uint SiteCount = ${id}U;`);
     return append(parts, shared, header);
 }
 
 export function printModule(tree: Tree, faults: boolean, reader: boolean): Part[] {
-    const symbols = new Symbols(tree, reader);
+    const symbols = new Symbols(tree);
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
     for (const row of tree.methods) {

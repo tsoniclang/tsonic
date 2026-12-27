@@ -9,10 +9,8 @@ export class Symbols {
     defaults: string[];
     constants: Map<uint32, string>;
     private offsets: Map<uint32, uint32>;
-    readonly reader: boolean;
 
-    constructor(tree: Tree, reader: boolean) {
-        this.reader = reader;
+    constructor(tree: Tree) {
         this.offsets = new Map<uint32, uint32>();
         let next: uint32 = 0;
         this.slots = ["v0"];
@@ -34,8 +32,7 @@ export class Symbols {
         if (index === null) return "";
         const offset = this.offsets.get(method);
         if (offset === null) throw new Error("Missing check site range");
-        const number = `${offset + index}U`;
-        return this.reader ? "PatternReader.M0.SiteCount + " + number : number;
+        return `SiteBase + ${offset + index}U`;
     }
 }
 

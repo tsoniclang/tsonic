@@ -15,7 +15,10 @@ function scoped(text,space) {
     return text.replace(/^namespace Tsonic.Generated;/m,"namespace "+space+";");
 }
 
-function stage(cwd,row,space) {
+// Each profile has one fault runtime. Its reader, if present, precedes
+// all client ranges. Relocate only the generated base declaration.
+function stage(cwd,row,group) {
+    const space = group.space;
     const local = space+".C"+row.id;
     const published = "Cases.C"+row.id;
     const owner = name => name.replace(/^Tsonic\.Exports\./,published+".");
@@ -26,6 +29,12 @@ function stage(cwd,row,space) {
         if (file.path==="generated/Messages.cs") continue;
         if (!/^generated\/\w+\.cs$/.test(file.path)) throw Error(file.path);
         let source = scoped(file.text,local);
+        source = source.replace(/^    internal const uint SiteBase = ([^;]+);$/m, (_,base) => {
+            const prior = group.tables.at(-1);
+            group.tables.push("C" + row.id + ".M0");
+            const value = prior ? prior + ".SiteBase + " + prior + ".SiteCount" : base;
+            return "    internal const uint SiteBase = " + value + ";";
+        });
         if (file.path==="generated/Exports.cs") {
             source=source.replace(/^namespace Tsonic\.Exports\./m,"namespace "+published+".")
                 .replace("using global::Tsonic.Generated;","using global::"+space+";\nusing global::"+local+";")
@@ -54,10 +63,21 @@ function runtimeFiles(cwd,out,space) {
         const code=path.startsWith("reader/") ?
             source.replace(/^(namespace |using global::| +var reason = global::)Tsonic\.Generated/gm,"$1"+space) :
             scoped(source,space);
-        writeFileSync(join(folder,path.replaceAll("/","_")),"using Generated = global::"+space+";\n"+code);
+        const lookup = path === "Fault.cs" ? "using M0 = global::" + space + ".BatchSites;\n" : "";
+        writeFileSync(join(folder,path.replaceAll("/","_")),lookup+"using Generated = global::"+space+";\n"+code);
     }
     const messages=out.files.find(f=>f.path==="generated/Messages.cs");
     if(messages)writeFileSync(join(folder,"Messages.cs"),scoped(messages.text,space));
+}
+
+function batchSites(cwd,{space,tables}) {
+    if (!tables.length) return;
+    const lines = ["namespace "+space+";", "internal static class BatchSites {",
+        "    internal static Fault.Site CheckSite(uint id) {"];
+    for (const name of tables)
+        lines.push(`        if (id < ${name}.SiteBase + ${name}.SiteCount) return ${name}.CheckSite(id);`);
+    lines.push("        throw new global::System.InvalidOperationException();", "    }", "}");
+    writeFileSync(join(cwd,space,"BatchSites.cs"),lines.join("\n"));
 }
 
 function execute(cwd,args,seconds,command="dotnet") {
@@ -77,12 +97,14 @@ function batch(rows,results,generated) {
         const key=profile(row.output);
         if(!profiles.has(key)){
             const space="R"+profiles.size;
-            profiles.set(key,space);
+            profiles.set(key,{space,tables:[]});
             runtimeFiles(cwd,row.output,space);
         }
-        row.space=profiles.get(key);
-        programs.push(stage(cwd,row,row.space));
+        const group=profiles.get(key);
+        row.space=group.space;
+        programs.push(stage(cwd,row,group));
     }
+    for (const group of profiles.values()) batchSites(cwd,group);
     writeFileSync(join(cwd,"Caller.cs"),generated ? direct(programs) : readFileSync(caller));
     writeFileSync(join(cwd,"cases.json"),JSON.stringify(rows.map(({id,name,space})=>({id,name,space}))));
     const log=aot ? execute(cwd,["publish","Example.csproj","-c","Release","-m:1","-o","native",

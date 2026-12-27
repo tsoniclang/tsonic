@@ -24,6 +24,7 @@ export class Runtime {
     sequences: boolean;
     pending: boolean;
     records: boolean;
+    policies: boolean;
     bindings: boolean;
     shared: boolean;
     atomic: boolean;
@@ -65,6 +66,7 @@ export class Runtime {
         this.sequences = false;
         this.pending = false;
         this.records = false;
+        this.policies = false;
         this.bindings = false;
         this.shared = false;
         this.atomic = false;
@@ -218,6 +220,7 @@ export class Runtime {
         this.adapters(tree);
         if (this.boundary) this.text = true;
         this.pending = tree.steps.count !== 0;
+        this.policies = tree.policies.count !== 0;
         for (const item of tree.policies) this.type(item.result);
         for (const data of tree.constants) {
             this.objects = true;

@@ -143,3 +143,29 @@ test("a transient returned place takes the store directly", async () => {
     assert.match(text, /F\d+\(ref v\d+\)\.Value = /);
     assert.match(text, /return Address\.Of\(in v\d+\.f0\)/);
 });
+
+test("clients sharing a runtime resolve the same local fault number in their own tables", () => {
+    const rows = [21, 42].map(line => ({
+        name: "fault in client " + line,
+        calls: [{ call: "run" }],
+        output: {
+            host: null,
+            exports: [{ name: "run", owner: "Tsonic.Exports.Example.Probe", method: "Run" }],
+            runtime: ["Fault.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Boundary.cs"],
+            files: [
+                { path: "generated/M0.cs", text: `namespace Tsonic.Generated;
+internal static class M0 {
+    internal const uint SiteBase = 0U;
+    internal const uint SiteCount = 1U;
+    internal static Fault.Site CheckSite(uint id) => id == SiteBase ? new(3, 1, "probe.ts", ${line}, 1)
+        : throw new global::System.InvalidOperationException();
+    internal static int Fail() => (int)Fault.At(SiteBase + 0U, "test").Origin!.Value.Line;
+}` },
+                { path: "generated/Exports.cs", text: `using global::Tsonic.Generated;
+namespace Tsonic.Exports.Example;
+public static class Probe { public static int Run() => M0.Fail(); }` }
+            ]
+        }
+    }));
+    assert.deepEqual(runAll(rows), [[{ gives: 21 }], [{ gives: 42 }]]);
+});

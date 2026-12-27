@@ -11,7 +11,9 @@ internal sealed class Fault : Exception
     internal Site? Origin { get; private init; }
     private Text message;
 
-    internal static Fault At(uint site, string text) => new(text) { Origin = M0.CheckSite(site) };
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal static Fault At(uint site, string text) => new(text, site);
+    private Fault(string text, uint site) : this(text) { Origin = M0.CheckSite(site); }
 
     // The filter runs before unwinding a provider's finally blocks.
     internal static bool Capture(Exception error, out Fault saved)
