@@ -315,3 +315,21 @@ test("nested calls retain their own columns across a saved input, an indirect ca
         at("h()", [7, 20]);
     }
 });
+
+test("a native loop reports its item request on the source header", () => {
+    const source = `export function main(): void {
+    for (const c of "ab") {
+        if (c === "b".code) throw new Error("end");
+    }
+}`;
+    const { cwd } = compile({ "main.ts": source });
+    const text = readFileSync(join(cwd, "out/module0.mjs"), "utf8");
+    const map = JSON.parse(readFileSync(join(cwd, "out/module0.mjs.map"), "utf8"));
+    const header = text.indexOf("for (");
+    assert.notEqual(header, -1, text);
+    const spot = placeAt(text, header);
+    const expected = placeAt(source, source.indexOf("for ("));
+    assert.deepEqual(sourceOf(decoded(map.mappings), ...spot), expected);
+    const { originalLine, originalColumn } = new SourceMap(map).findEntry(...spot);
+    assert.deepEqual([originalLine, originalColumn], expected);
+});

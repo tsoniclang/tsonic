@@ -413,6 +413,10 @@ class Writer {
         const body = test === null ? move(whole) : afterTest(whole);
         this.loops.leave();
         const label = this.loops.label(loop.mark);
+        const mark = this.frame.link.tree.current;
+        if (first !== null && (iteration !== null || test !== null)) {
+            this.frame.link.from(this.source.program, this.source.code.body.row(first).origin);
+        }
         if (iteration !== null) {
             const block = this.frame.link.tree.block(body);
             this.frame.statement(new ForOf(label, iteration.binding, iteration.value, block, waitsForItem));
@@ -426,6 +430,7 @@ class Writer {
             const both = separated(this.frame.link.tree, inner, body, step);
             repeat(this.frame, label, test, null, both);
         }
+        this.frame.link.tree.from(mark);
         this.closing.afterLoop(this.frame, loop.mark);
     }
 
