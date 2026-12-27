@@ -1,15 +1,16 @@
-// A search from the one entry that was called. Reach also includes bodies needed to build tables and function
+// A search from the one entry that was called. Selection also includes bodies needed to build tables and function
 // values. Only a call or release can visit one of those bodies here.
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import { Graph } from "../../../src/base/order/graph.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
-import { Release, type ReleaseStep } from "../../../src/core/bodies/release.js";
+import type { Action } from "../../../src/core/bodies/release.js";
+import { endType } from "../../../src/core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
 import { bodyOfTarget, BuiltInTarget, Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
 import { Yield } from "../../../src/core/operations/control.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
-import { InstanceKey } from "../../../src/core/storage/key.js";
+import { type ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { type Cleanup, partType } from "../../../src/core/storage/layout.js";
 import type { Taken } from "../../../src/core/storage/place.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
@@ -20,7 +21,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Nodes } from "../../../src/program/targets/callers.js";
-import { Reach } from "../../../src/program/targets/reach.js";
+import { Selection } from "../../../src/program/targets/selection/selection.js";
 import type { TypeId } from "../../../src/types/rows/type-rows.js";
 
 function valueType(program: Program, rows: BodyRows, value: Taken): TypeId | null {
@@ -91,6 +92,7 @@ class Calls {
         const rows: borrow<BodyRows> = code.body.rows;
         const order = written(rows, code.body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
+            if (!code.reached(order.at(i))) continue;
             const op = rows.operations.at(order.at(i)).operation;
             if (is<Call>(op)) this.call(program, rows, body, op);
             else if (is<InterfaceBuild>(op)) this.table(program, op);
@@ -100,9 +102,9 @@ class Calls {
                 if (item.content.owned()) this.graph.connect(body, this.nodes.release(item.type));
             }
         }
-        for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
-            const step = code.facts.releases.at(new Id<ReleaseStep>(i));
-            if (is<Release>(step) && !step.plain) this.graph.connect(body, this.nodes.release(step.type));
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            const type = endType(code.body, code.facts, code.action(new Id<Action>(i)).work);
+            if (type !== null) this.graph.connect(body, this.nodes.release(type));
         }
         const result = code.body.result;
         if (bodies.form(program, body).waits && result !== null && result.content.owned()) {
@@ -110,17 +112,20 @@ class Calls {
         }
     }
 
-    suppliers(this: mut<Calls>, program: Program, available: Reach): void {
+    suppliers(this: mut<Calls>, program: Program, available: Selection): void {
         for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
-            const row = program.rows.constants.at(new Id<Constant>(i));
+            const id = new Id<Constant>(i);
+            if (!available.index.constant(id)) continue;
+            const row = program.value(id);
             if (!is<CallableConstant>(row)) continue;
             const target = row.target;
             if (is<Id<InstanceKey>>(target)) {
-                if (available.instances.at(target.position) !== 0) this.graph.connect(this.nodes.value(row.type), target.position);
+                if (available.index.body(available.bodies.instance(target))) this.graph.connect(this.nodes.value(row.type), target.position);
             } else this.graph.connect(this.nodes.value(row.type), this.nodes.external(target));
         }
-        for (let i: uint32 = 0; i < available.externals.count(); i += 1) {
-            const id = available.externals.at(i);
+        for (let i: uint32 = 0; i < program.externals(); i += 1) {
+            const id = new Id<ExternalKey>(i);
+            if (!available.index.external(id)) continue;
             const inputs = program.rows.externals.at(id).signature.inputs;
             for (let j: uint32 = 0; j < inputs.count; j += 1) {
                 const input = program.rows.inputs.at(program.rows.pool.at(inputs, j));
@@ -142,10 +147,12 @@ class Calls {
 export function invoked(program: Program, bodies: BodyList, entry: Entry): Uint32Vector {
     let entries = createList<Entry>();
     appendRow(entries, entry);
-    const available = new Reach(program, entries);
+    const available = new Selection(program, move(entries));
     let calls = new Calls(program, bodies);
     calls.suppliers(program, available);
-    for (let i: uint32 = 0; i < available.bodies.count(); i += 1) calls.body(program, bodies, available.bodies.at(i));
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
+        if (available.index.body(i)) calls.body(program, bodies, i);
+    }
     let marks = zeros(calls.graph.count());
     marks.replace(bodies.instance(entry.instance), 1);
     calls.graph.spread(marks);
