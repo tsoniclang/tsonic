@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { addedTo } from "./added.mjs";
 import { compare } from "./comparison/compare.mjs";
-import { projectOf, readCases, readFileOfCases } from "./read.mjs";
+import { corpusRules, projectOf, readCases, readFileOfCases } from "./read.mjs";
 import { textOf } from "./text.mjs";
 import { called } from "./values.mjs";
 
@@ -17,6 +17,25 @@ async function readRules(...groups) {
     await writeFile(path, JSON.stringify({ rules }));
     return readFileOfCases(pathToFileURL(folder + "/"), "probe");
 }
+
+test("only the exact program files read by the corpus count as referenced", async () => {
+    await mkdir(".temp", { recursive: true });
+    for (const extra of ["p/name/app/spare.ts", "p/name.ts", "unused.tsonic.ts", "p/extra.ts"]) {
+        const folder = await mkdtemp(".temp/case-inventory-");
+        const base = pathToFileURL(folder + "/");
+        await mkdir(join(folder, "p/name/app"), { recursive: true });
+        const modules = [{ instance: "app", module: "entry" }, { instance: "app", module: "lib",
+            text: { parts: [{ repeat: { file: "shared.tsonic.ts" }, times: 1 }] } }];
+        const cases = [{ name: "name", modules, accepted: true }];
+        await writeFile(join(folder, "p.json"), JSON.stringify({ rules: [{ rule: "files", cases }] }));
+        await writeFile(join(folder, "shared.tsonic.ts"), "export function read(): void {}");
+        await assert.rejects(corpusRules(base), { code: "ENOENT" });
+        await writeFile(join(folder, "p/name/app/entry.ts"), "export function main(): void {}");
+        assert.equal((await corpusRules(base)).length, 1);
+        await writeFile(join(folder, extra), "not in the case");
+        await assert.rejects(corpusRules(base), { message: extra + ": no case has this program" });
+    }
+});
 
 test("a case name is unique across rules of one file", async () => {
     const first = { name: "one", source: "", accepted: [] };

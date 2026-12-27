@@ -19,11 +19,11 @@ const details = new Set(["code", "module", "at", "start", "end", "text", "relate
 
 function complain(name, text) { throw new Error(name + ": " + text); }
 
-function moduleOf({ instance, module, logical = module, path = logical, text, bytes, named, said, form = false }) {
-    const source = text === undefined ? null : textOf(text);
+function moduleOf({ instance, module, logical = module, path = logical, text, bytes, named, said, form = false }, read) {
+    const source = text === undefined ? null : textOf(text, read);
     return {
         instance, module, logical, path, form, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
-        ...named !== undefined && { named, said: said === undefined ? source : textOf(said) },
+        ...named !== undefined && { named, said: said === undefined ? source : textOf(said, read) },
     };
 }
 
@@ -49,9 +49,9 @@ function* ambientOf({ instance, module, names, text }) {
 }
 
 // The complete input of a case.
-export function projectOf(content) {
-    const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(moduleOf)
-        : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
+export function projectOf(content, read) {
+    const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(row => moduleOf(row, read))
+        : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source }, read)];
     if (content.boundary) modules.push(moduleOf(boundary));
     if (content.turn) modules.push(moduleOf({
         instance: "app", module: "turn", logical: "turn.ts", path: "src/turn.ts",
@@ -74,7 +74,7 @@ function checkPlace(name, project, place) {
     if (excerpt(text, place.start, place.end) !== place.at) complain(name, "wrong text at " + place.start);
 }
 
-function checkCase(name, content) {
+function checkCase(name, content, program) {
     for (const field of Object.keys(content)) if (!fields.has(field)) complain(name, "unknown field " + field);
     if (kinds.filter(kind => content[kind] !== undefined).length !== 1) complain(name, "needs one expectation");
     if ((content.source === undefined) === (content.modules === undefined)) complain(name, "needs a source or modules");
@@ -89,7 +89,7 @@ function checkCase(name, content) {
         if (Array.isArray(content.accepted) && !content.accepted.includes(call)) complain(name, "calls " + call + ", which is not in `accepted`");
         if (evaluation !== undefined && evaluation !== "CONST03" && evaluation !== "CODE03") complain(name, "unknown evaluation code " + evaluation);
     }
-    const project = projectOf(content);
+    const project = projectOf(content, program);
     for (const row of content.refused ?? []) {
         for (const field of Object.keys(row)) if (!details.has(field)) complain(name, "unknown detail " + field);
         for (const place of [row, ...row.related ?? [], ...row.applications ?? []]) checkPlace(name, project, place);
@@ -100,30 +100,31 @@ const plain = text => typeof text === "string" || Array.isArray(text);
 
 // A program stands in a file of its own: `<file>/<name>.ts` for a source, `<file>/<name>/<instance>/<module>.ts` for a module.
 // One with repeated parts, with bytes that are no text or with two modules of one name stays in the JSON file.
-function withPrograms(folder, file, content) {
-    const read = path => readFileSync(new URL(file + "/" + content.name + path + ".ts", folder), "utf8");
+function withPrograms(file, content, readSource, separate) {
+    const read = path => readSource(file + "/" + content.name + path + ".ts");
     if (content.modules === undefined) {
-        if (folder === corpus && plain(content.source)) complain(content.name, "a program belongs in its file");
+        if (separate && plain(content.source)) complain(content.name, "a program belongs in its file");
         return content.source === undefined ? { ...content, source: read("") } : content;
     }
     const keys = new Set(content.modules.map(row => row.instance + "/" + row.module));
     const movable = keys.size > 0 && keys.size === content.modules.length && content.modules.every(row => plain(row.text));
-    if (folder === corpus && movable) complain(content.name, "a program belongs in its files");
+    if (separate && movable) complain(content.name, "a program belongs in its files");
     const modules = content.modules.map(row => row.text === undefined && row.bytes === undefined && row.repeat === undefined
         ? { ...row, text: read("/" + row.instance + "/" + row.module) } : row);
     return { ...content, modules };
 }
 
 // All cases of a file with their full names.
-async function readRules(folder, file) {
+async function readRules(folder, file, program) {
+    const readSource = program ?? (path => readFileSync(new URL(path, folder), "utf8"));
     const names = new Set();
     const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
     function read(written) {
         const name = file + ":" + written.name;
         if (names.has(name)) complain(name, "second case with this name");
         names.add(name);
-        const content = withPrograms(folder, file, written);
-        checkCase(name, content);
+        const content = withPrograms(file, written, readSource, program !== undefined || folder === corpus);
+        checkCase(name, content, program);
         return { name, content };
     }
     return rules.map(({ rule, noRuntime, cases }) => ({ file, rule, noRuntime, cases: cases.map(read) }));
@@ -133,17 +134,18 @@ export async function readFileOfCases(folder, file) {
     return (await readRules(folder, file)).flatMap(row => row.cases);
 }
 
-export async function corpusRules() {
-    const paths = (await readdir(corpus, { recursive: true })).map(path => path.replaceAll("\\", "/"));
+export async function corpusRules(folder = corpus) {
+    const paths = (await readdir(folder, { recursive: true })).map(path => path.replaceAll("\\", "/"));
     const files = paths.filter(path => path.endsWith(".json")).map(path => path.slice(0, -5)).sort();
-    const rules = (await Promise.all(files.map(file => readRules(corpus, file)))).flat();
-    // A program that no case names would never run.
-    const names = new Set(rules.flatMap(row => row.cases).map(({ name }) => name.replace(":", "/")));
-    for (const path of paths.filter(path => path.endsWith(".ts") && !path.endsWith(".tsonic.ts"))) {
-        const owner = files.find(file => path.startsWith(file + "/")) ?? "";
-        const name = path.slice(owner.length + 1).split("/")[0];
-        if (!names.has(owner + "/" + name.replace(/\.ts$/, ""))) complain(path, "no case has this program");
+    // Both implicit module paths and explicit file references go through this read.
+    const unread = new Set(paths.filter(path => path.endsWith(".ts")));
+    function program(path) {
+        const text = readFileSync(new URL(path, folder), "utf8");
+        unread.delete(path);
+        return text;
     }
+    const rules = (await Promise.all(files.map(file => readRules(folder, file, program)))).flat();
+    for (const path of unread) complain(path, "no case has this program");
     return rules;
 }
 
