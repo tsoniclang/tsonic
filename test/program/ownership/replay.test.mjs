@@ -6,7 +6,7 @@ const client = await compileClient("test/program/ownership/replay.tsonic.ts");
 
 test("P2 guards a joined duty by its own flag and clears it at consumption", () => {
     assert.equal(client.joined("valid"), true);
-    for (const change of ["always", "other flag", "missing cut", "twice"]) {
+    for (const change of ["always", "other flag", "missing cut", "twice", "abandoned"]) {
         assert.equal(client.joined(change), false, change);
     }
 });

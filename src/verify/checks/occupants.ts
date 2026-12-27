@@ -34,6 +34,9 @@ const guarded: uint32 = 2;
 const idle: uint32 = 3;
 // At Replace this value is held by the write, until Install on either outcome.
 const heldIdle: uint32 = 4;
+// The flag still tells whether the slot is present. If present, its
+// current arm is known to have no cleanup duty.
+const guardedIdle: uint32 = 5;
 
 // Intern the children of each changed node. Equal subtrees have one
 // identity, so a join descends only into the differing parts of the state.
@@ -48,9 +51,11 @@ export class Occupants {
     retained: uint32;
     readonly receiver: uint32 | null;
     private readonly base: uint32;
+    private readonly starts: uint32;
 
     constructor(code: Verified, count: uint32, receiver: SlotId | null) {
         this.base = code.body.slotCount();
+        this.starts = code.startCount();
         this.pairs = new PairIndex();
         this.flags = zeros(count);
         this.guardedSlots = zeros(code.flagCount());
@@ -175,7 +180,7 @@ export class Occupants {
         let result = root;
         for (let i = this.base; i < this.flags.count(); i += 1) {
             const field = this.get(root, i);
-            if (field === vacant || field === guarded) this.valid = false;
+            if (field === vacant || field === guarded || field === guardedIdle) this.valid = false;
             result = this.set(result, width, i, vacant);
         }
         return result;
@@ -239,6 +244,7 @@ export class Occupants {
         if (root === retained) return true;
         if (width === 1) {
             if (pause !== null && pause.at(base) === storageDuty) return true;
+            if (root === guardedIdle) return retained === vacant;
             return root === idle && retained !== guarded;
         }
         const half = width / 2;
@@ -250,9 +256,9 @@ export class Occupants {
     branch(this: mut<Occupants>, state: uint32, flag: uint32, yes: boolean): uint32 | null {
         const id = this.guardedSlots.at(flag);
         if (id === 0) return state;
-        const value = yes ? occupied : vacant;
         const actual = this.get(state, id - 1);
-        if (actual !== guarded) return actual === value || (yes && actual === idle) ? state : null;
+        const value = yes ? (actual === guardedIdle ? idle : occupied) : vacant;
+        if (actual !== guarded && actual !== guardedIdle) return actual === value || (yes && actual === idle) ? state : null;
         const width = this.width;
         return this.set(state, width, id - 1, value);
     }
@@ -273,8 +279,9 @@ export class Occupants {
             if (a === heldIdle || b === heldIdle) this.valid = false;
             if (a === idle || b === idle) {
                 const other = a === idle ? b : a;
-                return other === vacant && this.flags.at(first) !== 0 ? guarded : other;
+                return other === vacant && this.flags.at(first) !== 0 ? guardedIdle : other;
             }
+            if ((a === guardedIdle && b === vacant) || (b === guardedIdle && a === vacant)) return guardedIdle;
             if (this.flags.at(first) === 0) this.valid = false;
             return guarded;
         }
@@ -296,7 +303,11 @@ export class Occupants {
         const flag = this.flags.at(slot);
         const old = this.get(root, slot);
         const next = filled ? occupied : vacant;
-        if (old === heldIdle || (!conditional && (old === next || old === guarded))) this.valid = false;
+        // Only Install can write over a possibly present idle arm.
+        // Taking or ending it still requires the flag.
+        const install = filled && cut !== null && cut >= this.starts;
+        const needsGuard = old === guarded || (old === guardedIdle && !install);
+        if (old === heldIdle || (!conditional && (old === next || needsGuard))) this.valid = false;
         if (flag !== 0 && cut !== null) {
             const assigned = this.changes.lookup(cut, flag - 1);
             if (assigned === null || assigned !== next) this.valid = false;

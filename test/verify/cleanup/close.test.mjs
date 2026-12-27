@@ -134,3 +134,22 @@ test("a local error crosses an inner finalizer without ending the active close",
         assert.equal(observed(escaping, api.nestedFailure), "closer");
     }
 });
+
+test("a conditional move keeps the proof that the remaining arm owes no end", () => {
+    const head = `
+class Tx { @finish end(this: owned<Tx>): void {} }
+class K { @drop close(this: mut<K>): void {} }
+type U = Tx | K | null;
+export function f(c: boolean): void {
+    let a: U = new Tx();
+    if (is<Tx>(a)) move(a).end();
+`;
+    // The first move needs a presence flag. After the next store the
+    // flag still distinguishes present from absent on the last two paths.
+    for (const tail of [
+        "a = null; if (c) move(a);",
+        'a = null; try { if (c) throw new Error("e"); move(a); } catch {}',
+        "a = null; if (c) move(a); a = new K();",
+        "a = new K(); if (c) move(a);",
+    ]) assert.equal(observed(head + tail + "}", () => true), true, tail);
+});

@@ -88,7 +88,7 @@ export function joined(change: string): boolean {
     const twice = change === "twice" ? end(f, false, change, null) : null;
     const last = end(f, true, change, twice);
     let exit = new IdList<Start>();
-    exit.append(start(f, new Edge(join, wayYes), new Route(new Normal(), last, new Caller(new Void()))));
+    exit.append(start(f, new Edge(join, wayYes), new Route(new Normal(), change === "abandoned" ? null : last, new Caller(new Void()))));
     observe(f, exit);
     f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, f.changes.count())));
     if (change === "other flag") f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));
