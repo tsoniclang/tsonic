@@ -71,7 +71,7 @@ For a place in a text of `code`, the place is that of the `code`, and `text` has
 
 ### Calls
 
-An accepted library can have `calls`. They run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.
+An accepted library can have `calls`, a nonempty list. Omit the field when there are no calls. The reader refuses an empty list. Calls run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.
 
 ```json
 "calls": [
