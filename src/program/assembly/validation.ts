@@ -9,7 +9,7 @@ import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kind
     kindString, kindTask, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { zeroOf } from "../../evaluate/state/constants.js";
 import type { Types } from "../../types/formation/formation.js";
-import { type ConditionFacts } from "../../verify/places/conditions.js";
+import type { ConditionFacts } from "../../verify/places/conditions.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
 import { activeType, TypeContents } from "../types/type-contents.js";
 import type { BodyForm } from "../../core/bodies/function.js";
@@ -27,7 +27,7 @@ import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
 import { ownedPassing, sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
-import { type ClosedOperations, validateBody } from "../../verify/checks/coverage.js";
+import { type ClosedOperations, validateBody, validateDuties } from "../../verify/checks/coverage.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
 // Null denotes a malformed element. In a nullable array only the absent arm
@@ -373,7 +373,7 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
         if (!narrow && closed.narrows(slot.type)) narrow = true;
     }
     if (inputs !== body.inputs.count || captures !== body.captures.count) return false;
-    return duties.replay(narrow ? closed : null);
+    return validateDuties(code, duties, closed, narrow);
 }
 
 export function validateProgram(program: Program): boolean {

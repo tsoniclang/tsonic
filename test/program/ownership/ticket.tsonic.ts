@@ -13,7 +13,7 @@ import { Action, always, type FlagChange, LivePlace, Release, RunEnd, ScopeExit,
     type RouteId, type WaitingId, ResumeWaiting, Route, Start, Suspend, Waiting } from "../../../src/core/bodies/release.js";
 import { cleanupAction, data, saved } from "./ticket-uses.tsonic.js";
 import { Facts, OperationFacts, Outcome, type Prefix, releaseFailureOnly, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
-import { Breaking, ClosingBody, Normal, Raising, type Reason, ResolvedEffect, Returning, Void } from "../../../src/core/bodies/ways.js";
+import { Breaking, ClosingBody, ExcludedArm, Normal, Raising, type Reason, ResolvedEffect, Returning, Void } from "../../../src/core/bodies/ways.js";
 import { LoopMark, rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
@@ -493,6 +493,13 @@ function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
     const live = saved(f, change);
     boundaries(f, x, d);
     for (let i: uint32 = 0; i < 14; i += 1) operationFacts(f, i, waiting, live);
+    // The answer of more() is unknown. Neither arm can be excluded.
+    if (change === "exclude yes" || change === "exclude no") {
+        const starts = f.operations.at(op(5)).starts;
+        const index: uint32 = change === "exclude yes" ? 0 : 1;
+        const id = f.pool.at(starts, index);
+        f.answers.exchange(id, new Impossible(f.proofs.add(new ExcludedArm())));
+    }
     return move(f);
 }
 

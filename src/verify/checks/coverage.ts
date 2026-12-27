@@ -16,7 +16,9 @@ import { rootScope } from "../../core/storage/marks.js";
 import { isTemporary, loopSlot, Slot, type SlotId, SlotUse } from "../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { validEvidence } from "./evidence.js";
+import { checkedConditions, type ConditionFacts } from "../places/conditions.js";
+import type { ReplayDuties } from "./occupancy.js";
+import { hasExclusions, validExclusions, validEvidence } from "./evidence.js";
 import { validDepartures } from "./departures.js";
 
 // A mark has one definition. A second visit may be a back edge in execution,
@@ -168,4 +170,14 @@ export function validateBody(checked: Verified, closed: ClosedOperations | null)
     if (facts.actionUses.count() !== facts.actions.count()) return false;
     if (!walk(checked.body.rows, checked.body.root, closed)) return false;
     return validDepartures(checked) && validEvidence(checked);
+}
+
+// Only closed rows supply constants and union layouts. One walk supplies
+// both the reachability of each claimed exclusion and the owner's live arm.
+export function validateDuties(code: Verified, duties: ReplayDuties, closed: ConditionFacts, narrow: boolean): boolean {
+    const exclusions = hasExclusions(code);
+    if (!narrow && !exclusions) return duties.replay(null, null);
+    const conditions = checkedConditions(code, closed);
+    if (exclusions && !validExclusions(code, conditions)) return false;
+    return duties.replay(narrow ? closed : null, narrow ? conditions : null);
 }

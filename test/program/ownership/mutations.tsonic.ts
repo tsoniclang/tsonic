@@ -409,7 +409,7 @@ export function ticketOwners(change: string): boolean {
     let duties = new ReplayDuties(code, ordinaryForm, 0);
     duties.owner(new Id<Slot>(0), false);
     duties.owner(new Id<Slot>(4), false);
-    return duties.replay(null);
+    return duties.replay(null, null);
 }
 
 export function ticketMutation(change: string): boolean {

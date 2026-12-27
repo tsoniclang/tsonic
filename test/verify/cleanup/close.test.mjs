@@ -17,6 +17,13 @@ function observed(text, inspect = api.closeEffects) {
     return inspect(result.program);
 }
 
+test("a decided arm is excluded even in a body without owned locals", () => {
+    for (const condition of ["true", "false", "!true", "!false", "true && false", "false || true"]) {
+        const body = "export function f(): int32 { if (" + condition + ") return 1; else return 2; }";
+        assert.equal(observed(body, () => true), true);
+    }
+});
+
 const consumer = `
 export function run(): string {
     try { for (const value of items()) { if (value === 1) break; } }

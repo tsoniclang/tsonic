@@ -1,6 +1,6 @@
 import { Begin } from "../../../src/core/operations/build.js";
 import { Occupants, Rounds } from "../../../src/verify/checks/occupants.js";
-import { type ConditionFacts } from "../../../src/verify/places/conditions.js";
+import { checkedConditions, type ConditionFacts } from "../../../src/verify/places/conditions.js";
 import { type Duty, dutyNothing, dutyFinish } from "../../../src/verify/state/evidence.js";
 import type { ConstantId } from "../../../src/core/storage/constant.js";
 import { Test } from "../../../src/core/operations/compute.js";
@@ -95,7 +95,7 @@ export function joined(change: string): boolean {
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
     duties.owner(input, false);
-    return duties.replay(null);
+    return duties.replay(null, null);
 }
 
 // Every end can fail. Its failure route begins at the SAME suffix as
@@ -127,7 +127,7 @@ export function tails(change: string): boolean {
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
     for (let i: uint32 = 0; i < 40; i += 1) duties.owner(new Id<Slot>(i), false);
-    return duties.replay(null);
+    return duties.replay(null, null);
 }
 
 export function shortening(change: string): boolean {
@@ -208,7 +208,8 @@ export function tested(change: string): boolean {
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
     duties.owner(x, false);
-    return duties.replay(new Alternatives());
+    const facts = new Alternatives();
+    return duties.replay(facts, checkedConditions(code, facts));
 }
 
 function transfer(f: mut<Facts>, op: Id<OperationRow>, at: Id<Start>, slot: Id<Slot>, put: boolean): void {
@@ -259,7 +260,7 @@ export function partial(change: string): boolean {
     duties.owner(self, false);
     duties.field(0, true);
     duties.field(1, true);
-    return duties.replay(null);
+    return duties.replay(null, null);
 }
 
 // Arrival pairs a,b or b,c or c,a. In each ordered pair the second

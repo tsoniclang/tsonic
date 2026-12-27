@@ -1,3 +1,4 @@
+import type { Conditions } from "../places/conditions.js";
 import { fits } from "../../base/order/range.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -9,7 +10,7 @@ import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd, type Frame,
-    frameError, frameExhausted, frameRequest, frameValue, Caller, Paused, Possible, ResumeWaiting, type Route, type Start,
+    frameError, frameExhausted, frameRequest, frameValue, Caller, Paused, Possible, ResumeWaiting, type Route, Start,
     type StartId, type Site, Suspend, type WaitingId } from "../../core/bodies/release.js";
 import { type Facts, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
 import { ExcludedArm, Normal, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
@@ -35,6 +36,26 @@ export function validProof(checked: Verified, id: OperationId, site: Site, proof
     if (way.same(wayEnded)) return !is<Advance>(op);
     if (way.same(wayClosed)) return !suspends(op);
     return !is<Choose>(op);
+}
+
+export function hasExclusions(code: Verified): boolean {
+    for (let i: uint32 = 0; i < code.proofCount(); i += 1) {
+        if (is<ExcludedArm>(code.proof(new Id<Proof>(i)))) return true;
+    }
+    return false;
+}
+
+// The shape check identifies a choice and an arm. Its actual exclusion
+// must follow from the operands and closed constants of this body.
+export function validExclusions(code: Verified, conditions: Conditions): boolean {
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const answer = code.answer(id);
+        if (is<Possible>(answer) || !is<ExcludedArm>(code.proof(answer.proof))) continue;
+        const site = code.start(id).site;
+        if (!is<Edge>(site) || conditions.way(site.operation, site.way.same(wayYes)).reached) return false;
+    }
+    return true;
 }
 
 export function validShortening(code: Verified, id: OperationId, first: ActionId | null): boolean {

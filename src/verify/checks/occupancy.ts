@@ -19,7 +19,7 @@ import type { Block } from "../../core/storage/block.js";
 import { ArmStep, type Place, type Taken } from "../../core/storage/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
-import { type ConditionFacts, type Conditions, checkedConditions } from "../places/conditions.js";
+import { type ConditionFacts, type Conditions } from "../places/conditions.js";
 import { dutyNothing } from "../state/evidence.js";
 import { settled } from "../state/state.js";
 import { localDuty, marker, Occupants, plainReceiver, positionOf, receiverDuty, retainedDuty, Rounds, storageDuty } from "./occupants.js";
@@ -465,9 +465,8 @@ export class ReplayDuties {
         }
     }
 
-    replay(facts: ConditionFacts | null): boolean {
+    replay(facts: ConditionFacts | null, conditions: Conditions | null): boolean {
         if (!this.any) return true;
-        const conditions = facts === null ? null : checkedConditions(this.code, facts);
         let check = new Replay(this.code, this.duties, this.form, facts, conditions);
         return check.run();
     }
