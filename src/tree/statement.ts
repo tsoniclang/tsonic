@@ -132,7 +132,7 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     operation: uint32 | null;
@@ -227,7 +227,8 @@ export class Cleanup implements ImplicitlyCopyable {
 }
 
 export class IfReleaseFailed implements ImplicitlyCopyable {
-    constructor() {}
+    readonly start: uint32;
+    constructor(start: uint32) { this.start = start; }
 }
 
 export class EndCondition implements ImplicitlyCopyable {
@@ -236,7 +237,8 @@ export class EndCondition implements ImplicitlyCopyable {
 }
 
 export class Propagate implements ImplicitlyCopyable {
-    constructor() {}
+    readonly start: uint32;
+    constructor(start: uint32) { this.start = start; }
 }
 
 export class ReleaseValue {
@@ -258,15 +260,9 @@ export class ReleaseValue {
     }
 }
 
-export class SavedCase implements ImplicitlyCopyable {
-    readonly scope: uint32;
-    readonly operation: uint32;
-    readonly save: boolean;
-    constructor(scope: uint32, operation: uint32, save: boolean) {
-        this.scope = scope;
-        this.operation = operation;
-        this.save = save;
-    }
+export class BindWaiting implements ImplicitlyCopyable {
+    readonly passage: Passage;
+    constructor(passage: Passage) { this.passage = passage; }
 }
 
 export function closesBlock(item: Statement): boolean {

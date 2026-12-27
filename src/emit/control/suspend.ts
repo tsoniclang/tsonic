@@ -3,7 +3,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { Plan } from "../slots/plan.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
-import { Start, Yield, Background, type Advance, type Await } from "@core/operations/control";
+import { Start, Yield, Background, Produce, type Advance, type Await } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { wayClosed } from "@core/bodies/edge";
 import type { Routine } from "../../tree/routine.js";
@@ -43,15 +43,17 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
 }
 
 export function request(frame: Frame, id: OperationId, op: Advance, routine: mut<Routine>, guarded: boolean): void {
-    const cursor = op.sequence.position;
-    routine.statements.add(new RequestItem(cursor, op.result.position, routine.slots[cursor].type.item, op.waits));
-    if (op.waits) {
+    const item = op.item;
+    if (!is<Produce>(item)) throw new Error("Only a producer makes a request");
+    const cursor = op.source.position;
+    routine.statements.add(new RequestItem(cursor, item.value.position, routine.slots[cursor].type.item, item.waits));
+    if (item.waits) {
         routine.statements.add(new OnClose());
         edge(frame, id, wayClosed, routine);
         routine.statements.add(new EndCondition(true));
         routine.statements.add(new End());
     }
-    routine.statements.add(new IfEnded(op.result.position, guarded ? id.position : null, op.waits));
+    routine.statements.add(new IfEnded(item.value.position, guarded ? id.position : null, item.waits));
 }
 
 // Try/Cleanup pairs are nested independently of the source guards.

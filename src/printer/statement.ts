@@ -1,7 +1,7 @@
 import type { Routine } from "../tree/routine.js";
 import { type Symbols, typeName } from "./types.js";
 import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
-import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
+import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { invocation, expression, operand, projection } from "./code.js";
 
@@ -73,11 +73,8 @@ function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem): stri
     return value.waits ? `${cursor} = ${turn}.Rest; ${take}` : take;
 }
 
-function selection(value: SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate, waits: boolean): string {
-    if (is<SavedCase>(value)) {
-        const name = `saved${value.scope}_${value.operation}`;
-        return value.save ? `long ${name} = case${value.scope};` : `case${value.scope} = ${name};`;
-    }
+function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate, waits: boolean): string {
+    if (is<BindWaiting>(value)) return `way${value.passage.guard} = ${value.passage.edge};`;
     if (is<SetFlag>(value)) {
         const unless = value.unless;
         const prefix = unless === null ? "" : `if (!flag${unless}) `;
@@ -95,8 +92,8 @@ function selection(value: SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | 
         return `done${id} = true; } finally { if (${failed}) {`;
     }
     if (is<EndCondition>(value)) return value.suspension ? "} }" : "}";
-    if (is<IfReleaseFailed>(value)) return "if (releaseError != null) {";
-    return "if (releaseError != null) { var last = releaseError; releaseError = null; throw last; }";
+    if (is<IfReleaseFailed>(value)) return `if (releaseError != null) { var fault${value.start} = releaseError; releaseError = null;`;
+    return `throw fault${value.start};`;
 }
 
 export function statement(symbols: Symbols, row: Routine, value: Statement, named: boolean): string {
@@ -110,7 +107,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     if (is<Park | EndPark>(value)) return producer(symbols, value, iterator);
     if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(row, value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
-    if (is<SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
+    if (is<BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
     if (is<ReleaseValue>(value)) return release(symbols, row, value);
     if (is<Storage>(value)) return "try {";
     if (is<StorageEnd>(value)) return endStorage(row, value);

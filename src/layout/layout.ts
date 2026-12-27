@@ -1,11 +1,9 @@
 import { type Shapes, separate } from "./size.js";
 import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindWeak, kindMutex } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
-import { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
-import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { SharedOwners } from "@program/targets/shared-owners";
 import { Releasing } from "@program/targets/releasing";
@@ -21,7 +19,6 @@ export class Layout {
     declarations: Map<string, string>;
     nativeModules: Map<uint32, string>;
     readonly releasing: Releasing;
-    readonly contents: borrow<TypeContents, shapes>;
     readonly sourceRoot: string;
     readonly test: boolean;
     readonly owners: SharedOwners;
@@ -47,11 +44,8 @@ export class Layout {
             if (nativeBlock(program.types.kind(type)) || separate(shapes, type) || (row !== null &&
                 (row.form.reference || wide(shapes, type) || clrHandle(program, type) || platformOwner(program, type)))) own.replace(i, 1);
         }
-        const bodies: borrow<BodyList> = shapes.selected.bodies;
-        this.contents = shapes.selected.contents;
-        this.contents.owned().spread(own);
-        this.releasing = new Releasing(program, bodies, own);
-        this.owners = new SharedOwners(program, bodies);
+        this.releasing = new Releasing(program, shapes.selected, own);
+        this.owners = new SharedOwners(program, shapes.selected);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.boxes = new Set<uint32>();

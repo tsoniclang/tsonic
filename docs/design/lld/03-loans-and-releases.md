@@ -193,14 +193,14 @@ exclude execution. A missing start or uncovered arrival is a compiler defect.
 | FailedEnd | Use that action's failure answer with the new error and active context. Never resume the successful suffix as well. |
 
 Use projected flags on each scope entry and loop restart. At each start
-or action sample the entering guards including `unless`, apply guarded
-then unconditional changes in order, including clears before a failing call.
+or action apply the changes in projection order. Each `unless` still sees
+the old presence. Clear before a failing call.
 Follow projected work by original action id. Omitted work preserves changes,
 consumption, Install and destination. Keep `exits` intervals over resumes.
-Use `state(start,action?,place)` at entry or before that action. Empty
-means absent. Keep each mark's supports, arms, presence, producer progress,
-inputEnd, iterator and guard together. Dynamic needs runtime inspection.
-Never combine marks into new duties. Switch to FailedEnd on failure and
+Use the action guard for presence, the RunEnd release and EndRemaining parts
+for parts, and replaced(start) at a store. Keep the supports and indices
+of Frame.live. Read a union's tag and the producer's current frame at
+close. Start.closed ends unopened inputs. Switch to FailedEnd on failure and
 use the entering start on ResumeWaiting. Respect `uses(site)` and its
 recipients, hidden accesses and support limits through the last action.
 

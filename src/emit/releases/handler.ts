@@ -1,119 +1,90 @@
-import type { ReleaseFlags } from "@program/targets/flags";
-import { type EdgeWay, wayCompleted, wayLeft, wayReleased, wayFailed } from "@core/bodies/edge";
+import type { Plan } from "../slots/plan.js";
+import { Edge, type EdgeWay, wayFailed, wayLeft } from "@core/bodies/edge";
+import { Empty, EnterBody, Possible, Raising, Replace, ResumeWaiting, Shorten, type StartId, Suspend } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
-import type { Cases } from "@program/targets/cases";
-import { catchForm, type Region } from "@program/targets/regions";
+import { rowAt, rowCount } from "@platform/list";
+import type { Region } from "@program/targets/control/regions";
 import type { Routine } from "../../tree/routine.js";
-import { Cleanup, End, IfReleaseFailed, SelectCase } from "../../tree/statement.js";
+import { Cleanup, End, SelectCase, When } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
+import { binding, depart } from "../control/finalizer.js";
+import { boundary, selectCases } from "../control/scope.js";
 import { on } from "./flags.js";
-import { propagate, release } from "./release.js";
+import { release } from "./release.js";
 
-export function guardsFailure(frame: Frame, id: OperationId): boolean {
-    return (frame.plan.code.fails(id) && needsHandler(frame, id, wayFailed)) ||
-        (frame.plan.exits.shortensThrows(id) && needsHandler(frame, id, wayReleased));
-}
-
-// The built-ins that release elements have no direct failure. Failure
-// releasing a taken result belongs to scope completion below.
-export function failed(frame: Frame, id: OperationId, routine: mut<Routine>): void {
-    if (frame.plan.exits.shortensThrows(id)) released(frame, id, routine);
-    if (frame.plan.code.fails(id)) edge(frame, id, wayFailed, routine);
-}
-
-function released(frame: Frame, id: OperationId, routine: mut<Routine>): void {
-    on(frame.plan.flags, id, wayReleased, routine);
-    select(frame, id, wayReleased, routine);
-}
-
-function needsHandler(frame: Frame, id: OperationId, way: EdgeWay): boolean {
-    const flags: borrow<ReleaseFlags> = frame.plan.flags;
-    let link = flags.changes(id);
-    while (link !== 0) {
-        const item = flags.edge(link - 1);
-        if (item.way.same(way)) return true;
-        link = item.next;
+function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
+    const plan: borrow<Plan> = frame.plan;
+    const answer = plan.code.answer(id);
+    if (!is<Possible>(answer)) return;
+    const start = plan.code.start(id);
+    const site = start.site;
+    const waiting = start.waiting;
+    if (waiting !== null) routine.statements.add(new When(binding(plan.code, waiting)));
+    on(plan, id, routine);
+    selectCases(plan, id, routine);
+    const route = plan.code.route(answer.route);
+    if (is<Replace | Shorten>(site)) release(plan, id, route.first, null, routine);
+    const to = route.to;
+    if (is<ResumeWaiting>(to)) {
+        const next = plan.code.route(plan.code.waiting(to.waiting).resume);
+        depart(plan.code, next.to, false, routine);
+    } else {
+        const leaving = is<Edge>(site) && site.way.same(wayLeft) && !is<Raising>(route.reason);
+        depart(plan.code, to, leaving, routine);
     }
-    let next = frame.plan.exits.first(id);
-    while (next !== null) {
-        const exit = frame.plan.code.facts.exits.at(next);
-        if (exit.edge.way.same(way) && !frame.unconditional.has(exit.scope.position) && frame.numbers.at(next) !== null) return true;
-        next = frame.plan.exits.after(next);
-    }
-    return false;
-}
-
-function select(frame: Frame, id: OperationId, way: EdgeWay, routine: mut<Routine>): void {
-    let next = frame.plan.exits.first(id);
-    while (next !== null) {
-        const current = next;
-        next = frame.plan.exits.after(current);
-        const exit = frame.plan.code.facts.exits.at(current);
-        if (!exit.edge.way.same(way) || frame.unconditional.has(exit.scope.position)) continue;
-        const number = frame.numbers.at(current);
-        if (number !== null) routine.statements.add(new SelectCase(exit.scope.position, number, false));
-    }
+    if (waiting !== null) routine.statements.add(new End());
 }
 
 export function edge(frame: Frame, id: OperationId, way: EdgeWay, routine: mut<Routine>): void {
-    on(frame.plan.flags, id, way, routine);
-    select(frame, id, way, routine);
-    let throws = false;
-    let next = frame.plan.exits.first(id);
-    while (next !== null) {
-        const current = next;
-        next = frame.plan.exits.after(current);
-        if (!frame.plan.exits.happens(current) || !frame.numbers.placed(current)) continue;
-        const exit = frame.plan.code.facts.exits.at(current);
-        if (!exit.edge.way.same(way)) continue;
-        const list = frame.plan.releases.of(exit.releases);
-        release(frame.plan, list, routine);
-        if (frame.plan.releases.throws(list)) throws = true;
+    const starts = frame.plan.code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = frame.plan.code.at(starts, i);
+        const site = frame.plan.code.start(start).site;
+        if (is<Edge>(site) && site.way.same(way)) arrive(frame, start, routine);
     }
-    if ((way.same(wayCompleted) || way.same(wayLeft)) && frame.plan.exits.endThrows(id)) {
-        // An in-place release has reported its result. A deferred list still
-        // needs its selector before the jump through its enclosing finally.
-        if (throws) routine.statements.add(new IfReleaseFailed());
-        released(frame, id, routine);
-        if (throws) routine.statements.add(new End());
-    }
-    if (throws) propagate(routine);
 }
 
-export function previous(frame: Frame, id: OperationId, routine: mut<Routine>): boolean {
-    const before = frame.plan.code.facts.operations.at(id).previous;
-    if (before === null) return false;
-    const list = frame.plan.releases.of(before);
-    release(frame.plan, list, routine);
-    if (frame.plan.exits.replacedThrows(id)) {
-        routine.statements.add(new IfReleaseFailed());
-        released(frame, id, routine);
-        routine.statements.add(new End());
+export function before(frame: Frame, id: OperationId, routine: mut<Routine>): boolean {
+    const starts = frame.plan.code.starts(id);
+    let installed = false;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = frame.plan.code.at(starts, i);
+        const site = frame.plan.code.start(start).site;
+        if (!is<Possible>(frame.plan.code.answer(start))) continue;
+        if (is<Replace>(site)) installed = true;
+        if (is<Replace | Suspend>(site)) arrive(frame, start, routine);
     }
-    return frame.plan.releases.throws(list);
+    return installed;
 }
 
-// The operation that failed selects the cleanup before unwinding reaches
-// the region. For a failure-only region -1 means a normal exit.
-export function handler(frame: Frame, scope: ScopeId, region: Region, cases: Cases, routine: mut<Routine>): void {
+export function enter(frame: Frame, block: uint32 | null, routine: mut<Routine>): void {
+    const points = frame.plan.code.boundaries(frame.scope);
+    for (let i: uint32 = 0; i < points.count; i += 1) {
+        const id = frame.plan.code.at(points, i);
+        const site = frame.plan.code.start(id).site;
+        if (block === null ? is<EnterBody>(site) : is<Empty>(site) && site.block.position === block) arrive(frame, id, routine);
+    }
+}
+
+export function failed(frame: Frame, id: OperationId, routine: mut<Routine>): void {
+    edge(frame, id, wayFailed, routine);
+}
+
+export function handler(frame: Frame, scope: ScopeId, region: Region, routine: mut<Routine>): void {
     routine.statements.add(new Cleanup(null));
-    const test = region.form.same(catchForm) || cases.count() > 1;
-    for (let i: uint32 = 0; i < cases.count(); i += 1) {
-        const list = cases.at(i);
-        if (list === 0) continue;
-        if (test) routine.statements.add(new SelectCase(scope.position, i, true));
-        release(frame.plan, list, routine);
-        if (frame.plan.releases.throws(list)) {
-            const late = cases.late(i);
-            if (late !== 0) {
-                routine.statements.add(new IfReleaseFailed());
-                release(frame.plan, late, routine);
-                routine.statements.add(new End());
-            }
-            propagate(routine);
+    for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
+        const item = rowAt(region.cases, i);
+        const start = item.starts.at(0);
+        if (!boundary(frame.plan, start, scope)) continue;
+        const exits = frame.plan.code.exits(start);
+        for (let j: uint32 = 0; j < exits.count; j += 1) {
+            const exit = frame.plan.code.exit(frame.plan.code.at(exits, j));
+            if (!exit.scope.same(scope) || exit.first === null) continue;
+            routine.statements.add(new SelectCase(scope.position, item.number, true));
+            release(frame.plan, start, exit.first, exit.after, routine);
+            routine.statements.add(new End());
         }
-        if (test) routine.statements.add(new End());
     }
     routine.statements.add(new End());
 }

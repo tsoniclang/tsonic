@@ -30,7 +30,6 @@ import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
 import { variable } from "./slots/variable.js";
-import { Frame } from "./frame/frame.js";
 import { scope } from "./body.js";
 
 function reserve(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
@@ -77,12 +76,11 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
 function instanceBody(program: Program, layout: Layout, instance: Instance | Closure, choices: Alternatives, routine: mut<Routine>): Refusal | null {
     const at = siteOf(program, instance.origin);
     const body: borrow<Body> = instance.code.body;
-    const plan = new Plan(program, instance.code, layout, choices);
+    const plan = new Plan(program, instance.code, layout, choices, routine.method);
     lendReads(plan, routine);
     const missing = releaseIssue(plan);
     if (missing !== null) return internal(missing, at);
-    let frame = new Frame(plan);
-    const refused = scope(frame, rootScope(), body.root, routine);
+    const refused = scope(plan, rootScope(), body.root, routine);
     if (refused !== null) return refused;
     routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
     routine.directIterator = directIterator(plan, routine);
