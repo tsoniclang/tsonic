@@ -170,7 +170,7 @@ allow("program/rows/operands", "Operands");
 allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots");
 allow("program/reads/read-rule", "Placement Original Moment");
 allow("program/reads/nesting", "Placement placement");
-allow("program/types/type-contents", "TypeContents");
+allow("program/types/type-contents", "TypeContents TypeEdge PartPath");
 allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
@@ -203,7 +203,7 @@ const fields = new Map([
         slotCount operationCount scopeCount loopCount placeCount`)],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
-    ["Types", words(`at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+    ["Types", words(`staticValue at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]
 ]);
 
@@ -226,7 +226,7 @@ function load(files, root) {
     }
     // The compiler supplies these intrinsics without a source module. Preserve
     // the receiver through Tsonic modes and narrow it on either arm of is<T>.
-    sources.set(resolve(shared, "platform/core.ts"), `
+    const core = `
         export declare function is<T>(value: unknown): value is T;
         export declare function move<T>(value: T): T;
         export type borrow<T, O = unknown> = T;
@@ -236,7 +236,8 @@ function load(files, root) {
         export type uint32 = number;
         export type int32 = number;
         export type float64 = number;
-    `);
+    `;
+    sources.set(resolve(shared, "platform/core.ts"), core + "\ndeclare global {" + core.replaceAll("export declare ", "").replaceAll("export ", "") + "}");
     const options = {target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
         noLib: true, types: [], allowJs: true, strictNullChecks: true, noEmit: true, paths: { "@command/*": [command + "/*"], "@*": [shared + "/*"] }};
     const host = ts.createCompilerHost(options);

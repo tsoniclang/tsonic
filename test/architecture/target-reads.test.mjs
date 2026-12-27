@@ -114,3 +114,13 @@ test("targets enumerate operations and read uses without deriving flow from lexi
         assert.throws(() => check('import { ' + name + ' } from "@core/bodies/inputs";'), /inputs/);
     }
 });
+
+test("implicit core narrows the receiver on the surviving branch", () => {
+    check(`
+        import { FieldStep, type Step } from "@core/storage/place";
+        function index(step: borrow<Step>): uint32 | null {
+            if (!is<FieldStep>(step)) return null;
+            return step.position;
+        }
+    `);
+});
