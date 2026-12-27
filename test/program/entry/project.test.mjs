@@ -290,6 +290,17 @@ test("a transfer blames the rejected input or the escaping expression", () => {
     }
 });
 
+test("each spread reserves room for only the following individual elements", () => {
+    const prefix = "export function main(): void { const xs: int32[] = [4]; const ys: int32[] = [5]; ";
+    for (const [literal, counts] of [
+        ["[0, ...xs, 1, 2, ...move(ys), ...xs, 3]", [3, 1, 1]],
+        ["[...xs, 1, ...ys, ...xs]", [1, 0, 0]],
+    ]) {
+        const program = accepted(application(prefix + "const all: int32[] = " + literal + "; }"));
+        assert.deepEqual([...api.appendCounts(program)], counts, literal);
+    }
+});
+
 checkCollections(check, accepted);
 
 checkTemplates(() => api, check, accepted);

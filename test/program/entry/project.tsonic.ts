@@ -1,6 +1,12 @@
+import { Id } from "../../../src/base/identity/id.js";
 import type { Body } from "../../../src/core/bodies/body.js";
+import { BlockWalk } from "../../../src/core/bodies/walk.js";
+import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
 import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
-import { is, type borrow, type uint32 } from "../../../src/platform/core.js";
+import { type Constant, ScalarConstant } from "../../../src/core/storage/constant.js";
+import { appendRow, createList, type List } from "../../../src/platform/list.js";
+import { appends } from "../../../src/types/builtins/operations.js";
+import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
 
@@ -26,3 +32,26 @@ export function startResult(program: Program): string | null {
 
 export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
 export function cleanupCount(program: Program): uint32 { return program.rows.cleanups.count(); }
+
+// The second argument of each append in main, in execution order.
+export function appendCounts(program: Program): List<uint32> {
+    let counts = createList<uint32>();
+    const main = program.main;
+    if (main === null) return move(counts);
+    const body: borrow<Body> = program.rows.instances.at(main).code.body;
+    let blocks = new BlockWalk(body);
+    while (blocks.more()) {
+        const block = blocks.next(body).block;
+        for (let i: uint32 = 0; i < block.count; i += 1) {
+            const op = body.rows.operations.at(body.operation(block, i)).operation;
+            if (!is<Call>(op)) continue;
+            const target = op.target;
+            if (!is<BuiltInTarget>(target) || !appends(target.operation)) continue;
+            const count = body.rows.taken.at(body.rows.pool.at(op.inputs, 1));
+            if (!is<Id<Constant>>(count)) continue;
+            const value = program.value(count);
+            if (is<ScalarConstant>(value)) appendRow(counts, value.value.bits.low);
+        }
+    }
+    return move(counts);
+}

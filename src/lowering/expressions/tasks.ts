@@ -4,13 +4,13 @@ import { Id } from "../../base/identity/id.js";
 import { Slot } from "../../core/storage/slot.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindNever, lengthVaries, hasEntries } from "../../types/domains/domains.js";
 import { type PassingMode, mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
-import { Snapshot } from "./arrays.js";
+import { type Fill, Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath, needsPin } from "../places/pins.js";
 import { rootOf, Segment } from "../places/places.js";
@@ -44,17 +44,6 @@ export class Visit implements ImplicitlyCopyable {
         this.statement = statement;
         this.id = id;
         this.mode = mode;
-    }
-}
-
-// The next part of a list goes into it. Without a position the list begins with the elements that are there.
-export class Fill implements ImplicitlyCopyable {
-    readonly id: ExpressionId;
-    readonly position: uint32 | null;
-
-    constructor(id: ExpressionId, position: uint32 | null) {
-        this.id = id;
-        this.position = position;
     }
 }
 

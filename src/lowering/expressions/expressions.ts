@@ -21,7 +21,7 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../../typing/rows/expressions.js";
-import { beginList, buildArray, fillList, finite, leading, Snapshot } from "./arrays.js";
+import { buildArray, Fill, finite, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { emptyObject, quotedInput } from "../frame/construction.js";
@@ -39,7 +39,7 @@ import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "../places/unions.js";
 import { constant, stored } from "../values/values.js";
-import { Arm, Computed, ConvertInput, CopiedInput, Fill, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
+import { Arm, Computed, ConvertInput, CopiedInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
 function compared(op: Comparison): PassingMode {
@@ -144,14 +144,18 @@ class Expressions {
     // Each part after the first source goes into the list before the next one is evaluated.
     private list(this: mut<Expressions>, rows: TypedRows, id: ExpressionId, list: ListValue): void {
         const start = leading(rows, list);
+        let following: uint32 = 0;
         for (let i = list.count; i > 0; i -= 1) {
             const part = rows.argument(list.first, i - 1);
-            if (i > start) this.push(new Fill(id, i - 1));
-            if (i === start) this.push(new Fill(id, null));
-            if (!is<ListSource>(rows.expressions.at(part).meaning)) this.push(new ConvertInput(part, list.element, ownedPassing));
+            if (i > start) this.push(new Fill(id, part, following));
+            if (i === start) this.push(new Fill(id, null, start));
+            if (!is<ListSource>(rows.expressions.at(part).meaning)) {
+                following += 1;
+                this.push(new ConvertInput(part, list.element, ownedPassing));
+            }
             this.push(Visit.value(part, ownedPassing));
         }
-        if (start === 0) this.push(new Fill(id, null));
+        if (start === 0) this.push(new Fill(id, null, start));
     }
 
     // The texts that are joined, the first one on top.
@@ -366,7 +370,7 @@ class Expressions {
         } else if (is<ValueCall>(op)) {
             value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
-            value = buildArray(frame, row, op, this.values);
+            value = buildArray(frame, row, op.count, op.fill, this.values);
         } else if (is<RecordSource>(op)) {
             takeFields(frame, rows, row, op, this.values);
             return;
@@ -451,21 +455,14 @@ class Expressions {
         return this.drain(frame, rows);
     }
 
-    private fill(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Fill): void {
-        const row = rows.expressions.at(task.id);
-        const list = row.meaning;
-        if (!is<ListValue>(list)) throw new Error("Expected a list with sources");
-        const position = task.position;
-        const made = position === null ? beginList(frame, rows, row, list, this.values) : fillList(frame, rows, row, position, this.values);
-        this.put(made);
-    }
-
     private drain(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows): Taken | null {
         while (rowCount(this.pending) !== 0) {
             const task = popRow(this.pending);
             if (is<Visit>(task)) this.visit(frame, rows, task);
-            else if (is<Fill>(task)) this.fill(frame, rows, task);
-            else if (is<IndexInput>(task)) {
+            else if (is<Fill>(task)) {
+                const made = task.apply(frame, rows, this.values);
+                this.put(made);
+            } else if (is<IndexInput>(task)) {
                 const snapshot = task.begin(frame, rows, this.segments, this.values);
                 this.push(snapshot);
                 const bound = task.element.bound;
