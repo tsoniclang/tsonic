@@ -344,3 +344,21 @@ export declare function small(): void;
     assert.deepEqual([...api.deviceUses(program, "run")], [...common, "Device", "wide", "Device", "small"]);
     assert.deepEqual(["first", "second", "run"].map(entry => api.selectedDevices(program, entry)), [2, 2, 3]);
 });
+
+test("a wait omits a dead storage owner but preserves its logical end at the common exit", () => {
+    function trace(tail, hook = "") {
+        const program = compile(`
+class Box { n: int32; constructor() { this.n = 1; } ${hook} }
+async function pause(): Task<void> {}
+export async function run(wait: boolean): Task<int32> {
+    const owner = new Box();
+    const before = owner.n;
+    if (wait) await pause();
+    return ${tail};
+}`);
+        return [...api.pauseOwner(program)];
+    }
+    assert.deepEqual(trace("before"), ["storage", "retained"]);
+    assert.deepEqual(trace("owner.n"), ["live", "storage", "retained"]);
+    assert.deepEqual(trace("before", "@drop close(this: mut<Box>): void {}"), ["live", "cleanup", "required", "retained"]);
+});

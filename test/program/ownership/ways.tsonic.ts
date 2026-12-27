@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Action, EndRemaining, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
+import { Action, EndRemaining, type Frame, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
 import { neverFails, type Verified } from "../../../src/core/bodies/verified.js";
 import { Advance, Element, Entry, Produce } from "../../../src/core/operations/control.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
@@ -316,4 +316,40 @@ export function deviceUses(program: Program, entry: string): List<string> {
 
 export function selectedDevices(program: Program, entry: string): uint32 {
     return named(program, "entry", entry).kernels.devices.count();
+}
+
+function isOwner(code: Verified, place: Id<Place>): boolean {
+    const root = code.body.place(place).root;
+    if (!is<Id<Slot>>(root)) return false;
+    const name = code.body.slot(root).name;
+    return name !== null && name.text !== null && name.text === "owner";
+}
+
+// A storage-only action remains a logical end even when the pause has
+// already discharged its physical work. Observe both facts independently.
+export function pauseOwner(program: Program): List<string> {
+    const bodies = new BodyList(program);
+    const body = bodies.instance(program.entry(0).instance);
+    const code: borrow<Verified> = bodies.code(program, body);
+    if (code.frameRowCount() !== 1) throw new Error("Expected one wait");
+    const frame = code.frameRow(new Id<Frame>(0));
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < frame.live.count; i += 1) {
+        const live = code.livePlace(code.at(frame.live, i));
+        if (live.owner && isOwner(code, live.place)) appendRow(result, "live");
+    }
+    const close = code.answer(frame.close);
+    if (!is<Possible>(close)) throw new Error("Expected a close");
+    const ordinary = project(program, bodies, body, createList<Retained>());
+    const physical = project(program, bodies, body, kept(code, true));
+    for (let id = code.route(close.route).first; id !== null; id = code.action(id).then) {
+        const work = code.action(id).work;
+        if (!is<RunEnd>(work)) continue;
+        const end = code.release(work.step);
+        if (!isOwner(code, end.place)) continue;
+        appendRow(result, end.plain ? "storage" : "cleanup");
+        if (ordinary.work(id)) appendRow(result, "required");
+        if (physical.work(id)) appendRow(result, "retained");
+    }
+    return move(result);
 }

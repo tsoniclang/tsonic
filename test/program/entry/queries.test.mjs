@@ -272,6 +272,9 @@ export async function run(): Task<int32> {
     assert.deepEqual(range(api.bodyCount(program) - count).map(i => forms(count + i)), [[false, false], [true, false]]);
 });
 
+test("constant and slot yields both account for their offer homes", () => {
+    agrees(compile({ "entry.ts": "export function* give(x: owned<int32>): Sequence<int32> { yield 1; yield x; }" }));
+});
 test("an asynchronous sequence releases an item that nobody took", () => {
     const program = compile({ "entry.ts": `
 class Item { constructor() {} @drop close(this: mut<Item>): void {} }

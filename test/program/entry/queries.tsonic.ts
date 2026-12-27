@@ -5,11 +5,12 @@ import { terminalForm } from "../../../src/core/bodies/function.js";
 import { ClosingBody, Raising } from "../../../src/core/bodies/ways.js";
 import type { ClassLayout, InterfaceLayout } from "../../../src/core/storage/layout.js";
 import { InstanceKey } from "../../../src/core/storage/key.js";
-import { type Route, type Action, RunEnd } from "../../../src/core/bodies/release.js";
+import { type Frame, type Route, type Action, RunEnd } from "../../../src/core/bodies/release.js";
 import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { ClosureBuild } from "../../../src/core/operations/build.js";
+import { Yield } from "../../../src/core/operations/control.js";
 import { Copy } from "../../../src/core/operations/transfer.js";
 import { allOf } from "../../../src/instances/kept.js";
 import { tidy } from "../../../src/instances/tidy.js";
@@ -72,6 +73,20 @@ export function idleRows(program: Program): List<uint32> {
                 const error = reason.error;
                 if (error !== null) uses.slots.replace(error.position, 1);
             }
+        }
+        // A constant has no operand slot. Its yield offer has a home of its
+        // own until delivery or close. A slot operand must reuse that slot.
+        for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
+            const frame = code.frameRow(new Id<Frame>(i));
+            const op = body.row(frame.point).operation;
+            const home = frame.ready;
+            if (!is<Yield>(op)) {
+                if (home !== null) throw new Error("Offer outside yield");
+                continue;
+            }
+            const value = op.value;
+            if (home === null || (is<Id<Slot>>(value) && !home.same(value))) throw new Error("Wrong yield home");
+            uses.slots.replace(home.position, 1);
         }
         appendRow(result, body.rows.operations.count() - all.count);
         appendRow(result, zerosIn(uses.slots));
