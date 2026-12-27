@@ -1,5 +1,5 @@
 import { DefaultValue, type Expression, type Operand, Invoke, Member, Reference } from "../../tree/expression.js";
-import { Assign, End, Line, ReleaseValue, Return, type Statement, Storage, StorageEnd, Unreachable } from "../../tree/statement.js";
+import { Assign, Cleanup, End, Line, ReleaseValue, Return, SelectCase, type Statement, Storage, StorageEnd, Try, Unreachable } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -16,6 +16,11 @@ function readsPayload(row: Routine): boolean {
     let returned = false;
     for (const item of row.statements) {
         if (is<Line | Storage | End | Unreachable>(item)) continue;
+        // A region may put its input release in a finally after the return.
+        // Permit only the selector for that cleanup, never a user branch.
+        if (is<Try>(item) && item.reset !== null && item.operation === null && item.handler === null) continue;
+        if (is<Cleanup>(item) && item.operation === null) continue;
+        if (is<SelectCase>(item) && (!item.test || returned)) continue;
         if (is<StorageEnd>(item)) {
             if (item.slots.count !== 1 || item.slots[0] !== input) return false;
         } else if (is<Assign>(item)) {
@@ -23,8 +28,10 @@ function readsPayload(row: Routine): boolean {
             if (target === null || target.constant || target.fields.count !== 0) return false;
             if (row.omitted.has(target.slot)) continue;
             const read: borrow<Expression> = item.value;
-            if (result !== null || released || item.bind || item.install || !is<Reference>(read)) return false;
-            if (read.slot !== input || read.constant || read.fields.count !== 1 || read.fields[0].name !== "Data") return false;
+            if (returned || released || item.bind || item.install || !is<Reference>(read) || read.constant) return false;
+            if (result === null) {
+                if (read.slot !== input || read.fields.count !== 1 || read.fields[0].name !== "Data") return false;
+            } else if (read.slot !== result || read.fields.count !== 0) return false;
             if (read.retain || read.take || read.materialize !== null || read.arm !== null || read.address || read.lend) return false;
             result = target.slot;
         } else if (is<ReleaseValue>(item)) {
@@ -33,11 +40,11 @@ function readsPayload(row: Routine): boolean {
             released = true;
         } else if (is<Return>(item)) {
             const slot = item.slot;
-            if (!released || returned || result === null || slot === null || slot !== result) return false;
+            if (returned || result === null || slot === null || slot !== result) return false;
             returned = true;
         } else return false;
     }
-    return returned;
+    return returned && released;
 }
 
 function projection(previous: Statement, next: Statement, methods: Set<uint32>): Reference | null {
