@@ -100,26 +100,26 @@ applies to each operation separately.
 
 ## 6. Generator controls
 
-Mojo 1.3.0, Linux x64, one CPU, `-O3`, shared b1a96f3e3, writer 05bb729.
+Mojo 1.3.0, Linux x64, one CPU, `-O3`, shared 2566fbc1d, writer f6adf5f.
 Use [part 8 §6](lld/08-tests.md#6-cost). Each time is the best of 15 in milliseconds.
 Ratios use the unrounded times. Blocks count native allocations in the final round.
-All eight new controls checked the result and pending turns in every round.
+The eight controls at 100,000 inputs checked the result and pending turns in every round.
 For 100,000 inputs the sum is 3,333,266,667 or 4,166,633,334 with a second traversal.
 
 | Function | Generated | Hand | Ratio | Blocks generated / hand | Pending turns |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| items (10 million) | 32.42 | 11.85 | 2.735 | 1 / 0 | — |
-| nested (1 million) | 148.51 | 115.25 | 1.289 | 5000001 / 5000000 | — |
-| asyncReady | 2.45 | 0.14 | 17.787 | 2 / 0 | 0 |
-| asyncWaiting | 1.62 | 0.29 | 5.520 | 100 / 0 | 98 |
-| bodyWaiting | 0.37 | 0.16 | 2.276 | 67 / 0 | 65 |
-| delegated | 1.91 | 0.13 | 14.752 | 2 / 0 | 0 |
-| tree | 28.39 | 0.30 | 94.309 | 4095 / 5 | 0 |
-| passed | 0.31 | 0.13 | 2.389 | 1 / 0 | 0 |
-| stored | 0.31 | 0.13 | 2.312 | 1 / 0 | 0 |
-| repeated | 0.46 | 0.20 | 2.251 | 2 / 0 | 0 |
+| items (10 million) | 4.33 | 10.84 | 0.399 | 0 / 0 | — |
+| nested (1 million) | 39.40 | 112.37 | 0.351 | 1 / 5000000 | — |
+| asyncReady | 2.46 | 0.11 | 22.476 | 1 / 0 | 0 |
+| asyncWaiting | 1.45 | 0.28 | 5.152 | 99 / 0 | 98 |
+| bodyWaiting | 0.38 | 0.14 | 2.663 | 66 / 0 | 65 |
+| delegated | 0.07 | 0.13 | 0.535 | 0 / 0 | 0 |
+| tree | 0.06 | 0.28 | 0.221 | 0 / 5 | 0 |
+| passed | 0.05 | 0.12 | 0.385 | 1 / 0 | 0 |
+| stored | 0.06 | 0.12 | 0.487 | 0 / 0 | 0 |
+| repeated | 0.09 | 0.17 | 0.514 | 0 / 0 | 0 |
 
-The earlier items run with just one selected producer took 7.62 ms against 11.42 ms with zero blocks.
-With three producers of the same item type the handle checks a frame number on next and end.
-Delegation steps through each enclosing frame. The recursive case allocates a frame per branch and leaf.
-Its hand control keeps pending right bounds on one stack. The six synchronous ratios over 1.1 fail the test.
+The six synchronous traversals meet the 1.1 limit. A known producer calls the visitor directly.
+A relay forwards the same visitor. An indirect traversal selects the producer once.
+The tree used no heap blocks in this run. An input passed into a separate function used one.
+The three asynchronous traversals with no time limit are recorded above. Their costs remain open.
