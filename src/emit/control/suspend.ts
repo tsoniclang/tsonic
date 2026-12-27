@@ -18,7 +18,7 @@ import { Assign, Evaluate, If, Return, type Statement, Variable, While } from ".
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, truth, typeValue } from "../frame/expression.js";
 import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
 import { infallible } from "../releases/handler.js";
@@ -117,7 +117,7 @@ export function wait(frame: mut<Frame>, number: uint32, discard: IdList<Statemen
 
 // The closed route has run its actions. There is no delivery or error to synthesize.
 export function leaveClosed(frame: mut<Frame>): void {
-    const step = named(frame, runtimeStepends);
+    const step = frame.visitor !== null ? truth(frame.link.tree, false) : named(frame, runtimeStepends);
     frame.statement(new Return(step));
 }
 

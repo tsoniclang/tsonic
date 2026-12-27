@@ -32,13 +32,14 @@ export class Points {
     // By operation: one more than the place of the next one with points in its block of the output, or zero.
     private followed: Uint32Vector;
 
-    constructor(outline: Outline, levels: Levels, code: Verified) {
+    constructor(outline: Outline, levels: Levels, code: Verified, running: boolean) {
         const body: borrow<Body> = code.body;
         const allOperations = body.operationCount();
         this.firsts = zeros(allOperations);
         this.lasts = zeros(allOperations);
         this.followed = zeros(allOperations);
         this.count = 0;
+        if (running) return;
         let count: uint32 = 0;
         for (let place: uint32 = 0; place < levels.count(); place += 1) {
             const id = levels.ordered(place);

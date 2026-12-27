@@ -66,7 +66,7 @@ export class OutputNames {
         this.closures = new ClosureNames(program, order, layout.bodies, names);
         this.callables = new Callables(program, order, layout.bodies);
         this.variants = new HostInstances(program, order.selection.kernels);
-        this.frames = new FrameNames(program, order, layout.bodies, names, this.variants);
+        this.frames = new FrameNames(program, order, layout, names, this.variants);
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {

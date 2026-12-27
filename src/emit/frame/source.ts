@@ -75,6 +75,8 @@ export class Source {
     // The number of the body in `BodyList`, and whether the loop of the thread is its first input.
     readonly body: uint32;
     readonly looped: boolean;
+    // The consuming entry of a synchronous producer has no resume points.
+    running: boolean;
     readonly form: BodyForm;
     private readonly tasks: Uint32Vector;
     // The object that a constructor makes, or null.
@@ -99,6 +101,7 @@ export class Source {
         this.handlers = new Handlers(code);
         this.body = body;
         this.looped = layout.looped(body);
+        this.running = false;
         this.form = layout.bodies.form(program, body);
         this.tasks = this.form.waits ? producers(program, layout, code) : zeros(0);
         this.object = this.form.receiver;
@@ -229,7 +232,7 @@ export class Source {
     }
 
     // Whether the body has a frame.
-    suspends(): boolean { return this.form.waits || this.form.yields; }
+    suspends(): boolean { return !this.running && (this.form.waits || this.form.yields); }
 
     slot(id: SlotId): Slot { return this.code.body.slot(id); }
     place(id: PlaceId): Place { return this.code.body.place(id); }

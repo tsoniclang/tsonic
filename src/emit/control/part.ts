@@ -3,13 +3,14 @@ import type { Block } from "@core/storage/block";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { runtimeUnreached } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { AbsentLiteral } from "../../tree/literal.js";
-import { Assign, type Statement, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, type Statement, Variable } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { branch, choice } from "./control.js";
-import { type ExpressionId, invoke1, reference, take, temporaryName, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke0, invoke1, reference, take, temporaryName, typeValue } from "../frame/expression.js";
 import { behind, type Frame, holding, literal, Open } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { typedAs } from "../values/number.js";
@@ -43,6 +44,14 @@ export class Arm {
         this.no = no;
         this.yes = move(yes);
     }
+}
+
+// Mojo needs a nonreturning statement even for an impossible edge.
+export function unreached(frame: mut<Frame>): void {
+    const binding = frame.link.runtime(runtimeUnreached);
+    const callee = reference(frame.link.tree, binding);
+    const call = invoke0(frame.link.tree, callee);
+    frame.statement(new Evaluate(call, true));
 }
 
 // The block that ends here.

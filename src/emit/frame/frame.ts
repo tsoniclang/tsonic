@@ -121,6 +121,7 @@ export class Frame {
     link: mut<Link>;
     // The loop of the thread, or null if the function does not have it.
     loop: ExpressionId | null;
+    visitor: ExpressionId | null;
     // The fields of the frame of a body that waits.
     fields: FrameFields;
     // The operation that is translated.
@@ -156,6 +157,7 @@ export class Frame {
         this.following = null;
         this.selections = new PairIndex();
         this.loop = null;
+        this.visitor = null;
         this.fields = new FrameFields(slots);
         this.current = new Id<OperationRow>(0);
         this.variables = zeros(slots);

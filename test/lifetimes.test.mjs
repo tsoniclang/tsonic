@@ -255,3 +255,46 @@ export async function run(count: int32): Task<int32> {
     const { counts } = await runSet(engine(), cases, { runAll });
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
 });
+
+test("a consuming entry forwards the stop bit and follows Yield.closed through finally", () => {
+    const folder = scratch("producer");
+    write(folder, "main.ts", `function* down(from: owned<int32>): Sequence<int32> {
+    try {
+        if (from === 0) return;
+        yield from;
+        yield from + 1;
+    } finally { if (from === 8) throw new Error("close"); }
+}
+export function run(from: int32): int32 {
+    let sum: int32 = 0;
+    for (const item of down(from)) sum = sum * 10 + item;
+    return sum;
+}
+`);
+    const output = compileFolder(folder, { library: true });
+    const file = output.files.find(file => file.path.endsWith("/main.mojo"));
+    const module = file.path.replace(/\.mojo$/, "").replaceAll("/", ".");
+    assert.match(file.text, /def down_run\[Visit: def\(var Int32\) -> Bool\]/);
+    write(output.folder, "use.mojo", `from ${module} import down_run
+from tsonic_runtime.fault import Failure
+
+def gather(start: Int32, stop: Int32) raises Failure -> Int32:
+    var sum = Int32(0)
+    def visit(var item: Int32) {imm stop, mut} -> Bool:
+        sum = sum * 10 + item
+        return item != stop
+    var all = down_run(start, visit)
+    return sum if all else -sum
+
+def main():
+    try:
+        print(gather(0, 1), gather(2, 3), gather(2, 2), gather(2, 4))
+        print(gather(8, 8))
+    except fault:
+        print(fault.text)
+`);
+    const program = buildMojo(join(output.folder, "use.mojo"), ["-I", output.folder]);
+    const { code, out, errors } = limited(program, []);
+    assert.equal(code, 0, errors);
+    assert.equal(out.trim(), "0 -23 -2 23\nclose");
+});

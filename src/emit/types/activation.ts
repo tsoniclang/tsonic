@@ -31,6 +31,7 @@ import { Incoming, inputName, inputSlot } from "../slots/incoming.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
 import { Plan } from "../slots/plan.js";
+import { traversal } from "./traversal.js";
 import { sourceRoutine, writeStatements } from "../routine.js";
 import { Source } from "../frame/source.js";
 import { innerType } from "../control/suspend.js";
@@ -210,6 +211,10 @@ function beginning(link: mut<Link>, source: Source, fields: FrameFields, incomin
 // The function of the source for a body that waits or that gives a sequence. It adds the struct of the frame and the function with
 // the code.
 export function activation(link: mut<Link>, program: Program, layout: Layout, body: uint32): Routine {
+    if (link.names.frames.at(body).run !== null) {
+        const arrow = arrowOf(link, body);
+        traversal(link, program, layout, body, arrow);
+    }
     const code: borrow<Verified> = layout.bodies.code(program, body);
     let source = new Source(program, layout, code, body);
     const plan = new Plan(source);

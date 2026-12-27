@@ -16,7 +16,6 @@ import type { SlotId } from "@core/storage/slot";
 import { Transfer, Write } from "@core/operations/transfer";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { fieldRun } from "../layout/class.js";
-import { runtimeUnreached } from "../runtime/catalog.js";
 import { Binding } from "../tree/binding.js";
 import { intrinsicBool } from "../tree/intrinsic.js";
 import { absent } from "../tree/literal.js";
@@ -32,17 +31,18 @@ import { closure } from "./operations/closure.js";
 import { following } from "./operations/element.js";
 import { compute } from "./operations/compute.js";
 import { branch, repeat } from "./control/control.js";
-import { binary, type ExpressionId, integer, invoke0, method0, reference, take, truth } from "./frame/expression.js";
+import { binary, type ExpressionId, integer, method0, reference, take, truth } from "./frame/expression.js";
 import { exitOf, type Guard, roundOf } from "./control/finalizer.js";
 import type { Frame } from "./frame/frame.js";
 import { guardedBody, waiting } from "./values/guard.js";
 import { Jumps, OpenLoop } from "./control/jump.js";
 import { nativeHandler } from "./adapters/library.js";
 import { operand, resultValue, takeInputs, taken } from "./slots/operand.js";
-import { Arm, ended, goOn, merge, type Part } from "./control/part.js";
+import { Arm, ended, goOn, merge, type Part, unreached } from "./control/part.js";
 import { takeApart } from "./operations/parts.js";
 import type { Plan } from "./slots/plan.js";
 import { PointRange } from "./slots/point.js";
+import { offer } from "./control/round.js";
 import { Resume } from "./control/resume.js";
 import { Scopes } from "./control/scope.js";
 import type { Source } from "./frame/source.js";
@@ -151,7 +151,7 @@ export class Writer {
         if (is<Transfer | Compute>(operation) && !this.source.completes(id)) {
             this.frame.flush();
             this.take(operation);
-            return this.unreached();
+            return unreached(this.frame);
         }
         const extension = this.plan.appends.extension(id);
         if (extension !== null && is<Write>(operation)) {
@@ -187,6 +187,8 @@ export class Writer {
         } else if (is<Transfer>(operation)) transfer(this.frame, source, variables, operation, this.scopes.handling());
         else if (is<Compute>(operation)) compute(this.frame, source, variables, id, operation);
         else if (is<Call>(operation)) call(this.frame, source, variables, id, operation);
+        else if (is<Start>(operation) && source.running) return;
+        else if (is<Yield>(operation)) offer(this.frame, source, this.scopes, this.jumps, operation);
         else if (is<Background>(operation)) background(this.frame, source, operation);
         else if (is<ClosureBuild>(operation)) closure(this.frame, source, variables, operation);
         else if (is<Build>(operation)) build(this.frame, source, variables, operation);
@@ -215,16 +217,10 @@ export class Writer {
     }
     private finishPart(this: mut<Writer>, id: OperationId, block: Block): Part {
         // Such a way cannot be taken, and Mojo does not see that.
-        if (this.completes(block) && !this.source.completes(id)) this.unreached();
+        if (this.completes(block) && !this.source.completes(id)) unreached(this.frame);
         this.scopes.close(this.frame);
         this.depart(block);
         return ended(this.frame);
-    }
-    private unreached(this: mut<Writer>): void {
-        const binding = this.frame.link.runtime(runtimeUnreached);
-        const callee = reference(this.frame.link.tree, binding);
-        const call = invoke0(this.frame.link.tree, callee);
-        this.frame.statement(new Evaluate(call, true));
     }
     private selected(this: mut<Writer>, id: OperationId, choose: Choose, test: ExpressionId): boolean {
         const device = deviceChoice(this.frame.link, id);
@@ -396,7 +392,7 @@ export class Writer {
         const last = this.statements(handler.body);
         this.when(test, last);
         // Mojo does not see that one of the two always leaves.
-        if (!this.completes(protect.body) && !this.completes(handler.body)) this.unreached();
+        if (!this.completes(protect.body) && !this.completes(handler.body)) unreached(this.frame);
     }
     private pass(this: mut<Writer>, failure: Id<Binding>, closing: boolean, bypass: Id<Binding> | null): void {
         let test = bypass === null ? headPart(this.frame, "closing") : reference(this.frame.link.tree, bypass);
@@ -473,7 +469,7 @@ export class Writer {
             const binaryRow = binary(this.frame.link.tree, operatorEqual, way, number);
             this.when(binaryRow, inside);
         }
-        if (!this.source.completes(id)) this.unreached();
+        if (!this.source.completes(id)) unreached(this.frame);
     }
 
     // The last continuation has no further finalizer.
@@ -575,6 +571,10 @@ export class Writer {
         this.scopes.completed(this.frame, id);
     }
     private leaveBody(this: mut<Writer>, id: OperationId, result: SlotId | null): void {
+        if (this.source.running) {
+            const done = truth(this.frame.link.tree, true);
+            return this.frame.statement(new Return(done));
+        }
         if (this.frame.suspends()) {
             const value = result === null ? null : resultValue(this.frame, this.source, this.plan.variables, result);
             conclude(this.frame, this.source, value);

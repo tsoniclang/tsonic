@@ -51,10 +51,8 @@ export function instanceBody(link: mut<Link>, program: Program, layout: Layout, 
     return writeBody(frame, source, result, extra);
 }
 
-// The function of the output for a body that does not wait. `output` is the type of its result in the source.
-export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId, extra: IdList<Parameter>): Routine {
-    const plan = new Plan(source);
-    const incoming = new Incoming(frame.link, source, extra);
+// The same input conventions serve ordinary functions and consuming producers.
+export function bindInputs(frame: mut<Frame>, source: Source, incoming: Incoming): void {
     frame.loop = incoming.loop;
     for (let position: uint32 = 0; position < incoming.bindings.count(); position += 1) {
         const slot = inputSlot(source, position);
@@ -62,6 +60,13 @@ export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId
         const held = inputHeld(frame.link, row.type, row.content);
         frame.bind(slot, incoming.bindings.at(position), held);
     }
+}
+
+// The function of the output for a body that does not wait. `output` is the type of its result in the source.
+export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId, extra: IdList<Parameter>): Routine {
+    const plan = new Plan(source);
+    const incoming = new Incoming(frame.link, source, extra);
+    bindInputs(frame, source, incoming);
     writeStatements(frame, source, plan);
     const body = frame.finish();
     const object = source.object;

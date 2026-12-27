@@ -1,9 +1,11 @@
+import { Graph } from "@base/order/graph";
+import type { BodyList } from "@program/rows/body-list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalId, InstanceKey } from "@core/storage/key";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { BodyList } from "@program/rows/body-list";
+import { Advance, Loop, Produce } from "@core/operations/control";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
@@ -26,6 +28,7 @@ export class FrameName implements ImplicitlyCopyable {
     // The struct, and the function with the code.
     readonly name: string;
     readonly step: string;
+    run: string | null;
     // The task or the sequence that a call gives.
     readonly result: TypeId;
 
@@ -34,6 +37,7 @@ export class FrameName implements ImplicitlyCopyable {
         this.module = module;
         this.name = name;
         this.step = step;
+        this.run = null;
         this.result = result;
     }
 }
@@ -52,6 +56,31 @@ export class AnswerName implements ImplicitlyCopyable {
     }
 }
 
+// A traversal through an erased handle can enter any selected producer of
+// that type. Follow forwarding loops only when their producer can itself run.
+function consumed(program: Program, order: OutputOrder, layout: Layout): Uint32Vector {
+    let wanted = zeros(program.types.count());
+    let forwards = new Graph(program.types.count());
+    for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
+        const body = order.bodies.at(i);
+        const form = layout.bodies.form(program, body);
+        const producer = form.yields && !form.waits;
+        const code = layout.bodies.code(program, body);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            if (!is<Loop>(code.body.row(id).operation) || !layout.frames.walk(body, id, producer)) continue;
+            const request = code.request(id);
+            if (request === null) throw new Error("Expected a request at a consuming loop");
+            const op = code.body.row(request).operation;
+            if (!is<Advance>(op) || !is<Produce>(op.item)) throw new Error("Expected a sequence advance");
+            const type = code.body.slot(op.source).type;
+            if (layout.frames.walk(body, id, false)) wanted.replace(type.position, 1);
+            else forwards.connect(layout.result(program, body).position, type.position);
+        }
+    }
+    forwards.spread(wanted);
+    return move(wanted);
+}
+
 // The frames of the program, with a number for each.
 export class FrameNames {
     readonly answers: List<AnswerName>;
@@ -61,7 +90,9 @@ export class FrameNames {
     private positions: Uint32Vector;
     private hosts: Uint32Vector;
 
-    constructor(program: Program, order: OutputOrder, bodies: BodyList, names: mut<TakenNames>, variants: HostInstances) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>, variants: HostInstances) {
+        const bodies: borrow<BodyList> = layout.bodies;
+        const runs = consumed(program, order, layout);
         this.rows = createList<FrameName>();
         this.positions = zeros(bodies.count);
         this.hosts = zeros(rowCount(program.kernels.hosts));
@@ -80,7 +111,9 @@ export class FrameNames {
                 if (host === null && i !== 0) break;
                 const name = names.free(module.position, concat(owner, "_frame"));
                 const step = names.free(module.position, concat(owner, "_step"));
-                appendRow(this.rows, new FrameName(body, module, name, step, result));
+                let row = new FrameName(body, module, name, step, result);
+                if (form.yields && !form.waits && runs.at(result.position) !== 0) row.run = names.free(module.position, concat(owner, "_run"));
+                appendRow(this.rows, row);
                 if (i === 0) this.positions.replace(body, rowCount(this.rows));
                 if (host === null) break;
                 this.hosts.replace(host, rowCount(this.rows));

@@ -67,6 +67,7 @@ export class Link {
     // By body: its frame, and the function with its code.
     private frames: Uint32Vector;
     private steps: Uint32Vector;
+    private runs: Uint32Vector;
     // By type of the program and by form: one more than the type of the output, or zero.
     private types: Uint32Vector;
     // By type of the program: one more than the binding of its struct.
@@ -97,6 +98,7 @@ export class Link {
         this.environments = zeros(program.closures());
         this.frames = zeros(names.frames.count());
         this.steps = zeros(names.frames.count());
+        this.runs = zeros(names.frames.count());
         this.types = zeros(program.types.count() * typeForms);
         this.structs = zeros(program.types.count());
         this.libraryNames = new TextIndex(0xffff_fff0);
@@ -216,6 +218,18 @@ export class Link {
         const row: FrameName = this.names.frames.row(position);
         const binding = this.own(row.module, row.step);
         this.steps.replace(position, binding.position + 1);
+        return binding;
+    }
+
+    run(this: mut<Link>, body: uint32): Id<Binding> {
+        const position = this.names.frames.number(body, this.gpu.host) - 1;
+        const known = this.runs.at(position);
+        if (known !== 0) return new Id<Binding>(known - 1);
+        const row: FrameName = this.names.frames.row(position);
+        const name = row.run;
+        if (name === null) throw new Error("Expected a consuming entry");
+        const binding = this.own(row.module, name);
+        this.runs.replace(position, binding.position + 1);
         return binding;
     }
 
