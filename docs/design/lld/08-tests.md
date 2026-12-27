@@ -269,9 +269,8 @@ with the adapter of section 3. A function that borrows, one that owns, a loan,
 an owner, an interface value and a guard each occur in an `if` arm, a `switch`,
 a loop with `break` and `continue`, a `try` with `catch` and `finally`, across
 `await`, across `yield`, in a task and at a thread boundary. Check all 48 pairs.
-An owner, an owning closure or an interface can stay in the frame. For the
-other three, check the refusal to cross and use a separate value on each side.
-Check six refusals across suspensions and five at the thread boundary. For each of the six task programs, close the pending task on leaving the scope and check that it never constructs the holder. A program in
+Keep supported grants, including those inside values. Reject synchronous guards
+and unsupported grants at suspension. Exercise the separate thread restrictions. For each of the six task programs, close the pending task on leaving the scope and check that it never constructs the holder. A program in
 `test/programs` also runs the legal forms on a worker with its own loop.
 Only the input and the result cross threads. Compare the values and the
 observed releases, including a second lock after releasing a guard.
@@ -290,8 +289,8 @@ different storage layouts over the pairs and the lifetime tests.
   both owners end exactly once and in order. Exercise `placeas` on a struct
   with origins and a frame that resumes or closes. Check both the value behind
   the loan and the cleanup of its owner, including an unreceived result.
-- Check a loan of an unnamed input across a real wait, and a named loan
-  refused there. Check environment lifetime after a branch or a wait.
+- Run shared part 12, Loan crossings. Compare named and inline owners across
+  a real wait. Check reassignment, callback exclusion and environment lifetime.
   Test immediate close and Background separately. Verify caller loan refusal,
   normal entry return before completion and one result end. A later unhandled
   task or result-end failure must satisfy shared part 0, Results.
