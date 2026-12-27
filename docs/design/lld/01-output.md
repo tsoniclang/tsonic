@@ -350,14 +350,14 @@ Use OriginRole for attribution. Written, Acknowledged, Transfer, Temporary, Argu
 | Reader | Input and native work |
 | --- | --- |
 | selection/modules | Schedule demand in shared order. Keep each reason, exporting home and first origin. Place an arrow with its owner. |
-| selection/exports | Read selected entries, names and attributes by subject before erasure. Preserve distinct aliases. |
-| selection/links | Ask Supply for each selected position including forwarders and callable constants. Validate each ABI and public native field. |
+| selection/exports | Pass the choices to shared once. Keep its entries, names, demand and attributes together for discovery and output. |
+| selection/links, selection/structs | Ask Supply for each selected operation including forwarders and callable constants. Validate each ABI and public native field. |
 | layout | Read selection.contents for labelled parts, ownership groups, effects, Finish, visibility, loan and crossing facts. Choose Rust layout on inline candidates. |
 | emit/frame | Follow nextReached for dependencies and reached in written order. Keep original ids. Entry does not imply completion. |
 | emit/control and releases | Read answers and part 24 `project` for Rust storage. Part 3 maps retained work and arrivals. |
 | emit/operations | Read uses, conversions, flags, end proofs, live and frame at their own ids. Consult request on Loop and prefix on Write. Read operation failure separately from body effect. |
 | emit/values | Use selection.contents for the active type of a constant. Follow components, owner and target. Keep slot names and origins distinct. |
-| project | Use site, position and name. Part 5 supplies the entry and host context. |
+| project | Resolve attributes by subject before erasure. Preserve distinct aliases. Use site, position and name. Part 5 supplies the entry and host context. |
 
 Index only the selected demand, including End for a client-owned result at each exporting home. A skipped call alone contributes nothing. Read Outside for unknown suppliers and both directions of a crossing.
 
@@ -458,7 +458,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `options` | native provider recipes and output settings | resolving roots |
-| `exports` | project resolved entries to Rust declarations and RUST_EXPORT | resolving requests, checking program reach |
+| `exports` | pass the shared selection to both consumers and report a selection issue as RUST_EXPORT | resolving requests, checking program reach |
 | `links` | check Rust recipes at Supply positions, report RUST_LINK | matching ids, calling suppliers |
 | `native` | provider signatures for the selected Rust calls | reading native files |
 | `arguments`, `structs` | validate native bounds, storage and required fields | resolving names |
