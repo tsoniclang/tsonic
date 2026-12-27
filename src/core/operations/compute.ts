@@ -10,7 +10,7 @@ import type { Run } from "../storage/run.js";
 import type { SlotId } from "../storage/slot.js";
 
 // `fails` says whether the operation can fail with what is known about its operands. The decision is in types/builtins/faults.
-// The count of a shift is a uint32. Every other pair of operands has the domain of the result.
+// Shift counts and integer exponents are uint32. Other operands have the domain of the result.
 export class Arithmetic implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly operator: NumericOperator;
