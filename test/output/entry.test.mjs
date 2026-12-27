@@ -268,7 +268,7 @@ export function run():int32 {return new Count().get();}`);
     assert.equal(project.files.map(f => f.text).join("").match(/#\[inline\]/g)?.length, 1);
 });
 
-test("an exported future keeps its text input borrowed and stays on its loop thread", () => {
+test("an exported task finishes its initial read at call and stays on its loop thread", () => {
     const { project, diagnostic } = emit(`
         export async function bytes(s: string): Task<uint32> { return s.byteCount; }
         export async function identity(n: int32): Task<int32> { return n; }
@@ -299,16 +299,24 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
     const run = client(`
 fn main() {
     let s = tsonic_runtime::Text::from("a😀");
-    assert_eq!(tsonic_runtime::start::finish(exports::bytes(&s)).unwrap(), 5);
+    assert!(exports::bytes(&s).is_err());
+    tsonic_runtime::start::finish(async {
+        use tsonic_runtime::task::Delivery;
+        assert!(matches!(exports::bytes(&s)?.wait().await, Delivery::Delivered(5)));
+        Ok(())
+    }).unwrap();
 }`, "run");
     assert.equal(run.status, 0, run.stderr);
-    const escaped = client(`
+    const released = client(`
 fn main() {
-    let future = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s) };
-    drop(future);
-}`, "check");
-    assert.notEqual(escaped.status, 0);
-    assert.match(escaped.stderr, /E0597/);
+    tsonic_runtime::start::finish(async {
+        use tsonic_runtime::task::Delivery;
+        let handle = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s)? };
+        assert!(matches!(handle.wait().await, Delivery::Delivered(5)));
+        Ok(())
+    }).unwrap();
+}`, "run");
+    assert.equal(released.status, 0, released.stderr);
     const sent = client(`
 fn send<T: Send>(_: T) {}
 fn main() { send(exports::identity(3)); }`, "check");

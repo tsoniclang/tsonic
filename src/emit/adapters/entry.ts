@@ -1,3 +1,4 @@
+import { neverFails } from "@core/bodies/verified";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
 import { kindSlice, kindUnion } from "@types/domains/domains";
@@ -65,7 +66,7 @@ function carriesAddress(forms: Forms, id: TypeId): boolean {
 }
 
 export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: string): Export | Refusal {
-    const instance = forms.program.rows.instances.at(entry.instance);
+    const instance = forms.program.instance(entry.instance);
     const module = moduleName(instance.module);
     const name = functionName(entry.instance);
     const signature = instance.signature;
@@ -96,7 +97,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     }
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        const input = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, i));
+        const input = forms.program.input(forms.program.at(signature.inputs, i));
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return internal("public input type", site);
         const releaseInput = forms.layout.releasing.has(input.type);
@@ -113,6 +114,6 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const run = tree.types.run(inputs);
     if (!wrap) return new Export(module, name, alias, run, null);
     const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release, contract);
-    const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
+    const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && !waits && !instance.code.effect().same(neverFails), gate);
     return new Export(module, name, alias, run, boundary);
 }

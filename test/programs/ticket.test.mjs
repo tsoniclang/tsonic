@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { target } from "../../scripts/target.mjs";
 import { runClient } from "../support/build.mjs";
@@ -8,14 +7,11 @@ import { runClient } from "../support/build.mjs";
 const host = import.meta.resolve("@tsonic/host/build");
 const { compileClient } = await import(new URL("../test/program/build.mjs", host));
 
-async function ticketWriter() {
-    // Give test and writer a single set of shared type identities.
-    const fixture = new URL("../test/program/ownership/ticket.tsonic.ts", host);
-    const text = await readFile(fixture, "utf8");
-    await mkdir(".temp", { recursive: true });
-    const root = join(await mkdtemp(".temp/ticket-"), "ticket.tsonic.ts");
-    await writeFile(root, text.replaceAll(/from "\.\.\/\.\.\/\.\.\/src\/([^"]+)\.js"/g, 'from "@$1"'));
-    return compileClient(root, { roots: [target.target], contracts: target.contracts });
+function ticketWriter() {
+    return compileClient(target.target, {
+        contracts: target.contracts,
+        hostRoots: ["test/program/ownership/ticket.tsonic.ts", "test/program/ownership/ending.tsonic.ts"],
+    });
 }
 
 function emit(api, program) {

@@ -514,7 +514,7 @@ export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     else if (!effect) out.text(")");
 }
 
-function taskResult(out: mut<Writer>, release: uint32, place: string): void {
+export function taskResult(out: mut<Writer>, release: uint32, place: string): void {
     if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release, ");
     else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
     quote(out, place);

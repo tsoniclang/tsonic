@@ -6,7 +6,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
-import { expression } from "./code.js";
+import { expression, taskResult } from "./code.js";
 import { type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import { cursor } from "./cursor.js";
 import { Cursor, type Routine } from "../tree/routine.js";
@@ -39,9 +39,12 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         parameter(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)));
     }
     out.text(") -> ");
-    if (row.effects.fails) out.text("Result<");
+    const task = row.effects.waits && !row.effects.yields;
+    if (task) out.text("tsonic_runtime::task::Delivery<");
+    else if (row.effects.fails) out.text("Result<");
     printType(out, tree, row.result);
-    if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
+    if (task) out.text(">");
+    else if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
     if (row.effects.yields) {
         out.text(" { unsafe { tsonic_runtime::sequence::");
         out.text(row.effects.waits ? "async_sequence" : "sequence");
@@ -86,13 +89,20 @@ export function printModule(tree: Tree, root: boolean): string {
             out.depth += 1;
             out.line();
             if (item.mode === "future") out.text("tsonic_runtime::start::run_task(");
-            else if (item.mode === "task") out.text("tsonic_runtime::start::run_task(async { ");
+            else if (item.mode === "task") {
+                out.text("tsonic_runtime::start::run_task(async { ");
+                if (item.fails) out.text("match ");
+            }
             else out.text(item.mode === "loop" ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
             out.text(item.module);
             out.text("::");
             out.text(item.name);
             if (item.mode === "future") out.text("())");
-            else if (item.mode === "task") out.text(item.fails ? "()?.wait().await })" : "().wait().await })");
+            else if (item.mode === "task") {
+                if (item.fails) out.text("() { Ok(task) => task.wait().await, Err(error) => tsonic_runtime::task::Delivery::Failed(error) }");
+                else out.text("().wait().await");
+                out.text(" })");
+            }
             else out.text(item.fails ? "() })" : "(); Ok(()) })");
             out.depth -= 1;
             out.line();
@@ -133,8 +143,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     const gate = row.gate;
     const site = gate.site;
     const fails = site !== null || row.fails;
-    const direct = gate.waits && gate.mode === "value" && gate.release === 0;
-    out.text(gate.waits && !direct ? "pub async fn " : "pub fn ");
+    out.text("pub fn ");
     out.text(name);
     out.text(gate.mode !== "value" ? "<'a>(" : "(");
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
@@ -145,35 +154,31 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         printType(out, tree, tree.types.at(tree.types.item(item.inputs, i)));
     }
     out.text(") -> ");
-    if (direct) out.text("impl ::core::future::Future<Output = ");
     if (fails) out.text("Result<");
-    if (gate.mode === "bound") out.text("tsonic_runtime::Borrowed<'a, ");
-    if (gate.release !== 0) out.text("tsonic_runtime::Owned<");
+    if (gate.waits) out.text("tsonic_runtime::task::Task<");
+    else if (gate.mode === "bound") out.text("tsonic_runtime::Borrowed<'a, ");
+    if (!gate.waits && gate.release !== 0) out.text("tsonic_runtime::Owned<");
     printType(out, tree, row.output);
-    if (gate.release !== 0) out.text(">");
-    if (gate.mode === "bound") out.text(">");
+    if (!gate.waits && gate.release !== 0) out.text(">");
+    if (gate.waits || gate.mode === "bound") out.text(">");
     if (fails) out.text(", tsonic_runtime::Failure>");
-    if (direct) out.text(">");
     out.text(" { ");
-    if (site !== null && !gate.waits) {
+    if (site !== null) {
         out.text("tsonic_runtime::start::require(");
         quote(out, site);
         out.text(")?; ");
     }
-    if (!direct) out.text("let result = ");
-    if (gate.waits) out.text("tsonic_runtime::start::checked(move || ");
+    if (gate.waits) out.text("tsonic_runtime::task::begin(");
+    else out.text("let result = ");
     if (gate.contract) out.text("unsafe { ");
     invokeEntry(out, tree, item);
     if (gate.contract) out.text(" }");
-    if (site !== null && gate.waits) {
-        out.text(", ");
-        quote(out, site);
-        if (direct) {
-            out.text(") }");
-            return;
-        }
-        out.text(").await?; ");
-    } else out.text(row.fails ? "?; " : "; ");
+    if (gate.waits && site !== null) {
+        taskResult(out, gate.release, site);
+        out.text(" }");
+        return;
+    }
+    out.text(row.fails ? "?; " : "; ");
     exportResult(out, row, fails);
 }
 
