@@ -179,8 +179,13 @@ groups even when one fails.
 ## 5. Structure
 
 Compare the checkout with part 1, including private helpers. Keep tree
-independent of selection, printer limited to tree and formatting, runtime
-free of compiler imports. Only the command combines reader and emitter.
+independent of selection. The printer may use its own files, tree and formatting.
+Reject even an import of runtime/catalog by the printer. The Tsonic runtime
+selector reads tree. The shipped C# runtime builds without compiler imports.
+Only the command combines reader and emitter.
+Each listed choice must have its class in the named owner. Check Jump and
+its unique labels in tree/statement. NumericMethod is a name and a mode.
+Test both Right modes with -2 >> 1 and -2 >>> 1.
 Enforce shared part 24, Files by resolved symbol, including aliases,
 relative paths, re-exports, type imports, generated and transitive code.
 Exercise one allowed reader per group. Fail on a forbidden member or
