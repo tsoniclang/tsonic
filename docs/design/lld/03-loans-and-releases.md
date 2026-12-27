@@ -308,7 +308,8 @@ use the release calls’ existing Fault cell throughout.
 Write the end of a complete nonrecursive aggregate once per closed
 type. For `class Pair { a: File; b: File }` each whole RunEnd calls
 `M0.R7.End(ref pair)` for type 7. Use the element policy of that type
-for locals, payloads and fields too. Emit it on demand. Keep a lone
+for locals, payloads and fields too. An emitted policy requires Items.cs
+even for a record used outside a collection. Emit it on demand. Keep a lone
 hook or storage end inline. Recursive groups still use §9.
 
 The method runs the hook, the checked parts in order, then any
@@ -330,7 +331,9 @@ Pass one constant site number last, as in `Bounds.Below(i,n,site)`.
 Every intermediate runtime call forwards it to its check. Direct
 throws and library checks use `Fault.At(site,text)`. Resolve the
 number to body, operation, path, line and column in the generated
-table only on failure. Use no filter or ambient state. For
+table only on failure. Number each module from a constant base. Start
+at zero, or after an embedded reader sharing the runtime. Part 8 assigns
+bases for batches. Use no filter or ambient state. For
 `try { xs[i] } finally { log() }` the fault still names the index
 check after log. Never stamp a supplied error from throw, an end,
 a callback, a later wait or a rethrow.

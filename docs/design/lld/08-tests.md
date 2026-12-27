@@ -152,7 +152,13 @@ The cases test compiles the checked frontend and target together with the
 pinned bootstrap in a fresh temporary directory. One SDK assembly can contain up to
 320 clients and 24 runtime profiles. Each profile has a distinct namespace.
 Clients share a runtime only for identical runtime file sets and message
-requirements. Each client gets a child namespace of its profile. Caller.cs reads only method names and inputs, resolves parameter
+requirements. Each client gets a child namespace of its profile.
+For shared fault storage assign disjoint constant site ranges within the
+profile. Keep the embedded reader first. Bind each client's base to the
+end of the preceding range. On failure dispatch to the owning table.
+For two clients with local site 0 the exceptions must name the respective
+source operations. Never select an active client through mutable state.
+Caller.cs reads only method names and inputs, resolves parameter
 types on the published class, runs under the public Host when present and
 writes answers separately from console output. The runner alone sees the
 expected answers. The pending list is empty. Missing fixture links and
