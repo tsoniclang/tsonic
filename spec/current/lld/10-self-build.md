@@ -22,7 +22,7 @@ for the installation and host checks.
 
 ## 1. Files
 
-The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. For releases on Apple silicon, prepare `dist` for the frontend and each backend and assemble the portable command sources on Linux x64, then compile and package the native commands on the Mac. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.
+The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. For releases on Apple silicon, prepare `dist` for the frontend and each backend and assemble the portable command sources on Linux x64, then compile and package the native commands on the Mac. The tests of letters and Unicode data run unconditionally. They compare the generated tables and the compiler’s results with the platform. Case mappings and pattern properties use Unicode 17.0. Source names follow the pinned TypeScript tables for Unicode 15.1 (part 24 §11).
 
 The recovery guide uses the scripts of each pinned checkout. The historical target has its scripts directly under `scripts`. Only the metadata for repacking is read from the current sibling `tsonic-js`.
 
@@ -64,7 +64,7 @@ A test client imports frontend files by paths relative to the client. The platfo
 
 `test/architecture/modules.ts` reads the map and the file owners in the parts. The structure tests compare them with all source files, including the entry and the platform catalog. They check the module imports, the public boundary, and the order of layers, including type imports and re-exports. A cycle of permitted imports is a defect even if no pair of files forms a cycle. The checks cover an unlisted file, a private file used from another module, a forbidden import within a layer and a cycle. Section 10 of the high-level design governs folder names, direct units and repeated first words.
 
-The shared inspector in `test/architecture/rules.ts` checks the readers of verified bodies in `program/targets` and the backends. It refuses a direct read of the entry fact and a raw operation count as a loop bound, including a count saved in a local variable. A structural walk over every row names the bound `allOperations`. Allocation of a dense table still uses the full row count. These checks apply after verification, when the fact is available.
+The shared inspector in `test/architecture/rules.ts` checks verified-body readers in `program/targets`, `program/rows`, `program/loans`, `program/reads` and the backends. Use `Verified.reached` and `Verified.nextReached`. Never read the entry fact directly. Neither `body.operationCount()` nor `rows.operations.count()` may bound an ordinary walk, even through a local. A structural walk explicitly binds the full count as `allOperations`. A dense table can pass the count straight to `zeros`. These checks apply after verification.
 
 ## 2. Generations
 
