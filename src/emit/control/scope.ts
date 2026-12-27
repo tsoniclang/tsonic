@@ -1,12 +1,13 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
-import { type ActionId, Empty, Install, Possible, Replace, type StartId } from "@core/bodies/release";
+import { type ActionId, Empty, Install, Possible, Replace, Shorten, type StartId } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
 import { Start, Yield } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { appendRow, popRow } from "@platform/list";
 import { type borrow, Error, is, type mut, type origins, type uint32 } from "@platform/core";
+import type { Block } from "../../tree/block.js";
 import { Binding } from "../../tree/binding.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { If, type Statement, Variable } from "../../tree/statement.js";
@@ -52,13 +53,25 @@ export class Scopes {
         protect(frame, this.routes, open, region, body);
     }
 
+    // A collection helper ends its entire detached range before throwing.
+    // That exception leaves by FailedEnd of EndRemaining, including at a map hit.
+    private transfer(start: StartId, way: EdgeWay): StartId | null {
+        const answer = this.source.code.answer(start);
+        if (!is<Possible>(answer)) return null;
+        const site = this.source.code.start(start).site;
+        if (is<Edge>(site)) return site.way.same(way) ? start : null;
+        if (!is<Shorten>(site) || !way.same(wayFailed)) return null;
+        const range = this.source.code.route(answer.route).first;
+        if (range === null || !this.projection.fails(range)) return null;
+        return this.routes.failure(range);
+    }
+
     // A native throw or return from yield bypasses the success statements.
     private on(this: mut<Scopes>, frame: mut<Frame>, op: OperationId, way: EdgeWay, save: boolean): void {
         const starts = this.source.code.starts(op);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
-            const id = this.source.code.at(starts, i);
-            const site = this.source.code.start(id).site;
-            if (!is<Edge>(site) || !site.way.same(way) || !is<Possible>(this.source.code.answer(id))) continue;
+            const id = this.transfer(this.source.code.at(starts, i), way);
+            if (id === null) continue;
             const waiting = this.source.code.start(id).waiting;
             const selector = this.routes.name(waiting);
             if (selector === null || waiting === null) {
@@ -130,16 +143,11 @@ export class Scopes {
         return false;
     }
 
-    previousThrows(operation: OperationId): boolean {
-        for (let at = this.first(operation); at !== null; at = this.source.code.action(at).then) {
-            if (this.projection.fails(at)) return true;
-        }
-        return false;
-    }
-
-    previous(frame: mut<Frame>, operation: OperationId): IdList<Statement> {
+    replace(frame: mut<Frame>, operation: OperationId, store: Block): void {
         const start = this.replaceStart(operation);
-        if (start !== null) this.routes.flags.apply(frame, start);
-        return actions(frame, this.routes, this.first(operation), null, null);
+        if (start === null) throw new Error("Missing Replace start");
+        this.routes.flags.apply(frame, start);
+        const rows = actions(frame, this.routes, this.first(operation), null, store);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) frame.include(rows.at(i));
     }
 }

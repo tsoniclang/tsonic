@@ -44,7 +44,7 @@ import { assign, give, hold, keyName } from "./slots/result.js";
 import { Scopes } from "./control/scope.js";
 import { Source } from "./frame/source.js";
 import { around, background, request, start, suspend, waits, type Written } from "./control/suspend.js";
-import { replace, Replacement, reusesObject, transfer, writtenValue } from "./operations/transfer.js";
+import { installation, reusesObject, transfer } from "./operations/transfer.js";
 import { Declarations } from "./slots/variable.js";
 import { delivered, ended, merge, type Part } from "./control/part.js";
 
@@ -212,10 +212,8 @@ class Writer {
         if (this.reuses(id, operation)) this.frame.flush();
         this.take(id);
         if (is<Write>(operation) && this.replaces(id)) {
-            const value = writtenValue(this.frame, this.source, operation);
-            const released = this.scopes.previous(this.frame, id);
-            const change = new Replacement(value, move(released), this.scopes.previousThrows(id));
-            replace(this.frame, this.source, this.homes, operation, change);
+            const store = installation(this.frame, this.source, this.homes, operation);
+            this.scopes.replace(this.frame, id, store);
         } else if (is<Transfer>(operation)) transfer(this.frame, this.source, this.homes, id, operation);
         else if (is<Compute>(operation)) compute(this.frame, this.source, this.homes, id, operation);
         else if (is<ClosureBuild>(operation)) this.closure(operation);

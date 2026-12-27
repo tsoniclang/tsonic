@@ -1,11 +1,10 @@
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
 import type { OperationId } from "@core/operations/operation";
 import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "@core/operations/transfer";
-import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { is, type mut } from "@platform/core";
 import { Element, type Expression, Member, Reference } from "../../tree/expression.js";
-import { Finalized, Protect, type Statement } from "../../tree/statement.js";
+import type { Block } from "../../tree/block.js";
 import { wholeSlot } from "@core/bodies/fillers";
 import { keepPlace, lasting } from "./closure.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -24,19 +23,6 @@ export function reusesObject(source: Source, operation: Transfer): boolean {
     return is<Borrow>(operation) ? keyedField(source, operation.place) : keyedField(source, operation.place);
 }
 
-// The new value, and the release of the previous one.
-export class Replacement {
-    readonly value: Stored;
-    readonly statements: IdList<Statement>;
-    readonly throws: boolean;
-
-    constructor(value: Stored, statements: owned<IdList<Statement>>, throws: boolean) {
-        this.value = value;
-        this.statements = move(statements);
-        this.throws = throws;
-    }
-}
-
 function lend(frame: mut<Frame>, source: Source, operation: Borrow): Stored {
     if (!source.addressed(operation.result)) return new Stored(placeValue(frame, source, operation.place), null);
     const address = placeAddress(frame, source, operation.place);
@@ -45,7 +31,7 @@ function lend(frame: mut<Frame>, source: Source, operation: Borrow): Stored {
 }
 
 // The new value under a name, because the release of the old one comes before the store.
-export function writtenValue(frame: mut<Frame>, source: Source, operation: Write): Stored {
+function writtenValue(frame: mut<Frame>, source: Source, operation: Write): Stored {
     const location = storesAddress(source, operation.place);
     const value = incoming(frame, source, operation.value, location);
     const kept = frame.keep(value.value, null);
@@ -54,29 +40,19 @@ export function writtenValue(frame: mut<Frame>, source: Source, operation: Write
     return new Stored(kept, frame.keep(key, null));
 }
 
-// Releases the old value and stores the new one, which is stored also if the release fails.
-export function replace(frame: mut<Frame>, source: Source, homes: Homes, operation: Write, change: Replacement): void {
-    if (!change.throws) {
-        for (let position: uint32 = 0; position < change.statements.count(); position += 1) frame.include(change.statements.at(position));
-        store(frame, source, homes, operation, change.value);
-        return;
-    }
-    const body = frame.link.tree.block(change.statements);
+// Prepare one store from the held value. The action reader places it at Install
+// on each route, including failure of an old end before the scope is left.
+export function installation(frame: mut<Frame>, source: Source, homes: Homes, operation: Write): Block {
+    const value = writtenValue(frame, source, operation);
     frame.enter();
-    store(frame, source, homes, operation, change.value);
-    const after = frame.leave();
-    const end = frame.link.tree.block(after);
-    frame.statement(new Protect(body, new Finalized(end)));
-}
-
-function store(frame: mut<Frame>, source: Source, homes: Homes, operation: Write, value: Stored): void {
     const slot = wholeSlot(source.code.body, operation.place);
-    if (slot !== null) {
-        give(frame, source, homes, slot, value);
-        return;
+    if (slot !== null) give(frame, source, homes, slot, value);
+    else {
+        const target = stored(frame, source, operation.place);
+        put(frame, target, value);
     }
-    const target = stored(frame, source, operation.place);
-    put(frame, target, value);
+    const stores = frame.leave();
+    return frame.link.tree.block(stores);
 }
 
 // The destination is computed before the value.

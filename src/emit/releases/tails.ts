@@ -1,10 +1,11 @@
 import { IdList } from "@base/identity/list";
-import { type ActionId, ByFlag, EndRemaining, IfReady, Lose, Possible, type RemainingParts, RunEnd, Select, type StartId, Whole } from "@core/bodies/release";
+import { type ActionId, ByFlag, EndRemaining, IfReady, Install, Lose, Possible, type RemainingParts, RunEnd, Select, type StartId, Whole } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
 import { ClosingBody, Raising, type Reason, Value } from "@core/bodies/ways";
 import type { Projection } from "@program/targets/control/releases";
 import type { Verified } from "@core/bodies/verified";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Block } from "../../tree/block.js";
 import { Binding } from "../../tree/binding.js";
 import { Caught, Evaluate, Group, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
@@ -43,15 +44,29 @@ export function crossed(frame: mut<Frame>, routes: Routes, start: StartId, scope
     return move(rows);
 }
 
+// A failed Replace still owes the operation prefix, through Install.
+// The enclosing native finally clauses perform their own scope intervals.
+function beforeExit(frame: mut<Frame>, routes: Routes, start: StartId, store: Block): IdList<Statement> {
+    const code: borrow<Verified> = routes.flags.source.code;
+    const answer = code.answer(start);
+    if (!is<Possible>(answer)) throw new Error("Missing failed replacement route");
+    const exits = code.exits(start);
+    const after = exits.count === 0 ? null : code.exit(code.at(exits, 0)).first;
+    return actions(frame, routes, code.route(answer.route).first, after, store);
+}
+
 // A throw from one end skips its success tail. Only the failed start
 // supplies the next case of each enclosing scope and the local suffix.
-function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statement, preserve: boolean): Statement {
+function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statement, context: Reason | Block): Statement {
     const start = routes.failure(id);
-    const scope = routes.flags.source.code.action(id).scope;
+    const source: borrow<Source> = routes.flags.source;
+    const row = source.code.action(id);
+    const step = row.work;
+    const preserve = is<Raising>(context) && is<RunEnd>(step) && source.expanded(source.code.release(step.step).place);
     frame.enter();
     routes.select(frame, start);
     routes.flags.apply(frame, start);
-    const suffix = crossed(frame, routes, start, scope);
+    const suffix = is<Block>(context) ? beforeExit(frame, routes, start, context) : crossed(frame, routes, start, row.scope);
     for (let i: uint32 = 0; i < suffix.count(); i += 1) frame.include(suffix.at(i));
     const changes = frame.leave();
     if (changes.count() === 0 && !preserve) return work;
@@ -67,7 +82,7 @@ function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statemen
     return new Protect(body, new Caught(binding, frame.link.tree.block(handler), null));
 }
 
-function statement(frame: mut<Frame>, flags: Flags, id: ActionId, closing: boolean): void {
+function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reason | Block): void {
     const source: borrow<Source> = flags.source;
     const work = source.code.action(id).work;
     flags.apply(frame, id);
@@ -76,8 +91,14 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId, closing: boole
         const step = source.code.release(work.step);
         // Native yield delivers and claims its value in one step.
         if (source.layout.releasing.has(step.type) && !is<IfReady>(step.when) && !source.iterator(step.place)) {
-            const end = release(frame, source, step, flags.projection.fails(id), closing);
+            const end = release(frame, source, step, flags.projection.fails(id), is<ClosingBody>(context));
             frame.statement(end);
+        }
+    } else if (is<Install>(work)) {
+        if (!is<Block>(context)) throw new Error("Install without a prepared write");
+        for (let i: uint32 = 0; i < context.count; i += 1) {
+            const store = frame.link.tree.identity(context, i);
+            frame.include(store);
         }
     } else if (is<EndRemaining>(work)) remaining(frame, source, source.code.remaining(work.parts));
     else if (is<Lose>(work)) {
@@ -90,8 +111,8 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId, closing: boole
     }
 }
 
-// Install is emitted by the write with its already evaluated location.
-export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | null, after: ActionId | null, reason: Reason | null): IdList<Statement> {
+// An exit carries a reason. A replacement carries the prepared store.
+export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | null, after: ActionId | null, context: Reason | Block): IdList<Statement> {
     const source: borrow<Source> = routes.flags.source;
     const projection: borrow<Projection> = routes.flags.projection;
     let list = new IdList<Statement>();
@@ -102,30 +123,34 @@ export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | nul
         if (!projection.work(id) && projection.changes(id).count() === 0) continue;
         if (is<Select>(work)) {
             const test = routes.flags.value(frame.link.tree, work.flag);
-            const yes = actions(frame, routes, work.yes, row.then, reason);
-            const no = actions(frame, routes, work.no, row.then, reason);
+            const yes = actions(frame, routes, work.yes, row.then, context);
+            const no = actions(frame, routes, work.no, row.then, context);
             const left = frame.link.tree.block(yes);
             const right = frame.link.tree.block(no);
             list.append(frame.link.tree.addStatement(new If(test, left, right)));
             continue;
         }
         frame.enter();
-        statement(frame, routes.flags, id, is<ClosingBody>(reason));
+        statement(frame, routes.flags, id, context);
         const rows = frame.leave();
         if (rows.count() === 0) continue;
-        let preserve = false;
+        // An Install can introduce a local next to its flag change.
+        // Both belong to the enclosing block, including later uses of the local.
+        if (is<Install>(work)) {
+            for (let i: uint32 = 0; i < rows.count(); i += 1) list.append(rows.at(i));
+            continue;
+        }
         let block: Statement = rows.count() === 1 ? frame.link.tree.statementAt(rows.at(0))
             : new Group(null, frame.link.tree.block(rows));
         if (is<RunEnd>(work)) {
             const step = source.code.release(work.step);
             const when = step.when;
-            preserve = is<Raising>(reason) && source.expanded(step.place);
             if (is<ByFlag>(when)) {
                 const guard = routes.flags.value(frame.link.tree, when.flag);
                 block = new If(guard, frame.link.tree.block(rows), null);
             }
         }
-        if (projection.fails(id)) block = guarded(frame, routes, id, block, preserve);
+        if (projection.fails(id)) block = guarded(frame, routes, id, block, context);
         list.append(frame.link.tree.addStatement(block));
     }
     return move(list);

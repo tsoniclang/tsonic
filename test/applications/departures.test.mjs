@@ -111,3 +111,37 @@ test("a change input keeps both words even when the function only changes a fiel
     run(row, 1, 2);
     assert.deepEqual(row, [{ n: 3 }, { n: 42 }]);
 });
+
+test("failure at Replace installs the new field before cleanup crosses its scope", async () => {
+    const change = await compiled({ library: true, source: [
+        "class Box {",
+        "    item: Sequence<int32>;",
+        "    constructor(it: owned<Sequence<int32>>) { this.item = move(it); }",
+        "}",
+        "export function run(old: owned<Sequence<int32>>, fresh: owned<Sequence<int32>>): void {",
+        "    let box = new Box(move(old));",
+        "    box.item = move(fresh);",
+        "}",
+    ] });
+    for (const broken of [false, true]) {
+        const events = [];
+        const item = (name, fail) => ({ return() { events.push(name); if (fail) throw new Error(name); } });
+        assert.throws(() => change(item("old", true), item("fresh", broken)), { message: broken ? "fresh" : "old" });
+        assert.deepEqual(events, ["old", "fresh"]);
+    }
+});
+
+test("failure after clear ends the detached interval and the owner acquired just before it", async () => {
+    const change = await compiled({ library: true, source: [
+        "export function run(items: owned<Sequence<int32>[]>, next: () => Sequence<int32>): void {",
+        "    const kept = next();",
+        "    items.clear();",
+        "}",
+    ] });
+    const events = [];
+    const item = n => ({ return() { events.push(n); if (n !== 3) throw new Error("end " + n); } });
+    const values = [item(1), item(2)];
+    assert.throws(() => change(values, () => item(3)), /end 1/);
+    assert.deepEqual(events, [2, 1, 3]);
+    assert.deepEqual(values, []);
+});
