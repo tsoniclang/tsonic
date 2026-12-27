@@ -24,7 +24,8 @@ import { Routine } from "../tree/routine.js";
 import { Caught, Constant, Finalized, ForOf, If, Protect as Guarded, Raise, Return, type Statement, Variable } from "../tree/statement.js";
 import { build, finish, reusesValue } from "./operations/build.js";
 import { call, reusesInput } from "./operations/call.js";
-import { Closing } from "./control/closing.js";
+import type { Block as NativeBlock } from "../tree/block.js";
+import { Closing, unopened } from "./control/closing.js";
 import { type Captured, captured, install, owns, setRelease } from "./operations/closure.js";
 import { compute } from "./operations/compute.js";
 import { afterTest, countedStep, doWhile, headTest, Loops, repeat, separated, stepValue, unitCounter } from "./control/control.js";
@@ -121,9 +122,10 @@ class Writer {
         return count;
     }
 
-    start(this: mut<Writer>): void {
+    start(this: mut<Writer>): NativeBlock | null {
         this.scopes.routes.flags.name(this.frame);
         this.closing.declare(this.frame);
+        return unopened(this.frame, this.scopes.routes);
     }
 
     root(this: mut<Writer>): void {
@@ -513,9 +515,9 @@ function arrow(frame: mut<Frame>, inside: Source, plan: Plan, captures: List<Cap
 export function writeBody(frame: mut<Frame>, source: Source, plan: Plan): Written {
     let writer = new Writer(frame, source, plan);
     const inputs = writer.parameters();
-    writer.start();
+    const end = writer.start();
     writer.root();
     const body = writer.frame.finish();
     const parameters = writer.frame.link.tree.bindings.run(inputs);
-    return around(frame.link, source, plan.projection, new Routine(parameters, body));
+    return around(frame.link, source, plan.projection, new Routine(parameters, body), end);
 }

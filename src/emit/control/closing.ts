@@ -1,9 +1,10 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { BreakExit, ContinueExit, Leave, Loop, Protect, Scope, Yield } from "@core/operations/control";
-import { Possible, Suspend } from "@core/bodies/ways";
-import type { LoopId } from "@core/storage/marks";
+import { asyncSequenceForm } from "@core/bodies/function";
+import { BreakExit, ContinueExit, Leave, Loop, Protect, Scope, Start, Yield } from "@core/operations/control";
+import { Possible, type StartId, Suspend } from "@core/bodies/ways";
+import { type LoopId, rootScope } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -11,6 +12,9 @@ import { Binding } from "../../tree/binding.js";
 import { Assign, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { Evaluate, If, Raise, type Statement, Variable } from "../../tree/statement.js";
+import type { Block } from "../../tree/block.js";
+import { actions } from "../releases/tails.js";
+import type { Routes } from "../releases/routes.js";
 import type { Projection } from "@program/targets/control/releases";
 import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -178,4 +182,37 @@ function closeThrows(code: Verified, projection: Projection, wait: OperationId, 
         }
     }
     return false;
+}
+
+// The close of Start is the only way out before the first request.
+export function initialClose(code: Verified, id: OperationId): StartId | null {
+    const starts = code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        if (is<Suspend>(code.start(start).site) && is<Possible>(code.answer(start))) return code.frame(start).close;
+    }
+    return null;
+}
+
+export function unopened(frame: mut<Frame>, routes: Routes): Block | null {
+    const source: borrow<Source> = routes.flags.source;
+    if (!source.form.same(asyncSequenceForm)) return null;
+    const code: borrow<Verified> = source.code;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Start>(code.body.row(id).operation)) continue;
+        const start = initialClose(code, id);
+        if (start === null || !routes.flags.projection.matters(start)) return null;
+        const answer = code.answer(start);
+        if (!is<Possible>(answer)) return null;
+        const route = code.route(answer.route);
+        frame.enter();
+        routes.flags.declare(frame, rootScope());
+        routes.flags.apply(frame, start);
+        const work = actions(frame, routes, route.first, null, route.reason);
+        for (let i: uint32 = 0; i < work.count(); i += 1) frame.include(work.at(i));
+        const end = frame.leave();
+        if (work.count() === 0) return null;
+        return frame.link.tree.block(end);
+    }
+    return null;
 }

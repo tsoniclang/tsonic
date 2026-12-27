@@ -141,6 +141,6 @@ export class Scopes {
     previous(frame: mut<Frame>, operation: OperationId): IdList<Statement> {
         const start = this.replaceStart(operation);
         if (start !== null) this.routes.flags.apply(frame, start);
-        return actions(frame, this.routes, this.first(operation), null, false);
+        return actions(frame, this.routes, this.first(operation), null, null);
     }
 }

@@ -131,7 +131,7 @@ function partsMatter(program: Program, layout: Layout, cleanup: Cleanup): boolea
 }
 
 // Changes and guards belong to the action. The call itself only needs the place.
-export function release(frame: mut<Frame>, source: Source, step: Release, fails: boolean): Statement {
+export function release(frame: mut<Frame>, source: Source, step: Release, fails: boolean, closing: boolean): Statement {
     if (!fails) {
         const direct = endArray(frame, source, step);
         if (direct !== null) return direct;
@@ -139,7 +139,7 @@ export function release(frame: mut<Frame>, source: Source, step: Release, fails:
     const value = placeValue(frame, source, step.place);
     const shape = source.layout.shapes.at(step.type);
     let call: ExpressionId;
-    if (source.form.waits && is<ResourceShape>(shape) && shape.library.same(libraryAsyncSequence)) {
+    if (!closing && source.form.waits && is<ResourceShape>(shape) && shape.library.same(libraryAsyncSequence)) {
         let inputs = new IdList<Expression>();
         inputs.append(value);
         inputs.append(frame.link.tree.expressions.add(new TruthLiteral(true)));

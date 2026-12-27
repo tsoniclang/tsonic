@@ -1,7 +1,7 @@
 import { IdList } from "@base/identity/list";
 import { type ActionId, ByFlag, EndRemaining, Fields, IfReady, Lose, type RemainingParts, RunEnd, Select, Whole } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
-import { Possible, Raising, type StartId, Value } from "@core/bodies/ways";
+import { ClosingBody, Possible, Raising, type Reason, type StartId, Value } from "@core/bodies/ways";
 import type { Projection } from "@program/targets/control/releases";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -48,12 +48,12 @@ export function crossed(frame: mut<Frame>, routes: Routes, start: StartId, scope
     const answer = code.answer(start);
     let rows = new IdList<Statement>();
     if (!is<Possible>(answer)) return move(rows);
-    const failing = is<Raising>(code.route(answer.route).reason);
+    const reason = code.route(answer.route).reason;
     const exits = code.exits(start);
     for (let i: uint32 = 0; i < exits.count; i += 1) {
         const exit = code.exit(code.at(exits, i));
         if (!exit.scope.same(scope)) continue;
-        const group = actions(frame, routes, exit.first, exit.after, failing);
+        const group = actions(frame, routes, exit.first, exit.after, reason);
         for (let j: uint32 = 0; j < group.count(); j += 1) rows.append(group.at(j));
     }
     return move(rows);
@@ -83,7 +83,7 @@ function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statemen
     return new Protect(body, new Caught(binding, frame.link.tree.block(handler), null));
 }
 
-function statement(frame: mut<Frame>, flags: Flags, id: ActionId): void {
+function statement(frame: mut<Frame>, flags: Flags, id: ActionId, closing: boolean): void {
     const source: borrow<Source> = flags.source;
     const work = source.code.action(id).work;
     flags.apply(frame, id);
@@ -92,7 +92,7 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId): void {
         const step = source.code.release(work.step);
         // Native yield delivers and claims its value in one step.
         if (source.layout.releasing.has(step.type) && !is<IfReady>(step.when) && !source.iterator(step.place)) {
-            const end = release(frame, source, step, flags.projection.fails(id));
+            const end = release(frame, source, step, flags.projection.fails(id), closing);
             frame.statement(end);
         }
     } else if (is<EndRemaining>(work)) remaining(frame, source, source.code.remaining(work.parts));
@@ -107,7 +107,7 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId): void {
 }
 
 // Install is emitted by the write with its already evaluated location.
-export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | null, after: ActionId | null, failing: boolean): IdList<Statement> {
+export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | null, after: ActionId | null, reason: Reason | null): IdList<Statement> {
     const source: borrow<Source> = routes.flags.source;
     const projection: borrow<Projection> = routes.flags.projection;
     let list = new IdList<Statement>();
@@ -118,15 +118,15 @@ export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | nul
         if (!projection.work(id) && projection.changes(id).count() === 0) continue;
         if (is<Select>(work)) {
             const test = routes.flags.value(frame.link.tree, work.flag);
-            const yes = actions(frame, routes, work.yes, row.then, failing);
-            const no = actions(frame, routes, work.no, row.then, failing);
+            const yes = actions(frame, routes, work.yes, row.then, reason);
+            const no = actions(frame, routes, work.no, row.then, reason);
             const left = frame.link.tree.block(yes);
             const right = frame.link.tree.block(no);
             list.append(frame.link.tree.addStatement(new If(test, left, right)));
             continue;
         }
         frame.enter();
-        statement(frame, routes.flags, id);
+        statement(frame, routes.flags, id, is<ClosingBody>(reason));
         const rows = frame.leave();
         if (rows.count() === 0) continue;
         let preserve = false;
@@ -135,7 +135,7 @@ export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | nul
         if (is<RunEnd>(work)) {
             const step = source.code.release(work.step);
             const when = step.when;
-            preserve = failing && source.expanded(step.place);
+            preserve = is<Raising>(reason) && source.expanded(step.place);
             if (is<ByFlag>(when)) {
                 const guard = routes.flags.value(frame.link.tree, when.flag);
                 block = new If(guard, frame.link.tree.block(rows), null);

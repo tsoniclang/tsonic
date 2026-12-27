@@ -6,7 +6,8 @@ export function guardInputs(inputs, open, end) {
     function take() {
         pending = false;
         const owned = inputs;
-        inputs = undefined;
+        // The selected callback is already held by the call expression.
+        inputs = open = end = undefined;
         return owned;
     }
     function close() {

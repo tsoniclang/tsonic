@@ -1,19 +1,18 @@
 import { IdList } from "@base/identity/list";
-import { runtimeBackground } from "../../runtime/catalog.js";
+import { runtimeBackground, runtimeGuardInputs } from "../../runtime/catalog.js";
 import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
-import { Possible, Suspend } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import { asyncSequenceForm, type BodyForm, sequenceForm, taskForm } from "@core/bodies/function";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Anonymous, type Expression, Unary, YieldValue } from "../../tree/expression.js";
+import { Anonymous, Arrow, type Expression, Unary, YieldValue } from "../../tree/expression.js";
 import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
 import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
-import type { Closing } from "./closing.js";
+import { type Closing, initialClose } from "./closing.js";
 import type { Projection } from "@program/targets/control/releases";
-import { type ExpressionId, invoke, member, reference } from "../frame/expression.js";
+import { type ExpressionId, invoke, member, nothing, reference, returning } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import type { Link } from "../frame/link.js";
@@ -42,13 +41,8 @@ function prepared(source: Source, projection: Projection): boolean {
 }
 
 function starts(source: Source, projection: Projection, id: OperationId): boolean {
-    const starts = source.code.starts(id);
-    for (let i: uint32 = 0; i < starts.count; i += 1) {
-        const start = source.code.at(starts, i);
-        if (!is<Suspend>(source.code.start(start).site) || !is<Possible>(source.code.answer(start))) continue;
-        if (projection.matters(source.code.frame(start).close)) return true;
-    }
-    return false;
+    const close = initialClose(source.code, id);
+    return close !== null && projection.matters(close);
 }
 
 export function waits(operation: Control): boolean { return is<Start | Await | Background | Yield>(operation); }
@@ -114,11 +108,27 @@ function sequenceOf(link: mut<Link>, body: Block): Block {
     return link.tree.block(statements);
 }
 
+// Both callbacks close over the original parameters. The guard chooses
+// exactly one callback and drops both references before invoking it.
+function guardedInputs(link: mut<Link>, routine: Routine, end: Block): Routine {
+    const none = link.tree.bindings.run(new IdList<Binding>());
+    let inputs = new IdList<Expression>();
+    inputs.append(nothing(link.tree));
+    inputs.append(link.tree.expressions.add(new Anonymous(asyncGeneratorRoutine, new Routine(none, routine.body))));
+    inputs.append(link.tree.expressions.add(new Arrow(new Routine(none, end), false, false)));
+    const guarded = link.invoke(runtimeGuardInputs, inputs);
+    const body = returning(link.tree, guarded);
+    return new Routine(routine.parameters, body);
+}
+
 // The function around a complete body.
-export function around(link: mut<Link>, source: Source, projection: Projection, routine: Routine): Written {
+export function around(link: mut<Link>, source: Source, projection: Projection, routine: Routine, end: Block | null): Written {
     const form: BodyForm = source.form;
     if (form.same(taskForm)) return new Written(asyncRoutine, routine);
-    if (form.same(asyncSequenceForm)) return new Written(asyncGeneratorRoutine, routine);
+    if (form.same(asyncSequenceForm)) {
+        if (end === null) return new Written(asyncGeneratorRoutine, routine);
+        return new Written(plainRoutine, guardedInputs(link, routine, end));
+    }
     if (!form.same(sequenceForm)) return new Written(plainRoutine, routine);
     if (!prepared(source, projection)) return new Written(generatorRoutine, routine);
     return new Written(plainRoutine, new Routine(routine.parameters, sequenceOf(link, routine.body)));
