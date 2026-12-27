@@ -1,4 +1,4 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "@core/operations/compute";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, through, Unary } from "@core/operations/compute";
 import { Id } from "@base/identity/id";
 import type { OperationId } from "@core/operations/operation";
 import type { Operand, Place } from "@core/storage/place";
@@ -12,7 +12,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { runtimeBounds, runtimeForeign } from "../../runtime/catalog.js";
 import { Reference } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorGreaterEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
+import { operatorGreater, operatorGreaterEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { binary, type ExpressionId, member, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -67,13 +67,19 @@ function test(frame: mut<Frame>, source: Source, operation: Test): ExpressionId 
 function bound(frame: mut<Frame>, source: Source, id: OperationId, operation: Bound): void {
     const index = operand(frame, source, operation.index);
     const length = operand(frame, source, operation.length);
-    const outside = binary(frame.link.tree, operatorGreaterEqual, index, length);
+    if (!operation.check(source.layout.test)) {
+        frame.effect(index);
+        frame.effect(length);
+        return;
+    }
+    const comparison = operation.comparison.same(through) ? operatorGreater : operatorGreaterEqual;
+    const outside = binary(frame.link.tree, comparison, index, length);
     frame.fault(outside, runtimeBounds, faultSite(source, id, "Index"));
 }
 
 export function compute(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, operation: Compute): void {
     if (is<Bound>(operation)) {
-        if (operation.check(source.layout.test)) bound(frame, source, id, operation);
+        bound(frame, source, id, operation);
         return;
     }
     const value = valueOf(frame, source, id, operation);

@@ -4,7 +4,7 @@ import { Table } from "@base/identity/table";
 import { Body, BodyRows, Result } from "@core/bodies/body";
 import { Application, Instance, ordinaryForm } from "@core/bodies/function";
 import type { Verified } from "@core/bodies/verified";
-import { Arithmetic, Compare, Convert, Not, Unary } from "@core/operations/compute";
+import { Arithmetic, below, Bound, Compare, Convert, Not, through, Unary } from "@core/operations/compute";
 import { Leave, ReturnExit } from "@core/operations/control";
 import { type Operation, OperationRow } from "@core/operations/operation";
 import { Copy, Move } from "@core/operations/transfer";
@@ -15,7 +15,7 @@ import { Place, type PlaceId, type Step } from "@core/storage/place";
 import { Run } from "@core/storage/run";
 import { CallSignature, Definition, Input } from "@core/storage/signature";
 import { InputSlot, Slot, type SlotId, temporarySlot } from "@core/storage/slot";
-import { domainInt8, domainInt32 } from "@names/declarations/standard";
+import { domainInt8, domainInt32, domainUInt32 } from "@names/declarations/standard";
 import { Error, move, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList } from "@platform/list";
 import { validateProgram } from "@program/assembly/validation";
@@ -42,7 +42,8 @@ class Inputs {
         let rows = new ProgramRows();
         const error = types.library(kindError, new IdList<TypeRow>());
         rows.addEvidence(error, false, false);
-        const number = types.primitive(new Kind(domainInt32));
+        const bounds = op === "through" || op === "below";
+        const number = types.primitive(new Kind(bounds ? domainUInt32 : domainInt32));
         const truth = types.primitive(kindBoolean);
         const byte = types.primitive(new Kind(domainInt8));
         rows.addEvidence(number, true, true);
@@ -50,7 +51,7 @@ class Inputs {
         rows.addEvidence(byte, true, true);
         this.parameter = op === "not" ? truth : number;
         this.result = op === "not" || op === "less" ? truth : op === "narrow" ? byte : number;
-        this.arity = op === "add" || op === "less" ? 2 : 1;
+        this.arity = bounds || op === "add" || op === "less" ? 2 : 1;
         rows.modules.append(new Module("cases", "main", "main.ts"));
         rows.modules.append(new Module("", "", ""));
         this.rows = move(rows);
@@ -65,7 +66,7 @@ function site(id: uint32): Origin { return new Origin(new Id<Node>(id), roleWrit
 function calculation(op: string, result: SlotId, input: PlaceId): Operation {
     if (op === "not") return new Not(result, input);
     if (op === "move") return new Move(result, input);
-    if (op === "copy") return new Copy(result, input);
+    if (op === "copy" || op === "through" || op === "below") return new Copy(result, input);
     if (op === "negate") return new Unary(result, new NumericOperation(opNegate, domainInt32, modeWrapping), input, false);
     if (op === "narrow") return new Convert(result, new NumericConversion(domainInt32, domainInt8, modeWrapping), input, false);
     const right = new Id<Place>(1);
@@ -85,6 +86,11 @@ export function bodyFor(input: Inputs, op: string): Body {
     }
     const result = body.slots.add(new Slot(temporarySlot, input.result, ownedPassing, null, scope));
     let steps = new IdList<OperationRow>();
+    if (op === "through" || op === "below") {
+        const rule = op === "through" ? through : below;
+        const bound = new Bound(new Id<Place>(0), new Id<Place>(1), rule, true, false);
+        steps.append(body.operations.add(new OperationRow(site(3), bound)));
+    }
     steps.append(body.operations.add(new OperationRow(site(1), calculation(op, result, new Id<Place>(0)))));
     steps.append(body.operations.add(new OperationRow(site(2), new Leave(new ReturnExit(result)))));
     const root = body.block(steps);
@@ -102,7 +108,7 @@ export function programFor(input: owned<Inputs>, code: owned<Verified>): Program
     input.rows.instances.append(new Instance(definition, application, ordinaryForm, signature, move(code)));
     input.rows.entries.add(new Entry(module, "run", new Id<InstanceKey>(0)));
     let sites = new Table<Node, Site>();
-    for (let n: uint32 = 0; n < 3; n += 1) sites.append(new Site(module, n, n + 1));
+    for (let n: uint32 = 0; n < 4; n += 1) sites.append(new Site(module, n, n + 1));
     let lines = createList<Lines>();
     appendRow(lines, new Lines());
     appendRow(lines, new Lines());
