@@ -4,6 +4,19 @@
       "rule": "Only the resolved built-in operation is available. A use with a legal type can still be outside the expression language.",
       "cases": [
         {
+          "name": "async-arrow-is-not-a-quotation",
+          "library": true,
+          "source": [
+            "function q(f: ast<(x: int32) => boolean>): void {}",
+            "export function run(): void { q(async x => true); }"
+          ],
+          "refused": [{
+            "code": "AST03", "at": "async x => true", "start": 83, "end": 98,
+            "related": [{ "at": "f: ast<(x: int32) => boolean>", "start": 11, "end": 40 }],
+            "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+          }]
+        },
+        {
           "name": "shadowed-number-conversion",
           "library": true,
           "source": [
