@@ -24,10 +24,11 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 | `emit/control/suspend` | `Start`, `Await`, `Yield`, `Advance` and `Background` | |
 | `emit/slots/field` | the names, types and first values of the fields of a frame | what is a field |
 | `emit/types/activation` | the struct of a frame, its `step`, and the function of the source that makes it | the body |
-| `emit/types/sequence` | the struct of `Sequence<T>` with a branch for each generator and one for runtime matches when the item is a `Match` | |
+| `emit/types/sequence` | the struct of `Sequence<T>` with a branch for each generator and one for runtime matches when the item is a `Match`, plus the demanded native source | |
 | `emit/values/guard` | the statements around the body of a `try` with a finalizer | the finalizer |
 | `emit/control/finalizer` | the ways that lead through a finalizer, and how each goes on behind it | |
 | `emit/types/frames` | the module `tsonic_frames` with `stepframes`, `closeframes` and `newloop` | |
+| `runtime/async/producer` | one native sequence frame with its source and typed step | |
 | `runtime/async/frame` | `Base`, `Keep`, one step and the close of a frame, `Task`, `AsyncSequence` | |
 | `runtime/async/callback` | the end of a callback and the owning block of a typed call | the meaning of a call |
 | `runtime/async/events` | the two hooks of the first thread, their delivery and immediate exit | lists of listeners |
@@ -207,9 +208,10 @@ Use `Frame.close` on the owning thread. Close and resume are mutually exclusive.
 
 ## 7. Sequences
 
-- Generate the sequence handle with one frame address. Dispatch to the corresponding generator or to the runtime match source for `Sequence<Match>`. The ordinary Produce loop is in [part 4 §9](04-functions.md#9-loops-over-values).
+- Generate the sequence handle with one frame address. Dispatch to the corresponding generator, to the runtime match source for `Sequence<Match>`, or to a native producer if a demanded external returns this sequence type. The ordinary Produce loop is in [part 4 §9](04-functions.md#9-loops-over-values).
 - Start and Yield wait for Request, which leads to completed. Yield places the prepared item in the exact ready home, including the temporary given for a constant. Keep the home identity after handoff. `takeitem` tests and clears that same occupied home before transferring it. An absent payload is a full home. Claim and IfReady share this one occupancy, without a FlagChange.
 - Use the native inline hint for a synchronous leaf step where the emitted calls permit it (P35). Consume the frame on exhaustion or failure. A delegated item uses the supplied Advance, bindings and Yield.
+- A native producer occupies one frame with the ordinary Base, a typed step function and the source. Reserve UInt32.max for it. Dispatch a sole source directly. On exhaustion, failure or early release consume the source by calling close once. A failed close replaces the earlier failure. Free the frame on both paths.
 
 ## 8. Async sequences
 
@@ -232,6 +234,8 @@ while True:
 
 Map the answer once through Frame.deliveries. Value restores the producer before claiming the item. Exhausted enters ended with no result. Error enters failed without a producer. A later pause in use saves the restored producer if live. A close inside that pause follows its own actions. An immediate item needs no recursive resume.
 ## 9. Results from other threads
+
+A native sequence gives an item synchronously on each request. It needs no sender. A foreign async sequence would need a pending item and cancellation protocol. Reject such a result at its selected use with MOJO_LINK.
 
 The loop waits on descriptors, deadlines and senders. Native libraries use the following runtime operations ([part 6](06-libraries.md#8-native-files)). Each thread that runs async code uses its own loop.
 

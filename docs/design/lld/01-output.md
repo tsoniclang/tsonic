@@ -46,6 +46,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           epoll.mojo            Linux descriptor waits and event counter
           inbox.mojo            what arrives from other threads, and the lock
           kqueue.mojo           Darwin descriptor waits and user event
+          producer.mojo         a synchronous sequence from a native file
           frame.mojo            the frame of a body that waits, tasks and async sequences
           loop.mojo             the loop of a thread
           events.mojo           the two hooks of the first thread
