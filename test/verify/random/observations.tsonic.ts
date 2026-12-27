@@ -320,3 +320,54 @@ export function circularFunction(): boolean {
     const suppliers = new Suppliers(rows, fillers);
     return suppliers.of(a) === null && suppliers.of(b) === null;
 }
+
+import { IdList } from "../../../src/base/identity/list.js";
+import { Body } from "../../../src/core/bodies/body.js";
+import { Returning, Void } from "../../../src/core/bodies/ways.js";
+import { after, enterStep } from "../../../src/core/bodies/walk.js";
+import { Loop } from "../../../src/core/operations/control.js";
+import { Block } from "../../../src/core/storage/block.js";
+import type { LoopMark } from "../../../src/core/storage/marks.js";
+import { Continuations } from "../../../src/verify/checks/continuations.js";
+import { afterOperation, emptyBlock } from "../../../src/verify/state/recording.js";
+
+function looping(): Body {
+    let rows = new BodyRows();
+    const origin = new Origin(new Id<Node>(0), roleWritten);
+    const empty = new Block(0, 0);
+    const loop = new Loop(new Id<LoopMark>(0), empty, empty);
+    const id = rows.operations.add(new OperationRow(origin, loop));
+    let ids = new IdList<OperationRow>();
+    ids.append(id);
+    const root = rows.block(ids);
+    return new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+}
+
+export function emptyRoutes(jumping: boolean): boolean {
+    const body = looping();
+    let graph = new Continuations(body);
+    const loop = new Id<OperationRow>(0);
+    const first = graph.child(loop, 0, 0);
+    const step = graph.child(loop, 1, 0);
+    if (first === step || graph.points.site(first) !== 1 || graph.points.site(step) !== 2) return false;
+    const target = graph.loop(loop, jumping ? after : enterStep, 0);
+    if (jumping) return target !== step && graph.points.phase(target) === afterOperation;
+    return target === step && graph.points.phase(target) === emptyBlock;
+}
+
+export function closeInsideReturn(): boolean {
+    const body = looping();
+    let graph = new Continuations(body);
+    const id = new Id<OperationRow>(0);
+    const outer = graph.close(id, 0);
+    const resume = graph.loop(id, after, outer);
+    const local = graph.wait(id, new Returning(new Void()), resume, outer);
+    const step = graph.loop(id, enterStep, local);
+    const kept = graph.points.frame(step);
+    if (kept !== local || graph.points.frameAt(kept).outer !== outer) return false;
+    const resumed = graph.points.frameAt(local).resume;
+    if (resumed === null || resumed !== resume) return false;
+    const enclosing = graph.points.frame(resumed);
+    const cut = graph.points.frameAt(enclosing).closing;
+    return enclosing === outer && cut !== null && cut.same(id);
+}

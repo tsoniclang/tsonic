@@ -413,3 +413,14 @@ test("a first store is unique only in a local with no incoming callable", async 
 test("an arrival comparison does not grant permission to ignore an owner", async () => {
     assert.equal((await client).arrivalIsSeparate(), true);
 });
+
+test("a break bypasses the empty step while a continue enters that exact occurrence", async () => {
+    const api = await client;
+    assert.equal(api.emptyRoutes(false), true);
+    assert.equal(api.emptyRoutes(true), true);
+});
+
+test("a local jump restores the waiting return and preserves the outer close", async () => {
+    const api = await client;
+    assert.equal(api.closeInsideReturn(), true);
+});

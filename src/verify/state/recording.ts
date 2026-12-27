@@ -12,19 +12,26 @@ export class Recording implements ImplicitlyCopyable {
     readonly facts: boolean;
     readonly point: uint32 | null;
 
-    constructor(findings: boolean, facts: boolean, point: uint32 | null) {
+    readonly failedEnd: boolean;
+    readonly closing: boolean;
+
+    constructor(findings: boolean, facts: boolean, point: uint32 | null, failedEnd: boolean, closing: boolean) {
+        this.failedEnd = failedEnd;
+        this.closing = closing;
         this.findings = findings;
         this.facts = facts;
         this.point = point;
     }
 
-    at(point: uint32): Recording { return new Recording(this.findings, this.facts, point); }
-    withoutFacts(): Recording { return new Recording(this.findings, false, this.point); }
-    withoutFindings(): Recording { return new Recording(false, this.facts, this.point); }
+    at(point: uint32, failedEnd: boolean, closing: boolean): Recording {
+        return new Recording(this.findings, this.facts, point, failedEnd, closing);
+    }
+    withoutFacts(): Recording { return new Recording(this.findings, false, this.point, this.failedEnd, this.closing); }
+    withoutFindings(): Recording { return new Recording(false, this.facts, this.point, this.failedEnd, this.closing); }
 }
 
-export const everything = new Recording(true, true, null);
-export const nothing = new Recording(false, false, null);
+export const everything = new Recording(true, true, null, false, false);
+export const nothing = new Recording(false, false, null, false, false);
 
 // A waiting continuation and a close have distinct extents. A local jump
 // can finish one while retaining the other. Zero is the body context.
@@ -137,6 +144,8 @@ export const replacing: uint32 = 5;
 export const shortening: uint32 = 6;
 export const suspended: uint32 = 7;
 export const failedEnd: uint32 = 8;
+export const resuming: uint32 = 9;
+export const departing: uint32 = 10;
 
 export const completedRoute: uint32 = 0;
 export const failedRoute: uint32 = 1;
