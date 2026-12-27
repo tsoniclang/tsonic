@@ -468,8 +468,11 @@ queues, return failures to the Rust caller and never inherit program hooks.
 
 The caller evaluates the arguments in order before the public entry captures
 them in a `move` closure. On its first poll, `start::checked` checks the loop
-at the entry's source position, then calls the closure once inside `pin!`.
-Only then does ownership pass from the captured inputs to the child. Dropping
+at the entry's source position. Pin the asynchronous invocation of the
+closure and poll it once to start the child. This keeps the same poll
+boundary when the Rust compiler emits a separate child poll. The pinned
+invocation can retain space for the captured inputs across a suspension.
+Calling the closure passes ownership from the captured inputs to the child. Dropping
 an unpolled entry or failing the loop check releases the inputs without making
 the child. The entry returns the checked future directly unless it has to
 convert the result for Rust. A suspended child still gets its closing poll

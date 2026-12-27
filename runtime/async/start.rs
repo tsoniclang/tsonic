@@ -63,7 +63,7 @@ pub async fn checked<T, F: Future<Output = Result<T, Failure>>>(
     place: &'static str,
 ) -> Result<T, Failure> {
     let turns = Loop::current(place)?;
-    let mut pending = Pending { frame: pin!(make()), turns, active: false };
+    let mut pending = Pending { frame: pin!(async move { make().await }), turns, active: false };
     poll_fn(|cx| {
         let result = pending.frame.as_mut().poll(cx);
         pending.active = result.is_pending();
