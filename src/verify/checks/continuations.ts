@@ -2,14 +2,13 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge.js";
-import { Breaking, ClosingBody, Continuing, Normal, Raising, type Reason, Returning, Value, Void } from "../../core/bodies/ways.js";
+import { ClosingBody, Normal, Raising, type Reason } from "../../core/bodies/ways.js";
 import { after, BlockWalk, enterBody, enterStep, type LoopNext } from "../../core/bodies/walk.js";
-import { BreakExit, ContinueExit, Leave, ReturnExit } from "../../core/operations/control.js";
 import { Call, elementUse } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
-import type { Departing } from "../effects/waiting.js";
+import { type Departing, leaveReason } from "../effects/waiting.js";
 import { afterOperation, beforeOperation, closedRoute, completedRoute, ControlFrame, departing, emptyBlock, enteringBody,
     everything, failedRoute, leavingBody, leftRoute, Points, type Recording, replacing, resuming, shortening, suspended } from "../state/recording.js";
 
@@ -60,18 +59,7 @@ export function waitingReason(body: Body, item: Departing): Reason {
         if (error === null) throw new Error("Waiting error has no slot");
         return new Raising(error);
     }
-    if (edge === null) return new Normal();
-    const operation = body.rows.operations.at(edge.operation).operation;
-    if (!is<Leave>(operation)) throw new Error("Missing waiting transfer");
-    const exit = operation.exit;
-    if (is<BreakExit>(exit)) return new Breaking(exit.loop);
-    if (is<ContinueExit>(exit)) return new Continuing(exit.loop);
-    if (!is<ReturnExit>(exit)) throw new Error("Waiting throw without failure");
-    const value = exit.value;
-    if (value === null) return new Returning(new Void());
-    // Inferred result arms can still differ during the template walk.
-    const result = body.slot(value);
-    return new Returning(new Value(value, result.type, result.content));
+    return edge === null ? new Normal() : leaveReason(body, edge.operation, null);
 }
 
 // This is the graph of reached transfers, with the structural vocabulary

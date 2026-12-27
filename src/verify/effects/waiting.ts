@@ -1,8 +1,10 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
-import { type Exit, Leave, ThrowExit } from "../../core/operations/control.js";
+import { BreakExit, ContinueExit, type Exit, Leave, ThrowExit } from "../../core/operations/control.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import { Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge.js";
+import { Breaking, Continuing, Raising, type Reason, Returning, Value, Void } from "../../core/bodies/ways.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowCount } from "../../platform/list.js";
@@ -32,11 +34,31 @@ export class Passage implements ImplicitlyCopyable {
     released(): Passage { return new Passage(new Edge(this.edge.operation, wayFailed), null, this.closing, true); }
 }
 
+function exitOf(body: Body, id: OperationId): Exit {
+    const operation = body.row(id).operation;
+    if (!is<Leave>(operation)) throw new Error("Only a leave has this edge");
+    return operation.exit;
+}
+
 export function passage(body: Body, edge: Edge, closing: boolean): Passage {
     if (!edge.way.same(wayLeft)) return new Passage(edge, null, closing || edge.way.same(wayClosed), false);
-    const operation = body.rows.operations.at(edge.operation).operation;
-    if (!is<Leave>(operation)) throw new Error("Only a leave has this edge");
-    return new Passage(edge, operation.exit, closing, false);
+    return new Passage(edge, exitOf(body, edge.operation), closing, false);
+}
+
+// The finalizer and the outgoing route describe the same written transfer.
+export function leaveReason(body: Body, id: OperationId, error: SlotId | null): Reason {
+    const exit = exitOf(body, id);
+    if (is<BreakExit>(exit)) return new Breaking(exit.loop);
+    if (is<ContinueExit>(exit)) return new Continuing(exit.loop);
+    if (is<ThrowExit>(exit)) {
+        if (error === null) throw new Error("Waiting throw without failure");
+        return new Raising(error);
+    }
+    const value = exit.value;
+    if (value === null) return new Returning(new Void());
+    // Inferred result arms can still differ during the template walk.
+    const result = body.slot(value);
+    return new Returning(new Value(value, result.type, result.content));
 }
 
 // An edge at a protected region.

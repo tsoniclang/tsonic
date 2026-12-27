@@ -7,11 +7,11 @@ import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, way
 import type { Facts, Outcome } from "../../core/bodies/verified.js";
 import { afterLoop, BlockWalk, enterStep, loopBody, loopStep, suspends } from "../../core/bodies/walk.js";
 import { Breaking, ClosingBody, Continuing, ExcludedArm, Normal, NoSuchOutcome, ResolvedEffect, type Proof, type Reason, Raising,
-    Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
+    Returning, Unreachable, Void } from "../../core/bodies/ways.js";
 import { type Frame, AfterLoop, Caller, CallerError, Closer, Closing, Completed, Context, type Destination, Empty, EnterBody,
     Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type Route,
     type RouteId, Shorten, type Site, Start, type StartId, Suspend, Waiting, type WaitingId } from "../../core/bodies/release.js";
-import { Advance, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope } from "../../core/operations/control.js";
+import { Advance, Await, Choose, Leave, Loop, Protect, Scope } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
@@ -22,6 +22,7 @@ import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../.
 import { afterOperation, beforeOperation, closedRoute, departing, emptyBlock, endedRoute, enteringBody, failedEnd, failedRoute,
     leavingBody, leftRoute, noRoute, type Points, replacing, resuming, shortening, suspended, yesRoute } from "../state/recording.js";
 import type { Records } from "../places/records.js";
+import { leaveReason } from "../effects/waiting.js";
 
 export class Groups<Row> {
     private ids: List<IdList<Row>>;
@@ -191,19 +192,6 @@ class Frames {
     waiting(point: uint32): uint32 | null { return this.calls.lookup(point, 0); }
 }
 
-function left(body: Body, id: OperationId, error: SlotId): Reason {
-    const op = body.row(id).operation;
-    if (!is<Leave>(op)) throw new Error("No transfer at Leave");
-    const exit = op.exit;
-    if (is<ContinueExit>(exit)) return new Continuing(exit.loop);
-    if (is<BreakExit>(exit)) return new Breaking(exit.loop);
-    if (!is<ReturnExit>(exit)) return new Raising(error);
-    const value = exit.value;
-    if (value === null) return new Returning(new Void());
-    const result = body.slot(value);
-    return new Returning(new Value(value, result.type, result.content));
-}
-
 // A point may have a completed edge, a failing edge, and a suspension.
 // The point before it is an input to that transfer, not a second start.
 export class Routes {
@@ -215,7 +203,7 @@ export class Routes {
     private transfers: List<Transfer>;
     private seen: PairIndex;
     private byPoint: PairIndex;
-    private suspensions: Uint32Vector;
+    private suspensions: uint32;
     operations: Groups<Start>;
     scopes: Groups<Start>;
     continuations: Groups<Waiting>;
@@ -238,7 +226,7 @@ export class Routes {
         this.needsError = false;
         this.seen = new PairIndex();
         this.byPoint = new PairIndex();
-        this.suspensions = new Uint32Vector(0xffff_ffff);
+        this.suspensions = 0;
         this.transfers = createList<Transfer>();
     }
 
@@ -335,7 +323,7 @@ export class Routes {
         const target = this.frames.next(point, way);
         const arrival = target === null ? base() : this.context(target);
         let reason: Reason = way === closedRoute ? new ClosingBody(null)
-            : way === leftRoute ? left(this.body, id, this.error) : new Raising(this.error);
+            : way === leftRoute ? leaveReason(this.body, id, this.error) : new Raising(this.error);
         if (is<Raising>(reason)) {
             this.needsError = true;
             // A local finalizer saves a throw even while another transfer
@@ -404,8 +392,8 @@ export class Routes {
             const start = this.enter(facts, special, context, id);
             this.ordinary(facts, point, start, new Completed(id));
         } else if (phase === suspended) {
-            const frame = new Id<Frame>(this.suspensions.count());
-            this.suspensions.append(point);
+            const frame = new Id<Frame>(this.suspensions);
+            this.suspensions += 1;
             const start = this.enter(facts, new Suspend(id), context, id);
             this.ordinary(facts, point, start, new Paused(id, frame));
             const op = this.body.row(id).operation;
