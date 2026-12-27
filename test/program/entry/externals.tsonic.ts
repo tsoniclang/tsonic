@@ -33,6 +33,12 @@ export function inputText(program: Program, position: uint32, slot: uint32): str
 export function resultText(program: Program, position: uint32): string { return textOfType(program, at(program, position).signature.result); }
 export function externalEnds(program: Program, position: uint32): boolean { return at(program, position).rules.effects.ends ?? true; }
 
+export function inputWrites(program: Program, failed: boolean): string {
+    const input = at(program, 0).rules.parameter(0);
+    const write = failed ? input.failure : input.normal;
+    return write.whole() ? "replace" : write.changes() ? "contents" : "none";
+}
+
 // How many function values name the operation.
 export function valueCount(program: Program, position: uint32): uint32 {
     let count: uint32 = 0;

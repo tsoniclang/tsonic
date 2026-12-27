@@ -29,6 +29,22 @@ function compile(entry, { native, named, refused = [] }) {
     return result.program;
 }
 
+test("a mutable slice lends elements on each exit while a list can be replaced", () => {
+    function writes(type, fails, input, refused = []) {
+        const native = `type Bytes = Slice<uint8>;\nexport declare function inspect(s: mut<${type}>): void;`;
+        const named = [{ name: "inspect", id: "inspect", facts: { ...whole, fails, inputs: [{ escapes: "no", ...input }] } }];
+        const entry = 'import { inspect } from "./native.ts";\nexport function run(): void { let a: uint8[] = [1]; inspect(a); }';
+        const program = compile(entry, { native, named, refused });
+        if (program !== null) return [api.inputWrites(program, false), api.inputWrites(program, true)];
+    }
+    assert.deepEqual(writes("Bytes", true, {}), ["contents", "contents"]);
+    assert.deepEqual(writes("Slice<uint8>", false, {}), ["contents", "none"]);
+    assert.deepEqual(writes("Bytes", true, { writes: ["none", "contents"] }), ["none", "contents"]);
+    assert.deepEqual(writes("uint8[]", true, {}), ["replace", "replace"]);
+    writes("Bytes", true, { writes: ["none", "replace"] }, ["EXTERNAL02"]);
+    writes("Bytes", false, { writes: ["contents", "contents"] }, ["EXTERNAL02"]);
+});
+
 // The rows of a program with one file of external functions: the text of each application, and how often it is a value.
 function rowsOf(native, inputs, entry) {
     const named = Object.entries(inputs).map(([name, inputs]) => ({ id: "native#" + name, name, facts: { ...whole, inputs } }));

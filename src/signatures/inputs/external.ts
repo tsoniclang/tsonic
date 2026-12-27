@@ -9,7 +9,7 @@ import { CallRule, DeviceOperation, ExternalRules, Failures, InputRules, Operati
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
-    subjectWhole, Writes, writesNothing, writesWhole } from "../../source/facts.js";
+    subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Item } from "../../source/items.js";
@@ -17,7 +17,7 @@ import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Supply } from "./supply.js";
-import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
+import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { SourceText } from "../../platform/text.js";
 import { numberIn } from "../../types/domains/numbers.js";
@@ -241,9 +241,6 @@ function returned(types: Types, input: Input): boolean {
 // Whether the statements about one input fit its type and each other.
 function agrees(types: Types, input: Input, stated: Stated): boolean {
     const access = input.access;
-    const writes = stated.writes;
-    if (writes !== null && (writes.success.changes() || writes.error.changes()) && !access.mutable()) return false;
-    if (writes !== null && writes.error.changes() && !input.fails) return false;
     if ((stated.keeps ?? false) && !access.owned()) return false;
     const out = returned(types, input);
     const lent = access.mutable() || (!access.owned() && !input.plain);
@@ -268,11 +265,17 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     return access.owned() && (stated.keeps ?? true);
 }
 
-function rule(input: Input, stated: owned<Stated>): ParameterRule {
+// A slice lends its elements. The caller need not have a place for a new range.
+function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule | null {
+    if (!agrees(types, input, stated)) return null;
     const access = input.access;
-    const writes = stated.writes;
-    const first = !access.mutable() ? writesNothing : writes === null ? writesWhole : writes.success;
-    const second = !access.mutable() || !input.fails ? writesNothing : writes === null ? writesWhole : writes.error;
+    const slot = input.position;
+    const slice = slot !== null && types.kind(types.parameterType(input.signature, slot)).same(kindSlice);
+    const limit = !access.mutable() ? writesNothing : slice ? writesContents : writesWhole;
+    const writes = stated.writes ?? new Writes(limit, input.fails ? limit : writesNothing);
+    if (!limit.changes() && (writes.success.changes() || writes.error.changes())) return null;
+    if (!limit.whole() && (writes.success.whole() || writes.error.whole())) return null;
+    if (!input.fails && writes.error.changes()) return null;
     const retained = access.owned() && (stated.keeps ?? true) && (stated.accepts === null || !stated.accepts.kernel);
     const condition = stated.requires === null ? null : stated.requires.condition;
     const called = stated.called();
@@ -280,7 +283,7 @@ function rule(input: Input, stated: owned<Stated>): ParameterRule {
     const empty = createList<AllowedValue>();
     const values = move(stated.values);
     stated.values = move(empty);
-    return new ParameterRule(new Writes(first, second), new Passing(retained, input.plain), condition, called, every ? null : move(values));
+    return new ParameterRule(writes, new Passing(retained, input.plain), condition, called, every ? null : move(values));
 }
 
 // Statements about the whole or about inputs that this operation does not have.
@@ -323,7 +326,7 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
     if (head.receiver === null) return null;
     const input = new Input(head.signature, null, head.receiver, fails, copied);
     let stated = new Stated(item, subjectReceiver, 0);
-    return agrees(types, input, stated) ? rule(input, move(stated)) : null;
+    return rule(types, input, move(stated));
 }
 
 // Device roles tell the emitter which operands and type arguments it may use.
@@ -407,12 +410,12 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
         const calls = stated.calls;
-        if ((whole.device && calls !== null && calls.later) || !agrees(types, input, stated)) {
+        const accepted = rule(types, input, move(stated));
+        if (accepted === null || (whole.device && calls !== null && calls.later)) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
-        }
-        appendRow(rules, rule(input, move(stated)));
+        } else appendRow(rules, move(accepted));
     }
     const places = placeRules(item, reports, site);
     if (!valid || places === null) return null;

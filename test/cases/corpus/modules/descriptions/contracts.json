@@ -236,6 +236,44 @@
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "reason", "item": "files.x" }
         }
       ]
+    },
+    {
+      "rule": "An external function can write the elements of a mutable slice on either exit. It cannot replace the range.",
+      "noRuntime": "The checker must validate the declaration even if the program never calls it.",
+      "cases": [
+        {
+          "name": "slice-contents-on-success",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
+              "inputs": [{ "escapes": "no", "writes": ["contents", "none"] }] } }]
+          }],
+          "accepted": true
+        },
+        {
+          "name": "slice-replace-on-success",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
+              "inputs": [{ "escapes": "no", "writes": ["replace", "none"] }] } }]
+          }],
+          "refused": [{ "code": "EXTERNAL02", "at": "s: mut<Slice<uint8>>", "start": 32, "end": 52, "related": [{ "at": "export declare function inspect(s: mut<S…", "start": 0, "end": 60 }] }]
+        },
+        {
+          "name": "slice-contents-on-failure",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
+              "inputs": [{ "escapes": "no", "writes": ["none", "contents"] }] } }]
+          }],
+          "accepted": true
+        },
+        {
+          "name": "slice-replace-on-failure",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
+              "inputs": [{ "escapes": "no", "writes": ["none", "replace"] }] } }]
+          }],
+          "refused": [{ "code": "EXTERNAL02", "at": "s: mut<Slice<uint8>>", "start": 32, "end": 52, "related": [{ "at": "export declare function inspect(s: mut<S…", "start": 0, "end": 60 }] }]
+        }
+      ]
     }
   ]
 }
