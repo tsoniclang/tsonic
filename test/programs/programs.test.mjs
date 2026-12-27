@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { emit } from "../output/source.mjs";
 import test from "node:test";
 import { application, build, execute } from "../support/build.mjs";
-import { assertFailure, compile, example } from "../support/program.mjs";
+import { shared } from "../support/adapter.mjs";
+import { assertFailure, compile, example, runProgram } from "../support/program.mjs";
 
 test("loan in a field, reverse hooks and failure across two calls", () => {
     const folder = example();
@@ -66,3 +67,8 @@ export function main(): void {
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /^Error: destination$/m);
 });
+
+const { applications, runApplication } = await shared("../applications/run.mjs");
+for (const name of applications) {
+    test("shared application " + name, () => runApplication(name, runProgram));
+}
