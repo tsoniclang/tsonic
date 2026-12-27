@@ -459,7 +459,7 @@ Read the same sources, roots, libraries and contracts for verification and measu
 | `providers.mjs` | named functions and providers in the form of a project | |
 | `current.mjs` | compiling a project with one kind of compiler: outcome, output, times | running the output |
 | `execution/worker.mjs` | one process that compiles projects and runs their output, one line of JSON for each | comparing |
-| `execution/workers.mjs` | starting it, and going on after a project that ended the process | |
+| `execution/workers.mjs` | reading one JSON result per LF, keeping Unicode separators in strings, and continuing after a missing or truncated result | |
 | `execution/output.mjs` | the folder of a project, and the runs in it | |
 | `execution/profile.mjs` | time by stage from the samples of the profiler | |
 | `judge.mjs` | compare one project against its expected outcome, report a missing run or a compiler failure | alternative outcomes |
