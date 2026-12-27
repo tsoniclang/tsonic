@@ -15,7 +15,7 @@ import { run } from "../../evaluate/control/run.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, popRow, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
