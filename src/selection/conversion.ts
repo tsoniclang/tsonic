@@ -1,6 +1,12 @@
-import { Uint32Vector } from "@base/identity/uint32-vector";
-import { appendRow, createList, type List, rowAt } from "@platform/list";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { IdList } from "@base/identity/list";
+import { libraryAsyncSequence, libraryError, librarySequence, libraryTask } from "@names/declarations/standard";
+import type { Program } from "@program/rows/program";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { ArrayShape, formNull, formString, FunctionShape, HandleShape, ListShape, ObjectShape, PlainShape,
+    ResourceShape, type Shape, type Shapes, SliceShape, UnionShape } from "../layout/model/shape.js";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { concat } from "../platform/format.js";
 
 // What happens to a value between the program and a library.
@@ -119,6 +125,20 @@ export class Conversions {
         this.ends.replace(position, end);
     }
 
+    // Native unions can use a single identity row for several unchanged arms.
+    partOf(union: uint32, shape: Shape): uint32 | null {
+        const end = this.after(union);
+        let plain: uint32 | null = null;
+        let part = union + 1;
+        while (part < end) {
+            const kind = this.at(part).kind;
+            if (belongs(shape, kind)) return part;
+            if (kind.same(convertSame)) plain = part;
+            part = this.after(part);
+        }
+        return plain;
+    }
+
     // Whether the rows from `first` up to `last` are exactly the conversions of so many values. It finds the ends.
     measure(this: mut<Conversions>, first: uint32, last: uint32, values: uint32): boolean {
         // The parts of a conversion come after it, so their ends are known.
@@ -162,6 +182,128 @@ export class Conversions {
             }
             part = this.ends.at(part);
         }
+        return true;
+    }
+}
+
+// One choice for validation and for the adapter. A nullable union of more
+// than two members keeps its type. Its inner conversion skips the null arm.
+export function present(program: Program, shapes: Shapes, type: TypeId): TypeId {
+    const shape = shapes.at(type);
+    if (!is<UnionShape>(shape) || !shape.nullable || shape.count !== 2) return type;
+    const first = program.types.alternative(type, 0);
+    return shapes.form(first).same(formNull) ? program.types.alternative(type, 1) : first;
+}
+
+function belongs(shape: Shape, kind: ConversionForm): boolean {
+    if (is<PlainShape>(shape)) return kind.same(convertText) && shape.form.same(formString);
+    const bytes = kind.same(convertBytes) || kind.same(convertView);
+    if (is<ListShape>(shape)) return kind.same(convertList) || (shape.packed && bytes);
+    if (is<SliceShape>(shape)) return kind.same(convertList) || kind.same(convertSlice) || (shape.packed && bytes);
+    if (is<ArrayShape>(shape)) return kind.same(convertList) || kind.same(convertView);
+    if (is<FunctionShape>(shape)) return kind.same(convertFunction) || kind.same(convertRest);
+    if (is<ObjectShape>(shape)) return kind.same(convertData) || kind.same(convertRecord);
+    if (is<HandleShape>(shape)) return kind.same(convertUnknown);
+    if (!is<ResourceShape>(shape)) return false;
+    if (kind.same(convertError)) return shape.library.same(libraryError);
+    if (kind.same(convertTask) || kind.same(convertPromise)) return shape.library.same(libraryTask);
+    if (kind.same(convertSequence)) return shape.library.same(librarySequence);
+    return kind.same(convertAsyncSequence) && shape.library.same(libraryAsyncSequence);
+}
+
+class Part implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly at: uint32;
+
+    constructor(type: TypeId, at: uint32) {
+        this.type = type;
+        this.at = at;
+    }
+}
+
+// measure has already established the subtree bounds. Check a whole
+// application before moving to the next one, even when both use one id.
+export class ConversionCheck {
+    private todo: List<Part>;
+    private seen: Uint32Vector;
+    data: IdList<TypeRow>;
+
+    constructor(types: uint32) {
+        this.todo = createList<Part>();
+        this.seen = zeros(types);
+        this.data = new IdList<TypeRow>();
+    }
+
+    add(this: mut<ConversionCheck>, type: TypeId, at: uint32): void { appendRow(this.todo, new Part(type, at)); }
+
+    object(this: mut<ConversionCheck>, type: TypeId): void {
+        if (this.seen.at(type.position) !== 0) return;
+        this.seen.replace(type.position, 1);
+        this.data.append(type);
+    }
+
+    elements(this: mut<ConversionCheck>, shape: Shape, at: uint32): boolean {
+        if (is<ListShape>(shape)) this.add(shape.element, at + 1);
+        else if (is<SliceShape>(shape)) this.add(shape.element, at + 1);
+        else return false;
+        return true;
+    }
+
+    fits(this: mut<ConversionCheck>, program: Program, shapes: Shapes, rows: Conversions): boolean {
+        while (rowCount(this.todo) !== 0) {
+            const part = popRow(this.todo);
+            if (!this.step(program, shapes, rows, part)) return false;
+        }
+        return true;
+    }
+
+    private step(this: mut<ConversionCheck>, program: Program, shapes: Shapes, rows: Conversions, part: Part): boolean {
+        const row = rows.at(part.at);
+        const kind = row.kind;
+        if (kind.same(convertSame)) return true;
+        const type = part.type;
+        if (!shapes.closed(type)) return false;
+        const shape = shapes.at(type);
+        if (kind.same(convertNull) || kind.same(convertUndefined)) {
+            if (!is<UnionShape>(shape) || !shape.nullable) return false;
+            this.add(present(program, shapes, type), part.at + 1);
+            return true;
+        }
+        if (kind.same(convertUnion)) {
+            if (!is<UnionShape>(shape)) return false;
+            const count = shape.nullable ? shape.count - 1 : shape.count;
+            if (row.parts !== count) return false;
+            for (let i: uint32 = 0; i < shape.count; i += 1) {
+                const arm = program.types.alternative(type, i);
+                if (shapes.form(arm).same(formNull)) continue;
+                const child = rows.partOf(part.at, shapes.at(arm));
+                if (child === null) return false;
+                this.add(arm, child);
+            }
+            return true;
+        }
+        if (!belongs(shape, kind)) return false;
+        if (kind.same(convertData)) this.object(type);
+        else if (kind.same(convertFunction) || kind.same(convertRest)) return this.callback(program, shapes, rows, part);
+        else if (kind.same(convertList)) return this.elements(shape, part.at);
+        else if (kind.same(convertPromise) || kind.same(convertTask)) this.add(program.types.argument(type, 0), part.at + 1);
+        return true;
+    }
+
+    private callback(this: mut<ConversionCheck>, program: Program, shapes: Shapes, rows: Conversions, part: Part): boolean {
+        const row = rows.at(part.at);
+        const count = program.types.parameterCount(part.type);
+        if (row.parts !== count + 1) return false;
+        let at = part.at + 1;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const input = program.types.parameterType(part.type, i);
+            if (row.kind.same(convertRest) && i + 1 === count) {
+                if (!is<ListShape>(shapes.at(input)) || !rows.at(at).kind.same(convertList)) return false;
+            }
+            this.add(input, at);
+            at = rows.after(at);
+        }
+        this.add(program.types.resultType(part.type), at);
         return true;
     }
 }

@@ -1,12 +1,12 @@
 import { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import { ArrayShape, ObjectShape, formNull, formString, FunctionShape, HandleShape, ListShape, PlainShape, replaceable, ResourceShape, type Shape, SliceShape, UnionShape } from "../../layout/model/shape.js";
+import { ArrayShape, formNull, HandleShape, ListShape, replaceable, ResourceShape, type Shape, SliceShape } from "../../layout/model/shape.js";
 import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeErrorFrom, runtimeItemsOf, runtimeKeepRelease,
     runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
 import { type ConversionForm, convertAsyncSequence, convertBytes, convertData, convertError, convertFunction, convertList, convertNull, convertPromise, convertRecord,
     convertRest, type Conversions, convertSame, convertSequence, convertSlice, convertSpread, convertTask, convertText, convertUndefined, convertUnion, convertUnknown,
-    convertView } from "../../selection/conversion.js";
+    convertView, present } from "../../selection/conversion.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Arrow, Choice, type Expression, Spread } from "../../tree/expression.js";
@@ -37,26 +37,18 @@ export class Passage implements ImplicitlyCopyable {
 
 function kindOf(link: Link, way: Passage): ConversionForm { return link.links.functions.conversions.at(way.at).kind; }
 
-// The type without absence, if one other type is left.
-function present(types: Closed, type: TypeId): TypeId {
-    const shape = types.layout.shapes.at(type);
-    if (!is<UnionShape>(shape) || !shape.nullable || shape.count !== 2) return type;
-    const first = types.program.types.alternative(type, 0);
-    return types.layout.shapes.form(first).same(formNull) ? types.program.types.alternative(type, 1) : first;
-}
-
 // What a conversion with one part has inside: an element, a result, or the value if it is there.
 function inner(link: Link, types: Closed, way: Passage): Passage {
     const kind = kindOf(link, way);
     const shape = types.layout.shapes.at(way.type);
-    if (kind.same(convertNull) || kind.same(convertUndefined)) return new Passage(way.at + 1, present(types, way.type), way.taking);
+    if (kind.same(convertNull) || kind.same(convertUndefined)) return new Passage(way.at + 1, present(types.program, types.layout.shapes, way.type), way.taking);
     if (is<ListShape>(shape)) return new Passage(way.at + 1, shape.element, way.taking);
     if (is<SliceShape>(shape)) return new Passage(way.at + 1, shape.element, way.taking);
     return new Passage(way.at + 1, types.program.types.argument(way.type, 0), way.taking);
 }
 
 // Whether the type without absence is in a field of the value, because it can be empty itself: `Unknown | null`.
-function enclosed(types: Closed, union: TypeId): boolean { return types.layout.shapes.tagged(union) && !present(types, union).same(union); }
+function enclosed(types: Closed, union: TypeId): boolean { return types.layout.shapes.tagged(union) && !present(types.program, types.layout.shapes, union).same(union); }
 
 // Whether the value has the storage of bytes. For a library it is bytes, or a list of a type that is `uint8` here.
 function packed(shape: Shape): boolean {
@@ -64,30 +56,11 @@ function packed(shape: Shape): boolean {
     return is<ListShape>(shape) && shape.packed;
 }
 
-function belongs(shape: Shape, kind: ConversionForm): boolean {
-    if (is<PlainShape>(shape)) return kind.same(convertText) && shape.form.same(formString);
-    if (is<ListShape>(shape)) return kind.same(convertList) || (shape.packed && (kind.same(convertBytes) || kind.same(convertView)));
-    if (is<ArrayShape>(shape)) return kind.same(convertList) || kind.same(convertView);
-    if (is<FunctionShape>(shape)) return kind.same(convertFunction) || kind.same(convertRest);
-    if (is<ObjectShape>(shape)) return kind.same(convertData) || kind.same(convertRecord);
-    return is<ResourceShape>(shape) && (kind.same(convertError) || kind.same(convertTask) || kind.same(convertSequence) || kind.same(convertAsyncSequence));
-}
-
-// The part of a union for one of its types.
+// Use the selection rule that checked the supplied conversion.
 function partOf(link: Link, types: Closed, union: Passage, arm: TypeId): Passage {
-    const rows: borrow<Conversions> = link.links.functions.conversions;
-    const shape = types.layout.shapes.at(arm);
-    const end = rows.after(union.at);
-    let plain: uint32 | null = null;
-    let part = union.at + 1;
-    while (part < end) {
-        const kind = rows.at(part).kind;
-        if (belongs(shape, kind)) return new Passage(part, arm, union.taking);
-        if (kind.same(convertSame)) plain = part;
-        part = rows.after(part);
-    }
-    if (plain === null) throw new Error("A union without a conversion for one of its types");
-    return new Passage(plain, arm, union.taking);
+    const at = link.links.functions.conversions.partOf(union.at, types.layout.shapes.at(arm));
+    if (at === null) throw new Error("A union without a conversion for one of its types");
+    return new Passage(at, arm, union.taking);
 }
 
 function unionChanges(link: Link, types: Closed, way: Passage): boolean {

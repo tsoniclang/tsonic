@@ -462,3 +462,29 @@ test("the output is the same for the same program", async () => {
     };
     assert.deepEqual(output(await project(files)), output(await project(files)));
 });
+
+test("a conversion must fit each part of the closed callback before emission", async () => {
+    const text = "declare function apply(f: (n: int32) => void): void; export function run(): void { apply((n: int32): void => {}); }";
+    const apply = { ...quiet, fails: true, reenters: true, inputs: [{ escapes: "no", calls: ["during", "repeated"], accepts: "passes" }] };
+    const program = await project({ "main.ts": text }, { rules: { "main.ts": { apply } } });
+    const check = rows => {
+        const options = api.createOptions(false);
+        api.linkFunction(options, "app/main.ts#apply", "function", "sample", "named", "apply");
+        for (const [form, count = 0] of rows) api.linkValue(options, form, count);
+        return options;
+    };
+    const same = ["same"];
+    const callback = ["function", 2];
+    const good = [callback, same, same];
+    assert.ok(output(program, ["run"], check([...good, same])));
+    for (const parts of [
+        [["function", 1], same, same], [["function", 3], same, same, same, same],
+        [["rest", 2], same, same, same], [["list", 1], same, same], [callback, ["list", 1], same, same, same],
+        [callback, ["text"], same, same], [...good, ["task", 1], same], [...good, ["spread", 1], same],
+        [...good, ["union", 1], same], [...good, ["data"]], [...good, ["null", 1], same],
+    ]) {
+        const { code, site } = diagnostic(program, ["run"], check(parts));
+        assert.equal(code, "JS_PROVIDER", JSON.stringify(parts));
+        assert.equal(site.start, text.lastIndexOf("apply"));
+    }
+});

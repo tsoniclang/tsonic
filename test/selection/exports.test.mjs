@@ -51,6 +51,7 @@ test("a link with an unknown word is refused in the call that gets it", () => {
 
 test("a static member needs a function link and a field needs a class", () => {
     const options = api.createOptions(false);
+    assert.throws(() => api.linkValue(options, "same", 0), /conversion without a function or field/);
     assert.throws(() => api.linkStatic(options, "make"), /static function without a link/);
     assert.throws(() => api.linkField(options, "size", false), /field without a class/);
 });

@@ -8,11 +8,12 @@ import type { External } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import { Supply } from "@program/targets/supply";
-import { Error, type ImplicitlyCopyable, move, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { concat } from "../platform/format.js";
-import { replaceable, type Shapes } from "../layout/model/shape.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { ObjectShape, replaceable, type Shapes } from "../layout/model/shape.js";
 import type { FloatLiteral, Keyword, TextLiteral, TruthLiteral } from "../tree/literal.js";
-import { type Conversion, Conversions, unknown } from "./conversion.js";
+import { type Conversion, ConversionCheck, Conversions, convertSpread, present, unknown } from "./conversion.js";
 import { codeProvider } from "./diagnostic.js";
 import { NativeValues } from "./native.js";
 
@@ -185,7 +186,10 @@ export class SuppliedLinks {
         replaceRow(this.functions, count - 1, new FunctionLink(last.id, last.form, last.target, name, last.owner));
     }
 
-    convert(this: mut<SuppliedLinks>, conversion: Conversion): void { appendRow(this.conversions, conversion); }
+    convert(this: mut<SuppliedLinks>, conversion: Conversion): void {
+        if (this.owners.count() === 0) throw new Error("A conversion without a function or field");
+        appendRow(this.conversions, conversion);
+    }
 
     object(this: mut<SuppliedLinks>, id: string): void {
         appendRow(this.objects, id);
@@ -289,6 +293,61 @@ export class FunctionLinks {
         return this.conversions.measure(supplied.owners.at(link.owner), supplied.end(link.owner), values);
     }
 
+    // Check data classes on demand. A class may hold another value of the same type.
+    private fieldsFit(program: Program, shapes: Shapes, type: TypeId, check: mut<ConversionCheck>): boolean {
+        if (!shapes.closed(type)) return false;
+        const shape = shapes.at(type);
+        if (!is<ObjectShape>(shape)) return false;
+        const id = shape.external();
+        if (id === null || this.objects.lookup(id) === null) return false;
+        const link = this.object(id);
+        let visible: uint32 = 0;
+        for (let i = link.first; i < link.last; i += 1) {
+            const supplied = this.field(i);
+            if (supplied.fixed === null) visible += 1;
+        }
+        if (visible !== shape.fields.count) return false;
+        for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
+            const field = program.field(program.at(shape.fields, i));
+            let matched = false;
+            for (let j = link.first; j < link.last; j += 1) {
+                const supplied = this.field(j);
+                if (supplied.name !== field.name) continue;
+                if (matched || supplied.fixed !== null) return false;
+                matched = true;
+                const payload = supplied.optional ? present(program, shapes, field.type) : field.type;
+                check.add(payload, this.first(supplied.owner));
+            }
+            if (!matched) return false;
+        }
+        return true;
+    }
+
+    fits(program: Program, shapes: Shapes, external: External, link: FunctionLink, check: mut<ConversionCheck>): boolean {
+        if (link.form.native) return true;
+        const signature = external.signature;
+        if (link.form.same(formMake)) check.object(signature.result);
+        else {
+            let at = this.first(link.owner);
+            for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+                if (i === 0 && link.target.access.same(accessObject)) continue;
+                const type = program.input(program.at(signature.inputs, i)).type;
+                if (this.conversions.at(at).kind.same(convertSpread)) {
+                    if (i + 1 !== signature.inputs.count || !shapes.closed(type)) return false;
+                    if (!check.elements(shapes.at(type), at)) return false;
+                } else check.add(type, at);
+                at = this.conversions.after(at);
+            }
+            check.add(signature.result, at);
+        }
+        while (check.fits(program, shapes, this.conversions)) {
+            if (check.data.count() === 0) return true;
+            const data = check.data.pop();
+            if (!this.fieldsFit(program, shapes, data, check)) return false;
+        }
+        return false;
+    }
+
     // The first conversion of a function or a field.
     first(owner: uint32): uint32 { return this.owners.at(owner); }
 }
@@ -328,6 +387,7 @@ export function selectLinks(program: Program, shapes: Shapes, used: IdList<Exter
     for (let position: uint32 = 0; position < rowCount(supplied.functions); position += 1) appendRow(ids, rowAt(supplied.functions, position).id);
     const supply = new Supply(program, used, ids);
     let links = new FunctionLinks(program, shapes, supplied);
+    let check = new ConversionCheck(program.types.count());
     for (let position: uint32 = 0; position < used.count(); position += 1) {
         const id = used.at(position);
         const external = program.external(id);
@@ -338,7 +398,9 @@ export function selectLinks(program: Program, shapes: Shapes, used: IdList<Exter
         else {
             const link = rowAt(supplied.functions, found);
             const count = wanted(program, external, link);
-            if (count === null || !links.add(id, supplied, found, count)) problem = " has a link that does not fit its inputs";
+            if (count === null || !links.add(id, supplied, found, count) || !links.fits(program, shapes, external, link, check)) {
+                problem = " has a link that does not fit its inputs";
+            }
             else if (link.form.native && lendsTask(program, external, links.native)) problem = " gets a task that it does not own";
         }
         if (problem === null) continue;

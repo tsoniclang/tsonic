@@ -12,6 +12,7 @@ import { operatorNotEqual } from "../../tree/operator.js";
 import { plainRoutine, Routine } from "../../tree/routine.js";
 import { Constant, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import type { Closed } from "../frame/closed.js";
+import { present } from "../../selection/conversion.js";
 import { answered, converted, guarded, Passage, protect } from "./convert.js";
 import { binary, create, type ExpressionId, invoke, member, nothing, object, reference, returning } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -169,7 +170,9 @@ function fieldValue(link: mut<Link>, types: Closed, shape: ObjectShape, field: F
     const fixed = field.fixed;
     if (fixed !== null) return link.tree.expressions.add(fixed);
     const own = member(link.tree, value, field.name);
-    const way = new Passage(link.links.functions.first(field.owner), typeOf(types, shape, field.name), false);
+    const type = typeOf(types, shape, field.name);
+    const payload = field.optional ? present(types.program, types.layout.shapes, type) : type;
+    const way = new Passage(link.links.functions.first(field.owner), payload, false);
     return converted(link, types, way, own);
 }
 
