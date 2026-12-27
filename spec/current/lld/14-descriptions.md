@@ -10,7 +10,7 @@ A program uses a library of a platform that has no Tsonic source. The target rea
 
 1. **Complete.** What a target has to tell follows from the checker and not from the platforms: every question that a stage asks about a declaration has a place in the answer (section 3). A new rule of the language that asks a new question adds a row there first.
 2. **Proved or left out.** Some questions have a careful value that only forbids more. For the others silence is not an answer: the platform or the author has to state it, or the declaration is left out with a reason (section 4).
-3. **No knowledge about single libraries.** A target decides by general rules of its platform. It has no list of library names with better facts.
+3. **Evidence.** A library name alone never gives better facts. Section 6 names the evidence allowed for specific releases of platform libraries.
 4. **The forms are made for the library of the platform.** What it needs has a form in section 7. A package that needs another one is reached through a native file, and no form is added for it.
 5. **One contract, one checker.** Text, facts and careful values become one closed contract for each operation. All stages read this contract. Conformance, overloads and instances use the mechanisms that exist for code of the program.
 6. **A description is a claim, like every external declaration.** The checker proves the program against it. It cannot prove that a library does what its types say.
@@ -39,7 +39,7 @@ The shared request carries no reader budget.
 - Members have ids of their own, inside the entry of their class. If one native function becomes several forms, for example `f()` and `f(x)` for an optional input, each form has its own id that names the form.
 - An **id** is made by the target from the native identity: library, module, owner, name and native signature. It does not depend on what else is described. The compiler compares ids and does not read them.
 - A **subject** is the part of a declaration that a fact is about: the whole, the receiver, an input, a type parameter, the result. Two `mut` inputs have two rows.
-- A function or a class with a body is no description. It is IN10 with the field `declaration`.
+- A function with a body or a class of the program is no description. It is IN10 with the field `declaration`.
 - The text of a module is the list of its declarations. The compiler puts it together and so knows the place of each id. It needs no second parser.
 - A row that is double, that names an unknown id, or that contradicts another row is IN10. For `whole` and `receiver`, check position zero before comparing statements. No second position can hide a contradiction.
 - A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler does not get it. `Program` has the id of the operation, and the backend finds the link by it ([interface](11-interface.md)).
@@ -82,27 +82,27 @@ A test compares the selected with the full description: the same program has the
 | verify | is an input kept | fact `keeps` |
 | verify | release: does the platform do it, or must the value be finished | category and fact `release` |
 | verify | which types a `T` can be | text: bounds; fact `takes` |
-| verify | when, how often, on which thread and at the same time as what a function is called | fact `calls` |
+| verify | when, on which thread and at the same time as what a function is called | fact `calls` |
 | verify | what happens to an error of that function | fact `accepts` |
-| verify | can the operation call the program in another way | fact `reenters` |
+| verify | can the operation reenter the program or repeat a callback | assume both after admission, even with `reenters no` or without `repeated` |
 | verify | can a value change thread or be shared, with all other handles of the same object in mind | facts `sendable`, `shareable` |
 | verify | on which thread a call is allowed | fact `thread` |
 | verify | does it end a duty, or make a loan invalid | `owned` inputs and `mut` in the text |
-| verify | asynchronous: what happens at the call, later, and at the close | nothing: the same for every operation, [part 9](09-concurrency.md#8-external-operations) |
-| evaluate | can it run in the compiler | always no; constants only |
+| verify | asynchronous: what happens at the call, later, and at the close | `fails`, `failslater`, `failsclose` in [part 9](09-concurrency.md#8-external-operations) |
+| evaluate | can it run in the compiler | only constants from a library. Compiler `ast` operations follow [part 7](07-evaluation.md) |
 | instances | the same for a closed type, receiver, type arguments and static arguments | the contract with the arguments put in; the key contains them |
 | messages | name that the programmer knows | native name |
 
 ## 4. Facts
 
-Preserve the receiver separately from numbered inputs through verification. Apply the declared normal and failure writes, retention, invocation and reentrancy effects to the designated place at the applicable cut. Missing required facts reject admission.
+Preserve the receiver separately from numbered inputs through verification. Apply the declared normal and failure writes, retention and invocation effects to the designated place at the applicable cut. Missing required facts reject admission.
 
 **With a careful value.** If a target says nothing, this holds. It only forbids more. A value is an upper bound: `fails yes` means that it may fail, `calls later` that it may be called later or never. It never allows something: that a library may release a value is no proof that a duty was done.
 
 | Fact | Values | Careful value |
 | --- | --- | --- |
 | `fails` | `no` or `yes` at entry | yes |
-| `ends` | `yes`: it may end normally, `no` | yes |
+| `ends` | `yes` when the result permits normal completion, `no` for `never` | follow the result after substitution |
 | `failslater` | `no` or `yes` for execution of returned work | yes when applicable |
 | `failsclose` | `no` or `yes` for closing returned work | yes when applicable |
 | `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
@@ -116,7 +116,7 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 
 `fails` concerns entry alone. `failslater` and `failsclose` apply separately when the result is or carries a task, sequence or asynchronous sequence. Stating either for a declaration whose result cannot carry work is IN10. When a type argument decides this, keep the possible effects until substitution. A result without work has both effects false. In a rules file the three facts take booleans. For `tick` in part 0, `{ "fails": false, "failsclose": false }` leaves later failure possible.
 
-**Facts that only a target uses.** The rules of the check hold whatever `reenters` and `repeated` of `calls` say. The frontend checks their form and does not hand them on. A target can keep the facts that it states itself by the id of the operation, like a link.
+**Reentry and repetition.** Check their form at admission. A [kernel input](25-kernels.md) requires `during` and `repeated`. After admission the checker permits no extra use on the strength of `reenters` or `repeated` and publishes neither. A target can keep the facts that it states itself by the id of the operation, like a link.
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
 
@@ -161,7 +161,7 @@ A name without a declaration still gives IN10.
 
 | Field | Values | Function of the frontend |
 | --- | --- | --- |
-| `fails`, `ends`, `reenters` | `true`, `false` | `stateFact` |
+| `fails`, `failslater`, `failsclose`, `ends`, `reenters` | `true`, `false` | `stateFact` |
 | `category` of a class | `"value"`, `"owner"`, `"handle"` | `stateFact` |
 | `release` of a class | `"platform"`, `"finish"` | `stateFact` |
 | `identity` of a class | `true`, `false` | `stateFact` |
@@ -169,7 +169,7 @@ A name without a declaration still gives IN10.
 | `types` | a list with one object for each type parameter: `takes` with `"plain"` or `"any"` | `stateFact` with the subject `"type"` |
 | `thread` | `"any"`, `"program"`, or `{ "input": 0 }` | `stateThread` |
 | `requires`, also of an input | `"nothing"`, `"minimum"`, or `{ "text": "…" }` | `stateRequires` |
-| `receiver` of a member | the facts of an input, about the object itself | |
+| `receiver` of an instance method | `writes`, `escapes`, `requires` on the object itself | use subject `receiver`, position zero |
 | `inputs` | a list with one object for each input, without the receiver | |
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
@@ -311,7 +311,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 | | |
 | --- | --- |
-| a task and an async sequence | They have the form of the platform: a `Promise` and an async iterable on JavaScript, `Task<T>` on .NET, the pending form of the runtime on Mojo, a future and a struct with `async fn next` on Rust. The backend converts them at the call. The types of the declaration say everything about it, so the rules file says nothing. .NET leaves an async sequence out: closing an `IAsyncEnumerable<T>` can wait, and closing here ends at once. |
+| a task and an async sequence | They have the form of the platform: a `Promise` and an async iterable on JavaScript, `Task<T>` on .NET, the pending form of the runtime on Mojo, a future and a struct with `async fn next` on Rust. The backend converts them at the call. The type gives the conversion. Section 4 gives the three failure facts. .NET leaves an async sequence out: closing an `IAsyncEnumerable<T>` can wait, and closing here ends at once. |
 | a task as an input | only `owned`, because it is waited for once. Another one is refused by the target. |
 | what happens when the file is loaded | nothing that can be noticed. It may prepare private data. |
 | what stays between two calls | Maintain the declared lifetime and identity across calls. Give each thread its own thread-bound state and the matching loop. Keep hidden state out of the source declaration. Each writer supplies the storage and calling convention, for example a loop object holding retained callbacks. |
@@ -346,16 +346,16 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
     The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
 4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. In a description, match the form in [part 11](11-interface.md) too. A class or interface needs `declareType`, each member its own `declareMember`. An alias, constant or interface head takes no facts. An interface requirement allows only the whole text condition of section 4. A mismatch or missing pairing is IN10.
-5. *Contract.* When the signature of an operation is formed, `signatures/inputs/external` makes its contract from the statements, once. The contract is a row beside the header. No stage after this one sees a statement. When a signature with type parameters is applied, `signatures/headers/applied` closes the contract with it.
+5. *Contract.* When the signature of an operation is formed, `signatures/inputs/external` makes its contract from the statements, once. The contract is a row beside the header. Later stages use it for operation effects. Class contents, type crossing and marker arguments have their own readers. When a signature with type parameters is applied, `signatures/headers/applied` closes the contract with it.
 6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id, the native name and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
 
 **The contract of one operation**
 
 | Part | From | Without a statement |
 | --- | --- | --- |
-| can fail | `fails` | yes |
+| can fail at entry, execution, close | `fails`, `failslater`, `failsclose` | yes at entry and for each applicable later effect |
 | can end | `ends`; has to agree with the result `never` | as the result says |
-| condition of the whole and of each input | `requires`: `"nothing"`, `"minimum"` (the smallest number of the type is excluded), `"text"` | EXTERNAL02 |
+| condition | `requires` on the whole, receiver or input. Only a signed integer input permits `minimum`. | EXTERNAL02 for the whole. No extra condition on an input or receiver. |
 | thread | `thread` | EXTERNAL02 |
 | what happens to an input after success and after an error | `writes`; only for a `mut` input | `replace`; after an error only if it can fail |
 | whether an input is kept | `keeps`; only for an `owned` input | yes |
@@ -374,9 +374,9 @@ Checked with a small library in each language and the platform's own tool: `Syst
    - The access of the input says already which functions can arrive. Only an input `mut<F>` takes a function that changes a capture. For a read or an `owned` input it is ARROW02, and so it is for a function in a field, an element, a union or a result ([part 6, section 6](06-closures.md)). This holds for `move(arrow)` too.
    - What such a function can reach is never changed by its own calls. It lends its captures for reading, and any number of calls can do that at once. A captured value that it owns cannot be replaced, moved out or finished in it. A `Mutex`, an `Atomic` and a handle of a library can change, and they have rules that do not depend on who calls: a lock that this thread holds already is an error of `lock`.
    - Inputs, locals and temporaries belong to one call.
-   - A suspended call holds no loan of a capture: that is SUSPEND03 at the `await` ([part 9, section 6](09-concurrency.md)).
+   - A loan of a capture needed across a suspension must pass [part 9, section 5](09-concurrency.md#5-what-lives-across-a-suspension). Report SUSPEND03 at the site given there if the proof fails.
    - What a library has kept owns everything that it uses. So a call that comes back into the program during another one breaks no loan and no fact of a caller, as with `reenters`.
-2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. The statement contradicts the type, so it is EXTERNAL02 at the parameter, and IN10 for a described library. A `mut<F>` in a field, or as an input or the result of a function that the library gets, is LINK10 at the use, and so is a `mut<T>` for which the application has a function. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use, as now.
+2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. Explicit overlap contradicts the type even when another fact would prevent use, including a foreign call or a missing error policy. Check this at admission on inputs and result places (EXTERNAL02, IN10 for a described library). A `mut<F>` in a field, or as an input or the result of a function that the library gets, is LINK10 at the use, and so is a `mut<T>` for which the application has a function. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use, as now.
 3. **A `mut` input of the function itself is not supported yet.** For `(buffer: mut<Buffer>) => void` nobody says that the library gives a different `buffer` to two calls that overlap. Each of them would have exclusive access to the same object. The contract has the reason "a function with a `mut` input whose calls can overlap is not supported yet". The contract has no fact for a guarantee of exclusive access across calls such as Rust’s `&mut`.
 4. **A function at any depth is a function that is given.** `calls` and `accepts` belong to every input through which the library can get a function, and they hold for all functions that it gets there. Without a statement the use is LINK10. A statement at an input that can hold none is EXTERNAL02. `signatures/descriptions/callbacks` gives the one answer. It follows what a value really contains, and in which direction it goes:
 
@@ -401,7 +401,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | `map(list, (x) => \`${x}${end}\`)` | ORIGIN02 as now: the package may keep the function, and nothing in its types says that it does not |
 | `map(list, (x) => { count += 1; return x; })`, with and without `move` | ARROW02 as now |
 | `each(call: () => Promise<void>)` with an async arrow that copies a capture before its first `await` | accepted |
-| the same, with the capture used after the `await` | SUSPEND03 as now |
+| the same with a caller loan of the capture needed after the `await` | SUSPEND03 without the proof of part 9 |
 | `run(call: mut<() => void>)` with `"during"` and `"repeated"` | accepted, also for a function that changes a capture |
 | the same with `"overlapping"` | EXTERNAL02 at `call`, IN10 in a described library |
 | `fill(call: owned<(buffer: mut<Buffer>) => void>)` with `"overlapping"` | LINK10 at the use, not supported yet |
