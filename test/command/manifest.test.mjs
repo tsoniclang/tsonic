@@ -3,7 +3,21 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { symlink } from "node:fs/promises";
 import { manifest, roots, version } from "../../libraries/tool.mjs";
+
+test("the command package finds its native files through linked script and output folders", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-command-"));
+    const scripts = join(folder, "scripts"), parent = join(folder, "deep", "inside"), link = join(folder, "link");
+    await symlink(fileURLToPath(new URL("../../scripts", import.meta.url)), scripts, "dir");
+    mkdirSync(parent, { recursive: true });
+    await symlink(parent, link, "dir");
+    execFileSync(process.execPath, [join(scripts, "command-package.mjs"), join(link, "package")], { timeout: 60_000 });
+    const bytes = await import(join(parent, "package/src/backend/libraries/bytes.mjs"));
+    assert.equal(bytes.input, (await import("../../libraries/bytes.mjs")).input);
+});
 
 function fields(toml) {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-manifest-"));

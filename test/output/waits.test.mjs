@@ -3,6 +3,29 @@ import test from "node:test";
 import { runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
+test("a Rust caller can distinguish direct tasks, returned task owners and plain results", () => {
+    const { project, diagnostic } = emit(`
+export async function work(): Task<int32> { return 4; }
+export function later(): Task<int32> { return work(); }
+export function plain(): int32 { return 2; }`);
+    assert.equal(diagnostic, null);
+    const flags = project.manifest.exports.map(e => [e.symbol, e.fails, e.waits, e.task]);
+    assert.deepEqual(flags, [["work", true, true, false], ["later", true, false, true], ["plain", false, false, false]]);
+    runClient(project, `
+use tsonic_runtime::task::Delivery::Delivered;
+fn main() {
+    assert_eq!(library::plain(), 2);
+    assert!(library::work().is_err());
+    assert!(library::later().is_err());
+    tsonic_runtime::start::finish(async {
+        assert!(matches!(library::work()?.wait().await, Delivered(4)));
+        let task = unsafe { library::later()?.transfer() };
+        assert!(matches!(task.wait().await, Delivered(4)));
+        Ok(())
+    }).unwrap();
+}`);
+});
+
 const body = `
     let n: int32 = 0;
     try { n = await move(work); }

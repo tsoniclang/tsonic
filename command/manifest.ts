@@ -19,7 +19,7 @@ export function manifestText(manifest: RustManifest, program: string, crates: Cr
     let entries: string[] = [];
     for (let i: uint32 = 0; i < rowCount(manifest.exports); i += 1) {
         const row = rowAt(manifest.exports, i);
-        const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}`;
+        const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}, "task": ${row.task ? "true" : "false"}`;
         entries.add(`{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, "types": ${texts(row.types)}, ${flags} }`);
     }
     return `{

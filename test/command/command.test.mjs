@@ -5,24 +5,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { symlink } from "node:fs/promises";
 import { execute, runtime } from "../support/build.mjs";
 import { installProvider } from "../../scripts/native-command.mjs";
 import { commandPackage } from "../../scripts/command-package.mjs";
 import { application, documentation, version } from "../../libraries/tool.mjs";
 
-test("the command package finds its native files through linked script and output folders", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-command-"));
-    const scripts = join(folder, "scripts"), parent = join(folder, "deep", "inside"), link = join(folder, "link");
-    await symlink(fileURLToPath(new URL("../../scripts", import.meta.url)), scripts, "dir");
-    mkdirSync(parent, { recursive: true });
-    await symlink(parent, link, "dir");
-    execFileSync(process.execPath, [join(scripts, "command-package.mjs"), join(link, "package")], { timeout: 60_000 });
-    const bytes = await import(join(parent, "package/src/backend/libraries/bytes.mjs"));
-    assert.equal(bytes.input, (await import("../../libraries/bytes.mjs")).input);
-});
-
-function project(folder) {
+function project(folder, library = false) {
     function write(path, text) {
         const file = join(folder, path);
         mkdirSync(dirname(file), { recursive: true });
@@ -33,9 +21,7 @@ function project(folder) {
 name="app"
 version="0.1.0"
 edition="2024"
-[[bin]]
-name="app"
-path="out/rust/main.rs"
+${library ? '[lib]\npath="out/rust/lib.rs"' : '[[bin]]\nname="app"\npath="out/rust/main.rs"'}
 [dependencies]
 tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 calc={path="math",package="reader-math"}
@@ -405,6 +391,22 @@ function commandResult(command, cwd, action, status) {
     assert.equal(run.status, status, report);
     return report;
 }
+
+test("the manifest distinguishes async entries, returned tasks and ordinary values", async () => {
+    for (const command of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust export flags "));
+        const write = project(root, true);
+        const exports = { "src/main.ts": ["work", "later", "plain"] };
+        write("tsonic.json", JSON.stringify({ targets: { rust: { exports } } }));
+        write("src/main.ts", `export async function work(): Task<int32> { return 4; }
+export function later(): Task<int32> { return work(); }
+export function plain(): int32 { return 2; }`);
+        commandResult(command, root, "build", 0);
+        const data = JSON.parse(readFileSync(join(root, "out/rust/manifest.json"), "utf8"));
+        assert.deepEqual(data.exports.map(e => [e.symbol, e.fails, e.waits, e.task]),
+            [["work", true, true, false], ["later", true, false, true], ["plain", false, false, false]]);
+    }
+});
 
 // Rust HLD version rules and command project contract. The parent owns the path.
 test("workspace inheritance in a real application honors versions and the installed runtime", async () => {

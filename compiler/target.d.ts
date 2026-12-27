@@ -10,6 +10,7 @@ export interface RustExport {
     readonly types: readonly string[];
     readonly fails: boolean;
     readonly waits: boolean;
+    readonly task: boolean;
 }
 export interface RustPublicType {
     readonly name: string;
