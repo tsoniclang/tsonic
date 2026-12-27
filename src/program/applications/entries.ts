@@ -1,6 +1,7 @@
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { AggregateConstant, type Constant, FilledConstant, storedType } from "../../core/storage/constant.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../../diagnostics/codes.js";
 import { chargeSelection } from "../../diagnostics/dimensions.js";
@@ -146,16 +147,24 @@ export function aliasesOf(bindings: Bindings, headers: mut<Headers>, roots: Root
     return move(aliases);
 }
 
-// Only published layouts stop the walk. An earlier private check does not supply a public row.
-export function publishAliases(bindings: Bindings, headers: mut<Headers>, rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-    if (rows.aliases.count() === 0) return true;
+// Aliases and materialized values can outlive the private check that needed their layouts.
+// Publish the missing fields without making an initializer or a cleanup hook reachable.
+export function publishLayouts(bindings: Bindings, headers: mut<Headers>, rows: mut<ProgramRows>, roots: Roots, reports: mut<Reports>): boolean {
     let layouts = new Layouts(bindings);
+    for (let i: uint32 = 0; i < rows.constants.count(); i += 1) {
+        const value = rows.constants.at(new Id<Constant>(i));
+        if (!is<AggregateConstant | FilledConstant>(value)) continue;
+        const type = storedType(value);
+        if (type !== null && !rows.hasEvidence(type)) layouts.include(headers, type);
+    }
     for (let i: uint32 = 0; i < rows.aliases.count(); i += 1) {
         const type = rows.aliases.at(new Id<ExportedAlias>(i)).type;
         if (!rows.hasEvidence(type)) layouts.include(headers, type);
     }
-    const first = rows.aliases.at(new Id<ExportedAlias>(0));
-    const site = bindings.syntax().span(first.origin.node);
+    if (layouts.count() === 0) return true;
+    const first = rows.aliases.count() === 0 ? bindings.syntax().file(roots.positions.at(0)).root()
+        : rows.aliases.at(new Id<ExportedAlias>(0)).origin.node;
+    const site = bindings.syntax().span(first);
     let promises = new Promises();
     for (let i: uint32 = 0; i < layouts.count(); i += 1) {
         if (!layouts.components(headers, site, rows, reports)) return false;

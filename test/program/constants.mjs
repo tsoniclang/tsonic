@@ -101,6 +101,19 @@ function constantFailureTests(check, accepted) {
 }
 
 function constantEvaluationTests(client, check, accepted) {
+    test("a list evaluated only at compile time publishes its element layout once without its helper", () => {
+        const program = accepted(check({ "entry.ts": `
+            class Item implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }
+            const row: Item[] = [new Item(1), new Item(3)];
+            function sum(): int32 { return row[0].n + row[1].n; }
+            const result = sum();
+            export function run(): int32 { return result; }
+        ` }));
+        assert.equal(client().moduleConstantCount(program), 2);
+        assert.equal(client().classCount(program), 1);
+        assert.equal(client().instanceCount(program), 1);
+    });
+
     test("early static calls use closed helpers and later calls reuse the same proof", () => {
         const program = accepted(check({ "entry.ts": `
             type size = string;
