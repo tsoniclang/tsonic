@@ -557,6 +557,8 @@ Use both public links for absence with `Unknown | null` and lists. Check the res
 
 The stand-in in `describe.test.mjs` keeps the rules of part 11 that the reader can break: an id is used once and declared before a fact names it, no kind comes twice, a member follows its class, every operation has `requires` and `thread`. It runs with these limits and with everything switched on.
 
+In `test/libraries/foreign.test.mjs` give an opaque `Deque<T>` numbered values with a traced hook. Pop one before exit. Try a retained sequence whose close fails. Require `JS_PROVIDER` at the native class and no output in both cases. A plain `Camera` must still work.
+
 The files are in [part 8](08-tests.md#1-files).
 
 ## Kernels
