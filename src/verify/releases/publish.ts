@@ -9,7 +9,7 @@ import { Action, type ActionId, type Always, always, ByFlag, Conditional, EndRem
 import { type Facts, Frame, FrameDelivery, FrameDetails, frameError, frameExhausted, frameRequest, frameValue, OperationFacts,
     type Outcome, type Prefix, Use, UseDetails } from "../../core/bodies/verified.js";
 import { endUses, type OperandUse, orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
-import { type Answer, type Context, FailedEnd, Impossible, Paused, Possible, Replace, ResolvedEffect, Route,
+import { type Answer, type Context, FailedEnd, Impossible, NoSuchOutcome, Paused, Possible, Replace, ResolvedEffect, Route,
     type RouteId, Shorten, Start, type StartId, type WaitingId } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -176,7 +176,7 @@ export class Publication {
 
     private action(this: mut<Publication>, section: Section, work: Work, next: ActionId | null, canFail: boolean): ActionId {
         const id = new Id<Action>(this.facts.actions.count());
-        const failure: Answer = canFail ? this.failure(section, id, next) : new Impossible(this.facts.proofs.add(new ResolvedEffect()));
+        const failure: Answer = canFail ? this.failure(section, id, next) : new Impossible(this.facts.proofs.add(is<Install | Select>(work) ? new NoSuchOutcome() : new ResolvedEffect()));
         const changes = this.changes.atAction(this.facts, section.point, id, work);
         this.points.append(section.point);
         return this.facts.actions.add(new Action(section.scope, work, next, failure, changes));
