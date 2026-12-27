@@ -1,10 +1,11 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
 import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { type Action, type ActionId, IfReady, RunEnd } from "../../core/bodies/release.js";
+import { type Action, type ActionId, type FlagChange, IfReady, RunEnd } from "../../core/bodies/release.js";
 import { type Facts, type Frame, frameError, frameExhausted, frameRequest, frameValue, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
 import { Paused, Possible, ResumeWaiting, type Start, type StartId, Suspend, type WaitingId } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
@@ -147,7 +148,26 @@ function ordered(checked: Verified, site: OperationId | ActionId): boolean {
     return true;
 }
 
+// A conditional change may read the old value of a flag which is
+// assigned unconditionally at the cut. It may not depend on another guard.
+function validChanges(facts: Facts): boolean {
+    let guarded = new PairIndex();
+    let read = new PairIndex();
+    for (let i: uint32 = 0; i < facts.changes.count(); i += 1) {
+        const change = facts.changes.at(new Id<FlagChange>(i));
+        const guard = change.unless;
+        if (guard === null) continue;
+        const at = change.at;
+        const cut = is<Id<Action>>(at) ? facts.starts.count() + at.position : at.position;
+        guarded.insert(cut, change.flag.position, 1);
+        read.insert(cut, guard.position, 1);
+        if (guarded.lookup(cut, guard.position) !== null || read.lookup(cut, change.flag.position) !== null) return false;
+    }
+    return true;
+}
+
 export function validEvidence(checked: Verified): boolean {
+    if (!validChanges(checked.facts)) return false;
     const facts: borrow<Facts> = checked.facts;
     for (let i: uint32 = 0; i < facts.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);

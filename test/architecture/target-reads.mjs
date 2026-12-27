@@ -192,11 +192,13 @@ allow("program/targets/releasing", "Releasing releasedElement");
 const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
-        entryId constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
+        constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
     ["Verified", words(`body at block start route action release remaining field replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
-        live frame uses conversion request prefix state project`)],
+        live frame uses conversion request prefix state project blockCount startCount routeCount actionCount releaseCount remainingCount
+        fieldCount replacementCount flagCount changeCount exitCount proofCount closingCount waitingCount supportCount livePlaceCount
+        frameRowCount deliveryCount useCount prefixRowCount sourceCount`)],
     ["Body", words(`inputs captures result root rootScope error row operation at slot place step taken member capture element
         slotCount operationCount scopeCount loopCount placeCount`)],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],

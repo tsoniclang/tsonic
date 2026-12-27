@@ -1,7 +1,7 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Edge, wayLeft } from "../../../src/core/bodies/edge.js";
-import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, type Flag, type FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
+import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, Flag, FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
 import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, None, Outcome, Use, UseDetails, useRead, useTake, usePut, useEnd, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
 import { AfterLoop, type Answer, Breaking, Closer, Closing, ClosingBody, Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
     type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
@@ -506,4 +506,17 @@ export function indexedUses(change: string): boolean {
     f.actionUses.append(f.pool.run(ends));
     const checked = new Verified(move(body), move(f));
     return validEvidence(checked);
+}
+
+export function guardedChanges(cycle: boolean): boolean {
+    let facts = ticketFacts();
+    const at = new Id<Start>(0);
+    const first = new Id<Flag>(0);
+    const second = new Id<Flag>(1);
+    const left = facts.changes.add(new FlagChange(at, second, first, true));
+    const right = facts.changes.add(new FlagChange(at, cycle ? first : null, second, true));
+    facts.flags.add(new Flag(rootScope(), false, facts.pool.single(left)));
+    facts.flags.add(new Flag(rootScope(), false, facts.pool.single(right)));
+    const code = new Verified(ticketBody(), move(facts));
+    return validEvidence(code);
 }

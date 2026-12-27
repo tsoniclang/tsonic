@@ -90,7 +90,7 @@ function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, han
     let rule = new Loans(course, owners.records, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body, owners.conditions);
     if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) return false;
-    rule.finish();
+    move(rule).finish();
     return true;
 }
 

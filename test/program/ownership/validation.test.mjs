@@ -104,3 +104,8 @@ test("P5 checks the index read before both the incoming transfer and old end", (
         refused(() => client.indexedUses(change), change);
     }
 });
+
+test("P6 a guard at one start may change only unconditionally at that start", () => {
+    assert.equal(client.guardedChanges(false), true);
+    assert.equal(client.guardedChanges(true), false);
+});
