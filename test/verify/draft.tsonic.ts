@@ -295,7 +295,7 @@ export function awaits(draft: mut<Draft>, result: uint32 | null, task: uint32): 
 // `known` is the number of a closure that the value is known to be.
 export function callValue(draft: mut<Draft>, result: uint32 | null, callee: uint32, known: uint32 | null): void {
     const body = known === null ? null : new Id<ClosureKey>(known);
-    call(draft, result === null ? null : slotAt(result), new ValueTarget(slotAt(callee), body));
+    call(draft, result === null ? null : slotAt(result), new ValueTarget(slotAt(callee), body, false));
 }
 
 export function capture(draft: mut<Draft>, type: uint32, content: string): void {
