@@ -155,6 +155,7 @@ test("clients sharing a runtime resolve the same local fault number in their own
             files: [
                 { path: "generated/M0.cs", text: `namespace Tsonic.Generated;
 internal static class M0 {
+    private static class C0 { }
     internal const uint SiteBase = 0U;
     internal const uint SiteCount = 1U;
     internal static Fault.Site CheckSite(uint id) => id == SiteBase ? new(3, 1, "probe.ts", ${line}, 1)

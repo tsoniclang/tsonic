@@ -31,7 +31,7 @@ function stage(cwd,row,group) {
         let source = scoped(file.text,local);
         source = source.replace(/^    internal const uint SiteBase = ([^;]+);$/m, (_,base) => {
             const prior = group.tables.at(-1);
-            group.tables.push("C" + row.id + ".M0");
+            group.tables.push("global::" + local + ".M0");
             const value = prior ? prior + ".SiteBase + " + prior + ".SiteCount" : base;
             return "    internal const uint SiteBase = " + value + ";";
         });
