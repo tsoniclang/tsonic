@@ -350,6 +350,7 @@ def received[T: Movable, F: Deinitable & Movable = NoneType](mut head: Head, mut
     return taketask[T, F](head.inner.unsafe_take(), loop)
 
 
+@always_inline
 def arrived(mut head: Head, mut loop: Loop) raises Failure -> Optional[Address]:
     """The sequence, if it has an item. After its end or an error it is gone."""
     # The next transition consumes the suspended sequence head.
