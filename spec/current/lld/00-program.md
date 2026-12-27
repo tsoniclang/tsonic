@@ -11,7 +11,7 @@
 | core/storage/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
 | core/storage/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
 | core/storage/constant | Constant and component storage, including sparse changes and callable identities | evaluating a constant |
-| core/storage/origin | Syntax site and role, projected to module offsets at publication | diagnostics |
+| core/storage/origin | Syntax site and role, with the source expression for a pattern bound, projected to module offsets at publication | diagnostics |
 | core/storage/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/storage/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/operations/transfer | Transfer, copy, lending, replacement and address stability | |

@@ -1,3 +1,12 @@
+import { EndRemaining, Lose, RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
+import { endType, endUses } from "../../../src/core/bodies/uses.js";
+import { Facts, neverFails, useEnd } from "../../../src/core/bodies/verified.js";
+import { Value } from "../../../src/core/bodies/ways.js";
+import type { Place } from "../../../src/core/storage/place.js";
+import { patternOrigin, roleWritten } from "../../../src/core/storage/origin.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import type { Node } from "../../../src/syntax/nodes/node.js";
+import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js";
 import { Id } from "../../../src/base/identity/id.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { is, type uint32 } from "../../../src/platform/core.js";
@@ -6,7 +15,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { ById, ByName, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
-import { ticketProgram } from "./ticket.tsonic.js";
+import { ticketBody, ticketProgram } from "./ticket.tsonic.js";
 
 function rejects(choice: Choice, reason: string): boolean {
     const program = ticketProgram();
@@ -85,4 +94,28 @@ export function selectedHook(): boolean {
         if (is<Id<ExternalKey>>(id) && id.position === 4 && row.reason === "External") ends += 1;
     }
     return hooks === 1 && ends === 1;
+}
+
+// Isolate one action at a time. No release row or exported result can supply the answer.
+export function implicitEnds(): boolean {
+    const body = ticketBody();
+    let facts = new Facts(neverFails);
+    const source = new Id<Slot>(0);
+    const ticket = body.slot(source).type;
+    const lost = endType(body, facts, new Lose(new Value(source, ticket, ownedPassing)));
+    if (lost === null || !lost.same(ticket)) return false;
+    if (endType(body, facts, new Lose(new Value(source, ticket, readPassing))) !== null) return false;
+    const parts = facts.parts.add(new RemainingParts(source, new Whole(), reverseDeclaration));
+    const remaining = endType(body, facts, new EndRemaining(parts));
+    if (remaining === null || !remaining.same(ticket)) return false;
+    const uses = endUses(new Id<Place>(0));
+    return rowCount(uses) === 1 && rowAt(uses, 0).action.same(useEnd);
+}
+
+export function patternSite(): boolean {
+    const pattern = new Id<Node>(8);
+    const value = new Id<Node>(13);
+    const row = patternOrigin(pattern, value);
+    const source = row.patternSource;
+    return row.node.same(pattern) && row.role.same(roleWritten) && source !== null && source.same(value);
 }

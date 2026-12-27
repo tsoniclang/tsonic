@@ -3,7 +3,8 @@ import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { Application } from "../../../core/bodies/function.js";
-import type { Release } from "../../../core/bodies/release.js";
+import type { Action } from "../../../core/bodies/release.js";
+import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
 import { Yield } from "../../../core/operations/control.js";
@@ -308,8 +309,10 @@ class Discovery {
             const use = new UseSite(row.origin, at.home, new Source(row.origin, i), number, id);
             this.operation(context, body, row.operation, use, form.waits && form.yields);
         }
-        for (let i: uint32 = 0; i < verified.releaseCount(); i += 1) {
-            this.put(verified.release(new Id<Release>(i)).type, end, at);
+        for (let i: uint32 = 0; i < verified.actionCount(); i += 1) {
+            const work = verified.action(new Id<Action>(i)).work;
+            const type = endType(body, verified.facts, work);
+            if (type !== null) this.put(type, end, at);
         }
         const result = body.result;
         if (form.waits && !form.yields && result !== null && result.content.owned()) this.put(result.type, end, at);

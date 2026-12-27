@@ -1,7 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
-import { mutablePassing, ownedPassing, type PassingMode, readPassing } from "../../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { ArrayBuild, ClosureBuild, Complete, InterfaceBuild, Widen } from "../operations/build.js";
 import { Call } from "../operations/call.js";
 import { Background } from "../operations/control.js";
@@ -14,7 +14,7 @@ import type { PlaceId, Taken } from "../storage/place.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { Body } from "./body.js";
 import { type InputSink, partSlots, resultOf, returnedTo, type SlotInput, visitIndices, visitInputs } from "./inputs.js";
-import { type ActionId, EndRemaining, Lose, RunEnd } from "./release.js";
+import { type ActionId, EndRemaining, Lose, RunEnd, type Work } from "./release.js";
 import { Callee, type Facts, None, type Recipient, type Subject, Thread, type UseAction,
     useChange, useEnd, useLend, usePut, useRead, useTake } from "./verified.js";
 import { Value } from "./ways.js";
@@ -116,11 +116,30 @@ export function orderedUses(body: Body, id: OperationId): List<OperandUse> {
     return move(uses);
 }
 
+// The generated paths used before installation have only field steps.
+export function endUses(place: PlaceId): List<OperandUse> {
+    let uses = createList<OperandUse>();
+    appendRow(uses, new OperandUse(useEnd, place, new None(), ownedPassing));
+    return move(uses);
+}
+
+export function endType(body: Body, facts: Facts, work: Work): TypeId | null {
+    if (is<RunEnd>(work)) return facts.releases.at(work.step).type;
+    if (is<EndRemaining>(work)) return body.slot(facts.parts.at(work.parts).source).type;
+    if (!is<Lose>(work)) return null;
+    const lost = work.result;
+    return is<Value>(lost) && lost.mode.owned() ? lost.type : null;
+}
+
 // Write already names the Put performed by Install. Select reads only a presence flag.
 export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<OperandUse> {
+    const work = facts.actions.at(id).work;
+    if (is<RunEnd>(work)) {
+        const place = facts.releases.at(work.step).place;
+        if (body.place(place).steps.count === 0) return endUses(place);
+    }
     let uses = createList<OperandUse>();
     let out = new Accesses(body, null, uses);
-    const work = facts.actions.at(id).work;
     if (is<RunEnd>(work)) {
         const place = facts.releases.at(work.step).place;
         visitIndices(out, body.rows, place);
