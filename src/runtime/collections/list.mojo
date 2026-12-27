@@ -5,7 +5,7 @@ from std.os import abort
 from std.traits import is_trivially_movable
 
 from .fault import Failure, bounds
-from .place import Change, Planned, Read, endvalue, forget, takefrom
+from .place import Change, Planned, Read, endvalue, exchangeplace, forget, takefrom
 from .slice import viewarray
 
 
@@ -40,6 +40,11 @@ def removeat[T: Movable](mut list: List[T], at: UInt32, place: StaticString) rai
     if Int(at) >= len(list):
         raise bounds(place)
     return list.pop(Int(at))
+
+
+def drainlist[T: Movable](ref list: List[T]) -> List[T]:
+    """Keep the reservation even when ending an element fails."""
+    return exchangeplace(list, List[T](capacity=list.capacity()))
 
 
 def clearplanned[T: Planned](mut list: List[T]) raises T.Error:

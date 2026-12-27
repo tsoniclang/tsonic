@@ -195,6 +195,7 @@ export const runtimeReleasearray = new RuntimeName(placeFile, "releasearray", fa
 
 export const runtimePoplast = new RuntimeName(listFile, "poplast", false);
 export const runtimeRemoveat = new RuntimeName(listFile, "removeat", true);
+export const runtimeDrainlist = new RuntimeName(listFile, "drainlist", false);
 export const runtimeClearplanned = new RuntimeName(listFile, "clearplanned", false);
 export const runtimeResizelist = new RuntimeName(listFile, "resizelist", false);
 export const runtimeResizeplanned = new RuntimeName(listFile, "resizeplanned", false);
@@ -235,6 +236,7 @@ export const runtimePutentry = new RuntimeName(mapFile, "putentry", false);
 export const runtimePutplanned = new RuntimeName(mapFile, "putplanned", false);
 export const runtimeStepmap = new RuntimeName(mapFile, "stepmap", false);
 export const runtimeClearentries = new RuntimeName(mapFile, "clearentries", false);
+export const runtimeDrainmap = new RuntimeName(mapFile, "drainmap", false);
 export const runtimeClearmap = new RuntimeName(mapFile, "clearmap", false);
 export const runtimeReleasemap = new RuntimeName(mapFile, "releasemap", false);
 export const runtimePresent = new RuntimeName(mapFile, "Present", false);

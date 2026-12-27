@@ -3,7 +3,7 @@
 from .fault import Failure, missingkey
 from .list import checkedcount
 from .block import Releases, addressof
-from .place import Around, Planned, fillplace, forget, takefrom, takeoption
+from .place import Around, Planned, exchangeplace, fillplace, forget, takefrom, takeoption
 
 comptime MapKey = Hashable & Equatable & Copyable & Deinitable
 
@@ -214,13 +214,15 @@ struct OrderedMap[K: MapKey, V: AnyType](
         return self.values.unsafe_get(entry).unsafe_take()
 
     def last(mut self) -> Optional[Self.V] where conforms_to(Self.V, Movable):
-        """Removes the last entry, for a release in this order. The table is wrong until `empty`."""
-        while len(self.keys) > 0:
-            var key = self.keys.pop()
+        """The caller has finished the previous value. End its key before taking the next value."""
+        if len(self.keys) > len(self.values):
+            _ = self.keys.pop()
+        while len(self.values) > 0:
             var value = self.values.pop()
             _ = self.hashes.pop()
-            if key is not None:
+            if value is not None:
                 return value^
+            _ = self.keys.pop()
             nothingleft(value^)
         return None
 
@@ -269,9 +271,22 @@ def putplanned[K: MapKey, V: Planned](mut map: OrderedMap[K, V], var key: K, var
         update^.install()
 
 
+def drainmap[K: MapKey, V: Movable](ref map: OrderedMap[K, V]) -> OrderedMap[K, V]:
+    """Keep room for a refill while the release loop owns the detached entries."""
+    var empty = OrderedMap[K, V]()
+    empty.keys.reserve(map.keys.capacity())
+    empty.values.reserve(map.values.capacity())
+    empty.hashes.reserve(map.hashes.capacity())
+    empty.table = List[Int](length=len(map.table), fill=free)
+    return exchangeplace(map, empty^)
+
+
 def stepmap[K: MapKey, V: Movable](ref map: OrderedMap[K, V], mut releases: Releases, step: UInt32):
     """The last entry first. The part is one more than the number of entries that are left."""
     var left = len(map.keys) if releases.part == 0 else Int(releases.part) - 1
+    if releases.part != 0:
+        # The child has ended on either route. Its key still occupies this row.
+        _ = exchangeplace(map.keys.unsafe_get(left), Optional[K](None))
     # The release cursor skips holes and visits each live row once.
     while left > 0 and map.keys.unsafe_get(left - 1) is None:
         left -= 1

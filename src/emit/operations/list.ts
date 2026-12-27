@@ -10,7 +10,7 @@ import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtE
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
 import { runtimeAppendarray, runtimeBeginsuffix, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist, runtimeCheckindex, runtimeSplitcheck, runtimeClearentries, runtimeClearmap,
-    runtimeClearplanned, runtimeExchangeat, runtimeExchangeplace, type RuntimeName, runtimePartfrom, runtimePartof, runtimePoplast,
+    runtimeClearplanned, runtimeDrainlist, runtimeDrainmap, runtimeExchangeat, type RuntimeName, runtimePartfrom, runtimePartof, runtimePoplast,
     runtimeRemoveat, runtimeResizecut, runtimeResizelist, runtimeResizeplanned } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
@@ -20,13 +20,12 @@ import { runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapte
 import { deviceBound } from "../adapters/checks.js";
 import { maybeValue } from "../values/arm.js";
 import { planned, released } from "../releases/ending.js";
-import { binary, type ExpressionId, integer, invoke0, method0, method1, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, method0, method1 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { counted, plainInvoke, viewed } from "../adapters/view.js";
 import { devicePart } from "../adapters/slice.js";
 import { input, inputType, operand, plainCall } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
-import { valueType } from "../types/typing.js";
 
 // Int(n) of the input at this position.
 function size(frame: mut<Frame>, source: Source, operation: Call, position: uint32): ExpressionId {
@@ -69,10 +68,7 @@ function clear(frame: mut<Frame>, source: Source, operation: Call): ExpressionId
     const place = input(frame, source, operation, 0);
     if (!frame.link.layout.releasing.has(element)) return keyed ? runtimeCall(frame.link, runtimeClearentries, place) : method0(frame.link.tree, place, "clear");
     if (planned(frame.link, element)) return runtimeCall(frame.link, keyed ? runtimeClearmap : runtimeClearplanned, place);
-    const form = valueType(frame.link, type);
-    const callee = typeValue(frame.link.tree, form);
-    const empty = invoke0(frame.link.tree, callee);
-    const old = runtimeCall2(frame.link, runtimeExchangeplace, place, empty);
+    const old = runtimeCall(frame.link, keyed ? runtimeDrainmap : runtimeDrainlist, place);
     return released(frame.link, type, old, frame.loop);
 }
 

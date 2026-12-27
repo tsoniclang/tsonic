@@ -3,11 +3,11 @@ from std.hash import Hasher
 from std.memory import ArcPointer
 from std.sys import argv, exit
 from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, putbits, takearm, unionarm, widearm
-from tsonic_runtime.block import Box, Releases, freeblock, makeblock
+from tsonic_runtime.block import Box, Releases, addressof, freeblock, makeblock, placeat
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.list import appendone, appendlist, beginsuffix, checkedcount, insertone, clearplanned, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
+from tsonic_runtime.list import appendone, appendlist, beginsuffix, checkedcount, insertone, clearplanned, drainlist, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
 from tsonic_runtime.map import (OrderedMap, Present, clearmap, excludekey, getcopy, includekey, needentry, nothingleft, putentry, putplanned,
-    releasemap)
+    drainmap, releasemap, stepmap)
 from tsonic_runtime.place import *
 from tsonic_runtime.position import *
 from tsonic_runtime.slice import checkedelement, exchangeat, firstpart, partfrom, partof, secondpart, splitcheck, readview, viewarray, viewlist
@@ -383,6 +383,102 @@ def unknowns(mut r: Report):
     r.same(unknownnumber[DType.int8](numbervalue(Int64(700))) is None, True)
 
 
+struct Key(Hashable, Equatable, Copyable):
+    var id: Int32
+    var report: Pointer[Report, MutUntrackedOrigin]
+
+    def __init__(out self, id: Int32, mut r: Report):
+        self.id = id
+        self.report = Pointer(to=r).unsafe_origin_cast[MutUntrackedOrigin]()
+
+    def __init__(out self, *, copy: Self):
+        self.id = copy.id
+        self.report = copy.report
+
+    def __eq__(self, other: Self) -> Bool:
+        return self.id == other.id
+
+    def __hash__[H: Hasher](self, mut hasher: H):
+        self.id.__hash__(hasher)
+
+    def __deinit__(deinit self):
+        self.report[].order += "k" + String(self.id) + " "
+
+
+def stepped(var map: OrderedMap[Key, Owner]) raises Failure:
+    var at = makeblock(map^)
+    var steps = Releases(addressof(at[]), 1)
+    while True:
+        if steps.step == 1:
+            stepmap(at[], steps, 2)
+        else:
+            try:
+                takefrom(placeat[Owner](steps.at)).release()
+            except failure:
+                steps.fail(failure^)
+        if not steps.advance():
+            break
+    freeblock(at)
+    steps.finish()
+
+
+def clearowners(mut r: Report, bystep: Bool) raises Failure:
+    var map = OrderedMap[Key, Owner]()
+    map.reserve(32)
+    var capacity = map.hashes.capacity()
+    var slots = len(map.table)
+    try:
+        for i in range(1, 5):
+            putplanned(map, Key(Int32(i), r), Owner(Int32(i), r))
+        takeoption(map.take(Key(2, r))).release()
+        r.ordered("k2 k2 2 ")
+        try:
+            if bystep:
+                stepped(drainmap(map))
+            else:
+                clearmap(map)
+            r.same(True, False)
+        except failure:
+            r.text(failure.text, "three")
+        r.ordered("4 k4 3 k3 1 k1 ")
+        r.same(map.count(), 0)
+        r.same(map.hashes.capacity(), capacity)
+        r.same(len(map.table), slots)
+        for i in range(4, 36):
+            putplanned(map, Key(Int32(i), r), Owner(Int32(i), r))
+        r.same(map.hashes.capacity(), capacity)
+        r.same(len(map.table), slots)
+        stepped(drainmap(map))
+        r.same(map.keys.capacity(), capacity)
+        r.same(map.values.capacity(), capacity)
+        r.same(len(map.table), slots)
+        r.order = String("")
+    finally:
+        releasemap(map^)
+
+
+def clearitems(mut r: Report) raises Failure:
+    var items = List[Owner](capacity=32)
+    var capacity = items.capacity()
+    try:
+        items.append(Owner(3, r))
+        try:
+            releaselist(drainlist(items))
+            r.same(True, False)
+        except failure:
+            r.text(failure.text, "three")
+        r.ordered("3 ")
+        r.same(items.capacity(), capacity)
+        for i in range(32):
+            items.append(Owner(1, r))
+        r.same(items.capacity(), capacity)
+        releaselist(drainlist(items))
+        r.same(items.capacity(), capacity)
+        r.order = String("")
+    finally:
+        releaselist(items^)
+
+
 def blocks(mut r: Report):
     var box = Box(String("a text in a block of its own, which is long enough"))
     box.at() += "!"
@@ -396,6 +492,7 @@ def main():
         _ = checkedcount(Int(0xffffffff) + 1)
     var r = Report()
     try:
+        clearowners(r, False); clearowners(r, True); clearitems(r)
         places(r); lists(r); failedreleases(r); maps(r); collisions(r); refill(r); positions(r); texts(r); unknowns(r); blocks(r)
     except failure:
         print("failed", failure.text, failure.place)
