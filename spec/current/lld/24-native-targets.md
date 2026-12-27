@@ -8,6 +8,7 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
 | program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
@@ -147,9 +148,9 @@ The producer closes exactly once from its current state. Before the first reques
 
 Read the receiver, stores and symbolic intervals below with their producing operations. Give exact ids and endpoints. A failed construction proof permits no grouping.
 
-The receiver is the original Begin result in the constructor result slot. In `constructor(x:int32){this.x=x;}` use that receiver. Absence of such a Begin means no construction. Reject conflicting roots.
+Read `Instance.form.receiver` independently of grouping. The receiver is the original Begin result in the constructor result slot. In `constructor(x:int32){this.x=x;}` use that receiver. Absence of such a Begin means no construction. Reject conflicting roots.
 
-A complete construction run consists of a Begin, contiguous first stores to distinct direct fields covering the object and its matching Complete in one block. Read operation ids and field positions in execution order. If the proof fails, use the separate operations. In `const p:Pair={ b:f(), a:g() }` keep f before g.
+A complete construction run consists of a Begin, contiguous first stores to distinct direct fields covering the object and its matching Complete in one block. Ask `construction(program, code, outline, begin)` in `program/reads/construction` with the body’s existing Outline. Return null unless the Begin and all those operations are reached and every possible Replace at each write has FirstStore. Require at least one such Replace per write. Use the closed field count, including zero. A successful Construction gives `complete`, `count()` and `at(i)` returning Store with `operation` and zero-based `field`. An index outside that run is a compiler error. The proof grants no change of input or exit order. Read operation ids and field positions in execution order. If the proof fails, use the separate operations. In `const p:Pair={ b:f(), a:g() }` keep f before g.
 
 For a list pattern use `pattern(body, operation)` from `program/reads/pattern`.
 The operation must be an UnpackList in that body. Read the original count before moving any element.
