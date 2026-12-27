@@ -7,7 +7,7 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import type { Span } from "../../source/span.js";
 import type { Evidence } from "../state/evidence.js";
 import { type Entry, Journal, Misuse } from "./journal.js";
-import { Comparisons, type RequestId } from "./demands.js";
+import { compareParent, compareTransfer, Comparisons, type RequestId } from "./demands.js";
 import { Lists } from "./lists.js";
 import { everything, Points, type Recording } from "../state/recording.js";
 import { Returns } from "../state/returns.js";
@@ -69,7 +69,10 @@ export class Records {
         const request = this.comparisons.at(id.position);
         if (this.points.to(edge) !== request.point) throw new Error("Mismatched comparison predecessor");
         const from = this.points.from(edge);
-        const premise = this.comparisons.ask(from, left, right, request.kind);
+        // Independent operands cannot share the guarantee of an intact
+        // return, even if both later trace to the same call in a loop.
+        const split = request.kind.number === compareTransfer.number && left !== right;
+        const premise = this.comparisons.ask(from, left, right, split ? compareParent : request.kind);
         this.comparisons.require(id, edge, premise);
         return premise;
     }
