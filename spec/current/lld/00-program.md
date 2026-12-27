@@ -45,9 +45,6 @@
 | program/rows/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/bodies/walk` |
 | program/rows/outline | `Outline`: the blocks of a body as a tree | |
 | program/rows/operands | the constants that one operation reads | the slots, which are in `core/bodies/inputs` |
-| program/targets/selection/selection | `select` resolves entries in request order and returns the common readings | choosing exports for the caller |
-| program/rows/demand | `Demand` with its subject and site, and `DemandIndex` for membership by original program id | discovery and provider policy |
-| program/targets/selection/demand | First uses by reason and home, selected host and device instances | platform provider policy |
 | program/loans/nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
 | program/loans/place | the loan at which a place begins, and the loan that a place holds | |
 | program/loans/table | `LoanEdge`, and the edges and uses while they are collected | |
