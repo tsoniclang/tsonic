@@ -248,6 +248,23 @@ function solve(api, duplicate, lifo) {
     return data;
 }
 
+test("out-of-order comparison answers leave the intervening points unreached", async () => {
+    const api = await client, table = api.observations();
+    assert.equal(api.together(table, 257, 0, 7), true);
+    assert.equal(api.reached(table, 0), false);
+    assert.equal(api.reached(table, 256), false);
+    assert.equal(api.paired(table, 256, 0, 7), false);
+    assert.throws(() => api.pairs(table, 256));
+    assert.equal(api.enter(table, 256), true);
+    assert.equal(api.pairs(table, 256), 0);
+    assert.equal(api.singles(table, 256), 0);
+    assert.equal(api.enter(table, 257), false);
+    assert.equal(api.together(table, 0, 7, 0), true);
+    assert.equal(api.paired(table, 257, 0, 7), true);
+    assert.equal(api.paired(table, 257, 7, 0), false);
+    assert.equal(api.observed(table, 256, 0), false);
+});
+
 test("flow joins only pairs propagated together in either work order", async () => {
     const api = await client;
     for (const duplicate of [true, false]) {

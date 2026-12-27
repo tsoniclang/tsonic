@@ -1,7 +1,7 @@
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 
 export function sameFact<V>(left: Id<V> | null, right: Id<V> | null): boolean {
@@ -88,10 +88,12 @@ export class Facts<K, V> {
 // A point exists even when no operand is live. Each number within it denotes
 // one interned observation in the owning rule, including explicit absence.
 class Point {
+    reached: boolean;
     singles: PairIndex;
     pairs: PairIndex;
 
     constructor() {
+        this.reached = false;
         this.singles = new PairIndex();
         this.pairs = new PairIndex();
     }
@@ -100,32 +102,33 @@ class Point {
 // Monotone component of the walk. Facts above can be restored when leaving
 // a predecessor. A reached observation at its destination cannot be undone.
 export class Observations {
-    private points: PairIndex;
     private rows: List<Point>;
 
     constructor() {
-        this.points = new PairIndex();
         this.rows = createList<Point>();
     }
 
-    reached(point: uint32): boolean { return this.points.lookup(point, 0) !== null; }
+    reached(point: uint32): boolean {
+        return point < rowCount(this.rows) && rowAt(this.rows, point).reached;
+    }
 
+    // The rule assigns dense numbers. Propagation can reach them in any order.
     enter(this: mut<Observations>, point: uint32): boolean {
-        if (this.points.insert(point, 0, rowCount(this.rows)) !== null) return false;
-        appendRow(this.rows, new Point());
+        while (rowCount(this.rows) <= point) appendRow(this.rows, new Point());
+        let row = editRow(this.rows, point);
+        if (row.reached) return false;
+        row.reached = true;
         return true;
     }
 
-    private position(point: uint32): uint32 {
-        const index = this.points.lookup(point, 0);
-        if (index === null) throw new Error("Unreached flow point");
-        return index;
+    private at(point: uint32): borrow<Point, this> {
+        if (!this.reached(point)) throw new Error("Unreached flow point");
+        return rowAt(this.rows, point);
     }
 
     observe(this: mut<Observations>, point: uint32, fact: uint32): boolean {
         this.enter(point);
-        const index = this.position(point);
-        let row = editRow(this.rows, index);
+        let row = editRow(this.rows, point);
         return row.singles.insert(fact, 0, 0) === null;
     }
 
@@ -133,8 +136,7 @@ export class Observations {
     // at a join. In particular, (a,b) and (b,a) do not imply (a,a).
     together(this: mut<Observations>, point: uint32, left: uint32, right: uint32): boolean {
         this.enter(point);
-        const index = this.position(point);
-        let row = editRow(this.rows, index);
+        let row = editRow(this.rows, point);
         if (row.pairs.insert(left, right, 0) !== null) return false;
         row.singles.insert(left, 0, 0);
         row.singles.insert(right, 0, 0);
@@ -142,18 +144,16 @@ export class Observations {
     }
 
     observed(point: uint32, fact: uint32): boolean {
-        const index = this.points.lookup(point, 0);
-        return index !== null && rowAt(this.rows, index).singles.lookup(fact, 0) !== null;
+        return this.reached(point) && rowAt(this.rows, point).singles.lookup(fact, 0) !== null;
     }
 
     paired(point: uint32, left: uint32, right: uint32): boolean {
-        const index = this.points.lookup(point, 0);
-        return index !== null && rowAt(this.rows, index).pairs.lookup(left, right) !== null;
+        return this.reached(point) && rowAt(this.rows, point).pairs.lookup(left, right) !== null;
     }
 
-    singleCount(point: uint32): uint32 { return rowAt(this.rows, this.position(point)).singles.count(); }
-    singleAt(point: uint32, index: uint32): uint32 { return rowAt(this.rows, this.position(point)).singles.leftAt(index); }
-    pairCount(point: uint32): uint32 { return rowAt(this.rows, this.position(point)).pairs.count(); }
-    leftAt(point: uint32, index: uint32): uint32 { return rowAt(this.rows, this.position(point)).pairs.leftAt(index); }
-    rightAt(point: uint32, index: uint32): uint32 { return rowAt(this.rows, this.position(point)).pairs.rightAt(index); }
+    singleCount(point: uint32): uint32 { return this.at(point).singles.count(); }
+    singleAt(point: uint32, index: uint32): uint32 { return this.at(point).singles.leftAt(index); }
+    pairCount(point: uint32): uint32 { return this.at(point).pairs.count(); }
+    leftAt(point: uint32, index: uint32): uint32 { return this.at(point).pairs.leftAt(index); }
+    rightAt(point: uint32, index: uint32): uint32 { return this.at(point).pairs.rightAt(index); }
 }
