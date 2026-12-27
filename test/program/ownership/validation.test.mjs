@@ -25,3 +25,16 @@ test("P1 checks the body domains before reading a row, even in a dead block", ()
         assert.equal(client.localRows(bad), false, bad);
     }
 });
+
+test("P1 follows constant values without forbidding shared components or recursive type references", () => {
+    for (const good of ["dag", "forward", "sparse", "deep"]) assert.equal(client.constantGraph(good), true, good);
+    for (const bad of ["self", "cycle", "element cycle", "bad child", "bad change", "repeated position",
+        "descending", "open", "missing function"]) assert.equal(client.constantGraph(bad), false, bad);
+});
+
+test("P1 checks every applied signature including receiver and result binding", () => {
+    assert.equal(client.method("intact"), true);
+    for (const bad of ["wrong owner", "receiver", "input", "mode", "arity", "result", "access", "origins"]) {
+        assert.equal(client.method(bad), false, bad);
+    }
+});
