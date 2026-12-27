@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
 
@@ -60,7 +60,7 @@ test("the prepared SDK inspector works without invoking csc in check or build", 
     const invoke = (action,env) => spawnSync(process.execPath,[command,action],{cwd,env,encoding:"utf8",timeout:60000});
     const tools = mkdtempSync(join(tmpdir(),"traced sdk "));
     writeFileSync(join(tools,"dotnet"),'#!/bin/sh\nprintf "%s\\n" "$1" >> "$CALLS"\nPATH="$ORIGINAL" exec dotnet "$@"\n',{mode:0o755});
-    const env = {...process.env, TSONIC_CSHARP_RUNTIME:runtime, ORIGINAL:process.env.PATH,
+    const env = {...process.env, TSONIC_CSHARP_RUNTIME:relative(cwd,runtime), ORIGINAL:process.env.PATH,
         CALLS:join(cwd,"calls"),PATH:tools+delimiter+process.env.PATH};
     assert.equal(invoke("new",env).status,0);
     application(cwd);
