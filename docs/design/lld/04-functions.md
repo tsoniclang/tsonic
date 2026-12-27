@@ -339,12 +339,17 @@ while (true) {
 
 **Synchronous consumer.** Construct part 24 Frames once per selection.
 Read walk for this Loop. Supply running only while delivering to a
-synchronous consumer. With walk and a round expressible as a CLR local
-function, pass that function to the cursor. For `for(const n of xs)
-sum += n;` write `bool Take(int n) { sum += n; return true; }` and
-`xs.Walk(Take);`. Retain the checked Advance protection and end block.
-Deliver into the original slot. A normal round or continue completes
-its actions and step before returning true.
+synchronous consumer. With walk, use a CLR local function only for a
+scalar round with local bindings, no calls, no failing operations
+and an empty step. For `for(const n of xs) sum += n;` write
+`bool Take(int n) { sum += n; return true; }`. Only a fresh native
+producer with a relay takes the delegate `xs.Walk(Take)`. Test the
+actual cursor at request, including one from a field or parameter.
+Otherwise use ordinary requests and call Take directly on a delivered
+item. This avoids delegate dispatch per item in a simple loop.
+Retain the checked Advance protection and end block. Deliver into the
+original slot. A normal round or continue completes its actions before
+returning true.
 
 A break for this loop can return false after its round cleanup. The
 cursor remains parked for the consumer's checked RunEnd. Keep the
