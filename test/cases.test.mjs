@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emittedCases, localCases, projectsOf } from "./support/emission.mjs";
+import { emittedCases, localCases, projectsOf, signatureOutcome } from "./support/emission.mjs";
 import { engine as compiler, runAll } from "./support/adapter.mjs";
 import { immediate } from "./support/immediate.mjs";
 import { refusedByMojo } from "./support/join.mjs";
-import { signatures } from "./support/signatures.mjs";
+import { refusedSignatures, signatures } from "./support/signatures.mjs";
 
 // The cases and their runner belong to the repository of the shared compiler.
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
@@ -64,6 +64,16 @@ test("every accepted case with an entry has an output, and Mojo accepts those th
     context.diagnostic(Object.entries(counts).map(([name, count]) => count + " " + name).join(", ") + ", " + built.count + " outputs without a call built");
     assert.equal([...wrong, ...built.wrong].length, 0, [...wrong, ...built.wrong].join("\n"));
     assert.ok(built.count > 0);
+});
+
+test("shared refuses every excluded signature at the slice that needs an owner", context => {
+    assert.ok(refusedSignatures.length > 0);
+    for (const { name, source, expected } of refusedSignatures) {
+        const { refused } = signatureOutcome(source);
+        assert.ok(expected.length > 0, name);
+        assert.deepEqual(refused?.map(({ code, module, start, end }) => ({ code, module, start, end })), expected, name);
+    }
+    context.diagnostic(refusedSignatures.length + " signatures refused");
 });
 
 test("Mojo accepts each kind of type in each place of a signature", context => {

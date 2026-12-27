@@ -42,6 +42,10 @@ function emitted(program, positions) {
     return { project: { ...project, files: boundaryFiles(project.files, used) }, diagnostic };
 }
 
+export function signatureOutcome(source) {
+    return outcomeOf(api, api.checkSource(build(api, projectOf({ source, library: true }))));
+}
+
 // The projects of an accepted case. A target refuses two functions with one name in one output, so the second one has an output of
 // its own.
 export function projectsOf(content) {
