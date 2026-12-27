@@ -294,7 +294,21 @@ export class Link {
 
     // A function in the module with the records and unions, which also has what belongs to no module of the program.
     common(this: mut<Link>, name: string): Id<Binding> {
-        if (!this.shared) return this.library(typesModule, name);
+        return this.shared ? this.local(name) : this.library(typesModule, name);
+    }
+
+    nativeRecord(this: mut<Link>, type: TypeId): Id<Binding> {
+        const row = this.names.structs.at(type);
+        const name = row.incoming;
+        if (name === null) throw new Error("Expected a native supplier");
+        const module = row.module;
+        if (module === null) return this.common(name);
+        if (this.module !== null && module.same(this.module)) return this.local(name);
+        const path = this.names.modules.path(module);
+        return this.library(path, name);
+    }
+
+    private local(this: mut<Link>, name: string): Id<Binding> {
         const position = this.libraryNames.intern(name);
         if (position === null) throw new Error("Too many names of a library");
         if (position === this.libraryBindings.count()) this.libraryBindings.append(this.tree.bindings.add(new Binding(name)));

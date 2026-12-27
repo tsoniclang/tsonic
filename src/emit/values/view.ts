@@ -86,7 +86,7 @@ export function viewCall(frame: mut<Frame>, source: Source, variables: Variables
     const target = operation.target;
     if (!is<SlotTarget>(target)) throw new Error("Expected a call through an interface");
     const type = inputType(source, operation, 0);
-    if (rowCount(frame.link.names.callables.of(type)) === 0) {
+    if (!frame.link.layout.outside.gives(type) && rowCount(frame.link.names.callables.of(type)) === 0) {
         const never = nobody(frame, source, id, operation);
         return finish(frame, source, variables, id, never);
     }

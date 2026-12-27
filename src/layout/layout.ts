@@ -6,6 +6,7 @@ import type { Slot } from "@core/storage/slot";
 import { frameBody, Frames } from "@program/targets/control/frames";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
+import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
@@ -99,6 +100,7 @@ export class Layout {
     readonly demand: borrow<DemandIndex, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly contents: borrow<TypeContents, selection>;
+    readonly outside: borrow<Outside, selection>;
     private readonly parameters: Parameters;
     readonly frames: Frames;
     private readonly originsOfFrames: FrameOrigins;
@@ -121,6 +123,7 @@ export class Layout {
         const places = placesOf(program.types.count(), selection.contents);
         this.demand = selection.index;
         this.contents = selection.contents;
+        this.outside = selection.outside;
         const parameters = new Parameters(program, this.contents);
         const frames = new Frames(program, bodies);
         this.originsOfFrames = new FrameOrigins(program, bodies, parameters, frames);

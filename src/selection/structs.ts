@@ -32,11 +32,13 @@ export class StructName {
     readonly origin: Origin | null;
     readonly extended: boolean;
     aliases: List<string>;
+    incoming: string | null;
 
     constructor(type: TypeId, module: ModuleId | null, name: string, origin: Origin | null, extended: boolean) {
         this.origin = origin;
         this.extended = extended;
         this.aliases = createList<string>();
+        this.incoming = null;
         this.type = type;
         this.module = module;
         this.name = name;
@@ -161,6 +163,16 @@ export class OutputStructs {
             const name = spelling(program, alias, duplicates);
             let row = editRow(this.rows, at - 1);
             if (row.module === null && row.name !== name) appendRow(row.aliases, name);
+        }
+        // Public types and aliases already have their names. Keep a native companion beside its descriptor.
+        for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
+            let row = editRow(this.rows, i);
+            if (!dispatched(program.types.kind(row.type)) || !layout.outside.gives(row.type)) continue;
+            const module = row.module;
+            const at = module === null ? common : module.position;
+            let name = concat("Native_", row.name);
+            while (!names.take(at, name)) name = concat("_", name);
+            row.incoming = name;
         }
     }
 

@@ -1,8 +1,9 @@
 // Link a class even when the application never selects the field.
 import assert from "node:assert/strict";
-import { cpSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { limited } from "./support/build.mjs";
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { projectsOf } from "./support/emission.mjs";
+import { buildMojo, limited, memoryCheck, scratch } from "./support/build.mjs";
 import test from "node:test";
 import { builtBy, exporting, placed, run } from "./support/command.mjs";
 
@@ -334,4 +335,104 @@ export function main(): void {
     const { code, out, errors } = builtBy(at);
     assert.equal(code, 0, errors);
     assert.equal(out.match(/^end$/gm)?.length, 2, out);
+});
+
+const incomingOnly = `
+export function apply(f: owned<(n: int32) => int32>): int32 { return f(3); }
+interface I { read(): int32; }
+export function read(i: owned<I>): int32 { return i.read(); }
+`;
+
+// Each local alternative owns an incoming value of the same type. The box and closure need release steps.
+const localSuppliers = `
+class Box implements I {
+    inner: I;
+    constructor(x: owned<I>) { this.inner = move(x); }
+    read(): int32 { return this.inner.read() + 10; }
+}
+export function nested(i: owned<I>): int32 { return read(new Box(move(i))); }
+export function local(f: owned<(n: int32) => int32>): int32 {
+    return apply(move((n: int32): int32 => f(n) + 10));
+}
+`;
+
+function nativeClient(module, fn, mixed) {
+    return `from tsonic_runtime.object import known, newobject, takeobject
+from tsonic_runtime.loop import Loop, endprogram
+from tsonic_runtime.fault import Failure
+from tsonic_types import ${fn}, Native_${fn}
+from ${module} import apply, \`read\` as ask, I, Native_I${mixed ? ", local, nested" : ""}
+
+comptime Context = Pointer[NoneType, ImmUnsafeAnyOrigin]
+
+def increment(at: Context, mut loop: Loop, n: Int32) raises Failure -> Int32:
+    if known[Int](at)[] == 1:
+        raise Failure("call", "client")
+    return n + 1
+
+def answer(at: Context, mut loop: Loop) raises Failure -> Int32:
+    return increment(at, loop, 3)
+
+def finish(at: Context, mut loop: Loop) raises Failure:
+    var mode = takeobject[Int](at)
+    print("end", mode)
+    if mode == 2:
+        raise Failure("release", "client")
+
+def main():
+    var loop = Loop()
+    for mode in range(3):
+        var f = Native_${fn}(newobject(mode), increment, finish)
+        try:
+            print(apply(loop, ${fn}(0xffffffff, newobject(f^))))
+        except failure:
+            print(failure.text)
+        var i = Native_I(newobject(mode), answer, finish)
+        try:
+            print(ask(loop, I(0xffffffff, newobject(i^))))
+        except failure:
+            print(failure.text)
+${mixed ? `        try:
+            print(local(loop, ${fn}(0xffffffff, newobject(Native_${fn}(newobject(mode), increment, finish)))))
+        except failure:
+            print(failure.text)
+        try:
+            print(nested(loop, I(0xffffffff, newobject(Native_I(newobject(mode), answer, finish)))))
+        except failure:
+            print(failure.text)
+` : ""}    endprogram(loop^)
+`;
+}
+
+for (const mixed of [false, true]) test("native suppliers end once " + (mixed ? "beside local alternatives" : "without local alternatives"), () => {
+    const source = incomingOnly + (mixed ? localSuppliers : "");
+    const accepted = mixed ? ["apply", "read", "nested", "local"] : ["apply", "read"];
+    const { projects: [project] } = projectsOf({ source, library: true, accepted });
+    const folder = scratch("native-suppliers");
+    for (const { path, text } of project.files) {
+        const file = join(folder, path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, text);
+    }
+    const types = readFileSync(join(folder, "tsonic_types.mojo"), "utf8");
+    const [, fn] = types.match(/struct Native_(Function_\w+)\[/);
+    const main = join(folder, "main.mojo");
+    writeFileSync(main, nativeClient(project.manifest.exports[0].module, fn, mixed));
+    const expected = ["4", "call", "release"].flatMap((result, mode) => accepted.flatMap((_, i) =>
+        ["end " + mode, i >= 2 && mode === 0 ? "14" : result]));
+    for (const check of [{ flags: ["-O3"] }, memoryCheck()]) {
+        const executable = buildMojo(main, ["-I", folder, "-I", "dist/mojo", ...check.flags]);
+        const result = limited(executable, [], {}, check);
+        assert.equal(result.code, 0, result.errors);
+        assert.deepEqual(result.out.trim().split("\n"), expected);
+    }
+});
+
+test("a purely local function type has no native record or number test", () => {
+    const source = incomingOnly.replace("export function apply", "function apply").split("interface I")[0] +
+        "export function run(): int32 { return apply((n: int32): int32 => n + 1); }";
+    const { projects: [project] } = projectsOf({ source, library: true, accepted: ["run"] });
+    const types = project.files.find(file => file.path === "tsonic_types.mojo").text;
+    assert.match(types, /struct Function_/);
+    assert.doesNotMatch(types, /Native_|self\.code ==/);
 });

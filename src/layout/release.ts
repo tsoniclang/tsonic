@@ -6,7 +6,7 @@ import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
-import { kindGuard, kindInterface, kindShared, produces } from "@types/domains/domains";
+import { kindCallable, kindGuard, kindInterface, kindShared, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Environments } from "./environment.js";
 
@@ -18,7 +18,7 @@ export function foreignClassName(program: Program, type: TypeId): string | null 
 
 // A provider ends each of its owners as one opaque value. A containing
 // list or record must still schedule those ends in language order.
-function countedTypes(program: Program, environments: Environments): Uint32Vector {
+function countedTypes(program: Program, selection: Selection, environments: Environments): Uint32Vector {
     let own = zeros(program.types.count());
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
@@ -27,6 +27,7 @@ function countedTypes(program: Program, environments: Environments): Uint32Vecto
         const layout: borrow<ClassLayout | null> = program.classLayout(type);
         const category = layout === null ? null : layout.form.category;
         if (category !== null && category.same(categoryOwner)) own.replace(position, 1);
+        if (kind.same(kindCallable) && selection.outside.gives(type)) own.replace(position, 1);
         if (kind.same(kindGuard) || kind.same(kindInterface) || produces(kind) || environments.owned(type)) own.replace(position, 1);
     }
     return move(own);
@@ -42,7 +43,7 @@ export class Releasing {
     private readonly needsPlan: Uint32Vector;
 
     constructor(program: Program, selection: Selection, environments: Environments) {
-        let own = countedTypes(program, environments);
+        let own = countedTypes(program, selection, environments);
         // Types that can own themselves are planned too, because the destructors of Mojo would call each other, and so is what owns them.
         const first = new Owners(program, selection, own);
         let deep = zeros(program.types.count());

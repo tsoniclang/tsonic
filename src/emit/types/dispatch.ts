@@ -24,7 +24,7 @@ import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, type Convention, conventionEnd, conventionRead, Outcome, type Type } from "../../tree/type.js";
 import { applied, applied2 } from "../adapters/apply.js";
 import { ending, structForm } from "../releases/ending.js";
-import { callbackAction, callbackReceiver, type CallbackTable } from "./callbacks.js";
+import { callbackAction, callbackReceiver, type CallbackTable, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
 import { endObject, environmentType, objectName } from "./environment.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, load, member, reference, take, text,
     typeValue } from "../frame/expression.js";
@@ -127,6 +127,21 @@ class Dispatch {
         this.branch(row.number, !last, inside);
     }
 
+    // Local numbers have been tested. The remaining supplier entered from a native client.
+    incoming(this: mut<Dispatch>, type: TypeId, name: string, consume: boolean, gives: GivenResult): void {
+        const object = this.part(objectName);
+        const record = nativeReceiver(this.link, type, object, consume, this.statements);
+        let inputs = new IdList<Expression>();
+        inputs.append(member(this.link.tree, record, "context"));
+        const loop = this.loop;
+        if (loop !== null) inputs.append(loop);
+        const count = this.names.count();
+        this.passes(inputs, count);
+        const entry = member(this.link.tree, record, name);
+        const call = invoke(this.link.tree, entry, inputs);
+        this.forward(call, gives);
+    }
+
     // For a type without a function in the output: there is no value to call.
     nothing(this: mut<Dispatch>): void {
         const unreached = this.link.runtime(runtimeUnreached);
@@ -189,6 +204,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
     const result = givenType(link, given, owned, change);
     const gives = resultOf(link, given);
     const inputs = link.program.types.parameterCount(type);
+    const incoming = link.layout.outside.gives(type);
     const rows = link.names.callables.called(link.program, type, link.names.variants);
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.valueLooped(type)) dispatch.takesLoop();
@@ -224,15 +240,16 @@ function calling(link: mut<Link>, type: TypeId): Method {
             dispatch.passes(inputs, count);
             const place = foreignPlace(dispatch.link, target);
             const value = foreignCall(dispatch.link, dispatch.loop, target, inputs, place);
-            dispatch.calls(row, position + 1 === rowCount(rows), value, gives);
+            dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
             continue;
         }
         if (callee === null) throw new Error("Expected a function");
         const name = reference(dispatch.link.tree, callee);
         const value = invoke(dispatch.link.tree, name, inputs);
-        dispatch.calls(row, position + 1 === rowCount(rows), value, gives);
+        dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
     }
-    if (rowCount(rows) === 0) dispatch.nothing();
+    if (incoming) dispatch.incoming(type, "call", false, gives);
+    else if (rowCount(rows) === 0) dispatch.nothing();
     return dispatch.finish("call", conventionRead, result, true);
 }
 
@@ -256,6 +273,7 @@ function received(dispatch: mut<Dispatch>, concrete: TypeId, owned: boolean): Ex
 function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: CallSignature): Method {
     const result = givenType(link, signature.result, signature.content.owned(), signature.content.mutable());
     const gives = resultOf(link, signature.result);
+    const incoming = link.layout.outside.gives(type);
     const rows = link.names.callables.of(type);
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.requirementLooped(dispatch.link.program, type, position)) dispatch.takesLoop();
@@ -282,7 +300,12 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const callee = dispatch.link.instance(id);
         const name = reference(dispatch.link.tree, callee);
         const value = invoke(dispatch.link.tree, name, inputs);
-        dispatch.calls(row, index + 1 === rowCount(rows), value, gives);
+        dispatch.calls(row, !incoming && index + 1 === rowCount(rows), value, gives);
+    }
+    if (incoming) {
+        const first = dispatch.link.program.at(signature.inputs, 0);
+        const consume = dispatch.link.program.input(first).content.owned();
+        dispatch.incoming(type, memberName(position), consume, gives);
     }
     return dispatch.finish(memberName(position), conventionRead, result, true);
 }
@@ -314,6 +337,12 @@ function releasing(link: mut<Link>, type: TypeId): Method {
         let inside = new IdList<Statement>();
         inside.append(dispatch.link.tree.addStatement(statement));
         dispatch.branch(row.number, true, inside);
+    }
+    if (dispatch.link.layout.outside.gives(type)) {
+        let inside = new IdList<Statement>();
+        const object = dispatch.part(objectName);
+        nativeEnd(dispatch.link, type, object, dispatch.loop, inside);
+        dispatch.branch(nativeCode, true, inside);
     }
     return dispatch.finish(releaseName, conventionEnd, null, throws);
 }
@@ -402,7 +431,7 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
     if (count === null) {
         const method = calling(link, type);
         methods.append(link.tree.methods.add(method));
-    } else if (rowCount(link.names.callables.of(type)) !== 0) {
+    } else if (link.layout.outside.gives(type) || rowCount(link.names.callables.of(type)) !== 0) {
         for (let position: uint32 = 0; position < count; position += 1) {
             const signature = requirement(link, type, position);
             const method = requiring(link, type, position, signature);
@@ -413,6 +442,7 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
         const method = releasing(link, type);
         methods.append(link.tree.methods.add(method));
     }
+    if (link.layout.outside.gives(type)) nativeRecord(link, type, methods);
     const form = structForm(link, type, copyBits);
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
