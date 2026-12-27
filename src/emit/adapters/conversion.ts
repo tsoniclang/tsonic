@@ -168,7 +168,7 @@ class Parts {
 }
 
 function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Side, parts: Parts): Id<Expression> | null {
-    const rows = forms.program.rows.fieldsOf(side.id);
+    const rows = forms.program.fieldsOf(side.id);
     if (rows === null || rows.count === 0) return null;
     if (parts.range) {
         if (side.input || rows.count !== 2 || rowCount(parts.items) !== 1) return null;
@@ -186,9 +186,9 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
         const child = split === null ? entry : sliceUnits(entry, split + 1, unitLength(entry));
         if (name === null || child === null) return null;
         let j: uint32 = 0;
-        while (j < rows.count && forms.program.rows.fields.at(forms.program.rows.pool.at(rows, j)).name !== name) j += 1;
+        while (j < rows.count && forms.program.field(forms.program.at(rows, j)).name !== name) j += 1;
         if (j === rows.count) return null;
-        const id = forms.program.rows.fields.at(forms.program.rows.pool.at(rows, j)).type;
+        const id = forms.program.field(forms.program.at(rows, j)).type;
         const type = valueType(tree, forms, id);
         if (type === null) return null;
         const field = side.input ? tree.expressions.add(new Field(source, localField(j)))

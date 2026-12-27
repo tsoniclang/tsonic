@@ -1,9 +1,10 @@
+import { neverFails } from "@core/bodies/verified";
 import type { Instance } from "@core/bodies/function";
 import type { Taken } from "@core/storage/place";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import type { OperationRow, OperationId } from "@core/operations/operation";
+import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { callerLoan, pointer } from "../../layout/loan.js";
 import { argument, Position, returnsInput } from "./argument.js";
@@ -33,7 +34,7 @@ import { taken } from "../slots/operand.js";
 
 export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
     const frame = ending.frame;
-    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
+    const operation = code.body.row(id);
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
@@ -43,9 +44,9 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     if (is<SlotTarget>(target)) {
         if (row.inputs.count === 0) return null;
         const run = tree.expressions.run(args);
-        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 0));
-        const view = is<Id<Slot>>(receiver) && frame.layout.sliced(code.body.rows.slots.at(receiver).type);
-        const dispatch = new Dispatch(target.position, run, code.facts.operations.at(id).fails);
+        const receiver = code.body.taken(code.body.at(row.inputs, 0));
+        const view = is<Id<Slot>>(receiver) && frame.layout.sliced(code.body.slot(receiver).type);
+        const dispatch = new Dispatch(target.position, run, code.fails(id));
         const result = view ? tree.verified(dispatch) : tree.expressions.add(dispatch);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
@@ -54,7 +55,7 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const fn = callable(tree, ending, program, code, target.callee);
         if (fn === null) return null;
         const run = tree.expressions.run(args);
-        const result = tree.expressions.add(new Indirect(fn, run, code.facts.operations.at(id).fails));
+        const result = tree.expressions.add(new Indirect(fn, run, code.fails(id)));
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
@@ -67,7 +68,7 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     if (is<Id<ExternalKey>>(target)) {
         const path = concat("crate::", externalName(target));
         const values = tree.expressions.run(args);
-        const fails = program.rows.externals.at(target).rules.effects.mayFail;
+        const fails = program.external(target).rules.effects.mayFail;
         const call = new Builtin(path, values, fails);
         const native = frame.layout.unsafeCalls.at(target.position) !== 0 ? tree.verified(call) : tree.expressions.add(call);
         const slot = row.result;
@@ -75,12 +76,12 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
         return new Assign(frame.name(slot), native);
     }
     if (!is<Id<InstanceKey>>(target)) return null;
-    const instance: borrow<Instance> = program.rows.instances.at(target);
+    const instance: borrow<Instance> = program.instance(target);
     const module = moduleName(instance.module);
     const run = tree.expressions.run(args);
     const suspended = instance.form.waits || instance.form.yields;
     const contract = callerLoan(program, frame.layout, instance.signature, suspended);
-    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, !suspended && instance.code.facts.fails, contract));
+    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, !suspended && !instance.code.effect().same(neverFails), contract));
     const result = row.result;
     if (result === null) return new Evaluate(invocation);
     return new Assign(frame.name(result), invocation);
@@ -89,14 +90,14 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
 function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, row: Call): IdList<Expression> | null {
     const frame = ending.frame;
     const target = row.target;
-    const waits = is<Id<InstanceKey>>(target) && (program.rows.instances.at(target).form.waits || program.rows.instances.at(target).form.yields);
+    const waits = is<Id<InstanceKey>>(target) && (program.instance(target).form.waits || program.instance(target).form.yields);
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        const input = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, i));
+        const input = code.body.taken(code.body.at(row.inputs, i));
         if (is<Id<Slot>>(input)) {
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
-            const slot: borrow<Slot> = code.body.rows.slots.at(input);
+            const slot = code.body.slot(input);
             if (i === 0 && is<BuiltInTarget>(target) && (target.operation.same(builtPart) || target.operation.same(builtPartToChange))) {
                 args.append(sliceBase(tree, program, slot, value));
             } else if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
@@ -118,7 +119,7 @@ function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
     if (value === null) return null;
     let fn = value;
     if (is<Id<Slot>>(callee)) {
-        const slot: borrow<Slot> = code.body.rows.slots.at(callee);
+        const slot = code.body.slot(callee);
         if (pointer(program, slot.type, slot.content, frame.layout)) fn = tree.dereference(value);
     }
     return fn;
@@ -126,7 +127,7 @@ function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
 
 function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
     const frame = ending.frame;
-    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
+    const operation = code.body.row(id);
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
@@ -152,7 +153,7 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
             const result = row.result;
             if (result === null || row.inputs.count !== 3) return null;
             const values = tree.expressions.run(args);
-            const rewrite = new Rewrite(values, target.operation.same(builtRewriteAll), code.facts.operations.at(id).fails);
+            const rewrite = new Rewrite(values, target.operation.same(builtRewriteAll), code.fails(id));
             return new Assign(frame.name(result), tree.expressions.add(rewrite));
         }
         if (target.operation.same(builtRegExp) && row.inputs.count === 1) {
@@ -177,7 +178,7 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         const op = target.operation;
         if (op.same(builtPop) || op.same(builtGet) || op.same(builtTake) || op.same(builtReplace)) {
             const element = program.types.argument(target.type, op.same(builtPop) ? 0 : 1);
-            const output = code.body.rows.slots.at(slot).type;
+            const output = code.body.slot(slot).type;
             return new Assign(frame.name(slot), lift(tree, new Forms(program, frame.layout), element, output, call));
         }
         return new Assign(frame.name(slot), call);
@@ -193,7 +194,7 @@ function positionPath(ending: Ending, code: Verified, row: Call, path: string | 
         return "tsonic_runtime::position::find_offset";
     }
     if (path === "tsonic_runtime::position::slice") {
-        const arg = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 1));
+        const arg = code.body.taken(code.body.at(row.inputs, 1));
         if (is<Id<Slot>>(arg) && ending.uses.offset(arg.position)) return "tsonic_runtime::position::slice_offsets";
     }
     return path;

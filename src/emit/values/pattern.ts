@@ -11,7 +11,7 @@ import type { Tree } from "../../tree/tree.js";
 
 export function literalPattern(tree: mut<Tree>, program: Program, id: ConstantId, row: PatternConstant): Id<Expression> | null {
     for (let i: uint32 = 0; i < id.position; i += 1) {
-        const other = program.rows.constants.at(new Id<Constant>(i));
+        const other = program.value(new Id<Constant>(i));
         if (is<PatternConstant>(other) && other.value.same(row.value)) return tree.expressions.add(new PatternValue(i));
     }
     return tree.expressions.add(new PatternValue(id.position));
@@ -31,7 +31,7 @@ export function patterns(root: mut<Tree>, tree: Tree, program: Program): void {
             }
         }
         if (present) continue;
-        const row = program.rows.constants.at(new Id<Constant>(entry.index));
+        const row = program.value(new Id<Constant>(entry.index));
         if (is<PatternConstant>(row)) {
             const flags = row.value.flags;
             root.items.add(new Pattern(entry.index, row.value.text, flags.everyLine, flags.dotAll, flags.ignoresCase));

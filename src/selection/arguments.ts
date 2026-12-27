@@ -60,12 +60,12 @@ function argument(program: Program, row: External, bound: TypeBound): TypeId | n
     if (bound.actual) {
         const actuals = row.application.actuals;
         if (bound.position >= actuals.count) return null;
-        return program.rows.pool.at(actuals, bound.position);
+        return program.at(actuals, bound.position);
     }
     const inputs = row.signature.inputs;
     if (bound.position > inputs.count) return null;
     let type = bound.position === inputs.count ? row.signature.result :
-        program.rows.inputs.at(program.rows.pool.at(inputs, bound.position)).type;
+        program.input(program.at(inputs, bound.position)).type;
     for (let i: uint32 = 0; i < rowCount(bound.path); i += 1) {
         const index = rowAt(bound.path, i);
         const arm = onlyArm(program, type);
@@ -97,10 +97,10 @@ function cloneable(program: Program, layout: Layout, type: TypeId, id: string, b
 function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindStaticValue)) return false;
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     const id = row === null ? null : row.form.external;
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
-        const allowed = program.rows.layoutCopies(type);
+        const allowed = program.copies(type);
         return allowed !== null && allowed && (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait));
     }
     // Rustdoc evidence for a native type cannot grant a language capability.
@@ -113,7 +113,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     if (trait === "core::marker::Copy") return layout.bitwise(type);
     if (trait === "core::clone::Clone") {
         if (laidOut(kind)) {
-            const allowed = program.rows.layoutCopies(type);
+            const allowed = program.copies(type);
             return allowed !== null && allowed;
         }
         return program.copies(type);
@@ -131,7 +131,7 @@ function problem(program: Program, layout: Layout, type: TypeId | null, bound: T
     if (type === null) return concat("Missing native parameter ", decimal(bound.position));
     if (bound.actual && layout.releasing.has(type)) return releaseProblem(bound.position);
     if (satisfies(program, layout, type, bound.trait, bounds)) return null;
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     const name = row === null ? concat("argument ", decimal(bound.position)) : row.name;
     return concat(name, concat(" requires ", bound.trait));
 }
@@ -139,7 +139,7 @@ function problem(program: Program, layout: Layout, type: TypeId | null, bound: T
 export function checkArguments(program: Program, layout: Layout, reach: Reach, structs: OutputStructs, bounds: Bounds): Refusal | null {
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
-        const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        const row: borrow<ClassLayout | null> = program.classLayout(type);
         if (row === null) continue;
         const external = row.form.external;
         if (external === null) continue;
@@ -167,7 +167,7 @@ export function checkArguments(program: Program, layout: Layout, reach: Reach, s
     }
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const key = reach.externals.at(i);
-        const row = program.rows.externals.at(key);
+        const row = program.external(key);
         for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
             const bound: borrow<TypeBound> = rowAt(bounds.required, j);
             const id = bound.id;

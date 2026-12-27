@@ -1,7 +1,7 @@
 import type { Instance } from "@core/bodies/function";
 import { Id } from "@base/identity/id";
-import type { BodyRows } from "@core/bodies/body";
-import type { Operation, OperationRow } from "@core/operations/operation";
+import type { Body } from "@core/bodies/body";
+import type { OperationRow } from "@core/operations/operation";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
@@ -31,15 +31,15 @@ export class Suspension {
 
     constructor(layout: Layout, body: uint32 | null, code: Verified, program: Program, cursors: owned<Uint32Vector>) {
         this.cursors = move(cursors);
-        const allOperations = code.body.rows.operations.count();
-        let futures = zeros(code.body.rows.slots.count());
+        const allOperations = code.body.operationCount();
+        let futures = zeros(code.body.slotCount());
         let inner = zeros(allOperations);
         let releases = zeros(allOperations);
         for (let i: uint32 = 0; i < allOperations; i += 1) {
             const id = new Id<OperationRow>(i);
-            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+            const op = code.body.row(id).operation;
             if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) continue;
-            const target: borrow<Instance> = program.rows.instances.at(op.target);
+            const target: borrow<Instance> = program.instance(op.target);
             if (!target.form.waits || target.form.yields) continue;
             const result = op.result;
             if (result !== null && code.reached(id)) futures.replace(result.position, 1);
@@ -55,22 +55,22 @@ export class Suspension {
 
     immediate(code: Verified, block: Block, index: uint32): boolean {
         if (this.body === null || index + 1 >= block.count) return false;
-        const rows: borrow<BodyRows> = code.body.rows;
+        const rows: borrow<Body> = code.body;
         const id = rows.operation(block, index);
         if (this.inner.at(id.position) === 0) return false;
-        const call = rows.operations.at(id).operation;
+        const call = rows.row(id).operation;
         if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) return false;
         const next = rows.operation(block, index + 1);
-        const wait = rows.operations.at(next).operation;
+        const wait = rows.row(next).operation;
         const result = call.result;
         return code.reached(next) && result !== null && is<Await>(wait) && is<Id<Slot>>(wait.task) && result.same(wait.task);
     }
 
     launch(tree: mut<Tree>, program: Program, code: Verified, index: uint32, statement: Statement): Statement | null {
-        const row: borrow<OperationRow> = code.body.rows.operations.at(new Id<OperationRow>(index));
+        const row = code.body.row(new Id<OperationRow>(index));
         const op = row.operation;
         if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) return statement;
-        const form = program.rows.instances.at(op.target).form;
+        const form = program.instance(op.target).form;
         if (form.yields && op.result !== null && this.cursors.at(op.result.position) !== 0) {
             if (!is<Assign>(statement)) return null;
             const call = tree.expressions.at(statement.value);
@@ -86,8 +86,8 @@ export class Suspension {
 
     wait(tree: mut<Tree>, frame: Frame, code: Verified, block: Block, index: uint32): Statement | null {
         if (this.body === null) return null;
-        const rows: borrow<BodyRows> = code.body.rows;
-        const wait = rows.operations.at(rows.operation(block, index)).operation;
+        const rows: borrow<Body> = code.body;
+        const wait = rows.row(rows.operation(block, index)).operation;
         if (!is<Await>(wait) || !is<Id<Slot>>(wait.task)) return null;
         const name = frame.name(wait.task);
         let value = tree.expressions.add(new Variable(name));
@@ -106,7 +106,7 @@ export class Suspension {
 }
 
 export function detach(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, index: uint32): Statement | null {
-    const row: borrow<OperationRow> = code.body.rows.operations.at(new Id<OperationRow>(index));
+    const row = code.body.row(new Id<OperationRow>(index));
     const op = row.operation;
     if (!is<Background>(op)) return null;
     const value = taken(tree, frame, program, op.value);

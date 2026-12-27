@@ -11,7 +11,7 @@ import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { InterfaceBuild } from "@core/operations/build";
 import type { ModuleConstantKey, DeliveryKey, InstanceKey, ClosureKey } from "@core/storage/key";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { BodyList } from "@program/rows/body-list";
 import { Operands } from "@program/rows/operands";
 import { CallableConstant } from "@core/storage/constant";
@@ -40,7 +40,7 @@ export class OutputStructs {
         this.projecting = entries !== null && program.main === null;
         this.native = createList<string>();
         this.deliveries = new IdList<DeliveryKey>();
-        let seen = zeros(program.rows.deliveries.count());
+        let seen = zeros(program.deliveries());
         this.types = new IdList<TypeRow>();
         this.known = zeros(program.types.count());
         if (entries !== null && program.main === null) {
@@ -54,37 +54,37 @@ export class OutputStructs {
         for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
             const body = reach.bodies.at(i);
             const code = bodies.code(program, body);
-            if (body < bodies.instances) this.add(program, program.rows.instances.at(new Id<InstanceKey>(body)).signature.result);
-            else this.add(program, program.rows.closures.at(new Id<ClosureKey>(body - bodies.instances)).signature.result);
-            const rows: borrow<BodyRows> = code.body.rows;
-            for (let j: uint32 = 0; j < rows.slots.count(); j += 1) {
-                this.add(program, rows.slots.at(new Id<Slot>(j)).type);
+            if (body < bodies.instances) this.add(program, program.instance(new Id<InstanceKey>(body)).signature.result);
+            else this.add(program, program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result);
+            const rows: borrow<Body> = code.body;
+            for (let j: uint32 = 0; j < rows.slotCount(); j += 1) {
+                this.add(program, rows.slot(new Id<Slot>(j)).type);
             }
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-                const op = rows.operations.at(id).operation;
+                const op = rows.row(id).operation;
                 if (is<InterfaceBuild>(op) && seen.at(op.delivery.position) === 0) {
                     this.deliveries.append(op.delivery);
                     seen.replace(op.delivery.position, 1);
-                    this.add(program, program.rows.deliveries.at(op.delivery).concrete);
+                    this.add(program, program.delivery(op.delivery).concrete);
                 }
                 operands.read(rows, op);
                 for (let k: uint32 = 0; k < operands.values.count(); k += 1) {
-                    const value = program.rows.constants.at(operands.values.at(k));
+                    const value = program.value(operands.values.at(k));
                     if (is<CallableConstant>(value)) this.add(program, value.type);
                 }
             }
         }
         for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
-            if (reach.constants.at(i) !== 0) this.add(program, program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i)).type);
+            if (reach.constants.at(i) !== 0) this.add(program, program.constant(new Id<ModuleConstantKey>(i)).type);
         }
         for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-            const external = program.rows.externals.at(reach.externals.at(i));
+            const external = program.external(reach.externals.at(i));
             const actuals = external.application.actuals;
-            for (let j: uint32 = 0; j < actuals.count; j += 1) this.add(program, program.rows.pool.at(actuals, j));
+            for (let j: uint32 = 0; j < actuals.count; j += 1) this.add(program, program.at(actuals, j));
             const signature = external.signature;
             this.add(program, signature.result);
             for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-                this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
+                this.add(program, program.input(program.at(signature.inputs, j)).type);
             }
         }
         this.expand(program, false);
@@ -92,17 +92,17 @@ export class OutputStructs {
 
     private seed(this: mut<OutputStructs>, program: Program, entries: List<Entry>): void {
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-            const signature = program.rows.instances.at(rowAt(entries, i).instance).signature;
+            const signature = program.instance(rowAt(entries, i).instance).signature;
             this.add(program, signature.result);
             for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-                this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
+                this.add(program, program.input(program.at(signature.inputs, j)).type);
             }
         }
     }
 
     resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>): Refusal | null {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
-            const layout: borrow<ClassLayout | null> = program.rows.classLayout(this.types.at(i));
+            const layout: borrow<ClassLayout | null> = program.classLayout(this.types.at(i));
             const id = layout === null ? null : layout.form.external;
             if (layout === null || id === null) {
                 appendRow(this.native, "");
@@ -147,7 +147,7 @@ export class OutputStructs {
                 }
                 continue;
             }
-            const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+            const layout: borrow<ClassLayout | null> = program.classLayout(type);
             if (layout !== null && layout.form.external !== null) {
                 for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
                     this.add(program, program.types.argument(type, j));
@@ -155,22 +155,22 @@ export class OutputStructs {
                 continue;
             }
             if (surface && layout !== null) continue;
-            const fields = program.rows.fieldsOf(type);
+            const fields = program.fieldsOf(type);
             if (fields === null) continue;
             for (let j: uint32 = 0; j < fields.count; j += 1) {
-                this.add(program, program.rows.fields.at(program.rows.pool.at(fields, j)).type);
+                this.add(program, program.field(program.at(fields, j)).type);
             }
         }
     }
 
     private requirements(this: mut<OutputStructs>, program: Program, type: TypeId): void {
-        const layout: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(type);
+        const layout: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
         if (layout === null) return;
         for (let i: uint32 = 0; i < layout.requirements.count; i += 1) {
-            const signature = program.rows.requirements.at(program.rows.requirementAt(type, i)).signature;
+            const signature = program.requirement(program.requirementAt(type, i)).signature;
             this.add(program, signature.result);
             for (let j: uint32 = 1; j < signature.inputs.count; j += 1) {
-                this.add(program, program.rows.inputs.at(program.rows.pool.at(signature.inputs, j)).type);
+                this.add(program, program.input(program.at(signature.inputs, j)).type);
             }
         }
     }
@@ -194,14 +194,14 @@ export class OutputStructs {
         }
         if (this.known.at(id.position) !== 0) return;
         this.known.replace(id.position, 1);
-        if (program.types.kind(id).same(kindInterface) || program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.rows.fieldsOf(id) !== null || program.rows.classLayout(id) !== null) this.types.append(id);
+        if (program.types.kind(id).same(kindInterface) || program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.fieldsOf(id) !== null || program.classLayout(id) !== null) this.types.append(id);
     }
 }
 
 function members(program: Program, layout: ClassLayout, id: string, fields: List<FieldName>): boolean {
     let names = new TextIndex(layout.fields.count);
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
-        const source = program.rows.fields.at(program.rows.pool.at(layout.fields, i)).name;
+        const source = program.field(program.at(layout.fields, i)).name;
         let name = source;
         let mapped = false;
         for (let j: uint32 = 0; j < rowCount(fields); j += 1) {

@@ -13,14 +13,14 @@ import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
 
 export function view(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: InterfaceBuild): Assign | null {
-    const delivery = program.rows.deliveries.at(row.delivery);
+    const delivery = program.delivery(row.delivery);
     const slice = program.types.kind(delivery.concrete).same(kindSlice);
     if (row.access.mutable() || (slice && row.access.owned())) return null;
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
     const binding = frame.name(row.result);
     if (!row.access.owned()) {
-        if (!code.body.rows.slots.at(row.result).content.read()) return null;
+        if (!code.body.slot(row.result).content.read()) return null;
         if (frame.layout.sliced(delivery.seen)) {
             const path = concat(readPath(delivery.seen), slice ? "::Slice" : "::Object");
             let values = new IdList<Expression>();

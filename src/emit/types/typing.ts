@@ -105,7 +105,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         if (value === null) return null;
         return new Type("tsonic_runtime::map::Map", first, null, value);
     }
-    if (program.rows.fieldsOf(id) !== null || program.rows.classLayout(id) !== null) return new Type(structPath(id), null, null, null);
+    if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) return new Type(structPath(id), null, null, null);
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return scalarType(kind);
     const item = valueRow(tree, forms, program.types.argument(id, 0));
     if (item === null) return null;

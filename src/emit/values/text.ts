@@ -21,12 +21,12 @@ import { taken } from "../slots/operand.js";
 
 function formatFloat(program: Program, code: Verified, value: Taken): boolean | null {
     if (is<Id<Constant>>(value)) {
-        const row = program.rows.constants.at(value);
+        const row = program.value(value);
         if (!is<ScalarConstant>(row)) return is<TextConstant>(row) ? false : null;
         const domain = numeric(row.value.kind);
         return domain !== null && floating(domain);
     }
-    const kind = program.types.kind(code.body.rows.slots.at(value).type);
+    const kind = program.types.kind(code.body.slot(value).type);
     const domain = numeric(kind);
     if (domain !== null) return floating(domain);
     return kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindIndex) ? false : null;
@@ -35,13 +35,13 @@ function formatFloat(program: Program, code: Verified, value: Taken): boolean | 
 export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Join): Assign | null {
     let parts = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        const input = code.body.rows.taken.at(code.body.rows.pool.at(row.parts, i));
+        const input = code.body.taken(code.body.at(row.parts, i));
         const show = formatFloat(program, code, input);
         if (show === null) return null;
         const part = taken(tree, frame, program, input);
         if (part === null) return null;
         const integer = !show && row.parts.count === 1 && !is<Id<Constant>>(input)
-            && program.types.kind(code.body.rows.slots.at(input).type).numeric();
+            && program.types.kind(code.body.slot(input).type).numeric();
         if (show || integer) {
             let argument = new IdList<Expression>();
             argument.append(part);

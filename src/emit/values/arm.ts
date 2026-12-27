@@ -37,7 +37,7 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
     if (step.fields.count === 0) return null;
     if (!tagged(forms.program, type)) {
         if (step.fields.count !== 1) return null;
-        const field = code.body.rows.members.at(code.body.rows.pool.at(step.fields, 0));
+        const field = code.body.member(code.body.at(step.fields, 0));
         const at = field.position;
         if (at === null) return null;
         const value = selectArm(tree, forms, owner, field.member);
@@ -47,9 +47,9 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
     const optional = nullable(forms.program, type);
     let fields = new IdList<Projection>();
     for (let i: uint32 = 0; i < step.fields.count; i += 1) {
-        const field = code.body.rows.members.at(code.body.rows.pool.at(step.fields, i));
+        const field = code.body.member(code.body.at(step.fields, i));
         const at = field.position;
-        if (at === null || forms.program.rows.fieldsOf(field.member) === null) return null;
+        if (at === null || forms.program.fieldsOf(field.member) === null) return null;
         const tag = new VariantPath(owner.loan ? loanArm(type, field.member) : armPath(type, field.member), optional);
         fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), fieldName(forms.program, forms.layout.fields, field.member, at))));
     }

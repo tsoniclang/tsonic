@@ -26,7 +26,7 @@ import type { Tree } from "../../tree/tree.js";
 
 export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
     const program: borrow<Program> = forms.program;
-    const row = program.rows.constants.at(id);
+    const row = program.value(id);
     if (is<AbsentConstant>(row)) return tree.expressions.add(new Optional(null));
     if (is<PatternConstant>(row)) return literalPattern(tree, program, id, row);
     if (is<CallableConstant>(row)) return tree.expressions.add(plain(forms, row));
@@ -42,11 +42,11 @@ export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expr
 function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Expression> | null {
     const program: borrow<Program> = forms.program;
     if (program.types.kind(row.type).same(kindUnion)) {
-        const part = program.rows.pool.at(row.components, 0);
-        if (is<AbsentConstant>(program.rows.constants.at(part))) return tree.expressions.add(new Optional(null));
+        const part = program.at(row.components, 0);
+        if (is<AbsentConstant>(program.value(part))) return tree.expressions.add(new Optional(null));
         const value = constant(tree, forms, part);
         if (value === null) return null;
-        const item = program.rows.constants.at(part);
+        const item = program.value(part);
         if (is<CallableConstant>(item) || is<PatternConstant>(item) || is<ScalarConstant>(item) || is<AggregateConstant>(item) || is<FilledConstant>(item)) {
             const arm = constantType(item);
             return arm === null ? null : pack(tree, forms, row.type, arm, value);
@@ -60,11 +60,11 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
     }
     const fixed = program.types.kind(row.type).same(kindArray);
     const sequence = fixed || program.types.kind(row.type).same(kindList);
-    if (!sequence && program.rows.fieldsOf(row.type) === null) return null;
+    if (!sequence && program.fieldsOf(row.type) === null) return null;
     let values = new IdList<Expression>();
     let fields = new IdList<Initializer>();
     for (let i: uint32 = 0; i < row.components.count; i += 1) {
-        const value = constant(tree, forms, program.rows.pool.at(row.components, i));
+        const value = constant(tree, forms, program.at(row.components, i));
         if (value === null) return null;
         if (sequence) values.append(value);
         else fields.append(tree.initializers.add(new Initializer(fieldName(program, forms.layout.fields, row.type, i), value)));
@@ -99,7 +99,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
     let changes = new IdList<Initializer>();
     if (row !== null) {
         for (let i: uint32 = 0; i < row.changes.count; i += 1) {
-            const change = program.rows.changes.at(program.rows.pool.at(row.changes, i));
+            const change = program.component(program.at(row.changes, i));
             const value = constant(tree, forms, change.value);
             if (value === null) return null;
             changes.append(tree.initializers.add(new Initializer(decimal(change.position), value)));
@@ -112,7 +112,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
 export function globals(tree: mut<Tree>, forms: Forms, reach: Reach): Refusal | null {
     for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
         if (reach.constants.at(i) === 0) continue;
-        const row = forms.program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
+        const row = forms.program.constant(new Id<ModuleConstantKey>(i));
         const type = valueType(tree, forms, row.type);
         if (type === null || store(tree, forms, row.value, new Storage(i, type, forms.layout.fixed(row.type))) === null) {
             return internal("module constant", siteOf(forms.program, row.origin));
@@ -150,7 +150,7 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): St
 // The callee can return a loan into this argument. Give each distinct
 // anonymous constant one stable home in the module which lends it.
 export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
-    const row = forms.program.rows.constants.at(id);
+    const row = forms.program.value(id);
     const stored = constantType(row);
     const type = stored === null ? new Type("tsonic_runtime::Text", null, null, null) : valueType(tree, forms, stored);
     if (type === null) return null;

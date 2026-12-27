@@ -1,5 +1,4 @@
 import { textParameter } from "../frame/joined.js";
-import type { Operation } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -8,10 +7,10 @@ import { BuiltInTarget, Call } from "@core/operations/call";
 import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { Block } from "@core/storage/block";
 import { TextConstant } from "@core/storage/constant";
-import { type Place, type PlaceId, type Taken } from "@core/storage/place";
+import { type PlaceId, type Taken } from "@core/storage/place";
 import { Run } from "@core/storage/run";
 import { isTemporary, type Slot } from "@core/storage/slot";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtByteCount, builtSlice, builtAdd, builtAppend, builtPart, type BuiltIn } from "@types/builtins/operations";
 import { kindList, kindString } from "@types/domains/domains";
@@ -36,13 +35,13 @@ export class Extension {
 }
 
 export function once(ending: Ending, code: Verified, id: Id<Slot>): boolean {
-    return ending.uses.at(id.position) === 1 && isTemporary(code.body.rows.slots.at(id));
+    return ending.uses.at(id.position) === 1 && isTemporary(code.body.slot(id));
 }
 
 function same(code: Verified, a: PlaceId, b: PlaceId): boolean {
     if (a.same(b)) return true;
-    const left: borrow<Place> = code.body.rows.places.at(a);
-    const right: borrow<Place> = code.body.rows.places.at(b);
+    const left = code.body.place(a);
+    const right = code.body.place(b);
     const x = left.root;
     const y = right.root;
     return left.steps.count === 0 && right.steps.count === 0 && is<Id<Slot>>(x) && is<Id<Slot>>(y) && x.same(y);
@@ -53,7 +52,7 @@ function same(code: Verified, a: PlaceId, b: PlaceId): boolean {
 function copies(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): IdList<Statement> | null {
     let out = new IdList<Statement>();
     for (let i: uint32 = 0; i < block.count; i += 1) {
-        const op: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
+        const op = code.body.row(code.body.operation(block, i)).operation;
         if (!is<Copy>(op) || op.written || !once(ending, code, op.result)) return null;
         const action = transfer(tree, ending.frame, program, code, op);
         if (action === null) return null;
@@ -64,7 +63,7 @@ function copies(tree: mut<Tree>, ending: Ending, program: Program, code: Verifie
 
 export function clear(ending: Ending, code: Verified, block: Block, count: uint32): boolean {
     for (let i: uint32 = 0; i < count; i += 1) {
-        const id = code.body.rows.operation(block, i);
+        const id = code.body.operation(block, i);
         if (!code.reached(id) || ending.needed(id) || ending.lists.of(code.facts.operations.at(id).previous) !== 0) return false;
     }
     return true;
@@ -89,19 +88,19 @@ function apply(tree: mut<Tree>, path: string, prefix: IdList<Statement>, value: 
 // Only the result allocation disappears. The original call still owns
 // both position checks, its source location and its failure continuation.
 function measured(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
-    const id = code.body.rows.operation(block, 0);
-    const first: borrow<Operation> = code.body.rows.operations.at(id).operation;
+    const id = code.body.operation(block, 0);
+    const first = code.body.row(id).operation;
     if (!is<Call>(first) || first.inputs.count !== 3) return null;
     const target = first.target;
     if (!is<BuiltInTarget>(target) || !target.operation.same(builtSlice)) return null;
     const text = first.result;
     if (text === null || !once(ending, code, text)) return null;
-    const loan: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+    const loan = code.body.row(code.body.operation(block, 1)).operation;
     if (!is<Borrow>(loan) || !loan.access.read() || !once(ending, code, loan.result)) return null;
-    const source: borrow<Place> = code.body.rows.places.at(loan.place);
+    const source = code.body.place(loan.place);
     const root = source.root;
     if (source.steps.count !== 0 || !is<Id<Slot>>(root) || !root.same(text)) return null;
-    const count: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
+    const count = code.body.row(code.body.operation(block, 2)).operation;
     if (!is<Call>(count) || !uses(code, count, builtByteCount, 0, loan.result)) return null;
     const result = count.result;
     if (result === null || !clear(ending, code, new Block(block.first + 1, 2), 2)) return null;
@@ -120,28 +119,28 @@ function measured(tree: mut<Tree>, ending: Ending, program: Program, code: Verif
 
 export function extension(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
     if (block.count < 3) return null;
-    const first: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
+    const first = code.body.row(code.body.operation(block, 0)).operation;
     if (is<Call>(first)) return measured(tree, ending, program, code, block);
     if (is<ArrayBuild>(first)) return list(tree, ending, program, code, block);
     if (!is<Copy>(first) || first.written || !once(ending, code, first.result)) return null;
-    if (!program.types.kind(code.body.rows.slots.at(first.result).type).same(kindString)) return null;
+    if (!program.types.kind(code.body.slot(first.result).type).same(kindString)) return null;
     let i: uint32 = 1;
-    while (i < block.count && is<Copy>(code.body.rows.operations.at(code.body.rows.operation(block, i)).operation)) i += 1;
+    while (i < block.count && is<Copy>(code.body.row(code.body.operation(block, i)).operation)) i += 1;
     if (i + 1 >= block.count) return null;
-    const op: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
+    const op = code.body.row(code.body.operation(block, i)).operation;
     if (!is<Join>(op) || op.parts.count < 2 || !once(ending, code, op.result)) return null;
-    const write: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, i + 1)).operation;
+    const write = code.body.row(code.body.operation(block, i + 1)).operation;
     if (!is<Write>(write) || !same(code, write.place, first.place)) return null;
     const result = write.value;
     if (!is<Id<Slot>>(result) || !result.same(op.result)) return null;
-    const left = code.body.rows.taken.at(code.body.rows.pool.at(op.parts, 0));
+    const left = code.body.taken(code.body.at(op.parts, 0));
     if (!is<Id<Slot>>(left) || !left.same(first.result) || !clear(ending, code, block, i + 1)) return null;
     const parts = new Run<Taken>(op.parts.first + 1, op.parts.count - 1);
-    const right = code.body.rows.taken.at(code.body.rows.pool.at(parts, 0));
+    const right = code.body.taken(code.body.at(parts, 0));
     const direct = parts.count === 1 && (is<Id<Slot>>(right)
-        ? program.types.kind(code.body.rows.slots.at(right).type).same(kindString)
-        : is<TextConstant>(program.rows.constants.at(right)));
-    const second = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+        ? program.types.kind(code.body.slot(right).type).same(kindString)
+        : is<TextConstant>(program.value(right)));
+    const second = code.body.row(code.body.operation(block, 1)).operation;
     // Join has no Call input. A reading parameter is stable throughout
     // this invocation, even if the caller had to make a snapshot for it.
     let borrowed: Id<Expression> | null = null;
@@ -159,7 +158,7 @@ export function extension(tree: mut<Tree>, ending: Ending, program: Program, cod
     const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
     if (target === null) return null;
     // Keep the write's completion edge, including releases of suffix inputs.
-    const id = code.body.rows.operation(block, i + 1);
+    const id = code.body.operation(block, i + 1);
     if (!code.reached(id) || ending.lists.of(code.facts.operations.at(id).previous) !== 0) return null;
     const action = apply(tree, "tsonic_runtime::words::extend", prefix, rest, target);
     const end = ending.write(tree, program, code, id, action);
@@ -174,12 +173,12 @@ function suffix(tree: mut<Tree>, ending: Ending, program: Program, code: Verifie
 export function uses(code: Verified, call: Call, op: BuiltIn, index: uint32, slot: Id<Slot>): boolean {
     const target = call.target;
     if (!is<BuiltInTarget>(target) || !target.operation.same(op) || index >= call.inputs.count) return false;
-    const input = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, index));
+    const input = code.body.taken(code.body.at(call.inputs, index));
     return is<Id<Slot>>(input) && input.same(slot);
 }
 
 function receiver(code: Verified, loan: Borrow, list: Id<Slot>): boolean {
-    const source: borrow<Place> = code.body.rows.places.at(loan.place);
+    const source = code.body.place(loan.place);
     const root = source.root;
     return loan.access.mutable() && source.steps.count === 0 && is<Id<Slot>>(root) && root.same(list);
 }
@@ -188,13 +187,13 @@ function receiver(code: Verified, loan: Borrow, list: Id<Slot>): boolean {
 // Capture the whole suffix before modifying the original vector.
 function list(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, block: Block): Extension | null {
     if (block.count < 8) return null;
-    const first: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 0)).operation;
+    const first = code.body.row(code.body.operation(block, 0)).operation;
     if (!is<ArrayBuild>(first) || first.elements.count !== 0 || !program.types.kind(first.type).same(kindList)) return null;
-    if (!isTemporary(code.body.rows.slots.at(first.result))) return null;
-    const read: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
-    const part: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
-    const loan: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 3)).operation;
-    const spread: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, 4)).operation;
+    if (!isTemporary(code.body.slot(first.result))) return null;
+    const read = code.body.row(code.body.operation(block, 1)).operation;
+    const part = code.body.row(code.body.operation(block, 2)).operation;
+    const loan = code.body.row(code.body.operation(block, 3)).operation;
+    const spread = code.body.row(code.body.operation(block, 4)).operation;
     if (!is<Borrow>(read) || !is<Call>(part) || !is<Borrow>(loan) || !is<Call>(spread)) return null;
     if (!uses(code, part, builtPart, 0, read.result) || part.inputs.count !== 1) return null;
     const view = part.result;
@@ -205,7 +204,7 @@ function list(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
     let prefix = new IdList<Statement>();
     let values = new IdList<Expression>();
     while (i < block.count) {
-        const op: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
+        const op = code.body.row(code.body.operation(block, i)).operation;
         if (is<Copy>(op)) {
             if (op.written || !once(ending, code, op.result)) return null;
             const action = transfer(tree, ending.frame, program, code, op);
@@ -216,20 +215,20 @@ function list(tree: mut<Tree>, ending: Ending, program: Program, code: Verified,
         }
         if (!is<Borrow>(op)) break;
         if (i + 1 >= block.count || !receiver(code, op, first.result) || !once(ending, code, op.result)) return null;
-        const add: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, i + 1)).operation;
+        const add = code.body.row(code.body.operation(block, i + 1)).operation;
         if (!is<Call>(add) || !uses(code, add, builtAdd, 0, op.result) || add.inputs.count !== 2) return null;
-        const item = code.body.rows.taken.at(code.body.rows.pool.at(add.inputs, 1));
+        const item = code.body.taken(code.body.at(add.inputs, 1));
         const value = taken(tree, ending.frame, program, item);
         if (value === null) return null;
         values.append(value);
         i += 2;
     }
     if (i >= block.count || values.count() === 0 || ending.uses.at(first.result.position) !== values.count() + 2) return null;
-    const write: borrow<Operation> = code.body.rows.operations.at(code.body.rows.operation(block, i)).operation;
+    const write = code.body.row(code.body.operation(block, i)).operation;
     if (!is<Write>(write) || !same(code, read.place, write.place)) return null;
     const result = write.value;
     if (!is<Id<Slot>>(result) || !result.same(first.result) || !clear(ending, code, block, i)) return null;
-    const id = code.body.rows.operation(block, i);
+    const id = code.body.operation(block, i);
     if (!code.reached(id) || ending.lists.of(code.facts.operations.at(id).previous) !== 0) return null;
     const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
     if (target === null) return null;

@@ -1,4 +1,4 @@
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { type Fillers, wholeSlot } from "@core/bodies/fillers";
@@ -13,20 +13,20 @@ import type { Program } from "@program/rows/program";
 // Pair the operations, not the surrounding statements. The verifier has
 // already checked every intervening argument, branch and suspension.
 export function lending(program: Program, code: Verified, fillers: Fillers): Uint32Vector {
-    const rows: borrow<BodyRows> = code.body.rows;
-    let pairs = zeros(rows.operations.count());
+    const rows: borrow<Body> = code.body;
+    let pairs = zeros(rows.operationCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = rows.operations.at(id).operation;
+        const op = rows.row(id).operation;
         if (is<Call>(op)) inputs(program, code, fillers, op, pairs);
     }
     return move(pairs);
 }
 
 function inputs(program: Program, code: Verified, fillers: Fillers, call: Call, pairs: mut<Uint32Vector>): void {
-    const rows: borrow<BodyRows> = code.body.rows;
+    const rows: borrow<Body> = code.body;
     const target = call.target;
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-        const input = rows.taken.at(rows.pool.at(call.inputs, i));
+        const input = rows.taken(rows.at(call.inputs, i));
         if (!is<Id<Slot>>(input)) continue;
         const loan = fillers.loan(input);
         if (loan === null) continue;
@@ -35,7 +35,7 @@ function inputs(program: Program, code: Verified, fillers: Fillers, call: Call, 
         const source = fillers.source(slot);
         if (source === null || !code.facts.spare.at(source)) continue;
         // A retaining native input needs its own claim after the call.
-        if (is<Id<ExternalKey>>(target) && program.rows.externals.at(target).rules.input(i).retained) continue;
+        if (is<Id<ExternalKey>>(target) && program.external(target).rules.input(i).retained) continue;
         const by = fillers.source(input);
         if (by === null) continue;
         // inputCopy follows only unnamed widening steps. Form the final
@@ -44,7 +44,7 @@ function inputs(program: Program, code: Verified, fillers: Fillers, call: Call, 
         while (at !== null && !at.same(slot)) {
             const id = fillers.source(at);
             if (id === null) break;
-            const op = rows.operations.at(id).operation;
+            const op = rows.row(id).operation;
             if (!is<Widen>(op)) break;
             const value = op.value;
             if (!is<Id<Slot>>(value)) break;

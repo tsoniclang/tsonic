@@ -1,3 +1,4 @@
+import { neverFails } from "@core/bodies/verified";
 import type { Origin } from "@core/storage/origin";
 import type { BodyForm } from "@core/bodies/function";
 import type { TypeId } from "@types/rows/type-rows";
@@ -16,9 +17,9 @@ import { FunctionValue, TaskStart } from "../../tree/expression.js";
 
 export function invocationEffect(forms: Forms, body: Instance | Closure): TaskStart | boolean {
     if (is<Instance>(body)) {
-        return effect(forms, body.form, body.code.facts.fails, body.signature.result, body.origin);
+        return effect(forms, body.form, !body.code.effect().same(neverFails), body.signature.result, body.origin);
     }
-    return effect(forms, body.form, body.code.facts.fails, body.signature.result, body.origin);
+    return effect(forms, body.form, !body.code.effect().same(neverFails), body.signature.result, body.origin);
 }
 
 export function plain(forms: Forms, row: CallableConstant): FunctionValue {
@@ -26,11 +27,11 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     const target = row.target;
     const count = program.types.parameterCount(row.type);
     if (is<Id<InstanceKey>>(target)) {
-        const instance: borrow<Instance> = program.rows.instances.at(target);
+        const instance: borrow<Instance> = program.instance(target);
         const home = concat("crate::", concat(moduleName(instance.module), "::"));
         return new FunctionValue(arrowPath(row.type), concat(home, functionName(target)), count, invocationEffect(forms, instance));
     }
-    const external = program.rows.externals.at(target);
+    const external = program.external(target);
     return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), count, external.rules.effects.mayFail);
 }
 

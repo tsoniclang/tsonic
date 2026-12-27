@@ -27,18 +27,18 @@ export class OutputModule {
 
 export function modules(program: Program, reach: Reach): List<OutputModule> {
     let files = createList<OutputModule>();
-    let positions = zeros(program.rows.modules.count());
+    let positions = zeros(program.modules());
     for (let i: uint32 = 0; i < reach.instances.count(); i += 1) {
         if (reach.instances.at(i) === 0) continue;
         const id = new Id<InstanceKey>(i);
-        const home = program.rows.instances.at(id).module;
+        const home = program.instance(id).module;
         if (positions.at(home.position) === 0) {
             appendRow(files, new OutputModule(home));
             positions.replace(home.position, rowCount(files));
         }
         editRow(files, positions.at(home.position) - 1).functions.append(id);
     }
-    const count = program.rows.instances.count();
+    const count = program.instances();
     for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
         const body = reach.bodies.at(i);
         if (body < count) continue;

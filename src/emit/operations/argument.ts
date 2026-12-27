@@ -37,30 +37,30 @@ function parameter(program: Program, code: Verified, at: Position): Input | null
     if (is<ValueTarget>(target)) {
         const callee = target.callee;
         if (is<Id<Slot>>(callee)) {
-            const row = program.types.input(code.body.rows.slots.at(callee).type, at.index);
+            const row = program.types.input(code.body.slot(callee).type, at.index);
             return new Input(row.type, row.access);
         }
-        const fn = program.rows.constants.at(callee);
+        const fn = program.value(callee);
         if (!is<CallableConstant>(fn)) return null;
         const row = program.types.input(fn.type, at.index);
         return new Input(row.type, row.access);
     }
     if (is<SlotTarget>(target)) {
-        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(at.call.inputs, 0));
+        const receiver = code.body.taken(code.body.at(at.call.inputs, 0));
         if (!is<Id<Slot>>(receiver)) return null;
-        const type = code.body.rows.slots.at(receiver).type;
-        const key = program.rows.requirementAt(type, target.position);
-        const signature = program.rows.requirements.at(key).signature;
-        return program.rows.inputs.at(program.rows.pool.at(signature.inputs, at.index));
+        const type = code.body.slot(receiver).type;
+        const key = program.requirementAt(type, target.position);
+        const signature = program.requirement(key).signature;
+        return program.input(program.at(signature.inputs, at.index));
     }
     if (!is<Id<InstanceKey>>(target) && !is<Id<ExternalKey>>(target)) return null;
-    const signature = is<Id<InstanceKey>>(target) ? program.rows.instances.at(target).signature : program.rows.externals.at(target).signature;
-    return program.rows.inputs.at(program.rows.pool.at(signature.inputs, at.index));
+    const signature = is<Id<InstanceKey>>(target) ? program.instance(target).signature : program.external(target).signature;
+    return program.input(program.at(signature.inputs, at.index));
 }
 
 export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, at: Position): Id<Expression> | null {
     const target = at.call.target;
-    const row = program.rows.constants.at(at.id);
+    const row = program.value(at.id);
     if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, new Forms(program, frame.layout), at.id);
     if (is<BuiltInTarget>(target)) {
         if (at.index === 1 && is<TextConstant>(row)) {
@@ -108,18 +108,18 @@ function addressOfConstant(tree: mut<Tree>, frame: Frame, program: Program, id: 
 
 export function returnsInput(program: Program, code: Verified, call: Call, index: uint32): boolean {
     const target = call.target;
-    if (is<Id<InstanceKey>>(target)) return lendsInput(program, program.rows.instances.at(target).signature, index);
+    if (is<Id<InstanceKey>>(target)) return lendsInput(program, program.instance(target).signature, index);
     if (is<ValueTarget>(target)) {
         const callee = target.callee;
-        if (is<Id<Slot>>(callee)) return lends(program.types.resultBinding(code.body.rows.slots.at(callee).type), false, index);
-        const fn = program.rows.constants.at(callee);
+        if (is<Id<Slot>>(callee)) return lends(program.types.resultBinding(code.body.slot(callee).type), false, index);
+        const fn = program.value(callee);
         return is<CallableConstant>(fn) && lends(program.types.resultBinding(fn.type), false, index);
     }
     if (is<SlotTarget>(target) && index !== 0) {
-        const receiver = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, 0));
+        const receiver = code.body.taken(code.body.at(call.inputs, 0));
         if (!is<Id<Slot>>(receiver)) return false;
-        const key = program.rows.requirementAt(code.body.rows.slots.at(receiver).type, target.position);
-        return lendsInput(program, program.rows.requirements.at(key).signature, index);
+        const key = program.requirementAt(code.body.slot(receiver).type, target.position);
+        return lendsInput(program, program.requirement(key).signature, index);
     }
     return false;
 }

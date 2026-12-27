@@ -9,7 +9,7 @@ export function structName(id: TypeId): string { return concat("T", decimal(id.p
 export function structPath(id: TypeId): string { return concat("crate::tsonic_types::", structName(id)); }
 
 export function identity(program: Program, id: TypeId): boolean {
-    const layout: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const layout: borrow<ClassLayout | null> = program.classLayout(id);
     return layout !== null && layout.form.reference;
 }
 
@@ -27,9 +27,9 @@ export class FieldName implements ImplicitlyCopyable {
 export function localField(position: uint32): string { return concat("field", decimal(position)); }
 
 export function fieldName(program: Program, names: List<FieldName>, type: TypeId, position: uint32): string {
-    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
     if (layout === null || layout.form.external === null) return localField(position);
-    const field = program.rows.fields.at(program.rows.pool.at(layout.fields, position));
+    const field = program.field(program.at(layout.fields, position));
     for (let i: uint32 = 0; i < rowCount(names); i += 1) {
         const name = rowAt(names, i);
         if (name.owner === layout.form.external && name.source === field.name) return concat("r#", name.native);

@@ -1,17 +1,16 @@
 import { Id } from "@base/identity/id";
-import type { Operation, OperationRow } from "@core/operations/operation";
+import type { OperationRow } from "@core/operations/operation";
 import { localViews } from "./joined.js";
 import type { Program } from "@program/rows/program";
 import { Call, BuiltInTarget } from "@core/operations/call";
 import { builtJoin, builtFind } from "@types/builtins/operations";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { ElementUses } from "@core/bodies/element-uses";
-import { Inputs } from "@core/bodies/inputs";
-import type { Verified } from "@core/bodies/verified";
+import { usePut, type Verified } from "@core/bodies/verified";
 import { lending } from "../slots/lending.js";
 import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, type Slot } from "@core/storage/slot";
-import { FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
+import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
 import { Copy } from "@core/operations/transfer";
@@ -42,21 +41,25 @@ export class Uses {
         let joins = false;
         let cuts = false;
         let copy = false;
-        let counts = zeros(code.body.rows.slots.count());
+        let counts = zeros(code.body.slotCount());
         let calls = zeros(counts.count());
         this.fillers = fillers;
-        let inputs = new Inputs();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+            const op = code.body.row(id).operation;
             if (is<Copy>(op) && code.facts.spare.at(id)) copy = true;
             if (is<Call>(op)) {
                 const target = op.target;
                 if (is<BuiltInTarget>(target) && target.operation.same(builtJoin)) joins = true;
                 if (is<BuiltInTarget>(target) && target.operation.same(builtFind) && op.inputs.count === 2) cuts = true;
             }
-            inputs.read(code.body.rows, op);
-            for (let j: uint32 = 0; j < inputs.count(); j += 1) {
-                const slot = inputs.at(j).slot;
+            const inputs = code.uses(id);
+            for (let j: uint32 = 0; j < inputs.count; j += 1) {
+                const use = code.use(code.at(inputs, j));
+                if (use.action.same(usePut)) continue;
+                const subject = use.subject;
+                const root = is<Id<Place>>(subject) ? code.body.place(subject).root : null;
+                const slot = is<Id<Slot>>(subject) ? subject : is<Id<Slot>>(root) ? root : null;
+                if (slot === null) continue;
                 if (is<Call>(op)) calls.replace(slot.position, id.position + 1);
                 const count = counts.at(slot.position);
                 if (count < 0xffff_ffff) counts.replace(slot.position, count + 1);
@@ -76,7 +79,7 @@ export class Uses {
         const pair: uint32 = by === null ? 0 : this.pair(by.position);
         if (pair === 0) return loan.place;
         // The spare operation forms its loan directly from the copied place.
-        const original = code.body.rows.operations.at(new Id<OperationRow>(pair - 1)).operation;
+        const original = code.body.row(new Id<OperationRow>(pair - 1)).operation;
         return is<Copy>(original) ? original.place : null;
     }
 
@@ -85,14 +88,14 @@ export class Uses {
     reference(program: Program, code: Verified, signature: CallSignature, position: uint32): boolean {
         const id = this.loan(code, position);
         if (id === null) return false;
-        const path = code.body.rows.places.at(id);
+        const path = code.body.place(id);
         const root = path.root;
         if (!is<Id<Slot>>(root) || path.steps.count === 0) return false;
-        const input = code.body.rows.slots.at(root);
+        const input = code.body.slot(root);
         const role = input.role;
         if (!is<InputSlot>(role) || !input.content.read() || !this.fillers.original(root) || lendsInput(program, signature, role.position)) return false;
         for (let i: uint32 = 0; i < path.steps.count; i += 1) {
-            const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
+            const step = code.body.step(code.body.at(path.steps, i));
             if (i === 0 ? !is<TargetStep>(step) : !is<FieldStep>(step)) return false;
         }
         return true;
@@ -101,7 +104,7 @@ export class Uses {
     consumer(code: Verified, position: uint32): Call | null {
         const at = this.calls.at(position);
         if (at === 0 || this.counts.at(position) !== 1) return null;
-        const op = code.body.rows.operations.at(new Id<OperationRow>(at - 1)).operation;
+        const op = code.body.row(new Id<OperationRow>(at - 1)).operation;
         return is<Call>(op) ? op : null;
     }
 

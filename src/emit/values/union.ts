@@ -21,7 +21,7 @@ import { taken } from "../slots/operand.js";
 import { Access, place } from "./place.js";
 
 export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Widen): Assign | null {
-    const mode = code.body.rows.slots.at(row.result).content;
+    const mode = code.body.slot(row.result).content;
     if (!program.types.kind(row.to).same(kindUnion) || mode.mutable()) return null;
     const result = frame.name(row.result);
     if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
@@ -58,7 +58,7 @@ export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Wi
 
 export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Test): Assign | null {
     if (row.shape !== null) return null;
-    const type = code.body.rows.places.at(row.place).type;
+    const type = code.body.place(row.place).type;
     const value = place(tree, frame, program, code, new Access(row.place, false, false));
     if (value === null) return null;
     const result = frame.name(row.result);
@@ -69,14 +69,14 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         const option = nullable(program, type);
         let tags = new IdList<VariantPath>();
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
-            const member = code.body.rows.pool.at(row.arms, i);
+            const member = code.body.at(row.arms, i);
             const path = absence(program, member) ? "" : is<Lent>(tree.expressions.at(value)) ? loanArm(type, member) : armPath(type, member);
             tags.append(tree.tags.add(new VariantPath(path, option)));
         }
         const run = tree.tags.run(tags);
         return new Assign(result, tree.expressions.add(new Matches(value, run)));
     }
-    const member = code.body.rows.pool.at(row.arms, 0);
+    const member = code.body.at(row.arms, 0);
     const method = absence(program, member) ? "is_none" : "is_some";
     return new Assign(result, tree.expressions.add(new Method(value, method)));
 }

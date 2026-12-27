@@ -1,7 +1,7 @@
 import { localField } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
+import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Environments } from "../../layout/environment.js";
 import { Binding } from "../../tree/binding.js";
 import { Construction, type Statement } from "../../tree/statement.js";
@@ -27,11 +27,11 @@ export class Closures {
     constructor(tree: mut<Tree>, frame: Frame, code: Verified, statements: mut<IdList<Statement>>) {
         this.frame = frame;
         const environments = new Environments(code);
-        let local = zeros(code.body.rows.operations.count());
+        let local = zeros(code.body.operationCount());
         for (let i: uint32 = 0; i < local.count(); i += 1) {
             const id = new Id<OperationRow>(i);
             if (!environments.inside(id)) continue;
-            const row: borrow<Operation> = code.body.rows.operations.at(id).operation;
+            const row = code.body.row(id).operation;
             if (!is<ClosureBuild>(row)) continue;
             const name = tree.bindings.add(new Binding(0, "capture", false, null));
             statements.append(tree.addStatement(new Construction(name, environmentName(row.body), false)));
@@ -42,17 +42,17 @@ export class Closures {
 
     make(tree: mut<Tree>, program: Program, code: Verified, operation: OperationId): Assign | null {
         const frame = this.frame;
-        const row: borrow<Operation> = code.body.rows.operations.at(operation).operation;
+        const row = code.body.row(operation).operation;
         if (!is<ClosureBuild>(row)) return null;
-        const body = program.rows.closures.at(row.body);
+        const body = program.closure(row.body);
         if (row.captures.count !== body.code.body.captures.count) return null;
-        const id = code.body.rows.slots.at(row.result).type;
+        const id = code.body.slot(row.result).type;
         const effect = invocationEffect(new Forms(program, frame.layout), body);
         const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect);
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
         let fields = new IdList<Initializer>();
         for (let i: uint32 = 0; i < row.captures.count; i += 1) {
-            const field = code.body.rows.captures.at(code.body.rows.pool.at(row.captures, i));
+            const field = code.body.capture(code.body.at(row.captures, i));
             const input = taken(tree, frame, program, field.value);
             if (input === null) return null;
             fields.append(tree.initializers.add(new Initializer(localField(i), input)));

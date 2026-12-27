@@ -1,3 +1,4 @@
+import { neverFails } from "@core/bodies/verified";
 import { Graph } from "@base/order/graph";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
@@ -6,7 +7,7 @@ import { internal } from "../../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { localField } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
-import { type Cleanup as CleanupRow, type ClassLayout, FieldPart } from "@core/storage/layout";
+import { Cleanup as CleanupRow, type ClassLayout, FieldPart } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { moduleName } from "../../selection/modules.js";
@@ -41,7 +42,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindInterface)) {
             if (!trait(tree, typesOf, type, structs.deliveries)) {
-                const view = program.rows.interfaceLayout(type);
+                const view = program.interfaceLayout(type);
                 return internal("interface delivery", view === null ? null : siteOf(program, view.origin));
             }
             continue;
@@ -57,7 +58,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
             if (!variant(tree, program, type, forms, unavailable)) return internal("union payload", null);
             continue;
         }
-        const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        const layout: borrow<ClassLayout | null> = program.classLayout(type);
         const site = layout === null ? null : siteOf(program, layout.origin);
         const path = structs.path(i);
         if (path !== "") {
@@ -73,13 +74,13 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
         }
         const method = releaseMethod(tree, program, forms, unavailable, type);
         if (is<Refusal>(method)) return method;
-        const fields = program.rows.fieldsOf(type);
+        const fields = program.fieldsOf(type);
         if (fields === null) return internal("aggregate layout", site);
         let types = new IdList<Type>();
         const access = i < structs.exposed && program.types.kind(type).same(kindRecord) &&
             !forms.releasing.has(type) && !forms.carriesLoan(type) ? tree.getters.count() : null;
         for (let j: uint32 = 0; j < fields.count; j += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, j));
+            const field = program.field(program.at(fields, j));
             if (access !== null) tree.getters.add(publicWord(field.name));
             const form = contentType(tree, typesOf, field.type, field.content, false);
             if (form === null) return internal("field type", site);
@@ -97,29 +98,29 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout, structs
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
 function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, unavailable: Uint32Vector, type: TypeId): Cleanup | Refusal | null {
     if (!layout.releasing.has(type) || unavailable.at(type.position) !== 0) return null;
-    const cleanup: borrow<CleanupRow | null> = program.rows.cleanup(type);
-    if (cleanup === null && layout.releasing.group(type) === null) return null;
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const cleanup = program.cleanup(type);
+    if (!is<CleanupRow>(cleanup) && layout.releasing.group(type) === null) return null;
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.releasing.group(type) !== null;
     let body = new IdList<Statement>();
     const receiver = tree.expressions.add(new Receiver(recursive));
-    const hook = cleanup === null ? null : cleanup.hook;
+    const hook = is<CleanupRow>(cleanup) ? cleanup.hook : null;
     if (hook !== null) {
-        const instance: borrow<Instance> = program.rows.instances.at(hook);
+        const instance: borrow<Instance> = program.instance(hook);
         let inputs = new IdList<Expression>();
         inputs.append(tree.expressions.add(new Address(receiver, true, true)));
         const run = tree.expressions.run(inputs);
         const call = tree.expressions.add(new Invoke(moduleName(instance.module), functionName(hook), run, false, false));
-        body.append(tree.addStatement(instance.code.facts.fails ? new Attempt(call, true) : new Evaluate(call)));
+        body.append(tree.addStatement(!instance.code.effect().same(neverFails) ? new Attempt(call, true) : new Evaluate(call)));
     }
     if (recursive) {
         if (!schedule(tree, program, layout.releasing, type, body)) return internal("recursive field release", site);
         return new Cleanup(tree.block(body), layout.releasing.throws(type), true);
     }
-    if (cleanup === null) return null;
+    if (!is<CleanupRow>(cleanup)) return null;
     for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
-        const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
+        const part = program.part(program.at(cleanup.parts, i));
         if (!is<FieldPart>(part)) return internal("the struct field cleanup invariant", site);
         if (!layout.releasing.has(part.type)) continue;
         const value = tree.expressions.add(new Field(receiver, localField(part.position)));
@@ -139,7 +140,7 @@ function missingHooks(program: Program, reach: Reach): Uint32Vector {
         const hook = cleanup.hook;
         if (hook !== null && reach.instances.at(hook.position) === 0) missing.replace(cleanup.type.position, 1);
         for (let j: uint32 = 0; j < cleanup.parts.count; j += 1) {
-            const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, j));
+            const part = program.part(program.at(cleanup.parts, j));
             if (is<FieldPart>(part)) owners.connect(part.type.position, cleanup.type.position);
         }
     }

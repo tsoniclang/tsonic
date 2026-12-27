@@ -184,7 +184,7 @@ function checked(program: Program, external: External, links: Links, position: u
 // request for device-site data needs the provider during host emission.
 export function pendingKernel(program: Program, reach: Reach): Refusal | null {
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const external = program.rows.externals.at(reach.externals.at(i));
+        const external = program.external(reach.externals.at(i));
         const device = external.rules.effects.device;
         if (device !== null && device.place) {
             return new Refusal("RUST_LINK", "Rust does not support GPU device operations. Use Mojo for GPU execution.", siteOf(program, rowAt(reach.origins, i)));
@@ -205,7 +205,7 @@ export function resolveLinks(program: Program, reach: Reach, links: Links): List
     if (kernel !== null) return kernel;
     let result = createList<Link>();
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
-        const row = program.rows.externals.at(reach.externals.at(i));
+        const row = program.external(reach.externals.at(i));
         const link = checked(program, row, links, reach.externals.at(i).position);
         if (is<Refusal>(link)) return link;
         appendRow(result, link);

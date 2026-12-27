@@ -11,10 +11,10 @@ import { isResult, type SlotId } from "@core/storage/slot";
 import { is, type uint32 } from "@platform/core";
 // A constructor begins the object that it gives.
 function constructed(body: Body): SlotId | null {
-    const allOperations = body.rows.operations.count();
+    const allOperations = body.operationCount();
     for (let position: uint32 = 0; position < allOperations; position += 1) {
-        const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) return operation.result;
+        const operation = body.row(new Id<OperationRow>(position)).operation;
+        if (is<Begin>(operation) && isResult(body.slot(operation.result))) return operation.result;
     }
     return null;
 }
@@ -37,16 +37,16 @@ export class ConstructionPlan implements ImplicitlyCopyable {
 // a whole needs contiguous storage. Planned releases can likewise consume
 // the entire receiver on the edge immediately after its last field write.
 function separate(body: Body, program: Program, releasing: Releasing, object: SlotId): uint32 | null {
-    const type = body.rows.slots.at(object).type;
+    const type = body.slot(object).type;
     if (releasing.has(type)) return null;
-    const fields = program.rows.fieldsOf(type);
+    const fields = program.fieldsOf(type);
     if (fields === null) return null;
-    const allOperations = body.rows.operations.count();
+    const allOperations = body.operationCount();
     for (let i: uint32 = 0; i < allOperations; i += 1) {
-        const op = body.rows.operations.at(new Id<OperationRow>(i)).operation;
+        const op = body.row(new Id<OperationRow>(i)).operation;
         if (!is<Borrow>(op) && !is<Copy>(op) && !is<Move>(op) && !is<Write>(op)) continue;
         const id = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : op.place;
-        const path = body.rows.places.at(id);
+        const path = body.place(id);
         const root = path.root;
         if (is<Id<Slot>>(root) && root.same(object) && path.steps.count === 0) return null;
     }

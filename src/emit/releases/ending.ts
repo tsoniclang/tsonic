@@ -13,7 +13,7 @@ import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { Await, Leave, Protect } from "@core/operations/control";
-import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
+import type { OperationId, OperationRow } from "@core/operations/operation";
 import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
@@ -63,7 +63,7 @@ export class Ending {
             if (is<Release>(step)) {
                 const value = place(tree, this.frame, program, code, new Access(step.place, false, false));
                 if (value === null) return false;
-                const root = code.body.rows.places.at(step.place).root;
+                const root = code.body.place(step.place).root;
                 let owner = value;
                 if (is<Id<Slot>>(root) && (this.frame.building(root) || tree.bindings.at(this.frame.name(root)).manual || projected(code, step.place))) {
                     const address = tree.expressions.add(new Address(value, false, false));
@@ -115,7 +115,7 @@ export class Ending {
     private steps(tree: mut<Tree>, program: Program, code: Verified, route: Passage, out: mut<IdList<Statement>>): boolean {
         const id = route.edge.operation;
         const way = route.edge.way;
-        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.rows.operations.at(id).operation);
+        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.row(id).operation);
         if (route.from === null) this.flags.on(tree, id, way, out);
         for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
             if (!this.exits.happens(exit)) continue;
@@ -132,7 +132,7 @@ export class Ending {
     private canFail(code: Verified, route: Passage): boolean {
         const id = route.edge.operation;
         const way = route.edge.way;
-        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.rows.operations.at(id).operation);
+        const behind = route.from !== null && way.same(wayReleased) && is<Leave>(code.body.row(id).operation);
         for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
             if (!this.exits.happens(exit)) continue;
             const row = code.facts.exits.at(exit);
@@ -172,7 +172,7 @@ export class Ending {
         const target = route.to;
         while (block !== 0) {
             const id = new Id<OperationRow>(this.outline.owner(block) - 1);
-            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+            const op = code.body.row(id).operation;
             if (is<Protect>(op) && block === this.outline.inside(id)) {
                 const handler = op.handler;
                 if (handler !== null) return this.frame.name(handler.error).position + 1;
@@ -250,12 +250,12 @@ export class Ending {
     }
 
     write(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, statement: Statement | null): Statement | null {
-        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+        const op = code.body.row(id).operation;
         const leaves = is<Leave>(op);
         const previous = this.lists.of(code.facts.operations.at(id).previous);
         const closing = is<Offer>(statement);
         const shortening = this.exits.shortensThrows(id);
-        const fallible = closing || shortening || code.facts.operations.at(id).fails && (is<Selection>(statement) || is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
+        const fallible = closing || shortening || code.fails(id) && (is<Selection>(statement) || is<ReadItem>(statement) || is<Assign>(statement) || is<Pair>(statement) || is<Evaluate>(statement));
         const suspends = closing || is<Await>(op) || (is<ReadItem>(statement) && statement.mode === "async");
         if (previous === 0 && !this.needed(id) && !fallible && !leaves && !suspends) return statement;
         let before = new IdList<Statement>();
@@ -305,9 +305,9 @@ export class Ending {
     private action(tree: mut<Tree>, code: Verified, id: OperationId, previous: uint32, statement: Statement | null): Id<Statement> | null {
         if (statement === null) return null;
         if (previous !== 0 && is<Store>(statement)) {
-            const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+            const op = code.body.row(id).operation;
             if (is<Write>(op)) {
-                const root = code.body.rows.places.at(op.place).root;
+                const root = code.body.place(op.place).root;
                 if (projected(code, op.place) || (is<Id<Slot>>(root) && tree.bindings.at(this.frame.name(root)).manual)) {
                     return tree.addStatement(new Initialize(statement.place, statement.value));
                 }
@@ -318,11 +318,11 @@ export class Ending {
 }
 
 function projected(code: Verified, place: PlaceId): boolean {
-    const root = code.body.rows.places.at(place).root;
-    if (is<Id<Slot>>(root) && is<CaptureSlot>(code.body.rows.slots.at(root).role)) return true;
-    const steps = code.body.rows.places.at(place).steps;
+    const root = code.body.place(place).root;
+    if (is<Id<Slot>>(root) && is<CaptureSlot>(code.body.slot(root).role)) return true;
+    const steps = code.body.place(place).steps;
     for (let i: uint32 = 0; i < steps.count; i += 1) {
-        const step = code.body.rows.steps.at(code.body.rows.pool.at(steps, i));
+        const step = code.body.step(code.body.at(steps, i));
         if (is<SharedStep>(step) || is<PayloadStep>(step) || is<TargetStep>(step) || is<EntryStep>(step) || is<ElementStep>(step)) return true;
     }
     return false;

@@ -22,7 +22,7 @@ export function placesOf(program: Program): Graph {
     for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
         const layout = program.rows.classes.at(new Id<ClassLayout>(position));
         for (let at: uint32 = 0; at < layout.fields.count; at += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(layout.fields, at));
+            const field = program.field(program.at(layout.fields, at));
             if (field.content.owned()) graph.connect(field.type.position, layout.type.position);
         }
     }
@@ -49,9 +49,9 @@ export function needsClone(program: Program, places: Graph, boxes: Boxes): Uint3
         const kind = program.types.kind(type);
         if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) continue;
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
-            const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+            const row: borrow<ClassLayout | null> = program.classLayout(type);
             const external = row !== null && row.form.external !== null;
-            const allowed = program.rows.layoutCopies(type);
+            const allowed = program.copies(type);
             if (!external && !boxes.has(type) && allowed !== null && allowed) continue;
         }
         marks.replace(i, 1);

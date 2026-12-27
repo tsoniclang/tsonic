@@ -1,7 +1,7 @@
-import type { OperationRow, OperationId } from "@core/operations/operation";
+import type { OperationId } from "@core/operations/operation";
 import type { Verified } from "@core/bodies/verified";
 import { Arithmetic, Compare, Convert, Not, Unary } from "@core/operations/compute";
-import { type borrow, is, type mut } from "@platform/core";
+import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Place } from "@core/storage/place";
 import { Id } from "@base/identity/id";
@@ -18,7 +18,7 @@ import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight, arithmetic, checked, convert, relation, single } from "../values/number.js";
 
 export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Assign | null {
-    const operation: borrow<OperationRow> = code.body.rows.operations.at(id);
+    const operation = code.body.row(id);
     const row = operation.operation;
     if (is<Unary>(row) || is<Convert>(row)) {
         const value = operand(tree, frame, program, code, is<Unary>(row) ? row.operand : row.operand);
@@ -43,7 +43,7 @@ export function compute(tree: mut<Tree>, frame: Frame, program: Program, code: V
         if (is<PlainSubject>(subject) && subject.same(compareIdentity)) {
             let inputs = new IdList<Expression>();
             const lhs = row.left;
-            const layout = is<Id<Place>>(lhs) ? program.rows.classLayout(code.body.rows.places.at(lhs).type) : null;
+            const layout = is<Id<Place>>(lhs) ? program.classLayout(code.body.place(lhs).type) : null;
             const native = layout !== null && layout.form.external !== null;
             inputs.append(native ? reference(tree, left) : left);
             inputs.append(native ? reference(tree, right) : right);

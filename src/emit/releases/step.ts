@@ -1,7 +1,7 @@
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
-import { type Cleanup, FieldPart } from "@core/storage/layout";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { Cleanup, FieldPart } from "@core/storage/layout";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
@@ -12,15 +12,15 @@ import type { Tree } from "../../tree/tree.js";
 // storage stay live until every planned language action has finished.
 export function schedule(tree: mut<Tree>, program: Program, releases: Releasing, type: TypeId, out: mut<IdList<Statement>>): boolean {
     const group = releases.group(type);
-    const fields = program.rows.fieldsOf(type);
-    const cleanup: borrow<Cleanup | null> = program.rows.cleanup(type);
+    const fields = program.fieldsOf(type);
+    const cleanup = program.cleanup(type);
     if (group === null || fields === null) return false;
     let used = zeros(fields.count);
     let parts = new IdList<Statement>();
-    const count: uint32 = cleanup === null ? 0 : cleanup.parts.count;
+    const count: uint32 = is<Cleanup>(cleanup) ? cleanup.parts.count : 0;
     for (let i = count; i !== 0; i -= 1) {
-        if (cleanup === null) return false;
-        const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i - 1));
+        if (!is<Cleanup>(cleanup)) return false;
+        const part = program.part(program.at(cleanup.parts, i - 1));
         if (!is<FieldPart>(part)) return false;
         used.replace(part.position, 1);
         const child = releases.group(part.type);
@@ -32,7 +32,7 @@ export function schedule(tree: mut<Tree>, program: Program, releases: Releasing,
         if (used.at(i - 1) !== 0) continue;
         // A plain field can close a Rust storage cycle even when there
         // is no language cleanup for it. Never recurse through a loan.
-        const field = program.rows.fields.at(program.rows.pool.at(fields, i - 1));
+        const field = program.field(program.at(fields, i - 1));
         const child = releases.group(field.type);
         const visit = field.content.owned() && child !== null && child === group;
         out.append(tree.addStatement(new Defer(i - 1, visit ? "visit" : "native")));

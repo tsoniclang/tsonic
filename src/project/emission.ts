@@ -1,3 +1,4 @@
+import { neverFails } from "@core/bodies/verified";
 import { TypeNames } from "@program/targets/type-names";
 import { exposeTypes, Spellings } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
@@ -106,7 +107,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) functions.add(rowAt(entries, i).name);
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            const alias = functions.get(entry.name, program.rows.modules.at(entry.root).name);
+            const alias = functions.get(entry.name, program.module(entry.root).name);
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return refused(item);
             root.items.add(item);
@@ -146,7 +147,7 @@ function plan(program: Program, options: RustOptions, structs: OutputStructs, re
         appendRow(fields, field);
     }
     for (let i: uint32 = 0; i < rowCount(options.loops); i += 1) {
-        if (rowAt(options.loops, i) >= program.rows.externals.count()) {
+        if (rowAt(options.loops, i) >= program.externals()) {
             return new Refusal("RUST_LINK", "Unknown external site for loop registration", null);
         }
     }
@@ -161,11 +162,11 @@ function plan(program: Program, options: RustOptions, structs: OutputStructs, re
 }
 
 function describe(tree: Tree, program: Program, entry: Entry, item: Export): RustExport {
-    const instance: borrow<Instance> = program.rows.instances.at(entry.instance);
+    const instance: borrow<Instance> = program.instance(entry.instance);
     const boundary = item.boundary;
-    const fails = boundary === null ? instance.code.facts.fails : boundary.fails || boundary.gate.site !== null;
+    const fails = boundary === null ? !instance.code.effect().same(neverFails) : boundary.fails || boundary.gate.site !== null;
     const waits = boundary !== null && boundary.gate.waits;
-    let row = new RustExport(entry.name, program.rows.modules.at(entry.root).name, item.alias, fails, waits);
+    let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         let writer = new Writer();

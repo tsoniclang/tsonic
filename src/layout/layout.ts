@@ -23,7 +23,7 @@ export class EntryContext {
     readonly timers: Uint32Vector;
     constructor(program: Program, test: boolean, sites: List<uint32>) {
         this.test = test;
-        let timers = zeros(rowCount(sites) === 0 ? 0 : program.rows.externals.count());
+        let timers = zeros(rowCount(sites) === 0 ? 0 : program.externals());
         for (let i: uint32 = 0; i < rowCount(sites); i += 1) timers.replace(rowAt(sites, i), 1);
         this.timers = move(timers);
     }
@@ -70,7 +70,7 @@ export class Layout {
         this.fields = move(fields);
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
-            const row = program.rows.deliveries.at(deliveries.at(i));
+            const row = program.delivery(deliveries.at(i));
             if (program.types.kind(row.concrete).same(kindSlice)) slices.replace(row.seen.position, 1);
         }
         this.slices = move(slices);
@@ -78,8 +78,8 @@ export class Layout {
         this.boxes = new Boxes(places);
         this.clones = needsClone(program, places, this.boxes);
         this.test = context.test;
-        this.lazyConstants = zeros(program.rows.moduleConstants.count());
-        this.unsafeCalls = zeros(program.rows.externals.count());
+        this.lazyConstants = zeros(program.constants());
+        this.unsafeCalls = zeros(program.externals());
         this.attributes = move(attributes);
         const bodies = new BodyList(program);
         const callers = new Callers(program, bodies);
@@ -99,7 +99,7 @@ export class Layout {
             if (contents.reads(type) || contents.changes(type)) loans.replace(i, 1);
             // A native lifetime bound needs a proof even for an erased
             // pointer. An external type can supply its own explicit marker.
-            const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+            const row: borrow<ClassLayout | null> = program.classLayout(type);
             if (loans.at(i) !== 0 || contents.functions(type) || contents.interfaces(type) ||
                 (row !== null && row.form.external !== null) || kind.same(kindSlice) ||
                 kind.same(kindTask) || steps(kind)) local.replace(i, 1);

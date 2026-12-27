@@ -12,7 +12,7 @@ function refuse(message: string): Refusal { return new Refusal("RUST_EXPORT", me
 
 function add(program: Program, rows: mut<List<Entry>>, names: mut<TakenNames>, row: Entry): Refusal | null {
     if (!names.take(row.root.position, row.name)) {
-        const origin = program.rows.instances.at(row.instance).origin;
+        const origin = program.instance(row.instance).origin;
         return new Refusal("RUST_EXPORT", concat("Several selected functions are exported as ", row.name), siteOf(program, origin));
     }
     appendRow(rows, row);
@@ -26,7 +26,7 @@ export function selectExports(program: Program, options: RustOptions): List<Entr
     const main = program.main;
     if (main !== null) {
         if (count !== 0) return refuse("The only entry of an application is its main function");
-        const instance: borrow<Instance> = program.rows.instances.at(main);
+        const instance: borrow<Instance> = program.instance(main);
         appendRow(rows, new Entry(instance.module, instance.name, main));
         return move(rows);
     }
@@ -34,8 +34,8 @@ export function selectExports(program: Program, options: RustOptions): List<Entr
     let names = new TakenNames();
     for (let position: uint32 = 0; position < count; position += 1) {
         const choice = options.entries.at(position);
-        if (choice.position >= program.rows.entries.count()) return refuse("The entry belongs to another program");
-        const refused = add(program, rows, names, program.rows.entries.at(choice));
+        if (choice.position >= program.entries()) return refuse("The entry belongs to another program");
+        const refused = add(program, rows, names, program.entry(choice.position));
         if (is<Refusal>(refused)) return refused;
     }
     return move(rows);

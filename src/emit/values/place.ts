@@ -3,9 +3,9 @@ import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import type { Constant } from "@core/storage/constant";
-import { type Place, stepType, SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
+import { stepType, SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindInterface, kindUnion, kindList, kindSlice } from "@types/domains/domains";
 import { readPath } from "../../layout/view.js";
@@ -34,25 +34,25 @@ export class Access implements ImplicitlyCopyable {
 }
 
 export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, access: Access): Id<Expression> | null {
-    const path: borrow<Place> = code.body.rows.places.at(access.id);
+    const path = code.body.place(access.id);
     const root = path.root;
     let value: Id<Expression>;
     let type: TypeId;
     let content: PassingMode = ownedPassing;
     if (is<Id<Slot>>(root)) {
-        const slot: borrow<Slot> = code.body.rows.slots.at(root);
+        const slot = code.body.slot(root);
         value = tree.expressions.add(new Variable(frame.name(root)));
         if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.dereference(value);
         type = slot.type;
         content = slot.content;
     } else {
         if (access.write) return null;
-        type = program.rows.moduleConstants.at(root).type;
+        type = program.constant(root).type;
         value = tree.expressions.add(new Global(root.position, false, frame.layout.lazyConstants.at(root.position) !== 0, frame.layout.fixed(type)));
     }
     let erased = false;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {
-        const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
+        const step = code.body.step(code.body.at(path.steps, i));
         if (is<TargetStep>(step)) {
             erased = access.view && i + 1 === path.steps.count && content.read();
             if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
@@ -72,9 +72,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (selected === null) return null;
             value = selected;
         } else if (is<FieldStep>(step)) {
-            const fields = program.rows.fieldsOf(type);
+            const fields = program.fieldsOf(type);
             if (fields === null) return null;
-            content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
+            content = program.field(program.at(fields, step.position)).content;
             const local = i === 0 && frame.assembled && is<Id<Slot>>(root) && frame.building(root);
             value = local ? tree.expressions.add(new Variable(frame.field(step.position)))
                 : tree.expressions.add(new Field(value, fieldName(program, frame.layout.fields, type, step.position)));

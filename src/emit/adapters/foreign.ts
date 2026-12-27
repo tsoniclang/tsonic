@@ -23,13 +23,13 @@ import { children, convert, Side } from "./conversion.js";
 // verified by the shared compiler even when the Rust function is infallible.
 export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links, link: Link): Refusal | null {
     const program: borrow<Program> = forms.program;
-    const external = program.rows.externals.at(id);
+    const external = program.external(id);
     const signature = external.signature;
     const site = siteOf(program, external.origin);
     let parameters = new IdList<Parameter>();
     let argumentsList = new IdList<Expression>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        const input = program.input(program.at(signature.inputs, i));
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return internal("native argument", site);
         const name = tree.bindings.add(new Binding(0, null, false, null));
@@ -83,10 +83,10 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
 
 // Use the closed arguments even when none of the data inputs names T.
 function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, path: string, result: string): ForeignName | null {
-    const actuals = forms.program.rows.externals.at(id).application.actuals;
+    const actuals = forms.program.external(id).application.actuals;
     let types = new IdList<Type>();
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
-        const actual = forms.program.rows.pool.at(actuals, i);
+        const actual = forms.program.at(actuals, i);
         const type = nativeArgument(tree, forms, actual);
         if (type === null) return null;
         types.append(tree.types.add(type));

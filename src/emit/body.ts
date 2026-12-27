@@ -1,3 +1,4 @@
+import { neverFails } from "@core/bodies/verified";
 import { Binding } from "../tree/binding.js";
 import { Selection, Store, Assign } from "../tree/statement.js";
 import { placeText } from "./frame/link.js";
@@ -23,7 +24,7 @@ import { detach, Suspension } from "./control/suspend.js";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { Background, Advance, Start, Yield, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
-import type { Operation, OperationRow, OperationId } from "@core/operations/operation";
+import type { OperationRow, OperationId } from "@core/operations/operation";
 import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
 import { Split } from "@core/operations/split";
@@ -68,19 +69,19 @@ export class Writer {
 
     write(tree: mut<Tree>, program: Program, code: Verified, block: Block, out: mut<IdList<Statement>>): Refusal | null {
         for (let i: uint32 = 0; i < block.count; i += 1) {
-            const id = code.body.rows.operation(block, i);
+            const id = code.body.operation(block, i);
             if (!code.reached(id)) return pruned(tree, out, i);
-            const row: borrow<OperationRow> = code.body.rows.operations.at(id);
+            const row = code.body.row(id);
             const op = row.operation;
             const rest = new Block(block.first + i, block.count - i);
             const used = this.combined(tree, program, code, rest, out);
             if (is<Refusal>(used)) return used;
             if (used !== 0) {
                 i += used - 1;
-                closePath(tree, code, code.body.rows.operation(block, i), out);
+                closePath(tree, code, code.body.operation(block, i), out);
                 continue;
             }
-            const building = is<Begin>(op) ? program.rows.fieldsOf(op.type) : null;
+            const building = is<Begin>(op) ? program.fieldsOf(op.type) : null;
             const partial = is<Begin>(op) && (this.frame.building(op.result) ? this.frame.assembled :
                 tree.bindings.at(this.frame.name(op.result)).manual && building !== null && building.count !== 0);
             if (partial || is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.check(this.frame.test))) {
@@ -93,7 +94,7 @@ export class Writer {
                 if (object === null) return internal("literal value", siteOf(program, row.origin));
                 out.append(tree.addStatement(object.statement));
                 for (let n: uint32 = 0; n < object.last; n += 1) {
-                    this.ending.flags.on(tree, code.body.rows.operation(block, i + n), wayCompleted, out);
+                    this.ending.flags.on(tree, code.body.operation(block, i + n), wayCompleted, out);
                 }
                 // Complete still runs through the ordinary marker path.
                 i += object.last - 1;
@@ -123,25 +124,25 @@ export class Writer {
     }
 
     private combined(tree: mut<Tree>, program: Program, code: Verified, rest: Block, out: mut<IdList<Statement>>): uint32 | Refusal {
-        const id = code.body.rows.operation(rest, 0);
-        const op = code.body.rows.operations.at(id).operation;
+        const id = code.body.operation(rest, 0);
+        const op = code.body.row(id).operation;
         const pair = this.frame.uses.pair(id.position);
         if (pair !== 0) {
             if (is<Borrow | Widen>(op)) {
                 const issue = this.marker(tree, program, code, id, out);
                 return issue === null ? 1 : issue;
             }
-            const loan = code.body.rows.operations.at(new Id<OperationRow>(pair - 1)).operation;
-            if (!is<Copy>(op) || !is<Borrow>(loan)) return internal("input copy pair", siteOf(program, code.body.rows.operations.at(id).origin));
+            const loan = code.body.row(new Id<OperationRow>(pair - 1)).operation;
+            if (!is<Copy>(op) || !is<Borrow>(loan)) return internal("input copy pair", siteOf(program, code.body.row(id).origin));
             // Evaluate the original place here. Only the temporary owner disappears.
             const direct = new Borrow(loan.result, op.place, loan.access, loan.view);
             const address = transfer(tree, this.frame, program, code, direct);
-            if (!is<Assign>(address)) return internal("reading address", siteOf(program, code.body.rows.operations.at(id).origin));
-            const from = code.body.rows.places.at(op.place).type;
-            const to = code.body.rows.slots.at(loan.result).type;
+            if (!is<Assign>(address)) return internal("reading address", siteOf(program, code.body.row(id).origin));
+            const from = code.body.place(op.place).type;
+            const to = code.body.slot(loan.result).type;
             const action = from.same(to) ? address : widened(tree, this.frame, program, new Widen(loan.result, from, to, op.result), address.value);
             const end = action === null ? null : this.ending.write(tree, program, code, id, action);
-            if (end === null) return internal("reading input", siteOf(program, code.body.rows.operations.at(id).origin));
+            if (end === null) return internal("reading input", siteOf(program, code.body.row(id).origin));
             out.append(tree.addStatement(end));
             return 1;
         }
@@ -162,10 +163,10 @@ export class Writer {
     // cannot name that single-use owner. Keep their evaluations in order.
     private computed(tree: Tree, program: Program, code: Verified, loan: Borrow): boolean {
         if (!loan.access.read() || this.frame.waits || this.frame.yields) return false;
-        const path = code.body.rows.places.at(loan.place);
+        const path = code.body.place(loan.place);
         const root = path.root;
         if (path.steps.count !== 0 || !is<Id<Slot>>(root)) return false;
-        const slot = code.body.rows.slots.at(root);
+        const slot = code.body.slot(root);
         if (!isTemporary(slot) || !slot.content.owned() || this.frame.uses.at(root.position) !== 1) return false;
         if (this.frame.building(root) || tree.bindings.at(this.frame.name(root)).manual) return false;
         const call = this.frame.uses.consumer(code, loan.result.position);
@@ -174,14 +175,14 @@ export class Writer {
 
     // A retained loan always has its own address and lifetime.
     private direct(tree: mut<Tree>, program: Program, code: Verified, block: Block, loan: Borrow): boolean {
-        if (block.count < 2 || this.ending.needed(code.body.rows.operation(block, 0))) return false;
-        const slot = code.body.rows.slots.at(loan.result);
+        if (block.count < 2 || this.ending.needed(code.body.operation(block, 0))) return false;
+        const slot = code.body.slot(loan.result);
         if (!isTemporary(slot) || !pointer(program, slot.type, slot.content, this.frame.layout)) return false;
         const name = this.frame.name(loan.result);
         if (tree.bindings.at(name).manual) return false;
-        const path = code.body.rows.places.at(loan.place);
+        const path = code.body.place(loan.place);
         for (let i: uint32 = 0; i < path.steps.count; i += 1) {
-            const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
+            const step = code.body.step(code.body.at(path.steps, i));
             if (!is<FieldStep>(step) && !is<TargetStep>(step)) return false;
         }
         const uses = this.frame.uses.at(loan.result.position);
@@ -206,19 +207,19 @@ export class Writer {
         if (call === null || !consuming(program, code, call, loan)) return false;
         if (loan.access.mutable() && !this.disjoint(code, loan, call)) return false;
         for (let i: uint32 = 1; i < block.count; i += 1) {
-            const id = code.body.rows.operation(block, i);
+            const id = code.body.operation(block, i);
             if (!code.reached(id)) return false;
-            const op = code.body.rows.operations.at(id).operation;
+            const op = code.body.row(id).operation;
             if (is<Call>(op)) return consuming(program, code, op, loan);
-            if (this.ending.needed(id) || !code.facts.operations.at(id).completes) return false;
+            if (this.ending.needed(id) || !code.completes(id)) return false;
             if (!is<Borrow>(op) && !is<Copy>(op)) return false;
-            const path = code.body.rows.places.at(is<Borrow>(op) ? op.place : op.place);
+            const path = code.body.place(is<Borrow>(op) ? op.place : op.place);
             if (is<Copy>(op)) {
                 const kind = program.types.kind(path.type);
                 if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindIndex) && !kind.same(kindEntry)) return false;
             }
             for (let j: uint32 = 0; j < path.steps.count; j += 1) {
-                const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, j));
+                const step = code.body.step(code.body.at(path.steps, j));
                 if (!is<FieldStep>(step) && !(j === 0 && is<TargetStep>(step))) return false;
             }
         }
@@ -226,15 +227,15 @@ export class Writer {
     }
 
     private disjoint(code: Verified, loan: Borrow, call: Call): boolean {
-        const path = code.body.rows.places.at(loan.place);
+        const path = code.body.place(loan.place);
         const root = path.root;
         if (!is<Id<Slot>>(root)) return false;
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-            const input = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, i));
+            const input = code.body.taken(code.body.at(call.inputs, i));
             if (!is<Id<Slot>>(input) || input.same(loan.result)) continue;
             const other = this.frame.uses.loan(code, input.position);
             if (other === null) {
-                if (input.same(root) || !code.body.rows.slots.at(input).content.owned()) return false;
+                if (input.same(root) || !code.body.slot(input).content.owned()) return false;
                 continue;
             }
             if (!separate(code, loan.place, other)) return false;
@@ -247,15 +248,15 @@ export class Writer {
     private selection(tree: mut<Tree>, program: Program, code: Verified, block: Block, out: mut<IdList<Statement>>): uint32 | Refusal {
         const next = this.frame.uses.elements.following(code, block, 0, this.frame.test);
         if (next === null || this.frame.uses.pair(next.position) !== 0) return 0;
-        const op = code.body.rows.operations.at(next).operation;
+        const op = code.body.row(next).operation;
         let path: PlaceId;
         if (is<Copy>(op)) path = op.place;
         else if (is<Write>(op)) path = op.place;
         else return 0;
-        const steps = code.body.rows.places.at(path).steps;
+        const steps = code.body.place(path).steps;
         if (steps.count === 0) return 0;
-        const last = code.body.rows.steps.at(code.body.rows.pool.at(steps, steps.count - 1));
-        const check = code.body.rows.operation(block, 0);
+        const last = code.body.step(code.body.at(steps, steps.count - 1));
+        const check = code.body.operation(block, 0);
         if (!is<ElementStep>(last)) return 0;
         const link = last.bound;
         if (link === null || link !== check.position) return 0;
@@ -266,12 +267,12 @@ export class Writer {
         const element = is<Cloned>(target) ? tree.expressions.at(target.value) : target;
         if (!is<Element>(element)) return 0;
         let distance: uint32 = 1;
-        while (!code.body.rows.operation(block, distance).same(next)) distance += 1;
+        while (!code.body.operation(block, distance).same(next)) distance += 1;
         if (distance > 1) {
             const issue = this.write(tree, program, code, new Block(block.first + 1, distance - 1), out);
             if (issue !== null) return issue;
         }
-        const origin = code.body.rows.operations.at(check).origin;
+        const origin = code.body.row(check).origin;
         const local = tree.bindings.add(new Binding(0, "element", false, null));
         tree.markReference(local);
         const select = new Selection(local, element, placeText(program, origin));
@@ -289,7 +290,7 @@ export class Writer {
     }
 
     private marker(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, out: mut<IdList<Statement>>): Refusal | null {
-        const row: borrow<OperationRow> = code.body.rows.operations.at(id);
+        const row = code.body.row(id);
         const op = row.operation;
         if (is<Complete>(op) && tree.bindings.at(this.frame.name(op.object)).guarded !== 0) {
             out.append(tree.addStatement(new FilledObject(this.frame.name(op.object))));
@@ -302,7 +303,7 @@ export class Writer {
     }
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
-        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+        const op = code.body.row(id).operation;
         if (is<Background>(op)) return detach(tree, this.frame, program, code, id.position);
         if (is<Start>(op) || is<Yield>(op)) {
             if (!this.frame.yields) return null;
@@ -316,10 +317,10 @@ export class Writer {
             const refused = this.write(tree, program, code, op.end, rows);
             if (refused !== null) return refused;
             const mode = this.suspension.cursors.at(op.sequence.position) !== 0 ? "cursor" : op.waits ? "async" : "sync";
-            return new ReadItem(source, this.frame.name(op.result), tree.block(rows), mode, code.facts.operations.at(id).fails);
+            return new ReadItem(source, this.frame.name(op.result), tree.block(rows), mode, code.fails(id));
         }
         if (is<Begin>(op)) {
-            const fields = program.rows.fieldsOf(op.type);
+            const fields = program.fieldsOf(op.type);
             if (fields === null) return null;
             return new Construction(this.frame.name(op.result), structPath(op.type), fields.count === 0);
         }
@@ -340,7 +341,7 @@ export class Writer {
     }
 
     private control(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
-        const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
+        const op = code.body.row(id).operation;
         if (is<Leave>(op)) {
             const exit = op.exit;
             if (is<BreakExit>(exit)) return exitLoop(exit.loop.position);
@@ -352,23 +353,23 @@ export class Writer {
             }
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
-            if (value === null) return new Return(null, this.frame.yields || this.frame.waits || code.facts.fails, false);
+            if (value === null) return new Return(null, this.frame.yields || this.frame.waits || !code.effect().same(neverFails), false);
             if (this.frame.assembled && this.frame.building(value)) {
-                const object = assembled(tree, this.frame, program, code.body.rows.slots.at(value).type);
-                return new Return(object, code.facts.fails, false);
+                const object = assembled(tree, this.frame, program, code.body.slot(value).type);
+                return new Return(object, !code.effect().same(neverFails), false);
             }
             const result = tree.expressions.add(new Variable(this.frame.name(value)));
             if (this.frame.pending(code, value)) {
                 const held = tree.expressions.add(new Method(result, "take"));
-                return new Return(tree.expressions.add(new Method(held, "unwrap")), this.frame.yields || this.frame.waits || code.facts.fails, false);
+                return new Return(tree.expressions.add(new Method(held, "unwrap")), this.frame.yields || this.frame.waits || !code.effect().same(neverFails), false);
             }
             if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) {
                 const name = this.frame.name(value);
                 const read = tree.verified(new Method(result, "read"));
                 const owner = tree.bindings.at(name).guarded === 0 ? read : tree.expressions.add(new Detached(name, null, read));
-                return new Return(owner, this.frame.yields || this.frame.waits || code.facts.fails, false);
+                return new Return(owner, this.frame.yields || this.frame.waits || !code.effect().same(neverFails), false);
             }
-            return new Return(result, this.frame.yields || this.frame.waits || code.facts.fails, false);
+            return new Return(result, this.frame.yields || this.frame.waits || !code.effect().same(neverFails), false);
         }
         if (is<Protect>(op)) {
             return this.protectedBlock(tree, program, code, id, op);
@@ -421,7 +422,7 @@ export class Writer {
         if (routes === null) return null;
         const tail = tree.block(cleanup);
         const cases = tree.block(routes);
-        return new Finalized(id.position, body, tail, cases, code.facts.operations.at(id).completes);
+        return new Finalized(id.position, body, tail, cases, code.completes(id));
     }
 
     private routes(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): IdList<Statement> | null {
@@ -442,7 +443,7 @@ export class Writer {
             if (!edge.way.same(wayFailed) && !edge.way.same(wayLeft) && !edge.way.same(wayReleased)) continue;
             if (edge.way.same(wayReleased) && !this.ending.exits.endThrows(edge.operation) &&
                 !this.ending.exits.shortensThrows(edge.operation) && !this.ending.exits.replacedThrows(edge.operation)) continue;
-            if (edge.way.same(wayFailed) && !code.facts.operations.at(edge.operation).fails) continue;
+            if (edge.way.same(wayFailed) && !code.fails(edge.operation)) continue;
             const next = passage(this.ending.outline, code, edge, id);
             let body = this.ending.edge(tree, program, code, next);
             if (body === null) return null;
@@ -474,7 +475,7 @@ function pruned(tree: mut<Tree>, out: mut<IdList<Statement>>, index: uint32): Re
 
 // A fused operation has the same continuation as its last instruction.
 function closePath(tree: mut<Tree>, code: Verified, last: OperationId, out: mut<IdList<Statement>>): void {
-    if (code.facts.operations.at(last).completes) return;
+    if (code.completes(last)) return;
     const stop = noSuccess(tree);
     out.append(tree.addStatement(stop));
 }
@@ -485,22 +486,22 @@ function noSuccess(tree: mut<Tree>): Evaluate {
 }
 
 function fallsThrough(code: Verified, block: Block): boolean {
-    return block.count === 0 || code.facts.operations.at(code.body.rows.operation(block, block.count - 1)).completes;
+    return block.count === 0 || code.completes(code.body.operation(block, block.count - 1));
 }
 
 function consuming(program: Program, code: Verified, next: Call, loan: Borrow): boolean {
     const target = next.target;
     if (is<Id<InstanceKey>>(target)) {
-        const form = program.rows.instances.at(target).form;
+        const form = program.instance(target).form;
         if (form.waits || form.yields) return false;
     } else if (is<BuiltInTarget>(target)) {
         if (target.operation.effect.lends || target.operation.same(builtLock)) return false;
     } else if (!is<Id<ExternalKey>>(target)) return false;
     for (let i: uint32 = 0; i < next.inputs.count; i += 1) {
-        const input = code.body.rows.taken.at(code.body.rows.pool.at(next.inputs, i));
+        const input = code.body.taken(code.body.at(next.inputs, i));
         if (!is<Id<Slot>>(input) || !input.same(loan.result)) continue;
         if (is<Id<ExternalKey>>(target)) {
-            const external = program.rows.externals.at(target);
+            const external = program.external(target);
             if (external.rules.input(i).retained || lendsInput(program, external.signature, i)) return false;
         }
         return !returnsInput(program, code, next, i);
@@ -509,33 +510,33 @@ function consuming(program: Program, code: Verified, next: Call, loan: Borrow): 
 }
 
 function immediate(program: Program, code: Verified, block: Block, loan: Borrow, uses: uint32): boolean {
-    const next = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+    const next = code.body.row(code.body.operation(block, 1)).operation;
     if (is<Call>(next) && uses === 1) return consuming(program, code, next, loan);
     if (!is<Copy>(next)) return false;
-    const read = code.body.rows.places.at(next.place);
+    const read = code.body.place(next.place);
     const root = read.root;
     if (!is<Id<Slot>>(root) || !root.same(loan.result) || read.steps.count === 0) return false;
-    if (!is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(read.steps, 0)))) return false;
+    if (!is<TargetStep>(code.body.step(code.body.at(read.steps, 0)))) return false;
     if (uses === 1) return true;
     if (block.count < 4 || !loan.access.mutable()) return false;
-    const update = code.body.rows.operations.at(code.body.rows.operation(block, 2)).operation;
-    const store = code.body.rows.operations.at(code.body.rows.operation(block, 3)).operation;
+    const update = code.body.row(code.body.operation(block, 2)).operation;
+    const store = code.body.row(code.body.operation(block, 3)).operation;
     if (!is<Arithmetic>(update) || !is<Write>(store)) return false;
-    const write = code.body.rows.places.at(store.place);
+    const write = code.body.place(store.place);
     const destination = write.root;
     return is<Id<Slot>>(destination) && destination.same(loan.result) && write.steps.count === 1 &&
-        is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(write.steps, 0)));
+        is<TargetStep>(code.body.step(code.body.at(write.steps, 0)));
 }
 
 function separate(code: Verified, a: PlaceId, b: PlaceId): boolean {
-    const first = code.body.rows.places.at(a);
-    const second = code.body.rows.places.at(b);
+    const first = code.body.place(a);
+    const second = code.body.place(b);
     const left = first.root;
     const right = second.root;
     if (!is<Id<Slot>>(left) || !is<Id<Slot>>(right) || !left.same(right)) return true;
     for (let i: uint32 = 0; i < first.steps.count && i < second.steps.count; i += 1) {
-        const x = code.body.rows.steps.at(code.body.rows.pool.at(first.steps, i));
-        const y = code.body.rows.steps.at(code.body.rows.pool.at(second.steps, i));
+        const x = code.body.step(code.body.at(first.steps, i));
+        const y = code.body.step(code.body.at(second.steps, i));
         if (i === 0 && is<TargetStep>(x) && is<TargetStep>(y)) continue;
         if (!is<FieldStep>(x) || !is<FieldStep>(y)) return false;
         if (x.position !== y.position) return true;

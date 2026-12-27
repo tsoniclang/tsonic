@@ -1,11 +1,9 @@
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros } from "@base/identity/uint32-vector";
-import { Id } from "@base/identity/id";
 import { TextIndex } from "@base/text/text-index";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { ExportedAlias } from "@program/rows/boundary";
 import type { TypeNames } from "@program/targets/type-names";
 import type { TypeId } from "@types/rows/type-rows";
 import { Forms, valueType } from "../emit/types/typing.js";
@@ -38,22 +36,22 @@ class Projection {
 }
 
 function projection(program: Program, names: TypeNames, type: TypeId): Projection | null {
-    const nominal: borrow<ClassLayout | null> = program.rows.classLayout(type);
-    const view: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(type);
+    const nominal: borrow<ClassLayout | null> = program.classLayout(type);
+    const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
     if (nominal !== null || view !== null) {
         const suffix = program.types.argumentCount(type) === 0 ? "" : concat("_", names.code(type));
         if (nominal !== null) {
-            const path = program.rows.modules.at(program.site(nominal.origin).module).name;
+            const path = program.module(program.site(nominal.origin).module).name;
             return new Projection(type, path, concat(nominal.name, suffix), structName(type), "class");
         }
         if (view !== null) {
-            const path = program.rows.modules.at(program.site(view.origin).module).name;
+            const path = program.module(program.site(view.origin).module).name;
             return new Projection(type, path, concat(view.name, suffix), viewName(type), "interface");
         }
     }
     if (program.types.kind(type).same(kindMap)) return null;
     const alias = names.alias(type);
-    const path = alias === null ? "" : program.rows.modules.at(program.site(alias.origin).module).name;
+    const path = alias === null ? "" : program.module(program.site(alias.origin).module).name;
     const code = names.code(type);
     if (program.types.kind(type).same(kindSequence) || program.types.kind(type).same(kindAsyncSequence)) {
         return new Projection(type, path, alias === null ? concat("Sequence_", code) : alias.name, "", "sequence");
@@ -72,12 +70,12 @@ function part(program: Program, names: TypeNames, type: TypeId): string {
 }
 
 function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustPublicType>): void {
-    const fields = program.rows.fieldsOf(type);
+    const fields = program.fieldsOf(type);
     if (program.types.kind(type).same(kindSequence) || program.types.kind(type).same(kindAsyncSequence)) {
         appendRow(item.parts, part(program, names, program.types.argument(type, 0)));
     } else if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, i));
+            const field = program.field(program.at(fields, i));
             if (!field.restricted) appendRow(item.parts, concat(field.name, concat(": ", part(program, names, field.type))));
         }
     } else if (tagged(program, type)) {
@@ -90,10 +88,10 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
         }
         appendRow(item.parts, concat("result: ", part(program, names, program.types.resultType(type))));
     } else {
-        const view: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(type);
+        const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
         if (view === null) return;
         for (let i: uint32 = 0; i < view.requirements.count; i += 1) {
-            const signature = program.rows.requirements.at(program.rows.requirementAt(type, i)).signature;
+            const signature = program.requirement(program.requirementAt(type, i)).signature;
             appendRow(item.parts, concat("call_", concat(decimal(i), concat(": ", part(program, names, signature.result)))));
         }
     }
@@ -119,8 +117,8 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
     // Group selected spellings once in source order, without exposing unselected types.
     let aliases = new PairIndex();
     let counts = zeros(program.types.count());
-    for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-        const alias = program.rows.aliases.at(new Id<ExportedAlias>(i));
+    for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+        const alias = program.alias(i);
         if (!names.selected(alias.root)) continue;
         const key = alias.type.position;
         const count = counts.at(key);
@@ -137,7 +135,7 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
         for (let j: uint32 = 0; j < counts.at(type.position); j += 1) {
             const index = aliases.lookup(type.position, j);
             if (index === null) continue;
-            const alias = program.rows.aliases.at(new Id<ExportedAlias>(index));
+            const alias = program.alias(index);
             if (alias.name !== row.source) spellings.add(alias.name);
         }
         appendRow(rows, move(row));
@@ -154,9 +152,9 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
         for (let j: uint32 = 0; j < counts.at(row.type.position); j += 1) {
             const index = aliases.lookup(row.type.position, j);
             if (index === null) continue;
-            const alias = program.rows.aliases.at(new Id<ExportedAlias>(index));
+            const alias = program.alias(index);
             if (alias.name === row.source) continue;
-            const second = spellings.get(alias.name, program.rows.modules.at(alias.root).name);
+            const second = spellings.get(alias.name, program.module(alias.root).name);
             if (second === name) continue;
             root.publicNames.add(new PublicName(row.target, second, representation));
             appendRow(item.aliases, second);
