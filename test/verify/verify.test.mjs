@@ -157,6 +157,17 @@ function writer(first, kind = "input") {
     return { slots, fresh, store, drop, when, fail: { kind: "call", instance: 2, inputs: [] } };
 }
 
+test("an owner present at the first exit and empty at the next costs one more look", () => {
+    // if (b) return; take(move(r));
+    // The temporary is empty at both exits. Only r changes from present to empty.
+    const { slots, when, drop } = writer(1);
+    const body = { slots, operations: [when([{ kind: "return" }]), ...drop(0, 1)] };
+    assert.equal(check(body, instances, 12).stopped, true);
+    const result = check(body, instances, 13);
+    assert.equal(result.stopped, false);
+    assert.deepEqual(result.finds, []);
+});
+
 // What the last operation releases if it fails: the names of the fields for each path, in this order.
 function orders(make) {
     const { slots, store, when, fail } = writer(10, "result"), [a, b, c] = [0, 1, 2].map(field => () => store([0, field], 1));

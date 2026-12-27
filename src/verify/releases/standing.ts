@@ -63,13 +63,17 @@ function sorted(ranks: Uint32Vector): Uint32Vector {
     return move(result);
 }
 
+const pending: uint32 = 1;
+const wasPresent: uint32 = 2;
+
 // What each scope releases now. Only the owners whose state has changed are looked at again.
 export class Standing {
     // One more than the position of each slot in the order of release of its scope, or zero if it has no release.
     private ranks: Uint32Vector;
-    // What each slot contributed the last time, and one if it is pending.
+    // A present owner can contribute nothing. Keep its previous presence
+    // independently of the list, alongside the pending bit.
     private pieces: IdList<ListRow>;
-    private asked: Uint32Vector;
+    private status: Uint32Vector;
     // One more than the chain for each scope, or zero until its first pending owner.
     private numbers: Uint32Vector;
     private chains: List<Chain>;
@@ -80,7 +84,7 @@ export class Standing {
         const slots = body.rows.slots.count();
         this.ranks = zeros(slots);
         this.pieces = new IdList<ListRow>();
-        this.asked = zeros(slots);
+        this.status = zeros(slots);
         this.numbers = zeros(body.rows.scopes.count());
         this.chains = createList<Chain>();
         this.seen = 0;
@@ -95,8 +99,9 @@ export class Standing {
 
     private ask(this: mut<Standing>, slot: SlotId, scope: ScopeId): void {
         const rank = this.ranks.at(slot.position);
-        if (rank === 0 || this.asked.at(slot.position) !== 0) return;
-        this.asked.replace(slot.position, 1);
+        const status = this.status.at(slot.position);
+        if (rank === 0 || (status & pending) !== 0) return;
+        this.status.replace(slot.position, status | pending);
         if (this.numbers.at(scope.position) === 0) {
             appendRow(this.chains, new Chain());
             this.numbers.replace(scope.position, rowCount(this.chains));
@@ -118,9 +123,13 @@ export class Standing {
     private look(this: mut<Standing>, records: mut<Records>, held: Holdings, subject: SubjectId, call: mut<Request>): ListId | null {
         const slot = new Id<Slot>(subject.position);
         const state = stateOf(records.subjects, held, subject);
-        this.asked.replace(slot.position, 0);
-        if (!present(state)) return noReleases();
+        if (!present(state)) {
+            if ((this.status.at(slot.position) & wasPresent) !== 0 && !admitted(records, 1, call)) return null;
+            this.status.replace(slot.position, 0);
+            return noReleases();
+        }
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
+        this.status.replace(slot.position, wasPresent);
         // A failed inner end displaces only the pending return. Other
         // owners of this outer scope still contribute their ordinary ends.
         const exit = call.failedEnd ? returnOf(records.body, call.edge.operation) : null;
