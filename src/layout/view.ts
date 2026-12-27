@@ -1,46 +1,54 @@
+import { rowAt, rowCount } from "@platform/list";
 import type { Operation } from "@core/operations/operation";
 import type { TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import { CallableConstant, type Constant } from "@core/storage/constant";
-import { BodyList } from "@program/rows/body-list";
+import type { BodyList } from "@program/rows/body-list";
 import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
 import type { Verified } from "@core/bodies/verified";
-import type { InstanceKey } from "@core/storage/key";
+import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
+import { Outside } from "@program/types/outside";
 import type { CallSignature } from "@core/storage/signature";
 
 // Identity numbers come directly from the shared body and delivery tables.
 export class Alternatives {
+    readonly outside: Outside;
+    readonly bodies: borrow<BodyList, selected>;
     functions: Map<uint32, Set<uint32>>;
     suppliers: Map<uint32, Set<uint32>>;
     deliveries: Map<uint32, Set<uint32>>;
 
-    constructor(program: Program, reach: Reach) {
+    constructor(program: Program, selected: Selection) {
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
-        let native = new Set<uint32>();
-        for (let n: uint32 = 0; n < reach.externals.count(); n += 1) native.add(reach.externals.at(n).position);
+        this.bodies = selected.bodies;
+        this.outside = new Outside(program, selected.bodies, selected.contents, selected.index);
         this.deliveries = new Map<uint32, Set<uint32>>();
-        for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
-            const item = program.rows.constants.at(new Id<Constant>(i));
-            if (!is<CallableConstant>(item)) continue;
-            const target = item.target;
-            if (is<Id<InstanceKey>>(target)) {
-                if (reach.instances.at(target.position) !== 0) this.add(item.type.position, target.position);
-            } else if (native.has(target.position)) {
-                if (!this.suppliers.has(item.type.position)) this.suppliers.set(item.type.position, new Set<uint32>());
-                this.suppliers[item.type.position].add(target.position);
+        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+            const need = rowAt(selected.demand, i);
+            const id = need.subject;
+            if (is<Id<Constant>>(id)) {
+                const item = program.value(id);
+                if (!is<CallableConstant>(item)) continue;
+                const target = item.target;
+                if (is<Id<InstanceKey>>(target)) this.add(item.type.position, target.position);
+                else {
+                    if (!this.suppliers.has(item.type.position)) this.suppliers.set(item.type.position, new Set<uint32>());
+                    this.suppliers[item.type.position].add(target.position);
+                }
+                continue;
             }
-        }
-        const bodies = new BodyList(program);
-        for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
-            const code: borrow<Verified> = bodies.code(program, reach.bodies.at(i));
+            if (need.reason !== "Code") continue;
+            if (!is<Id<InstanceKey>>(id) && !is<Id<ClosureKey>>(id)) throw new Error("Code needs a body");
+            const method = is<Id<InstanceKey>>(id) ? this.bodies.instance(id) : this.bodies.closure(id);
+            const code: borrow<Verified> = this.bodies.code(program, method);
             for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
-                const row: borrow<Operation> = code.body.rows.operations.at(point).operation;
-                if (is<ClosureBuild>(row)) this.add(code.body.rows.slots.at(row.result).type.position, bodies.closure(row.body));
+                const row: Operation = code.body.row(point).operation;
+                if (is<ClosureBuild>(row)) this.add(code.body.slot(row.result).type.position, this.bodies.closure(row.body));
                 if (!is<InterfaceBuild>(row)) continue;
-                const seen = program.rows.deliveries.at(row.delivery).seen.position;
+                const seen = program.delivery(row.delivery).seen.position;
                 if (!this.deliveries.has(seen)) this.deliveries.set(seen, new Set<uint32>());
                 this.deliveries[seen].add(row.delivery.position);
             }
@@ -52,9 +60,12 @@ export class Alternatives {
         this.functions[type].add(id);
     }
 
-    requirement(program: Program, type: uint32, position: uint32): CallSignature | null {
-        if (!this.deliveries.has(type)) return null;
-        const key = program.rows.requirementAt(new Id<TypeRow>(type), position);
-        return program.rows.requirements.at(key).signature;
+    available(type: uint32): boolean {
+        return this.deliveries.has(type) || this.outside.gives(new Id<TypeRow>(type));
+    }
+
+    requirement(program: Program, type: uint32, position: uint32): CallSignature {
+        const key = program.requirementAt(new Id<TypeRow>(type), position);
+        return program.requirement(key).signature;
     }
 }

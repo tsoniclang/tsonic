@@ -1,10 +1,8 @@
-import { Id } from "@base/identity/id";
+import { identity } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
-import type { ExportedAlias, Entry } from "@program/rows/boundary";
-import { TypeNames } from "@program/targets/type-names";
+import { TypeNames } from "@program/types/public-names";
 import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
-import type { List } from "@platform/list";
 import { className } from "../layout/platform.js";
 import { PublicType, type Publication } from "../tree/publication.js";
 import { identifier } from "./names.js";
@@ -20,11 +18,22 @@ function spelling(name: string): string {
     return className(name);
 }
 
+function moduleName(stem: string): string {
+    for (const first of stem) {
+        if (first >= 97 && first <= 122) {
+            const tail = stem.slice(stem.start.next() ?? stem.end, stem.end);
+            return spelling((string.fromCode(first - 32) ?? "") + tail);
+        }
+        break;
+    }
+    return spelling(stem);
+}
+
 export class Names {
-    readonly shared: TypeNames;
+    readonly shared: borrow<TypeNames, names>;
     private duplicates: Set<string>;
-    constructor(program: Program, entries: List<Entry>) {
-        this.shared = new TypeNames(program, entries);
+    constructor(names: TypeNames) {
+        this.shared = names;
         this.duplicates = new Set<string>();
     }
 
@@ -49,15 +58,15 @@ export class Names {
     owner(module: string): string {
         const path = module.split("/");
         const leaf = path[path.count - 1];
-        const name = spelling(leaf.slice(leaf.start, leaf.findLast(".ts") ?? leaf.end));
+        const name = moduleName(leaf.slice(leaf.start, leaf.findLast(".ts") ?? leaf.end));
         return this.duplicates.has(name) ? "Module" + encoded(module) : name;
     }
 
     describe(program: Program, id: TypeId, handle: boolean): PublicType {
-        const layout = program.rows.classLayout(id);
+        const layout = program.classLayout(id);
         const alias = this.shared.alias(id);
         const code = this.shared.code(id);
-        const kind = handle ? (program.rows.shared(id) ? "reference" : "owner") : layout === null ? "record" : "class";
+        const kind = handle ? (identity(program, id) ? "reference" : "owner") : layout === null ? "record" : "class";
         const raw = layout !== null ? layout.name : alias !== null ? alias.name : "Record_" + code;
         const origin = layout !== null ? layout.origin : alias !== null ? alias.origin : null;
         const at = origin === null ? null : siteOf(program, origin);
@@ -69,8 +78,8 @@ export class Names {
             type.instance = at.instance;
             type.start = at.start;
         }
-        for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
-            const row = program.rows.aliases.at(new Id<ExportedAlias>(i));
+        for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+            const row = program.alias(i);
             if (row.type.same(id) && this.shared.selected(row.root) && row.name !== raw) type.aliases.add(row.name);
         }
         return move(type);

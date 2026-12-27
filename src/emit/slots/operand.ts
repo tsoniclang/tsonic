@@ -1,13 +1,13 @@
 import type { Shapes } from "../../layout/size.js";
 import { Id } from "@base/identity/id";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { placeValue } from "../values/place.js";
 import { type Constant } from "@core/storage/constant";
 import type { Operand, Taken } from "@core/storage/place";
 import { constantOperand } from "../values/constant.js";
 import { type Operand as Value, Reference } from "../../tree/expression.js";
 
-export function operand(shapes: Shapes, rows: BodyRows, value: Operand): Value | null {
+export function operand(shapes: Shapes, rows: Body, value: Operand): Value | null {
     if (is<Id<Constant>>(value)) return constantOperand(shapes, value);
     return placeValue(shapes, rows, value);
 }

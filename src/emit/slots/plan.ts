@@ -1,23 +1,22 @@
-import type { Operation } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
-import { Release, type ReleaseStep } from "@core/bodies/release";
-import type { Alternatives } from "../../layout/view.js";
 import { ClosureBuild } from "@core/operations/build";
-import { lateNesting, type Nesting } from "@program/reads/nesting";
-import { Stays } from "@program/targets/stays";
-import { zeros } from "@base/identity/uint32-vector";
+import { Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
+import { appendRow, createList } from "@platform/list";
+import { late, nesting, type Nesting } from "@program/reads/nesting";
 import { Outline } from "@program/rows/outline";
 import type { Program } from "@program/rows/program";
-import { Exits } from "@program/targets/exits";
-import { ReleaseFlags } from "@program/targets/flags";
-import { Regions } from "@program/targets/regions";
-import { Releases } from "@program/targets/releases";
+import { Stays } from "@program/targets/control/stays";
+import { project, type Projection, type Retained } from "@program/targets/control/releases";
 import type { Releasing } from "@program/targets/releasing";
 import type { Shapes } from "../../layout/size.js";
 import type { Layout } from "../../layout/layout.js";
+import type { Alternatives } from "../../layout/view.js";
+
+import { Prefixes } from "./prefixes.js";
 
 export class Plan {
+    readonly prefixes: Prefixes;
     readonly shapes: borrow<Shapes, layout>;
     readonly releasing: borrow<Releasing, layout>;
     readonly sourceRoot: string;
@@ -28,46 +27,37 @@ export class Plan {
     readonly code: borrow<Verified, code>;
     readonly localEnvironments: Set<uint32>;
     readonly outline: Outline;
-    readonly releases: Releases;
-    readonly exits: Exits;
-    readonly flags: ReleaseFlags;
-    readonly regions: Regions;
+    readonly projection: Projection;
 
-    constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives) {
+    constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives, method: uint32) {
         this.shapes = layout.shapes;
         this.releasing = layout.releasing;
         this.sourceRoot = layout.sourceRoot;
         this.test = layout.test;
-        this.nesting = lateNesting(layout.contents, code);
+        this.nesting = nesting(code, late);
         this.choices = choices;
         this.program = program;
         this.code = code;
-        this.localEnvironments = localEnvironments(code);
-        const outline = new Outline(code.body);
-        // An owned part can have target storage and no language hook.
-        let kept = zeros(code.facts.releases.count());
-        for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
-            const step = code.facts.releases.at(new Id<ReleaseStep>(i));
-            if (is<Release>(step) && step.plain && layout.releasing.has(step.type)) kept.replace(i, 1);
+        this.prefixes = new Prefixes(code);
+        this.localEnvironments = localEnvironments(program, code);
+        this.outline = new Outline(code.body);
+        let kept = createList<Retained>();
+        for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
+            const step = code.release(new Id<Release>(i));
+            if (step.plain && layout.releasing.has(step.type)) appendRow<Retained>(kept, step.type);
         }
-        const releases = new Releases(code, layout.releasing, kept);
-        const exits = new Exits(code, program.types, layout.releasing, releases, outline);
-        this.flags = new ReleaseFlags(code, releases, null);
-        this.regions = new Regions(code, outline, exits);
-        this.exits = move(exits);
-        this.outline = move(outline);
-        this.releases = move(releases);
+        this.projection = project(program, layout.shapes.selected.bodies, method, kept);
     }
 }
 
-function localEnvironments(code: Verified): Set<uint32> {
+function localEnvironments(program: Program, code: Verified): Set<uint32> {
     let result = new Set<uint32>();
     let stays: Stays | null = null;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const row: borrow<Operation> = code.body.rows.operations.at(id).operation;
+        const row = code.body.row(id).operation;
         if (!is<ClosureBuild>(row) || row.captures.count === 0) continue;
-        if (stays === null) stays = new Stays(code.body);
-        if (stays.inside(id)) result.add(id.position);
+        if (stays === null) stays = new Stays(code);
+        if (stays.inside(program, id)) result.add(id.position);
     }
     return move(result);
 }

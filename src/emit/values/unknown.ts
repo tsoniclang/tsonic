@@ -1,10 +1,11 @@
 import type { Shapes } from "../../layout/size.js";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Program } from "@program/rows/program";
 import { builtAsNumber, builtAsText, builtAsTruth, builtUnknown, builtIsAbsent } from "@types/builtins/operations";
 import { kindAbsence, kindString } from "@types/domains/domains";
-import { clrHandle, plainType } from "../../layout/shape.js";
+import { clrHandle } from "../../layout/class.js";
+import { plainType } from "../../layout/shape.js";
 import type { Routine } from "../../tree/routine.js";
 import { Reference, TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
@@ -27,7 +28,7 @@ function method(program: Program, target: BuiltInTarget): string | null {
     return part.keyword === "BFloat" ? "AsBrain" : `AsNumber<${part.keyword}>`;
 }
 
-export function unknownCall(shapes: Shapes, rows: BodyRows, call: Call, target: BuiltInTarget, routine: Routine): Assign | null {
+export function unknownCall(shapes: Shapes, rows: Body, call: Call, target: BuiltInTarget, routine: Routine): Assign | null {
     const program: borrow<Program> = shapes.program;
     const slot = call.result;
     const name = method(program, target);
@@ -35,7 +36,7 @@ export function unknownCall(shapes: Shapes, rows: BodyRows, call: Call, target: 
     let expression = new TextCall(name);
     expression.owner = "Managed";
     if (name !== "Absent") {
-        let input = whole(shapes, rows.taken.at(rows.pool.at(call.inputs, 0)));
+        let input = whole(shapes, rows.taken(rows.at(call.inputs, 0)));
         if (input === null) return null;
         if (is<Reference>(input) && (name === "WrapText" || name === "WrapHandle")) input.take = true;
         expression.arguments.add(move(input));

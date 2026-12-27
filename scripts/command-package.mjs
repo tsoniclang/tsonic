@@ -8,7 +8,7 @@ export function dependency(name, folder) {
     const siblings = process.env.TSONIC_WORKSPACE;
     return siblings ? resolve(siblings, folder) : join(root, "node_modules/@tsonic", name);
 }
-const host = process.env.TSONIC_HOST ? resolve(process.env.TSONIC_HOST) : dependency("host", "tsonic");
+export const host = process.env.TSONIC_HOST ? resolve(process.env.TSONIC_HOST) : dependency("host", "tsonic");
 const { portable } = await import(pathToFileURL(join(host, "bootstrap/project.mjs")));
 const { targetSources } = await import(pathToFileURL(join(host, "bootstrap/target-sources.mjs")));
 

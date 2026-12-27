@@ -11,17 +11,17 @@ import type { Plan } from "../slots/plan.js";
 // Each capture already has its own slot after evaluation in the enclosing body.
 export function environment(plan: Plan, id: OperationId, row: ClosureBuild, routine: mut<Routine>): void {
     const program: borrow<Program> = plan.program;
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = plan.shapes.selected.bodies;
     const method = bodies.closure(row.body);
     const local = row.captures.count !== 0 && plan.localEnvironments.has(id.position);
     let closure = new Environment(method, local);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
-        const capture = plan.code.body.rows.captures.at(plan.code.body.rows.pool.at(row.captures, i));
+        const capture = plan.code.body.capture(plan.code.body.at(row.captures, i));
         const source = capture.value.position;
         const slot = routine.slots[source];
-        const body = program.rows.closures.at(row.body).code.body.captures;
-        const input = program.rows.closures.at(row.body).code.body.rows.pool.at<Slot>(body, i);
-        const field = program.rows.closures.at(row.body).code.body.rows.slots.at(input);
+        const body = program.closure(row.body).code.body.captures;
+        const input = program.closure(row.body).code.body.at<Slot>(body, i);
+        const field = program.closure(row.body).code.body.slot(input);
         const byValue = field.content.read() && (slot.type.scalar || slot.type.keyword === "Binding");
         const loan = !byValue && !field.content.owned() && !slot.type.view && slot.type.keyword !== "UnionLoan";
         closure.captures.add(new CaptureValue(source, loan, field.content.owned() && slot.type.storage()));

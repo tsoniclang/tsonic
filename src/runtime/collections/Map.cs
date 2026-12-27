@@ -59,25 +59,31 @@ internal struct MapBlock<K, V, Policy, Values>
                 if (!entry.Live) continue;
                 entry.Live = false;
                 --count;
-                Policy.End(ref entry.Key);
+                // The parent keeps this key until the child has finished.
                 return ref entry.Value;
             }
         }
         throw new InvalidOperationException();
     }
 
+    internal void FinishLastKey()
+    {
+        unsafe { Policy.End(ref entries[used].Key); }
+    }
+
     internal void Clear()
     {
+        uint limit = used;
+        count = used = 0;
         Fault? failure = null;
-        while (used != 0)
+        while (limit != 0)
         {
             unsafe
             {
-                ref var entry = ref entries[--used];
+                ref var entry = ref entries[--limit];
                 if (!entry.Live) continue;
                 heads[Bucket(entry.Hash)] = 0;
                 entry.Live = false;
-                --count;
                 try { Values.End(ref entry.Value); }
                 catch (Fault error) { failure = error; }
                 Policy.End(ref entry.Key);
@@ -86,16 +92,17 @@ internal struct MapBlock<K, V, Policy, Values>
         if (failure != null) throw failure;
     }
 
-    internal readonly uint First() => Following(0);
-
-    internal readonly uint Following(uint link)
+    internal readonly bool TryNextLive(ref uint scan, out uint at)
     {
-        unsafe
+        while (scan < used)
         {
-            for (uint i = link; i < used; ++i)
-                if (entries[i].Live) return i + 1;
+            uint position = scan++;
+            unsafe { if (!entries[position].Live) continue; }
+            at = scan;
+            return true;
         }
-        return 0;
+        at = 0;
+        return false;
     }
 
     internal readonly ref K KeyAt(uint link) { unsafe { return ref entries[link - 1].Key; } }
@@ -195,23 +202,40 @@ internal struct MapBlock<K, V, Policy, Values>
         else Reserve(capacity == 0 ? 4u : capacity > uint.MaxValue / 2 ? uint.MaxValue : capacity * 2);
     }
 
-    internal V? Replace(K key, V value)
+    // A miss transfers both inputs. A hit consumes only the duplicate key.
+    private uint FindOrInsert(K key, V value)
     {
         uint hash = Policy.Hash(key);
         uint link = Search(key, hash);
-        if (link != 0) return Update(link, key, value);
+        if (link != 0)
+        {
+            Policy.End(ref key);
+            return link;
+        }
         Grow();
         Insert(new MapEntry<K, V> { Hash = hash, Live = true, Key = key, Value = value });
         ++count;
-        return null;
+        return 0;
     }
 
-    private V Update(uint link, K key, V value)
+    internal V? Replace(K key, V value)
     {
-        V old = ValueAt(link);
-        ValueAt(link) = value;
-        Policy.End(ref key);
+        uint link = FindOrInsert(key, value);
+        if (link == 0) return null;
+        ref V slot = ref ValueAt(link);
+        V old = slot;
+        slot = value;
         return old;
+    }
+
+    private void Install(uint link, V value)
+    {
+        ref V slot = ref ValueAt(link);
+        if (!Values.Releases) { slot = value; return; }
+        V old = slot;
+        slot = default;
+        try { Values.End(ref old); }
+        finally { slot = value; }
     }
 
     // A link is only a hint. Compaction, removal, or another table can make
@@ -226,14 +250,14 @@ internal struct MapBlock<K, V, Policy, Values>
                 return;
             }
         }
-        V old = Update(link, key, value);
-        if (Values.Releases) Values.End(ref old);
+        Policy.End(ref key);
+        Install(link, value);
     }
 
     internal void Put(K key, V value)
     {
-        var previous = Replace(key, value);
-        if (Values.Releases && previous is V old) Values.End(ref old);
+        uint link = FindOrInsert(key, value);
+        if (link != 0) Install(link, value);
     }
 
     internal V? Remove(K key)

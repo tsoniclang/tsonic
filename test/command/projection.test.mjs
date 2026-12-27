@@ -1,3 +1,4 @@
+import * as locations from "../support/locations.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -133,7 +134,7 @@ export function box(x:Box):int32 { return x.n; }`);
     }
 }`);
         const {exports, types} = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
-        assert.match(exports[0].type,/\.main$/);
+        assert.match(exports[0].type,/\.Main$/);
         assert.ok(types.some(t => t.name === "Box" && t.origin.source === "main.ts"));
         assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, ["Mass"]);
         const record = types.find(t => t.parts.includes("width: int"));
@@ -412,7 +413,10 @@ export function run(n:int32):int32 {
     return pair.first;
 }`);
     execFileSync("dotnet",["restore","Example.csproj"],{cwd,timeout:30000});
-    run(cwd,`class Probe { static void Main() => CallerHost.Run(() => { if(Api.run(17)!=3) throw new Exception(); return System.Threading.Tasks.Task.CompletedTask; }); }`);
+    run(cwd, manifest => {
+        assert.equal(manifest.host, null);
+        return `class Probe { static void Main() { if(Api.run(17)!=3) throw new Exception(); } }`;
+    });
 });
 
 test("private state stays inaccessible and owned fields release with their enclosing class", () => {
@@ -451,4 +455,88 @@ export function update(x:mut<Data>):void { x.n+=1; }`);
     const denied = spawnSync("dotnet",["build","--no-restore","-c","Release"],{cwd,timeout:60000,encoding:"utf8"});
     assert.equal(denied.status,1);
     assert.match(denied.stdout,/CS1061.*Counter.*'n'/);
+});
+
+test("a compiled public client keeps its named result type after an earlier export is added", () => {
+    for (const pkg of ["", "pkg"]) {
+        const space = pkg ? "Tsonic.Exports.Package_112_107_103" : "Tsonic.Exports.Unnamed";
+        let client;
+        for (const more of [false, true]) {
+            const names = more ? ["earlier", "f"] : ["f"];
+            const cwd = library(names, (more ? "export function earlier(){return {other:true};}\n" : "") +
+                "export function f():{n:int32} {return {n:1};}");
+            writeFileSync(join(cwd, "package.json"), JSON.stringify({ name:pkg, version:more ? "1.1.0" : "1.0.0" }));
+            run(cwd, manifest => {
+                const owner = manifest.exports.find(row => row.name === "f").type;
+                assert.equal(owner, space + ".Main");
+                const record = manifest.types.find(t => t.parts.includes("n: int"));
+                assert.ok(record);
+                const source = `class Client {
+    static void Main() {
+        ${space}.${record.name} value = ${owner}.f();
+        if (value.n != 1) throw new Exception();
+    }
+}`;
+                if (client === undefined) client = source;
+                assert.equal(source, client);
+                return client;
+            });
+        }
+    }
+});
+
+test("public ref arguments keep their original field and array element through callback and cleanup", () => {
+    const cwd = library(["plain", "closure", "field", "cleanup", "read"], locations.program);
+    writeFileSync(join(cwd,"package.json"), JSON.stringify({name:"locations"}));
+    writeFileSync(join(cwd,"src/Events.ts"), "export declare function pause():void;");
+    const pause = {thread:"any",requires:"nothing",fails:false,inputs:[]};
+    writeFileSync(join(cwd,"src/Events.rules.json"),JSON.stringify({pause}));
+    writeFileSync(join(cwd,"src/Events.cs"), locations.provider);
+    run(cwd, locations.client);
+});
+
+test("changing just an empty exit's destination breaks the client trace", () => {
+    const cwd = library(["count"], `export function count(stop:boolean):int32 {
+        let n:int32 = 0;
+        for (let i:int32 = 0; i < 3; i += 1) {
+            n += 1;
+            if (stop) break;
+            else continue;
+        }
+        return n;
+    }`);
+    run(cwd, `class Probe {
+        static int Main() => Api.count(true) == 1 && Api.count(false) == 3 ? 0 : 23;
+    }`);
+    const root = join(cwd, "out/csharp");
+    const {files} = JSON.parse(readFileSync(join(root,"manifest.json"),"utf8"));
+    let changed = false;
+    for (const path of files.filter(file => file.startsWith("generated/"))) {
+        const full = join(root, path);
+        const text = readFileSync(full, "utf8");
+        const step = text.match(/goto (L\d+)_step;/);
+        if (!step) continue;
+        assert.ok(text.includes(step[1] + "_done:"));
+        const modified = text.replace(step[0], "goto " + step[1] + "_done;");
+        writeFileSync(full, modified);
+        changed = true;
+        break;
+    }
+    assert.ok(changed, "missing explicit continue");
+    const wrong = spawnSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"],
+        {cwd, timeout:90000, encoding:"utf8"});
+    assert.equal(wrong.status, 23, wrong.stdout + wrong.stderr);
+});
+
+test("only a selected signature demands the provider of an otherwise unused Holder", () => {
+    const cwd = library(["run"], `import { Holder } from "./edge";
+export function run(): int32 { return 42; }
+export function discarded(x: Holder<int32>): void {}`);
+    writeFileSync(join(cwd,"src/edge.ts"),"export declare class Holder<T> { private data: T[]; }");
+    writeFileSync(join(cwd,"src/edge.rules.json"),JSON.stringify({Holder:{category:"owner",release:"platform"}}));
+    run(cwd,`class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run","discarded"]}}}}));
+    const result = command(cwd,"build",1);
+    assert.match(result,/CSHARP_LINK/);
+    assert.match(result,/edge|Holder/);
 });

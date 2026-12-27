@@ -94,7 +94,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
     const element = owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1 ?
         program.types.argument(owner, 0) : null;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
+        const input = program.input(program.at(sig.inputs, i));
         let field = element !== null && element.same(input.type) ? direct(program, layout, input.type, input.content) : generic ? range(program, layout, input.type) ?? passage(program, layout, input.type, input.content) ??
             direct(program, layout, input.type, input.content) : passage(program, layout, input.type, input.content) ?? (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null);
         if (program.types.kind(input.type).same(kindError) && !input.content.mutable()) {
@@ -146,7 +146,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
 }
 
 function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null) return null;
     const category = row.form.category;
     if (category === null || !category.called("value") || row.fields.count < 2 || row.fields.count > 7) return null;
@@ -159,11 +159,11 @@ function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transpo
 // before their parent so no mutable view of the table spans a recursive call.
 function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: mut<Adapter>, input: boolean): Transport | null {
     let tuple = valueResult(program, layout, id);
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (tuple === null || row === null) return null;
     let fields: Transport[] = [];
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const field: borrow<Field> = fieldAt(program, id, i);
+        const field: Field = fieldAt(program, id, i);
         if (!field.content.owned()) return null;
         const child = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, input);
         if (child === null || (input && child.scalar.keyword === "Foreign")) return null;
@@ -176,10 +176,10 @@ function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: 
 
 function valueFields(program: Program, layout: mut<Layout>, row: External, adapter: mut<Adapter>): boolean {
     const id = row.signature.result;
-    const value: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const value: borrow<ClassLayout | null> = program.classLayout(id);
     if (value === null) return false;
     for (let i: uint32 = 0; i < value.fields.count; i += 1) {
-        const field: borrow<Field> = fieldAt(program, id, i);
+        const field: Field = fieldAt(program, id, i);
         if (!field.content.owned()) return false;
         const part = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, false);
         if (part === null) return false;

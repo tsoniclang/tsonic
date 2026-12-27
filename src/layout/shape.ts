@@ -1,11 +1,13 @@
+import type { Selection } from "@program/targets/selection/selection";
+import { Cleanup } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { assemblyInstance, className } from "./platform.js";
+import { className } from "./platform.js";
 import { fits, tracked } from "./stride.js";
 import { Shapes, ShapeTable, separate } from "./size.js";
-import { opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
+import { identity, clrHandle, opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
@@ -21,7 +23,7 @@ export function plainType(kind: Kind): Type | null {
     if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
-    if (kind.same(kindError)) return new Type("Text");
+    if (kind.same(kindError)) return errorType();
     if (kind.same(kindVoid) || kind.same(kindNever)) return new Type("void");
     const name = scalarName(kind);
     if (name === null) return null;
@@ -51,11 +53,11 @@ export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || 
 
 export function nativeBlock(kind: Kind): boolean { return kind.same(kindUnknown) || produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
 
-export function prepareShapes(program: Program): ShapeTable {
+export function prepareShapes(program: Program, selected: Selection): ShapeTable {
     let table = new ShapeTable(program);
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
-    const shapes = new Shapes(program, table);
+    const shapes = new Shapes(program, table, selected);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) continue;
@@ -79,7 +81,7 @@ export function aggregateType(shapes: Shapes, type: TypeId): borrow<Type, shapes
 function calculate(shapes: Shapes, type: TypeId): Type {
     const program: borrow<Program> = shapes.program;
     let result = new Type(`T${type.position}`);
-    result.indirect = program.rows.shared(type);
+    result.indirect = identity(program, type);
     result.separate = separate(shapes, type);
     result.retained = result.separate;
     result.union = program.types.kind(type).same(kindUnion);
@@ -100,9 +102,9 @@ function calculate(shapes: Shapes, type: TypeId): Type {
             todo.add(program.types.argument(part, 0));
             continue;
         }
-        if (wide(shapes, part) || clrHandle(program, part) || program.rows.shared(part) || nativeBlock(kind)) {
+        if (wide(shapes, part) || clrHandle(program, part) || identity(program, part) || nativeBlock(kind)) {
             result.retained = true;
-            if (produces(kind) || program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
+            if (produces(kind) || identity(program, part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
                 kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
             if (result.moveOnly) break;
         } else if (kind.same(kindUnion)) {
@@ -110,7 +112,7 @@ function calculate(shapes: Shapes, type: TypeId): Type {
         } else if (ownStruct(program, part)) {
             const fields = fieldRun(program, part);
             for (let i: uint32 = 0; i < fields.count; i += 1) {
-                const field: borrow<Field> = fieldAt(program, part, i);
+                const field: Field = fieldAt(program, part, i);
                 if (field.content.owned()) todo.add(field.type);
             }
         }
@@ -130,7 +132,7 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     if (clrHandle(program, id)) return managedType();
     if (opaqueValue(program, id)) {
-        const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+        const row: borrow<ClassLayout | null> = program.classLayout(id);
         if (row === null) return null;
         const module = program.site(row.origin).module.position;
         const name = `\u0001${module}\u0001.${className(row.name)}`;
@@ -144,11 +146,11 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     }
     const count = inlineCount(program, id);
     if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) return null;
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null) return null;
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
-    if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || program.rows.cleanup(arg) !== null) return null;
+    if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || is<Cleanup>(program.cleanup(arg))) return null;
     const module = program.site(row.origin).module.position;
     const storage = count === null ? "" : wide(shapes, id) ? ", nint" : `, V${count}<${item.keyword}>`;
     let result = new Type(`\u0001${module}\u0001.${className(row.name)}<${item.keyword}${storage}>`);
@@ -179,14 +181,14 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
     if (part === null && platformOwner(program, type)) part = foreignType();
     if (part === null) {
         if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
-        part = program.rows.shared(type) ? new Type("Owner") : aggregateType(shapes, type);
-        part.indirect = program.rows.shared(type);
+        part = identity(program, type) ? new Type("Owner") : aggregateType(shapes, type);
+        part.indirect = identity(program, type);
     }
     // A zero-filled matrix duplicates independently allocated zero rows.
     if (kind.same(kindArray) && part.policy === null) return part;
     if (wide(shapes, type)) part.policy = type.position;
     if (part.handle === "" && (part.block || part.table || part.keyword === "Pattern" || part.keyword === "Hit" || part.keyword === "Position" || !part.copyMethod() ||
-        (plainType(kind) === null && program.rows.cleanup(type) !== null))) part.policy = type.position;
+        (plainType(kind) === null && is<Cleanup>(program.cleanup(type))))) part.policy = type.position;
     return part;
 }
 
@@ -200,7 +202,7 @@ function policy(part: Type): string {
 
 export function storage(shapes: Shapes, type: TypeId): boolean {
     const program: borrow<Program> = shapes.program;
-    if (wide(shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || program.rows.shared(type) || platformOwner(program, type)) return true;
+    if (wide(shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || identity(program, type) || platformOwner(program, type)) return true;
     if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
     return aggregateType(shapes, type).retained;
 }
@@ -322,10 +324,10 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
     return result;
 }
 
-export function clrHandle(program: Program, id: TypeId): boolean {
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
-    if (row === null || row.form.external === null || !nativeHandle(program, id)) return false;
-    return program.types.argumentCount(id) === 0 || program.rows.modules.at(program.site(row.origin).module).packageInstance === assemblyInstance;
+export function errorType(): Type {
+    let value = new Type("ErrorValue");
+    value.retained = true;
+    return value;
 }
 
 export function managedType(): Type {

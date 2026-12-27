@@ -5,7 +5,7 @@ import { mapCall } from "./map.js";
 import { listCall } from "./list.js";
 import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { unknownCall } from "../values/unknown.js";
 import { builtUnknown, builtError, builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
@@ -23,7 +23,7 @@ import { Reference, Invoke, TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 
-export function call(shapes: Shapes, rows: BodyRows, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
+export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
     const program: borrow<Program> = shapes.program;
     const target = operation.target;
     if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target);
@@ -43,35 +43,35 @@ export function call(shapes: Shapes, rows: BodyRows, operation: Call, routine: R
         return mapCall(shapes, rows, operation, target);
     }
     if (is<SlotTarget>(target)) {
-        const receiver = rows.taken.at(rows.pool.at(operation.inputs, 0));
+        const receiver = rows.taken(rows.at(operation.inputs, 0));
         if (!is<Id<Slot>>(receiver)) return null;
-        const type = rows.slots.at(receiver).type.position;
+        const type = rows.slot(receiver).type.position;
         const signature = choices.requirement(program, type, target.position);
         if (signature === null) return null;
         let invoke = new Invoke(type);
         invoke.direct = false;
         invoke.slot = target.position;
         let object = new Reference(receiver.position);
-        object.take = program.rows.inputs.at(program.rows.pool.at(signature.inputs, 0)).content.owned();
+        object.take = program.input(program.at(signature.inputs, 0)).content.owned();
         invoke.callee = move(object);
         return invokeCall(shapes, rows, operation, signature, move(invoke));
     }
     if (is<Id<ExternalKey>>(target)) {
         let adapter = new Invoke(target.position);
         adapter.native = true;
-        return invokeCall(shapes, rows, operation, program.rows.externals.at(target).signature, move(adapter));
+        return invokeCall(shapes, rows, operation, program.external(target).signature, move(adapter));
     }
     if (!is<Id<InstanceKey>>(target)) return null;
-    const signature = program.rows.instances.at(target).signature;
+    const signature = program.instance(target).signature;
     return invokeCall(shapes, rows, operation, signature, new Invoke(target.position));
 }
 
-function invokeCall(shapes: Shapes, rows: BodyRows, operation: Call, signature: CallSignature, invoke: owned<Invoke>): Assign | null {
+function invokeCall(shapes: Shapes, rows: Body, operation: Call, signature: CallSignature, invoke: owned<Invoke>): Assign | null {
     const program: borrow<Program> = shapes.program;
     invoke.address = !signature.content.owned() && !loan(program, signature.result, signature.content.read()) && !carried(program, signature.result, signature.content.read());
     for (let i: uint32 = invoke.slot === null ? 0 : 1; i < operation.inputs.count; i += 1) {
-        const argument = rows.taken.at(rows.pool.at(operation.inputs, i));
-        const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
+        const argument = rows.taken(rows.at(operation.inputs, i));
+        const input = program.input(program.at(signature.inputs, i));
         let value = argumentValue(shapes, argument, input.content.read());
         if (value === null) return null;
         if (is<Reference>(value) && input.content.owned() && storage(shapes, input.type)) value.take = true;
@@ -91,11 +91,11 @@ function invokeCall(shapes: Shapes, rows: BodyRows, operation: Call, signature: 
     return move(assign);
 }
 
-function exchange(shapes: Shapes, rows: BodyRows, call: Call, routine: Routine): Assign | null {
+function exchange(shapes: Shapes, rows: Body, call: Call, routine: Routine): Assign | null {
     const result = call.result;
     if (result === null || call.inputs.count !== 2) return null;
-    const destination = whole(shapes, rows.taken.at(rows.pool.at(call.inputs, 0)));
-    let next = whole(shapes, rows.taken.at(rows.pool.at(call.inputs, 1)));
+    const destination = whole(shapes, rows.taken(rows.at(call.inputs, 0)));
+    let next = whole(shapes, rows.taken(rows.at(call.inputs, 1)));
     if (!is<Reference>(destination) || next === null) return null;
     const managed = routine.slots[result.position].type.storage();
     if (managed && is<Reference>(next)) next.take = true;

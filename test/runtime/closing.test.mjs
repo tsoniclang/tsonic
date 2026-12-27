@@ -1,0 +1,257 @@
+import test from "node:test";
+import { run, tasks } from "./probe.mjs";
+
+const flow = `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+
+struct Item : ReleaseItem<int>
+{
+    public static void End(ref int id)
+    {
+        Probe.trace += id;
+        id = 0;
+        throw new Fault("unread");
+    }
+}
+
+class Probe
+{
+    internal static string trace = "";
+
+    static async Task<int> Inner(Flow self, Flow parent, Task<int> never)
+    {
+        try
+        {
+            return await new Native<int>(self, never, () => {
+                if (parent.Current != null || !parent.Interrupted) throw new Exception("parent still parked");
+                trace += "end";
+                throw new Fault("child");
+            }, _ => {});
+        }
+        finally { trace += "C"; }
+    }
+
+    static async Task<int> Outer(Flow self, Job<int,PlainItems<int>> task)
+    {
+        try { return await task.Wait(self); }
+        catch (Fault) { throw new Exception("caught close failure"); }
+        finally { trace += "P"; }
+    }
+
+    static void ChildFirstAction()
+    {
+        var parent = new Execution<int,PlainItems<int>>();
+        var child = new Execution<int,PlainItems<int>>();
+        var never = new TaskCompletionSource<int>();
+        var pending = child.Attach(Inner(child, parent, never.Task));
+        var top = parent.Attach(Outer(parent, pending.Take()));
+        try { top.End(); throw new Exception(); } catch (Fault e) when (e.Message == "child") {}
+        never.SetResult(1);
+        top.End();
+        if (trace != "endCP") throw new Exception(trace);
+    }
+
+    static async Task<int> Block(Flow self)
+    {
+        var never = new TaskCompletionSource<int>();
+        return await new Native<int>(self, never.Task, () => {}, _ => {});
+    }
+
+    static void Depth()
+    {
+        var leaf = new Execution<int,PlainItems<int>>();
+        var current = leaf.Attach(Block(leaf));
+        trace = "";
+        for (int i = 0; i < 3000; ++i)
+        {
+            var parent = new Execution<int,PlainItems<int>>();
+            current = parent.Attach(Outer(parent, current.Take()));
+        }
+        current.End();
+        if (trace.Length != 3000) throw new Exception("incomplete chain");
+    }
+
+    static async Task<Unit> Offer(Producer<int,Item> producer)
+    {
+        try { await producer.Open(); await producer.Offer(7); }
+        finally { trace += "F"; }
+        return default;
+    }
+
+    static void Occupancy()
+    {
+        trace = "";
+        var first = new Producer<int, Item>();
+        var cursor = first.Start(Offer(first));
+        cursor.End();
+        var second = new Producer<int, Item>();
+        cursor = second.Start(Offer(second));
+        second.Request();
+        try { cursor.End(); throw new Exception(); } catch (Fault e) when (e.Message == "unread") {}
+        cursor.End();
+        var third = new Producer<int, Item>();
+        cursor = third.Start(Offer(third));
+        var turn = cursor.Next();
+        cursor = turn.Rest;
+        if (turn.Item != 7) throw new Exception();
+        cursor.End();
+        if (trace != "F7FF") throw new Exception(trace);
+    }
+
+    static void Main() => Loop.Run(() => { ChildFirstAction(); Depth(); Occupancy(); });
+}`;
+
+const requests = `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+
+class Probe
+{
+    static async Task<Unit> Block(Producer<int,PlainItems<int>> producer)
+    {
+        await producer.Open();
+        try
+        {
+            var never = new TaskCompletionSource<int>();
+            await new Native<int>(producer, never.Task, () => {}, _ => {});
+        }
+        finally { throw new Fault("closer"); }
+    }
+
+    static void Main() => Loop.Run(() => {
+        var producer = new Producer<int,PlainItems<int>>();
+        var cursor = producer.Start(Block(producer));
+        var values = cursor.Project(source =>
+            new PublishedAsyncValues<int,PlainItems<int>,int>(source, i => i)).GetAsyncEnumerator();
+        var pending = values.MoveNextAsync();
+        if (pending.IsCompleted) throw new Exception();
+        try { values.DisposeAsync().GetAwaiter().GetResult(); throw new Exception("missing close error"); }
+        catch (Fault e) when (e.Message == "closer") {}
+        if (!pending.IsCompletedSuccessfully || pending.Result) throw new Exception("request did not exhaust");
+        values.DisposeAsync().GetAwaiter().GetResult();
+        cursor.End();
+    });
+}`;
+
+const shutdown = `using System;
+using System.IO;
+using System.Threading.Tasks;
+using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
+namespace Tsonic.Generated;
+
+class Probe
+{
+    static int ends;
+    struct Result : ReleaseItem<int>
+    {
+        public static void End(ref int n)
+        {
+            ++ends;
+            if (n == 1) Start(2);
+            if (n == 3) throw new Fault("result");
+        }
+    }
+    static void Start(int n) => new Execution<int,Result>().Attach(Task.FromResult(n)).Background();
+    static void Install(Action last, Func<Exception,bool> listener) =>
+        ((Register)Loop.Current.GetService(typeof(Register))!)(() => {}, last, listener, _ => false);
+    static void Failed(Action entry, string text)
+    {
+        var stream = new StringWriter();
+        var saved = Console.Error;
+        Console.SetError(stream);
+        try
+        {
+            int status = Loop.MainProgram(entry);
+            if (status != 1 || stream.ToString() != "Error: " + text + Environment.NewLine)
+                throw new Exception(status + " " + stream);
+        }
+        finally { Console.SetError(saved); Environment.ExitCode = 0; }
+    }
+    static void Main()
+    {
+        Failed(() => Start(3), "result");
+        Failed(() => { Install(() => {}, _ => throw new Fault("handler")); throw new Fault("first"); }, "handler");
+        Failed(() => new Execution<int,Result>().Attach(Task.FromException<int>(new Fault("background"))).Background(), "background");
+        ends = 0;
+        Loop.Run(() => Install(() => Start(1), _ => false));
+        if (ends != 2) throw new Exception("jobs started by handler end");
+        Failed(() => Install(() => Start(3), _ => false), "result");
+        int offers = 0;
+        Loop.Run(() => Install(() => {
+            Loop.Current.Post(_ => throw new Fault("posted"), null);
+            Start(2);
+        }, error => { ++offers; return error.Message == "posted"; }));
+        if (offers != 1) throw new Exception("dropped late listener");
+    }
+}`;
+
+const sequences = [...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"];
+test("close claims each frame before its outstanding work and consumes only unread yields", () => run(sequences, flow));
+test("disposal gives the request exhaustion and the closer its error", () => run(sequences, requests));
+test("background failures, failing listeners and work from handler ends use the program result", () => run(tasks, shutdown));
+
+const listeners = `using System;
+using System.IO;
+using System.Threading.Tasks;
+using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
+namespace Tsonic.Generated;
+
+class Probe
+{
+    static string trace = "";
+
+    static async Task<int> Save(Flow self, Task<int> signal)
+    {
+        try
+        {
+            int n = await new Native<int>(self, signal, () => {}, _ => {});
+            trace += "save";
+            return n;
+        }
+        finally { trace += self.Interrupted ? "close" : "end"; }
+    }
+
+    static void Scenario(bool accept, bool main, bool join)
+    {
+        var saved = Console.Error;
+        var errors = new StringWriter();
+        trace = "";
+        try
+        {
+            Console.SetError(errors);
+            int status = Loop.MainProgram(() => {
+                var loop = Loop.Current;
+                if (accept)
+                {
+                    var install = (Register)loop.GetService(typeof(Register))!;
+                    install(() => {}, () => {}, error => { trace += error.Message; return true; }, _ => false);
+                }
+                var signal = new TaskCompletionSource<int>();
+                var frame = new Execution<int,PlainItems<int>>();
+                if (!main) new Execution<int,PlainItems<int>>().Attach(Task.FromException<int>(new Fault("fail"))).Background();
+                var save = frame.Attach(Save(frame, signal.Task));
+                loop.Post(_ => signal.SetResult(5), null);
+                if (join) { save.Join(); return; }
+                save.Background();
+                if (main) throw new Fault("fail");
+            });
+            if (accept && (status != 0 || trace != "failsaveend" || errors.ToString() != "")) throw new Exception(trace);
+            if (!accept && (status != 1 || trace != "close" || errors.ToString() != "Error: fail" + Environment.NewLine))
+                throw new Exception(trace + errors);
+        }
+        finally { Console.SetError(saved); Environment.ExitCode = 0; }
+    }
+
+    static void Main()
+    {
+        foreach (bool accept in new[]{true,false})
+        {
+            Scenario(accept, false, false);
+            Scenario(accept, true, false);
+            Scenario(accept, false, true);
+        }
+    }
+}`;
+
+test("accepted main and background failures drain siblings, refusal closes them and a pending main", () => run(tasks, listeners));

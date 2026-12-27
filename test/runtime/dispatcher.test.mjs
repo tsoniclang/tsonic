@@ -82,12 +82,12 @@ static class Probe {
                 _ => {trace += "r"; return false;});
             Loop.Current.Reject(new Fault("rejected"));
         });
-        if (trace != "rue") throw new Exception(trace);
+        if (trace != "rube") throw new Exception(trace);
         if (Loop.MainProgram(() => { throw new Fault("no handler"); }) != 1) throw new Exception();
         if (Loop.MainProgram(() => {
             Install(() => {}, () => {}, _ => throw new Fault("handler"), _ => false);
             throw new Fault("initial");
-        }) != 7) throw new Exception();
+        }) != 1) throw new Exception();
         Environment.ExitCode = 0;
     }
 }`);

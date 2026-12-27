@@ -1,11 +1,12 @@
 # 9. GPU support
 
-C# has no GPU support. A package that does not list C# as a target
-fails the ordinary package check at import. The backend has no device
-provider, shader generation, launch adapter or separate GPU diagnostic.
-CPU vector operations are specified in [part 10](10-target-access.md).
+Shared part 25 rejects GPU package imports during resolution. For published
+programs apply [shared part 24, Selection](../../../../tsonic/spec/current/lld/24-native-targets.md#2-selection).
+Use only `selection.kernels`. Refuse a required launch such as `gpu.each(n,step)`
+with CSHARP_LINK at its host operation, or a required device execution
+at its use. C# has no device provider. Emit no project on refusal.
 
-For a checked program, inspect the reached external contracts before
-projecting public signatures or resolving suppliers. A kernel parameter
-or a device-site request gives CSHARP_LINK at the use with the message
-“C# does not support GPU kernel launches. Use Mojo for GPU execution.”
+Check feature descriptors separately. An unused device row makes no
+request. Keep host uses of a provider distinct from device-only uses.
+No device bodies, bindings, captures or plans need CLR storage.
+CPU vector operations are specified in [part 10](10-target-access.md).

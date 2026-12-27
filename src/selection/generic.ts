@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import type { Shapes } from "../layout/size.js";
 import { delegateName } from "./delegate.js";
 import type { External } from "@program/rows/boundary";
@@ -14,7 +15,7 @@ import type { Type } from "../tree/type.js";
 export function unmanaged(program: Program, layout: mut<Layout>, id: TypeId): Type | null {
     const type = layout.select(program, id);
     if (type === null || (type.storage() && !backedElement(program, id, type)) || type.view || type.address || type.keyword === "void") return null;
-    if (program.rows.cleanup(id) !== null) return null;
+    if (is<Cleanup>(program.cleanup(id))) return null;
     return type;
 }
 
@@ -32,7 +33,7 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
     let args = new Arguments();
     const actuals = row.application.actuals;
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
-        const id = program.rows.pool.at(actuals, i);
+        const id = program.at(actuals, i);
         if (program.types.kind(id).same(kindStaticValue)) {
             const value = program.types.staticValue(id);
             if (!value.kind.same(kindUInt32)) return null;
@@ -62,7 +63,7 @@ export function arrayArguments(shapes: Shapes, row: External, element: TypeId | 
     const program: borrow<Program> = shapes.program;
     const sig = row.signature;
     for (let i: uint32 = 0; i <= sig.inputs.count; i += 1) {
-        const type = i === sig.inputs.count ? sig.result : program.rows.inputs.at(program.rows.pool.at(sig.inputs, i)).type;
+        const type = i === sig.inputs.count ? sig.result : program.input(program.at(sig.inputs, i)).type;
         if (!program.types.kind(type).same(kindArray) || (element !== null && element.same(type))) continue;
         const array = sequenceType(shapes, type);
         if (array !== null) args.types.add(array.inlineStorage.isEmpty ? "(nint, uint)" : array.inlineStorage);

@@ -93,7 +93,7 @@ export async function prepareReader(command, folder, runtime) {
     const out = join(folder,"out/csharp");
     const manifest = JSON.parse(await readFile(join(out,"manifest.json"),"utf8"));
     if (manifest.host || manifest.packages.length || manifest.exports.length !== 1 ||
-        !/^Tsonic\.Exports\.Package(?:_\d+)+\.check$/.test(manifest.exports[0].type) ||
+        !/^Tsonic\.Exports\.Package(?:_\d+)+\.Check$/.test(manifest.exports[0].type) ||
         manifest.exports[0].method !== "validate" || manifest.exports[0].name !== "validate" || manifest.exports[0].waits)
         throw new Error("Expected one synchronous, self-contained pattern reader");
     const dest = join(runtime,"reader");

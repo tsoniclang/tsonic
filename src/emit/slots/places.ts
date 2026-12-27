@@ -1,10 +1,14 @@
+import { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
+import type { Verified } from "@core/bodies/verified";
+import { SlotAccess } from "@program/reads/slot-access";
 import { Literal, Aggregate, ArmTest, Binary, Cast, CollectionCall, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
-import { Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
+import { Extend, BeginScan, Scan, RequestItem, Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 
 // A verified single definition dominates its reads. The C# block containing
 // it must also contain all of them, including uses inserted for cleanup.
-export function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression): void {
+function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression): void {
     if (is<Reference>(value)) {
         if (!value.constant) last.set(value.slot, index);
     } else if (is<Aggregate>(value)) {
@@ -25,17 +29,22 @@ export function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expre
     }
 }
 
-export function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
+function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
     if (is<Assign>(item)) {
         // Count the binding itself. Even without a later read its producer
         // can call, mutate or throw. Only a slot absent from the tree is dead.
         if (item.target !== null) read(last, index, item.target);
         read(last, index, item.value);
+    } else if (is<Extend>(item)) {
+        read(last, index, item.prefix);
+        read(last, index, item.held);
     } else if (is<If>(item)) read(last, index, item.test);
     else if (is<ReleaseValue>(item)) read(last, index, item.place);
     else if (is<Park>(item) && item.item !== null) read(last, index, item.item);
     else if (is<Return>(item) && item.slot !== null) last.set(item.slot, index);
     else if (is<Raise>(item)) last.set(item.slot, index);
+    else if (is<BeginScan | Scan>(item)) last.set(item.source, index);
+    else if (is<RequestItem>(item)) last.set(item.cursor, index);
 }
 
 function local(row: Routine, slot: uint32): boolean {
@@ -77,7 +86,7 @@ function direct(row: mut<Routine>, index: uint32, slot: uint32, end: uint32): bo
     return true;
 }
 
-export function places(row: mut<Routine>): void {
+export function places(code: Verified, row: mut<Routine>): void {
     let needed = false;
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
         if (local(row, i)) { needed = true; break; }
@@ -85,22 +94,27 @@ export function places(row: mut<Routine>): void {
     if (!needed) return;
     let ends: uint32[] = [row.statements.count];
     let last = new Map<uint32, uint32>();
-    let single = new Map<uint32, uint32>();
-    let joins = new Set<uint32>();
+    const access = new SlotAccess(code);
+    // One checked store can have several physical sites in different
+    // finalizer arms. Only a single CLR declaration may introduce the name.
+    let definitions = new Set<uint32>();
+    let split = new Set<uint32>();
     for (let i: uint32 = 0; i < row.statements.count; i += 1) {
         const item: borrow<Statement> = row.statements[i];
         if (is<Assign>(item) && item.target !== null && !item.target.constant) {
             const slot = item.target.slot;
             if (row.omitted.has(slot)) continue;
             if (item.bind && local(row, slot)) {
-                if (last.has(slot)) joins.add(slot);
-                else single.set(slot, i);
+                if (definitions.has(slot)) split.add(slot);
+                else definitions.add(slot);
             }
         }
         uses(last, i, item);
     }
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
-        if (local(row, slot) && !last.has(slot)) row.omitted.add(slot);
+        if (!local(row, slot) || last.has(slot)) continue;
+        const id = new Id<Slot>(slot);
+        if (access.kept.at(id) === 0 && access.reads.at(id) === 0) row.omitted.add(slot);
     }
     let index = row.statements.count;
     while (index !== 0) {
@@ -110,11 +124,15 @@ export function places(row: mut<Routine>): void {
         if (closesBlock(step)) ends.add(index);
         if (!is<Assign>(step) || !step.bind || step.target === null) continue;
         const slot = step.target.slot;
-        const first = single.get(slot);
-        if (joins.has(slot) || first === null || first !== index) continue;
+        const id = new Id<Slot>(slot);
+        if (!definitions.has(slot) || split.has(slot) || access.writes.at(id) !== 1) continue;
         const end = last.get(slot);
         if (end === null || end >= ends[ends.count - 1]) continue;
-        if (row.outcome === null && direct(row, index, slot, end)) continue;
+        // A write through a returned place keeps its address. It is not a read.
+        // Fuse only an adjacent literal store with no other emitted use.
+        const consumer: borrow<Statement> = row.statements[end];
+        const store = access.reads.at(id) === 0 && is<Assign>(consumer) && !consumer.bind;
+        if (row.outcome === null && (store || access.sole(id)) && direct(row, index, slot, end)) continue;
         row.atBinding.add(slot);
     }
 }

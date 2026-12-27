@@ -29,7 +29,7 @@ function spelling(program: Program, names: OutputNames, id: TypeId): string {
         const item = spelling(program, names, program.types.argument(id, 0));
         return item.isEmpty ? "" : item + "[]";
     }
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null) return "";
     const owner = names.owners.get(program.site(row.origin).module.position);
     if (owner === null) return "";
@@ -134,7 +134,7 @@ export class FieldChecks {
             if (file.path === "generated/Types0.cs") this.declarations = file.text;
         }
         for (const adapter of project.adapters) {
-            const row = program.rows.externals.at(new Id<ExternalKey>(adapter.id));
+            const row = program.external(new Id<ExternalKey>(adapter.id));
             if (row.rules.described) continue;
             this.rows.add(contract(adapter, names));
             this.sites.add(siteOf(program, row.origin));
@@ -143,7 +143,7 @@ export class FieldChecks {
     }
 
     private add(this: mut<FieldChecks>, program: Program, names: OutputNames, id: TypeId): void {
-        const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+        const row: borrow<ClassLayout | null> = program.classLayout(id);
         if (row === null) return;
         const owner = spelling(program, names, id);
         if (owner.isEmpty) return;
@@ -157,7 +157,7 @@ export class FieldChecks {
         const tuple = category !== null && category.called("value") && !this.named.has(id.position)
             && row.fields.count >= 2 && row.fields.count <= 7;
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-            const field: borrow<Field> = fieldAt(program, id, i);
+            const field: Field = fieldAt(program, id, i);
             if (field.restricted) continue;
             const expected = spelling(program, names, field.type);
             if (expected.isEmpty) continue;

@@ -28,6 +28,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         return;
     }
     if (element !== null) {
+        if (row.result.table) lines.add("        if (pending.Advance() != 0) v0.FinishLastKey();");
         lines.add(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
         lines.add("        else { v0.End(); pending.Pop(); }");
         return;

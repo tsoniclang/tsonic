@@ -1,11 +1,11 @@
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { fieldAt, fieldRun } from "../layout/class.js";
+import { clrHandle, fieldAt, fieldRun } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
 import { kindUnknown } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
-import { clrHandle, managedType } from "../layout/shape.js";
+import { managedType } from "../layout/shape.js";
 import { tagged, absence, armTag } from "../layout/union.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
@@ -25,7 +25,7 @@ function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     if (program.types.kind(type).same(kindUnknown)) return new Name("System.Object", "object");
     const scalar = transport(program, type);
     if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "Text" ? "string" : scalar.keyword);
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
     if (row === null || !clrHandle(program, type)) return null;
     const key = row.form.external;
     if (key === null) return null;
@@ -130,7 +130,7 @@ function visible(signature: string, omitted: uint32): string {
 function output(program: Program, layout: mut<Layout>, result: TypeId, name: string, position: uint32): OutputSlot | null {
     const fields = fieldRun(program, result);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const member: borrow<Field> = fieldAt(program, result, i);
+        const member: Field = fieldAt(program, result, i);
         if (member.name !== name) continue;
         const value = field(program, layout, member.type, ownedPassing);
         if (value === null || value.type.block || value.type.runner !== "" || value.scalar.keyword === "Foreign") return null;
@@ -159,7 +159,7 @@ function outputs(program: Program, layout: mut<Layout>, result: TypeId, link: Su
         adapter.outputs.add(new OutputSlot(adapter.result, link.positions[0] + shift, null, false));
         return true;
     }
-    if (program.rows.recordLayout(result) === null) return false;
+    if (program.recordLayout(result) === null) return false;
     for (let i: uint32 = 0; i < link.outputs.count; i += 1) {
         const slot = output(program, layout, result, link.outputs[i], link.positions[i] + shift);
         if (slot === null) return false;
@@ -211,13 +211,13 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
     let args: Name[] = [];
     let names: string[] = [];
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
-        const name = clrName(program, layout, program.rows.pool.at(actuals, i));
+        const name = clrName(program, layout, program.at(actuals, i));
         if (name === null) return null;
         names.add(name.spelling);
         args.add(name);
     }
     let result = field(program, layout, sig.result, sig.content);
-    if ((link.outputs.count !== 0 || link.tuple.count > 0) && program.rows.recordLayout(sig.result) !== null) {
+    if ((link.outputs.count !== 0 || link.tuple.count > 0) && program.recordLayout(sig.result) !== null) {
         const product = layout.select(program, sig.result);
         if (product === null) return null;
         result = new Transport(product, product, 0, product.keyword);
@@ -235,7 +235,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
     adapter.access = link.access === "constructor" ? "method" : link.instance ? "instance:" + link.access : link.access;
     let types: string[] = [];
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
+        const input = program.input(program.at(sig.inputs, i));
         const value = field(program, layout, input.type, input.content);
         if (value === null || value.type.block || value.scalar.keyword === "Foreign") return null;
         if (value.mode === "ref " && value.scalar.keyword === "Managed" && !(link.exclusive && i === 0)) return null;

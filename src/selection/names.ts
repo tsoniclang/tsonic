@@ -16,6 +16,7 @@ export class Supplier {
     instance: boolean;
     exclusive: boolean;
     serialCallbacks: boolean;
+    dispatcher: boolean;
     owner: string;
     omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
@@ -31,6 +32,7 @@ export class Supplier {
         this.instance = false;
         this.exclusive = false;
         this.serialCallbacks = false;
+        this.dispatcher = false;
         this.owner = "";
         this.omitted = 0;
     }
@@ -71,7 +73,7 @@ export function qualified(name: string): string | null {
 export function sourceMember(program: Program, row: External, member: string): string {
     const declaration = row.declaringClass;
     if (row.signature.receiver || row.constructs() || declaration === null) return member;
-    return program.rows.nameOfDeclaration(declaration) + "." + member;
+    return program.name(declaration) + "." + member;
 }
 
 export function supply(names: mut<OutputNames>, row: External, owner: string, path: string, member: string): void {

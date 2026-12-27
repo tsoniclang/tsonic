@@ -499,9 +499,8 @@ export function main(): void {
 }`);
     invoke(cwd,"build",0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/!\.MoveNext\(\)/g)?.length, 2);
-    assert.equal(code.match(/!\.Current;/g)?.length, 2);
-    assert.match(code,/\.MoveNext\(out var turn/);
+    assert.equal(code.match(/\.MoveNext\(out var turn/g)?.length, 3);
+    assert.doesNotMatch(code, /!\.Current;/);
     assert.doesNotMatch(code,/\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length,1);
     assert.match(code,/v\d+ % unchecked/);

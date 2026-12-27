@@ -1,56 +1,148 @@
-import { storage } from "../../layout/shape.js";
-import { Steps, stepRelease } from "./step.js";
-import { ByFlag, Either, type Release } from "@core/bodies/release";
+import type { Body } from "@core/bodies/body";
+import { Id } from "@base/identity/id";
+import { type ActionId, ByFlag, EndRemaining, FirstStore, IfReady, Install, Lose, Range, Release, RunEnd, Select, Whole, FailedEnd, Possible, type Start, type StartId } from "@core/bodies/release";
+import { Value } from "@core/bodies/ways";
+import type { ScopeId } from "@core/storage/marks";
+import { Call } from "@core/operations/call";
+import { call } from "../operations/call.js";
+import { append } from "../slots/append.js";
+import { Write } from "@core/operations/transfer";
+import { Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { Propagate, Else, End, IfFlag, ReleaseValue, SetFlag } from "../../tree/statement.js";
+import { Else, End, IfFlag, IfReleaseFailed, Propagate } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
 import { placeValue } from "../values/place.js";
+import { transfer } from "../operations/transfer.js";
+import { depart } from "../control/finalizer.js";
+import { selectCases } from "../control/scope.js";
+import { on } from "./flags.js";
+import { Steps, stepRelease } from "./step.js";
 
-// Check only release work selected by the shared plan. The empty list has number zero.
 export function releaseIssue(plan: Plan): string | null {
-    for (let list: uint32 = 1; list < plan.releases.lists(); list += 1) {
-        const step = plan.code.facts.releases.at(plan.releases.first(list));
-        if (is<Either>(step)) continue;
-        const place = placeValue(plan.shapes, plan.code.body.rows, step.place);
-        if (place === null) return "cleanup of a projected or captured place";
+    for (let i: uint32 = 0; i < plan.code.releaseCount(); i += 1) {
+        const step = plan.code.release(new Id<Release>(i));
+        if (placeValue(plan.shapes, plan.code.body, step.place) === null) return "cleanup of a projected or captured place";
     }
     return null;
 }
 
-function action(plan: Plan, step: Release, routine: mut<Routine>): void {
-    const place = placeValue(plan.shapes, plan.code.body.rows, step.place);
-    if (place === null) throw new Error("A release needs an address");
-    if (!place.constant && routine.lent.has(place.slot)) return;
-    if (!step.plain || plan.program.rows.cleanup(step.type) === null) stepRelease(new Steps(plan.shapes, plan.releasing), step.type, place, routine, null);
-    else if (storage(plan.shapes, step.type)) routine.statements.add(new ReleaseValue(move(place), null, true));
-}
-
-export function release(plan: Plan, first: uint32, routine: mut<Routine>): void {
-    for (let list = first; list !== 0; list = plan.releases.rest(list)) {
-        const id = plan.releases.first(list);
-        const step = plan.code.facts.releases.at(id);
-        if (is<Either>(step)) {
-            routine.statements.add(new IfFlag(step.flag.position));
-            release(plan, plan.releases.of(step.first), routine);
-            routine.statements.add(new Else());
-            release(plan, plan.releases.of(step.second), routine);
-            routine.statements.add(new End());
-            continue;
-        }
-        routine.collecting = plan.releases.fails(id);
-        const condition = step.when;
-        if (is<ByFlag>(condition)) {
-            routine.statements.add(new IfFlag(condition.flag.position));
-            if (plan.flags.readAgain(id)) routine.statements.add(new SetFlag(condition.flag.position, false, null));
-            action(plan, step, routine);
-            routine.statements.add(new End());
-        } else action(plan, step, routine);
+function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void {
+    const parts = plan.code.remaining(work.parts);
+    const live = parts.live;
+    const rows: borrow<Body> = plan.code.body;
+    if (is<Whole>(live)) {
+        const type = rows.slot(parts.source).type;
+        const steps = new Steps(plan.shapes, plan.releasing);
+        stepRelease(steps, type, new Reference(parts.source.position), routine, null);
+    } else {
+        const op = rows.row(live.bounds).operation;
+        if (!is<Call>(op)) throw new Error("Range needs a collection call");
+        let step = call(plan.shapes, rows, op, routine, plan.choices);
+        if (step === null) throw new Error("Missing detached collection operation");
+        step.collect = routine.collecting;
+        append(plan, live.bounds, routine, move(step));
     }
 }
 
-// A run of inline lists has a single last error. A replacing write commits
-// the prepared value between collecting the error and propagating it.
-export function propagate(routine: mut<Routine>): void {
-    routine.fallible = true;
-    routine.statements.add(new Propagate());
+function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<Routine>): void {
+    const work = plan.code.action(id).work;
+    const steps = new Steps(plan.shapes, plan.releasing);
+    if (is<RunEnd>(work)) {
+        const step = plan.code.release(work.step);
+        // The ready home and the consumer compete for one offer in the runtime.
+        if (is<IfReady>(step.when)) return;
+        const place = placeValue(plan.shapes, plan.code.body, step.place);
+        if (place === null) throw new Error("A release needs an address");
+        if (!place.constant && routine.lent.has(place.slot)) return;
+        stepRelease(steps, step.type, place, routine, null);
+    } else if (is<EndRemaining>(work)) remaining(plan, work, routine);
+    else if (is<Lose>(work)) {
+        const result = work.result;
+        if (is<Value>(result) && result.mode.owned()) {
+            stepRelease(steps, result.type, new Reference(result.slot.position), routine, null);
+        }
+    } else if (is<Install>(work)) {
+        const write = plan.code.body.row(work.write).operation;
+        if (!is<Write>(write)) throw new Error("Install must name a write");
+        let item = transfer(plan.shapes, plan.code, work.write, write);
+        if (item === null) throw new Error("Missing installation address");
+        if (replace !== null && is<FirstStore>(plan.code.replaced(replace))) item.install = false;
+        routine.statements.add(move(item));
+    } else throw new Error("Select needs two action arms");
+}
+
+// The failed action is already consumed. Only its failure route can now run.
+function failedEnd(plan: Plan, handler: ScopeId | null, id: ActionId, routine: mut<Routine>): void {
+    const action = plan.code.action(id);
+    const points = plan.code.boundaries(action.scope);
+    // The closed edge enters a new close. Its incoming context can differ
+    // from the one already bound to this action's FailedEnd.
+    const outcome = action.failure;
+    if (!is<Possible>(outcome)) throw new Error("Impossible failure of an end");
+    for (let i: uint32 = 0; i < points.count; i += 1) {
+        const at = plan.code.at(points, i);
+        const start = plan.code.start(at);
+        const site = start.site;
+        if (!is<FailedEnd>(site) || !site.action.same(id)) continue;
+        const answer = plan.code.answer(at);
+        if (!is<Possible>(answer) || !answer.route.same(outcome.route)) continue;
+        routine.fallible = true;
+        routine.statements.add(new IfReleaseFailed(at.position));
+        on(plan, at, routine);
+        selectCases(plan, at, routine);
+        const route = plan.code.route(answer.route);
+        depart(plan.code, answer.route, false, routine);
+        release(plan, handler, route.first, protectedTail(plan, at, handler), routine);
+        routine.statements.add(new Propagate(at.position));
+        routine.statements.add(new End());
+        return;
+    }
+    throw new Error("Missing failure start for an active end");
+}
+
+// The current finally cannot run again. The next outer one will run
+// while Propagate unwinds. Keep its suffix in that handler alone.
+function protectedTail(plan: Plan, start: StartId, handler: ScopeId | null): ActionId | null {
+    const exits = plan.code.exits(start);
+    for (let i: uint32 = 0; i < exits.count; i += 1) {
+        const exit = plan.code.exit(plan.code.at(exits, i));
+        if (handler !== null && exit.scope.same(handler)) continue;
+        if (plan.projection.region(exit.scope) !== null) return exit.first;
+    }
+    return null;
+}
+
+export function release(plan: Plan, site: ScopeId | StartId | null, first: ActionId | null, after: ActionId | null, routine: mut<Routine>): void {
+    const replace = is<Id<Start>>(site) ? site : null;
+    const handler = is<Id<Start>>(site) ? null : site;
+    let current = first;
+    while (current !== null) {
+        const id = current;
+        if (after !== null && id.same(after)) return;
+        const action = plan.code.action(id);
+        current = action.then;
+        const work = action.work;
+        const needed = plan.projection.work(id);
+        if (is<Select>(work)) {
+            on(plan, id, routine);
+            if (!needed) continue;
+            routine.statements.add(new IfFlag(work.flag.position));
+            release(plan, site, work.yes, null, routine);
+            routine.statements.add(new Else());
+            release(plan, site, work.no, null, routine);
+            routine.statements.add(new End());
+            continue;
+        }
+        const guard = is<RunEnd>(work) ? plan.code.release(work.step).when : null;
+        if (is<ByFlag>(guard) && !needed && plan.projection.changes(id).count() === 0) continue;
+        if (is<ByFlag>(guard)) routine.statements.add(new IfFlag(guard.flag.position));
+        on(plan, id, routine);
+        // The detach and the mutation share one instruction, even for plain elements.
+        if (needed || (is<EndRemaining>(work) && is<Range>(plan.code.remaining(work.parts).live))) {
+            routine.collecting = plan.projection.fails(id);
+            workAt(plan, id, replace, routine);
+            if (plan.projection.fails(id)) failedEnd(plan, handler, id, routine);
+        }
+        if (is<ByFlag>(guard)) routine.statements.add(new End());
+    }
 }

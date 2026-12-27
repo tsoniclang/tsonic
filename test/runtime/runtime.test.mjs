@@ -68,6 +68,13 @@ class Probe
         try { list.Exchange(0, 2); throw new Exception(); }
         catch (Fault e) when (e.Message == Messages.Bounds) {}
         if (list.At(0) != 4 || list.Count() != 2) throw new Exception();
+        try { list.Part(7, 6); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Order) {}
+        try { list.Part(7); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Bounds) {}
+        try { list.Part(2, 3); throw new Exception(); }
+        catch (Fault e) when (e.Message == Messages.Bounds) {}
+        if (list.Part(2).Count() != 0) throw new Exception();
         list.Part(1).At(0) = 6;
         if (list.Remove(1) != 6) throw new Exception();
         list.Resize(10, 8);
@@ -148,8 +155,9 @@ class Probe
         if (map.Get(1) != 5) throw new Exception();
         map.Reserve(1000);
         if (map.Count() != 12 || map.Replace(90, 91) != 90) throw new Exception();
-        uint first = map.First();
-        if (map.KeyAt(first) != 0 || map.KeyAt(map.Following(first)) != 90) throw new Exception();
+        uint scan = 0;
+        if (!map.TryNextLive(ref scan, out uint first) || map.KeyAt(first) != 0 ||
+            !map.TryNextLive(ref scan, out uint second) || map.KeyAt(second) != 90) throw new Exception();
         map.ValueAt(map.Require(1)) = 22;
         if (map.Get(1) != 22 || map.Get(2) != null) throw new Exception();
         map.End();

@@ -1,4 +1,4 @@
-import type { Field, ClassLayout, Cleanup, InterfaceLayout } from "@core/storage/layout";
+import { type Field, type ClassLayout, Cleanup, type InterfaceLayout } from "@core/storage/layout";
 import { optionalText } from "../layout/union.js";
 import { fieldAt, ownStruct } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
@@ -32,13 +32,14 @@ export function delegateName(program: Program, id: TypeId): string | null {
     if (result === null || !program.types.resultBinding(id).access.value()) return null;
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
-        const input = program.types.input(id, i);
-        if (input.access.read() && optionalText(program, input.type) !== null) {
+        const parameterType = program.types.parameterType(id, i);
+        const parameterAccess = program.types.parameterAccess(id, i);
+        if (parameterAccess.read() && optionalText(program, parameterType) !== null) {
             args.add("string?");
             continue;
         }
-        const part = transport(program, input.type);
-        if (part === null || input.access.mutable() || part.keyword === "void") return null;
+        const part = transport(program, parameterType);
+        if (part === null || parameterAccess.mutable() || part.keyword === "void") return null;
         args.add(spelling(part));
     }
     return name(args, spelling(result));
@@ -57,15 +58,15 @@ function exported(program: Program, id: TypeId, mode: PassingMode, later: boolea
 }
 
 function singleMethod(program: Program, id: TypeId, consuming: boolean): Transport | null {
-    const row: borrow<InterfaceLayout | null> = program.rows.interfaceLayout(id);
+    const row: borrow<InterfaceLayout | null> = program.interfaceLayout(id);
     if (row === null || row.requirements.count !== 1) return null;
-    const sig = program.rows.requirements.at(program.rows.requirementAt(id, 0)).signature;
+    const sig = program.requirement(program.requirementAt(id, 0)).signature;
     if (sig.inputs.count > 17) return null;
     const result = transport(program, sig.result);
     if (result === null || !sig.content.owned()) return null;
     let args: string[] = [];
     for (let j: uint32 = 0; j < sig.inputs.count; j += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, j));
+        const input = program.input(program.at(sig.inputs, j));
         if (input.content.mutable()) return null;
         if (j === 0) {
             if (consuming ? !input.content.owned() : !input.content.read()) return null;
@@ -86,7 +87,7 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
 // Public delegates enter the same dispatch table as provider delegates.
 export function hostInput(program: Program, id: TypeId, mode: PassingMode): Transport | null {
     if (mode.mutable()) return null;
-    const method = program.rows.interfaceLayout(id) !== null;
+    const method = program.interfaceLayout(id) !== null;
     if (method && !mode.owned() || !method && !mode.read()) return null;
     const selected = method ? singleMethod(program, id, true) : exported(program, id, mode, false);
     if (selected === null) return null;
@@ -98,10 +99,10 @@ export function hostInput(program: Program, id: TypeId, mode: PassingMode): Tran
 }
 
 function member(program: Program, id: TypeId): TypeId | null {
-    const value: borrow<ClassLayout | null> = program.rows.classLayout(id);
-    const release: borrow<Cleanup | null> = program.rows.cleanup(id);
-    if (value === null || value.fields.count !== 1 || !ownStruct(program, id) || (release !== null && release.hook !== null)) return null;
-    const field: borrow<Field> = fieldAt(program, id, 0);
+    const value: borrow<ClassLayout | null> = program.classLayout(id);
+    const release = program.cleanup(id);
+    if (value === null || value.fields.count !== 1 || !ownStruct(program, id) || (is<Cleanup>(release) && release.hook !== null)) return null;
+    const field: Field = fieldAt(program, id, 0);
     return field.content.owned() && program.types.kind(field.type).same(kindCallable) ? field.type : null;
 }
 
@@ -118,7 +119,7 @@ function record(layout: mut<Layout>, program: Program, id: TypeId, slot: Transpo
 export function callback(program: Program, layout: mut<Layout>, id: TypeId, mode: PassingMode, rules: ParameterRule): Transport | null {
     if (!rules.calls.stated || rules.calls.refusal !== null) return null;
     if (rules.calls.later && !rules.retained) return null;
-    if (mode.read() && !rules.calls.later && program.rows.interfaceLayout(id) !== null) return singleMethod(program, id, false);
+    if (mode.read() && !rules.calls.later && program.interfaceLayout(id) !== null) return singleMethod(program, id, false);
     const field = member(program, id);
     if (field !== null && mode.owned() && !rules.calls.later) return record(layout, program, id, exported(program, field, mode, false));
     if (!program.types.kind(id).same(kindList)) return exported(program, id, mode, rules.calls.later);
@@ -155,20 +156,21 @@ class Results {
         let args: string[] = [];
         let inputs: Transport[] = [];
         for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
-            const input = program.types.input(id, i);
+            const parameterType = program.types.parameterType(id, i);
+            const parameterAccess = program.types.parameterAccess(id, i);
             const rule = rules.place(this.position);
             this.position += 1;
-            if (input.access.mutable()) return null;
-            const part = transport(program, input.type);
+            if (parameterAccess.mutable()) return null;
+            const part = transport(program, parameterType);
             if (part !== null) {
                 if (part.keyword === "void") return null;
                 let scalar = new Transport(part, part, 0, spelling(part));
-                if (input.access.read()) scalar.mode = "in ";
+                if (parameterAccess.read()) scalar.mode = "in ";
                 args.add(scalar.native);
                 inputs.add(scalar);
             } else {
                 if (!rule.stated || rule.refusal !== null) return null;
-                const slot = exported(program, input.type, input.access, rule.later);
+                const slot = exported(program, parameterType, parameterAccess, rule.later);
                 if (slot === null) return null;
                 args.add(slot.native);
                 inputs.add(slot);

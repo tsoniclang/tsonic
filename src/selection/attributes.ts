@@ -1,3 +1,5 @@
+import { type List, rowAt, rowCount } from "@platform/list";
+import { neverFails } from "@core/bodies/verified";
 import type { ClassLayout } from "@core/storage/layout";
 import type { Routine } from "../tree/routine.js";
 import { Line, Else, End, Return, Unreachable, If, Assign } from "../tree/statement.js";
@@ -56,15 +58,16 @@ function scalarAbi(name: string): boolean {
 
 // Only a selected library entry survives a NativeAOT library publish.
 // A C caller has neither an exception channel nor a dispatcher.
-function symbol(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
+function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>): boolean {
     if (program.main !== null) return false;
     const text = program.attributes.text(row);
     for (const method of tree.methods) if (method.symbol !== null && method.symbol === text) return false;
-    for (let i: uint32 = 0; i < options.entries.count(); i += 1) {
-        const entry = program.rows.entries.at(options.entries.at(i));
-        const instance = program.rows.instances.at(entry.instance);
+    for (let i: uint32 = 0; i < rowCount(layout.shapes.selected.entries); i += 1) {
+        const entry = rowAt(layout.shapes.selected.entries, i);
+        const instance = program.instance(entry.instance);
         if (!instance.origin.node.same(row.subject.node)) continue;
-        if (instance.code.facts.fails || instance.form.waits || instance.form.yields) return false;
+        if (layout.hosted.has(entry.instance.position)) return false;
+        if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) return false;
         for (let n: uint32 = 0; n < tree.methods.count; n += 1) {
             if (tree.methods[n].method !== entry.instance.position) continue;
             const result = tree.methods[n].result;
@@ -83,8 +86,8 @@ function symbol(program: Program, options: CSharpOptions, row: Request, tree: mu
 function methods(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const method = tree.methods[i].method;
-        if (method >= program.rows.instances.count()) continue;
-        const source = program.rows.instances.at(new Id<InstanceKey>(method));
+        if (method >= program.instances()) continue;
+        const source = program.instance(new Id<InstanceKey>(method));
         if (!source.origin.node.same(row.subject.node)) continue;
         let index = row.parameter;
         if (index !== null && source.signature.receiver) index += 1;
@@ -125,7 +128,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
     const layout: borrow<Layout> = subjects.layout;
     for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
         const type = layout.structs[i];
-        const source: borrow<ClassLayout | null> = program.rows.classLayout(type);
+        const source: borrow<ClassLayout | null> = program.classLayout(type);
         if (source === null) continue;
         let index: uint32 | null = null;
         if (row.place.same(attrField)) {
@@ -144,7 +147,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
                 if (types[i].fieldsOnly.has(index)) return false;
                 if (!types[i].type.separate) {
                     const physical = types[i].fields[index];
-                    if (physical.storage() || physical.erased || physical.address || needsAddress(program, subjects.tree, type, index)) return false;
+                    if (physical.storage() || physical.erased || physical.address || needsAddress(program, subjects.layout.shapes.selected.bodies, subjects.tree, type, index)) return false;
                 }
                 types[i].properties.add(index);
             }
@@ -179,11 +182,12 @@ function armBuilder(row: Routine): boolean {
 }
 
 export function applyAttributes(program: Program, options: CSharpOptions, layout: Layout, tree: mut<Tree>, types: mut<Struct[]>): Refusal | null {
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const row = program.attributes.at(i);
+    const requests: borrow<List<uint32>> = layout.shapes.selected.attributes;
+    for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
+        const row = program.attributes.at(rowAt(requests, i));
         const core = row.core;
         if (core !== null && core.same(attrCname)) {
-            if (symbol(program, options, row, tree)) continue;
+            if (symbol(program, layout, row, tree)) continue;
             return new Refusal("CSHARP_ATTRIBUTE", `cname on ${row.label} needs a selected nonfailing synchronous library function with C scalar parameters and a scalar or void result. Text has no C length or ownership contract. Export a scalar bridge.`, siteOf(program, row.site));
         }
         if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;

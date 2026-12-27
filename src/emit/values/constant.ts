@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
 import type { Shapes } from "../../layout/size.js";
 import { Assign } from "../../tree/statement.js";
@@ -6,23 +7,25 @@ import { Id } from "@base/identity/id";
 import { type Constant, CallableConstant, PatternConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { kindArray, kindList, kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { ownStruct } from "../../layout/class.js";
+import { identity, ownStruct } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { plainType, sequenceType } from "../../layout/shape.js";
 import { PatternLiteral, TextLiteral, Aggregate, Literal, type Operand } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
-export function constants(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+export function constants(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     let emitted = new Set<uint32>();
-    for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
-        if (reach.constants.at(i) === 0) continue;
-        const row = program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const need = rowAt(selected.demand, i);
+        const id = need.subject;
+        if (need.reason !== "Constant" || !is<Id<ModuleConstantKey>>(id)) continue;
+        const row = program.constant(id);
         if (emitted.has(row.value.position)) continue;
         emitted.add(row.value.position);
         const type = layout.select(program, row.type);
@@ -63,7 +66,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
 }
 
 function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Type | null {
-    const row = program.rows.constants.at(id);
+    const row = program.value(id);
     if (is<PatternConstant>(row)) return new Type("Pattern");
     if (is<TextConstant>(row)) return new Type("Text");
     if (is<ScalarConstant>(row) || is<AggregateConstant>(row) || is<AbsentConstant>(row) ||
@@ -72,7 +75,7 @@ function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Ty
 }
 
 function active(program: Program, type: TypeId, id: ConstantId): TypeId | null {
-    const value = program.rows.constants.at(id);
+    const value = program.value(id);
     if (is<PatternConstant>(value)) return value.type;
     if (is<ScalarConstant>(value) || is<AggregateConstant>(value) || is<FilledConstant>(value) || is<AbsentConstant>(value)) return value.type;
     if (is<TextConstant>(value)) {
@@ -112,7 +115,7 @@ function array(shapes: Shapes, row: AggregateConstant | FilledConstant): Aggrega
     if (is<AggregateConstant>(row)) result.extent = row.components.count;
     if (is<FilledConstant>(row)) {
         for (let i: uint32 = 0; i < row.changes.count; i += 1) {
-            const change = program.rows.changes.at(program.rows.pool.at(row.changes, i));
+            const change = program.component(program.at(row.changes, i));
             const value = constantOperand(shapes, change.value);
             if (value === null) return null;
             result.indices.add(change.position);
@@ -120,7 +123,7 @@ function array(shapes: Shapes, row: AggregateConstant | FilledConstant): Aggrega
         }
     } else {
         for (let i: uint32 = 0; i < row.components.count; i += 1) {
-            const value = constantOperand(shapes, program.rows.pool.at(row.components, i));
+            const value = constantOperand(shapes, program.at(row.components, i));
             if (value === null) return null;
             result.indices.add(i);
             result.items.add(move(value));
@@ -131,7 +134,7 @@ function array(shapes: Shapes, row: AggregateConstant | FilledConstant): Aggrega
 
 export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null {
     const program: borrow<Program> = shapes.program;
-    const row = program.rows.constants.at(id);
+    const row = program.value(id);
     if (is<CallableConstant>(row)) {
         const target = row.target;
         return new Literal(new Type("Binding"), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
@@ -148,16 +151,16 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
         return new Literal(type, row.value.bits.high, row.value.bits.low);
     }
     if (is<FilledConstant>(row)) return array(shapes, row);
-    if (!is<AggregateConstant>(row) || program.rows.shared(row.type)) return null;
+    if (!is<AggregateConstant>(row) || identity(program, row.type)) return null;
     if (program.types.kind(row.type).same(kindArray) || program.types.kind(row.type).same(kindList)) return array(shapes, row);
     let aggregate = new Aggregate(new Type(`T${row.type.position}`));
     if (tagged(program, row.type)) {
-        const child = active(program, row.type, program.rows.pool.at(row.components, 0));
+        const child = active(program, row.type, program.at(row.components, 0));
         if (child === null) return null;
         aggregate.armIndex = armTag(program, child);
     } else if (!ownStruct(program, row.type)) return null;
     for (let i: uint32 = 0; i < row.components.count; i += 1) {
-        const item = constantOperand(shapes, program.rows.pool.at(row.components, i));
+        const item = constantOperand(shapes, program.at(row.components, i));
         if (item === null) return null;
         aggregate.items.add(move(item));
     }

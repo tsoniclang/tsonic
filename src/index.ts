@@ -1,3 +1,6 @@
+import type { ModuleKey } from "@source/project";
+import { ById, ByName, type Choice } from "@program/targets/selection/selection";
+import { appendRow } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
 import { sourceMember, supply, qualified, identifier } from "./selection/names.js";
 import { Id } from "@base/identity/id";
@@ -13,7 +16,12 @@ export function createOptions(): CSharpOptions { return new CSharpOptions(); }
 
 export function selectEntry(options: mut<CSharpOptions>, entry: uint32): void {
     if (!isUint32(entry)) invalidRange("Invalid position");
-    options.entries.append(new Id<Entry>(entry));
+    appendRow<Choice>(options.entries, new ById(new Id<Entry>(entry)));
+}
+
+export function selectNamed(options: mut<CSharpOptions>, root: uint32, name: string): void {
+    if (!isUint32(root)) invalidRange("Invalid module");
+    appendRow<Choice>(options.entries, new ByName(new Id<ModuleKey>(root), name));
 }
 
 export function emitCSharp(program: Program, options: CSharpOptions): CSharpEmission {
@@ -27,8 +35,8 @@ export function emitCSharp(program: Program, options: CSharpOptions): CSharpEmis
 export function externalIds(program: Program): string[] {
     let result: string[] = [];
     let seen = new Set<string>();
-    for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
-        const row = program.rows.externals.at(new Id<ExternalKey>(i));
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const row = program.external(new Id<ExternalKey>(i));
         if (seen.add(row.rules.id)) result.add(row.rules.id);
     }
     return move(result);
@@ -39,12 +47,13 @@ export function externalIds(program: Program): string[] {
 export function supplySerialSource(program: Program, options: mut<CSharpOptions>, key: string, owner: string, member: string): void {
     const path = qualified(owner);
     if (path === null || !identifier(member)) invalidRange("Invalid source binding");
-    for (let i: uint32 = 0; i < program.rows.externals.count(); i += 1) {
-        const row = program.rows.externals.at(new Id<ExternalKey>(i));
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const row = program.external(new Id<ExternalKey>(i));
         if (row.rules.id !== key) continue;
         const index = options.names.suppliers.count;
         supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));
         options.names.suppliers[index].serialCallbacks = true;
+        options.names.suppliers[index].dispatcher = true;
         return;
     }
     invalidRange("Unknown external ID");

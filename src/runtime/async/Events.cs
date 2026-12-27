@@ -55,7 +55,7 @@ internal sealed class Events
         }
     }
 
-    internal bool Next(bool required = true, bool seal = false)
+    internal bool Next(bool required = true)
     {
         Action resume;
         lock (ready)
@@ -68,11 +68,7 @@ internal sealed class Events
                     // Capture pending reports once. A repeating source cannot
                     // prolong an otherwise finished program by refilling ready.
                     if (batch < 0) batch = ready.Count;
-                    if (batch == 0)
-                    {
-                        if (seal) ending = true;
-                        return false;
-                    }
+                    if (batch == 0) return false;
                     --batch;
                 }
                 if (ready.Count != 0) break;

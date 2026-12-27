@@ -1,10 +1,10 @@
 import { type Shapes, separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
-import { fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
+import { identity, clrHandle, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { wide, clrHandle, nativeBlock, storage } from "../../layout/shape.js";
-import { ArmPart, type Field, type Cleanup, FieldPart } from "@core/storage/layout";
+import { wide, nativeBlock, storage } from "../../layout/shape.js";
+import { ArmPart, type Field, Cleanup, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
@@ -63,33 +63,35 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
-    if (wide(steps.shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
-        let end = new ReleaseValue(location(place), null, true);
-        end.collect = routine.collecting && releasing.throws(type);
-        routine.statements.add(move(end));
-        return;
-    }
-    const cleanup: borrow<Cleanup | null> = program.rows.cleanup(type);
+    const cleanup = program.cleanup(type);
     const free = storage(steps.shapes, type);
-    if (cleanup !== null) {
+    if (is<Cleanup>(cleanup)) {
         const hook = cleanup.hook;
         if (hook !== null) {
             let invoke = new ReleaseValue(location(place), hook.position, false);
             invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.statements.add(move(invoke));
         }
+    }
+    if (wide(steps.shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
+        let end = new ReleaseValue(location(place), null, true);
+        end.collect = routine.collecting && releasing.throws(type);
+        routine.statements.add(move(end));
+        return;
+    }
+    if (is<Cleanup>(cleanup)) {
         for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
-            const part = program.rows.parts.at(program.rows.pool.at(cleanup.parts, i));
+            const part = program.part(program.at(cleanup.parts, i));
             if (is<FieldPart>(part)) {
                 let child = location(place);
-                if (program.rows.shared(type)) child.fields.add(new Member("object", type.position));
+                if (identity(program, type)) child.fields.add(new Member("object", type.position));
                 child.fields.add(new Member("f", part.position));
                 stepRelease(steps, part.type, child, routine, group);
             } else if (is<ArmPart>(part)) arm(steps, part.type, place, routine, group);
             else throw new Error("Missing cleanup layout");
         }
     }
-    if (cleanup !== null || group !== null || !separate(steps.shapes, type)) physicalParts(steps, type, place, routine);
+    if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) physicalParts(steps, type, place, routine);
     if (free) routine.statements.add(new ReleaseValue(location(place), null, true));
 }
 
@@ -102,16 +104,16 @@ function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mu
     if (tagged(program, type)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
             const child = program.types.member(type, i);
-            if (program.rows.cleanup(child) === null && releasing.has(child)) arm(steps, child, place, routine, group);
+            if (!is<Cleanup>(program.cleanup(child)) && releasing.has(child)) arm(steps, child, place, routine, group);
         }
     } else if (ownStruct(program, type)) {
         let i = fieldRun(program, type).count;
         while (i !== 0) {
             i -= 1;
-            const field: borrow<Field> = fieldAt(program, type, i);
-            if (!field.content.owned() || program.rows.cleanup(field.type) !== null || !releasing.has(field.type)) continue;
+            const field: Field = fieldAt(program, type, i);
+            if (!field.content.owned() || is<Cleanup>(program.cleanup(field.type)) || !releasing.has(field.type)) continue;
             let child = location(place);
-            if (program.rows.shared(type)) child.fields.add(new Member("object", type.position));
+            if (identity(program, type)) child.fields.add(new Member("object", type.position));
             child.fields.add(new Member("f", i));
             stepRelease(steps, field.type, child, routine, group);
         }

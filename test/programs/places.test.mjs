@@ -1,4 +1,5 @@
-import { application } from "../support/project.mjs";
+import assert from "node:assert/strict";
+import { application, moduleSource } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,4 +61,100 @@ export function main(): void {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
+});
+
+test("map updates preserve order and removed keys reenter at the end", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp map "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    let table = new Map<string, int32>();
+    table.set("one", 1);
+    table.set("two", 2);
+    const first = table.replace("one", 3);
+    const second = table.remove("one");
+    table.set("one", 1);
+    let order: int32 = 0;
+    for (const entry of table) order = order * 10 + entry.value;
+    let rows: int32[] = [3,4];
+    let total: int32 = 0;
+    for (const x of rows) {
+        for (const entry of table) {
+            if (x === 3) continue;
+            total = total + x + entry.value;
+        }
+    }
+    let last: uint32 = 0;
+    for (const c of "a😀") last = c;
+    if (total !== 11 || last !== 128512) throw new Error("traversal");
+    while (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const code = moduleSource(cwd);
+    assert.match(code, /\.TryNextLive\(ref scan/);
+    assert.match(code, /\.TryNextScalar\(ref scan/);
+    assert.match(code, /uint extent\d+ = v\d+\.Count\(\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});
+
+
+test("a loan forwarded out of a nested try keeps the scope of its initializer", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp forwarded loan "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `
+class Box { readonly value: int32; constructor() { this.value = 1; } }
+function later(input: int32): int32 {
+    if (input === 0) throw new Error("later");
+    return input;
+}
+function nested(input: int32): int32 {
+    const box = new Box();
+    try {
+        const [item, value] = [box, later(input)];
+        return item.value + value;
+    } catch (error) { return box.value * 100; }
+}
+export function main(): void {
+    if (nested(0) !== 100 || nested(2) !== 3) throw new Error("forwarded loan");
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
+});
+
+test("a selected prefix extends only on its own arm and keeps failed suffixes separate", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "selected prefix "));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `
+function part(i: int32): string {
+    if (i === 2) throw new Error("stop");
+    return "x";
+}
+export function main(): void {
+    let s = "a";
+    let wrapped: string | null = "0";
+    let xs: string[] = ["first"];
+    for (let i: int32 = 0; i < 4; i += 1) {
+        try {
+            if (wrapped !== null) wrapped = wrapped + part(i);
+            xs = [...xs, part(i)];
+            s = i === 1 ? "b" : s + (i === 0 ? part(i) : ".");
+        } catch (e) {
+            if (xs.count !== 3 || s !== "b") throw new Error("early replacement");
+        }
+    }
+    if (wrapped === null || wrapped !== "0xxx" || s !== "b." || xs.count !== 4 || xs[0] !== "first" || xs[3] !== "x") throw new Error("prefix");
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    const code = moduleSource(cwd);
+    assert.match(code, /Text\.Extend\(ref /);
+    assert.match(code, /\.AppendOwned\(0, v\d+\.Take\(\)\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });

@@ -247,7 +247,6 @@ export class PatternLiteral implements ImplicitlyCopyable {
 
 export class TextCall {
     integerAt: uint32 | null;
-    replacing: uint32 | null;
     byRef: boolean;
     owner: string;
     callback: uint32 | null;
@@ -257,7 +256,6 @@ export class TextCall {
     arguments: Operand[];
     constructor(method: string) {
         this.integerAt = null;
-        this.replacing = null;
         this.byRef = false;
         this.owner = "Text";
         this.callback = null;

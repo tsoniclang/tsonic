@@ -5,7 +5,11 @@ import { basename, join } from "node:path";
 
 export function run(files, source, replacements = {}) {
     const cwd = mkdtempSync(join(tmpdir(), "csharp runtime "));
-    for (const name of files) {
+    const all = new Set(files);
+    if (all.has("Fault.cs")) {
+        for (const path of ["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Boundary.cs"]) all.add(path);
+    }
+    for (const name of all) {
         let text = readFileSync("src/runtime/" + name, "utf8");
         if (Object.hasOwn(replacements, name)) {
             const [from, to] = replacements[name];
@@ -23,7 +27,12 @@ export function run(files, source, replacements = {}) {
   </PropertyGroup>
 </Project>
 `);
-    execFileSync("dotnet", ["run", "--project", "Probe.csproj"], { cwd, timeout: 60000, encoding: "utf8" });
+    try {
+        execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Probe.csproj"],
+            { cwd, timeout: 60000, encoding: "utf8" });
+    } catch (error) {
+        throw new Error(error.stdout + error.message, { cause: error });
+    }
 }
 
 export const tasks = ["Fault.cs", "collections/Items.cs", "sharing/Uncaught.cs",

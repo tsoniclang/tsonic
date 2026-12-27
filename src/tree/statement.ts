@@ -13,16 +13,31 @@ export class Line implements ImplicitlyCopyable {
     }
 }
 
+export class Extend {
+    readonly prefix: Reference;
+    readonly held: Reference;
+    readonly text: boolean;
+    readonly flag: uint32 | null;
+    constructor(prefix: owned<Reference>, held: owned<Reference>, text: boolean, flag: uint32 | null) {
+        this.prefix = move(prefix);
+        this.held = move(held);
+        this.text = text;
+        this.flag = flag;
+    }
+}
+
 export class Assign {
     target: Reference | null;
     value: Expression;
     bind: boolean;
     install: boolean;
+    collect: boolean;
     constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
         this.target = is<uint32>(slot) ? new Reference(slot) : move(slot);
         this.value = move(value);
         this.bind = false;
         this.install = false;
+        this.collect = false;
     }
 }
 
@@ -100,6 +115,24 @@ export class EndPark implements ImplicitlyCopyable {
     constructor(start: boolean) { this.start = start; }
 }
 
+// These are local C# counters. The current item belongs to a different slot.
+export class BeginScan implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly bounded: boolean;
+    constructor(source: uint32, bounded: boolean) { this.source = source; this.bounded = bounded; }
+}
+
+export class Scan implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly result: uint32;
+    readonly method: string | null;
+    constructor(source: uint32, result: uint32, method: string | null) {
+        this.source = source;
+        this.result = result;
+        this.method = method;
+    }
+}
+
 export class RequestItem implements ImplicitlyCopyable {
     readonly cursor: uint32;
     readonly result: uint32;
@@ -132,7 +165,7 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     operation: uint32 | null;
@@ -227,7 +260,8 @@ export class Cleanup implements ImplicitlyCopyable {
 }
 
 export class IfReleaseFailed implements ImplicitlyCopyable {
-    constructor() {}
+    readonly start: uint32;
+    constructor(start: uint32) { this.start = start; }
 }
 
 export class EndCondition implements ImplicitlyCopyable {
@@ -236,7 +270,8 @@ export class EndCondition implements ImplicitlyCopyable {
 }
 
 export class Propagate implements ImplicitlyCopyable {
-    constructor() {}
+    readonly start: uint32;
+    constructor(start: uint32) { this.start = start; }
 }
 
 export class ReleaseValue {
@@ -258,15 +293,9 @@ export class ReleaseValue {
     }
 }
 
-export class SavedCase implements ImplicitlyCopyable {
-    readonly scope: uint32;
-    readonly operation: uint32;
-    readonly save: boolean;
-    constructor(scope: uint32, operation: uint32, save: boolean) {
-        this.scope = scope;
-        this.operation = operation;
-        this.save = save;
-    }
+export class BindWaiting implements ImplicitlyCopyable {
+    readonly passage: Passage;
+    constructor(passage: Passage) { this.passage = passage; }
 }
 
 export function closesBlock(item: Statement): boolean {

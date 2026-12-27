@@ -1,54 +1,33 @@
+#nullable enable
 using System;
 
 namespace Tsonic.Generated;
 
-// Raw access follows the initialized range and owner rules in text/Text.cs.
-internal partial struct Text
+// Native slots keep the exception itself alive across catch, transfer
+// and rethrow. Only a public projection exchanges the message alone.
+internal struct ErrorValue : StoredValue<ErrorValue>
 {
-    // Language errors have no destructor. Freeze the message in the managed exception.
-    // Chunks preserve messages beyond one CLR string, including UTF-16 pairs across a split.
-    internal static Fault Error(Text source)
+    private Root<Fault> root;
+
+    internal readonly Fault Exception => root.Value;
+    internal static ErrorValue Hold(Fault error) => new() { root = new Root<Fault>(error) };
+    internal static ErrorValue Create(Text owned) => Hold(new Fault(owned));
+    internal static Text Read(ErrorValue value) => value.Exception.Read();
+    internal static ErrorValue Import(Exception error) => Hold(Text.Snapshot(error));
+    internal static ErrorValue? Optional(Exception? error) => error == null ? null : Import(error);
+    internal readonly Exception Export() => new Exception(Exception.Message);
+
+    internal Fault Raise()
     {
-        const uint chunk = 1u << 20;
-        try
-        {
-            if (source.units == 0) return new Fault(string.Empty);
-            unsafe { if (source.units <= chunk) return new Fault(new string(source.Data, 0, (int)source.units)); }
-            var parts = new string[(source.units - 1) / chunk + 1];
-            uint start = 0;
-            for (int i = 0; i < parts.Length; ++i)
-            {
-                uint length = Math.Min(chunk, source.units - start);
-                unsafe { parts[i] = new string(source.Data + start, 0, (int)length); }
-                start += length;
-            }
-            return new Fault(parts);
-        }
-        finally { source.End(); }
+        var result = Exception;
+        End();
+        return result;
     }
 
-    internal static Text ErrorText(Fault error)
-    {
-        var parts = error.Chunks;
-        ulong length = 0;
-        if (parts == null) length = (uint)error.Message.Length;
-        else foreach (string part in parts) length += (uint)part.Length;
-        if (length == 0) return default;
-        if (length > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        unsafe
-        {
-            var text = new Text { block = TextBlock.Create((uint)length, false), units = (uint)length };
-            if (parts == null) error.Message.AsSpan().CopyTo(new Span<char>(text.Data, (int)length));
-            else
-            {
-                uint start = 0;
-                foreach (string part in parts)
-                {
-                    part.AsSpan().CopyTo(new Span<char>(text.Data + start, part.Length));
-                    start += (uint)part.Length;
-                }
-            }
-            return text;
-        }
-    }
+    internal readonly ErrorValue Copy() => new() { root = root.Copy() };
+    internal ErrorValue Take() { var old = this; this = default; return old; }
+    internal void Set(ErrorValue value) { End(); this = value; }
+    internal void End() => root.End();
+    public static ErrorValue Duplicate(ErrorValue value) => value.Copy();
+    public static void Release(ref ErrorValue value) => value.End();
 }

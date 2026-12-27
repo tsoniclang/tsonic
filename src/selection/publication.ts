@@ -1,13 +1,13 @@
+import { neverFails } from "@core/bodies/verified";
 import { PublicOwnership } from "./public-ownership.js";
 import type { Body } from "@core/bodies/body";
 import { textOfType } from "@program/types/type-text";
 import type { Verified } from "@core/bodies/verified";
-import type { Operation } from "@core/operations/operation";
-import { Await, Advance, Yield } from "@core/operations/control";
+import { Possible, Suspend } from "@core/bodies/release";
 import { hostInput } from "./delegate.js";
 import type { Shapes } from "../layout/size.js";
 import type { Field } from "@core/storage/layout";
-import type { Cleanup } from "@core/storage/layout";
+import { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
@@ -16,11 +16,11 @@ import { kindShared, kindWeak, kindAtomic, kindMutex, kindPosition, kindMatch, k
 import { kindError, steps, kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
-import { managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
+import { errorType, managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection } from "../tree/publication.js";
-import { ownStruct, fieldAt, fieldRun } from "../layout/class.js";
+import { identity, ownStruct, fieldAt, fieldRun } from "../layout/class.js";
 import { identifier } from "./names.js";
 import { transport } from "./arguments.js";
 
@@ -28,11 +28,11 @@ import { Names, encoded } from "./public-names.js";
 import type { PublicType } from "../tree/publication.js";
 
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
-    const text = new Type("Text");
+    const payload = errorType();
     const optional = !id.same(arm);
-    const type = optional ? aggregateType(shapes, id) : text;
+    const type = optional ? aggregateType(shapes, id) : payload;
     const index: uint32 = optional ? armTag(shapes.program, arm) : 0;
-    let error = new Transport(type, text, index, "global::System.Exception" + (optional ? "?" : ""));
+    let error = new Transport(type, payload, index, "global::System.Exception" + (optional ? "?" : ""));
     error.conversion = "PublicError";
     return error;
 }
@@ -98,18 +98,21 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
 // synchronously. A future task returned by a plain function has no such proof.
 function completesInline(code: Verified): boolean {
     for (let p = code.nextReached(0); p !== null; p = code.nextReached(p.position + 1)) {
-        const op: borrow<Operation> = code.body.rows.operations.at(p).operation;
-        if (is<Await | Yield>(op) || is<Advance>(op) && op.waits) return false;
+        const starts = code.starts(p);
+        for (let i: uint32 = 0; i < starts.count; i += 1) {
+            const id = code.at(starts, i);
+            if (is<Suspend>(code.start(id).site) && is<Possible>(code.answer(id))) return false;
+        }
     }
     return true;
 }
 
 function publication(shapes: Shapes, entry: Entry, names: Names, ownership: PublicOwnership): Publication | Refusal {
     const program: borrow<Program> = shapes.program;
-    const instance = program.rows.instances.at(entry.instance);
+    const instance = program.instance(entry.instance);
     const at = siteOf(program, instance.origin);
     const sig = instance.signature;
-    const module = program.rows.modules.at(entry.root).name;
+    const module = program.module(entry.root).name;
     const owner = names.owner(module);
     const read = sig.content.read();
     let forms = new Forms(`${module} ${entry.name} result`, at, names, ownership);
@@ -130,12 +133,12 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
         return forms.error(program, sig.result, "Return an owned value or a read of text, a scalar or a small copyable record.");
     }
     row.readResult = read;
-    row.fails = instance.code.facts.fails;
+    row.fails = !instance.code.effect().same(neverFails);
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
-        const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
+        const input = program.input(program.at(sig.inputs, i));
         const body: borrow<Body> = instance.code.body;
-        const name = body.rows.slots.at(body.rows.pool.at(body.inputs, i)).name;
+        const name = body.slot(body.at(body.inputs, i)).name;
         const label = name === null ? null : name.text;
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
         forms.at = name === null ? at : siteOf(program, name.origin);
@@ -167,8 +170,8 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
 
 export function publications(shapes: Shapes, entries: List<Entry>): Publication[] | Refusal {
     if (rowCount(entries) === 0) return [];
-    let names = new Names(shapes.program, entries);
-    const ownership = new PublicOwnership(shapes.program);
+    let names = new Names(shapes.selected.names);
+    const ownership = new PublicOwnership(shapes.program, shapes.selected.contents);
     const first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) return first;
     if (names.qualify(first)) return selected(shapes, entries, names, ownership);
@@ -387,8 +390,8 @@ class Forms {
             this.issue = this.error(program, id, "A public record would expose private state. Pass the class directly as a handle.");
             return false;
         }
-        const cleanup: borrow<Cleanup | null> = program.rows.cleanup(id);
-        if (cleanup !== null && cleanup.hook !== null) {
+        const cleanup = program.cleanup(id);
+        if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
             this.issue = this.error(program, id, "Copying this nested class would duplicate its @drop obligation. Pass the owner as a separate handle or export a snapshot.");
             return false;
         }
@@ -398,7 +401,7 @@ class Forms {
         slotCopy.native = description.name;
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
-            const field: borrow<Field> = fieldAt(program, id, i);
+            const field: Field = fieldAt(program, id, i);
             const path = this.path;
             const at = this.at;
             this.path += "." + field.name;
@@ -438,7 +441,7 @@ class Forms {
 function remedy(program: Program, id: TypeId): string {
     const kind = program.types.kind(id);
     if (kind.same(kindSlice)) return "A slice borrows its backing storage. Return an owned list of its elements.";
-    const layout = program.rows.classLayout(id);
+    const layout = program.classLayout(id);
     if (layout !== null && (layout.form.category !== null || layout.form.external !== null)) {
         return "This class has a provider-defined representation. Keep it inside the library and export ordinary data fields instead.";
     }
@@ -452,6 +455,6 @@ function remedy(program: Program, id: TypeId): string {
     if (kind.same(kindRegExp)) return "A compiled pattern belongs to the runtime. Pass its pattern text.";
     if (kind.same(kindMatch)) return "A match borrows its input. Return the captured text.";
     if (kind.same(kindAbsence)) return "Null alone has no CLR type. Use a nullable value or void.";
-    if (program.rows.shared(id)) return "Pass this reference as a separate handle outside the aggregate.";
+    if (identity(program, id)) return "Pass this reference as a separate handle outside the aggregate.";
     return "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";
 }

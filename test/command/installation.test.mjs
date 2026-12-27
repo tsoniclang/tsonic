@@ -39,14 +39,14 @@ test("installed compiler uses its own runtime from another folder without Node",
 test("embedded reader keeps nullable directives and checks the exact module and export headers", async () => {
     const { embed } = await import("../../scripts/pattern-reader.mjs");
     const { generatedHeader } = await import("../../src/project/files.ts");
-    const owner = "Tsonic.Exports.Package_1.check";
+    const owner = "Tsonic.Exports.Package_1.Check";
     const source = generatedHeader + "namespace Tsonic.Generated;\n#line default\n";
     for (const file of ["generated/Data0.cs","generated/M0.cs","generated/M_0123_1.cs"]) {
         assert.equal(embed(file,source,owner),generatedHeader+"namespace Tsonic.Generated.PatternReader;\n\n");
         assert.throws(()=>embed(file,source.replace("annotations","warnings"),owner),/Unknown generated reader/);
     }
-    const api = generatedHeader + "using global::Tsonic.Generated;\nnamespace Tsonic.Exports.Package_1;\npublic static class @check\n";
+    const api = generatedHeader + "using global::Tsonic.Generated;\nnamespace Tsonic.Exports.Package_1;\npublic static class @Check\n";
     assert.equal(embed("generated/Exports.cs",api,owner),generatedHeader +
-        "using global::Tsonic.Generated;\nusing global::Tsonic.Generated.PatternReader;\nnamespace Tsonic.Generated.PatternReader.Exports.Package_1;\ninternal static class @check\n");
+        "using global::Tsonic.Generated;\nusing global::Tsonic.Generated.PatternReader;\nnamespace Tsonic.Generated.PatternReader.Exports.Package_1;\ninternal static class @Check\n");
     assert.throws(()=>embed("generated/Exports.cs",api,owner+"X"),/Unknown reader exports/);
 });

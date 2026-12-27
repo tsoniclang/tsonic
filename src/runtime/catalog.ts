@@ -95,6 +95,7 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword === "ErrorValue") this.message = true;
         if (type.keyword === "Managed") this.managed = true;
         if (type.keyword === "Foreign") {
             this.foreign = true;
@@ -179,12 +180,13 @@ export class Runtime {
         }
         if (is<TextLiteral>(value)) this.operand(value);
         if (is<TextCall>(value) && value.owner === "Place") this.place = true;
+        if (is<TextCall>(value) && value.owner === "ErrorValue") this.message = true;
         if (is<TextCall>(value) && value.owner === "Managed") this.managed = true;
         if (is<TextCall>(value) && value.owner === "Text") {
             this.text = true;
             if (value.method === "Upper" || value.method === "Lower") this.letters = true;
             if (value.method.startsWith("Parse")) this.parse = true;
-            if (value.method === "Concat" || value.method === "Extend") this.format = true;
+            if (value.method === "Concat") this.format = true;
             if (value.method === "ToBytes" || value.method === "FromBytes") {
                 this.encoding = true;
                 this.collections = true;

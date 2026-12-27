@@ -23,12 +23,13 @@ function signature(program: Program, layout: mut<Layout>, index: uint32): Dispat
     output = resultType(output, access.read(), access.value());
     let row = new Dispatch(index, output);
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
-        const input = program.types.input(type, i);
-        const field = layout.select(program, input.type);
+        const parameterType = program.types.parameterType(type, i);
+        const parameterAccess = program.types.parameterAccess(type, i);
+        const field = layout.select(program, parameterType);
         if (field === null) return null;
-        const tag = optionalText(program, input.type);
-        if (tag !== null && input.access.read()) row.optionalTexts.set(i, tag);
-        row.inputs.add(parameter(field, input.access, 0));
+        const tag = optionalText(program, parameterType);
+        if (tag !== null && parameterAccess.read()) row.optionalTexts.set(i, tag);
+        row.inputs.add(parameter(field, parameterAccess, 0));
     }
     return move(row);
 }
@@ -53,9 +54,9 @@ export function dispatch(program: Program, layout: mut<Layout>, choices: Alterna
             done.add(key);
             let row = slot === null ? signature(program, layout, targetType) : delivery(program, layout, choices, targetType, slot);
             if (row === null) {
-                const count = program.rows.instances.count();
-                const at = method.method < count ? program.rows.instances.at(new Id<InstanceKey>(method.method)).origin :
-                    program.rows.closures.at(new Id<ClosureKey>(method.method - count)).origin;
+                const count = program.instances();
+                const at = method.method < count ? program.instance(new Id<InstanceKey>(method.method)).origin :
+                    program.closure(new Id<ClosureKey>(method.method - count)).origin;
                 return internal(slot === null ? "function value alternatives" : "interface delivery", siteOf(program, at));
             }
             if (slot === null) alternatives(program, choices, row, targetType);
@@ -96,13 +97,15 @@ function providers(program: Program, layout: mut<Layout>, choices: Alternatives,
         tree.dispatches.add(move(call));
     }
     for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
-        if (tree.hosts.has(tree.dispatches[i].id) || tree.dispatches[i].slot === null && imported.has(tree.dispatches[i].id)) tree.dispatches[i].managed = true;
+        const id = tree.dispatches[i].id;
+        if (!choices.outside.gives(new Id<TypeRow>(id))) continue;
+        if (tree.hosts.has(id) || tree.dispatches[i].slot === null && imported.has(id)) tree.dispatches[i].managed = true;
     }
     return null;
 }
 
 function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch>, targetType: uint32): void {
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = choices.bodies;
     if (choices.suppliers.has(targetType)) {
         for (const id of choices.suppliers[targetType]) row.adapters.add(id);
     }

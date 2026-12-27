@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import test from "node:test";
+import { engine } from "../support/adapter.mjs";
+import { application } from "../support/project.mjs";
+
+const api = await engine();
+const provider = `using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+namespace Tsonic.Generated;
+
+sealed class TicketSource : IDisposable, IEnumerator<int>
+{
+    static int count;
+    static string scenario = "";
+    static readonly TaskCompletionSource pending = new();
+    static void Log(string step) => Console.Write(step + " ");
+    public static bool more() { Log("more"); return count++ == 0; }
+    public static void check() { Log("check"); if (scenario == "fail") throw new Exception("check_error"); }
+    public static Task tick() { Log("tick"); return scenario == "close" ? pending.Task : Task.CompletedTask; }
+    public static void record() => Log("record");
+    public static IEnumerator<int> endTicket() { Log("endTicket"); return new TicketSource(true); }
+    private readonly bool hook;
+    private TicketSource(bool hook) => this.hook = hook;
+    public void Dispose()
+    {
+        Log(hook ? "hook" : "end");
+        if (hook) throw new Fault("end_error");
+    }
+    public int Current => throw new InvalidOperationException();
+    object System.Collections.IEnumerator.Current => Current;
+    public bool MoveNext() => throw new InvalidOperationException();
+    public void Reset() => throw new InvalidOperationException();
+
+    public static void Main()
+    {
+        foreach (var choice in new[] { "success", "fail", "close" })
+        {
+            count = 0;
+            scenario = choice;
+            Loop.Run(() => {
+                var job = M0.F0(Foreign.Create(new TicketSource(false)));
+                try
+                {
+                    if (choice == "close") { Log("close"); job.End(); }
+                    else job.Join();
+                    Console.WriteLine("ok");
+                }
+                catch (Fault failure) { Console.WriteLine(failure.Message); }
+            });
+        }
+    }
+}
+`;
+
+function execute(program) {
+    const options = api.createOptions();
+    options.identity = "case";
+    options.internalOnly = true;
+    api.selectEntry(options, 0);
+    for (const id of api.externalIds(program)) api.supplySerialSource(program, options, id, "TicketSource", id);
+    const { project, diagnostic } = api.emitCSharp(program, options);
+    assert.equal(diagnostic, null);
+    const cwd = mkdtempSync(join(tmpdir(), "csharp-ticket-"));
+    application(cwd);
+    for (const {path, text} of project.files) writeFileSync(join(cwd, basename(path)), text);
+    for (const path of project.runtime) copyFileSync(join("src/runtime", path), join(cwd, basename(path)));
+    writeFileSync(join(cwd, "TicketSource.cs"), provider);
+    const run = args => execFileSync("dotnet", args, { cwd, encoding: "utf8", timeout: 60000 });
+    run(["build", "Example.csproj", "--nologo", "-m:1", "--disable-build-servers", "-clp:ErrorsOnly"]);
+    return run(["bin/Debug/net11.0/Example.dll"]).trim().split(/\r?\n/);
+}
+
+test("checked Ticket keeps the pending route through finally and ends the owner once", () => {
+    assert.deepEqual(execute(api.ticketProgram()), [
+        "more check tick more record end ok",
+        "more check record end check_error",
+        "more check tick close record end ok",
+    ]);
+    assert.deepEqual(execute(api.failingTicketProgram()), [
+        "more check tick more record endTicket hook end end_error",
+        "more check record endTicket hook end end_error",
+        "more check tick close record endTicket hook end end_error",
+    ]);
+});

@@ -1,4 +1,4 @@
-import { selectLoops } from "./control/iteration.js";
+import { rowAt, rowCount } from "@platform/list";
 import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
@@ -18,18 +18,17 @@ import { releaseIssue } from "./releases/release.js";
 import { Plan } from "./slots/plan.js";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
-import { BodyList } from "@program/rows/body-list";
+import type { BodyList } from "@program/rows/body-list";
 import type { Closure, Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import type { Slot } from "@core/storage/slot";
+import { type Slot, isResult } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Reach } from "@program/targets/reach";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
 import { variable } from "./slots/variable.js";
-import { Frame } from "./frame/frame.js";
 import { scope } from "./body.js";
 
 function reserve(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
@@ -53,8 +52,10 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         routine.outcome = inner;
     }
     const body: borrow<Body> = instance.code.body;
-    for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
-        const slot = body.rows.slots.at(new Id<Slot>(i));
+    const receiver = instance.form.receiver;
+    if (receiver !== null && !isResult(body.slot(receiver))) return internal("constructor receiver storage", at);
+    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
+        const slot = body.slot(new Id<Slot>(i));
         const type = program.types.kind(slot.type).same(kindNever) ? new Type("byte") : layout.select(program, slot.type);
         if (type === null || type.keyword === "void") {
             const name = slot.name;
@@ -63,10 +64,10 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         routine.slots.add(variable(slot, type));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
-        routine.inputs.add(body.rows.pool.at<Slot>(body.inputs, i).position);
+        routine.inputs.add(body.at<Slot>(body.inputs, i).position);
     }
     for (let i: uint32 = 0; i < body.captures.count; i += 1) {
-        const slot = body.rows.pool.at<Slot>(body.captures, i).position;
+        const slot = body.at<Slot>(body.captures, i).position;
         routine.captures.add(slot);
         routine.slots[slot].captured = true;
     }
@@ -76,31 +77,34 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
 function instanceBody(program: Program, layout: Layout, instance: Instance | Closure, choices: Alternatives, routine: mut<Routine>): Refusal | null {
     const at = siteOf(program, instance.origin);
     const body: borrow<Body> = instance.code.body;
-    const plan = new Plan(program, instance.code, layout, choices);
+    const plan = new Plan(program, instance.code, layout, choices, routine.method);
     lendReads(plan, routine);
     const missing = releaseIssue(plan);
     if (missing !== null) return internal(missing, at);
-    let frame = new Frame(plan);
-    const refused = scope(frame, rootScope(), body.root, routine);
+    const refused = scope(plan, rootScope(), body.root, routine);
     if (refused !== null) return refused;
     routine.iterator = instance.form.yields && !instance.form.waits && nativeIterator(routine);
     routine.directIterator = directIterator(plan, routine);
-    places(routine);
+    places(plan.code, routine);
     return null;
 }
 
-export function reserveModule(program: Program, reach: Reach, layout: mut<Layout>): Tree | Refusal {
+export function reserveModule(program: Program, selected: Selection, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
-    const bodies = new BodyList(program);
-    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
-        const method = reach.bodies.at(i);
+    const bodies: borrow<BodyList> = selected.bodies;
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const need = rowAt(selected.demand, i);
+        if (need.reason !== "Code") continue;
+        const id = need.subject;
+        if (!is<Id<InstanceKey>>(id) && !is<Id<ClosureKey>>(id)) throw new Error("Code needs a body");
+        const method = is<Id<InstanceKey>>(id) ? bodies.instance(id) : bodies.closure(id);
         const row = method < bodies.instances ?
-            reserve(program, method, layout, program.rows.instances.at(new Id<InstanceKey>(method))) :
-            reserve(program, method, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)));
+            reserve(program, method, layout, program.instance(new Id<InstanceKey>(method))) :
+            reserve(program, method, layout, program.closure(new Id<ClosureKey>(method - bodies.instances)));
         if (is<Refusal>(row)) return row;
         tree.methods.add(move(row));
     }
-    const badData = constants(program, reach, layout, tree);
+    const badData = constants(program, selected, layout, tree);
     if (badData !== null) return badData;
     return move(tree);
 }
@@ -108,28 +112,22 @@ export function reserveModule(program: Program, reach: Reach, layout: mut<Layout
 function missingReceiver(choices: Alternatives, row: Adapter): boolean {
     for (const input of row.inputs) {
         const id = input.callback;
-        if (input.conversion === "Method" && id !== null && !choices.deliveries.has(id)) return true;
+        if (input.conversion === "Method" && id !== null && !choices.available(id)) return true;
     }
     return false;
 }
 
-export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
-    let choices = new Alternatives(program, reach);
-    // An exported interface may have a host receiver and no in-program class.
-    for (const host of tree.hosts) {
-        if (host.value.conversion === "Delegate" && !choices.deliveries.has(host.key)) {
-            choices.deliveries.set(host.key, new Set<uint32>());
-        }
-    }
+export function emitModule(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+    let choices = new Alternatives(program, selected);
     for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
         if (missingReceiver(choices, tree.adapters[i])) tree.adapters[i].impossible = true;
     }
-    const bodies = new BodyList(program);
+    const bodies: borrow<BodyList> = selected.bodies;
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const method = tree.methods[i].method;
         const issue = method < bodies.instances ?
-            instanceBody(program, layout, program.rows.instances.at(new Id<InstanceKey>(method)), choices, tree.methods[i]) :
-            instanceBody(program, layout, program.rows.closures.at(new Id<ClosureKey>(method - bodies.instances)), choices, tree.methods[i]);
+            instanceBody(program, layout, program.instance(new Id<InstanceKey>(method)), choices, tree.methods[i]) :
+            instanceBody(program, layout, program.closure(new Id<ClosureKey>(method - bodies.instances)), choices, tree.methods[i]);
         if (issue !== null) return issue;
     }
     const data = lentConstants(program, layout, tree);
@@ -139,6 +137,5 @@ export function emitModule(program: Program, reach: Reach, layout: mut<Layout>, 
     stepped(program, layout, tree);
     foldAccessors(tree);
     selectReady(tree);
-    selectLoops(tree);
     return null;
 }

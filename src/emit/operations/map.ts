@@ -1,11 +1,11 @@
 import type { Shapes } from "../../layout/size.js";
 import { absence } from "../../layout/union.js";
 import { optionalTags } from "../values/union.js";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Find } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
-import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet,
+import { type BuiltIn, builtClear, builtCount, builtExclude, builtFound, builtGet,
     builtInclude, builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
 import { tableType, storage, movableOnly } from "../../layout/shape.js";
 import { Binary, DefaultValue, Literal, MemberCall, Reference } from "../../tree/expression.js";
@@ -24,12 +24,10 @@ function method(built: BuiltIn): string | null {
     if (built.same(builtCount)) return "Count";
     if (built.same(builtReserve)) return "Reserve";
     if (built.same(builtClear)) return "Clear";
-    if (built.same(builtFirst)) return "First";
-    if (built.same(builtFollowing)) return "Following";
     return null;
 }
 
-export function mapCall(shapes: Shapes, rows: BodyRows, row: Call, target: BuiltInTarget): Assign | null {
+export function mapCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTarget): Assign | null {
     const program: borrow<Program> = shapes.program;
     const built = target.operation;
     const slot = row.result;
@@ -40,7 +38,7 @@ export function mapCall(shapes: Shapes, rows: BodyRows, row: Call, target: Built
         return move(init);
     }
     if (row.inputs.count === 0) return null;
-    const receiver = whole(shapes, rows.taken.at(rows.pool.at(row.inputs, 0)));
+    const receiver = whole(shapes, rows.taken(rows.at(row.inputs, 0)));
     if (!is<Reference>(receiver)) return null;
     if (built.same(builtFound)) {
         if (slot === null) return null;
@@ -59,7 +57,7 @@ export function mapCall(shapes: Shapes, rows: BodyRows, row: Call, target: Built
     let call = new MemberCall(move(receiver), operation);
     const takes = built.same(builtPut) || built.same(builtReplace) || built.same(builtInclude);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
-        let value = whole(shapes, rows.taken.at(rows.pool.at(row.inputs, i)));
+        let value = whole(shapes, rows.taken(rows.at(row.inputs, i)));
         if (value === null) return null;
         if (takes && ((i === 1 && type.textKey) || (i === 2 && type.ownsElements())) && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));
@@ -67,14 +65,14 @@ export function mapCall(shapes: Shapes, rows: BodyRows, row: Call, target: Built
     const optional = built.same(builtGet) || built.same(builtReplace) || built.same(builtTake);
     if (slot !== null && optional) {
         call.tags = optionalTags(program, program.types.argument(target.type, 1));
-        call.optional = new Type(absence(program, rows.slots.at(slot).type) ? "byte" : `T${rows.slots.at(slot).type.position}`);
+        call.optional = new Type(absence(program, rows.slot(slot).type) ? "byte" : `T${rows.slot(slot).type.position}`);
     }
     let result = new Assign(slot === null ? null : slot.position, move(call));
-    result.install = optional && slot !== null && storage(shapes, rows.slots.at(slot).type);
+    result.install = optional && slot !== null && storage(shapes, rows.slot(slot).type);
     return move(result);
 }
 
-export function find(shapes: Shapes, rows: BodyRows, row: Find): Assign | null {
+export function find(shapes: Shapes, rows: Body, row: Find): Assign | null {
     const map = placeValue(shapes, rows, row.map);
     const key = operand(shapes, rows, row.key);
     if (map === null || key === null) return null;

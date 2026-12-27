@@ -1,5 +1,5 @@
 // The bits of a float.
-import { NumericBits } from "./bits.js";
+import { NumericBits } from "@platform/bits";
 
 declare function doubleBits(value: float64): uint64;
 declare function singleBits(value: float64): uint32;

@@ -20,7 +20,10 @@ export function operand(symbols: Symbols, value: Operand): string {
         const armIndex = value.armIndex;
         if (armIndex !== null) return tagged(value.type, armIndex, operand(symbols, value.items[0]));
         let items: string[] = [];
-        for (let i: uint32 = 0; i < value.items.count; i += 1) items.add(`f${i} = ${operand(symbols, value.items[i])}`);
+        for (let i: uint32 = 0; i < value.items.count; i += 1) {
+            const field = value.indices.count === 0 ? i : value.indices[i];
+            items.add(`f${field} = ${operand(symbols, value.items[i])}`);
+        }
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) return numberText(value);
@@ -191,10 +194,6 @@ function convert(source: string, type: Type | null, tags: uint32[], nullable: bo
     return `(${source} switch { ${arms.join(", ")} })`;
 }
 
-function textInput(value: Operand): boolean {
-    return is<TextLiteral>(value) || (is<Reference>(value) && value.take);
-}
-
 function integerText(symbols: Symbols, call: TextCall, at: uint32): string {
     let before: string[] = [];
     let after: string[] = [];
@@ -207,13 +206,6 @@ function integerText(symbols: Symbols, call: TextCall, at: uint32): string {
 
 function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall): string {
     if (is<TextCall>(call) && call.integerAt !== null) return integerText(symbols, call, call.integerAt);
-    if (is<TextCall>(call) && call.method === "Concat" && call.replacing !== null
-        && call.arguments.count === 2 && textInput(call.arguments[0]) && textInput(call.arguments[1])) {
-        return `Text.Append(${operand(symbols, call.arguments[0])}, ${operand(symbols, call.arguments[1])}, ref v${call.replacing})`;
-    }
-    if (is<TextCall>(call) && call.method === "Extend") {
-        return `Text.Extend(${operand(symbols, call.arguments[0])}, ref ${operand(symbols, call.arguments[1])})`;
-    }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
         const text = operand(symbols, call.arguments[i]);
@@ -229,7 +221,6 @@ function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall): strin
     const inputs = parts.join(", ");
     const name = is<MemberCall>(call) ? operand(symbols, call.receiver) : call.owner;
     if (is<TextCall>(call) && call.method === "Concat" && parts.count === 1) return `Text.Single(${inputs})`;
-    if (is<TextCall>(call) && call.replacing !== null) return `Text.Concat([${inputs}], ref v${call.replacing})`;
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
     if (optional !== null && optional.keyword === "byte") return value + ".GetValueOrDefault()";

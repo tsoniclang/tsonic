@@ -1,26 +1,36 @@
 # 3. Loans and releases
 
-## 1. Decisions and files
+## 1. Files
 
 The shared compiler owns every legal access and each release of a language
 value. This layer assigns stable storage and implements the checked edges.
 It assumes the [native memory model](02-values.md).
 
-layout/loan and layout/release supply storage decisions to emit/slots and emit/releases. emit/control/scope wraps exits and emit/releases/handler implements failure routing.
+`layout/loan` and `emit/slots` assign locations. `emit/control` places
+regions. `emit/releases` writes checked action and failure transfers.
+For the file inventory see [part 1](01-output.md).
 
 | Folder | Files |
 | --- | --- |
 | src/runtime/ | Fault.cs holds the failure, async/Closed.cs signals close and storage/Pending.cs queues deferred releases. |
 
-## 2. Places
+## 2. The forms of a loan
+
+Key locations by SlotId. Bind InputSlot and CaptureSlot by position. A localSlot gets mutable
+storage, a constantSlot a single initialization per declaration entry,
+a temporarySlot a vacant location per scope entry, a loopSlot the source
+or counter and a resultSlot the pending delivery. Use PassingMode Own for a value,
+Read or Change for a loan. The receiver input, when present, is first.
 
 A place consists of a root slot or module constant and the ordered steps
-from Core. Never parse an expression again. Start at the storage of the
+from part 0, Slots and places. Start at the storage of the
 root. A field uses its closed offset. Dereference a reference-class block
 at the declared boundary. `ElementStep` uses the already evaluated index
 and element stride. Keep `ElementStep.bound` as the id of that projection's
-check within the closed body, when present. A proven loop index may have
-no explicit check. `EntryStep` uses an entry obtained by `Find`. `ArmStep`
+check within the closed body, when present. The current Element position
+of Advance proves the projection on that source without another check.
+`EntryStep` uses a successful Find or the current Entry of Advance for
+this very source. A saved next position cannot replace it. `ArmStep`
 selects the live payload. `TargetStep` follows a loan. `PayloadStep` follows
 a shared value or guard, with the checked access. For `SharedStep`, use the common
 offset directly where possible. Otherwise switch once on the active arm
@@ -28,47 +38,57 @@ and use its closed field position. A resulting loan holds that location. For loa
 descriptor as a loan slot for a read union or a slice. All other loan
 fields hold a typed address. Physical record copy and destruction never
 retain or end the referenced owner's storage. A user hook still follows
-the semantic plan, even in a variant that also has a storage destructor.
-Null, absent and zero-sized storage must
-not create an invalid pointer arithmetic operation.
+the checked plan even if its storage also needs freeing. A loan field
+in `new View(n)` can require `AddressOfStable(n)` through another view.
+Keep that support. Do not call `End(ref n)` when the view ends.
+Use Support.at and backing to choose the base. Follow through and parent
+for a reborrow. Retain a required parent right when needsParent is true.
+A null parent needs no parent. Retain each actual backing separately.
+Never combine alternatives into an invented alias or permission.
 
-A loan for change names the real place even when the type is small. A
-loan for reading may use a by-value parameter only when Core asks for a
-copy or the physical representation is an equivalent view with no observable
-identity. Initially use direct `in` or `ref` for synchronous calls within
-C#'s lifetime rules. A local that can be rebound to a stack variable uses
-`scoped ref` or `scoped ref readonly`. Its initial null reference occupies
-storage only. Verified writes precede all reads. An unscoped declaration
-initialized with Unsafe.NullRef would reject the later binding (CS8374). A stored loan is an address into stable native storage
-or a still-live synchronous stack location, plus the required width, tag
-or dispatch information. Use an unmanaged wrapper containing the typed
-address when a pointer cannot itself be a method argument. No escape
-through a reference to a compiler-generated temporary.
+## 3. Which form a loan gets
 
-1. Start with `LoanFlow` for the entire closed program. Mark each use that
-   needs stable address, identity, writable backing, a field, an indirect
-   dispatch payload or a suspension. Include exported parameters, outside
-   callees and hidden links. Follow `towardsOrigins` with the appropriate
-   crossing stops. A native out-of-line array contributes its own crossing.
-   Use both incoming edges and `owned(view)` for an interface. A writable
-   or compared place cannot be replaced with an equal private copy.
-2. Keep a value local when `Stays` and the uses allow it. Allocate one stable
-   native cell for the backing if its address must survive a suspension or
-   its stack owner cannot carry it. A cell moved with its owner remains at
-   that address. Storage of a constant that can be lent has program lifetime.
-   No general rule forbids a loan in a list, reference object, function or
-   shared value. A constant can be the origin.
-3. At an `await` or `yield` consult `live`. For an allowed temporary loan
-   or loop loan retain the named backing, evaluated indices and cursor.
-   Reproject after resumption from `Fillers.loan` or `Fillers.lent` in origin
-   order, unless the backing already has a stable cell. No computed subscript,
-   getter or effect may run twice. A transient pointer into the old stack,
-   a managed interior pointer or a `ref struct` must never cross the wait.
-4. At an exported synchronous entry keep the source fixed for the entire
-   dynamic call if a native address is required. A pinned managed span
-   cannot escape its pin. Reject unsupported boundary links or exports in
-   part 6, never a legal internal loan because the SDK escape checker is
-   more restrictive. No GC reference lives in an unreported native slot.
+1. Read LoanFlow, LoanSources and part 0 ordered uses, supports,
+   parents and projection steps. Use Use.until and LivePlace.last to
+   protect the backing through each inclusive limit.
+   An empty limit covers the current operation. A dependency
+   through a view may need storage even where ownership stops. Include
+   external receivers, public parameters, stored fields and hidden uses.
+   Stop only at storage that provides the required independent address.
+   A mutable or compared place cannot be replaced by a private copy.
+2. Keep a value local when its entire native use fits the activation. A stack slot is stable only until its activation ends.
+   Retain one stable native cell when the backing must outlive that slot.
+   For each crossing preserve the live parts, supports, parents, cursor and
+   evaluated indices. Use stable storage wherever stableAddress requires
+   it. Reproject only the supplied steps from retained backing. A call,
+   subscript expression or check may never run twice. Part 5 owns timing.
+3. Prefer tracked byrefs while control and all consumers remain managed.
+   Supplying `in` or `ref` does not promise a nonmoving address. For
+   `writeAfterCall(o.a,allocate())` one legal form is
+   `ref int n=ref o.a; var t=Allocate(); Write(ref n,t);`.
+   If a field, capture, loan descriptor, policy, callback or pending
+   action needs an unmanaged pointer, classify its actual base before
+   converting. A stable block or live stack slot suffices for that lifetime.
+4. For a movable unmanaged payload, fix the original location before
+   obtaining the pointer and through the last possible dereference.
+   At a public `ref int n` entry invoking `closure(n)` use
+   `unsafe { fixed(int* p=&n) { M.F(ref *p); } }` if the invocation may
+   retain the address internally. Include allocations, reentrant calls,
+   result conversion, handler, writeback and all cleanup that can still
+   use it. Do the same at imported callbacks and for the read case.
+   A reachable array, captured object, boxed copy or GCHandle of normal
+   kind provides no such protection. Pin only at a boundary that needs it.
+5. Never extend a fixed block across a wait. Do not persist a stack address, Span,
+   managed interior pointer or untracked CLR reference in native storage.
+   Where the boundary promises conversion by value, import to owned stable
+   storage before possible suspension. Keep it through close and write back
+   only as specified by the signature. For an actual mutable alias keep
+   the original. Use a rooted managed owner and checked reprojection if
+   that preserves the location. Otherwise refuse an unrepresentable
+   external contract at its source. Never reject a legal internal loan
+   because a chosen C# local would escape.
+
+## 4. Loans that can be missing
 
 Read union arguments and results travel by value as `UnionLoan`. Its
 tag uses the shared arm type number plus one, reserving zero for absence.
@@ -79,13 +99,11 @@ Materialize an owner only on a checked copy. A move between retained
 unions consumes the source once before selecting the destination arm.
 Lent constants share the same stable cells as projected module constants.
 
-A read of a Boolean or numeric scalar has no observable identity. Keep
-formal in parameters, but carry the scalar itself through local read slots,
-results, captures and read fields. Mutable loans still name the actual
-place. When widening one such scalar, save its bits in the address word
-of the arm descriptor. A scalar projection reads either those bits or the
-scalar at the stable payload address of an entire lent union. No reference
-to a returned temporary crosses a call.
+For a scalar read use bits only if all uses can observe precisely that
+value. A loan is not a snapshot. For `const n=p.n; edit(p); use(n)` keep
+the copied bits of n. For a loan observing the backing on use, carry the
+actual location under the rules above. A scalar arm descriptor may carry
+bits where the same proof holds. No pointer to a returned temporary.
 
 Other lent arms use an arm descriptor and the actual payload address. A lent
 interface or callable arm also carries its dispatch id. A slice additionally
@@ -97,24 +115,256 @@ data, or a named function with no environment, has a valid dispatch id.
 Only a separate absent state represents null. A stored `borrow<Face | null>`
 keeps that id even if the underlying object moves by moving its owner.
 
-## 3. Storage at scope boundaries
+## 5. Rules for loans
 
-Give `Releasing(program, bodies, own)` one bit per type with direct physical
-work. Include blocks, strong and weak control state, managed roots and owned
-environments. Compute storage requirements of inline aggregates from
-layout fields, even for types with no hook or `Cleanup` row. Give `Releases`
-a `kept` bit wherever the backend must free that storage, including plain
-steps. Use shared `has`, `throws`, `hookThrows`, `group`, `does` and `fails`.
-A nonthrowing supplier still needs its storage returned. `Releases` decides
-which semantic steps can disappear.
+A loan for change names the real place even when the type is small. A
+loan for reading may use a by-value parameter only when the physical representation is an equivalent view with no observable
+identity. Initially use direct `in` or `ref` for synchronous calls within
+C#'s lifetime rules. A local that can be rebound to a stack variable uses
+`scoped ref` or `scoped ref readonly`. Its initial null reference occupies
+storage only. Verified writes precede all reads. An unscoped declaration
+initialized with Unsafe.NullRef would reject the later binding (CS8374). A stored loan is an address into stable native storage
+or a still-live synchronous stack location, plus the required width, tag
+or dispatch information. Use an unmanaged wrapper containing the typed
+address when a pointer cannot itself be a method argument. No escape
+through a reference to a compiler-generated temporary.
 
-**Implicitly copyable storage.** Shared part 24 §6 supplies no release step
-for a text, implicit handle copy or a record of these. Represent their
+The emitter consumes the verified place, loan and control-flow rows. Omit declarations with no emitted use. For a transient place operate on the original receiver, field or element. Preserve the selected address across later evaluations that may change its base. Evaluate every receiver, index, check and right-hand side exactly once in the specified order. A discarded binding may still evaluate, check, fail or clean up. Never discard those operations.
+
+Declare a single binding as `ref` or `ref readonly` at its definition when it dominates all uses in one legal C# scope. Let C# infer the safe context from the initializer. An explicit `scoped` here would prevent forwarding a method-local address out of a nested try (CS8374). Respect labels, handlers, loops, readonly access, suspension and last use. Do not use a dummy owner. A retained loan uses the existing proven stable location. A byref with several incoming definitions may require a declaration before control flow. A null byref sentinel may remain only when no earlier legal initialization exists and every read is dominated by a real binding. A sentinel is never read, returned, captured or used as a place.
+
+## 6. Moves, stores and exchange
+
+* Use the verified actions for partial values. Only the whole end invokes
+  the hook, including a failed construction after the last field. Keep
+  the old arrival rank through replacement. Store the supplied flag changes.
+  For `if(k)this.a=f(); this.b=g(); this.a=h(); check();` with d missing,
+  if h fails, end b then old a on true and only b on false. If ending
+  old a fails, install h once and end b then new a. No old end exists
+  on false. After normal installation a failing check ends b then new a
+  on true and new a then b on false.
+  `if (bNewer) goto endB; else goto endA;` tests the supplied flag.
+  Share identical suffixes as labels. Clear the winner before its end.
+  On error use its FailedEnd at the next remaining part, even when that
+  part can also fail. No sorting, history log or cloning per field subset.
+* For `try{x=fresh()}catch{read(x)}` keep h until Install.
+  `var h=Fresh(); try { EndOld(ref x); } finally { x=Detach(ref h); }`
+  is legal inside the handler's protection when the failure continuation
+  requires exactly that installation. An early incoming failure leaves x
+  intact. A failing old end still exposes the new x to the handler.
+
+## 7. Releases
+
+Use part 0, Control, releases and failure and part 24, Structure.
+Dispatch `cleanup(type)` on the duty's actual type.
+
+| EndKind | Native work |
+| --- | --- |
+| NoEnd | No Release exists. Return any native storage whose claim remains at the scope boundary. |
+| Storage | A plain Release frees the occupied block or clears the descriptor. A wholly managed allocation needs no call. |
+| Cleanup | Call the optional hook on the real receiver and emit the supplied parts in order. Keep dispatch even for an empty actual environment. |
+
+FieldPart indexes the layout. ArmPart selects the active payload.
+ElementsPart walks live elements. PayloadPart follows the owning wrapper
+or concrete binding. Use `selection.contents` release groups even for
+plain recursion. Keep native disposal separate from language marks.
+Absent `end(slot)` or `end(place)` leaves the full function effect.
+A present FunctionEnd with null closure identifies no environment. A
+closure id identifies that nonthrowing environment. Neither removes a
+physical end nor applies to the next occupant.
+
+### Regions, flags and exits
+
+Read part 0, The complete way out. Use part 24 `project(body,retained)`
+with storage needs by type, place, remaining set or action, including
+undelivered results. Protect each returned [first,after) and its exits.
+Use its cases by complete answer even for empty work. Index native
+labels by body, start and bound context. Emit Possible routes only.
+Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck and NoSuchOutcome
+exclude execution. A missing start or uncovered arrival is a compiler defect.
+
+| Site | C# entry |
+| --- | --- |
+| EnterBody | Initialize rootScope. Map inputs and captures. Leave the optional current error home empty. |
+| Edge | completed continues, failed stores the Fault, closed selects part 5, left carries Leave, yes and no branch, ended enters the exhaustion block. |
+| Empty | Run that empty block's ordinary route. No second end of a nonempty block. |
+| Replace | Hold address and input. `replaced` gives FirstStore, Occupied with old parts or Conditional on the old flag. |
+| Shorten | Hand the detached range or previous map value to its work. |
+| Suspend | Commit frame changes once and park at Paused. |
+| FailedEnd | Use that action's failure answer with the new error and active context. Never resume the successful suffix as well. |
+
+Use projected flags on each scope entry and loop restart. At each start
+or action apply the changes in projection order. Each `unless` still sees
+the old presence. Clear before a failing call.
+Follow projected work by original action id. Omitted work preserves changes,
+consumption, Install and destination. Keep `exits` intervals over resumes.
+Use the action guard for presence, the RunEnd release and EndRemaining parts
+for parts, and replaced(start) at a store. Keep the supports and indices
+of Frame.live. Read a union's tag and the producer's current frame at
+close. Start.closed ends unopened inputs. Switch to FailedEnd on failure and
+use the entering start on ResumeWaiting. Respect `uses(site)` and its
+recipients, hidden accesses and support limits through the last action.
+
+| Work | Native instruction |
+| --- | --- |
+| RunEnd | Always enters. ByFlag tests its bit. IfReady is confined to Yield.closed and claims the occupied ready home as in part 5. |
+| Select | Branch on the flag once. Join at then only on success. |
+| Install | Store the held value once. The failure suffix can reach this store too. |
+| EndRemaining | Whole uses the complete policy. Range uses the detached interval of the named call. |
+| Lose | Clear and end a pending Own result, or relinquish Read or Change. Void has no payload. |
+
+For partial construction each field has its own RunEnd. Follow the
+published order, including failure after a field has already ended.
+Range emits the named native call once at Shorten, even when ending an
+element costs nothing. Advance the cursor before each end. Detach, drain
+and install before returning or throwing. Use the last Fault on failure.
+
+Normal, Returning, Raising, Breaking, Continuing and ClosingBody use
+respectively ordinary control, a Void or Value result, an error home,
+the named break or continue target, and the active close with optional
+error. Bind each Waiting to its actual parent, close and payload. Save
+Raising in the finalizer pending slot. Use `arrival(route)` after success.
+
+| Destination | C# form |
+| --- | --- |
+| First, Next, Completed | Enter the block, jump to the instruction, or enter its completed edge without repeating it. |
+| LoopBody, LoopStep, AfterLoop | Body label, step label, or loop exit into Completed. |
+| Handler | Initialize its scope and move the error into its named slot. |
+| Finalizer, ResumeWaiting | Bind the waiting row and enter, or pop that row and dispatch its saved route. |
+| Paused | Save bindings and the exact frame (part 5). |
+| Caller, CallerError | Transfer the prepared result on success or propagate its frozen error. |
+| Closer, Stop | Finish close with the optional error, or terminate a root with no recipient. |
+
+Use native branches and shared labels where the complete work and
+arrival match. Distinct failed ends have distinct cuts. A call uses its
+direct `fails(operation)`. A whole method with NeverFails has no escaping
+language fault. ReleaseFailureOnly keeps the cleanup escape. For
+WrittenFailurePossible keep the full escape. Neither the method effect
+nor `completes` selects a handler.
+
+## 8. Releases that fail
+
+* Continue through all remaining releases after a failure. Keep the last
+  error, including when another was already propagating. A later failure
+  replaces it. A nonreturning operation never proceeds to later cleanup.
+  Do not turn resource exhaustion or a compiler defect into a user error.
+
+Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/program/checked-program.md#language-faults).
+Use the fixed text verbatim and the shared pattern reader for dynamic
+errors. `xs[i]` uses `throw Fault.At(site,Messages.Bounds);`.
+`builtError` moves one immutable Text into the error. `builtErrorText`
+retains that same range. For `use(e.message,e.message); throw e`
+both reads share the block. Preserve the error through callback, await
+and rethrow. Fault holds that claim for its managed lifetime.
+Release it once when unreachable. A public exception takes the full
+CLR string at export. No host conversion on internal reads.
+Resource exhaustion terminates as in part 2.
+
+Capture a foreign message once at part 0 delivery using a nonthrowing
+exception filter and an invocation local for a direct call. For a task
+use delivery at await, never the earlier observation. Apply the Foreign
+results surrogate rule then. Keep the underlying exception as a cause.
+A filter runs no language cleanup. Nested releases cannot overwrite
+the saved text. Part 5 handles uncaught errors.
+
+Use a native `try` and filtered `catch` for an ordinary handler, and a
+`finally` for always-run cleanup that cannot redirect control. A user
+finalizer can replace a jump, return or error. For this case store the
+continuation selected by `Protect`, the relevant slot id and the pending
+error, exit to a common block outside the protected region and run the
+finalizer exactly once. On normal completion resume that continuation.
+If the finalizer redirects control, follow the selected route and end
+only what its Lose actions name. Nest the saved continuations as indicated by
+the verified body. No jump into a CLR protected block or out of a C#
+`finally`. During immediate close keep the close signal separate from
+the replaceable error. The surrounding source handlers must still be
+bypassed, including after a release fails. Honor a local loop destination
+that ends the closing path using arrival.
+
+A returning Leave names the filled result slot. It does not transfer
+that owner. Only arrival at Caller delivers it. Keep the result in its
+slot until the handoff inside the outer storage guard and outside all
+source regions. Use `return F();` for `return f()` only if every applicable
+route delivers that same result directly without work or possible loss. When a
+release fails, save its Fault and take the failure route of that action.
+End a displaced result at Lose. A later failure replaces the saved Fault.
+Complete any Install before delivering it to the supplied destination.
+This mechanism handles failures from cleanup. Use the hook’s checked effect.
+
+For `try{return f()}finally{g()}` a return and an error can reach one
+body. Write `w=returning; goto finish;` or `w=raising; goto finish;`.
+Run G once per arrival. Dispatch only from a supplied ResumeWaiting.
+If G fails while a result waits, follow its loss route. A pending result
+has the type of its own slot. Never rediscover the waiting row by
+searching outward for a return. The unfinished constructor receiver
+remains available while its handler can recover.
+
+### Collection release and partial results
+
+For `xs.resize(n,seed)` on shrink, save the old count and commit n
+before ending the removed suffix. Decrement a separate cursor before
+each end. For `m.clear()` detach the live entries and publish the empty
+table before ending any of them. Visit the detached entries in reverse
+insertion order. End each value then its key even if the value fails.
+Keep the latest `Fault` across all steps, including recursive actions.
+Continue through the unrun suffix before rethrowing. Keep capacity on
+clear. Free exhausted backing storage in a `finally` on destruction.
+
+For `try { m.set(k,fresh()); } catch(e) { use(m[k]); }` prepare the
+receiver, key and value in order. Failure of fresh skips the put.
+On a hit keep the stored key and rank. End the duplicate key claim.
+Detach the old value and keep the incoming claim until installation.
+Use Shorten and the installation of EndRemaining for the hit. There
+is no extra Write or Install action.
+The essential C# after lookup is
+`try { End(ref old); } finally { entry.Value=Take(ref incoming); }`.
+No other store runs on the failed end. Propagate only after installation.
+The handler sees the new value. On a miss insert once without an old end.
+A hit in `m.replace(k,v)` returns the old owner instead. Even for an
+unused result, end it at the checked result exit. Do not turn it into a
+put. A removed value or a copied lookup result follows its own exit.
+
+Use the part 24 pattern partition from part 4. Move each named position,
+skipped group and tail once. Visit intervals with a null destination in reverse.
+Drain the clipped ranges and free the empty shell at UnpackList.
+A hidden skipped owner ends separately on its own exit.
+Test presence by count even for nullable elements. Preserve the tag
+when widening an element. Use that conversion for pop and table removal,
+evaluating the removing operation once.
+
+## 9. Deep structures
+
+* For a recursive ownership group use a loop over explicit pending work.
+  Each row owns the remaining storage, action, next field or descending
+  index, and needed dispatch data. Enter the hook once, save the next part
+  before descending, and free the containing storage after the last part.
+  A recursive list detaches the final slot before pushing its address.
+  A recursive map scans backwards across tombstones and detaches the
+  last live entry. Save the key in the parent step before descending.
+  Resume there on success or failure of the child. End that key once.
+  Free only the empty parent. No child address survives its allocation.
+  Keep the live backing stable. Hold a pending error outside the loop and
+  continue after individual failures. Use depth-proportional memory and
+  bounded native stack for arbitrary data chains. Closing a task or
+  sequence is a call under part 0, Control, releases and failure.
+
+### Stack use during exception propagation
+
+When CLR unwinding implements the checked route, run cleanup on that
+path. Avoid a catch just to assign a selector and rethrow. A protected
+operation can mark completion after installing the result. For exhausted
+Advance the ended edge is successful without an item. A jump or close
+is not evidence of a direct failure. A distinct destination or loss
+requires the explicit dispatch in section 7.
+
+## 10. What the platform releases by itself
+
+**Storage without a language end.** Represent each nontrivial
 physical claim in storage that releases itself at scope exit. Initialize
 each such slot to an empty representation. A move takes the representation
 and clears the source claim. Copy retains the required claims. Assignment
-takes the new representation before relinquishing the old. A loan does
-neither. Constants with permanent backing need no count. A `Taken` owner
+holds the incoming representation, relinquishes the old and installs
+once. A loan does none of these. Constants with permanent backing need no count. A `Taken` owner
 transfers into the destination on the exact consuming edge. Read operands
 are borrowed for the instruction. The word zero can mean an empty claim
 without being a language-level absence test.
@@ -124,8 +374,7 @@ declared scope, folded into the scope's existing cleanup when possible.
 Clear fields on transfer. Start each loop iteration empty. In a frame,
 release those fields on terminal completion or close, never on suspension.
 For aggregates the physical destructor also visits implicit fields absent
-from the semantic cleanup list. Use `TypeContents.owned()` to propagate the need for target storage
-and retain plain release steps with `Releases.kept` (the constructor input).
+from the checked actions. Use the same storage routines for plain ends. Never release the same part a second time.
 For a complete value, follow shared cleanup parts first. Visit additional
 owned fields or the active arm only if they lack a shared cleanup row and
 need physical storage returned. A semantic step consumes its own physical
@@ -135,206 +384,11 @@ after all still-initialized parts. A transferred result is cleared before
 scope storage ends. This path has no hooks, no new failure edge and no
 second analysis of ownership or which branch initialized a value.
 
-**Example.** `let s = name; fail();` can require a physical text retain
-and release on this target. The shared release list has no step for `s`.
-If `s` is moved first, ending its empty claim does nothing. A closure owning
-a copy holds its own claim. A borrowed view of `name` holds none.
+For `let s=name; fail();` write `var s=Retain(name); try { Fail(); }
+finally { EndStorage(ref s); }` if the copy owns text storage. A move
+clears that claim. A loan has none. There is no invented language end.
 
-## 4. Regions, flags and exits
-
-Shared program targets supply guards, flags read again, changes by operation and scope lists. emit/releases/flags.ts only allocates names and storage and writes the specified updates.
-
-Use an `Outline`, `Releases`, `Exits`, `Regions` and `Numbers` for each body.
-Keep the order of the written operation rows and the nested scope exits at
-that row. Never infer the active list from a source line or from evaluation
-of an earlier branch.
-
-| Edge | Point of selection |
-| --- | --- |
-| `failed` | Before a fallible operation with its consumed inputs accounted for and without its result. |
-| `completed` | After successful installation and any required flag changes. |
-| `yes`, `no` | At the selected branch, including an empty branch. |
-| `left` | Before crossing scopes for a particular return, throw, break or continue. |
-| `closed` | At the suspended operation with its inputs already taken. Bypass surrounding handlers. |
-| `ended` | At exhausted `Advance`, after the sequence is gone. |
-| `released` | At failure of cleanup after the old place, shortened collection or abandoned scope has its final state. |
-
-Check ordinary failure and Exits.shortensThrows independently. The current
-built-ins that release elements (clear, resize and map set) have no direct
-failure. Fallible remove takes its result. A failure releasing that result
-comes after the successful call, when the list no longer owns it. Never
-merge changes or selectors across those two points. A future built-in
-that can fail both before and during element release needs distinct
-failure sites before it can share this lowering. Select the applicable
-flags and scopes at each site and execute each scope list once. Replacement
-(replacedThrows) and scope completion (endThrows) use released at their
-own cleanup points.
-
-Initialize each flag to `start` on entry. Compute all conditional changes
-with `unless` from the values before that operation, then apply them on
-the named edge. `Either` selects one ordered list. `ByFlag` releases only
-a present owner. Clear the appropriate flag at consumption, including a
-lost result whose flag belongs to an outer scope. Do not confuse the flags
-with the physical empty representation.
-
-Use `Regions.at` for the protected range and `Numbers.cases` for unique
-lists. With a single list use a direct cleanup. With different lists set
-the selected number before each possible exit, including the first request
-and every back edge of an iterator. Respect `placed`, `restored` and late
-lists when entering or leaving a finalizer. Do not reuse the number from a
-previous request or a try body inside its handler. A region with no actual
-release gets no synthetic handler. A suspension does not leave the region.
-C# async and iterator constructs must keep the protection across it.
-
-## 5. Release action
-
-* A full owner runs its hook before its parts. The hook observes its real
-  receiver. Transfer of a hook's receiver is already forbidden. A `@finish`
-  method is an ordinary selected consuming call. Never automatically finish
-  a value. A union dispatches only to its active arm, including a droppable
-  arm when another alternative requires an explicit finish.
-* Use release lists as given. Usual orders are reverse temporary acquisition
-  at full expression end, reverse binding at scope exit, reverse declaration
-  for initialized fields of a complete object and reverse capture acquisition.
-  On constructor failure use the actual partial lists and flags. No whole
-  hook runs on an incomplete object. Never release an unpacked whole again.
-* End arrays from the last element down. End lists and maps in reverse live
-  order. A map ends a value before its key. Shortening visits only removed
-  elements. Built-ins own their internal steps, with `releasedElement`
-  indicating the element type. A successful remove returns the old owner.
-* For `Write` evaluate and save the destination and incoming value once.
-  Follow the old-value list. Finish installing the new value even if old
-  cleanup failed, then propagate that failure. A handler sees the new
-  value. Similarly finish clearing or shrinking before raising. An early
-  store is legal only with proof that the old release cannot observe it.
-* Continue through all remaining releases after a failure. Keep the last
-  error, including when another was already propagating. A later failure
-  replaces it. A nonreturning operation never proceeds to later cleanup.
-  Do not turn resource exhaustion or a compiler defect into a user error.
-* For a recursive `Releasing.group` use a loop over explicit pending work.
-  Each row owns the remaining storage, action, next field or descending
-  index, and needed dispatch data. Enter the hook once, save the next part
-  before descending, and free the containing storage after the last part.
-  A recursive list detaches the final slot before pushing its address.
-  A recursive map scans backwards across tombstones and detaches the
-  last live entry. Its key claim ends on detachment. Only an empty parent
-  frees the backing. No child address survives the enclosing allocation.
-  Keep the live backing stable. Hold a pending error outside the loop and
-  continue after individual failures. Use depth-proportional memory and
-  bounded native stack for arbitrary data chains. Closing a task or
-  sequence is itself a call under shared part 0.
-
-## 6. Failure and control
-
-A language failure carries the shared fault text or the written message.
-A dynamic message transfers its text to the error constructor. Copy its
-UTF-16 units into managed exception storage and release the native block.
-Keep large messages in ordered chunks and reassemble them on access so
-each read yields an independent Tsonic text. The SDK exception message
-uses the first chunk when the language message spans multiple chunks.
-A native call can throw. Capture the text once on arrival before any
-unwinding can mutate its source, using a nonthrowing CLR exception filter
-and a local of the invocation. A nested call or release cannot overwrite
-it. Preserve the underlying exception for a native caller where possible.
-A program handler sees the frozen message. No text retrieval calls foreign
-code on each access. A filter never runs a Tsonic cleanup. A foreign
-exception escaping the program entry follows [part 5](05-tasks-and-threads.md).
-
-Use a native `try` and filtered `catch` for an ordinary handler, and a
-`finally` for always-run cleanup that cannot redirect control. A user
-finalizer can replace a jump, return or error. For this case store the
-continuation selected by `Protect`, the relevant slot id and the pending
-error, exit to a common block outside the protected region and run the
-finalizer exactly once. On normal completion resume that continuation.
-If the finalizer redirects control, use its outgoing edge and the shared
-abandonment list instead. Nest the saved continuations as indicated by
-the verified body. No jump into a CLR protected block or out of a C#
-`finally`. During immediate close keep the close signal separate from
-the replaceable error. The surrounding source handlers must still be
-bypassed, including after a release fails. Honor a local loop destination
-that ends the closing path as specified by shared part 9.
-
-Keep an owned result in its result slot until a jump reaches the handoff
-inside the outer storage guard and outside all source regions. At a region
-with a nonempty `Cases.late` list, protect its complete cleanup and execute
-the selected late list on escaping failure. Capture a failing release as
-a pending `Fault`, replacing the previous one. Propagate after the whole
-inline list sequence, or after installing the new value on replacement.
-This mechanism handles failures from cleanup. The source rule DROP03
-still excludes a hook that fails from its own written operation.
-
-If any reached top-level operation in a finalizer cannot complete,
-emit no resumption dispatch for that guard. Otherwise restore the saved
-cleanup choices before dispatch. A pending result has the type of its own result slot. It may differ from
-the function result if a finalizer replaces it. Never publish to the caller
-until all finalizers and releases on the successful path have completed.
-If release on a return fails, finish the previous lists and run the
-`(return, released)` list at the region where the error stops, before its
-handler or finalizer, or after the root list on escape. Put this in a catch
-around the cleanup. No such action belongs on an ordinary successful return.
-If the result's own release fails, that error wins. Honor its cleared flag
-at outer scopes. A constructor's unfinished receiver stays with the
-constructor while its own handler can recover.
-
-### Collection release and partial results
-
-Trim detaches each last element before its release. A table visits live
-entries in reverse insertion order, ending each key even if the value
-fails. Keep the most recent `Fault` and rethrow after the remaining entries.
-Free exhausted backing storage in a `finally` on destruction. A replacement
-installs the new entry before releasing the displaced value. When a result is
-unused, explicitly end the removed value or lookup copy. The pending stack
-holds a single error across recursive actions, including environment steps.
-
-An unpack transfers named elements, skipped groups and the tail once. End
-remaining physical claims in descending position order. Set the source count
-to zero before freeing its block so a transferred position never runs a hook
-on default bits. For a dynamic position test the actual count even when the
-element type already contains absence. A union element retains its arm tag
-when widened into an optional result. Use the same conversion for pop and for
-a nullable return from the table, evaluating the removing operation once.
-
-### Stack use during exception propagation
-
-Run cleanup in `finally` on the original unwinding path. A fallible
-operation that needs a distinct failed edge starts incomplete and marks
-completion only after its result has been installed. The finalizer applies
-the failed edge only if the operation did not finish. Never intercept and
-rethrow the same fault merely to set a selector or release a slot. This
-keeps recursive unwinding proportional to the live program frames.
-
-A jump out of a region is a normal control transfer. The completion test
-for an individual operation cannot substitute for the exit selected by the
-shared region rules. A close uses its own transition, including when a
-child fails as it closes. A catch remains necessary to run a source
-handler, convert an exception or replace an earlier error. Preserve the
-rule that the last failing release wins and the remaining releases run.
-
-A sequence advance completes either by installing the next item or by
-observing exhaustion. Mark the latter complete before executing the end
-edge. Its jump leaves the protected operation without installing an item.
-
-When an in-place release can fail, select its failure exit only after a
-release actually failed. A successful close must leave the enclosing
-failure-only region unselected. A deferred release still needs its
-selector before control transfers to the enclosing finalizer.
-
-## Places and loans
-
-The emitter consumes the verified place, loan and control-flow rows. Omit declarations with no emitted use. For a transient place operate on the original receiver, field or element. Preserve the selected address across later evaluations that may change its base. Evaluate every receiver, index, check and right-hand side exactly once in the specified order. A discarded binding may still evaluate, check, fail or clean up. Never discard those operations.
-
-Declare a scoped ref or ref readonly at its defining operation where that operation dominates its uses in one legal C# scope. Respect labels, handlers, loops, readonly access, suspension and last use. Do not use a dummy owner. A retained loan uses the existing proven stable location. A byref with several incoming definitions may require a declaration before control flow. A null byref sentinel may remain only when no earlier legal initialization exists and every read is dominated by a real binding. A sentinel is never read, returned, captured or used as a place.
-
-## Unconditional cleanup
-
-Use the shared ordered pairs of release list and late list. A finally
-region with exactly one pair executes it directly. It has no selector
-and a checked operation needs no failure handler solely to select it.
-Keep flag updates, enclosing selections, and the distinction between
-normal and failing exits in a failure-only region. Do not move cleanup
-across any handler, hook, callback or other live slot.
-
-### Generated release checks
+## 11. Tests
 
 Run shared forms, releases, chains and trees with sequence and task
 fixtures. Include constants, unions, combinations and a matrix of exits

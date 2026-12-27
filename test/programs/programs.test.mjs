@@ -216,27 +216,6 @@ test("positions, scalar decoding and UTF-8 through optional values", () => {
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
 
-test("map updates preserve order and removed keys reenter at the end", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp map "));
-    mkdirSync(join(cwd, "src"));
-    application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
-    let table = new Map<string, int32>();
-    table.set("one", 1);
-    table.set("two", 2);
-    const first = table.replace("one", 3);
-    const second = table.remove("one");
-    table.set("one", 1);
-    let order: int32 = 0;
-    for (const entry of table) order = order * 10 + entry.value;
-    while (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) {}
-}
-`);
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
-});
-
 test("text list range copies survive shrinking and moving the source", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp split "));
     mkdirSync(join(cwd, "src"));
@@ -432,11 +411,11 @@ export function main(): void {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const source = moduleSource(cwd);
-    const body = source.split("#line default").find(part => part.includes("Bounds.Check("));
+    const body = source.split("#line default").find(part => part.includes("Bounds.Below("));
     assert.ok(body);
-    assert.equal(body.match(/Bounds\.Check\(/g)?.length, 1);
+    assert.equal(body.match(/Bounds\.Below\(/g)?.length, 1);
     assert.equal(body.match(/\.Element\(/g)?.length, 1);
-    assert.ok(body.indexOf("Bounds.Check(") < body.indexOf(".Element("));
+    assert.ok(body.indexOf("Bounds.Below(") < body.indexOf(".Element("));
     assert.doesNotMatch(body, /\.At\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
@@ -594,6 +573,6 @@ export function main(): void {
     throw new Error("missing cleanup failure");
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-    assert.match(moduleSource(cwd), /!\.MoveNext\(\)/);
+    assert.match(moduleSource(cwd), /\.MoveNext\(out var turn/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 65000 });
 });

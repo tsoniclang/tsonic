@@ -18,8 +18,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     private Action? exit;
     private Func<Exception,bool>? uncaught;
     private Func<Exception,bool>? rejection;
-    private bool failed;
-    private Exception? offered;
+    private bool shuttingDown;
     private bool exiting;
     private bool notifying;
 
@@ -58,23 +57,20 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         exit?.Invoke();
     }
 
-    private sealed class HandlerFailure(Exception inner) : Exception(inner.Message, inner);
-
     private bool Offer(Exception error, bool rejected)
     {
         try
         {
             if (rejected && rejection?.Invoke(error) == true) return true;
-            failed = true;
             if (uncaught?.Invoke(error) == true) return true;
-            offered = error;
+            shuttingDown = true;
             if (exit != null) Environment.ExitCode = 1;
             return false;
         }
         catch (Exception problem) when (problem is not OutOfMemoryException)
         {
-            Environment.ExitCode = 7;
-            throw new HandlerFailure(problem);
+            shuttingDown = true;
+            throw;
         }
     }
 
@@ -91,19 +87,25 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
             try
             {
                 if (first) { first = false; entry(); }
-                if (Events.Next(Background.Count != 0 || Publications.Count != 0,
-                    notified || failed || beforeExit == null))
+                if (shuttingDown) return;
+                bool required = Background.Count != 0 || Publications.Count != 0;
+                if (exiting && !required) return;
+                if (Events.Next(required))
                 {
                     notified = false;
                     continue;
                 }
-                if (notified || failed || beforeExit == null) return;
+                if (notified || beforeExit == null)
+                {
+                    NotifyExit();
+                    continue;
+                }
                 notified = true;
                 notifying = true;
                 try { beforeExit(); }
                 finally { notifying = false; }
             }
-            catch (Exception e) when (e != offered && e is not (OutOfMemoryException or HandlerFailure))
+            catch (Exception e) when (!shuttingDown && e is not OutOfMemoryException)
             {
                 if (!Offer(e, false)) throw;
             }
@@ -140,34 +142,38 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         var previous = SynchronizationContext.Current;
         var loop = current = new Loop();
         SetSynchronizationContext(loop);
-        try
+        try { loop.RunEntry(entry); }
+        finally
         {
-            loop.Drain(entry);
+            current = null;
+            SetSynchronizationContext(previous);
+            loop.ending.Dispose();
         }
+    }
+
+    private void RunEntry(Action entry)
+    {
+        try { Drain(entry); }
         finally
         {
             try
             {
                 try
                 {
-                    try { loop.NotifyExit(); }
-                    finally
-                    {
-                        loop.Events.EndAdmission();
-                        loop.ending.Cancel();
-                    }
+                    CloseRemaining();
+                    NotifyExit();
                 }
                 finally
                 {
-                    try { loop.CloseRemaining(); }
-                    finally { loop.Events.Finish(); }
+                    CloseRemaining();
+                    Events.EndAdmission();
+                    ending.Cancel();
                 }
             }
             finally
             {
-                current = null;
-                SetSynchronizationContext(previous);
-                loop.ending.Dispose();
+                try { CloseRemaining(); }
+                finally { Events.Finish(); }
             }
         }
     }
@@ -175,13 +181,23 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     internal static int MainProgram(Action entry)
     {
         try { Run(entry); return Environment.ExitCode; }
-        catch (HandlerFailure error) { Console.Error.WriteLine(error.Message); return 7; }
         catch (Exception error) when (error is not OutOfMemoryException) { Uncaught.Print(error); return 1; }
+    }
+
+    // A callback can also fail while the entry is actively waiting. An
+    // accepted callback failure must not unwind the entry's own wait.
+    private void Pump()
+    {
+        try { Events.Next(); }
+        catch (Exception e) when (!shuttingDown && e is not OutOfMemoryException)
+        {
+            if (!Offer(e, false)) throw;
+        }
     }
 
     internal void Join(Flow main)
     {
-        try { while (!main.Ready) Events.Next(); }
+        try { while (!main.Ready) Pump(); }
         catch
         {
             try { main.Close(); }
@@ -196,26 +212,27 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         if (!task.IsCompleted)
         {
             task.ConfigureAwait(false).GetAwaiter().UnsafeOnCompleted(() => Events.Post(static () => {}));
-            while (!task.IsCompleted) Events.Next();
+            while (!task.IsCompleted) Pump();
         }
         task.GetAwaiter().GetResult();
     }
 
     private void CloseRemaining()
     {
-        while (Publications.Count != 0)
+        while (Publications.Count != 0 || Background.Count != 0)
         {
-            using var items = Publications.GetEnumerator();
-            items.MoveNext();
-            var (flow, cancel) = items.Current;
-            Publications.Remove(flow);
-            flow.Recipient = null;
-            try { flow.Close(); }
-            catch (Fault error) { Uncaught.Print(error); }
-            finally { cancel(); }
-        }
-        while (Background.Count != 0)
-        {
+            if (Publications.Count != 0)
+            {
+                using var readers = Publications.GetEnumerator();
+                readers.MoveNext();
+                var (flow, cancel) = readers.Current;
+                Publications.Remove(flow);
+                flow.Recipient = null;
+                try { flow.Close(); }
+                catch (Fault error) { Uncaught.Print(error); }
+                finally { cancel(); }
+                continue;
+            }
             using var items = Background.GetEnumerator();
             items.MoveNext();
             var item = items.Current;

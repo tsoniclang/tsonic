@@ -1,8 +1,18 @@
+const worker = `    static void Worker(Action run) {
+        int sender = Environment.CurrentManagedThreadId;
+        var worker = new System.Threading.Thread(() => {
+            if (Environment.CurrentManagedThreadId == sender) throw new InvalidOperationException("thread");
+            run();
+        });
+        worker.Start();
+        worker.Join();
+    }`;
+
 // Statically reference every generated entry so NativeAOT sees the same
 // calls as the CLR. The shared generators use only integral arguments.
 export function direct(programs) {
     const methods = [], dispatch = [];
-    for (const { id, host, inputs } of programs) {
+    for (const { id, host, inputs, thread } of programs) {
         const calls = inputs.map(({owner, name, args}) => {
             if (!args.every(Number.isSafeInteger)) throw Error("Unexpected generated argument for " + name);
             return `        await Put(w, ${owner}.@${name}(${args.join(", ")}));`;
@@ -11,13 +21,14 @@ export function direct(programs) {
 ${calls.join("\n")}
     }`);
         const call = host ? `${host}.Run(() => Run${id}(w))` : `Run${id}(w).GetAwaiter().GetResult()`;
-        dispatch.push(`                case "C${id}": ${call}; break;`);
+        dispatch.push(`                case "C${id}": ${thread ? "Worker(() => " + call + ")" : call}; break;`);
     }
     return `using System;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 internal static class Caller {
+${programs.some(item => item.thread) ? worker : ""}
     static Task Put(Utf8JsonWriter w, int n) {
         w.WriteStartObject(); w.WriteNumber("gives", n); w.WriteEndObject();
         return Task.CompletedTask;

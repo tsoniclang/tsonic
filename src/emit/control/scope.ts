@@ -1,17 +1,28 @@
-import type { OperationId } from "@core/operations/operation";
-import { SavedCase, SelectCase } from "../../tree/statement.js";
+import { rowAt, rowCount } from "@platform/list";
+import type { StartId } from "@core/bodies/release";
+import type { Region } from "@program/targets/control/regions";
 import type { Routine } from "../../tree/routine.js";
-import type { Frame } from "../frame/frame.js";
+import { SelectCase } from "../../tree/statement.js";
+import type { Plan } from "../slots/plan.js";
 
-// A finalizer may have selected other release lists while a continuation waited.
-export function restoreCases(frame: Frame, id: OperationId, handled: boolean, save: boolean, routine: mut<Routine>): void {
-    const offset: uint32 = handled ? 2 : 1;
-    const block = frame.plan.outline.inside(id) + offset;
-    for (const scope of frame.open) {
-        const restored = frame.numbers.restored(scope, id, block);
-        if (restored === null) continue;
-        const number = restored.number;
-        if (number === null) routine.statements.add(new SavedCase(scope.position, id.position, save));
-        else if (!save) routine.statements.add(new SelectCase(scope.position, number, false));
+// Each protected region has one native selector. Shared cases retain the
+// complete destination, even for an empty interval of actions.
+function number(region: Region, start: StartId): uint32 {
+    for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
+        const item = rowAt(region.cases, i);
+        for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
+            if (item.starts.at(j).same(start)) return item.number;
+        }
+    }
+    throw new Error("Missing protected start");
+}
+
+export function selectCases(plan: Plan, start: StartId, routine: mut<Routine>): void {
+    const exits = plan.code.exits(start);
+    for (let i: uint32 = 0; i < exits.count; i += 1) {
+        const exit = plan.code.exit(plan.code.at(exits, i));
+        const region: borrow<Region | null> = plan.projection.region(exit.scope);
+        if (region === null) continue;
+        routine.statements.add(new SelectCase(exit.scope.position, number(region, start), false));
     }
 }

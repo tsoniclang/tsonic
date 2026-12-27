@@ -38,11 +38,11 @@ function stage(cwd,row,space) {
     const inputs = row.calls.map(call=>{
         const entries=out.exports.filter(e=>e.name===call.call);
         if(entries.length!==1) throw Error("Ambiguous entry "+row.name);
-        return {owner:owner(entries[0].owner),name:entries[0].method,args:entries[0].emptyList ? [] : call.with??[]};
+        return {owner:owner(entries[0].owner),name:entries[0].method,args:call.with??[]};
     });
     const request = {host:out.host===null?null:owner(out.host),inputs};
     writeFileSync(join(folder,"calls.json"),JSON.stringify(request));
-    return {id: row.id, ...request};
+    return {id: row.id, thread: row.thread, ...request};
 }
 
 function runtimeFiles(cwd,out,space) {

@@ -3,7 +3,7 @@ import { largePayload } from "../../layout/size.js";
 import { variant } from "./variant.js";
 import { tagged } from "../../layout/union.js";
 import type { Program } from "@program/rows/program";
-import { fieldAt, fieldRun } from "../../layout/class.js";
+import { identity, fieldAt, fieldRun } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { aggregateType, armType } from "../../layout/shape.js";
 import { Struct } from "../../tree/item.js";
@@ -16,15 +16,15 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             declarations.add(variant(program, layout, id));
             continue;
         }
-        let payload = program.rows.shared(id) ? new Type(`T${id.position}`) : aggregateType(layout.shapes, id);
-        if (program.rows.shared(id) && largePayload(layout.shapes, id)) {
+        let payload = identity(program, id) ? new Type(`T${id.position}`) : aggregateType(layout.shapes, id);
+        if (identity(program, id) && largePayload(layout.shapes, id)) {
             payload.indirect = true;
             payload.separate = true;
         }
         let declaration = new Struct(payload);
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field: borrow<Field> = fieldAt(program, id, i);
+            const field: Field = fieldAt(program, id, i);
             const type = field.type;
             let value = armType(layout.shapes, type);
             const descriptor = field.content.read() && tagged(program, type);

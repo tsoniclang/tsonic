@@ -70,7 +70,7 @@ for a required operation is a compiler defect. C# has no pending cases.
 
 ## Calling a Tsonic library from C#
 
-[Part 1](lld/01-output.md#5-public-clr-signatures-for-030) defines the public
+[Part 1](lld/01-output.md#public-clr-signatures-for-030) defines the public
 forms. A limitation here does not restrict a call between Tsonic functions.
 
 | Boundary | Reason and usable alternative |

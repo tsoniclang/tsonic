@@ -1,20 +1,23 @@
 # 10. Access, attributes, CPU vectors and memory
 
-Shared sources under `spec/current/lld/target-access/` are
-[27-attributes.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md), [28-access.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md), [29-simd.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) and [30-memory.md](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md).
-
-The C# backend is under development. It consumes the shared Core and
-reader contracts. Ordinary accesses retain their checks. Report CSHARP_ATTRIBUTE for an incompatible C ABI or
+Use part 0, Components of the program tables and part 24, Names and
+attributes for selected contracts. Use provider metadata for the
+native constructor, destination mask, multiplicity and signatures.
+Ordinary accesses retain their checks. Report CSHARP_ATTRIBUTE for an incompatible C ABI or
 for an erased or incompatible metadata target. Never infer a marker by spelling or file name.
 The C# compiler consumes the same closed rows in every application and provider.
 
 ## 1. A single access
 
-`unsafe(() => values[i])` and `unsafe(() => values[i] = x)` apply only to the
-designated list, fixed array or slice access. For a test build
-the shared compiler retains its check. In an ordinary build consume the checked
-access plan. Pass `--test` on check and build through `Request.test` and `Plan.test` for the entire program. At the Core bound site use `Bound.check(Plan.test)` once. The API option defaults to false. Then use the existing raw
-element projection with the evaluated index. A proven projection and an
+For `unsafe(() => values[i])` use the published Bound at that operation.
+The command's `--test` option applies to all modules.
+At Bound read index then original unsigned length once. Emit one guard
+when `fails && (test || !acknowledged)`. Preserve the failed route
+and origin even when the guard is omitted. Below rejects `i>=n` for
+`xs[i]`. Through rejects `i>n` for `xs.insert(i,x)` before handoff.
+For `i=n=uint.MaxValue` the latter succeeds. Growth can exhaust storage.
+Never form `n+1` or use Through to justify an element access.
+For an element use the raw projection with its evaluated index. A proven projection and an
 explicitly unchecked one can use the same address. Neither licenses removing
 another check, including those in `i` and `x`. No closure allocation, reordering
 of arguments, spare read or wrapping of a whole expression in C# `unchecked`.
@@ -26,10 +29,11 @@ Never execute an invalid unchecked address in a release comparison.
 
 ## 2. Declaration metadata
 
-`attr` precedes the next declaration or statement. The subject is
-implicit. A run of attributes has one subject, with comments permitted
-between them. The optional last object names class members, record fields or function
-parameters. No attribute statement goes inside a class body.
+Route AttributePlace by its subject. Function and Method name generated
+methods. Class and Record name layout types. Field names its member,
+Constructor the construction entry and Parameter the selected input.
+Use member and parameter positions before layout sharing. Refuse an
+unrepresentable destination at the marker site.
 
 ```ts
 attr(inline);
@@ -40,11 +44,8 @@ attr(Table("users"), { name: Column("user_name") });
 export class User { name: string; constructor(name: string) { this.name = name; } }
 ```
 
-Shared binding associates each marker by identity. A missing or inapplicable
-subject is an error at the marker. Functions, classes and records are eligible.
-A loop needs a real target marker. C# introduces none here. The closed
-program contains no call to `attr`. Only `@reference`, `@drop` and
-`@finish` use `@`.
+Dispatch on CoreMarker below. With no core marker use the library binding.
+Read text as a literal and scalar from its bits.
 
 | Requested effect | C# output and limit |
 | --- | --- |
@@ -54,25 +55,19 @@ program contains no call to `attr`. Only `@reference`, `@drop` and
 | `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. Emit a separate UnmanagedCallersOnly entry using the C calling convention. Require a selected library function, synchronous and nonfailing, taking boolean, integer or float32/64 values and returning one such value or void. A boolean crosses as a byte, nonzero for true on input and exactly zero or one on output. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
-For a separately backed value, a field-only marker goes on the actual
-field of a nested single-field storage cell at the field offset. The ref
-property accesses that cell directly. Property-only markers stay on the
-accessor. An inline auto-property requires a plain, non-erased field
+On separately backed products and reference payloads place field-only
+metadata on the actual field in the nested cell at its offset. Access
+that field by ref. Property markers use the accessor. An inline auto-property needs a plain field
 without owner storage or an address. Check every reached use before
 selecting a property. Refuse conflicting destinations on one member in
 either order. A constructor lowered to a method cannot satisfy a marker
 that requires a CLR constructor. Apply the same destination check to a
 source class represented by a struct.
 
-Use part 27 `Program.attributes` with the source subject origin and place,
-including the written parameter index or record member. An alias request
-cannot change every structurally equal record. Refuse the request at its
-marker site when the target cannot keep that distinction. Consume
-`markerSite`, `markerRepeatable` and `markerNamed` facts. Each supported
-constructor is an overload whose declared inputs give the positional kinds.
-Use the chosen `marker` id and iterate `count` arguments through
-`Program.attributes.argument(row, index)`. Empty names denote positional
-constants. Retain argument sites for diagnostics. No target overload search. The C# reader retains the assembly
+Use the marker identity and the supplied ordered arguments. Keep
+the argument sites and names of named constants. For
+`attr(deprecated("old"))` use `[Obsolete("old")]` on the selected
+declaration alone. No target overload search. The C# reader retains the assembly
 and declaring type, constructor signature, attribute destinations, multiplicity,
 writable named arguments and their types. Resolve through provider references.
 Use the shared typed constant arguments and emit fully qualified C# metadata,
@@ -94,8 +89,7 @@ unrepresentable placements and absence of runtime attribute calls.
 The C# native files of `@tsonic/simd`, `@tsonic/memory` and
 `@tsonic/pointers` belong to their packages in libs. Install the declarations,
 rules and native project as one unit.
-Use the one shared vector type, lane count, element type and ordinary operation
-identities. Select a fixed
+Use the provider id, closed application and static lane argument. Select a fixed
 `System.Runtime.Intrinsics` representation when width, lane order and operation
 match. Keep a stable layout across machines. A machine-dependent width cannot
 be a public layout. For wider shapes compose fixed pieces or individual lanes
@@ -122,35 +116,36 @@ Evaluate arguments once. Preserve masks, signedness, NaNs, negative zero,
 rounding and the specified reduction order. Never fuse separate operations.
 A full-width load may touch exactly the verified range. Lower a tail without
 touching additional lanes. Respect alignment, aliasing and fault order.
-Compare identical bit patterns with a scalar oracle where exact, plus the
-specified tolerance where allowed. Include the first and last lane, partial
+Compare against a scalar oracle. Use only the floating differences in
+HLD section 4 for language operations. Include the first and last lane, partial
 tails, nonaligned starts, unavailable features, ARM64 and x64.
 
 ## 4. Explicit memory
 
-Unfilled storage, raw pointers and allocator selection each require the
-shared `unsafe` permission for that operation. Use the shared element,
-extent, initialized range, lifetime and allocator contract. Keep ordinary
-owners zero-initialized. Never read, copy, expose or destroy an uninitialized
+Select native memory adapters by linked External and its closed types.
+Initialization, bounds and transfer inside an adapter belong to its provider
+contract. Follow the checked operations outside. Use part 2 for placement.
+For `unfilledArray<int32,2>()` take `V2<int>` by value without
+reading either payload until initialized. A public conversion must see
+only initialized values. Keep ordinary owners zero-initialized.
+Never read, copy, expose or destroy an uninitialized
 slot as a Tsonic value. On partial failure unwind only the initialized values
 in shared order. Use the requested allocation mode for payload bytes, retaining
 initialized control data separately. Check count and byte multiplication before
-allocation. Exhausting a fixed array allocation or exceeding uint32 ends the program.
-An allocator or list provider that declares allocation failure translates
-an allocation exception to InvalidOperationException.
+allocation. For exhaustion or overflow use part 0, Level and assumptions.
+Only declared provider failures use the ordinary failure route.
 
 Use the C# project and declarations in `libs/memory`. A local generic supplier takes closed unmanaged types as CLR
 type arguments and unsigned static counts as trailing uint arguments.
-For a generic owned plain list or large fixed array result the ABI transfers a
-`(nint, uint)` pair allocated by NativeMemory. Verify the fixed extent and
-address before adoption. This form transfers bytes directly, so unwritten
-elements are never read during adaptation. The generated list frees them
-with NativeMemory.Free on every exit. No package or function name selects
+For a generic owned plain list using native storage, transfer a by-value
+`(nint,uint)` allocated by NativeMemory. Check address and count without
+reading elements. The list frees storage with NativeMemory.Free.
+Use Fixed arrays below for every native fixed result.
+No package or function name selects
 the adapter. For separately backed elements a supplier must initialize every
 physical descriptor to zero before adoption, even when no source value has
 been written. AdoptZeroed checks the release policy and the ordinary extent
-and address checks. Zero descriptors have no claim. Unfilled storage may
-be initialized under shared part 30.
+and address checks. Zero descriptors have no claim. Unfilled storage remains private to the adapter until initialized.
 
 Use the C# project and declarations in `libs/pointers`. Its copyable handle is the supplier's closed nested value type.
 Pass the receiver first to the adapter and call the instance directly.
@@ -195,34 +190,24 @@ and completion of the language and library work. Compare changed cases against t
 
 ## 6. Conditions on bodies and interface declarations
 
-Follow [part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md).
-For a function, method, constructor with a body or interface method, pass
-the whole-operation `requires.text` from its adjacent rules file through
-`stateRequires`. The shared checker validates every operation of a body.
-It requires an explicit acknowledgement for the designated call or
-construction, including interface and bounded calls. The acknowledgement
-covers neither argument expressions nor the body. An implementation
-cannot add a condition absent on the requirement. An unconditional
-implementation can still be called directly. Reject escaping a condition
-through an ordinary function value or implicit hook. Check UNSAFE01 for an
-unacknowledged call, IN10 for an unknown declaration and nested-call cases.
-Emit the checked call normally. Never infer a raw access from its condition.
+An acknowledged condition does not alter C# calls. There is no condition
+check on body syntax here. For external uses see [part 6](06-libraries.md).
+Only Bound uses its own acknowledgement when printing a guard.
 
 ### Fixed arrays in source providers
 
-Use the closed physical size limit of part 2, 4096 bytes inclusive.
-An inline argument or result uses Vn<T> by value, including V0<T>.
-Larger arrays use (nint,uint), borrowed for reads and transferred on
-return. A generic method takes one additional unmanaged storage type
-parameter per fixed array occurrence, inputs in order followed by the
+Use one native result convention for every source supplier, by value in
+the closed carrier of part 2. For `pair():int32[2]` take `V2<int>`.
+Use Vn<T> through 4096 bytes including V0<T>. The wide carrier transfers
+`(nint,uint)` with checked extent and address. Adopt without reading
+elements. A wide input lends that range. No CLR array import. A generic
+method takes one unmanaged storage type parameter per occurrence, inputs then
 result. Do not deduplicate. Substituting uint32 for T can make two
 otherwise distinct occurrences identical and cannot change CLR arity.
 Append these parameters after ordinary CLR type arguments. Count values
 remain trailing arguments. A slice has no storage type argument.
 
-This also applies to instance methods, including Packed.lanes<R>(),
-Packed.less<Mask>() and Packed.choose<Mask,R>() with their ordinary
-arguments. A constructor cannot add method type parameters. Packed uses
-the enclosing Storage parameter for an inline argument, and an overload
-taking (nint,uint) for a wide argument. The enclosing wide Packed storage
-remains nint. Select the overload by the closed argument type.
+This includes Packed.lanes<R>(), Packed.less<Mask>() and Packed.choose<Mask,R>().
+Constructors take no method type parameters. Use enclosing Storage for
+an inline input and the (nint,uint) overload for a wide input. Wide
+Packed storage stays nint. Select by closed argument type.
