@@ -103,3 +103,14 @@ test("part 24 exposes the variants of departures and deliveries without their co
     check(reads);
     assert.throws(() => check(reads + "new Normal();"), /cannot construct Normal/);
 });
+
+test("targets enumerate operations and read uses without deriving flow from lexical order", () => {
+    const imports = 'import { Outline } from "@program/rows/outline";';
+    check(imports + "function f(o: Outline) { return o.count(); }");
+    for (const name of ["following", "finalized"]) {
+        assert.throws(() => check(imports + "function f(o: Outline) { return o." + name + "; }"), /Outline\./);
+    }
+    for (const name of ["Inputs", "SlotInput", "InputRun", "OperationInputs"]) {
+        assert.throws(() => check('import { ' + name + ' } from "@core/bodies/inputs";'), /inputs/);
+    }
+});

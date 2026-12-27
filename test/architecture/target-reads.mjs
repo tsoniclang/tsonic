@@ -149,7 +149,7 @@ allow("core/bodies/function", "Constructor constructorForm");
 allow("core/bodies/body", "Body Result");
 allow("core/bodies/edge", "Edge EdgeWay wayCompleted wayFailed wayClosed wayLeft wayYes wayNo wayEnded");
 allow("core/bodies/fillers", "Fillers wholeSlot behind filled");
-allow("core/bodies/inputs", "SlotInput Inputs InputRun OperationInputs resultOf returnedTo partSlots");
+allow("core/bodies/inputs", "resultOf returnedTo partSlots");
 allow("core/bodies/walk", "blocksOf Cursor last suspends");
 allow("core/bodies/verified", `Verified FunctionEnd Effect Frame FrameId FrameDelivery DeliveryKind Support SupportId Use UseAction Subject
     Recipient Callee Thread None Conversion Prefix PrefixSource Direct Arm neverFails releaseFailureOnly writtenFailurePossible
@@ -175,30 +175,31 @@ allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
-allow("program/targets/reach", "select Selection SelectionIssue ById ByName Demand Entry");
+allow("program/targets/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
 allow("program/targets/callers", "startsTask uses");
 allow("program/targets/outside", "Outside");
 allow("program/targets/frames", "Frame");
 allow("program/targets/stays", "Stays Mark");
 allow("program/targets/regions", "Region Regions");
 allow("program/targets/cases", "Case Cases");
-allow("program/targets/releases", "Projection project");
+allow("program/targets/releases", "Projection project Retained");
 allow("program/targets/type-names", "TypeNames");
 allow("program/targets/supply", "Supply");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing releasedElement");
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Inputs Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Operands Fillers Outline Cursor SlotNumbers");
 const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
-        constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
+        entryId constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
     ["Verified", words(`body at block start route action release remaining field replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
         live frame uses conversion request prefix state project`)],
     ["Body", words(`inputs captures result root rootScope error row operation at slot place step taken member capture element
         slotCount operationCount scopeCount loopCount placeCount`)],
+    ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
     ["Types", words(`at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]

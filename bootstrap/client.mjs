@@ -10,12 +10,13 @@ import { contract, describe } from "./project.mjs";
 import { runtime } from "./runtime.mjs";
 
 const host = "@tsonic/host", owner = "client";
-const sources = fileURLToPath(new URL("../src/", import.meta.url));
+const shared = fileURLToPath(new URL("../", import.meta.url));
+const sources = join(shared, "src");
 const imports = /(?:from|import) "([^"]+)"/g;
 
 // Check and emit a client with just the modules reachable from its entry files.
 // A relative path belongs to the client's package. `@folder/name` is a file of the frontend.
-export async function buildClient(clients, compiled, { contracts = [] } = {}) {
+export async function buildClient(clients, compiled, { contracts = [], hostRoots = [] } = {}) {
     const archive = await unpack(dirname(compiled));
     const [api, provider] = await Promise.all([loadCompiler(archive), runtime(archive)]);
     const platform = await catalog(api, dirname(compiled));
@@ -31,15 +32,16 @@ export async function buildClient(clients, compiled, { contracts = [] } = {}) {
         for (const [, target] of bytes.toString().matchAll(imports)) {
             if (target.startsWith(".")) {
                 const next = join(dirname(path), target).replace(/\.js$/, ".ts");
-                await add(instance, next, instance === host ? join(sources, next) : resolve(next));
+                await add(instance, next, instance === host ? join(shared, next) : resolve(next));
             } else if (target.startsWith("@")) {
-                const next = target.slice(1) + ".ts";
+                const next = join("src", target.slice(1) + ".ts");
                 mapped.set(target, next);
-                await add(host, next, join(sources, next));
+                await add(host, next, join(shared, next));
             }
         }
     }
     for (const client of clients) await add(owner, client, resolve(client));
+    for (const root of hostRoots) await add(host, root, join(shared, root));
     const list = [...files.values()].sort((a, b) => a.instance + a.path < b.instance + b.path ? -1 : 1);
     const keys = list.map(file => api.moduleKey(file.instance, file.path));
     const inputs = list.map((file, i) => api.source(keys[i], file.path, file.bytes, contract(api, keys[i], file.external)));
@@ -48,11 +50,12 @@ export async function buildClient(clients, compiled, { contracts = [] } = {}) {
     const result = api.checkSource(api.library(keys, inputs, mappings, limits, false));
     if (api.outcomeKind(result) !== "Accepted") throw Error(describe(api, result));
     const entryRoots = clients.map(client => list.findIndex(file => file.instance === owner && file.path === client));
+    for (const path of hostRoots) entryRoots.push(list.findIndex(file => file.instance === host && file.path === path));
     const output = emit(api, { result, entryRoots, target: null, hostRoot: null }, provider);
     return writeCompiler(compiled, output, provider);
 }
 
-// `roots` are further modules of the package whose exported functions the client uses from Node.
+// roots belong to the client package. hostRoots name shared fixtures from the compiler root.
 export async function compileClient(client, { roots = [], ...options } = {}) {
     await mkdir(resolve(".temp"), { recursive: true });
     const compiled = join(await mkdtemp(resolve(".temp/client-")), "output");

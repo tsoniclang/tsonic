@@ -11,3 +11,10 @@ test("Ticket delivers the later end error to the caller or closer exactly once",
     assert.equal(client.endingTrace("check"), "check-error record endTicket closeSequence caller-end-error");
     assert.equal(client.endingTrace("close"), "closeTask record endTicket closeSequence closer-end-error");
 });
+
+test("a target client and the shared fixture use one compiler package", async () => {
+    const hostRoots = ["test/program/ownership/ticket.tsonic.ts", "test/program/ownership/ending.tsonic.ts"];
+    const client = await compileClient("test/program/ownership/target.tsonic.ts", { hostRoots });
+    assert.equal(client.sizeOfEntry(client.ticketProgram()), client.sizeOfEntry(client.failingTicketProgram()));
+    assert.ok(client.sizeOfEntry(client.ticketProgram()) > 0);
+});
