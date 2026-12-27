@@ -436,7 +436,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (result !== null && this.body.rows.slots.at(result).scope.same(scope)) this.complete(held, result, edge.operation);
         if (scope.same(rootScope())) {
             keepCaptures(this.records, this.body, held, edge);
-            this.escapes.leave(edge, this.records.recording.failedEnd, this.records.recording.closing);
+            this.escapes.leave(edge, this.records.recording.failedEnd, this.records.recording.closing, this.records.recording.point);
         }
         let call = new Request(scope, edge, reports, this.records.recording.failedEnd);
         const own = this.standing.departing(this.records, held, call);
@@ -455,7 +455,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.fallible.departure(scope, edge.operation);
         if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft) && !edge.way.same(wayClosed)) return;
         this.fallible.note(scope, edge.operation, this.records.recording.point);
-        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing);
+        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing, this.records.recording.point);
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;

@@ -1,3 +1,4 @@
+import { validateBody } from "../../../src/verify/checks/coverage.js";
 import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
 import { Arena } from "../../../src/base/identity/arena.js";
 import { Id } from "../../../src/base/identity/id.js";
@@ -94,7 +95,15 @@ function hookBody(t: TicketTypes, sequence: TypeId): Body {
     return move(body);
 }
 
-function hookCode(t: TicketTypes, sequence: TypeId): Verified {
+export function closeAnswer(damaged: boolean): boolean {
+    let types = new Types();
+    const t = new TicketTypes(types);
+    let rows = ticketRows(types, t, new Id<InstanceKey>(1));
+    const sequence = external(types, rows);
+    return validateBody(hookCode(t, sequence, damaged));
+}
+
+function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified {
     const body = hookBody(t, sequence);
     let f = new Facts(releaseFailureOnly);
     f.blocks = blockOccurrences(body);
@@ -107,7 +116,7 @@ function hookCode(t: TicketTypes, sequence: TypeId): Verified {
     const normal = path(f, new Route(new Normal(), work, new Caller(new Void())));
     let exits = new IdList<Start>();
     exits.append(boundary(f, new Start(new EnterBody(), null, null), enter, null));
-    exits.append(boundary(f, new Start(new FailedEnd(work), null, null), fail, null));
+    if (!damaged) exits.append(boundary(f, new Start(new FailedEnd(work), null, null), fail, null));
     f.boundaries.append(f.pool.run(exits));
     let starts = new IdList<Start>();
     starts.append(boundary(f, new Start(new Edge(op(0), wayCompleted), null, null), normal, work));
@@ -126,7 +135,7 @@ function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: Ty
     const signature = new CallSignature(rows.pool.single(receiver), true, t.nothing, ownedPassing, types.ownedBinding());
     const application = new Application(t.ticket, new Run<TypeRow>(0, 0));
     const source = new Definition(site(17), new Id<ModuleKey>(0), "drop");
-    rows.instances.append(new Instance(source, application, ordinaryForm, signature, hookCode(t, sequence)));
+    rows.instances.append(new Instance(source, application, ordinaryForm, signature, hookCode(t, sequence, false)));
 }
 
 // D used to be shared. Its ordinary failure now transfers e to the caller,

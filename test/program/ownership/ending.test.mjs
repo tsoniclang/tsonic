@@ -6,6 +6,8 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 // check(). The finalizer has already run by the time this action starts.
 test("Ticket delivers the later end error to the caller or closer exactly once", async () => {
     const client = await compileClient("test/program/ownership/ending.tsonic.ts");
+    assert.equal(client.closeAnswer(false), true);
+    assert.equal(client.closeAnswer(true), false);
     assert.equal(client.endingTrace("success"), "record endTicket closeSequence return");
     assert.equal(client.endingTrace("end"), "record endTicket closeSequence caller-end-error");
     assert.equal(client.endingTrace("check"), "check-error record endTicket closeSequence caller-end-error");

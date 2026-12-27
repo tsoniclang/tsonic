@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compileClient } from "../../../bootstrap/client.mjs";
+
+const api = await compileClient("src/index.ts", { roots: ["test/verify/cleanup/close.tsonic.ts"] });
+
+function observed(text) {
+    const project = api.createProject(false);
+    api.limitSource(project, 10, 10000, 10000, 100);
+    api.limitAnalysis(project, 512, 500000000, 100000);
+    api.limitEvaluation(project, 10000000, 256, 33554432);
+    api.addModule(project, "app", "entry", Buffer.from(text));
+    api.nameModule(project, "entry.ts", "entry.ts");
+    api.addRoot(project, "app", "entry");
+    const result = api.checkSource(project);
+    assert.deepEqual(result.diagnostics.map(d => d.code), []);
+    return api.closeEffects(result.program);
+}
+
+const consumer = `
+export function run(): string {
+    try { for (const value of items()) { if (value === 1) break; } }
+    catch (e) { return e.message; }
+    return "missed the step";
+}`;
+
+test("close reaches a throwing loop step after a continue restores the enclosing handler", () => {
+    const source = `
+function step(i: int32): never { throw new Error("step"); }
+function* items(): Sequence<int32> {
+    try {
+        for (let i: int32 = 0; i < 1; i = step(i)) {
+            try { yield 1; } finally { continue; }
+        }
+    } catch (e) { throw new Error(e.message); }
+}`;
+    assert.equal(observed(source + consumer), "fails");
+    assert.equal(observed(source.replace("throw new Error(e.message);", "return;") + consumer), "quiet");
+    assert.equal(observed('function* items(): Sequence<int32> { yield 1; throw new Error("step"); }' + consumer), "quiet");
+});
+
+test("closing a task can reach the code after a break in a finalizer", () => {
+    const task = `
+async function tick(): Task<void> {}
+async function pending(): Task<void> {
+    while (true) { try { await tick(); } finally { break; } }
+    throw new Error("after");
+}
+export function run(): void { const task = pending(); }`;
+    assert.equal(observed(task), "fails");
+    assert.equal(observed(task.replace("finally { break; }", "finally { return; }")), "quiet");
+});

@@ -66,7 +66,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     give(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
 
     leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        if (scope.same(rootScope())) this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing);
+        if (scope.same(rootScope())) this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing, this.recording.point);
         return true;
     }
 
@@ -127,12 +127,16 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
             let rule = new Ownership(course, fallible, conditions, fillers);
             let walk = new Forward<Subject, State>(course.body, conditions);
             rule.begin(walk.facts);
-            return walk.run(course, rule, reports) ? rule.escapes.found : null;
+            if (!walk.run(course, rule, reports)) return null;
+            const points = move(walk).takePoints();
+            return rule.escapes.finish(points);
         }
     }
     let calls = new Calls(course);
     let walk = new Forward<Slot, NoFact>(course.body, conditions);
-    return walk.run(course, calls, reports) ? calls.escapes.found : null;
+    if (!walk.run(course, calls, reports)) return null;
+    const points = move(walk).takePoints();
+    return calls.escapes.finish(points);
 }
 
 // Notes what a body names, and whether it releases a value of an open type.
