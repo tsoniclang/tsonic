@@ -14,9 +14,12 @@ export const groups = {
         methods: "500000, 7", captures: "500000, 7", joined: '20000, "name"', cuts: '20000, "name"',
         largeCut: `5000, ${large}`, compared: '100000, "another name"', spelling: "50000", records: String(count),
         countedWords: '50000, "name"', removals: "50000", choices: "500000", optional: "500000", caught: "5000",
-        owners: "50000, 37", floatText: "1.23456789123456",
+        owners: "50000, 37", labelledBreak: "50000, 37", floatText: "1.23456789123456",
     },
-    waits: { items: "50000", nested: "10000" },
+    waits: {
+        items: "50000", nested: "10000", asyncReady: "100000", asyncWaiting: "100000", bodyWaiting: "100000",
+        delegated: "100000", tree: "100000", passed: "100000", stored: "100000", repeated: "100000",
+    },
 };
 
 function collection(name, args, hand) {
@@ -40,9 +43,12 @@ export function probes(group, source) {
     for (const [, waits, name, type] of exported) {
         const args = groups[group][name];
         if (!args) throw new Error("Missing inputs for " + name);
+        if (rows.some(row => row.name === name)) throw new Error("Duplicate pair " + name);
         const method = name[0].toUpperCase() + name.slice(1);
         let generated = `return ${waits ? "await " : ""}${name}(${args});`;
-        let hand = `Hand.${method}(${args})${waits ? ".GetAwaiter().GetResult()" : ""}`;
+        const sequence = group === "waits" && name !== "nested" && name !== "items";
+        let hand = `Hand.${method}(${args})`;
+        if (waits) hand = sequence ? `Complete(${hand})` : hand + ".GetAwaiter().GetResult()";
         let result = type;
         if (type.endsWith("[]")) {
             result = "uint32";
@@ -54,7 +60,9 @@ export function probes(group, source) {
             hand += ` == "${args}"`;
         }
         const call = "probe" + method + "()";
-        rows.push({ name, hand, waits: !!waits, run: (waits ? "await " : "") + call + ";",
+        const turns = name === "asyncWaiting" ? 98 : name === "bodyWaiting" ? 65 : 0;
+        const sum = name === "repeated" ? 4166633334 : 3333266667;
+        rows.push({ name, hand, sequence, turns, sum, waits: !!waits, run: (waits ? "await " : "") + call + ";",
             definition: `${waits ?? ""}function ${call}: ${result} { ${generated} }` });
     }
     if (rows.length !== Object.keys(groups[group]).length) throw new Error("Incomplete cost pairs in " + group);

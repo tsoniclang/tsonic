@@ -5,6 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { application, moduleSource } from "../support/project.mjs";
+import { host } from "../../scripts/command-package.mjs";
 import { groups, probes } from "./cases.mjs";
 
 const read = path => readFileSync(path, "utf8");
@@ -16,13 +17,18 @@ function driver(code, rows) {
     const calls = rows.map(row => {
         const matches = methods.filter(match => match[2].includes("#line " + row.line + " "));
         assert.equal(matches.length, 1, row.name + " must have one emitted probe");
-        const wait = row.waits ? ".Wait(caller).GetResult()" : "";
-        return `        Pair("${row.name}", () => M0.${matches[0][1]}()${wait}, () => ${row.hand});`;
+        let generated = `M0.${matches[0][1]}()`;
+        if (row.waits) generated = row.sequence ? `Complete(Observe(${generated}.Wait(caller)))` : generated + ".Wait(caller).GetResult()";
+        const check = call => row.sequence ? `Checked(${call}, ${row.turns}, ${row.sum}L)` : call;
+        return `        Pair("${row.name}", () => ${check(generated)}, () => ${check(row.hand)});`;
     });
-    // The immediate-task group needs one dispatcher and a caller for the ordinary Job wait.
+    // The caller is live for the entire group, including genuine suspension.
     const body = rows.some(row => row.waits) ? `        Loop.Run(() => {
             var caller = new Execution<Unit, PlainItems<Unit>>();
+            var root = caller.Attach(System.Threading.Tasks.Task.FromResult(default(Unit)));
+            try {
 ${calls.join("\n")}
+            } finally { root.End(); }
         });` : calls.join("\n");
     return `using Tsonic.Generated;
 namespace Cost;
@@ -40,13 +46,18 @@ ${body}
 for (const group of Object.keys(groups)) test("cost relative to handwritten C# for " + group, () => {
     const dir = join(import.meta.dirname, group);
     const cwd = mkdtempSync(join(tmpdir(), "csharp-cost-"));
-    const source = read(join(dir, "main.ts"));
+    const shared = join(host, "test/cost");
+    const source = read(join(shared, group + ".ts"));
     const rows = probes(group, source);
     const lines = source.split("\n");
     for (const row of rows) row.line = lines.push(row.definition);
     const entry = rows.some(row => row.waits) ? "async function main(): Task<void>" : "function main(): void";
     lines.push(`export ${entry} { ${rows.map(row => row.run).join(" ")} }`);
     mkdirSync(join(cwd, "src"));
+    if (group === "waits") {
+        for (const name of ["clock.ts", "clock.rules.json"]) copyFileSync(join(shared, name), join(cwd, "src", name));
+        copyFileSync(join(dir, "clock.cs"), join(cwd, "src/clock.cs"));
+    }
     writeFileSync(join(cwd, "src/main.ts"), lines.join("\n") + "\n");
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     application(cwd);

@@ -163,5 +163,27 @@ internal static partial class Hand
         return sum;
     }
 
+    internal static int LabelledBreak(int count, int seed)
+    {
+        Shared[] items = [new(seed), new(seed + 2)];
+        int sum = 0;
+        for (int i = 0; i < count; ++i)
+        {
+            int stop = (i + seed) & 15;
+            for (int r = 0; r < 3; ++r)
+            {
+                var part = items[(sum >> 3) & 1];
+                for (int c = 0; c < 4; ++c)
+                {
+                    sum += (part.Value + c) & 15;
+                    if (r * 4 + c == stop) goto next;
+                }
+                sum += r;
+            }
+        next:;
+        }
+        return sum;
+    }
+
     internal static string FloatText(double x) => x.ToString("R", CultureInfo.InvariantCulture);
 }
