@@ -90,6 +90,7 @@ Compare these traces with the corresponding checked answers.
 
 | Program | Native witness |
 |---|---|
+| Checked Ticket and HeldTicket | Give the external owner directly to the first client and in field zero of the program class to the second. On normal return, error and close, the latter runs its hook and ends its sequence before disposing the field once. The sequence error wins. |
 | `closure(n)` captures an editable input across allocation | Pass `ref obj.n` and `ref a[i]`. Force compacting collections during reentry, throw and cleanup. Check the original field, adjacent cells and call count. A tracked-only control must agree. |
 | `try{return make()}finally{fail()}` | Verify `End(ref r)` only on loss. Include a nested local catch and a failing end with a different waiting parent. |
 | `if(c)break;else continue` | Check `goto after` and `goto step` even with zero retained work. |
