@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { field, target } from "./build.mjs";
-import { random } from "./run.mjs";
+import { random } from "./source.mjs";
 
 export class Left { constructor(kind, mark) { this.kind = kind; this.mark = mark; } }
 export class Failure extends Error {}

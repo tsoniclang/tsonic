@@ -34,3 +34,6 @@ export async function run(source, { provided, ...options } = {}) {
     const text = project.files.map(file => file.text).join("\n");
     return { project, api: await import(path), text, path, locate };
 }
+
+// The same numbers in every run.
+export function* random(seed) { for (let state = seed >>> 0; ;) { state = Math.imul(state ^ state >>> 15, 0x2c1b3c6d) + 0x9e3779b9 >>> 0; yield (state ^ state >>> 13) >>> 0; } }

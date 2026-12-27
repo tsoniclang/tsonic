@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load, field, Program, shared, target } from "../../program/build.mjs";
-import { random, run } from "../../program/run.mjs";
+import { random } from "../../program/source.mjs";
+import { run } from "../../program/run.mjs";
 
 test.before(load);
 

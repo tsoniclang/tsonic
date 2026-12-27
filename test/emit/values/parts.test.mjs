@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load, arm, element, field, Program, shared, target } from "../../program/build.mjs";
 import { evaluate } from "../../evaluate/evaluation.mjs";
-import { random, run } from "../../program/run.mjs";
+import { random } from "../../program/source.mjs";
+import { run } from "../../program/run.mjs";
 import * as arrays from "../../../dist/runtime/array.mjs";
 import * as bytes from "../../../dist/runtime/bytes.mjs";
 
