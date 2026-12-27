@@ -64,7 +64,10 @@ class Arguments {
         if (waits && slot.conversion === "LentDelegate") this.waits = true;
         const stable = waits && slot.mode !== "";
         if (!stable && !slot.type.storage() && slot.armIndex === 0 && slot.type.keyword !== "BFloat" && !slot.conversion.startsWith("Projection")) {
-            this.args.add(`${slot.mode}a${i}`);
+            if (mutable) {
+                this.pins.add(`        fixed (${slot.type.keyword}* p${i} = &a${i})`);
+                this.args.add(`ref *p${i}`);
+            } else this.args.add(`${slot.mode}a${i}`);
             return;
         }
         const type = slot.type.keyword;
@@ -93,7 +96,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     if (hosted) lines.add("        _ = Loop.Current;");
     for (const local of plan.locals) lines.add(local);
     if (plan.pins.count !== 0) {
-        lines.add("        // Borrowed ranges stay pinned through the synchronous call and writeback.");
+        lines.add("        // Borrowed locations stay pinned through the synchronous call and writeback.");
         lines.add("        unsafe {");
     }
     for (const pin of plan.pins) lines.add(pin);

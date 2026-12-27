@@ -116,25 +116,14 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.add(new CSharpFile("generated/" + name + ".cs", resolveOwners(part.text(), layout.nativeModules)));
     }
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", resolveOwners(printTypes(types, layout.widths), layout.nativeModules)));
-    if (main === null && !options.internalOnly) {
-        const problem = publish(project, options, selection, used.tasks);
-        if (problem !== null) return refused(problem);
-    }
+    if (main === null && !options.internalOnly) publish(project, options, selection, used.tasks);
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
-function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: Selection, hosted: boolean): Refusal | null {
-    let key = "Package" + encoded(options.identity);
-    if (options.identity.isEmpty) {
-        const hash: borrow<((text: string) => string) | null> = options.digest;
-        if (hash === null) return new Refusal("CSHARP_EXPORT", "Supply the library identity or a content digest.", null);
-        let parts: string[] = [];
-        for (const row of selection.publications) parts.add(`${row.owner}:${row.method}`);
-        for (const file of project.files) parts.add(`${file.path}:${file.text}`);
-        key = "Content" + encoded(hash(parts.join("\n")));
-    }
+function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: Selection, hosted: boolean): void {
+    const key = options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity);
     const space = "Tsonic.Exports." + key;
     if (hosted) {
         project.host = space + ".Host";
@@ -147,7 +136,6 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, selection:
         project.exports.add(new Exported(item, space + "." + item.owner));
     }
     project.files.add(new CSharpFile("generated/Exports.cs", library(space, selection.publications, hosted)));
-    return null;
 }
 
 // Generic supplier types nest inside other type spellings before linking.

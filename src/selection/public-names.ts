@@ -20,6 +20,17 @@ function spelling(name: string): string {
     return className(name);
 }
 
+function moduleName(stem: string): string {
+    for (const first of stem) {
+        if (first >= 97 && first <= 122) {
+            const tail = stem.slice(stem.start.next() ?? stem.end, stem.end);
+            return spelling((string.fromCode(first - 32) ?? "") + tail);
+        }
+        break;
+    }
+    return spelling(stem);
+}
+
 export class Names {
     readonly shared: TypeNames;
     private duplicates: Set<string>;
@@ -49,7 +60,7 @@ export class Names {
     owner(module: string): string {
         const path = module.split("/");
         const leaf = path[path.count - 1];
-        const name = spelling(leaf.slice(leaf.start, leaf.findLast(".ts") ?? leaf.end));
+        const name = moduleName(leaf.slice(leaf.start, leaf.findLast(".ts") ?? leaf.end));
         return this.duplicates.has(name) ? "Module" + encoded(module) : name;
     }
 

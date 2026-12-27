@@ -117,7 +117,7 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean): v
     const expression = returned(call.result, invoke);
     lines.add(`            ${output === "void" ? "" : "return "}${expression};`);
     lines.add("        } catch (global::System.Exception e) when (e is not (Fault or global::System.OutOfMemoryException)) {");
-    lines.add("            throw new Fault(e.Message);");
+    lines.add("            throw Text.Snapshot(e);");
     lines.add("        }");
     if (releases.count !== 0) {
         lines.add("        finally {");

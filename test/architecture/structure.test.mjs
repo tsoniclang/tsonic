@@ -9,6 +9,9 @@ import { listing, rules } from "./rules.ts";
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
 const [{ checkStructure, checkFunctions, inspect }, { unused }] = await Promise.all(["rules.ts", "unused.ts"].map(shared));
 
+const { checkTargetReads } = await shared("target-reads.mjs");
+const { targetSources } = await import(new URL("./target-sources.mjs", import.meta.resolve("@tsonic/host/build")));
+
 const folders = ["src", "libraries", "compiler", "platform", "providers", "scripts", "command", "test"];
 
 async function filesOf(folder) {
@@ -42,6 +45,30 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     }
 });
 
+test("the C# target reads only shared part 24 including its entry and generated modules", async () => {
+    const sources = new Map();
+    await targetSources(process.cwd(), (path, bytes) => sources.set(path, bytes.toString()), () => {});
+    for (const root of ["command", "platform", "libraries"]) {
+        for (const path of await filesOf(root)) if (path.endsWith(".ts")) sources.set(path, await readFile(path, "utf8"));
+    }
+    checkTargetReads(sources);
+});
+
+test("C# readers cannot rebuild an answer from action lists or change shared evidence", () => {
+    const check = body => checkTargetReads(new Map([
+        ["src/project/emission.ts", 'import { route } from "../emit/control/path.js";'],
+        ["src/emit/control/path.ts", 'import { Verified as V } from "@core/bodies/verified"; ' +
+            'import type { Program } from "@program/rows/program"; ' +
+            'export function route(p: Program, v: V) { ' + body + ' }'],
+    ]));
+    assert.throws(() => check("return v.facts.lists.at(0) === v.facts.lists.at(1);"), /Verified.facts/);
+    assert.throws(() => check("const program = p; return program.rows;"), /Program.rows/);
+    assert.throws(() => check("return new V();"), /construct.*Verified/);
+    assert.throws(() => check("p.main = null;"), /write/);
+    assert.throws(() => check("return v.reached(0) ?? false;"), /required/);
+    check("return v.reached(0);");
+});
+
 test("the files are the ones in the design", async () => {
     const { written, planned, open } = listing(await readFile("docs/design/lld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
@@ -59,6 +86,11 @@ test("every link of the designs leads somewhere", async () => {
     for (const page of pages) for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
         if (link.startsWith("https:")) continue;
         const [path, title] = link.split("#"), target = path === "" ? page : join(dirname(page), path);
+        if (target.startsWith("../tsonic/spec/") && !titles.has(target)) {
+            const sharedPage = join("node_modules/@tsonic/host", target.slice("../tsonic/".length));
+            const text = await readFile(sharedPage, "utf8");
+            titles.set(target, new Set([...text.matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
+        }
         if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) wrong.push(`${page}: ${link}`);
     }
     assert.deepEqual(wrong, []);

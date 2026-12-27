@@ -62,7 +62,7 @@ export class CSharp implements Target {
             if (isFile(path)) {
                 const packageInfo = jsonOf(readFileSync(path, "utf8"));
                 const name = packageInfo.text("name");
-                if (!name.isEmpty) options.identity = name + "@" + packageInfo.text("version");
+                if (!name.isEmpty) options.identity = name;
                 output.uses(path);
             }
         }

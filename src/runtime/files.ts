@@ -56,9 +56,7 @@ export function runtimeFiles(used: Runtime): string[] {
         files.add("collections/List.cs");
         files.add("collections/Slice.cs");
     }
-    if (used.tasks || used.objects) {
-        files.add("storage/Object.cs");
-    }
+    if (used.tasks || used.objects) files.add("storage/Object.cs");
     return move(files);
 }
 

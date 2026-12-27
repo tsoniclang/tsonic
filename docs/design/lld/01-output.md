@@ -374,6 +374,7 @@ this list against the checkout in both directions.
         runtime.test.mjs
         values.test.mjs
       support/
+        locations.mjs
         project.mjs
         adapter.mjs
         Caller.cs
