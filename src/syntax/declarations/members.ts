@@ -141,8 +141,11 @@ export class Members {
         const types = this.scanner.kind().same(tokenLess) ? events.nextChild(mark.first) : null;
         if (types !== null && !typeParameters(this.scanner, events, false, reports)) return false;
         if (!this.scanner.kind().same(tokenLParen)) {
-            const prefix = this.scanner.kind().same(tokenOther) && this.scanner.start() === name.end();
-            return failure(this.scanner, reports, "LParen", prefix ? "BindingName" : "Parameters");
+            if (this.scanner.kind().same(tokenOther)) {
+                return failure(this.scanner, reports, "LParen", this.scanner.start() === name.end() ? "BindingName" : "Parameters");
+            }
+            const constant = form.same(routineStaticMethod) && !this.external && !operator && types === null && mark.suspension === null;
+            return failure(this.scanner, reports, "LParen", form.same(routineRequirement) ? "Interface" : constant ? "Class" : "Parameters");
         }
         if (!this.scanner.scan(reports)) return false;
         const method = form.same(routineMethod) || form.same(routineRequirement);
@@ -344,7 +347,9 @@ export class Members {
             return unsupported(this.scanner, reports, "Decorator");
         }
         if (initializing) {
-            if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, reports, "LParen", "Class");
+            if (!this.scanner.kind().same(tokenLParen)) {
+                return failure(this.scanner, reports, "LParen", this.scanner.kind().same(tokenOther) ? "Class" : "Parameters");
+            }
             const takes = new InputForms(!this.external, true);
             if (!this.scanner.scan(reports) || !this.parameters(events, null, takes, reports)) return false;
             return this.construction(mark, events, reports);

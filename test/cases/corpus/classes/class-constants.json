@@ -52,8 +52,8 @@
     {
       "rule": "other static fields do not exist",
       "cases": [
-        {"name":"without-readonly","library":true,"source":["class A { static size: int32 = 1; }"],"refused":[{"code":"SYN03","at":":","start":21,"end":22,"reason":"An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;"}]},
-        {"name":"without-readonly-and-type","library":true,"source":["class A { static size = 1; }"],"refused":[{"code":"SYN03","at":"=","start":22,"end":23,"reason":"An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;"}]},
+        {"name":"without-readonly","library":true,"source":["class A { static size: int32 = 1; }"],"refused":[{"code":"SYN03","at":":","start":21,"end":22,"reason":"A static method needs a parameter list. For a class constant, write static readonly limit: uint32 = 16;"}]},
+        {"name":"without-readonly-and-type","library":true,"source":["class A { static size = 1; }"],"refused":[{"code":"SYN03","at":"=","start":22,"end":23,"reason":"A static method needs a parameter list. For a class constant, write static readonly limit: uint32 = 16;"}]},
         {"name":"without-a-value","library":true,"source":["class A { static readonly size: int32; }"],"refused":[{"code":"SYN03","at":";","start":37,"end":38,"reason":"A static readonly has its value here, as in static readonly limit: uint32 = 16;"}]},
         {"name":"other-order","library":true,"source":["class A { readonly static size: int32 = 1; }"],"refused":[{"code":"SYN03","at":"size","start":26,"end":30}]},
         {"name":"class-without-a-body","library":true,"source":["declare class A { static readonly size: int32 = 1; }"],"refused":[{"code":"SYN06","at":"readonly","start":25,"end":33}]},
