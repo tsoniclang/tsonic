@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { joined } from "./build.mjs";
 
@@ -14,11 +14,21 @@ export async function engine() {
     const manifest = process.env.TSONIC_CSHARP_API ?? execFileSync(process.execPath,
         [command, "build", "--cases"], { timeout: 420000, encoding: "utf8" }).trim().split("\n").at(-1);
     const api = Object.create(null);
-    for (const row of JSON.parse(readFileSync(manifest, "utf8")).entries) {
-        if (row.result !== "Direct" || row.parameters.some(kind => kind !== "Direct"))
-            throw Error("Unexpected compiler convention " + row.name);
-        const unit = await import(join(dirname(manifest), row.module));
-        api[row.name] = unit[row.name];
+    for (const {module, name, parameters, result} of JSON.parse(readFileSync(manifest, "utf8")).exports) {
+        if (!/^module[0-9]+\.mjs$/.test(module) || result !== "Direct" ||
+            parameters.some(kind => kind !== "Direct" && kind !== "Location"))
+            throw Error("Unexpected compiler entry convention " + name);
+        const unit = await import(pathToFileURL(join(dirname(manifest), module)));
+        const fn = unit[name];
+        if (Object.hasOwn(api, name) || typeof fn !== "function") throw Error("Invalid compiler export " + name);
+        api[name] = !parameters.includes("Location") ? fn : (...args) => {
+            const inputs = [];
+            for (let i = 0; i < parameters.length; ++i) {
+                if (parameters[i] === "Location") inputs.push(args, i);
+                else inputs.push(args[i]);
+            }
+            return fn(...inputs);
+        };
     }
     return api;
 }
