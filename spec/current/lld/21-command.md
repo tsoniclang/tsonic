@@ -490,6 +490,20 @@ Each target's Node and globals packages include any files needed for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
 supply different targets, as in [part 30](target-access/30-memory.md).
 
+The [build toolchain](10-self-build.md#native-commands) determines the native
+dependencies of a compiler. Both the JavaScript and Mojo commands are built
+by Mojo and use its runtime. The C# command uses .NET NativeAOT and the Rust
+command uses Cargo. Neither links the Mojo runtime.
+
+Follow the [installed dependencies](13-modules.md#6-finding-a-library-name) when ordering
+the release. Prepare both native packages before their wrapper. The Rust
+libraries use the runtime crate in that wrapper. Release SIMD before GPU.
+Only `node-csharp` depends on its globals package at installation. Its project
+copies the macOS libcrypto supplied by `globals-csharp`. The Mojo and Rust Node
+packages carry the sources pinned from their globals repositories, and
+`node-js` uses Node’s own implementations and the installed Node declarations.
+Release the launcher last so every documented target can be installed.
+
 Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
 each backend and its native commands. Each library supplies its own `README.md`.
 For a partial trial, use `-` for each missing installation. Include the launcher,
