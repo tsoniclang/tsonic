@@ -1,6 +1,6 @@
 # Part 24: what a native target gets
 
-Every writer reads one checked Program. [Part 0](00-core-and-program.md#the-checked-program) defines its meaning. Selection gives what the output needs. State gives the facts at each point. Structure follows the parts of a closed type. Control gives the next work and destination. The writer chooses syntax, layout, ABI and platform support.
+Every writer reads one checked Program. [Part 0](00-core-and-program.md#the-checked-program) defines its meaning. Selection gives what the output needs. State identifies the occupied storage and its permitted uses. Structure follows the parts of a closed type. Control gives the next work and destination. The writer chooses syntax, layout, ABI and platform support.
 
 Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refers to published rows, may includes every possibility, must grants permission only with a proof. Analyses run on demand after verification. They cannot reject the language. A missing required fact, foreign id or inconsistent witness stops publication. Empty means none, Impossible requires a proof, an unavailable optimization requires the general representation. An unsupported platform operation has a Refusal.
 
@@ -121,21 +121,15 @@ Answer Outside.gives by receipt and crosses by either direction. Use the part 0 
 
 ## 3. State
 
-**Possible contents of a place**
+**Storage at a departure**
 
-    state(start: StartId, action: ActionId?, place: PlaceId) → Run<Mark>
-    Mark { live: LivePlace, presence: Known | Dynamic, arms: Run<TypeId>,
-           progress: BeforeFirst | Requested | Unknown | NotProducer,
-           inputEnd: boolean, iterator: OperationId?, guard: Always | ByFlag(FlagId) | IfReady }
+Read the verified action’s guard. Always means present, ByFlag tests its bit and IfReady tests the offer’s occupancy. A false guard skips the work. RunEnd names the place. EndRemaining names the live parts. Use `replaced(start)` for the previous occupant of a write. At a wait, `frame(start)` gives the exact saved places with their parts, supports and indices. Read `live(operation)` for the union over possible suspensions.
 
-In run, at Replace the old task occupies x and the incoming task is held separately. The Move emptied y. Before Install the old owner has already been consumed. Even if its end failed, observe sees the incoming task in x. There is no second live y to end. The caller still owns the mutable place.
+In run, Replace holds the incoming task separately from the old task in x. The Move emptied y. Install stores the incoming task even if the old end failed, so observe sees it in x. There is no second live y to end.
 
-With no action read entry to the start. With an action read the instant before it in this run, including selected arms. For a failing suffix switch to FailedEnd. For a resumed run use the start reaching ResumeWaiting and its saved context. Reject ids outside this run. Read the reason from the route and the waiting payload from the matching frame. A return, an error and a close may have different marks. Use the current frame parameter as specified in part 0.
+The producer closes exactly once from its current state. Before the first request use the closed route of Start for any unopened inputs. At a suspension use the frame’s closed start. After termination close is inert. One cleanup may receive a producer at different stages. The producer distinguishes these cases at run time. Omit a test for unopened input duties only when there are none. Inspect the current tag for a union’s active arm. The verifier remains responsible for proving ownership and progress.
 
-- Use the places of the verified body, including field projections. Give only possible occupied marks for the requested place. An empty run proves absence on this arrival. Each LivePlace keeps its own supports, parts, indices and access intervals. Combine possible arms only where all the other fields agree. The run is a set of possibilities, ordered by their defining sites and ids. Two marks never instruct the writer to end one place twice.
-- Use the action’s own guard. Always means present, ByFlag tests the indicated bit and IfReady tests only the offer’s current occupancy. A false guard skips the work. The checked action selects the duty. Never cross two lists of marks to infer simultaneous ownership or synthesize another end. In `const t=start(); if(b) return; await t;` the early return has a Known task despite the branch. Dynamic describes contents that only runtime inspection can identify, such as the payload of an erased capture.
-- Carry the producer’s request history with it. inputEnd indicates that closing before the first request can end inputs. Other values have NotProducer and false. Name the responsible Advance for an active iterator and null otherwise. Failure of next consumes the iterator. Distinguish the wait’s holding from the vacant source slot. A pending item has the separate occupancy of the frame.
-- Read the receiver, stores and symbolic intervals below with their producing operations. Give exact ids and endpoints. A failed construction proof permits no grouping.
+Read the receiver, stores and symbolic intervals below with their producing operations. Give exact ids and endpoints. A failed construction proof permits no grouping.
 
 The receiver is the original Begin result in the constructor result slot. In `constructor(x:int32){this.x=x;}` use that receiver. Absence of such a Begin means no construction. Reject conflicting roots.
 
