@@ -186,7 +186,7 @@ allow("program/targets/control/stays", "Stays");
 allow("program/targets/control/regions", "Region");
 allow("program/targets/control/cases", "Case");
 allow("program/targets/control/releases", "Projection project Retained");
-allow("program/types/type-names", "TypeNames");
+allow("program/types/public-names", "TypeNames");
 allow("program/targets/supply", "Supply");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");

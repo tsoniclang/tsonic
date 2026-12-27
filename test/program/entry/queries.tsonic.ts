@@ -23,7 +23,7 @@ import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { ById, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
-import { TypeNames } from "../../../src/program/types/type-names.js";
+import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { ModuleKey } from "../../../src/source/project.js";

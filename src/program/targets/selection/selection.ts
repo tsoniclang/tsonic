@@ -7,7 +7,7 @@ import { BodyList } from "../../rows/body-list.js";
 import { Entry } from "../../rows/boundary.js";
 import type { Program } from "../../rows/program.js";
 import { TypeContents } from "../../types/type-contents.js";
-import { TypeNames } from "../../types/type-names.js";
+import { TypeNames } from "../../types/public-names.js";
 import { type Demand, DemandIndex } from "../../rows/demand.js";
 import { collectDemand, SelectedKernels } from "./demand.js";
 
