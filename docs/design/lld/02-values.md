@@ -357,6 +357,9 @@ On any mismatch do the normal lookup. One thread may read any number
 of maps. Several readers never write the table or each other's number.
 The number carries no address or right, even across reentry, suspension,
 compaction or a change of thread. Isolate a failing end from plain assignment.
+Request inlining for Search and Put. This lets the JIT keep a loop's
+table address and the thread-local cell in registers during ordinary
+lookups and insertions.
 `EntryStep` accesses an existing key or value. Iteration
 uses Advance with Entry over live positions. No pair allocation. Release
 from the end, value before key. Return the old value for replace and remove.
