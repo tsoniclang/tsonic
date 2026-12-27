@@ -19,6 +19,20 @@ sealed class Mutable : Exception
     public override string Message { get { Reads++; return Current; } }
 }
 
+sealed class Missing(int kind) : Exception
+{
+    public int Reads;
+    public override string Message
+    {
+        get
+        {
+            ++Reads;
+            if (kind == 1) throw new InvalidOperationException();
+            return kind == 0 ? null! : "";
+        }
+    }
+}
+
 class Probe
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -46,6 +60,18 @@ class Probe
         GC.WaitForPendingFinalizers();
         if (!saved.Unique || !Text.Export(saved).EndsWith("🌙!")) throw new Exception("message lifetime");
         saved.End();
+        for (int i = 0; i < 3; ++i)
+        {
+            var missing = new Missing(i);
+            try { throw missing; }
+            catch (Exception error) when (Fault.Capture(error, out var snapshot))
+            {
+                string expected = i == 2 ? "" : nameof(Missing);
+                if (snapshot.Message != expected || snapshot.InnerException != missing ||
+                    !ReferenceEquals(snapshot, Text.Snapshot(snapshot)) || missing.Reads != 1)
+                    throw new Exception("unavailable foreign message");
+            }
+        }
         var cause = new Mutable();
         try
         {

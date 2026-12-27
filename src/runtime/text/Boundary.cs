@@ -52,6 +52,18 @@ internal partial struct Text
         }
     }
 
-    internal static Fault Snapshot(Exception exception) =>
-        exception as Fault ?? new Fault(FromString(exception.Message, true), exception);
+    internal static Fault Snapshot(Exception exception)
+    {
+        if (exception is Fault fault) return fault;
+        // A throwing filter would skip the language handler altogether.
+        string? message;
+        try { message = exception.Message; }
+        catch (OutOfMemoryException error)
+        {
+            Environment.FailFast("Tsonic storage exhausted", error);
+            throw;
+        }
+        catch (Exception) { message = null; }
+        return new Fault(FromString(message ?? exception.GetType().Name, true), exception);
+    }
 }
