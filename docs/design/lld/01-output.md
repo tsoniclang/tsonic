@@ -331,6 +331,7 @@ this list against the checkout in both directions.
         structure.test.mjs
       cases/
         cases.test.mjs
+        ticket.test.mjs
         generated.test.mjs
         exits.mjs
       command/
