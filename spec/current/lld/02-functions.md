@@ -10,7 +10,7 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one | Meaning of a fact |
+| flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one. The observation table indexes each body's dense point or comparison numbers directly, keeping an unreached number distinct from a reached one with no observations | Meaning of a fact |
 | flow/paths | Fork, the two answers of a condition, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
 | typing/rows/field-rows | What a use can do with a place, and the fields that members of a union share | Finding them |
 | typing/rows/expressions | Typed values, places and selected operations | Syntax productions |
