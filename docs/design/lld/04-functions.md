@@ -319,7 +319,7 @@ For `const [x]=move(xs)` with two strings, `takeelement` gives the first. Destro
 - At a failed language check select the exact string by check kind from shared part 0, Language faults, including the shared reader's first reason. For example zero division uses `Division by zero`. Store immutable text and the operation origin in Failure. No provider prefix. Forward the same error across callback, await, cleanup and rethrow.
 - `builtError` calls `makefailure(text, place)` at construction. `builtErrorText` reads the text alone. The private offered bit only records notification.
 - [P10](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md) compares the cost of raising `Failure` with Mojo’s `Error`.
-- For a provider error use part 6. Reject a provider that cannot supply its message at the reached use.
+- For a provider error use part 6, Errors. Preserve the text even when a provider supplied no message.
 - **What nobody caught** is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
 
 **Written `try`.** A `try` with a handler is `try` with `except`. The `finally` of Mojo is not used for a finalizer of the program: what the scopes around it release comes behind the finalizer and depends on the way that led there, a way out of the finalizer takes the place of the one that waits, and in a body that waits the finalizer can contain points. So each finalizer stands behind its `try` once, and the ways through it are kept in up to two variables (`emit/control/finalizer`):

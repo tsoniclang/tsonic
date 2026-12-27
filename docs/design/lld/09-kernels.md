@@ -38,7 +38,7 @@ for each of its requirements. Register source positions with
 leaf. Modes 1, 2 and 3 mean read, write and cells respectively. The plan
 owns retention, alias checks and mapping host handles to device values.
 
-For `gpu.each(n, at=>f(at.index))` retain the host owners required by the plan. Use each KernelCapture with its FixedFunction, position and valueSlot in the given order. Bind kernels by the inputs relation and omit ordinary output for exclusive uses. A provider check must belong to the declared launch contract. If the provider cannot preserve the checked accesses, refuse at that launch.
+For `gpu.each(n, at=>f(at.index))` retain the host owners required by the plan. Use each KernelCapture with its FixedFunction, position and valueSlot in the given order. Bind kernels by the inputs relation and omit ordinary output for exclusive uses. A provider check must belong to the declared launch contract. Apply the checked accesses and alias checks at that launch.
 
 A projection inherits the mode of an enclosing wrapper. A missing child
 ends path matching for that branch. No sibling can supply its mode.
@@ -65,7 +65,7 @@ Bind a device instance to a separate function. It receives its position
 as context, then its captures in launch order and its ordinary inputs. A call uses the selected binding directly. There is no loop of host
 tasks, erased callback, allocation of a function table or native exception path. Use explicit failure branches below.
 Use native named fields for the declared value type of the position.
-For a native checked operation pass the provider's registered origin id. An error must follow the actual checked route (see Failed checks below). Delivery through a later wait is valid only when the external contract assigns it there.
+For a native checked operation pass the registered origin id. Use the provider note and the next host wait as in shared part 0, Device kernels.
 
 First run a kernel with a buffer and a scalar, and check four distinct
 outputs. Also verify separate host use, selected features, alias rejection,
@@ -132,13 +132,13 @@ allocation through an ordinary input needs no such parameters.
 
 ## Failed checks
 
-Use host Bound rules. Guard each address. Perform arithmetic, conversion and split checks at the host cuts. On failure follow the projected action and destination with original site and shared Language faults text. Never fabricate a result to continue.
+Follow shared part 25 for device checks. A kernel has no failure exit. Record the first error with its source position and continue through every barrier. Deliver that error at the next host wait. Keep host launch and wait exits on their ordinary routes.
 
-For `dst[i]=a/b` with a zero divisor, do not store. A native failure record can carry the id of the originating check to its recipient. Use it only where the provider preserves the checked delivery order, effects and cleanup. Otherwise refuse with MOJO_LINK at the operation requiring the unavailable capability, including a launch whose parallel execution cannot communicate its required failure.
+Test before forming an address. Skip an invalid store. Read zero or lend zeroed scratch for a failed projection, discarding changes to it. An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b` a zero divisor records 2 and writes zero at a valid i. Guard signed overflow too. Use 3 for a literal failure, 4 for an invalid lane, 5 for other checked arithmetic and 6 for invalid float conversion. Failed numeric operations give zero.
 
 | Files | Responsibility |
 | --- | --- |
-| `src/emit/adapters/checks.ts`, `src/emit/frame/kernel.ts`, `src/emit/values/place.ts` | guard address formation and dispatch failure |
+| `src/emit/adapters/checks.ts`, `src/emit/frame/kernel.ts`, `src/emit/values/place.ts` | guard address formation and record the first failure |
 | `src/emit/operations/list.ts`, `compute.ts`, `parts.ts` | Apply device guards at the verified operation |
 | `src/emit/adapters/numeric.ts`, `slice.ts`, `view.ts`, `src/emit/values/number.ts` | Checked results for numbers and slices, span construction and counts |
 | `src/runtime/catalog.ts`, `numbers/number.mojo`, `collections/slice.mojo` | Nonraising checked calculations shared with host operations |

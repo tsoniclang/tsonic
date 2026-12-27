@@ -291,7 +291,7 @@ different storage layouts over the pairs and the lifetime tests.
   the loan and the cleanup of its owner, including an unreceived result.
 - Run shared part 12, Loan crossings. Compare named and inline owners across
   a real wait. Check reassignment, callback exclusion and environment lifetime.
-  Test immediate close and Background separately. Verify caller loan refusal,
+  Test immediate close and Background separately. Verify refusal of an unsupported caller loan,
   normal entry return before completion and one result end. Run the shared shutdown cases with node-mojo.
   Accept or refuse a failure of main, a task or an end. Check the saved file,
   status and native close trace, including refusal while main waits.

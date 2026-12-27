@@ -68,7 +68,7 @@ Pixi also installs native packages imported directly from Mojo.
 
 `libraries/document` reads the tool’s output for imports and native files. Keep the tool’s message for a failed import. For a native link that lacks `std`, give the instruction to use `pixi run` once. Keep the application’s search path unchanged.
 
-Run `mojo doc` once per package path. It gives JSON for a source package and for a compiled `.mojoc` without source. Reading existing JSON is data processing. Asking a tool to create or refresh it can execute third-party code. Use trusted packages and tools. The command does not initialize, restore, build or run the user application. On the small `shapes` package of P16, the runs took about 0.6 s each. The rows give input conventions, parameter bounds, `raises`, conditions, result origins and deprecation information. Cache a failed document as well as a successful one by resolved package path for this invocation while version, search inputs and contents remain unchanged. Invalidate on a changed identity. Preserve the first underlying import error. Reject incompatible wildcard and version combinations before loading.
+Run `mojo doc` once per package path. It gives JSON for a source package and for a compiled `.mojoc` without source. Reading existing JSON is data processing. Asking a tool to create or refresh it can execute third-party code. Use trusted packages and tools. The command does not initialize, restore, build or run the user application. On the small `shapes` package of P16, the runs took about 0.6 s each. The rows give input conventions, parameter bounds, `raises`, conditions, result origins and deprecation information. Cache a failed document as well as a successful one by resolved package path for this invocation while version, search inputs and contents remain unchanged. Invalidate on a changed identity. Preserve the first underlying import error. A wildcard adds no constraint to the other version bounds in §2.
 
 What it does not have, and what follows:
 
@@ -183,11 +183,11 @@ Use shared part 24, Supply over selected closed applications in first provider-u
 | CallRule | Apply the supplied rule to the indicated input or numbered place. Match stated, later, overlapping, refusal and kernel uses to a capable provider. Absence gives no additional promise. |
 | ResultOrigin | Preserve Leaf, Common and Subtree paths at their stated extent and input depth. Use the separate receiver numbering of shared part 0, ResultOrigin. Keep the actual loan or carried right. |
 
-**One positional match.** Apply §5 to each selected application. Skip defaulted keyword-only inputs. Reject required ones, positional attempts to fill one and unresolved ties. Check modes, result, constraints, effects, loop, state and callbacks. Preserve provider identity across reexports.
+**One positional match.** Apply §5 to each selected application. Skip defaulted keyword-only inputs. Reject required ones and positional attempts to fill one. For a described import prefer the identical form over a conversion and publish each input form once in declaration order. For a native implementation require a single match as in §8. Check modes, result, constraints, effects, loop, state and callbacks. Preserve provider identity across reexports.
 
 **Where a name is.** A program writes `std.math`, and the function is in `std.math.math`. `mojo doc` does not say which names a package passes on. So a name is looked for in the module itself, then in the modules directly inside. If several of these have it, it is left out. The output imports it from the module that defines it.
 
-**Errors.** Enter the native handler after argument preparation. Forward `Failure` with origin and notification state. Otherwise use `fromnative` at arrival for shared part 0, Foreign results. A provider that cannot supply the message gives `MOJO_LINK` at the use.
+**Errors.** Enter the native handler after argument preparation. Forward `Failure` with origin and notification state. Otherwise use `fromnative` at arrival for shared part 0, Foreign results. Use the message when available. Only for a messageless error use the compile-time Mojo type name, as for a native `Opaque` with no payload.
 
     var value: Int64
     try:
