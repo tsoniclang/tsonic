@@ -171,6 +171,7 @@ allow("program/rows/outline", "Outline Spot");
 allow("program/rows/operands", "Operands");
 allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots");
 allow("program/reads/read-rule", "Placement Original Moment");
+allow("program/reads/construction", "construction Construction Store");
 allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
 allow("program/types/type-contents", "TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement");
@@ -200,7 +201,7 @@ const fields = new Map([
         interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
-        live frame uses conversion request prefix state project blockCount startCount routeCount actionCount releaseCount remainingCount
+        live frame uses conversion request prefix blockCount startCount routeCount actionCount releaseCount remainingCount
         replacementCount flagCount changeCount exitCount proofCount closingCount waitingCount supportCount livePlaceCount
         frameRowCount deliveryCount useCount prefixRowCount sourceCount`)],
     ["Body", words(`inputs captures result root rootScope error row operation at slot place step taken member capture element

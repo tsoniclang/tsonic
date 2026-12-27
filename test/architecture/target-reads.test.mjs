@@ -49,6 +49,8 @@ test("part 24 denies private constructors, table access and changes through alia
 
 test("part 24 rejects release-list matching and missing required facts treated as false", () => {
     const reader = 'import type { Verified } from "@core/bodies/verified"; function read(body: Verified) {';
+    assert.throws(() => check(reader + 'return body.state;}'), /Verified.state/);
+    assert.throws(() => check(reader + 'return body.project;}'), /Verified.project/);
     assert.throws(() => check(reader + 'return body.facts.lists.at(0) === body.facts.lists.at(1);}'), /Verified.facts/);
     assert.throws(() => check(reader + 'const selected = body.reached(0); return selected ?? false;}'), /required/);
     assert.throws(() => check(reader + 'return body?.reached(0) || false;}'), /required/);

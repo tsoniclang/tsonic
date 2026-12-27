@@ -55,18 +55,31 @@ export class Support implements ImplicitlyCopyable {
     }
 }
 
-class DeliveryKind implements ImplicitlyCopyable {
-    readonly label: string;
+class DeliveredValue implements ImplicitlyCopyable {}
+class DeliveredError implements ImplicitlyCopyable {}
+class NextRequest implements ImplicitlyCopyable {}
+class Exhausted implements ImplicitlyCopyable {}
 
-    constructor(label: string) { this.label = label; }
-    same(other: DeliveryKind): boolean { return this.label === other.label; }
+type Delivery = DeliveredValue | DeliveredError | NextRequest | Exhausted;
+
+class DeliveryKind implements ImplicitlyCopyable {
+    private readonly form: Delivery;
+
+    constructor(form: Delivery) { this.form = form; }
+
+    same(other: DeliveryKind): boolean {
+        if (is<DeliveredValue>(this.form)) return is<DeliveredValue>(other.form);
+        if (is<DeliveredError>(this.form)) return is<DeliveredError>(other.form);
+        if (is<NextRequest>(this.form)) return is<NextRequest>(other.form);
+        return is<Exhausted>(other.form);
+    }
 }
 
 export type { DeliveryKind };
-export const frameValue = new DeliveryKind("Value");
-export const frameError = new DeliveryKind("Error");
-export const frameRequest = new DeliveryKind("Request");
-export const frameExhausted = new DeliveryKind("Exhausted");
+export const frameValue = new DeliveryKind(new DeliveredValue());
+export const frameError = new DeliveryKind(new DeliveredError());
+export const frameRequest = new DeliveryKind(new NextRequest());
+export const frameExhausted = new DeliveryKind(new Exhausted());
 
 export class FrameDelivery implements ImplicitlyCopyable {
     readonly kind: DeliveryKind;
