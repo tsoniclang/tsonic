@@ -425,6 +425,7 @@ The following files have these particular obligations. The check of each branch 
 | `syntax/statements.json` | missing tokens and reserved bindings in statements |
 | `syntax/import-aliases.json` | aliases formed from names that are also keywords |
 | `unions/disjunctions.json` | both branches of a disjunction of presence tests |
+| `unions/value-cases.json` | [Part 20 `5](20-records-and-patterns.md#5-switch) on flat switches with 1,000 integer cases and 1,000 text cases. Call each program at the first, middle, last and default arms. |
 
 ## [2. Format of a file](details/12-case-format.md#2-format-of-a-file)
 
