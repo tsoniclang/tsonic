@@ -156,3 +156,21 @@ export function f(c: boolean): void {
         "a = new K(); if (c) move(a);",
     ]) assert.equal(observed(head + tail + "}", () => true), true, tail);
 });
+
+test("a failed iterator end on a resumed throw has no displaced return", () => {
+    const text = `
+function* items(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("close"); }
+}
+function check(n: int32): void { if (n > 9) throw new Error("check"); }
+export function run(n: int32): int32 {
+    try {
+        for (const item of items()) {
+            try { try { return item; } finally { check(n); } }
+            finally { check(4); }
+        }
+    } catch {}
+    return 3;
+}`;
+    assert.equal(observed(text, api.resumedFailure), true);
+});

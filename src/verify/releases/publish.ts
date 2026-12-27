@@ -153,7 +153,7 @@ export class Publication {
     private failure(this: mut<Publication>, section: Section, id: ActionId, suffix: ActionId | null): Answer {
         const target = section.failure;
         if (target === null) throw new Error("No transfer for a fallible end");
-        const context = this.graph.context(section.point);
+        const context = this.graph.actionContext(this.facts, section.point);
         const start = this.facts.starts.add(new Start(new FailedEnd(id), context.waiting, context.closing));
         this.failed.add(section.scope.position, start);
         const route = new Id<Route>(this.graph.count() + rowCount(this.cuts));

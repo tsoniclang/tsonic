@@ -234,6 +234,18 @@ export class Routes {
     at(position: uint32): Transfer { return rowAt(this.transfers, position); }
     context(point: uint32): Context { return this.frames.get(this.points.frame(point)); }
 
+    private restored(facts: Facts, id: WaitingId): Context {
+        const row = facts.waiting.at(id);
+        return new Context(row.parent, row.closing);
+    }
+
+    // A saved route can outlive the caller's pending return. Its actions
+    // start in exactly the context restored by the finalizer's normal exit.
+    actionContext(facts: Facts, point: uint32): Context {
+        if (this.points.phase(point) !== resuming) return this.context(point);
+        return this.restored(facts, this.pushed(this.points.site(point)));
+    }
+
     private incoming(point: uint32): uint32 {
         if (this.points.incoming(point) === 0) throw new Error("Departure without an origin");
         return this.points.predecessor(point, 0);
@@ -342,10 +354,7 @@ export class Routes {
     private ordinary(this: mut<Routes>, facts: mut<Facts>, point: uint32, start: StartId, to: Destination): void {
         let arrival = this.context(point);
         if (is<Finalizer>(to)) arrival = new Context(to.waiting, facts.waiting.at(to.waiting).closing);
-        if (is<ResumeWaiting>(to)) {
-            const row = facts.waiting.at(to.waiting);
-            arrival = new Context(row.parent, row.closing);
-        }
+        if (is<ResumeWaiting>(to)) arrival = this.restored(facts, to.waiting);
         this.route(facts, new Transfer(point, new Normal(), to, arrival, start));
     }
 
