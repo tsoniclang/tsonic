@@ -360,3 +360,28 @@ test("kernel demand names the first selected launch before Rust provider lookup"
         assert.equal(diagnostic.site.start, first);
     }
 });
+
+test("a chain keeps later tests after the preceding false edge and rejoins once", () => {
+    const { project, diagnostic } = emit(`
+function later(k: int32): boolean {
+    if (k === 0 || k === 3) throw new Error("late");
+    return k === 1;
+}
+export function pick(k: int32): int32 {
+    let value: int32 = 0;
+    if (k === 0) value = 99;
+    else if (later(k)) value = 42;
+    else value = 5;
+    return value + 1;
+}`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    assert.match(body, /'(choice\d+): \{[\s\S]*?break '\1;[\s\S]*?break '\1;/);
+    runClient(project, `
+fn main() {
+    assert_eq!(library::pick(0).unwrap(), 100);
+    assert_eq!(library::pick(1).unwrap(), 43);
+    assert_eq!(library::pick(2).unwrap(), 6);
+    assert!(library::pick(3).is_err());
+}`);
+});

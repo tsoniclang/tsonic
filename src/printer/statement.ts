@@ -5,7 +5,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { quote } from "./words.js";
-import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -85,7 +85,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         if (manual) out.text(") }");
     } else if (is<Evaluate>(row)) expression(out, tree, row.value);
     else if (is<Return>(row)) returned(out, tree, row);
-    else if (is<Branch>(row)) return branch(out, tree, row);
+    else if (is<Branch | Choice>(row)) return branch(out, tree, row);
     else if (is<Repeat>(row)) return repeat(out, tree, row);
     else if (is<Jump>(row)) {
         out.text(row.target);
@@ -422,7 +422,13 @@ function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
 
 // Rust checks initialization on both edges of even a literal if.
 // A literal has no effects and the verifier may have omitted the other arm.
-function branch(out: mut<Writer>, tree: Tree, row: Branch): void {
+function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
+    if (is<Choice>(row)) {
+        out.text("'choice");
+        out.text(decimal(row.label));
+        out.text(": ");
+        return block(out, tree, row.body);
+    }
     const test = tree.expressions.at(row.test);
     if (is<Literal>(test) && test.type.name === "bool") {
         return block(out, tree, test.low === 0 ? row.no : row.yes);
@@ -431,6 +437,7 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch): void {
     expression(out, tree, row.test);
     out.text(" ");
     block(out, tree, row.yes);
+    if (row.no.count === 0) return;
     out.text(" else ");
     block(out, tree, row.no);
 }

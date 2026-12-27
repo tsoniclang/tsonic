@@ -54,6 +54,16 @@ export class Return implements ImplicitlyCopyable {
     }
 }
 
+export class Choice implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly body: Block;
+
+    constructor(label: uint32, body: Block) {
+        this.label = label;
+        this.body = body;
+    }
+}
+
 export class Branch implements ImplicitlyCopyable {
     readonly test: Id<Expression>;
     readonly yes: Block;
@@ -111,6 +121,10 @@ export class Jump implements ImplicitlyCopyable {
         this.label = label;
         this.target = target;
     }
+}
+
+export function exitChoice(label: uint32): Jump {
+    return new Jump(label, "break 'choice");
 }
 
 export function exitLoop(label: uint32): Jump {
@@ -412,7 +426,7 @@ export class PinnedFrame implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Depart | Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = Choice | Depart | Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

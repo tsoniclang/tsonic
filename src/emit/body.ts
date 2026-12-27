@@ -23,7 +23,7 @@ import type { Block } from "@core/storage/block";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { Assign, FilledObject, EmptyObject, Branch, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, type Statement } from "../tree/statement.js";
+import { Assign, FilledObject, EmptyObject, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -77,7 +77,12 @@ export class Writer {
             const empty = boundary(code, this.scope(number), number);
             this.ending.paths(tree, empty, false, out);
         }
-        for (let i: uint32 = 0; i < block.count; i += 1) {
+        return this.rows(tree, program, block, block.count, out);
+    }
+
+    private rows(tree: mut<Tree>, program: Program, block: Block, count: uint32, out: mut<IdList<Statement>>): Refusal | null {
+        const code: borrow<Verified> = this.ending.code;
+        for (let i: uint32 = 0; i < count; i += 1) {
             const id = code.body.operation(block, i);
             if (!code.reached(id)) continue;
             const row = code.body.row(id);
@@ -178,32 +183,80 @@ export class Writer {
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op)) return transfer(tree, this.frame, program, code, op);
         if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
         if (is<Protect>(op)) return this.protectedBlock(tree, program, code, id, op);
-        if (!is<Choose>(op) && !is<Loop>(op)) return null;
+        if (is<Choose>(op)) return this.choices(tree, program, code, id);
+        if (!is<Loop>(op)) return null;
         let first = new IdList<Statement>();
         let second = new IdList<Statement>();
-        if (is<Choose>(op)) {
-            const yes = starts(code, id, wayYes);
-            const no = starts(code, id, wayNo);
-            if (yes.count() === 0) this.ending.stop(tree, first);
-            else this.ending.paths(tree, yes, false, first);
-            if (no.count() === 0) this.ending.stop(tree, second);
-            else this.ending.paths(tree, no, false, second);
-        }
         const number = this.outline.inside(id);
-        const left = this.write(tree, program, is<Choose>(op) ? op.yes : op.body, number, first);
+        const left = this.write(tree, program, op.body, number, first);
         if (left !== null) return left;
-        const right = this.write(tree, program, is<Choose>(op) ? op.no : op.step, this.sibling(number), second);
+        const right = this.write(tree, program, op.step, this.sibling(number), second);
         if (right !== null) return right;
         const a = tree.block(first);
         const b = tree.block(second);
-        if (is<Loop>(op)) {
-            const loop = new Repeat(op.mark.position, a, b, traversal(tree, this.frame, program, code, id));
-            const source = this.frame.layout.rounds.source(this.frame.uses.body, id);
-            return source === 0 ? loop : tree.visit(this.frame.first + source - 1, loop);
+        const loop = new Repeat(op.mark.position, a, b, traversal(tree, this.frame, program, code, id));
+        const source = this.frame.layout.rounds.source(this.frame.uses.body, id);
+        return source === 0 ? loop : tree.visit(this.frame.first + source - 1, loop);
+    }
+
+    private following(code: Verified, block: Block): OperationId | null {
+        if (block.count === 0) return null;
+        const id = code.body.operation(block, block.count - 1);
+        return code.reached(id) && is<Choose>(code.body.row(id).operation) ? id : null;
+    }
+
+    private rejoin(code: Verified, arm: Block, ends: IdList<Statement>, out: mut<IdList<Statement>>): boolean {
+        if (arm.count !== 0 && !code.completes(code.body.operation(arm, arm.count - 1))) return false;
+        // Completed visits the inner choices first. The enclosing writer
+        // supplies the completed edge of the first choice after the label.
+        for (let i = ends.count(); i > 0; i -= 1) out.append(ends.at(i - 1));
+        return true;
+    }
+
+    // Keep the false edge and its preparation in the enclosing block.
+    // A taken branch skips the remaining tests even when its body rejoins.
+    private choices(tree: mut<Tree>, program: Program, code: Verified, first: OperationId): Statement | Refusal | null {
+        let id = first;
+        let chain = new IdList<Statement>();
+        let ends = new IdList<Statement>();
+        const empty = tree.block(new IdList<Statement>());
+        while (true) {
+            const op = code.body.row(id).operation;
+            if (!is<Choose>(op)) return null;
+            const yes = starts(code, id, wayYes);
+            const no = starts(code, id, wayNo);
+            let takenArm = new IdList<Statement>();
+            let other = new IdList<Statement>();
+            if (yes.count() === 0) this.ending.stop(tree, takenArm);
+            else this.ending.paths(tree, yes, false, takenArm);
+            if (no.count() === 0) this.ending.stop(tree, other);
+            else this.ending.paths(tree, no, false, other);
+            const number = this.outline.inside(id);
+            const left = this.write(tree, program, op.yes, number, takenArm);
+            if (left !== null) return left;
+            const next = this.following(code, op.no);
+            const right = next === null
+                ? this.write(tree, program, op.no, this.sibling(number), other)
+                : this.rows(tree, program, op.no, op.no.count - 1, other);
+            if (right !== null) return right;
+            const condition = operand(tree, this.frame, program, code, op.test);
+            if (condition === null) return null;
+            if (next === null && id.same(first)) return new Branch(condition, tree.block(takenArm), tree.block(other));
+            if (!id.same(first)) {
+                const steps = this.ending.block(tree, starts(code, id, wayCompleted), false);
+                if (steps !== null && steps.count !== 0) ends.append(tree.addStatement(new Group(steps)));
+            }
+            if (yes.count() !== 0 && this.rejoin(code, op.yes, ends, takenArm)) {
+                takenArm.append(tree.addStatement(exitChoice(first.position)));
+            }
+            if (next === null && no.count() !== 0) this.rejoin(code, op.no, ends, other);
+            const body = tree.block(takenArm);
+            chain.append(tree.addStatement(new Branch(condition, body, empty)));
+            for (let i: uint32 = 0; i < other.count(); i += 1) chain.append(other.at(i));
+            if (next === null) return new Choice(first.position, tree.block(chain));
+            id = next;
+            this.prefixes.prepare(tree, this.frame, code, id, chain);
         }
-        const condition = operand(tree, this.frame, program, code, op.test);
-        if (condition === null) return null;
-        return new Branch(condition, a, b);
     }
 
     private advance(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, op: Advance): Statement | Refusal {
