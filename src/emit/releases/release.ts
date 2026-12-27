@@ -4,7 +4,7 @@ import { Value } from "@core/bodies/ways";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, type mut } from "@platform/core";
 import { runtimeTakefrom } from "../../runtime/catalog.js";
-import { If } from "../../tree/statement.js";
+import { Evaluate, If, type Statement } from "../../tree/statement.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { endKnown } from "../types/environment.js";
 import { ending } from "./ending.js";
@@ -41,6 +41,23 @@ export function throwsNative(source: Source, step: Release | Lose): boolean {
     return source.layout.releasing.throws(step.type) && source.code.end(step.place) === null;
 }
 
+// A plain end after an actual pause can reach the same exit as a path
+// without the pause. Keep knows if that occupant still needs reclaiming.
+function disposal(frame: mut<Frame>, source: Source, step: Release, ready: ExpressionId | null): Statement {
+    if (ready === null && step.plain && !source.layout.releasing.requiresPlan(step.type)) {
+        const place = source.place(step.place);
+        const root = place.root;
+        if (place.steps.count === 0 && is<Id<Slot>>(root)) {
+            const keeper = frame.trackedSpace(root);
+            if (keeper !== null) return new Evaluate(method0(frame.link.tree, keeper, "empty"), true);
+        }
+    }
+    const value = ready === null ? owner(frame, source, step) : method0(frame.link.tree, ready, "take");
+    const loop = frame.loop;
+    const known = frame.link.layout.releasing.throws(step.type) ? source.code.end(step.place) : null;
+    return known === null ? ending(frame.link, step.type, value, loop) : endKnown(frame.link, known, value, loop);
+}
+
 export function release(frame: mut<Frame>, source: Source, flags: Flags, id: ActionId, step: Release | Lose): void {
     if (is<Lose>(step)) {
         flags.apply(frame, id);
@@ -66,10 +83,7 @@ export function release(frame: mut<Frame>, source: Source, flags: Flags, id: Act
     }
     if (guard !== null) frame.enter();
     flags.apply(frame, id);
-    const value = ready === null ? owner(frame, source, step) : method0(frame.link.tree, ready, "take");
-    const loop = frame.loop;
-    const known = frame.link.layout.releasing.throws(step.type) ? source.code.end(step.place) : null;
-    const call = known === null ? ending(frame.link, step.type, value, loop) : endKnown(frame.link, known, value, loop);
+    const call = disposal(frame, source, step, ready);
     frame.statement(call);
     if (guard !== null) {
         const body = frame.leave();

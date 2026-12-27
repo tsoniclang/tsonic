@@ -73,7 +73,7 @@ export function store(frame: mut<Frame>, source: Source, homes: Homes, slot: Slo
     frame.statement(new Variable(binding, type, empty));
     const name = reference(frame.link.tree, binding);
     const held = heldAs(frame.link, row.type, row.content);
-    frame.bindSpace(slot, name, held);
+    frame.bindSpace(slot, name, held, homes.keeps(slot));
 }
 
 function fill(frame: mut<Frame>, slot: SlotId, given: ExpressionId): void {

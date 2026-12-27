@@ -57,7 +57,7 @@ function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
         const field = frame.field(inputName(source.wanted(slot)) ?? "part", inside, empty);
         if (field === null) throw new Error("A body that waits without a frame");
         const held = heldAs(frame.link, row.type, row.content);
-        frame.bindSpace(slot, field, held);
+        frame.bindSpace(slot, field, held, plan.homes.keeps(slot));
         frame.fields.stores(slot);
     }
 }

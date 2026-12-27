@@ -129,6 +129,7 @@ export class Frame {
     private variables: Uint32Vector;
     // By slot: one more than the expression of its `Space` or `Keep`, or zero.
     private spaces: Uint32Vector;
+    private tracked: Uint32Vector;
     private statements: IdList<Statement>;
     // A text can be lent in several branches. Its String has one place in the enclosing body.
     private texts: PairIndex;
@@ -157,6 +158,7 @@ export class Frame {
         this.current = new Id<OperationRow>(0);
         this.variables = zeros(slots);
         this.spaces = zeros(slots);
+        this.tracked = zeros(slots);
         this.statements = new IdList<Statement>();
         this.texts = new PairIndex();
         this.first = new IdList<Statement>();
@@ -193,7 +195,8 @@ export class Frame {
     }
 
     // A slot in a `Space` or in a `Keep`: a variable, or a field of a frame.
-    bindSpace(this: mut<Frame>, slot: SlotId, space: ExpressionId, held: Held): void {
+    bindSpace(this: mut<Frame>, slot: SlotId, space: ExpressionId, held: Held, keep: boolean): void {
+        if (keep) this.tracked.replace(slot.position, 1);
         this.spaces.replace(slot.position, space.position + 1);
         const inside = method0(this.link.tree, space, "at");
         const place = behind(this.link.tree, inside, held);
@@ -204,6 +207,11 @@ export class Frame {
     space(slot: SlotId): ExpressionId | null {
         const space = this.spaces.at(slot.position);
         return space === 0 ? null : new Id<Expression>(space - 1);
+    }
+
+    // A Keep alone can discharge a storage end after a suspension emptied it.
+    trackedSpace(slot: SlotId): ExpressionId | null {
+        return this.tracked.at(slot.position) === 0 ? null : this.space(slot);
     }
 
     variable(slot: SlotId): ExpressionId {

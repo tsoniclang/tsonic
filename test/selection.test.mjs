@@ -228,6 +228,19 @@ test("an optional record containing only a native handle ends as a whole at its 
     assert.match(body, /struct Box\(Movable\):/);
 });
 
+test("an owner with only native storage remaining is reclaimed once at a wait or at the shared exit", () => {
+    const program = checked('import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } '
+        + 'async function tick(): Task<void> {} '
+        + 'export async function run(key: Key, pause: boolean): Task<void> { const box = new Box(key); if (pause) await tick(); }',
+        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+    const options = select(program);
+    api.linkClass(options, "edge#Key", "native", "Key");
+    const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /var box: Keep\[Box\] = Keep\[Box\]\(\)/);
+    assert.doesNotMatch(text, /box\.take\(\)/);
+    assert.match(text, /box\.empty\(\)/);
+});
+
 test("the native type's own declared traits participate in bounds", () => {
     const program = checked('import { inspect, Key } from "./edge"; export function run(): uint32 { return inspect<Key>([]); }',
         input("edge", "export declare class Key implements ImplicitlyCopyable {} export declare function inspect<T>(items: T[]): uint32;",
