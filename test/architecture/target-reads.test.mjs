@@ -199,3 +199,20 @@ test("part 24 permits the selected kernel plan and loan nodes only for reading",
     assert.throws(() => check('import { collectDemand } from "@program/targets/selection/demand";'), /selection\/demand/);
     assert.throws(() => check('import { LoanNodes } from "@program/loans/nodes";'), /LoanNodes/);
 });
+
+test("reader and output utilities belong to the target command alone", () => {
+    const reader = `
+        import type { Constant } from "@command/project/answer";
+        import { ListValue, TextValue, WordValue } from "@command/package/metadata";
+        import { realFolder } from "@command/package/sources";
+        import { input as bytes } from "@mojo/bytes";
+    `;
+    const command = text => checkTargetReads(new Map([["command/reader.mojo.ts", text]]));
+    command(reader);
+    assert.throws(() => checkTargetReads(new Map([["command/other.ts", reader]])), /mojo\/bytes.input/);
+    assert.throws(() => check(reader), error =>
+        ["Constant", "ListValue", "TextValue", "WordValue", "realFolder", "mojo/bytes.input"].every(name => error.message.includes(name)));
+    assert.throws(() => command('export { realFolder } from "@command/package/sources";'), /sources.realFolder/);
+    assert.throws(() => command('import { other } from "@mojo/bytes";'), /bytes.other/);
+    assert.throws(() => command('import { programModules } from "@index";'), /index.programModules/);
+});

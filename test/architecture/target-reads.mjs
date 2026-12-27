@@ -319,7 +319,15 @@ function specifierOf(node) {
         (ts.isIdentifier(node.expression) && node.expression.text === "require"))) return node.arguments[0];
 }
 
-function checkImport(node, checker, fail) {
+// Command inputs are used to read native declarations and to name output files.
+// They do not grant a writer any additional access to the checked program.
+const commandInputs = new Map([
+    ["command/project/answer", words("Constant")],
+    ["command/package/metadata", words("ListValue TextValue WordValue")],
+    ["command/package/sources", words("realFolder")],
+]);
+
+function checkImport(node, checker, fail, file) {
     const specifier = specifierOf(node);
     if (!specifier) return;
     if (!ts.isStringLiteralLike(specifier)) return fail(node, "nonliteral dependency");
@@ -331,7 +339,12 @@ function checkImport(node, checker, fail) {
     const names = namesOf(node);
     if (names.length === 0) return fail(node, "named imports required for @" + path);
     for (const name of names) {
-        if (!modules.get(path)?.has(name)) fail(node, "unlisted @" + path + "." + name);
+        if (modules.get(path)?.has(name)) continue;
+        if (ts.isImportDeclaration(node) && file.startsWith("command/")) {
+            if (commandInputs.get(path)?.has(name)) continue;
+            if (file === "command/reader.mojo.ts" && path === "mojo/bytes" && name === "input") continue;
+        }
+        fail(node, "unlisted @" + path + "." + name);
     }
 }
 
@@ -409,8 +422,8 @@ function required(checker, expr, seen = new Set()) {
     return owners(checker, expr.expression).some(owner => /^(core|program)\//.test(owner.path)) || required(checker, expr.expression, seen);
 }
 
-function use(checker, node, fail) {
-    checkImport(node, checker, fail);
+function use(checker, node, fail, file) {
+    checkImport(node, checker, fail, file);
     if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
         for (const {path, name} of owners(checker, node.expression)) {
             if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)
@@ -442,8 +455,9 @@ export function checkTargetReads(files, root = process.cwd()) {
             const position = source.getLineAndCharacterOfPosition(node.getStart(source));
             problems.push(relative(root, source.fileName) + ":" + (position.line + 1) + " " + message);
         }
+        const file = relative(root, source.fileName).replaceAll(sep, "/");
         function visit(node) {
-            use(checker, node, fail);
+            use(checker, node, fail, file);
             ts.forEachChild(node, visit);
         }
         visit(source);
