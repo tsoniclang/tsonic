@@ -4,7 +4,7 @@
 
 **After publication.** Use P0 `External` and P24 selected applications. A checked condition adds no wrapper. Use the supplied callbacks, passing modes and origins.
 
-Select a binding by rules id and validate the actual closed application. Use `mayFail` at entry, `executionMayFail` for later delivery and `closeMayFail` at disposal. Keep the declared return and thread behavior, including a nonreturning use. An unsupported reason or missing capability gives JS_CAPABILITY at the use. Never skip a needed observation because entry cannot throw.
+Select a binding by rules id and validate the actual closed application. Use `mayFail` at entry, `executionMayFail` for later delivery and `closeMayFail` at disposal. Keep the declared return and thread behavior, including a nonreturning use. Only a missing required capability gives JS_CAPABILITY at the use. Never skip a needed observation because entry cannot throw.
 
 Use normalWrite or failureWrite on the corresponding exit. None needs no write back, Contents needs a live referent and Replace the writable location. Respect retained and plain passing. AboveMinimum and Residual name preconditions already checked. Text, Number and Truth allowed values add no JS dispatch. Read callback rules by receiver or argument and any numbered place. Keep a later callback alive. Validate overlapping use against the provider, respect a refusal and use the kernel rule below. An unstated rule grants nothing extra.
 
@@ -372,7 +372,7 @@ It is used for every call and wherever the program uses the function as a value.
 
 For `render.ts` the native file is `render.mjs` beside it, or in the place that `native` in `tsonic.json` names. Each function has the export with its name. Overloads share one export. The rules are in `render.rules.json` ([part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md), section 4).
 
-**The exports.** For selected native files resolve the requested binding statically from parsed modules. Follow explicit re-exports first, then star exports excluding default. Track module and name to terminate cycles. Merge identical defining bindings. Reject missing files, ambiguity, missing or unprovable exports with `JS_PROVIDER` at the declaration before output. Never execute a module.
+**The exports.** For selected native files resolve the requested binding statically from parsed modules. Follow explicit re-exports first, then star exports excluding default. Track module and name to terminate cycles. Merge identical defining bindings. Report missing files, ambiguity and missing exports with `JS_PROVIDER` at the declaration before output. An opaque provider still has its declared contract. Never execute a module.
 
 **The import** (B9 in part 13). The output refers to the file in place. `pathTo` and `named` in `reader.mjs` make the text, and `planned` for the file of this package that its own first build has not put in its place yet:
 
@@ -392,7 +392,7 @@ A path or a name has the form of a URL. A native file is loaded when the output 
 
     export class Point { constructor(x, y) { this.x = x; this.y = y; } static sum(point) { return point.x + point.y; } }
 
-`point.sum()` becomes `Point.sum(point)`. Require the static method at the resolved defining class or report `JS_PROVIDER` at the declaration. Resolve aliases and re-exports before indexing methods, including `export { Local as Point }` before Local’s declaration. Ignore unrelated unexported classes.
+`point.sum()` becomes `Point.sum(point)`. Report a missing static method on a known closed provider with `JS_PROVIDER` at the declaration. An inherited or dynamically installed static method satisfies the same contract. Resolve aliases and re-exports before indexing methods, including `export { Local as Point }` before Local’s declaration. Ignore unrelated unexported classes.
 
 **Owners.** A native Owner is the provider's resource. Use P0 layouts and `cleanup` for fields, completion and end. A private field describes internal storage. Do not synthesize a field access. Validate public fields at the declaration. A plain storage end uses GC. Invoke the supplied hook and cleanup for a visible end. Explicit finish uses its selected call.
 
@@ -432,7 +432,7 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 
 **A class of the program is passed on as it is,** also if it contains bytes or a task. Its form is not promised. So a function of the library that wants to give such an object to its native file gives it the fields as inputs, or a record type.
 
-**Native fields.** Check the provider description against every public field's spelling, type and write access, including frozen fields. Report a missing or mismatched field at the field declaration. If the provider cannot establish its public layout report JS_PROVIDER there. Never run a wrapper to inspect a sample value.
+**Native fields.** The native declaration describes spelling, type and write access, including frozen fields. Check any supplied field links against it. Report a missing required link or a mismatch at the field declaration with JS_PROVIDER. A constructor may create fields directly. Never run a wrapper to inspect a sample value.
 
 **Backing and lifetime.** Pass an authorized changing view of `xs.slice(a,b)` as exactly the selected bytes or `{data,start,count}`. No access to spare capacity. Never substitute a copied value where the declaration promises retained identity or visible writes. Require a suitable handle or a compatible binding for such a promise. For an opaque npm input with no such promise keep the declared copy boundary. Never infer retention from the returned JS object. Keep each retained callback in the registering thread's native registration until detach and last invocation.
 

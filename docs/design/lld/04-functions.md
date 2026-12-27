@@ -299,7 +299,7 @@ Use P0 “Language faults” and “Results” with native Unicode RegExp.
 
 Implement P0 `Swap` and `Rewrite` families by appending original spans and literal or callback text. Keep the search cursor separate from the output position. Follow `Divide` with a piece cursor. Native substitution strings and native split with captures would change results.
 
-**Reader.** Use the same pattern reader for dynamic arguments as for literals. Only compile a checked pattern. No host exception text can replace the reader's first reason. Refuse a required unsupported engine feature at its use.
+**Reader.** Use the same pattern reader for dynamic arguments as for literals. Only compile a checked pattern. No host exception text can replace the reader's first reason. Use the engine for the entire checked pattern vocabulary.
 
 ## 14. Tests
 
