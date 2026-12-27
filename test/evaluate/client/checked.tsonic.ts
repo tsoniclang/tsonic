@@ -18,7 +18,7 @@ import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from ".
 import { ModuleKey } from "../../../src/source/project.js";
 import { Span } from "../../../src/source/span.js";
 import type { Types } from "../../../src/types/formation/formation.js";
-import type { Input, TypeId } from "../../../src/types/rows/type-rows.js";
+import type { Input, TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { Effects, Escaped } from "../../../src/verify/effects/effects.js";
 import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
     type OriginPromise, Placing } from "../../../src/verify/state/evidence.js";
@@ -72,6 +72,7 @@ class Answers implements Evidence {
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     obliged(type: TypeId): Span | null { return null; }
     stores(target: Target): boolean { return false; }
+    errorType(): TypeId { return new Id<TypeRow>(0); }
     delayed(type: TypeId): boolean { return false; }
     unreliable(type: TypeId): boolean { return false; }
     doubtful(type: TypeId): boolean { return false; }

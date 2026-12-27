@@ -176,7 +176,7 @@ allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
 allow("program/targets/selection/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
-allow("program/targets/callers", "startsTask uses");
+allow("program/targets/callers", "startsTask uses Reached");
 allow("program/targets/outside", "Outside");
 allow("program/targets/control/frames", "Frames makerOf frameBody");
 allow("program/targets/control/stays", "Stays");
@@ -189,7 +189,7 @@ allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing releasedElement");
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout

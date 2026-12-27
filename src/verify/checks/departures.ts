@@ -549,7 +549,7 @@ function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean
         if (!starts.list(facts, blocks, checked.starts(id), id)) return false;
         const op = rows.operations.at(id).operation;
         if (checked.completes(id) && !starts.has(1, i)) return false;
-        if (checked.fails(id) && !starts.has(2, i)) return false;
+        if (checked.fails(id) && !is<Leave>(op) && !starts.has(2, i)) return false;
         if (is<Leave>(op) && !starts.has(4, i)) return false;
         if (is<Choose>(op) && (!starts.has(5, i) || !starts.has(6, i))) return false;
         if (is<Advance>(op) && !starts.has(7, i)) return false;

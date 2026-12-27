@@ -1,10 +1,13 @@
+import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Fillers } from "../../core/bodies/fillers.js";
 import { Place, type Step } from "../../core/storage/place.js";
-import type { Slot } from "../../core/storage/slot.js";
+import { localSlot, Slot } from "../../core/storage/slot.js";
+import { rootScope } from "../../core/storage/marks.js";
+import { ownedPassing } from "../../types/rows/type-rows.js";
 import { Facts, neverFails, type Outcome, releaseFailureOnly, Verified, writtenFailurePossible } from "../../core/bodies/verified.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -25,7 +28,9 @@ import { Loans } from "./loans.js";
 import { Ownership } from "./ownership.js";
 import { solveComparisons } from "../places/overlap.js";
 import { checkComparisons, requestComparisons } from "./scan.js";
-import { publish } from "../releases/publish.js";
+import { Publication } from "../releases/publish.js";
+import { Routes } from "../releases/routes.js";
+import { fillPrefixes } from "../places/prefixes.js";
 import { lends } from "../obligations/quiet.js";
 import { crossed } from "../releases/retention.js";
 import type { State } from "../state/state.js";
@@ -109,7 +114,17 @@ function checkSuspensions(course: Course, owners: Ownership, suppliers: Supplier
 }
 
 // The places that the facts name and that the body does not have yet. Null if there are no facts.
-function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): List<NewPlace> | null {
+class Published {
+    readonly error: boolean;
+    readonly places: List<NewPlace>;
+
+    constructor(error: boolean, places: owned<List<NewPlace>>) {
+        this.error = error;
+        this.places = move(places);
+    }
+}
+
+function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): Published | null {
     const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
     if (conditions === null) return null;
@@ -131,9 +146,14 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (survivors === null) return null;
     crossed(handover, rule.records, survivors);
     relate(handover.threads, handover.owner, rule.records, outcomes, new Reading(course, suppliers));
-    const places = publish(rule.records, outcomes, survivors, facts);
+    const error = new Id<Slot>(course.body.slotCount());
+    let routes = new Routes(rule.records, error, facts);
+    routes.build(facts, outcomes);
+    let publisher = new Publication(rule.records, routes, outcomes, facts, rule.fallible);
+    publisher.run(survivors, handover.uses);
+    const places = move(publisher).finish();
     facts.ends = move(fallible).takeEnds();
-    return move(places);
+    return new Published(routes.needsError, move(places));
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
@@ -156,6 +176,8 @@ export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, 
     let facts = new Facts(status.written ? writtenFailurePossible : status.fails ? releaseFailureOnly : neverFails);
     const places = analyse(new Course(body, effects, evidence, askRight), handover, facts, reports);
     if (places === null) return null;
-    addPlaces(body, places);
+    addPlaces(body, places.places);
+    if (places.error) body.error = body.rows.slots.add(new Slot(localSlot, evidence.errorType(), ownedPassing, null, rootScope()));
+    fillPrefixes(body, facts);
     return new Verified(move(body), move(facts));
 }

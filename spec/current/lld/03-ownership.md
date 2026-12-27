@@ -21,6 +21,8 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/obligations/holdings | Reading and changing the state of a subject and its parts, and the first hole | Findings |
 | verify/places/records | What the rule and the releases of one body share | The walk |
 | verify/places/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
+| verify/releases/changes | Publish occupancy and field order changes at each start or action | Establishing order and deciding ownership |
+| verify/releases/routes | Project the matched flow points to starts, pending transfers and destinations | Ownership and action order |
 | verify/releases/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
 | verify/state/storage | The regions and cells of one body: types, shared cells below arrays and unions, where a path stops | Loans |
 | verify/state/inside | The places that a loan from a call can refer to, and the cells in them | Which types fit |
