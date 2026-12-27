@@ -333,7 +333,7 @@ The Rust index maps selected identities to paths, native bindings and Rust spell
 
 ## 3. What is read from Program
 
-Borrow rows through selection readers for this output. Qualify local ids by body. Preserve ids across layout sharing.
+Pass ByName for project roots and ById for numbered entries to shared selection. Use the same selection for the command, native files and output. Resolve only Selection.attributes in order. Index Rust marks by their position in that list and read the subject and span at the supplied program position. Qualify local ids by body. Preserve ids across layout sharing.
 
 Use OriginRole for attribution. Written, Acknowledged, Transfer, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted and Suspension all retain the supplied span. ImplicitCopy also labels a prefix source. Only the permission at Write authorizes reuse. Acknowledged never overrides the Bound row.
 

@@ -349,7 +349,7 @@ Use the published Program and its selection for the checked interface.
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
 | `emitRust(program, options)` | a project with the generated files and a manifest, or a diagnostic with a code of the [HLD](../HLD.md#5-limits-and-refusals) |
 
-The command supplies templates. The Rust adapter instantiates each used application once in declared argument order and checks conversions, effects and bounds at that use. Compare a native file's concrete signature to the same instantiation. Emit only after all selected applications agree. The command and writer never compete to choose a provider.
+Register one provider per id with Supply. For a template, the Rust reader closes its signature, conversions and bounds once per selected application in declared argument order. Keep the result under that provider and application. For example, take<int32> uses direct and take<string> converts String. A uniform binding supplied by the API applies to every use. Check each use before emission. Compare a native file’s concrete signature to the same instantiation. A missing application cannot borrow another application’s conversions.
 
 For `defer(move(f))` bound to `once_with(f)`, transfer an independent callback under section 7. The next request may call it once. Dropping the iterator before next still ends it. A captured local loan cannot satisfy this binding.
 
