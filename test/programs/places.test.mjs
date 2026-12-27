@@ -52,19 +52,7 @@ export function failed(): int32 {
     catch (error) { return box.calls; }
     return -1;
 }
-function later(input: int32): int32 {
-    if (input === 0) throw new Error("later");
-    return input;
-}
-function nested(input: int32): int32 {
-    const box = new Box();
-    try {
-        const [item, value] = [box, later(input)];
-        return item.value + value;
-    } catch (error) { return box.value * 100; }
-}
 export function main(): void {
-    if (nested(0) !== 100 || nested(2) !== 3) throw new Error("forwarded loan");
     if (direct() !== 1) throw new Error("direct");
     if (indirect(true) !== 1 || indirect(false) !== 2) throw new Error("indirect");
     if (chain() !== 17) throw new Error("chain");
@@ -109,4 +97,31 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     assert.match(code, /\.TryNextScalar\(ref scan/);
     assert.match(code, /uint extent\d+ = v\d+\.Count\(\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});
+
+
+test("a loan forwarded out of a nested try keeps the scope of its initializer", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp forwarded loan "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `
+class Box { readonly value: int32; constructor() { this.value = 1; } }
+function later(input: int32): int32 {
+    if (input === 0) throw new Error("later");
+    return input;
+}
+function nested(input: int32): int32 {
+    const box = new Box();
+    try {
+        const [item, value] = [box, later(input)];
+        return item.value + value;
+    } catch (error) { return box.value * 100; }
+}
+export function main(): void {
+    if (nested(0) !== 100 || nested(2) !== 3) throw new Error("forwarded loan");
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
 });
