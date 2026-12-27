@@ -1,6 +1,6 @@
 # 8. Tests
 
-The tests run after a piece of work is written, not after each change.
+Test after the whole change.
 
 The default command covers native runtime tests, debug shared calls and
 one manual storage program under both Miri models. Run additional modes
@@ -57,15 +57,17 @@ for each mode. A passing default run alone cannot establish full coverage.
 
 ## 3. Shared cases
 
+Run the same generator with a throwing inner finalizer and an enclosing catch twice. Exhaustion enters the catch. Early break reports the failure to the closer. Add a local handler inside the finalizer as a control. Compare an owning first argument followed by failure with failure after entry to the callee.
+
 - **Every accepted case with an entry has an output**, also without a call. The outputs without a call are built. A case that exports two functions under one name is compiled once for each of them.
 - **Each kind of type in each place of a signature** comes from the shared generator. Each has to be accepted, emitted and built.
-- **The cases with calls** are compiled, and their results compared. All run three times: in the dev profile, which has the checks of Rust for overflow and for wrong pointers, in the release profile, and in Miri. The first two run all calls. For Miri see section 4.
-- **Joined.** Many cases are one crate, each with a module of its own, because starting `rustc` and the linker costs more than a case. The driver has a function for each call and prints one line for each result. Records and unions of each case are in a module of that case.
+- Compare calls under dev, release and both Miri models as applicable (section 4).
+- Batch cases in a crate with separate modules for types and functions. Print one line per call.
 - **A case that Rust refuses** is taken out with its first error, and the others are built again. So one run shows every failure. The messages of `rustc --error-format json` name the module.
 - **No list of exceptions.** The shared pending list is empty. Every callable case must run. A compiler failure, warning, unexpected refusal or incorrect result fails the run.
 - **The boundary module** has a native file in Rust. Its functions with types that only the program can name are in `boundary.rust.ts`.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
-- **An ended task** goes on at once ([part 5](05-tasks-and-threads.md#4-await)), as on Mojo. Exact traces for immediate close go in Rust programs. A shared case always has one expected result on every target.
+- Check ready waits inline, immediate disposal and close error precedence under part 0, Where targets may differ.
 - **No lost block.** `support/heap.rs` compares live blocks and bytes before and after each call, including
   release of the result or failure. It checks allocation size and alignment
   on deallocation with a header in ordinary builds. Under Miri the same
@@ -74,8 +76,8 @@ for each mode. A passing default run alone cannot establish full coverage.
   thread handle and emitted lazy statics outside the count. The file
   metadata lists these statics directly from the output tree. The cost
   client uses the ordinary allocator.
-- **Generated sets.** The generators of the shared compiler for closures, nested releases, chains, generic functions and combinations run with the same seeds as on Mojo. The goal for the ordinary run is below 25 minutes on the reference machine. `TSONIC_FULL=1` takes all seeds.
-- **Quirks of this target** are not in the shared cases. They have tests in `test/programs`: exact texts of errors of `std`, digits of `powf`, the order of two ready tasks.
+- Match Mojo seeds for closures, nested releases, chains, generics and combinations. Aim below 25 minutes. Use `TSONIC_FULL=1` for all seeds.
+- Check late provider messages, power and ready order under that section. Test Parse, Join, AsNumber, literal `$1`, split with captures and empty hits against Results.
 
 **Cases added with the new contracts.** Compare both widths of small
 floats at a halfway point on either side of zero, the largest finite
@@ -83,7 +85,7 @@ value, conversions from exact integers, and ties in shortest text.
 Cover negative fractional to unsigned conversion, minimum remainder by
 −1 under `checked`, reserve on a nonempty list and zero-length arrays
 with non-plain elements. Exercise static functions forwarded through
-two calls and native field renaming. Check compile-time rejection of GPU package imports.
+two calls and field renaming. GPU package imports fail at shared resolution.
 
 **Release traces.** In a partial constructor, a failed later argument,
 a replacement, a shrink and a return across a finalizer, log exactly
@@ -92,7 +94,7 @@ exit. Assert the last error and inspect the replacement from a catch
 reachable only through cleanup. Cover waiting generators closed before
 their first step and while a loan is used only by a finalizer in the
 Rust programs group. Also cover a worker whose last background task
-starts another. Check the absence of an active loop at a Rust export.
+starts another. Call a Rust export without an installed loop.
 
 **Evidence for the backend.** Every shared rule and form has to be exercised by a program that runs, as [part 12](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target) says. Line coverage of the emitter comes from Node, and that of the runtime from `-C instrument-coverage`. Each gap needs a program, the removal of the code, or a reason why only a defect of the compiler can reach it.
 
@@ -130,31 +132,28 @@ starts another. Check the absence of an active loop at a Rust export.
 | --- | --- |
 | `holes`, `lent`, `weak`, `deep` | moves out of places, loans out of blocks, weak owners, 300,000 values inside of each other |
 | `closing`, `tasks`, `loops`, `background` | [part 5, section 12](05-tasks-and-threads.md#12-tests) |
-| `early`, `latefault`, `stuck`, `handler`, `cleanup`, `events` | the start, the end and the exit code |
-| `foreign` | functions that a crate calls, keeps and drops |
+| `early`, `latefault`, `stuck`, `handler`, `cleanup`, `events` | eager entry, failure, pending without a fabricated error, provider events and disposal |
+| `foreign` | callbacks during the call, rejected retained callbacks and missing close |
 | `panic` | a panic of a crate on four kinds of threads, in both forms of panic |
 | `exports` | a library called from Rust: every form of an input and a result, on a thread with a loop and on one without |
 
 ## 5. Structure
 
-- The list of part 1 and the disk agree in both directions.
-- `src` reads operations only through `nextReached` and `reached`, or names a loop over all of them `allOperations`. The inspector of the shared compiler in `test/architecture/rules.ts` checks this.
-- A folder imports only from earlier ones, no file imports in a circle, and nothing is declared without a use. These rules, and the limits for functions (60 lines, five inputs), are those of the shared compiler.
-- No authored file has more than 600 lines, also in `test`, and no folder more than 20 units as counted in part 1. Keep tests in subject folders. Group three repeated first words under their subject. Compare the permitted module imports as well as layer order.
-- Only the owners of rule G1 in [part 3](03-loans-and-releases.md#5-rules-for-loans) use the rows of the tree for an address and a cast. The type of the row for a reference allows it only as an input.
-- Every link between the pages of `docs` leads to a page and a section that exist.
+- Check part 1's exact inventory and part 24, Files. Resolve aliases, relative paths, type imports, re-exports, generated and transitive dependencies. Check symbols, members and construction. Compile an allowed reader per group.
+- Reject a checker re-export, private constructor, hidden table, checked write, fabricated proof, missing answer defaulted to false or second route selector matching work. Verify reached demand and exhaustive part 0 dispatch.
+- Enforce layer order, no cycles or dead declarations and function limits of 60 lines and five inputs.
+- Enforce 600 lines per file and 20 units per folder including tests. Keep subject groups, including three repeated first words.
+- Limit raw address and cast rows to [G1](03-loans-and-releases.md#5-rules-for-loans). Admit safe bindings and inputs only under G2.
+- Check document links and anchors. Compare `if(c) break; else continue` with the evaluator and other writers. Mutate only one destination with equal empty work. The comparison must fail.
 
 ## 6. Cost
 
 Measure release costs with link-time optimization off. Small runtime checks,
 accessors and numeric operators carry `#[inline]` so callers in another crate
 can optimize the success path. Failure constructors stay cold and out of line.
-Keep every index check unless its bound is proved.
+Execute each Bound per part 0, including test builds.
 
-The first test round includes the cost suite. Pair each Tsonic function
-with handwritten Rust using the same algorithm, input, checks and
-observable result. Keep correctness, conformance and readable source
-even when a pair misses its goal.
+Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. Keep correctness, conformance and readable source.
 
 The [shared time goal](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target) is **at most 1.1 times** the handwritten time for every
 pair. A limit above 1.1 and at most 1.5 requires a reason beside the
@@ -174,7 +173,7 @@ For a checked read, inspect the emitted path too. One comparison selects
 failure or one read of the requested element. Never initialize a temporary
 to zero or form a pointer to a substitute element.
 
-- **Blocks.** The number must not be larger than by hand, except for the block of a sequence.
+- Count allocations against handwritten Rust, allowing only a sequence block. Check `await one()` without a separate handle and `[...move(xs)]` without an element pass.
 - **Size of a frame.** Measure the generated and handwritten `nested` futures with `size_of_val` before polling. The generated frame may be at most 1.5 times the handwritten size.
 - **Time of the build.** The lines for each second of `rustc` are recorded for the compiler, and a run that is 1.5 times slower than the recorded one is looked at.
 
@@ -200,7 +199,7 @@ of nested futures and the storage retained by suspended generators against
 native equivalents. Exercise projected loans through a moved owner handle
 and through disjoint elements under both Miri models.
 
-The shared sets of `generated/combinations` run as on Mojo: a function that borrows, one that owns, a loan, an owner, an interface value and a guard, each in every kind of control flow, across `await` and `yield`, in a task and at the boundary of a thread.
+Exercise all admitted loan, owner, interface and guard placements. Reject a synchronous guard across suspension at publication.
 
 What Rust does not check has a program for each of the rules G1 to G8 whose result, trace or finding of Miri would show a broken one:
 
@@ -216,4 +215,46 @@ What Rust does not check has a program for each of the rules G1 to G8 whose resu
 
 ## Evidence for a new native form
 
-Compile all callable and public cases. Check the generated signatures, the scope and reason of each unsafe operation, retained guards on failure, sibling projections, checked replacement and nested cleanup. Exercise both Miri alias models. Compare optimized instructions of the handwritten pairs with the pinned baseline. Where instructions differ, require equal results, elapsed time and allocations within baseline variation. Record a regression and its cost before rejecting a form. Do not introduce a second emission mode or retry a rejected program with a weaker representation.
+Compile callable and public cases in actual Cargo projects. Verify declarations, uses, lifetime parameters, where clauses and the exact signatures of generated adapters. Exercise a consumer crate. Audit each unsafe expression against its source interval and native proof. Reject an unchecked absence, unpaired allocation, unsound trait assertion, lifetime extension or whole-body unsafe block. Inspect the safe control as well.
+
+| Tsonic case | Rust evidence required |
+|---|---|
+| `f<K>` after narrowing `T \| K \| null` | the closed payload compiles, the input is read once, and the previous internal error cannot recur |
+| `Choice` and `Choice_Loan` in one export | build the generated library and an external caller using the manifest names |
+| `if(c)take(move(x))` and `try{return x}finally{fail()}` | unchanged route on skipped work, guard read before clear, exactly one end on both transfer and loss |
+| `const [x,,z,...tail]=move(xs)` | instrument committed fields, missing positions, holes, tail, reverse disposal and allocation counts at lengths 0, 1, 2, 3 and 5 |
+| `try{x=fresh()}catch(e){read(x)}` | old value on input error, replacement on old-end error, no second drop |
+| `m.clear()` followed by `open()` | fail every end in turn and several together. Drain earlier owners and never end the unopened value. |
+| `yield 1` under throwing finally | caller returns 2 on break and 1 on exhaustion. Check a locally caught error, nested close, empty cleanup, pre-request close and a break escaping cleanup. |
+| `use(new P(1),await step())` | compare ready, delayed, error and close paths. Record child and owner ends. |
+| `f(xs[i],xs[j])` | two proved distinct orders, equal index rejection under a conflicting right, no unsafe for the simple split, Miri for erasure |
+| Shared and Weak | check both count forms and the last strong end. Reject proven reentry through a copy. Dynamic failure leaves the first guard intact. |
+| `read<int32>()` and `read<string>()` | one provider, two closed substitutions, duplicate and omitted provider controls, missing trait, borrowed nested conversion and temporary loan controls |
+| alias and earlier unrelated export | rebuild the unchanged Rust client. Compare names and manifest for re-exports, two aliases, anonymous types, closed applications and module collisions. Refuse a repeated selection at its position. |
+
+### Cost and correctness at joined starts
+
+| Tsonic family | Rust observation |
+|---|---|
+| `if(c) take(move(x)); if(d) take(move(y))`, then 5, 10, 20, 40, 80 and 160 independent moves or independent view changes | One conditional slot or reference per affected place as needed. Count retained bits, distinct actions, branches, source bytes and peak writer memory. No mask cases for combinations. |
+| `if(c){p=a;q=b}else{p=b;q=a} edit(p,q)` | Exercise the selected mutable pair after a loop and in a finalizer on fallthrough and return. Rust can bind `let (p,q)=if c {(&mut a,&mut b)} else {(&mut b,&mut a)}`. Two editors of one list fail in shared. No Rust for an incomplete comparison. |
+| Partial constructor writes a then b or b then a, with d missing | Vary the number of fields. Trace both orders. Fail each end in turn and both together. No whole hook. The last escaping error wins. |
+| `if(c)this.a=first(); this.b=second(); this.a=third(); check()` | Require all reachable traces in [part 3](03-loans-and-releases.md#7-releases). Separately refill a moved field of a complete owned object. |
+| `const t=start(); const u=start(); return make()` after make succeeds | Consume u once before close. On either outcome t remains. The same close of u cannot run twice. On error follow its FailedEnd through the remaining work and Lose at the boundary. Fail t and Lose too. Record one end per task and one loss. With both closes successful deliver the result untouched. |
+| `try{return make()}finally{await tick()}` and nested finalizers | Count each bound result once. Ready and delayed success restore the same pending transfer. Child error, close and failed loss use their respective suffixes. Increase nesting without multiplying continuations by all outer stacks. |
+| `m.remove(k); m.set(k,v)`, fixed arrays and retained slices | Check iteration order and capacity under long churn. Compare array forms for ordinary and unfilled inputs and public callers. Verify writes through retained backing remain visible. |
+
+### Signed input checks
+
+| Program | Required observation |
+| --- | --- |
+| for of a subview, map with gaps, set, non-BMP scalar and both producer kinds | one request per round. Save the current position through a reading finalizer. Test empty, null item, continue, nested break, failure and close. User Indexed retains every call. |
+| `s=s+(p?part():".")` | verify part 0 Prefix links across calls, choices, waits and Widen. Double rounds. Count bytes and ends. Fail before and after Replace and check old then installed text. For `s=s+indentOf(s)` test a finished read with a kept copy. Check one detachment per sharing and unchanged aliases. |
+| `xs=[...xs,x]` | count elements, bytes and owner ends, including failures either side of Replace. Check fresh and reused capacity. Require linear growth only with canGive for lists and text. Check ordinary copies for overlap and `s=s+s`. |
+| `yield make()` | close before claim and after claim. Test the same ready home once, including a failing item end. |
+| `await child()` and waiting producer | race close with unread, failed and late deliveries. Fail first and later cleanup. Verify FailedEnd, no second close, correct recipient and exhausted requester. |
+| constructor catches, then finishes or escapes | partial order, whole hook after last field, result kept through finally, no extra Complete |
+| work started by task and handler ends | drain or close through quiescence. Check listener, exact stderr line and exit status for an uncaught failure. |
+| each part 0 Language faults check | exact message at catch and rethrow. Include a foreign lone surrogate and an earlier non-BMP scalar in the source location. |
+
+These are acceptance requirements. Record observed traces and tool versions separately. A missing run remains open.

@@ -23,7 +23,7 @@ These requirements describe a backend under development.
 | Start with Linux x64 on glibc and Apple silicon macOS. No Intel Mac binary. Linux ARM64 follows as a separate row of the shared host table. | [7, Distribution](design/lld/07-command.md#distribution), [host checks](work.md#distribution) |
 | Both commands acquire missing or stale crate and reached native signatures automatically through Rustdoc. Use locked offline inputs and `target/tsonic/read`. Warn about build scripts and macros. No project compilation or separate preparation step. | [6 §3](design/lld/06-libraries.md#3-reading), [7 §4](design/lld/07-command.md#4-check-and-build) |
 | Keep source settings, file names, output and codes aligned with the handbook. Examples and comparisons must distinguish plans from executed evidence. | [1 §9](design/lld/01-output.md#9-files-of-a-build), [7](design/lld/07-command.md), [8 §9](design/lld/08-tests.md#9-handbook-examples) |
-| Complete design and documentation before dependent code, work in slices and run checks after substantial changes. | [completion plan](work.md), [HLD §6](design/HLD.md#6-state) |
+| Complete design and documentation before dependent code, work in slices and run checks after substantial changes. | [completion plan](work.md), [tests](design/lld/08-tests.md) |
 | Separate portable and thin library assignments from work on lifetime, waiting, native state and protocol behavior. Include declaration, platform operations, cases and example for each easy assignment. | [library plan](libraries.md) |
 
 ## Coordination across targets
