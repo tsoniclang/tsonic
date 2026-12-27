@@ -391,7 +391,7 @@ complete(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId,
          reply: PrerequisiteAnswer, reports: mut<Reports>) -> HeaderState
 ```
 
-Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. A completed record is made once and never changes. `Headers` is a loan of the set of these records. The driver owns the remaining tasks and takes the next loan after new results. The working data beside the records, such as substitutions, delayed requests and claims, belongs to the tasks, can change through a mutable loan, and lives as long as the tasks. Typing asks the driver for `header(declaration, site)` and receives a finished header, a failure or a cycle. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
+Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. A completed record is made once and never changes. `Headers` is a loan of the set of these records. The driver owns the remaining tasks and takes the next loan after new results. The working data beside the records, such as substitutions, delayed requests and claims, belongs to the tasks, can change through a mutable loan, and lives as long as the tasks. The program driver schedules `NeedHeader` for an outstanding declaration and `NeedResult` for an inferred result before typing the dependent use. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
 
 The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. The header of a field says whether the field is `readonly`; typing and `program/types/layouts` read it there. The header of a function has the marks `async` and `*` that its result was checked with, and `program` makes the `BodyForm` from them. Component lookup checks that the field belongs to the receiver before reading a type. Supplying a non-class receiver, a non-field declaration or a field of another class is an internal caller error. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
 
@@ -399,33 +399,33 @@ First form the headers and their origin layouts. Check applications and inline s
 
 ## 8. Queries for later parts
 
-These are the read interfaces. Grouped names share the stated input or result. A question mark means optional. Collections are read-only and indexed in source order unless the type defines a canonical order. Construction and task management stay private to their stages.
+These queries belong to compilation. A query on a mutable type store may intern a canonical primitive or receiver environment. Grouped names share the stated input or result. A question mark means optional. Collections are read-only and indexed in source order unless the type defines a canonical order. Construction and task management stay private to their stages.
 
 | Owner | Query | Result |
 | --- | --- | --- |
 | Syntax | `count(), nameCount(), fileCount(), definitionCount()` | Number of rows in each domain |
 | | `file(position), fileOf(node)` | Placed file |
 | | `production(node)` | Production with relative edges |
-| | `span(node), location(span)` | Span or resolved location respectively |
+| | `span(node)` | Source span. `project/places` resolves a diagnostic location with `Places.location(span)` |
 | | `subtreeEnd(node), childCount(node)` | Exclusive end or number of direct children |
 | | `child(node, position)` | Child node id |
 | | `definition(position), definitionEnd(position)` | Definition node or exclusive end |
 | | `containingDeclaration(position)` | Parent declaration position? |
 | | `nameId(node, identifier), spelling(node, identifier)` | Project name id or decoded spelling |
-| | `external(slot)` | Admitted external rules |
-| Bindings | `syntax(), core()` | Syntax and standard catalog respectively |
+| | `items.placed(definition), items.at(position)` | Optional position of a described item and its admitted row |
+| Bindings | `syntax(), coreType(site)` | Syntax and the optional standard declaration of a type use |
 | | `count(), declarationAt(position), declaration(id)` | Declaration count, id or row |
-| | `ownerOf(node), scopeOf(node)` | Enclosing declaration? or lexical scope |
+| | `ownerOf(node)` | Enclosing declaration? Lexical scopes are local to name resolution |
 | | `typeTarget(node), value(node)` | Resolved type target? or value symbol? |
-| | `staticInput(node), originTerm(node)` | Static source? or origin source? |
-| | `instanceMember(owner, name), staticMember(owner, name)` | Declaration id? |
+| | `staticInput(node), originTerm(node)` | Static source? or whether this use names an origin |
+| | `instanceMember(owner, site), staticMember(owner, site)` | Declaration id? |
 | | `fieldCount(owner), fieldAt(owner, slot)` | Field count or declaration id |
 | | `operatorFamily(owner, operator), overload(family, position)` | Family? or declaration id |
 | | `captureCount(arrow), capture(arrow, position)` | Count or capture use |
-| | `link(node), exportedValue(name), decorator(id)` | Link?, value symbol? or standard decorator? |
+| | `exportSite(name), exportedValue(name), decorator(id)` | Export site?, value symbol? or standard decorator? |
 | Types | `count(), at(type)` | Row count or interned row |
 | | `primitive(domain)` | Canonical primitive id |
-| | `argument(range, slot)` | Actual type id |
+| | `argument(type or range, slot)` | Actual type id |
 | | `input(signature, slot)` | Input type and passing mode |
 | | `resultBinding(id)` | Access and origins |
 | | `alternative(union, slot)` | Member type id |
@@ -438,11 +438,11 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | | `typeAt(annotation)` | Formed type id? |
 | | `receiverAccess(declaration)` | Passing mode? |
 | | `loanAccess(annotation)` | Access convention |
-| | `bodyResult(declaration)` | Expected body result type |
-| | `implementation(head, member), requirement(head, member)` | Selected method for a class or substituted signature for a bound |
+| | `bodyResult(declaration)` | Expected body result type? |
+| | `implementation(head, member), requirement(head, member)` | Selected method for a class? or substituted signature for a bound? |
 | | `dropHook(declaration), requiresFinish(declaration)` | Hook declaration? or obligation |
-| | `external(declaration)` | External slot? |
-| | `domain(declaration)` | Input domain of a callable, if applicable |
+| | `rules(id)` | Rules identified by the optional `CallableHeader.external` slot |
+| | `at(declaration)` for a `CallableHeader` | Read `signature`, then `Types.parameterCount` and `Types.input` for the callable domain |
 | | `component(type, field)` | Declared field type or its closed projection, if available |
 
 ## 9. Rules and tests
