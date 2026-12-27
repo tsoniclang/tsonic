@@ -199,3 +199,23 @@ test("nameItems always checks text and only resolves names in files reached for 
     assert.ok(row(false, "", "h").program);
     assert.equal(row(true, "", "h").issue.field, "name");
 });
+
+test("an Unknown argument rules out none of the omitted kinds", () => {
+    for (const type of ["Unknown", "boolean", "string"]) {
+        for (const kind of ["text", "number", "truth", "list", "function", "object", "null"]) {
+            const text = `import {f} from "m"; export function run(x:${type}):void { f(x); }`;
+            const result = described(text, p => {
+                api.describeModule(p, "lib", "m", "m", "v");
+                api.declareItem(p, "f", "f", "f", `export declare function f(x:${type}):void;`);
+                api.stateThread(p, "f", "any", 0);
+                api.stateRequires(p, "f", "whole", 0, "nothing", null);
+                api.omitItem(p, "other", null, "f", 1, "other overload");
+                api.omittedKind(p, "other", 0, kind);
+                api.mapModule(p, "app", "m", "lib", "m");
+            });
+            if (type === "Unknown" || kind === (type === "boolean" ? "truth" : "text")) {
+                assert.deepEqual(result.diagnostics.map(d => [d.code, d.reason]), [["LINK10", "other overload"]], type + " " + kind);
+            } else assert.ok(result.program, type + " " + kind);
+        }
+    }
+});
