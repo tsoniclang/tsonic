@@ -206,6 +206,7 @@ export const runtimeAppendcopied = new RuntimeName(listFile, "appendcopied", fal
 export const runtimeAppendlist = new RuntimeName(listFile, "appendlist", false);
 export const runtimeAppendarray = new RuntimeName(listFile, "appendarray", false);
 export const runtimeTakeelement = new RuntimeName(listFile, "takeelement", false);
+export const runtimeEndgap = new RuntimeName(listFile, "endgap", false);
 export const runtimeSkippedof = new RuntimeName(listFile, "skippedof", false);
 export const runtimeSkippedfrom = new RuntimeName(listFile, "skippedfrom", false);
 export const runtimeTailof = new RuntimeName(listFile, "tailof", false);

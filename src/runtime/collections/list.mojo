@@ -5,7 +5,7 @@ from std.os import abort
 from std.traits import is_trivially_movable
 
 from .fault import Failure, bounds
-from .place import Change, Planned, Read, forget, takefrom
+from .place import Change, Planned, Read, endvalue, forget, takefrom
 from .slice import viewarray
 
 
@@ -152,6 +152,14 @@ def takeelement[T: Movable](view: Span[T, Change], at: UInt32) -> Optional[T]:
     if Int(at) >= len(view):
         return None
     return takefrom(view[Int(at)])
+
+
+def endgap[T: Deinitable & Movable](view: Span[T, Change], first: UInt32, after: UInt32 = 0xffff_ffff):
+    """Only the unclaimed half-open range still contains native values."""
+    var i = min(len(view), Int(after))
+    while i > Int(first):
+        i -= 1
+        endvalue(takefrom(view[i]))
 
 
 def skippedof[T: Movable](view: Span[T, Change], gaps: List[UInt32], tail: Int = 0) -> List[T]:

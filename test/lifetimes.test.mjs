@@ -195,6 +195,21 @@ for (const thread of [false, true]) {
     });
 }
 
+test("unpacking ends long strings in an unclaimed tail and fixed array gaps", async () => {
+    const text = "a".repeat(256);
+    const cases = ["string[]", "string[4]"].map(type => ({
+        name: "unclaimed " + type,
+        source: `export function run(s: string): string {
+    let xs: ${type} = [s + "a", s + "b", s + "c", s + "d"];
+    const [first, , third] = move(xs);
+    return first + third;
+}`,
+        calls: [{ call: "run", with: [text], gives: text + "a" + text + "c" }],
+    }));
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 2, refused: 0, calls: 2 });
+});
+
 test("clearing pending tasks detaches once and propagates the last failed end", async () => {
     const counts = await compareImmediateClear(engine(), { runAll });
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });

@@ -12,7 +12,7 @@ import { kindArray } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeFirstpart, runtimeForget, runtimeSecondpart, runtimeSkippedfrom, runtimeSkippedof, runtimeSpentlist, runtimeSplitcheck,
+import { runtimeEndgap, runtimeFirstpart, runtimeForget, runtimeSecondpart, runtimeSkippedfrom, runtimeSkippedof, runtimeSpentlist, runtimeSplitcheck,
     runtimeTailof, runtimeTakeelement, runtimeTakefrom } from "../../runtime/catalog.js";
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { intrinsicUInt32 } from "../../tree/intrinsic.js";
@@ -116,8 +116,18 @@ function others(frame: mut<Frame>, source: Source, variables: Variables, ranges:
     for (let i: uint32 = 0; i < ranges.count(); i += 1) {
         const row = ranges.at(i);
         const target = row.destination;
-        if (target === null) continue;
         const after = row.after;
+        if (target === null) {
+            // A named slot or an explicit skipped owner has its own end.
+            if ((after !== null && after === row.first) || elements.plain || frame.link.layout.releasing.requiresPlan(elements.element)) continue;
+            let inputs = new IdList<Expression>();
+            inputs.append(elements.view(frame));
+            inputs.append(integer(frame.link.tree, row.first));
+            if (after !== null) inputs.append(integer(frame.link.tree, after));
+            const end = runtimeCalls(frame.link, runtimeEndgap, inputs);
+            frame.statement(new Evaluate(end, true));
+            continue;
+        }
         if (after !== null && after !== row.first) {
             bounds.append(integer(frame.link.tree, row.first));
             bounds.append(integer(frame.link.tree, after));
