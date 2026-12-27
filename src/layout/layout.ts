@@ -12,7 +12,6 @@ import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
 import { Loans } from "./loan.js";
-import { Raising } from "./raising.js";
 import { Releasing } from "./release.js";
 import { Steps } from "./step.js";
 import { Threads } from "./thread.js";
@@ -40,7 +39,6 @@ export class Layout {
     readonly environments: Environments;
     readonly releasing: Releasing;
     readonly steps: Steps;
-    readonly raising: Raising;
     readonly loans: Loans;
     readonly bits: Bits;
     readonly views: Views;
@@ -69,7 +67,6 @@ export class Layout {
         const kept = callers.uses(bits.kept(), externals);
         this.bits = move(bits);
         this.steps = new Steps(program, releasing, tasks, kept);
-        this.raising = new Raising(program, bodies, releasing);
         this.releasing = move(releasing);
         this.tasks = move(tasks);
         this.kept = move(kept);

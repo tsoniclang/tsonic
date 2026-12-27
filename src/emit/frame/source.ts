@@ -2,7 +2,7 @@ import { ElementUses } from "@core/bodies/element-uses";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { Block } from "@core/storage/block";
+import { Handlers } from "../../layout/raising.js";
 import type { Body, BodyRows } from "@core/bodies/body";
 import { type EdgeWay, wayClosed } from "@core/bodies/edge";
 import { Widen } from "@core/operations/build";
@@ -51,6 +51,7 @@ export class Source {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly code: borrow<Verified, code>;
+    readonly handlers: Handlers;
     // The number of the body in `BodyList`, and whether the loop of the thread is its first input.
     readonly body: uint32;
     readonly looped: boolean;
@@ -80,6 +81,7 @@ export class Source {
         this.program = program;
         this.layout = layout;
         this.code = code;
+        this.handlers = new Handlers(code);
         this.body = body;
         this.looped = layout.looped(body);
         this.form = layout.bodies.form(program, body);
@@ -245,11 +247,8 @@ export class Source {
     }
     // Whether nobody uses what the operation computes.
     spared(id: OperationId): boolean { return this.nesting.spares(id); }
-    // Whether an error can come out of the operation, also of a release.
-    fails(id: OperationId): boolean { return this.layout.raising.operation(this.body, id); }
-    // Whether one can leave the block.
-    leaks(block: Block): boolean { return this.layout.raising.block(this.code, this.body, block); }
-    completes(id: OperationId): boolean { return this.code.facts.operations.at(id).completes; }
+    fails(id: OperationId): boolean { return this.code.fails(id); }
+    completes(id: OperationId): boolean { return this.code.completes(id); }
 }
 
 function resultCounts(code: Verified): Uint32Vector {

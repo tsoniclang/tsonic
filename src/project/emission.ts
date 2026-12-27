@@ -1,3 +1,4 @@
+import { raises } from "../layout/raising.js";
 import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
@@ -57,7 +58,7 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
         const module = names.modules.path(instance.module);
         // A task keeps its error.
         const body = layout.bodies.instance(entry.instance);
-        const fails = !names.frames.has(body) && layout.raising.body(body);
+        const fails = !names.frames.has(body) && raises(instance.code);
         const waits = program.types.kind(instance.signature.result).same(kindTask);
         appendRow(result, new MojoExport(entry.name, module, names.instance(entry.instance), fails, waits));
     }

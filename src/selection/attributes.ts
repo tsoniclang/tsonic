@@ -1,3 +1,4 @@
+import { raises } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
@@ -25,7 +26,7 @@ function scalar(program: Program, type: TypeId): boolean {
 
 function callable(program: Program, layout: Layout, names: OutputNames, id: InstanceId): boolean {
     const body = layout.bodies.instance(id);
-    if (names.frames.has(body) || layout.looped(body) || layout.raising.body(body) || names.variants.at(body, 0) !== null) return false;
+    if (names.frames.has(body) || layout.looped(body) || raises(program.instance(id).code) || names.variants.at(body, 0) !== null) return false;
     const signature = program.rows.instances.at(id).signature;
     if (signature.receiver || !signature.content.owned()) return false;
     if (!program.types.kind(signature.result).same(kindVoid) && !scalar(program, signature.result)) return false;

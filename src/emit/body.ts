@@ -323,15 +323,15 @@ export class Writer {
         // What is released behind the `try` fails behind it, and not inside of it.
         if (this.source.crossed(id)) return this.finalized(id, protect, new Block(0, 0));
         this.group(id, null);
-        this.handled(protect, false);
+        this.handled(id, protect, false);
     }
 
     // `try` with `except`. A handler with points stands behind it. `crossed` if a way waits in `way` until the `try` has ended.
-    private handled(this: mut<Writer>, protect: Protect, crossed: boolean): void {
+    private handled(this: mut<Writer>, id: OperationId, protect: Protect, crossed: boolean): void {
         const inside = this.statements(protect.body);
         if (crossed) this.scopes.finalizers.close();
         // Mojo refuses a handler that nothing reaches.
-        const handler = this.source.leaks(protect.body) ? protect.handler : null;
+        const handler = this.source.handlers.enters(id) ? protect.handler : null;
         if (handler === null) return this.include(inside);
         const later = this.points(handler.body);
         const binding = this.frame.link.tree.bindings.add(new Binding(this.source.wanted(handler.error)));
@@ -386,7 +386,7 @@ export class Writer {
         this.jumps.enter(new OpenLoop(roundOf(id), null, null, null));
         this.frame.enter();
         if (protect.handler === null) this.inside(protect.body);
-        else this.handled(protect, protect.finalizer === null);
+        else this.handled(id, protect, protect.finalizer === null);
         const body = this.frame.leave();
         this.jumps.leave();
         if (protect.finalizer !== null) this.scopes.finalizers.close();
