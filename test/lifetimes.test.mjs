@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { cpSync } from "node:fs";
 import test from "node:test";
+import * as api from "@tsonic/mojo";
+import { linkBoundary } from "./support/boundary.mjs";
 import { engine, runAll } from "./support/adapter.mjs";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "./support/build.mjs";
 import { functions } from "./support/natives.mjs";
@@ -10,6 +12,68 @@ const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.
 const { combinations, compareCombinations, compareImmediateClear, compareStoredTasks } = await fromHost("cases/generated/combinations");
 const { runSet } = await fromHost("cases/generated/run");
 const { printing } = await fromHost("applications/run");
+
+const { limits } = await fromHost("cases/read");
+
+function dequeProgram(text) {
+    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [] };
+    const receiver = { escapes: "no", writes: ["contents", "none"] };
+    const named = Object.entries({
+        Deque: { category: "owner", release: "platform", types: [{ takes: "any" }] },
+        "Deque.constructor": facts,
+        "Deque.push": { ...facts, inputs: [{ keeps: true }], receiver },
+        "Deque.pop": { ...facts, receiver: { ...receiver, escapes: "result" } },
+    }).map(([name, facts]) => ({ name, facts, id: "boundary#" + name }));
+    const boundary = `export declare class Deque<T> {
+    private items: T[];
+    constructor();
+    push(this: mut<Deque<T>>, item: owned<T>): void;
+    pop(this: mut<Deque<T>>): T | null;
+}`;
+    const file = (module, text) => ({ instance: "app", module, logical: module + ".ts", path: module + ".ts", text, bytes: Buffer.from(text) });
+    const modules = [file("entry", text), { ...file("boundary", boundary), named }];
+    const { outcome, program } = engine().prepare({ modules, roots: [["app", "entry"]], library: true, maps: [], limits });
+    assert.ok(program, JSON.stringify(outcome));
+    const options = api.createOptions();
+    api.selectEntry(options, api.programEntries(program).findIndex(row => row.name === "run"));
+    linkBoundary(program, options);
+    return api.emitMojo(program, options);
+}
+
+for (const [name, source] of [
+    ["a retained hook after pop", `class Item {
+    id: int32;
+    trace: Shared<Atomic<int32>>;
+    constructor(id: int32, trace: owned<Shared<Atomic<int32>>>) { this.id = id; this.trace = move(trace); }
+    @drop end(this: mut<Item>): void { this.trace.value.store(10 * this.trace.value.load() + this.id); }
+}
+export function run(): int32 {
+    const trace = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    {
+        let d = new Deque<Item>();
+        d.push(new Item(1, copy(trace)));
+        d.push(new Item(2, copy(trace)));
+        d.push(new Item(3, copy(trace)));
+        { const item = d.pop(); }
+    }
+    return trace.value.load();
+}`],
+    ["a sequence whose owned input can fail on close", `function* keep(task: owned<Task<void>>): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("closed"); }
+}
+export function run(task: owned<Task<void>>): void {
+    let d = new Deque<Sequence<int32>>();
+    d.push(keep(move(task)));
+}`],
+]) test("a native deque cannot end " + name, () => {
+    const text = 'import { Deque } from "./boundary";\n' + source;
+    const { project, diagnostic } = dequeProgram(text);
+    assert.equal(project, null);
+    assert.equal(diagnostic?.code, "MOJO_LINK", diagnostic?.message);
+    assert.match(diagnostic.message, /Deque cannot hold .* with a planned release/);
+    assert.equal(diagnostic.site.source, "entry");
+    assert.equal(diagnostic.site.start, text.indexOf("new Deque"));
+});
 
 test("a step local is visible on both sides of a resume group", async () => {
     const cases = [{
