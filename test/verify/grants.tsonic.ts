@@ -79,7 +79,7 @@ export function lastReads(): boolean {
 // to our call. After every query the same scratch space is reused.
 export function sharedReturn(): boolean {
     let limits = new Limits();
-    let points = new Points();
+    let points = new Points(true);
     let facts = new Facts(neverFails);
     const grant = new Id<OperationRow>(0);
     const root = points.point(0, beforeOperation, 0);
