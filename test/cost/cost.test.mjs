@@ -127,12 +127,17 @@ for (const group of Object.keys(pairs)) {
 
 test("the nested async frame stays within 1.5 times the handwritten frame", context => {
     const project = compile("waits", ["nested"]);
+    // The public Result<Task<_>, _> contains a handle. Inspect the future
+    // passed to begin before the runtime pins and polls it.
+    const root = project.files.find(file => file.path === "lib.rs");
+    const maker = root.text.match(/task::begin\((crate::\w+::\w+)\(a0\),/);
+    assert.ok(maker, root.text);
+    root.text += `\npub fn frame_size(n: i32) -> usize { std::mem::size_of_val(&${maker[1]}(n)) }\n`;
     const folder = client("waits", project, (_, entry) => {
         assert.equal(entry.name, "nested");
         assert.equal(entry.waits, true);
         return `    let hand = hand::nested(black_box(7));
-    let emitted = generated::${entry.symbol}(black_box(7));
-    println!("{} {}", std::mem::size_of_val(&hand), std::mem::size_of_val(&emitted));`;
+    println!("{} {}", std::mem::size_of_val(&hand), generated::frame_size(black_box(7)));`;
     });
     const run = execute(folder, "cargo", ["run", "--release", "--offline", "--quiet"]);
     assert.equal(run.status, 0, run.stderr);

@@ -78,9 +78,11 @@ function tasks(program: Program, layout: Layout, body: uint32, code: Verified, s
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         if (!layout.frames.inside(body, id)) continue;
         const call = code.body.row(id).operation;
-        if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) continue;
+        if (!is<Call>(call)) continue;
+        const target = call.target;
+        if (!is<Id<InstanceKey>>(target)) continue;
         const result = call.result;
-        if (result === null || program.instance(call.target).form.yields) continue;
+        if (result === null || program.instance(target).form.yields) continue;
         const type = code.body.slot(result).type;
         const holders = stays.holders(result);
         let direct = true;
@@ -88,8 +90,11 @@ function tasks(program: Program, layout: Layout, body: uint32, code: Verified, s
             if (!code.body.slot(holders.at(i)).type.same(type)) direct = false;
         }
         if (!direct) continue;
-        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, 1);
-        slots.replace(result.position, 2);
+        // 1 is a holder of a pinned task, 2 reserves its pin. A ready
+        // delivery (3) needs no separate reservation at its maker.
+        const ready = layout.pending.at(layout.selection.bodies.instance(target)) === 0;
+        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, ready ? 3 : 1);
+        slots.replace(result.position, ready ? 3 : 2);
     }
     return move(slots);
 }

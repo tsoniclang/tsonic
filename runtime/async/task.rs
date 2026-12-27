@@ -61,6 +61,35 @@ pub(crate) fn close_frame<T>(
     }
 }
 
+// A contained maker whose requests are all ready cannot register a
+// pending wait. Execute it at the call and retain an unclaimed answer.
+pub struct Ready<T> {
+    result: Delivery<T>,
+    release: fn(T) -> Result<(), Failure>,
+}
+
+#[inline]
+pub fn ready<T>(future: impl Future<Output = Delivery<T>>, release: fn(T) -> Result<(), Failure>) -> Ready<T> {
+    let mut frame = std::pin::pin!(future);
+    let Poll::Ready(result) = frame.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
+        panic!("ready task suspended");
+    };
+    Ready { result, release }
+}
+
+impl<T> Ready<T> {
+    #[inline]
+    pub fn wait(self) -> Delivery<T> { self.result }
+}
+
+impl<T> crate::Release for Ready<T> {
+    fn release(self) { self.result.discard(self.release).expect("infallible task close"); }
+}
+
+impl<T> crate::TryRelease for Ready<T> {
+    fn try_release(self) -> Result<(), Failure> { self.result.discard(self.release) }
+}
+
 // The caller has pinned this unique, contained maker. Its first poll uses
 // the parent waker and occurs at Call, even if the use is a later Await.
 pub struct Local<'a, F, T> {

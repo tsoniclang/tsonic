@@ -113,3 +113,31 @@ test("a yield followed by work or protected by finally retains its close path", 
     assert.equal(code.match(/items\.give\(/g)?.length, 3);
     assert.doesNotMatch(code, /fn step\(&mut self\)/);
 });
+
+test("always-ready contained calls preserve failure until wait and avoid a second poll", async () => {
+    const { runClient } = await import("../support/build.mjs");
+    const { project, diagnostic } = emit(`
+async function one(bad: boolean): Task<int32> {
+    if (bad) throw new Error("early");
+    return 3;
+}
+async function two(bad: boolean): Task<int32> { return 1 + await one(bad); }
+export async function run(bad: boolean): Task<int32> {
+    const task = two(bad);
+    try { return await move(task); } catch (e) { return e.message === "early" ? 5 : 6; }
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.equal(code.match(/task::ready\(/g)?.length, 2, code);
+    assert.doesNotMatch(code, /pin!|\.wait\(\)\.await/);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::finish(async {
+        for (bad, expected) in [(false, 4), (true, 5)] {
+            let value = library::run(bad)?.wait().await;
+            assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
+        }
+        Ok(())
+    }).unwrap();
+}`);
+});

@@ -238,7 +238,9 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    constructor(task: Id<Expression>, target: Id<Binding> | null, failed: Block | null, closed: Block | null) {
+    readonly ready: boolean;
+    constructor(task: Id<Expression>, target: Id<Binding> | null, failed: Block | null, closed: Block | null, ready: boolean) {
+        this.ready = ready;
         this.task = task;
         this.target = target;
         this.failed = failed;
@@ -343,7 +345,9 @@ export class PinnedTask implements ImplicitlyCopyable {
     readonly future: Id<Expression> | null;
     readonly release: uint32;
 
-    constructor(target: Id<Binding>, future: Id<Expression> | null, release: uint32) {
+    readonly ready: boolean;
+    constructor(target: Id<Binding>, future: Id<Expression> | null, release: uint32, ready: boolean) {
+        this.ready = ready;
         this.target = target;
         this.future = future;
         this.release = release;

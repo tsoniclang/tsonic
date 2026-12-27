@@ -398,7 +398,7 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     }
     out.text("match ");
     expression(out, tree, row.task);
-    out.text(".wait().await {");
+    out.text(row.ready ? ".wait() {" : ".wait().await {");
     out.depth += 1;
     out.line();
     out.text("tsonic_runtime::task::Delivery::Delivered(value) => value,");
@@ -580,11 +580,14 @@ function pinned(out: mut<Writer>, tree: Tree, row: PinnedTask): void {
     if (manual) out.text("unsafe { ");
     out.text(binding(tree, row.target));
     out.text(manual ? ".write(" : " = ");
-    out.text("tsonic_runtime::task::local(&mut pin");
-    out.text(index);
-    out.text(", ");
+    if (row.ready) out.text("tsonic_runtime::task::ready(");
+    else {
+        out.text("tsonic_runtime::task::local(&mut pin");
+        out.text(index);
+        out.text(", ");
+    }
     expression(out, tree, future);
-    taskResult(out, row.release, null);
+    taskResult(out, row.release, null, row.ready);
     if (manual) out.text(") }");
     out.text(";");
 }

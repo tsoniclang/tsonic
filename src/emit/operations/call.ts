@@ -1,3 +1,4 @@
+import { releasedElement } from "@program/types/type-contents";
 import { neverFails } from "@core/bodies/verified";
 import type { Instance } from "@core/bodies/function";
 import type { Taken } from "@core/storage/place";
@@ -171,7 +172,7 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         const fails = target.operation.fails(row.inputs.count);
         if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
         const values = tree.expressions.run(args);
-        const call = tree.expressions.add(new Builtin(name, values, fails || (policy === 2 && target.operation.effect.elements.releases)));
+        const call = tree.expressions.add(new Builtin(name, values, fails || (policy === 2 && releasedElement(program.types, row) !== null)));
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
         const op = target.operation;

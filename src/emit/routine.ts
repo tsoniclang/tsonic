@@ -112,7 +112,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
-        if (local === 2) statements.append(tree.addStatement(new PinnedTask(binding, null, 0)));
+        if (local === 2) statements.append(tree.addStatement(new PinnedTask(binding, null, 0, false)));
         if (reference) tree.markReference(binding);
         if (building && frame.assembled) continue;
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
@@ -136,7 +136,7 @@ function routineEffects(tree: mut<Tree>, program: Program, instance: Source, fra
     const attributes = marks(tree, program, frame.layout, instance.origin, null);
     const allOperations = instance.code.body.operationCount();
     const suspended = frame.waits || frame.yields;
-    const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
+    const inline = ((instance.signature.receiver && !suspended) || (frame.waits && !frame.yields)) && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
     const contract = captured || callerLoan(program, frame.layout, instance.signature, suspended);
     return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract), attributes, inline);
 }

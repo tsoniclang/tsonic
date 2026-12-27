@@ -29,8 +29,9 @@ export function launch(tree: mut<Tree>, ending: Ending, program: Program, id: Op
     const type = program.types.argument(instance.signature.result, 0);
     const release = ending.frame.layout.releasePolicy(type);
     const result = op.result;
-    if (result !== null && ending.frame.uses.localTask(result.position) === 2) {
-        return new PinnedTask(statement.target, statement.value, release);
+    if (result !== null) {
+        const local = ending.frame.uses.localTask(result.position);
+        if (local === 2 || local === 3) return new PinnedTask(statement.target, statement.value, release, local === 3);
     }
     const task = new Launch(statement.value, placeText(program, row.origin), release, false, null);
     return new Assign(statement.target, tree.expressions.add(task));
@@ -92,7 +93,9 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         if (value === null) throw new Error("Missing task value");
         const target = op.result;
         const failed = ending.block(tree, paths.failed, false);
-        const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed);
+        const task = op.task;
+        const ready = is<Id<Slot>>(task) && ending.frame.uses.localTask(task.position) === 3;
+        const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed, ready);
         out.append(tree.addStatement(row));
     } else if (is<Yield>(op)) {
         const value = taken(tree, ending.frame, program, op.value);
