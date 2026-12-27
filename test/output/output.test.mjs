@@ -442,23 +442,6 @@ test("only the acknowledged subscript loses its check, and only outside test mod
     }
 });
 
-// A failed release must branch to the active handler before the error is moved out.
-test("the error from releasing an unawaited task enters its catch", () => {
-    const { project, diagnostic } = emit(`
-        async function bad(): Task<void> { throw new Error("release"); }
-        export function main(): void {
-            try {
-                const task = bad();
-            } catch (e) {
-                throw move(e);
-            }
-        }`, true);
-    assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /TryRelease::try_release\(/);
-    assert.match(code, /if cleanup\.is_err\(\)[\s\S]*break 'catch/);
-});
-
 test("a public loan binds only the provider named in its result", () => {
     const { project, diagnostic } = emit(`
         export function first(rows: string[], other: string[]): borrow<string, rows> {

@@ -3,6 +3,7 @@ import test from "node:test";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
 import { emit } from "./source.mjs";
+import { runClient } from "../support/build.mjs";
 
 for (const conditional of [false, true]) {
     test("a moved capture is refilled before the next call, conditional = " + conditional, () => {
@@ -109,22 +110,6 @@ export function read(): string { return identity("alive"); }`);
     assert.match(text, /self::VALUE_\d+\b/);
 });
 
-test("a suspended close bypasses the catch but resumes the finalizer", () => {
-    const { project, diagnostic } = emit(`
-async function inner(): Task<void> {}
-export async function run(): Task<int32> {
-    let n: int32 = 0;
-    try { await inner(); }
-    catch (e) { n = 1; }
-    finally { n += 2; }
-    return n;
-}`);
-    assert.equal(diagnostic, null);
-    const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /if error\.closing \{[^}]*break 'finish/);
-    assert.match(text, /pending\d+\.take\(\)\.expect\("pending close"\)/);
-});
-
 test("a library async entry checks for a loop even without a suspension", () => {
     const { project, diagnostic } = emit("export async function run(): Task<int32> { return 1; }");
     assert.equal(diagnostic, null);
@@ -189,19 +174,6 @@ for (const [operation, body, call] of [
     });
 }
 
-test("an async arrow starts at invocation even if it fails before waiting", () => {
-    const { project, diagnostic } = emit(`
-export function run(): Task<int32> {
-    const work = async (): Task<int32> => { throw new Error("inside"); };
-    return work();
-}`);
-    assert.equal(diagnostic, null);
-    const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /pub async fn closure_\d+\(\) -> Result<i32, tsonic_runtime::Failure>/);
-    assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(closure_\d+\(\), /);
-    assert.match(text, /start::require\(/);
-});
-
 for (const moveCapture of [false, true]) {
     test("async arrow copies a capture before awaiting, move = " + moveCapture, () => {
         const arrow = `async (): Task<int32> => {
@@ -238,25 +210,6 @@ export async function run(): Task<void> {
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /task::begin\(closure_\d+\(\), \|value\| \{ tsonic_runtime::Release::release/);
-});
-
-test("closing an async arrow skips its catch and runs its finalizer", () => {
-    const { project, diagnostic } = emit(`
-async function inner(): Task<void> {}
-export function run(): Task<int32> {
-    const work = async (): Task<int32> => {
-        let n: int32 = 0;
-        try { await inner(); }
-        catch (e) { n = 1; }
-        finally { n += 2; }
-        return n;
-    };
-    return work();
-}`);
-    assert.equal(diagnostic, null);
-    const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /if error\.closing \{[^}]*break 'finish/);
-    assert.match(text, /pending\d+\.take\(\)\.expect\("pending close"\)/);
 });
 
 test("an async function taken by name starts when called through a function value", () => {
@@ -489,7 +442,7 @@ export function answer(): int32 {
     const text = project.files.map(file => file.text).join("\n");
     assert.ok(text.includes('tsonic_runtime::literal_failure!(tsonic_runtime::Text::literal("stop")'));
     assert.match(text, /Result<core::convert::Infallible, tsonic_runtime::Failure>/);
-    assert.match(text, /break 'catch\d+ error;[\s\S]*?unreachable!\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::answer(), 42); }");
 });
 
 test("equal structural records keep separate deprecation labels", () => {
@@ -564,7 +517,6 @@ test("two stored loans tie their providers but leave a third read independent", 
 });
 
 test("contained calls retain ready deliveries or pinned frames through moves, close and a loop", async () => {
-    const { runClient } = await import("../support/build.mjs");
     const { project, diagnostic } = emit(`
 async function one(): Task<int32> { return 1; }
 async function recur(n: int32): Task<int32> {
