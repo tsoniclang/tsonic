@@ -1,4 +1,5 @@
 import { Arena } from "../../base/identity/arena.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -232,6 +233,9 @@ export class Facts {
     closings: Arena<Closing>;
     waiting: Arena<Waiting>;
     supports: Arena<Support>;
+    // A live trace belongs to one holder at one arrival. The operation
+    // and the frame both cite it. Keep its origin out of target queries.
+    saved: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -268,6 +272,7 @@ export class Facts {
         this.closings = new Arena<Closing>();
         this.waiting = new Arena<Waiting>();
         this.supports = new Arena<Support>();
+        this.saved = new PairIndex();
         this.live = new Arena<LivePlace>();
         this.frames = new Arena<Frame>();
         this.deliveries = new Arena<FrameDelivery>();

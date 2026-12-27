@@ -117,6 +117,8 @@ export class UseEvidence {
     private operations: PairIndex;
     private actions: PairIndex;
     private live: PairIndex;
+    private published: PairIndex;
+    private arrivals: List<List<UseRights>>;
     chains: Chains;
     private limits: Limits;
 
@@ -125,6 +127,8 @@ export class UseEvidence {
         this.operations = new PairIndex();
         this.actions = new PairIndex();
         this.live = new PairIndex();
+        this.published = new PairIndex();
+        this.arrivals = createList<List<UseRights>>();
         this.chains = new Chains();
         this.limits = new Limits();
     }
@@ -136,7 +140,7 @@ export class UseEvidence {
     note(this: mut<UseEvidence>, operation: OperationId | null, index: uint32, row: Trace, waiting: boolean): void {
         const count = rowCount(this.rows);
         const prior = operation === null ? this.actions.insert(row.point, index, count)
-            : waiting ? this.live.insert(operation.position, index, count) : this.operations.insert(operation.position, index, count);
+            : waiting ? this.live.insert(row.point, index, count) : this.operations.insert(operation.position, index, count);
         if (prior === null) appendRow(this.rows, createList<Trace>());
         let traces: mut<List<Trace>> = editRow(this.rows, prior ?? count);
         appendRow(traces, row);
@@ -151,7 +155,7 @@ export class UseEvidence {
     }
 
     private publish(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        index: uint32 | null, point: uint32 | null): UseRights {
+        index: uint32 | null, holder: SlotId | null): UseRights {
         if (index === null) {
             const first = facts.pool.count();
             return new UseRights(new Run<Support>(first, 0), new Run<Start>(first, 0));
@@ -162,8 +166,9 @@ export class UseEvidence {
         const rows: borrow<List<Trace>> = rowAt(this.rows, index);
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             const trace: Trace = rowAt(rows, i);
-            if (point !== null && trace.point !== point) continue;
-            rights.append(this.chains.publish(records, places, facts, trace));
+            const support = this.chains.publish(records, places, facts, trace);
+            if (holder !== null) facts.saved.insert(support.position, holder.position, facts.frames.count());
+            rights.append(support);
             let link = this.chains.at(trace.root);
             while (link.child !== null) link = this.chains.at(link.child);
             this.limits.find(records.points, facts, link.grant, trace.point).append(limits, seen);
@@ -196,15 +201,37 @@ export class UseEvidence {
         return this.publish(records, facts, places, rows, null);
     }
 
-    forLive(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        operation: OperationId, slot: SlotId): UseRights {
-        const rows = this.live.lookup(operation.position, slot.position);
-        return this.publish(records, facts, places, rows, null);
+    // A holder can be live on only one arrival at a finalizer. Form the
+    // operation union from the traces actually saved on each arrival.
+    forLive(facts: mut<Facts>, operation: OperationId, slot: SlotId): UseRights {
+        const index = this.published.lookup(operation.position, slot.position);
+        if (index === null) return new UseRights(new Run<Support>(0, 0), new Run<Start>(0, 0));
+        const rows: borrow<List<UseRights>> = rowAt(this.arrivals, index);
+        let rights = new IdList<Support>();
+        let limits = new IdList<Start>();
+        let seen = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            const row: UseRights = rowAt(rows, i);
+            for (let j: uint32 = 0; j < row.support.count; j += 1) rights.append(facts.pool.at(row.support, j));
+            for (let j: uint32 = 0; j < row.until.count; j += 1) {
+                const id = facts.pool.at(row.until, j);
+                if (seen.insert(id.position, 0, 1) === null) limits.append(id);
+            }
+        }
+        const support = facts.pool.run(rights);
+        return new UseRights(support, facts.pool.run(limits));
     }
 
     forLiveAt(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
         point: uint32, slot: SlotId): UseRights {
-        const rows = this.live.lookup(records.points.site(point), slot.position);
-        return this.publish(records, facts, places, rows, point);
+        const rows = this.live.lookup(point, slot.position);
+        const answer = this.publish(records, facts, places, rows, slot);
+        if (answer.support.count === 0) return answer;
+        const count = rowCount(this.arrivals);
+        const prior = this.published.insert(records.points.site(point), slot.position, count);
+        if (prior === null) appendRow(this.arrivals, createList<UseRights>());
+        let group: mut<List<UseRights>> = editRow(this.arrivals, prior ?? count);
+        appendRow(group, answer);
+        return answer;
     }
 }

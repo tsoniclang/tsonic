@@ -445,7 +445,7 @@ export class Publication {
             const subject = this.records.subjects.slot(slot);
             const place = this.place(subject);
             const owner = !this.records.subjects.duty(subject).same(dutyNothing);
-            const evidence = before === null ? rights.forLive(this.records, this.facts, this.places, id, slot)
+            const evidence = before === null ? rights.forLive(this.facts, id, slot)
                 : rights.forLiveAt(this.records, this.facts, this.places, before, slot);
             let indices = new IdList<Slot>();
             this.retain(evidence, pending, indices);
@@ -531,6 +531,15 @@ export class Publication {
             const op = this.records.body.row(site.operation).operation;
             if (is<Pin>(op)) this.pins.insert(op.result.position, 0, 1);
         }
+        for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
+            const t = this.graph.at(i);
+            const pause = t.to;
+            if (!is<Paused>(pause)) continue;
+            const points: borrow<Points> = this.records.points;
+            const before = points.from(points.predecessor(t.point, 0));
+            const live = this.live(survivors, rights, pause.point, before);
+            this.frame(t, pause, live);
+        }
         for (let i: uint32 = 0; i < this.records.body.operationCount(); i += 1) {
             const id = new Id<OperationRow>(i);
             const starts = this.facts.pool.run(this.graph.operations.at(i));
@@ -543,15 +552,6 @@ export class Publication {
             this.facts.conversion.append(proof);
         }
         this.actions(rights);
-        for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
-            const t = this.graph.at(i);
-            const pause = t.to;
-            if (!is<Paused>(pause)) continue;
-            const points: borrow<Points> = this.records.points;
-            const before = points.from(points.predecessor(t.point, 0));
-            const live = this.live(survivors, rights, pause.point, before);
-            this.frame(t, pause, live);
-        }
     }
 
     finish(this: owned<Publication>): List<NewPlace> {

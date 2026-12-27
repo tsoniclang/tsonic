@@ -62,3 +62,71 @@ test("P1 requires a value before a lend, read or take even without cleanup", () 
         takes[1].subject = first;
     });
 });
+
+test("P3 every saved grant belongs to the live holder at that suspension", () => {
+    const program = candidate(`
+        class View { n: borrow<int32,x>; constructor(x: int32) { this.n = x; } }
+        async function pause(): Task<int32> { return 2; }
+        export async function read(x: int32): Task<int32> {
+            const v = new View(x);
+            const n = await pause();
+            return v.n + n;
+        }
+        export async function both(x: int32, y: int32): Task<int32> {
+            const v = new View(x);
+            const w = new View(y);
+            const n = await pause();
+            return v.n + n + w.n;
+        }
+    `);
+    // Keep every backing in the frame. Remove only the link on one side.
+    for (const side of [0, 1]) {
+        damage(program, "read", (_, facts) => {
+            const loans = facts.live.rows.filter(row => row.supports.count > 0);
+            assert.deepEqual(loans.map(row => row.supports.count), [1, 1]);
+            loans[side].supports.count = 0;
+        });
+    }
+    damage(program, "both", (_, facts) => {
+        const loans = facts.live.rows.filter(row => row.supports.count > 0);
+        assert.equal(loans.length, 4);
+        const [v, w] = loans;
+        [v.supports, w.supports] = [w.supports, v.supports];
+    });
+});
+
+test("P3 a wait in a finalizer keeps just the loans needed on each arrival", () => {
+    const program = candidate(`
+        class View { n: borrow<int32,x>; constructor(x: int32) { this.n = x; } }
+        async function pause(): Task<int32> { return 2; }
+        export async function one(v: owned<View>, c: owned<boolean>): Task<int32> {
+            const x: int32 = 1;
+            try { if (c) return 2; v = new View(x); } finally { await pause(); }
+            return v.n;
+        }
+        export async function both(c: owned<boolean>): Task<int32> {
+            const x: int32 = 1;
+            const y: int32 = 2;
+            let v = new View(x);
+            let s: int32 = 0;
+            try { if (c) return 2; v = new View(y); }
+            finally { await pause(); s = v.n + x + y; }
+            return s;
+        }
+    `);
+    damage(program, "one", (_, facts) => {
+        // Only fallthrough needs v. The operation lists that same grant once.
+        const loans = facts.live.rows.filter(row => row.supports.count > 0);
+        assert.equal(facts.frames.rows.length, 2);
+        assert.deepEqual(loans.map(row => row.supports.count), [1, 1]);
+        for (const row of loans) row.supports.count = 0;
+    });
+    damage(program, "both", (_, facts) => {
+        // Keep both backing slots, the holder and the union. Exchange just the arrivals.
+        const loans = facts.live.rows.filter(row => row.supports.count > 0);
+        assert.deepEqual(loans.map(row => row.supports.count), [1, 1, 2]);
+        const [a, b] = loans;
+        assert.deepEqual(a.place, b.place);
+        [a.supports, b.supports] = [b.supports, a.supports];
+    });
+});

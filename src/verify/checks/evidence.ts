@@ -10,7 +10,7 @@ import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd, type Frame,
+import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd, type Frame, type FrameId,
     frameError, frameExhausted, frameRequest, frameValue, Caller, Paused, Possible, ResumeWaiting, type Route, Start,
     type StartId, type Site, Suspend, type WaitingId, type Destination, Completed, Empty, FailedEnd, Finalizer, Handler, Install,
     LoopBody, LoopStep, AfterLoop, Next } from "../../core/bodies/release.js";
@@ -148,7 +148,48 @@ function present(checked: Verified, frame: Frame, slot: SlotId): boolean {
     return false;
 }
 
-function backing(checked: Verified, frame: Frame): boolean {
+// Partition the loan facts by their recorded arrival. Each chain must
+// occur once on the operation and once on that frame, on its own holder.
+class SavedLoans {
+    private expected: PairIndex;
+    private matched: uint32;
+
+    constructor() {
+        this.expected = new PairIndex();
+        this.matched = 0;
+    }
+
+    expect(this: mut<SavedLoans>, code: Verified, at: OperationId): boolean {
+        const rows = code.live(at);
+        for (let i: uint32 = 0; i < rows.count; i += 1) {
+            const live = code.livePlace(code.at(rows, i));
+            const slot = wholeSlot(code.body.rows, live.place);
+            for (let j: uint32 = 0; j < live.supports.count; j += 1) {
+                const id = code.at(live.supports, j);
+                if (slot === null || !sameSlot(slot, wholeSlot(code.body.rows, code.support(id).at))) return false;
+                const frame = code.facts.saved.lookup(id.position, slot.position);
+                if (frame === null || !code.frameRow(new Id<Frame>(frame)).point.same(at)) return false;
+                const row = this.expected.count();
+                if (this.expected.insert(frame, id.position, row + 1) !== null) return false;
+            }
+        }
+        return true;
+    }
+
+    match(this: mut<SavedLoans>, frame: FrameId, support: uint32): boolean {
+        const row = this.expected.lookup(frame.position, support);
+        if (row === null || row === 0) return false;
+        this.expected.replaceAt(row - 1, 0);
+        this.matched += 1;
+        return true;
+    }
+
+    complete(facts: Facts): boolean {
+        return this.matched === this.expected.count() && this.matched === facts.saved.count();
+    }
+}
+
+function backing(checked: Verified, frame: Frame, key: FrameId, loans: mut<SavedLoans>): boolean {
     const facts: borrow<Facts> = checked.facts;
     for (let j: uint32 = 0; j < frame.live.count; j += 1) {
         const live = facts.live.at(facts.pool.at(frame.live, j));
@@ -159,6 +200,8 @@ function backing(checked: Verified, frame: Frame): boolean {
         }
         for (let i: uint32 = 0; i < live.supports.count; i += 1) {
             let id = facts.pool.at(live.supports, i);
+            if (source === null || !loans.match(key, id.position)) return false;
+            if (!sameSlot(source, wholeSlot(checked.body.rows, checked.support(id).at))) return false;
             for (let depth: uint32 = 0; ; depth += 1) {
                 if (depth >= facts.supports.count()) return false;
                 const support = facts.supports.at(id);
@@ -188,9 +231,10 @@ function closeWork(checked: Verified, frame: Frame, slot: SlotId, ready: boolean
     return ready === is<IfReady>(release.when);
 }
 
-function validFrame(checked: Verified, frame: Frame): boolean {
+function validFrame(checked: Verified, key: FrameId, loans: mut<SavedLoans>): boolean {
+    const frame = checked.frameRow(key);
     const op = checked.body.rows.operations.at(frame.point).operation;
-    if (!deliveries(checked, frame) || !backing(checked, frame)) return false;
+    if (!deliveries(checked, frame) || !backing(checked, frame, key, loans)) return false;
     const outstanding = frame.outstanding;
     const ready = frame.ready;
     if (is<Yield>(op)) {
@@ -485,11 +529,12 @@ export function validIntervals(code: Verified, blocks: Blocks): boolean {
 
 export function validEvidence(checked: Verified): boolean {
     if (!validChanges(checked.facts)) return false;
+    let loans = new SavedLoans();
     const facts: borrow<Facts> = checked.facts;
     for (let i: uint32 = 0; i < facts.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         if (checked.fails(id) && checked.body.error === null) return false;
-        if (!ordered(checked, id)) return false;
+        if (!ordered(checked, id) || !loans.expect(checked, id)) return false;
     }
     for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
         if (!ordered(checked, new Id<Action>(i))) return false;
@@ -512,8 +557,8 @@ export function validEvidence(checked: Verified): boolean {
         if (is<Paused>(to)) {
             const frame = facts.frames.at(to.frame);
             if (!is<Suspend>(start.site) || !frame.point.same(to.point) || !sameWaiting(frame.waiting, start.waiting)) return false;
-            if (!validFrame(checked, frame)) return false;
+            if (!validFrame(checked, to.frame, loans)) return false;
         }
     }
-    return true;
+    return loans.complete(facts);
 }
