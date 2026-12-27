@@ -8,6 +8,7 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
 | program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
 | program/types/public-names | Stable names of selected public types and aliases | Native spelling |
@@ -150,7 +151,15 @@ The receiver is the original Begin result in the constructor result slot. In `co
 
 A complete construction run consists of a Begin, contiguous first stores to distinct direct fields covering the object and its matching Complete in one block. Read operation ids and field positions in execution order. If the proof fails, use the separate operations. In `const p:Pair={ b:f(), a:g() }` keep f before g.
 
-A pattern partitions the original list. Each skipped or residual gap runs from zero or just after the previous index to the next named index, otherwise width with a tail or count without it. Clip both ends to count. Keep the destination and symbolic half-open bounds, including empty gaps. Tail starts at clipped width. In `const [x]=move(xs)` the remainder begins at one when present.
+For a list pattern use `pattern(body, operation)` from `program/reads/pattern`.
+The operation must be an UnpackList in that body. Read the original count before moving any element.
+
+    Pattern.count() → uint32
+    Pattern.at(i) → Interval { first: uint32, after: uint32?, destination: SlotId? }
+
+There is one gap before each named index, then a final gap and, if requested, a tail. Include empty gaps. Index from zero in this order. An index outside the pattern is a compiler error.
+A gap starts at zero or just after the preceding named index. It ends before the next named index, otherwise at width with a tail or at the original count without it. The tail runs from width to the original count. Null after means that count. Clip both ends to it. For a fixed array the count is its length.
+The destination is the skipped slot for a gap, the tail slot for a tail and null for unclaimed storage. In `const [x]=move(xs)` the first gap is empty and the final gap starts at one when present.
 
 **Storage permissions.** Read the following must facts on this body. A failed proof requires the general representation. For each operation read locality and frame containment, for each slot its unique maker and for each call its frame body. For each body read the exact recursion group. The optional unique maker and frame body are absent without proof.
 
