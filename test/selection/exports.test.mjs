@@ -7,7 +7,7 @@ import { compile, exercise, inert } from "../support/project.mjs";
 const run = "export function run(): int32 { return 1; }";
 
 test("R458: a library exports functions of its root", () => {
-    const refuse = (files, name) => compile(files, { names: ["run", name], reject: /JS_EXPORT Missing concrete function export/ });
+    const refuse = (files, name) => compile(files, { names: ["run", name], reject: new RegExp("JS_EXPORT Missing concrete function export " + name + " in main[.]ts") });
     refuse({ "main.ts": run }, "absent");
     refuse({ "main.ts": run + "function local(): int32 { return 2; }" }, "local");
     refuse({ "main.ts": run + "export class Box { size(): int32 { return 2; } }" }, "size");
@@ -22,8 +22,8 @@ test("R458: an application starts at its main and exports nothing else", () => {
 
 test("R459: an exported name selects one function, once", () => {
     const sizes = "export function size(value: int32): int32 { return value; } export function size(value: boolean): int32 { return 2; }";
-    compile({ "main.ts": sizes }, { names: ["size"], reject: /JS_EXPORT Several concrete entries for export size/ });
-    compile({ "main.ts": run }, { names: ["run", "run"], reject: /main\.ts:1:1 JS_EXPORT Several selected entries export run/ });
+    compile({ "main.ts": sizes }, { names: ["size"], reject: /JS_EXPORT Ambiguous concrete function export size in main\.ts/ });
+    compile({ "main.ts": run }, { names: ["run", "run"], reject: /tsonic\.json JS_EXPORT Repeated concrete function export run in main\.ts/ });
 });
 
 test("R459: a function can have several exported names", () => {
@@ -140,16 +140,16 @@ test("a caller outside gives a base and a key for a loan with an address, and an
         export function use(p: mut<Point>): void { set(part(p)); put(whole(p, 1)); }` },
     { names: ["put", "shift", "set", "part", "whole", "look", "make", "use"] });
     const forms = Object.fromEntries(output.manifest.exports.map(row => [row.name, [...row.parameters, row.result].join(" ")]));
-    assert.deepEqual(forms, { put: "Location Direct", shift: "Direct Direct", set: "Location Direct", part: "Direct Location",
-        whole: "Location Direct Location", look: "Direct Direct", make: "Direct", use: "Location Direct" });
+    assert.deepEqual(forms, { put: "Location Direct", shift: "Location Direct", set: "Location Direct", part: "Location Location",
+        whole: "Location Direct Location", look: "Location Location", make: "Direct", use: "Location Direct" });
     // Another key than any that the program itself passes.
     exercise(output, `
         const cell = [api.make()], row = { mine: api.make() }, keys = [];
         api.put(cell, 0); api.put(row, "mine");
         assert.deepEqual([cell[0].x, row.mine.y], [5, 6]);
-        api.shift(row.mine);
+        api.shift(row, "mine");
         assert.equal(row.mine.x, 6);
-        let base = api.part(row.mine, keys);
+        let base = api.part(row, "mine", keys);
         base[keys[0]] = 20;
         assert.equal(row.mine.y, 20);
         api.set(base, keys[0]);
@@ -158,7 +158,11 @@ test("a caller outside gives a base and a key for a loan with an address, and an
         assert.equal(base[keys[0]].x, 7);
         base[keys[0]] = api.make();
         assert.equal(row.mine.x, 1);
-        assert.equal(api.look(row.mine), 1);
+        base = api.look(row, "mine", keys);
+        assert.equal(base, row.mine);
+        assert.equal(base[keys[0]], 1);
+        base[keys[0]] = 42;
+        assert.equal(row.mine.x, 42);
         api.use(row, "mine");
         assert.deepEqual([row.mine.x, row.mine.y], [5, 6]);
     `);
@@ -170,16 +174,13 @@ test("an alias selected by name and id is refused on the second request in eithe
     const entries = api.programEntries(program), id = entries.findIndex(row => row.name === "g");
     assert.notEqual(id, -1);
     for (const byName of [true, false]) {
-        const options = api.createOptions(false);
+        const choices = api.createChoices();
         for (const name of [byName, !byName]) {
-            if (name) api.selectName(options, entries[id].root, "g");
-            else api.selectEntry(options, id);
+            if (name) api.selectName(choices, entries[id].root, "g");
+            else api.selectEntry(choices, id);
         }
-        const result = api.emitJavaScript(request, options);
-        assert.equal(result.project, null);
-        assert.equal(result.internal, null);
-        assert.equal(result.diagnostic.code, "JS_EXPORT");
-        assert.match(result.diagnostic.message, /Several selected entries export g/);
-        assert.equal(result.diagnostic.site.source, "main.ts");
+        const { request, issue } = api.prepareJavaScript(program, choices);
+        assert.equal(request, null);
+        assert.deepEqual([issue.position, issue.reason], [1, "Repeated"]);
     }
 });
