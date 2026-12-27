@@ -129,7 +129,7 @@ Beside `src`, in the same repository:
 | command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
 | launcher | the npm package `tsonic`, which starts `tsonic-js build` for `tsonic js build` ([files](lld/13-modules.md#9-files)) | contain a compiler, read settings, have dependencies |
 | bootstrap, scripts | building the frontend with the released compiler, and exporting it for the build of a backend ([files](lld/10-self-build.md#1-files)) | be imported by `src` or `command` |
-| test | one folder for each folder of `src`; `architecture` for the rules of section 10; `model` for data of several stages; `fixtures` and `owners` for what the tests share; `cases` and `projects` for whole programs ([files](lld/12-cases.md#1-files)) | know a backend, except where a command gets one as an input |
+| test | Tests for every module in the [module map](lld/README.md#compiler-modules). Modules may share a test folder. `architecture` checks section 10, `model` holds data for several stages, `fixtures` and `owners` supply shared test inputs, and `cases` holds [whole programs](lld/12-cases.md#1-files). | know a backend, except where a command gets one as an input |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing, every rule in verify and the answers of tests in instances use it with their own `V`. Nobody writes a second join.
 
