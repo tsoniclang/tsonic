@@ -111,7 +111,7 @@ import { Run } from "../../../src/core/storage/run.js";
 import { ownedPassing } from "../../../src/types/rows/type-rows.js";
 import { askRight, Course } from "../../../src/verify/effects/course.js";
 import { Effects } from "../../../src/verify/effects/effects.js";
-import { compareParent } from "../../../src/verify/places/demands.js";
+import { compareParent, Comparisons } from "../../../src/verify/places/demands.js";
 import { solveComparisons } from "../../../src/verify/places/overlap.js";
 import { Records } from "../../../src/verify/places/records.js";
 import { verifyComparisons } from "../../../src/verify/state/evidence.js";
@@ -162,4 +162,54 @@ export function copyComparisons(size: uint32): uint32 {
         if (!records.comparisons.paired(id, i % 2, 1) || records.comparisons.paired(id, 1 - i % 2, 1)) return 0;
     }
     return records.comparisons.count();
+}
+
+// A shared answer still has to account for each immediate edge, including
+// after its supplier has changed. All links are registered before the seed.
+export function comparisonChain(count: uint32): boolean {
+    let table = new Comparisons();
+    const first = table.ask(0, 3, 4, compareParent);
+    let last = first;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const next = table.ask(i + 1, 3, 4, compareParent);
+        table.require(last, i + 7, next);
+        last = next;
+    }
+    table.seed(last, 1);
+    table.offer(last, 3, 4);
+    if (!table.solve() || !table.paired(first, 3, 4) || table.paired(first, 4, 3)) return false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (!table.accounts(i, i + 7) || table.accounts(i, i + 8)) return false;
+    }
+    table.reopen(last);
+    if (table.settledAt(0) || table.solve()) return false;
+    table.exclude(last, 1, 0);
+    if (!table.solve() || table.paired(first, 3, 4)) return false;
+    const proof = table.exclusion(last, 1);
+    if (proof === null || proof !== 0) return false;
+    if (table.exclusion(first, 7) !== null) return false;
+    table.reopen(first);
+    table.seed(first, 6);
+    table.offer(first, 4, 3);
+    if (table.solve()) return false;
+    table.require(first, 7, last);
+    return table.solve() && table.paired(first, 4, 3) && !table.paired(last, 4, 3);
+}
+
+export function comparisonCycle(sameEdge: boolean): boolean {
+    let table = new Comparisons();
+    const a = table.ask(0, 3, 4, compareParent);
+    const b = table.ask(1, 3, 4, compareParent);
+    const c = table.ask(2, 3, 4, compareParent);
+    table.require(a, 0, b);
+    table.require(b, 1, a);
+    if (table.solve()) return false;
+    table.seed(c, 2);
+    table.offer(c, 4, 5);
+    if (table.solve()) return false;
+    table.rename(b, sameEdge ? 1 : 3, c, 9, null);
+    if (!table.solve() || !table.paired(a, 9, 5) || table.paired(a, 4, 5)) return false;
+    if (!table.accounts(1, 1) || table.accounts(1, 3) === sameEdge) return false;
+    table.require(c, 4, a);
+    return table.solve() && table.paired(c, 4, 5) && table.paired(c, 9, 5) && !table.paired(a, 4, 5);
 }

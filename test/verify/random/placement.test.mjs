@@ -95,6 +95,12 @@ test("only a supplying read of an unchanged destination can give storage at Repl
     assert.deepEqual(failures, []);
 });
 
+test("unchanged comparisons keep immediate obligations and reject ungrounded cycles", async () => {
+    const api = await compileClient("test/verify/random/placement.tsonic.ts");
+    for (const count of [1, 2, 20_000]) assert.equal(api.comparisonChain(count), true);
+    for (const same of [true, false]) assert.equal(api.comparisonCycle(same), true);
+});
+
 test("straight copies settle only the requested pairs and their defining transfers", async () => {
     const api = await compileClient("test/verify/random/placement.tsonic.ts");
     for (const width of [16, 32, 64]) {
