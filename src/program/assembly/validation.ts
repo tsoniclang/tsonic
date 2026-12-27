@@ -1,5 +1,8 @@
+import { bodyOfTarget, type Call, externalOfTarget, openTarget } from "../../core/operations/call.js";
+import { Choose, Protect } from "../../core/operations/control.js";
+import { type Place, stepType } from "../../core/storage/place.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { kindAsyncSequence, kindError, kindNever, kindSequence, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
+import { kindAsyncSequence, kindBoolean, kindError, kindNever, kindSequence, kindString, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { type ConditionFacts } from "../../verify/places/conditions.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
 import { TypeContents } from "../types/type-contents.js";
@@ -11,14 +14,14 @@ import { ReplayDuties } from "../../verify/checks/occupancy.js";
 import { Id } from "../../base/identity/id.js";
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
-import { AggregateConstant, type Constant, type ConstantId, ScalarConstant, FilledConstant } from "../../core/storage/constant.js";
+import { AggregateConstant, type Constant, type ConstantId, ScalarConstant, storedType, FilledConstant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
-import { validateBody } from "../../verify/checks/coverage.js";
+import { type ClosedOperations, validateBody } from "../../verify/checks/coverage.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
 // Follow value containment. Recursive type references and callable
@@ -93,7 +96,26 @@ function validDelivery(program: Program, delivery: Delivery): boolean {
     return true;
 }
 
-class ClosedConditions implements ConditionFacts {
+// Every stored place, including an unused one, names an existing root.
+function validPlaces(program: Program, body: Body): boolean {
+    for (let i: uint32 = 0; i < body.rows.places.count(); i += 1) {
+        const place = body.place(new Id<Place>(i));
+        const root = place.root;
+        const base = is<Id<Slot>>(root) ? body.slot(root).type : program.constant(root).type;
+        const steps = place.steps;
+        const type = steps.count === 0 ? base : stepType(body.step(body.at(steps, steps.count - 1)));
+        if (!type.same(place.type)) return false;
+    }
+    return true;
+}
+
+function errorHome(program: Program, body: Body, id: SlotId): boolean {
+    const home = body.slot(id);
+    const role = home.role;
+    return is<SlotUse>(role) && role.same(localSlot) && home.content.owned() && program.types.kind(home.type).same(kindError);
+}
+
+class ClosedConditions implements ConditionFacts, ClosedOperations {
     readonly program: borrow<Program, program>;
     readonly contents: borrow<TypeContents, contents>;
     readonly code: borrow<Verified, code>;
@@ -101,6 +123,60 @@ class ClosedConditions implements ConditionFacts {
         this.program = program;
         this.contents = contents;
         this.code = code;
+    }
+    matches(id: OperationId): boolean {
+        const body: borrow<Body> = this.code.body;
+        const row = body.row(id);
+        this.program.site(row.origin);
+        const op = row.operation;
+        if (is<Choose>(op)) {
+            const test = op.test;
+            if (is<Id<Constant>>(test)) return this.truth(test) !== null;
+            return this.program.types.kind(body.place(test).type).same(kindBoolean);
+        }
+        if (is<Protect>(op)) {
+            const end = op.finalizer;
+            return end === null || errorHome(this.program, body, end.pending);
+        }
+        return !is<Call>(op) || this.call(op);
+    }
+    private call(op: Call): boolean {
+        const program: borrow<Program> = this.program;
+        const body: borrow<Body> = this.code.body;
+        const target = op.target;
+        if (openTarget(target) !== null) return false;
+        const external = externalOfTarget(target);
+        const direct = bodyOfTarget(target);
+        if (external === null && direct === null) return true;
+        let signature: CallSignature;
+        if (external !== null) signature = program.external(external).signature;
+        else if (direct === null) return false;
+        else if (is<Id<InstanceKey>>(direct)) signature = program.instance(direct).signature;
+        else signature = program.closure(direct).signature;
+        const result = op.result;
+        const kind = program.types.kind(signature.result);
+        if (result === null) {
+            if (!kind.same(kindVoid) && !kind.same(kindNever)) return false;
+        } else {
+            const output = body.slot(result);
+            if (!output.type.same(signature.result) || !output.content.same(signature.content)) return false;
+        }
+        if (op.inputs.count !== signature.inputs.count) return false;
+        for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
+            const input = program.input(program.at(signature.inputs, i));
+            const value = body.taken(body.at(op.inputs, i));
+            if (is<Id<Slot>>(value)) {
+                const actual = body.slot(value);
+                if (!actual.type.same(input.type)) return false;
+                if (input.content.owned() && !actual.content.owned()) return false;
+                if (input.content.mutable() && !actual.content.mutable()) return false;
+            } else {
+                const actual = storedType(program.value(value));
+                if (input.content.mutable()) return false;
+                if (actual === null ? !program.types.kind(input.type).same(kindString) : !actual.same(input.type)) return false;
+            }
+        }
+        return true;
     }
     completes(id: OperationId): boolean { return this.code.completes(id); }
     truth(id: ConstantId): boolean | null {
@@ -147,11 +223,13 @@ function validSlot(program: Program, body: Body, signature: CallSignature, id: S
     if (name !== null) program.site(name.origin);
     body.rows.scopes.at(slot.scope);
     if (is<InputSlot>(role)) {
-        if (!slot.scope.same(body.rootScope) || !body.at(body.inputs, role.position).same(id)) return false;
+        if (role.position >= body.inputs.count || !slot.scope.same(body.rootScope) || !body.at(body.inputs, role.position).same(id)) return false;
         const input = program.input(program.at(signature.inputs, role.position));
         return slot.type.same(input.type) && slot.content.same(input.content);
     }
-    if (is<CaptureSlot>(role)) return slot.scope.same(body.rootScope) && body.at(body.captures, role.position).same(id);
+    if (is<CaptureSlot>(role)) {
+        return role.position < body.captures.count && slot.scope.same(body.rootScope) && body.at(body.captures, role.position).same(id);
+    }
     return true;
 }
 
@@ -160,13 +238,9 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
     if (body.inputs.count !== signature.inputs.count || (signature.receiver && body.inputs.count === 0)) return false;
     if (!validResult(program, body, form, signature)) return false;
     const error = body.error;
-    if (error !== null) {
-        const home = body.slot(error);
-        const role = home.role;
-        if (!is<SlotUse>(role) || !role.same(localSlot) || !home.scope.same(body.rootScope)) return false;
-        if (!home.content.owned() || !program.types.kind(home.type).same(kindError)) return false;
-    }
-    if (!validateBody(code)) return false;
+    if (error !== null && (!body.slot(error).scope.same(body.rootScope) || !errorHome(program, body, error))) return false;
+    const closed = new ClosedConditions(program, contents, code);
+    if (!validPlaces(program, body) || !validateBody(code, closed)) return false;
     const receiver = form.receiver;
     const fields = receiver === null ? null : program.fieldsOf(code.body.slot(receiver).type);
     let duties = new ReplayDuties(code, form, fields === null ? 0 : fields.count);
@@ -177,7 +251,6 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
             duties.field(i, own);
         }
     }
-    const closed = new ClosedConditions(program, contents, code);
     let narrow = false;
     let inputs: uint32 = 0;
     let captures: uint32 = 0;
@@ -205,11 +278,13 @@ export function validateProgram(program: Program): boolean {
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
         const entry = program.entry(i);
         program.module(entry.root);
+        if (!program.libraryRoot(entry.root)) return false;
         program.instance(entry.instance);
     }
     for (let i: uint32 = 0; i < program.aliases(); i += 1) {
         const alias = program.alias(i);
         program.module(alias.root);
+        if (!program.libraryRoot(alias.root)) return false;
         program.site(alias.origin);
         program.types.kind(alias.type);
     }

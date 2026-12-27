@@ -101,7 +101,7 @@ export function closeAnswer(damaged: boolean): boolean {
     const t = new TicketTypes(types);
     let rows = ticketRows(types, t, new Id<InstanceKey>(1));
     const sequence = external(types, rows);
-    return validateBody(hookCode(t, sequence, damaged));
+    return validateBody(hookCode(t, sequence, damaged), null);
 }
 
 function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified {

@@ -46,8 +46,7 @@ function request(step: Advance, waits: boolean, restores: boolean): boolean {
     const output = resultOf(step);
     if (output === null || output.position !== 4 || suspends(step) !== waits) return false;
     const source = returnedTo(step);
-    if (source === null) return !restores;
-    return restores && source.position === 2;
+    return source === null ? !restores : restores && source.position === 2;
 }
 
 export function traversalForms(): boolean {
@@ -219,17 +218,14 @@ function part(rows: mut<BodyRows>, first: uint32, second: uint32 | null): Block 
     if (second !== null) ids.append(op(second));
     return rows.block(ids);
 }
-
 function statement(rows: mut<BodyRows>, operation: Operation): void {
     const origin = originAt(rows.operations.count() + 6);
     rows.operations.add(new OperationRow(origin, operation));
 }
-
 function invoke(id: uint32, result: Id<Slot> | null): Call {
     return new Call(result, new Id<ExternalKey>(id), new Run<Taken>(0, 0));
 }
-
-function statements(rows: mut<BodyRows>): void {
+function statements(rows: mut<BodyRows>, change: string): void {
     const loop = rows.loops.add(new LoopMark());
     const empty = new Block(0, 0);
     const entered = part(rows, 1, null);
@@ -241,7 +237,7 @@ function statements(rows: mut<BodyRows>): void {
     statement(rows, new Loop(loop, round, empty));
     const guard = part(rows, 4, 5);
     statement(rows, new Scope(scope(2), guard));
-    statement(rows, invoke(0, slot(3)));
+    statement(rows, invoke(change === "callee" ? 1 : change === "target" ? 35 : 0, slot(3)));
     const stop = part(rows, 6, null);
     statement(rows, new Choose(place(3), empty, stop));
     statement(rows, new Leave(new BreakExit(loop)));
@@ -261,18 +257,22 @@ function makeBody(t: TicketTypes, change: string): Body {
     let rows = new BodyRows();
     for (let i: uint32 = 0; i < 6; i += 1) rows.scopes.add(new ScopeMark());
     const name = new SlotName("ticket", originAt(change === "origin" ? 900 : 0));
-    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : 0), t.ticket, ownedPassing, name, scope(0)));
+    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : change === "neighbor" ? 1 : 0), t.ticket, ownedPassing, name, scope(0)));
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, scope(0)));
-    rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, scope(0)));
-    rows.slots.add(new Slot(temporarySlot, t.test, ownedPassing, null, scope(2)));
-    rows.slots.add(new Slot(temporarySlot, t.task, ownedPassing, null, scope(4)));
+    rows.slots.add(new Slot(change === "pending" ? temporarySlot : localSlot, t.error, ownedPassing, null, scope(0)));
+    const guard = scope(change === "scope" ? 42 : change === "inactive" ? 5 : 2);
+    rows.slots.add(new Slot(temporarySlot, change === "badguard" ? t.error : t.test, ownedPassing, null, guard));
+    rows.slots.add(new Slot(change === "local" ? localSlot : temporarySlot, t.task, ownedPassing, null, scope(4)));
     for (let i: uint32 = 0; i < 5; i += 1) {
-        const type: TypeId = rows.slots.at(slot(i)).type;
-        rows.places.add(new Place(slot(i), new Run<Step>(0, 0), type));
+        const base = slot(i === 3 && change === "place" ? 1 : i);
+        const type = i === 3 && change === "guard" ? t.error : rows.slots.at(slot(i)).type;
+        rows.places.add(new Place(base, new Run<Step>(0, 0), type));
     }
-    statements(rows);
+    if (change === "unused") rows.places.add(new Place(slot(63), new Run<Step>(0, 0), t.test));
+    statements(rows, change);
     const root = part(rows, 0, null);
     const input = rows.pool.single(slot(0));
+    if (change === "neighbor") rows.pool.single(slot(0));
     let body = new Body(move(rows), input, change === "capture" ? input : new Run<Slot>(0, 0), null, root);
     body.error = slot(change === "error" ? 3 : 1);
     return move(body);
@@ -305,7 +305,6 @@ export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> |
     imported(rows, types, 3, "record", t.nothing);
     return move(rows);
 }
-
 function oneUse(f: mut<Facts>, at: Id<OperationRow> | Id<Action>, action: UseAction, source: Subject): Run<Use> {
     const access = action.same(useRead) ? readPassing : ownedPassing;
     const details = new UseDetails(new None(), access, new Run<Support>(0, 0), new Run<Start>(0, 0));
@@ -515,8 +514,7 @@ function makeFacts(body: Body, t: TicketTypes): Facts {
 }
 
 function sourceLine(i: uint32): uint32 {
-    if (i < 6) return 0;
-    if (i < 14) return i < 8 ? 3 : 4;
+    if (i < 14) return i < 6 ? 0 : i < 8 ? 3 : 4;
     if (i < 18) return i === 14 ? 5 : 6;
     return i === 18 ? 8 : 9;
 }
@@ -526,7 +524,6 @@ export function ticketBody(): Body {
     let types = new Types();
     return makeBody(new TicketTypes(types), "");
 }
-
 export function ticketFacts(): Facts {
     let types = new Types();
     const t = new TicketTypes(types);
@@ -553,9 +550,11 @@ function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned
     const application = new Application(null, new Run<TypeRow>(0, 0));
     const input = rows.inputs.add(new Input(change === "input" ? t.test : t.ticket, ownedPassing));
     const signature = new CallSignature(rows.pool.single(input), false, change === "result" ? t.test : t.task, ownedPassing, types.ownedBinding());
+    if (change === "neighbor") rows.pool.single(input);
     rows.instances.append(new Instance(definition, application, taskForm, signature, move(code)));
     rows.addLibraryRoot(module);
-    rows.entries.add(new PublicEntry(change === "module" ? new Id<ModuleKey>(70) : module, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0)));
+    const root = new Id<ModuleKey>(change === "module" ? 70 : change === "hidden" ? 1 : 0);
+    rows.entries.add(new PublicEntry(root, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0)));
 }
 
 export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Program {

@@ -226,7 +226,7 @@ export function emptyBody(change: string): boolean {
     if (change === "other scope") facts.boundaries.append(new Run<Start>(0, 0));
     facts.boundaries.append(list);
     const checked = new Verified(move(body), move(facts));
-    return validateBody(checked);
+    return validateBody(checked, null);
 }
 
 // One occupied store. The successful and failing disposal both retain
@@ -437,7 +437,7 @@ export function ticketMutation(change: string): boolean {
     twistRoute(facts, change);
     changeWait(facts, change);
     const checked = new Verified(move(body), move(facts));
-    return validateBody(checked);
+    return validateBody(checked, null);
 }
 
 export function transfers(change: string): boolean {

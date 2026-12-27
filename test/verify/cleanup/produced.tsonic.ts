@@ -60,7 +60,7 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     const checked = verify(move(lowered), effects, evidence, handover, reports);
     if (reports.stopped()) throw new Error("Stopped during verification");
     if (checked === null) return false;
-    if (!validateBody(checked)) throw new Error("Invalid publication");
+    if (!validateBody(checked, null)) throw new Error("Invalid publication");
     return true;
 }
 
