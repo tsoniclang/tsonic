@@ -477,7 +477,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 
     Selection + Cargo settings → Rust index → links and layout → emit → printer → root and manifest
 
-Finish native binding and layout before printing. Diagnose missing, duplicate or incomplete bindings at the use that requires them.
+Finish native binding and layout before printing. Diagnose missing, duplicate or incomplete bindings at the first selected use. For a native class use the first selected call or Type demand of part 6 §7. A complete recipe with a wrong conversion, path or effect blames its declaration.
 
     Cargo.toml                        in the root of the package, written by the user. `new` prints setup instructions
     src/                              the sources, with native files beside them
