@@ -200,7 +200,7 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (value.bind && target !== null && row.atBinding.has(target.slot)) {
         const local = row.slots[target.slot];
         const mode = local.mode === "in " ? "ref readonly" : "ref";
-        return `scoped ${mode} ${typeName(local.type)} ${assign}`;
+        return `${mode} ${typeName(local.type)} ${assign}`;
     }
     const rhs: borrow<Expression> = value.value;
     if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow");

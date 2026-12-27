@@ -52,7 +52,19 @@ export function failed(): int32 {
     catch (error) { return box.calls; }
     return -1;
 }
+function later(input: int32): int32 {
+    if (input === 0) throw new Error("later");
+    return input;
+}
+function nested(input: int32): int32 {
+    const box = new Box();
+    try {
+        const [item, value] = [box, later(input)];
+        return item.value + value;
+    } catch (error) { return box.value * 100; }
+}
 export function main(): void {
+    if (nested(0) !== 100 || nested(2) !== 3) throw new Error("forwarded loan");
     if (direct() !== 1) throw new Error("direct");
     if (indirect(true) !== 1 || indirect(false) !== 2) throw new Error("indirect");
     if (chain() !== 17) throw new Error("chain");
