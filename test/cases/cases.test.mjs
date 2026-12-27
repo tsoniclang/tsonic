@@ -86,11 +86,22 @@ test("public projections are emitted even when the client calls only their wrapp
 test("a reached kernel is refused before CLR signatures or suppliers", async () => {
     const { found } = await load("comparison/judge.mjs");
     const { content } = (await readCases()).find(row => row.name === "modules/kernels/calls:two-arrows");
-    const { program, differences } = found(compiler(api, emit), content);
+    const modules = content.modules.map(row => row.module === "entry.ts"
+        ? { ...row, text: row.text + "\nexport function cpu(): int32 { return 23; }" } : row);
+    const { program, differences } = found(compiler(api, emit), { ...content, modules });
     assert.deepEqual(differences, []);
+    const names = api.programEntries(program).map(entry => entry.name);
+    const start = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     for (const internal of [false, true]) {
-        const { diagnostic } = selected(program,[0],internal);
+        const host = selected(program, [names.indexOf("cpu")], internal);
+        assert.equal(host.diagnostic, null);
+        assert.ok(host.project);
+        const { diagnostic, project } = selected(program, [names.indexOf("run")], internal);
+        assert.equal(project, null);
         assert.equal(diagnostic.code, "CSHARP_LINK");
+        assert.equal(diagnostic.site.source, "entry.ts");
+        assert.equal(diagnostic.site.instance, "app");
+        assert.equal(diagnostic.site.start, start);
         assert.equal(diagnostic.message,"C# does not support GPU kernel launches. Use Mojo for GPU execution.");
     }
 });
