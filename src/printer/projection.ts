@@ -1,3 +1,4 @@
+import type { Notices } from "./attribute.js";
 import { read, table, sequence } from "./collections.js";
 import type { Projection, Publication } from "../tree/publication.js";
 import { converted } from "./native.js";
@@ -70,15 +71,16 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     lines.add("    }");
 }
 
-export function projections(lines: mut<string[]>, rows: Publication[]): void {
+export function projections(lines: mut<string[]>, rows: Publication[], notices: Notices): void {
     let seen = new Set<string>();
     for (const row of rows) for (const shape of row.shapes) {
         const slot = shape.slot;
         if (!seen.add(slot.conversion)) continue;
         if (slot.type.item.isEmpty && !slot.type.union && !slot.type.block && !slot.type.table) {
-            lines.add(`public struct ${slot.native.startsWith("@") ? "" : "@"}${slot.native} {`);
+            lines.add(`${notices.types.get(slot.type.keyword) ?? ""}public struct ${slot.native.startsWith("@") ? "" : "@"}${slot.native} {`);
             for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
-                lines.add(`    public ${shape.fields[i].native} @${shape.names[i]} { get; set; }`);
+                const notice = notices.types.get(`${slot.type.keyword}.f${i}`) ?? "";
+                lines.add(`    ${notice}public ${shape.fields[i].native} @${shape.names[i]} { get; set; }`);
             }
             lines.add("}");
         }

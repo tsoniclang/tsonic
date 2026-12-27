@@ -196,3 +196,35 @@ export function main(): void {
     assert.match(code, /int F\d+\(int v\d+, in int v\d+\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 45000 });
 });
+
+test("only the outer slice write is unchecked and a failed index or value leaves the text intact", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp slice write "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    const source = `function update(a: mut<Slice<string>>, b: uint32[], i: uint32, c: string[], j: uint32): boolean {
+    try {
+        unsafe(() => a[b[i]] = c[j]);
+        return true;
+    } catch (e) { return false; }
+}
+export function main(): void {
+    let xs: string[] = ["prefix", "old"];
+    const indices: uint32[] = [0];
+    const words: string[] = ["new"];
+    if (update(xs.slice(1), indices, 1, words, 0)) throw new Error("index");
+    if (update(xs.slice(1), indices, 0, words, 1)) throw new Error("value");
+    if (xs[0] !== "prefix" || xs[1] !== "old") throw new Error("changed after failure");
+    if (!update(xs.slice(1), indices, 0, words, 0)) throw new Error("store");
+    if (xs[0] !== "prefix" || xs[1] !== "new") throw new Error("offset");`;
+    const compile = (extra, flags) => {
+        writeFileSync(join(cwd, "src/main.ts"), source + extra + "\n}");
+        execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", ...flags], { cwd, timeout: 60000 });
+        execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+        return moduleSource(cwd).split("Bounds.Below(").length - 1;
+    };
+    const release = compile("", []);
+    assert.equal(compile("", ["--test"]), release + 1);
+    compile(`
+    if (update(xs.slice(2), indices, 0, words, 0)) throw new Error("empty slice");`, ["--test"]);
+});

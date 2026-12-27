@@ -1,3 +1,5 @@
+import type { Tree } from "../tree/tree.js";
+import type { Struct } from "../tree/item.js";
 import type { Literal } from "../tree/expression.js";
 import type { Attribute } from "../tree/attribute.js";
 import { numberText } from "./numbers.js";
@@ -15,6 +17,29 @@ function notation(row: Attribute): string {
     }
     const name = row.name === "deprecated" ? "System.ObsoleteAttribute" : row.name;
     return `[global::${name}(${inputs.join(", ")})]`;
+}
+
+// A wrapper and its projection expose the selected declaration to CLR callers.
+// Use the closed type or method identity, never a potentially shared source name.
+export class Notices {
+    readonly methods: Map<uint32, string>;
+    readonly types: Map<string, string>;
+
+    constructor(tree: Tree, types: Struct[]) {
+        let methods = new Map<uint32, string>();
+        let subjects = new Map<string, string>();
+        for (const method of tree.methods) for (const row of method.attributes) {
+            if (row.name === "deprecated" && row.index === null) methods.set(method.method, notation(row) + " ");
+        }
+        for (const type of types) for (const row of type.attributes) {
+            if (row.name !== "deprecated") continue;
+            const index = row.index;
+            const key = type.type.keyword + (index === null ? "" : `.f${index}`);
+            subjects.set(key, notation(row) + " ");
+        }
+        this.methods = move(methods);
+        this.types = move(subjects);
+    }
 }
 
 export function attributes(rows: Attribute[], position: uint32 | null): string {

@@ -1,3 +1,4 @@
+import type { Notices } from "./attribute.js";
 import { typeName } from "./types.js";
 import { projections } from "./projection.js";
 import { converted, returned } from "./native.js";
@@ -87,11 +88,11 @@ class Arguments {
     }
 }
 
-function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
+function method(lines: mut<string[]>, row: Publication, hosted: boolean, notice: string): void {
     let plan = new Arguments();
     for (const slot of row.inputs) plan.add(slot, row.waits && !row.inlineTask);
     const prefix = plan.waits ? "async " : "";
-    lines.add(`    public static ${prefix}${signature(row)} @${row.native}(${plan.inputs.join(", ")})`);
+    lines.add(`    ${notice}public static ${prefix}${signature(row)} @${row.native}(${plan.inputs.join(", ")})`);
     lines.add("    {");
     if (hosted) lines.add("        _ = Loop.Current;");
     for (const local of plan.locals) lines.add(local);
@@ -133,7 +134,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     lines.add("    }");
 }
 
-export function library(namespaceName: string, rows: Publication[], hosted: Set<uint32>): string {
+export function library(namespaceName: string, rows: Publication[], hosted: Set<uint32>, notices: Notices): string {
     let lines: string[] = ["using global::Tsonic.Generated;", `namespace ${namespaceName};`];
     if (hosted.count !== 0) {
         lines.add("public static class Host {");
@@ -142,26 +143,26 @@ export function library(namespaceName: string, rows: Publication[], hosted: Set<
     }
     let handles = new Set<uint32>();
     for (const row of rows) {
-        handle(lines, handles, row.result);
-        for (const input of row.inputs) handle(lines, handles, input);
+        handle(lines, handles, row.result, notices);
+        for (const input of row.inputs) handle(lines, handles, input, notices);
     }
-    projections(lines, rows);
+    projections(lines, rows, notices);
     let owners = new Set<string>();
     for (const row of rows) {
         if (!owners.add(row.owner)) continue;
         lines.add(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
         lines.add("{");
-        for (const item of rows) if (item.owner === row.owner) method(lines, item, hosted.has(item.id));
+        for (const item of rows) if (item.owner === row.owner) method(lines, item, hosted.has(item.id), notices.methods.get(item.id) ?? "");
         lines.add("}");
     }
     return lines.join("\n") + "\n";
 }
 
-function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport): void {
+function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, notices: Notices): void {
     const id = slot.handleId;
     if (id === null || !seen.add(id)) return;
     const name = slot.native;
-    lines.add(`public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`);
+    lines.add(`${notices.types.get(slot.type.keyword) ?? ""}public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`);
     lines.add(`    private ${name}() {}`);
     const type = typeName(slot.type);
     const gate = slot.type.indirect ? ", ReferenceHandles.Gate" : "";

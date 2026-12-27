@@ -1,3 +1,4 @@
+import { Notices } from "../printer/attribute.js";
 import type { Tree } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
@@ -121,13 +122,13 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.add(new CSharpFile("generated/" + name + ".cs", resolveOwners(part.text(), layout.nativeModules)));
     }
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", resolveOwners(printTypes(types, layout.widths), layout.nativeModules)));
-    if (main === null && !options.internalOnly) publish(project, options, exports, layout.hosted);
+    if (main === null && !options.internalOnly) publish(project, options, exports, layout.hosted, new Notices(tree, types));
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
-function publish(project: mut<CSharpProject>, options: CSharpOptions, exports: Publication[], hosted: Set<uint32>): void {
+function publish(project: mut<CSharpProject>, options: CSharpOptions, exports: Publication[], hosted: Set<uint32>, notices: Notices): void {
     const key = options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity);
     const space = "Tsonic.Exports." + key;
     if (hosted.count !== 0) {
@@ -140,7 +141,7 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, exports: P
         for (const type of item.types) if (seen.add(type.name)) project.types.add(type.copy());
         project.exports.add(new Exported(item, space + "." + item.owner));
     }
-    project.files.add(new CSharpFile("generated/Exports.cs", library(space, exports, hosted)));
+    project.files.add(new CSharpFile("generated/Exports.cs", library(space, exports, hosted, notices)));
 }
 
 // Generic supplier types nest inside other type spellings before linking.
