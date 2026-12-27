@@ -6,10 +6,12 @@ export class Writer {
     private pieces: TextPieces;
     depth: uint32;
     surface: boolean;
+    direct: boolean;
 
     constructor() {
         this.pieces = createText();
         this.surface = false;
+        this.direct = false;
         this.depth = 0;
     }
 

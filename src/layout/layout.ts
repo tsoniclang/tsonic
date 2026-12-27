@@ -10,6 +10,7 @@ import { Id } from "@base/identity/id";
 import { is, move, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
 import { pendingBodies } from "./readiness.js";
+import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
 import { kindSlice, kindTask, steps, kindInterface, kindCallable, kindShared, kindGuard } from "@types/domains/domains";
@@ -65,6 +66,7 @@ export class Layout {
         return this.starts.body(position) || (registrations !== null && registrations.body(position));
     }
     readonly selection: borrow<Selection, selection>;
+    readonly rounds: Rounds;
     readonly frames: Frames;
     readonly pending: Uint32Vector;
     readonly owners: SharedOwners;
@@ -94,6 +96,7 @@ export class Layout {
         this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
         const frames = new Frames(program, bodies);
         this.pending = pendingBodies(program, bodies, frames);
+        this.rounds = new Rounds(program, bodies, frames);
         this.frames = move(frames);
         this.owners = new SharedOwners(program, selection);
         const contents: borrow<TypeContents> = selection.contents;

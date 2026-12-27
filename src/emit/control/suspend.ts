@@ -39,6 +39,7 @@ export function launch(tree: mut<Tree>, ending: Ending, program: Program, id: Op
 // These lists retain the exact starts for all waiting contexts. Only a
 // synchronous producer request has no frame and uses direct edges.
 export class Outcomes {
+    readonly operation: OperationId;
     readonly pauses: IdList<Departure>;
     readonly failed: IdList<Departure>;
     readonly closed: IdList<Departure>;
@@ -47,6 +48,7 @@ export class Outcomes {
     readonly ready: Id<Slot> | null;
 
     constructor(code: Verified, id: OperationId) {
+        this.operation = id;
         const op = code.body.row(id).operation;
         const direct = is<Advance>(op) && is<Produce>(op.item) && !op.item.waits;
         this.pauses = direct ? new IdList<Departure>() : starts(code, id, null);
@@ -118,7 +120,8 @@ export function request(tree: mut<Tree>, ending: Ending, op: Advance, paths: Out
     const closed = ending.block(tree, paths.closed, true);
     const exits = new RequestExits(exhausted, failed, closed);
     const row = new Request(ending.frame.name(op.source), ending.frame.name(item.value), item.waits, exits);
-    out.append(tree.addStatement(row));
+    if (ending.frame.layout.rounds.source(ending.frame.uses.body, paths.operation) !== 0) tree.requests.add(row);
+    else out.append(tree.addStatement(row));
     ending.paths(tree, paths.completed, false, out);
     return new Group(tree.block(out));
 }

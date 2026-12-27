@@ -30,7 +30,7 @@ import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
 import { Convention, Effects, Routine } from "../tree/routine.js";
-import { Assign, Declare, PinnedFrame, readyTask, Storage, type Statement } from "../tree/statement.js";
+import { Assign, Declare, directSequence, PinnedFrame, readyTask, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { attrCname, attrInline } from "@program/rows/attributes";
@@ -85,6 +85,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     if (result === null) return internal("result representation", place);
     const body: borrow<Body> = instance.code.body;
     const manual = manualSlots(instance.code, layout);
+    const locals = layout.rounds.locals(bodyId, instance.code);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     const receiver = environmentInput(tree, inputs, instance.captures);
@@ -112,10 +113,12 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
-        if (local > 1 && local !== readyTask) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
+        if (local > 1 && local !== readyTask && local !== directSequence) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
         if (reference) tree.markReference(binding);
         if (building && frame.assembled) continue;
-        declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
+        const round: uint32 = locals.count() === 0 ? 0 : locals.at(i);
+        if (round === 0) declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(role));
+        else roundSlot(tree, frame.first + round - 1, new Parameter(binding, type), pending);
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
     const keep = keptStorage(instance.code, frame, tree);
@@ -138,7 +141,13 @@ function routineEffects(tree: mut<Tree>, program: Program, instance: Source, fra
     const suspended = frame.waits || frame.yields;
     const inline = ((instance.signature.receiver && !suspended) || (frame.waits && !frame.yields)) && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
     const contract = captured || callerLoan(program, frame.layout, instance.signature, suspended);
-    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract), attributes, inline);
+    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
+}
+
+function roundSlot(tree: mut<Tree>, source: uint32, variable: Parameter, pending: boolean): void {
+    let rows = new IdList<Statement>();
+    declareSlot(tree, rows, variable, pending, false);
+    tree.local(source, rows);
 }
 
 function declareSlot(tree: mut<Tree>, statements: mut<IdList<Statement>>, variable: Parameter, pending: boolean, input: boolean): void {

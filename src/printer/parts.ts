@@ -5,7 +5,9 @@ import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Decompose, Remainder } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { expression } from "./code.js";
+import { Storage, Destroy, EmptyObject, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
+import { printType } from "./types.js";
+import { expression, plain } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -73,4 +75,89 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
+    out.text("let ");
+    out.text(binding(tree, row.target));
+    out.text(" = ");
+    expression(out, tree, row.value);
+}
+
+function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
+    // A plain release can specialize to Copy. A scoped binding moves a place
+    // and runs any native destructor here, including on a resumed exit.
+    out.text(row.native ? "{ let _released = " : "tsonic_runtime::Release::release(");
+    expression(out, tree, row.value);
+    out.text(row.native ? "; }" : ")");
+}
+
+function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
+    const name = binding(tree, row.variable.name);
+    out.text("let mut space");
+    out.text(name);
+    out.text(" = tsonic_runtime::Space::<");
+    printType(out, tree, row.variable.type);
+    out.text(">::new();");
+    out.line();
+    if (row.input) {
+        out.text("space");
+        out.text(name);
+        out.text(".fill(");
+        out.text(name);
+        out.text(");");
+        out.line();
+    }
+    out.text("let ");
+    out.text(name);
+    out.text(" = space");
+    out.text(name);
+    out.text(".at()");
+    guardFields(out, name, tree.bindings.at(row.variable.name).guarded);
+}
+
+export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | EmptyObject | Initialize): void {
+    if (is<Storage>(row)) storage(out, tree, row);
+    else if (is<Destroy>(row)) {
+        destroy(out, tree, row);
+    } else if (is<EmptyObject>(row)) {
+        out.text("unsafe { (*");
+        out.text(binding(tree, row.name));
+        out.text(").empty = 0 }");
+    } else if (is<Initialize>(row)) {
+        out.text("unsafe { (&raw mut ");
+        plain(out, tree, row.place, true);
+        out.text(").write(");
+        expression(out, tree, row.value);
+        out.text(") }");
+    }
+}
+
+function guardFields(out: mut<Writer>, name: string, count: uint32): void {
+    if (count === 0) return;
+    out.text(";");
+    out.line();
+    out.text("let mut fields");
+    out.text(name);
+    out.text(" = tsonic_runtime::Fields::<");
+    out.text(decimal(count));
+    out.text(">::new()");
+}
+
+export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObject): void {
+    if (is<FilledObject>(row)) {
+        out.text("fields");
+        out.text(binding(tree, row.owner));
+        out.text(".complete()");
+        return;
+    }
+    out.text("unsafe { fields");
+    out.text(binding(tree, row.owner));
+    out.text(".write(");
+    out.text(decimal(row.position));
+    out.text(", &raw mut ");
+    plain(out, tree, row.place, true);
+    out.text(", ");
+    expression(out, tree, row.value);
+    out.text(") }");
 }

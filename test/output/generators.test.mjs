@@ -138,8 +138,8 @@ test("a conditional yield uses the same producer from inside and outside the mod
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /items\.give\(/);
-    assert.match(code, /Advance::Item\(/);
-    assert.match(code, /sequence::local::<_, _, false>/);
+    assert.match(code, /sequence::walk\(/);
+    assert.doesNotMatch(code, /sequence::local::<_, _, false>/);
     runClient(project, `
 ${heap}
 fn main() {
@@ -202,6 +202,39 @@ fn main() {
         for (bad, expected) in [(false, 4), (true, 5)] {
             let value = library::run(bad)?.wait().await;
             assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
+        }
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+test("direct traversal keeps both yields and a failing finalizer at early close", () => {
+    const { project, diagnostic } = emit(`
+        function* pair(fail: owned<boolean>): Sequence<int32> {
+            try { yield 7; yield 11; }
+            finally { if (fail) throw new Error("closing"); }
+        }
+        export function sum(stop: boolean, fail: boolean): int32 {
+            let n: int32 = 0;
+            try {
+                for (const x of pair(fail)) {
+                    n += x;
+                    if (stop) break;
+                }
+            } catch (e) { return -n; }
+            return n;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /sequence::walk\(/);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        for stop in [true, false] {
+            for fail in [true, false] {
+                let n = if stop { 7 } else { 18 };
+                assert_eq!(library::sum(stop, fail)?, if fail { -n } else { n });
+            }
         }
         Ok(())
     }).unwrap();

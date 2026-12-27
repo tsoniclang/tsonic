@@ -358,6 +358,19 @@ export const pinTask: uint32 = 2;
 export const readyTask: uint32 = 3;
 export const pinSequence: uint32 = 4;
 export const pinAsyncSequence: uint32 = 5;
+export const directSequence: uint32 = 6;
+
+export class Visit implements ImplicitlyCopyable {
+    readonly loop: Repeat;
+    readonly request: Request;
+    readonly locals: Block;
+
+    constructor(loop: Repeat, request: Request, locals: Block) {
+        this.loop = loop;
+        this.request = request;
+        this.locals = locals;
+    }
+}
 
 export class PinnedFrame implements ImplicitlyCopyable {
     readonly target: Id<Binding>;
@@ -373,7 +386,7 @@ export class PinnedFrame implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

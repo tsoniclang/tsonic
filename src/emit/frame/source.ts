@@ -1,4 +1,5 @@
-import { pinTask, readyTask, pinSequence, pinAsyncSequence } from "../../tree/statement.js";
+import { uniform } from "../../layout/rounds.js";
+import { directSequence, pinTask, readyTask, pinSequence, pinAsyncSequence } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
@@ -85,15 +86,10 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
         const result = call.result;
         const form = program.instance(target).form;
         if (result === null || (!form.yields && !waiting)) continue;
-        const type = code.body.slot(result).type;
         const holders = stays.holders(result);
-        let direct = true;
-        for (let i: uint32 = 0; i < holders.count(); i += 1) {
-            if (!code.body.slot(holders.at(i)).type.same(type)) direct = false;
-        }
-        if (!direct) continue;
+        if (!uniform(code, result, holders)) continue;
         const ready = !form.yields && layout.pending.at(layout.selection.bodies.instance(target)) === 0;
-        const producer = form.waits ? pinAsyncSequence : pinSequence;
+        const producer = layout.rounds.source(body, id) !== 0 ? directSequence : form.waits ? pinAsyncSequence : pinSequence;
         for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, ready ? readyTask : 1);
         slots.replace(result.position, form.yields ? producer : ready ? readyTask : pinTask);
     }
@@ -101,6 +97,7 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
 }
 
 export class Uses {
+    readonly body: uint32;
     readonly stays: origins<Stays, code>;
     private readonly framesAt: Uint32Vector;
     private readonly fillers: borrow<Fillers, fillers>;
@@ -112,6 +109,7 @@ export class Uses {
     private readonly loans: Uint32Vector;
 
     constructor(fillers: Fillers, code: Verified, program: Program, layout: Layout, body: uint32) {
+        this.body = body;
         const stays = new Stays(code);
         this.framesAt = framesAt(program, layout, body, code, stays);
         this.stays = move(stays);

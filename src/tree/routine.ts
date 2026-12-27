@@ -20,11 +20,13 @@ export class Effects implements ImplicitlyCopyable {
     readonly contract: boolean;
     readonly fails: boolean;
     readonly inline: boolean;
+    readonly direct: boolean;
     readonly waits: boolean;
     readonly yields: boolean;
     readonly attributes: Run<Mark> | null;
 
-    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean) {
+    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean, direct: boolean) {
+        this.direct = direct;
         this.contract = convention.contract;
         const waits = convention.waits;
         const yields = convention.yields;

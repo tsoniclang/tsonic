@@ -7,6 +7,89 @@ use std::pin::Pin;
 use std::ptr::NonNull;
 use std::task::{Context, Poll, Waker};
 
+use std::ops::ControlFlow::{self, Break, Continue};
+
+// A direct producer owns only its arguments until the first request.
+// No user instruction runs when the caller creates the sequence.
+pub trait Walk: Sized {
+    type Item;
+    fn run(self, opened: bool, each: impl FnMut(Self::Item) -> ControlFlow<()>) -> Delivery<()>;
+}
+
+pub enum Direct<P> {
+    Unopened(P),
+    Ended(Result<(), Failure>),
+}
+
+impl<P: Walk> crate::TryRelease for Direct<P> {
+    #[inline]
+    fn try_release(self) -> Result<(), Failure> {
+        match self {
+            Self::Ended(result) => result,
+            Self::Unopened(input) => match input.run(false, |_| unreachable!()) {
+                Closed(result) => result,
+                _ => unreachable!("unopened sequence did not close at Start"),
+            },
+        }
+    }
+}
+
+impl<P: Walk> crate::Release for Direct<P> {
+    #[inline]
+    fn release(self) { crate::TryRelease::try_release(self).expect("infallible producer close"); }
+}
+
+// The producer sees only the decision to close. The consumer keeps any
+// payload of its departure. The close result belongs to its checked end.
+#[inline]
+pub fn walk<P: Walk, B>(slot: &mut Option<Direct<P>>, mut each: impl FnMut(P::Item) -> ControlFlow<B>)
+    -> Result<ControlFlow<B>, Failure>
+{
+    let Some(Direct::Unopened(input)) = slot.take() else { unreachable!("second traversal") };
+    let mut exit = None;
+    let result = input.run(true, |item| match each(item) {
+        Continue(()) => Continue(()),
+        Break(reason) => { exit = Some(reason); Break(()) }
+    });
+    match result {
+        Delivered(()) => Ok(Continue(())),
+        Failed(error) => Err(error),
+        Closed(closed) => {
+            *slot = Some(Direct::Ended(closed));
+            Ok(Break(exit.expect("close without a consumer exit")))
+        }
+    }
+}
+
+#[test]
+fn visitor_keeps_the_consumer_transfer_out_of_the_producer() {
+    use crate::TryRelease;
+    struct Pair;
+    impl Walk for Pair {
+        type Item = i32;
+        fn run(self, opened: bool, mut each: impl FnMut(i32) -> ControlFlow<()>) -> Delivery<()> {
+            if !opened { return Closed(Err(crate::fault::bounds("start"))); }
+            for item in [1, 2] {
+                if each(item).is_break() { return Closed(Err(crate::fault::bounds("yield"))); }
+            }
+            Delivered(())
+        }
+    }
+    let mut slot = Some(Direct::Unopened(Pair));
+    assert_eq!(slot.take().unwrap().try_release().unwrap_err().place(), "start");
+    slot = Some(Direct::Unopened(Pair));
+    let mut sum = 0;
+    let outcome = walk(&mut slot, |value| { sum += value; Continue::<()>(()) });
+    assert!(outcome.unwrap().is_continue());
+    assert_eq!(sum, 3);
+    assert!(slot.is_none());
+    slot = Some(Direct::Unopened(Pair));
+    let outcome = walk(&mut slot, |n| Break((n, crate::fault::bounds("body"))));
+    let Break((n, error)) = outcome.unwrap() else { panic!() };
+    assert_eq!((n, error.place()), (1, "body"));
+    assert_eq!(slot.take().unwrap().try_release().unwrap_err().place(), "yield");
+}
+
 pub enum Advance<S, T> {
     Item(S, T),
     Exhausted,

@@ -3,9 +3,9 @@ import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { decompose } from "./parts.js";
+import { decompose, initialize, install, hold } from "./parts.js";
 import { quote } from "./words.js";
-import { PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -34,6 +34,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<Visit>(row)) return visit(out, tree, row);
     if (is<PinnedFrame>(row)) return pinned(out, tree, row);
     if (is<Grow>(row)) return grow(out, tree, row);
     if (is<ReadNext>(row)) return readNext(out, tree, row);
@@ -92,21 +93,6 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     out.text(";");
 }
 
-function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
-    out.text("let ");
-    out.text(binding(tree, row.target));
-    out.text(" = ");
-    expression(out, tree, row.value);
-}
-
-function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
-    // A plain release can specialize to Copy. A scoped binding moves a place
-    // and runs any native destructor here, including on a resumed exit.
-    out.text(row.native ? "{ let _released = " : "tsonic_runtime::Release::release(");
-    expression(out, tree, row.value);
-    out.text(row.native ? "; }" : ")");
-}
-
 export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
         statement(out, tree, tree.statement(rows, i));
@@ -132,30 +118,6 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     out.text(row.completes ? " { Ok(value) => value, Err(error) => " : " { Ok(_) => unreachable!(), Err(error) => ");
     block(out, tree, row.failed);
     out.text(manual ? " }) };" : " };");
-}
-
-function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
-    const name = binding(tree, row.variable.name);
-    out.text("let mut space");
-    out.text(name);
-    out.text(" = tsonic_runtime::Space::<");
-    printType(out, tree, row.variable.type);
-    out.text(">::new();");
-    out.line();
-    if (row.input) {
-        out.text("space");
-        out.text(name);
-        out.text(".fill(");
-        out.text(name);
-        out.text(");");
-        out.line();
-    }
-    out.text("let ");
-    out.text(name);
-    out.text(" = space");
-    out.text(name);
-    out.text(".at()");
-    guardFields(out, name, tree.bindings.at(row.variable.name).guarded);
 }
 
 function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
@@ -342,6 +304,7 @@ function suspension(out: mut<Writer>, tree: Tree, row: Offer | Request | Deliver
 }
 
 function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
+    if (out.direct) return give(out, tree, row);
     const value = row.value;
     if (value === null) out.text("match items.start()");
     else {
@@ -444,23 +407,6 @@ function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
     out.text(row.hook ? ")" : "))");
 }
 
-function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | EmptyObject | Initialize): void {
-    if (is<Storage>(row)) storage(out, tree, row);
-    else if (is<Destroy>(row)) {
-        destroy(out, tree, row);
-    } else if (is<EmptyObject>(row)) {
-        out.text("unsafe { (*");
-        out.text(binding(tree, row.name));
-        out.text(").empty = 0 }");
-    } else if (is<Initialize>(row)) {
-        out.text("unsafe { (&raw mut ");
-        plain(out, tree, row.place, true);
-        out.text(").write(");
-        expression(out, tree, row.value);
-        out.text(") }");
-    }
-}
-
 // Rust checks initialization on both edges of even a literal if.
 // A literal has no effects and the verifier may have omitted the other arm.
 function branch(out: mut<Writer>, tree: Tree, row: Branch): void {
@@ -474,35 +420,6 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch): void {
     block(out, tree, row.yes);
     out.text(" else ");
     block(out, tree, row.no);
-}
-
-function guardFields(out: mut<Writer>, name: string, count: uint32): void {
-    if (count === 0) return;
-    out.text(";");
-    out.line();
-    out.text("let mut fields");
-    out.text(name);
-    out.text(" = tsonic_runtime::Fields::<");
-    out.text(decimal(count));
-    out.text(">::new()");
-}
-
-function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObject): void {
-    if (is<FilledObject>(row)) {
-        out.text("fields");
-        out.text(binding(tree, row.owner));
-        out.text(".complete()");
-        return;
-    }
-    out.text("unsafe { fields");
-    out.text(binding(tree, row.owner));
-    out.text(".write(");
-    out.text(decimal(row.position));
-    out.text(", &raw mut ");
-    plain(out, tree, row.place, true);
-    out.text(", ");
-    expression(out, tree, row.value);
-    out.text(") }");
 }
 
 function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {
@@ -580,4 +497,65 @@ function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
     if (row.list) out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
     else out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
     out.text("core::mem::swap(prefix, suffix); }");
+}
+
+function give(out: mut<Writer>, tree: Tree, row: Offer): void {
+    const value = row.value;
+    if (value === null) out.text("if !opened ");
+    else {
+        out.text("if each(");
+        expression(out, tree, value);
+        out.text(").is_break() ");
+    }
+    out.text("{ let closed = Ok::<(), tsonic_runtime::Failure>(()); ");
+    failureExit(out, tree, row.closed);
+    out.text(" }");
+}
+
+// The step and the round retain their labels. Exhaustion is outside the
+// callback, so the checked end block can transfer to its enclosing loop.
+function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
+    const label = decimal(row.loop.label);
+    const request = row.request;
+    out.text("match tsonic_runtime::sequence::walk(&mut ");
+    out.text(binding(tree, request.source));
+    out.text(", &mut |value| {");
+    out.depth += 1;
+    out.line();
+    sequence(out, tree, row.locals);
+    const manual = tree.bindings.at(request.target).manual;
+    if (manual) out.text("unsafe { ");
+    out.text(binding(tree, request.target));
+    out.text(manual ? ".write(value) };" : " = value;");
+    out.line();
+    out.text("'outer");
+    out.text(label);
+    out.text(": { 'step");
+    out.text(label);
+    out.text(": ");
+    block(out, tree, row.loop.body);
+    out.line();
+    block(out, tree, row.loop.step);
+    out.line();
+    out.text("return core::ops::ControlFlow::Continue(()); }");
+    out.line();
+    out.text("core::ops::ControlFlow::Break(())");
+    out.depth -= 1;
+    out.line();
+    out.text("}) {");
+    out.depth += 1;
+    out.line();
+    out.text("Ok(core::ops::ControlFlow::Continue(())) => 'outer");
+    out.text(label);
+    out.text(": ");
+    block(out, tree, request.exits.exhausted);
+    out.text(",");
+    out.line();
+    out.text("Ok(core::ops::ControlFlow::Break(())) => (),");
+    out.line();
+    out.text("Err(error) => ");
+    failureExit(out, tree, request.exits.failed);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

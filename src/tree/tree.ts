@@ -2,8 +2,8 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
-import type { IdList } from "@base/identity/list";
-import { is, type mut, type uint32 } from "@platform/core";
+import { IdList } from "@base/identity/list";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
 import { Address, Variable, Load, VerifiedAccess } from "./expression.js";
@@ -11,7 +11,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import type { Destination, Statement } from "./statement.js";
+import { Visit, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -33,6 +33,30 @@ export class Tree {
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
     tags: Rows<VariantPath>;
+
+    requests: Rows<Request>;
+    private localKeys: Uint32Vector;
+    private declarations: IdList<Statement>;
+
+    local(this: mut<Tree>, source: uint32, rows: IdList<Statement>): void {
+        for (let i: uint32 = 0; i < rows.count(); i += 1) {
+            this.localKeys.append(source);
+            this.declarations.append(rows.at(i));
+        }
+    }
+
+    visit(this: mut<Tree>, source: uint32, loop: Repeat): Visit {
+        let locals = new IdList<Statement>();
+        for (let i: uint32 = 0; i < this.localKeys.count(); i += 1) {
+            if (this.localKeys.at(i) === source) locals.append(this.declarations.at(i));
+        }
+        const block = this.block(locals);
+        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
+            const request = this.requests.row(i);
+            if (request.source.position === source) return new Visit(loop, request, block);
+        }
+        throw new Error("Missing synchronous traversal request");
+    }
 
     private nested: Uint32Vector;
 
@@ -72,6 +96,9 @@ export class Tree {
     }
 
     constructor() {
+        this.requests = new Rows<Request>();
+        this.localKeys = new Uint32Vector(0xffff_ffff);
+        this.declarations = new IdList<Statement>();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.references = new Uint32Vector(0xffff_ffff);
         this.publicNames = new Rows<PublicName>();

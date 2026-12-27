@@ -1,3 +1,4 @@
+import { walker } from "./walk.js";
 import { binding } from "./names.js";
 import { Error } from "@platform/core";
 import { TextIndex } from "@base/text/text-index";
@@ -48,6 +49,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     else if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
     if (row.effects.yields) {
         producer(out, tree, row);
+        if (row.effects.direct) walker(out, tree, row);
     } else {
         out.text(" ");
         block(out, tree, row.body);

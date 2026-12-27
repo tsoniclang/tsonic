@@ -193,7 +193,11 @@ export class Writer {
         if (right !== null) return right;
         const a = tree.block(first);
         const b = tree.block(second);
-        if (is<Loop>(op)) return new Repeat(op.mark.position, a, b, traversal(tree, this.frame, program, code, id));
+        if (is<Loop>(op)) {
+            const loop = new Repeat(op.mark.position, a, b, traversal(tree, this.frame, program, code, id));
+            const source = this.frame.layout.rounds.source(this.frame.uses.body, id);
+            return source === 0 ? loop : tree.visit(this.frame.first + source - 1, loop);
+        }
         const condition = operand(tree, this.frame, program, code, op.test);
         if (condition === null) return null;
         return new Branch(condition, a, b);

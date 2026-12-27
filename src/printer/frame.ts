@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
-import { type PinnedFrame, pinAsyncSequence, pinSequence, readyTask } from "../tree/statement.js";
+import { type PinnedFrame, directSequence, pinAsyncSequence, pinSequence, readyTask } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { expression, taskResult } from "./code.js";
 import { binding } from "./names.js";
@@ -27,7 +27,9 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     if (manual) out.text("unsafe { ");
     out.text(binding(tree, row.target));
     out.text(manual ? ".write(" : " = ");
-    if (yields) {
+    if (row.mode === directSequence) {
+        walkerInputs(out, tree, row);
+    } else if (yields) {
         const call = tree.expressions.at(future);
         if (!is<Invoke>(call)) throw new Error("Missing local producer call");
         out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
@@ -58,4 +60,21 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     }
     if (manual) out.text(") }");
     out.text(";");
+}
+
+function walkerInputs(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
+    const future = row.future;
+    if (future === null) throw new Error("Expected a direct synchronous maker");
+    const call = tree.expressions.at(future);
+    if (!is<Invoke>(call)) throw new Error("Missing synchronous producer inputs");
+    out.text("tsonic_runtime::sequence::Direct::Unopened(crate::");
+    out.text(call.module);
+    out.text("::Walk_");
+    out.text(call.name);
+    out.text("(");
+    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        expression(out, tree, tree.expressions.item(call.inputs, i));
+    }
+    out.text("))");
 }
