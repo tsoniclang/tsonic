@@ -67,11 +67,10 @@ Require the three identical generations described below and report file, byte an
   mismatch at its mapped source line. Observe just the declared SDK
   evaluation on check and build. No build target, implicit restore or
   generated SDK file. Parsing existing metadata launches no process.
-  Include duplicate provider names under node_modules. In user SDK
-  builds change compile and runtime references separately, including
-  after build before publish, with the same name and different bytes.
-  Require a stop before publication, including on a reused build. Test
-  an omitted project check and a correct clean build as controls.
+  Include duplicate provider names under node_modules. Change compile
+  and runtime references separately, with the same name and different bytes.
+  Check the identity, role and changed digest in the regenerated manifest.
+  Keep a clean build as a control.
   Compare every refusal with its code,
   sentence, path and UTF-16 location through both commands. Verify the
   previous output survives failures.

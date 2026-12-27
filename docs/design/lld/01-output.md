@@ -594,7 +594,7 @@ collections and unions. Offer a separate handle or a snapshot instead.
 ## User build
 
 The user supplies the SDK project and links native npm projects by path.
-Part 7 checks restored inputs and requires the SDK to compare the manifest
-before compilation and publication. Regenerate after changes. Compile source providers and
+Part 7 checks restored inputs and records their identities and digests
+in the manifest. Regenerate after changes. Compile source providers and
 generated files together. A failure in generated code with unchanged
 valid inputs is a defect in this target or its descriptions.

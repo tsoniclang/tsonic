@@ -167,7 +167,7 @@ Never run build targets or infer evaluated values from raw XML.
 5. Print `dotnet build -c Release` as text. The only SDK invocation is
    the MSBuild evaluation above. No project, targets or props file is written.
 
-### Existing inputs and the SDK reference check
+### Existing inputs and SDK evaluation
 
 Evaluate project configuration only on trusted projects, imports and SDKs.
 Reading existing PE bytes is passive. Evaluating a project can execute
@@ -196,25 +196,10 @@ this image requirement. Their declarations bind to source as in part 6.
 For a missing package asset restore the consuming project. Never bind a
 stale signature or substitute another assembly with the same simple name.
 
-The user's SDK project supplies one comparison of those rows with the
-SDK's resolved inputs. Provide the complete reusable XML with the
-Compile exclusions in setup. The owner installs it once. Use an MSBuild
-task in the project. Read the manifest as data without a compiler
-dependency. Compare identities and SHA-256 of actual input bytes
-before compilation and again before
-publish consumes the resolved inputs, including publish without a build.
-Use distinct target entries for the two phases. An MSBuild target may
-already have run during the build. Verify original inputs before any
-trimming or AOT transformation. For reused output require the matching
-prior compilation record. A missing check, manifest, reference, identity
-or content match blocks that operation. Name the input and require fresh
-generation and compilation. Do not rely on timestamps or method names.
-
-For `import { File } from "System.IO"` changing the checked assembly
-behind `File.ReadAllText(path)` blocks publication even with unchanged
-signatures. Validate the required project integration during settings
-inspection. This arrangement writes no SDK files and calls no Tsonic
-tool during the SDK build. Part 8 checks both phases.
+Regenerate after changing project inputs. For example, after replacing
+an assembly behind `File.ReadAllText(path)`, check and generate again.
+The SDK consumes the user's project directly. Shared part 13 B8 requires
+a record of the checked inputs in the manifest.
 
 ## 5. Manifest
 
