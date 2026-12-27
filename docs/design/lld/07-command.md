@@ -145,7 +145,7 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 | `strings` | | a unit is a byte. A position inside of a character is none. |
 | `ieee` | the pair of words | `to_bits`, `from_bits` |
 | `wide` | the pair of words | whole numbers of any size: a sign and a `Vec<u32>`, the lowest word first; division is the one of Knuth (volume 2, 4.3.1, algorithm D) |
-| `backend/format` | | numbers for source literals, with the function of the runtime for text |
+| `backend/format` | | implement the four functions of shared part 10. Print integral words exactly. For binaryDigits widen a single exactly to the bootstrap number, then use runtime number_text::show. A decimal tie such as 1000000000000000.25 ends in .2 on both hosts. The Rust printer keeps float bits. |
 
 - Use part 0 `site` and `position`. Keep UTF-16 offsets. Add one to lines and columns for display only.
 - **Size.** Build the native command as one crate. Record peak resident memory for the largest process and for the whole build, together with time and generated size. If the distribution build exceeds 4 GB, identify excessive emitted forms first. Consider a division along acyclic dependencies only after measuring the corrected output.
