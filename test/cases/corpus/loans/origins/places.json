@@ -225,7 +225,7 @@
             "export function run(): int32 { let h = new H(); { const n = new Shared<int32>(1); let fresh: (() => int32)[] = [() => n.value]; replace(h.all(), move(fresh)); } return h.b.count === 0 ? 0 : 1; }"],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call":"run","gives":0}] },
+          "calls": [{"call":"run","gives":0,"evaluation":"CONST03"}] },
         { "name": "list-loan-can-reach-either-matching-list",
           "source": [
             "class H { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<H>): mut<(() => int32)[]> { return this.a; } }",
@@ -244,7 +244,7 @@
             "export function run(): int32 { let h = new H(); { const n = new Shared<int32>(1); h.all().add(() => n.value); } return h.b.count === 0 ? 0 : 1; }"],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call":"run","gives":0}] },
+          "calls": [{"call":"run","gives":0,"evaluation":"CONST03"}] },
         { "name": "add-loan-can-reach-either-matching-list",
           "source": [
             "class H { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<H>): mut<(() => int32)[]> { return this.a; } }",
@@ -263,7 +263,7 @@
             "export function run(): int32 { let h = new H(); { const n = new Shared<int32>(1); h.a.add(() => 1); h.all()[0] = () => n.value; } return h.b.count === 0 ? 0 : 1; }"],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call":"run","gives":0}] },
+          "calls": [{"call":"run","gives":0,"evaluation":"CONST03"}] },
         { "name": "update-loan-can-reach-either-matching-list",
           "source": [
             "class H { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<H>): mut<(() => int32)[]> { return this.a; } }",
