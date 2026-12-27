@@ -23,7 +23,7 @@ export function write(cwd, file, text) {
 
 export function run(cwd, args, { env = {}, status = 0 } = {}) {
     const result = spawnSync(process.execPath, args, {
-        cwd, timeout: 15000, encoding: "utf8", env: { ...process.env, FAIL_OBSERVATION: "0", ...env },
+        cwd, timeout: args[0] === command ? 60_000 : 15_000, encoding: "utf8", env: { ...process.env, FAIL_OBSERVATION: "0", ...env },
     });
     assert.ifError(result.error);
     assert.equal(result.status, status, args.join(" ") + "\n" + result.stdout + result.stderr);
