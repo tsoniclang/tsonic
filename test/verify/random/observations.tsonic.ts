@@ -375,6 +375,7 @@ export function closeContexts(): boolean {
     let graph = new Continuations(body);
     const id = new Id<OperationRow>(0);
     const resume = graph.here;
+    if (graph.points.hasFrames()) return false;
     const pending = graph.wait(id, new Returning(new Void()), resume, 0);
     const edge = new Edge(id, wayClosed);
     const waiting = graph.child(id, 0, pending);
@@ -386,7 +387,7 @@ export function closeContexts(): boolean {
     graph.here = plain;
     graph.leave(edge);
     const second = graph.frame();
-    if (first === second || graph.points.frameAt(second).outer !== 0) return false;
+    if (!graph.points.hasFrames() || first === second || graph.points.frameAt(second).outer !== 0) return false;
     graph.here = waiting;
     graph.leave(edge);
     return graph.frame() === first;

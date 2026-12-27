@@ -114,6 +114,8 @@ export class Points {
         return count + 1;
     }
 
+    hasFrames(): boolean { return rowCount(this.contexts) !== 0; }
+
     frameAt(index: uint32): ControlFrame {
         if (index === 0) throw new Error("The body has no pending frame");
         return rowAt(this.contexts, index - 1);
