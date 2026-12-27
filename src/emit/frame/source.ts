@@ -73,7 +73,7 @@ export class Uses {
         const loan = this.fillers.loan(slot);
         if (loan === null) return null;
         const by = this.fillers.source(slot);
-        const pair = by === null ? 0 : this.pair(by.position);
+        const pair: uint32 = by === null ? 0 : this.pair(by.position);
         if (pair === 0) return loan.place;
         // The spare operation forms its loan directly from the copied place.
         const original = code.body.rows.operations.at(new Id<OperationRow>(pair - 1)).operation;
