@@ -298,12 +298,35 @@ to that dispatcher. Close an unopened producer by its normal close edge.
 
 ## 8. Async sequences
 
-For an async sequence use a native async method. Its first gate waits
-for a request. `Yield` hands over the current owned item and waits for the
-next request or close. A producer can wait inside an `Advance`. It must
-be possible to interrupt that wait immediately. A foreign
-`IAsyncEnumerable<T>` has no such contract. See trial section 13 on
-disposing while a move is pending.
+Begin the request on the owning thread. Read an available answer
+directly, without an Advance gate, a listener or a suspension. Only
+a pending request installs the gate and transfers its cursor to that
+gate. A fault or exhaustion consumes the handle on either path.
+For `async function* f(){ yield 1; }` use the ordinary CLR iterator
+of §7 when no operation can wait. The consumer still uses the async
+request interface.
+
+Prefer a generated `async IAsyncEnumerator<T>` for
+`async function* f(){ await tick(); yield 1; }`. Require legal yield
+sites as in §7, no work on unopened close, plain items without an end
+duty and no stable backing that would need release before entry.
+Keep the actual wait registrations of §4 on its Flow. One
+`MoveNextAsync` owns one ValueTask. Its result is taken once, by the
+reader or by close. A posted but unread plain item has no end work.
+On close between moves set Interrupted before synchronous disposal.
+Disposal executes the Yield close through the enclosing finally.
+
+During a pending move enter the outstanding wait's close instead.
+Resume its continuation with Closed and finish the move before
+disposal. Consume the move's close error on that same thread.
+No disposal may itself wait. CLR DisposeAsync during a pending
+move throws NotSupportedException (trial §13). A foreign
+IAsyncEnumerator cannot supply this interruptible wait.
+
+For an owned offer, an active start duty or a protected yield outside
+the legal CLR sites, keep the gated async method of §7. Its first gate
+waits for a request. Yield hands over the owned item and waits for the
+next request or close. The first closed action owns any unread item.
 
 After successful delivery a later body wait may save the restored
 producer in Frame.live. That owner is separate from any new outstanding
