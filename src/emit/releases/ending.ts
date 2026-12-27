@@ -4,7 +4,7 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select } from "@core/bodies/release";
 import { type Verified, neverFails } from "@core/bodies/verified";
 import { AfterLoop, Caller, CallerError, Closer, Completed, type Context, Finalizer, First, Handler,
-    LoopBody, LoopStep, Next, Possible, ResumeWaiting, type RouteId, Shorten, Start,
+    LoopBody, LoopStep, Next, Possible, ResumeWaiting, type RouteId, Shorten, type Start,
     type StartId, Stop, Value } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import { Write } from "@core/operations/transfer";
@@ -238,9 +238,7 @@ export class Ending {
             out.append(tree.addStatement(statement));
             return;
         }
-        const context = at.context;
-        const failed = is<Start>(context) ? failedEnd(this.code, id, context.waiting, context.closing)
-            : failedEnd(this.code, id, context.waiting, context.closing);
+        const failed = failedEnd(this.code, id, at.context);
         let rows = new IdList<Statement>();
         this.enter(tree, failed, false, rows);
         const body = tree.block(rows);

@@ -1,12 +1,11 @@
 import type { ActionId } from "@core/bodies/release";
-import { Edge, type EdgeWay } from "@core/bodies/edge";
-import { type ClosingId, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Suspend, type WaitingId } from "@core/bodies/ways";
+import { Edge, type EdgeWay, wayClosed } from "@core/bodies/edge";
+import { type Context, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Start, Suspend } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
 import { Error, is, move, type uint32 } from "@platform/core";
 import { IdList } from "@base/identity/list";
-import type { Start } from "@core/bodies/ways";
 
 // Keep the original ids. In particular an empty block has an occurrence id,
 // even if the operation run is identical to another empty block.
@@ -47,7 +46,10 @@ export function boundary(code: Verified, scope: ScopeId, block: uint32 | null): 
     return move(ids);
 }
 
-export function failedEnd(code: Verified, action: ActionId, waiting: WaitingId | null, closing: ClosingId | null): StartId {
+export function failedEnd(code: Verified, action: ActionId, context: Start | Context): StartId {
+    const edge = is<Start>(context) ? context.site : null;
+    const waiting = is<Start>(context) ? context.waiting : context.waiting;
+    const closing = is<Start>(context) ? context.closing : context.closing;
     const run = code.boundaries(code.action(action).scope);
     for (let i: uint32 = 0; i < run.count; i += 1) {
         const id = code.at(run, i);
@@ -55,8 +57,16 @@ export function failedEnd(code: Verified, action: ActionId, waiting: WaitingId |
         const site = start.site;
         if (!is<FailedEnd>(site) || !site.action.same(action)) continue;
         const w = start.waiting;
-        const c = start.closing;
+        let c = start.closing;
         if (waiting === null ? w !== null : w === null || !waiting.same(w)) continue;
+        // The closed edge enters a new extent before it ends outstanding
+        // work. FailedEnd names that active extent, including on a later end.
+        if (is<Edge>(edge) && edge.way.same(wayClosed)) {
+            if (c === null) continue;
+            const active = code.closing(c);
+            if (!active.point.same(edge.operation)) continue;
+            c = active.outer;
+        }
         if (closing === null ? c !== null : c === null || !closing.same(c)) continue;
         return id;
     }
