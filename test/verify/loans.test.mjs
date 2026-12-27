@@ -219,6 +219,16 @@ test("a finish method owns its receiver and does not replace it either", () => {
     assert.deepEqual(group(body([lend(2, [0, 0], "mut"), call(21, [2])]), hands(22)), []);
 });
 
+test("loan queries reject an unclassified result and a capture without a filler", () => {
+    const query = operation => {
+        const body = build(client, types, { slots: [input(int), temporary(int), temporary(arrow)], operations: [operation] });
+        client.checkProducer(body, effects, client.answersFor(text, types, ""));
+    };
+    assert.throws(() => query(copy(1, 0)), /The loans of this operation are not known/);
+    assert.throws(() => query({ kind: "close", to: 2, closure: 0, captures: [[0, 0]] }),
+        /The slot given away has no operation that filled it/);
+});
+
 test("a closure must take its capture from a slot filled by an operation", () => {
     const body = source => ({
         slots: [input(int), temporary(int), temporary(arrow)],

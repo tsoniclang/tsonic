@@ -32,6 +32,15 @@ import { Demands, instanceOwner, ownerOf } from "../../src/verify/places/demands
 import { link, scan } from "../../src/verify/checks/scan.js";
 import { Threads } from "../../src/verify/obligations/threads.js";
 import { verify } from "../../src/verify/checks/verify.js";
+import { ClosureBuild } from "../../src/core/operations/build.js";
+import { Facts as FlowFacts } from "../../src/flow/facts.js";
+import type { Region } from "../../src/flow/regions.js";
+import { Suppliers } from "../../src/verify/effects/suppliers.js";
+import { Ledger } from "../../src/verify/places/access.js";
+import { Records } from "../../src/verify/places/records.js";
+import { pooled } from "../../src/verify/places/supply.js";
+import { enclosed } from "../../src/verify/releases/retention.js";
+import type { Support, SupportId } from "../../src/verify/state/supports.js";
 import { Answers, type Types } from "./model.tsonic.js";
 
 // Checks a body and answers what the check has found.
@@ -112,6 +121,26 @@ export class Answer {
         this.verified = move(verified);
         this.findings = move(findings);
         this.stopped = stopped;
+    }
+}
+
+// Exercise the two loan queries directly. Normal dispatch handles a copy before pooling and checks handover before retention.
+export function checkProducer(body: Body, effects: Effects, evidence: Answers): void {
+    const course = new Course(body, effects, evidence, askEffects);
+    const records = new Records(body, evidence, course.judges());
+    const suppliers = new Suppliers(body.rows, course.fillers);
+    let ledger = new Ledger(course, records, suppliers);
+    const held = new FlowFacts<Region, Support>();
+    const operation = new Id<OperationRow>(0);
+    const row = body.rows.operations.at(operation).operation;
+    if (is<ClosureBuild>(row)) {
+        let demands = new Demands();
+        let threads = new Threads();
+        let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), demands, threads, null);
+        enclosed(handover, ledger, held, row, operation);
+    } else {
+        let loans = createList<SupportId>();
+        pooled(ledger, held, course.inputs.of(operation), row, loans);
     }
 }
 
