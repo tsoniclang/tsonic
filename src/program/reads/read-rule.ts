@@ -11,10 +11,10 @@ import { Compare, Test } from "../../core/operations/compute.js";
 import { Choose, Loop, Scope, Protect } from "../../core/operations/control.js";
 import { Borrow, Copy, Write } from "../../core/operations/transfer.js";
 import { roleImplicitCopy } from "../../core/storage/origin.js";
-import { type PlaceId, selector } from "../../core/storage/place.js";
+import { FieldStep, type Place, type PlaceId, selector, TargetStep } from "../../core/storage/place.js";
 import { Pool } from "../../core/storage/pool.js";
 import type { Run } from "../../core/storage/run.js";
-import { type Slot, SlotUse, constantSlot, isTemporary } from "../../core/storage/slot.js";
+import { InputSlot, type Slot, SlotUse, constantSlot, isTemporary } from "../../core/storage/slot.js";
 import { base, lentSlots, type SlotAccess, whole } from "./slot-access.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -117,11 +117,24 @@ export class Sources {
         return true;
     }
 
+    // A read input protects its referent for the call. Ordinary field
+    // projections keep this protection. A further indirection needs its own.
+    private protectedRoot(slot: Slot, view: Place): boolean {
+        if (slot.content.owned()) return true;
+        if (!slot.content.read() || !is<InputSlot>(slot.role) || view.steps.count === 0) return false;
+        const body: borrow<BodyRows> = this.code.body.rows;
+        for (let i: uint32 = 0; i < view.steps.count; i += 1) {
+            const step = body.steps.at(body.pool.at(view.steps, i));
+            if (i === 0 ? !is<TargetStep>(step) : !is<FieldStep>(step)) return false;
+        }
+        return true;
+    }
+
     private stable(from: OperationId, to: OperationId, place: PlaceId): boolean {
         const body: borrow<BodyRows> = this.code.body.rows;
         const view = body.places.at(place);
         const root = view.root;
-        if (is<Id<Slot>>(root) && !body.slots.at(root).content.owned()) return false;
+        if (is<Id<Slot>>(root) && !this.protectedRoot(body.slots.at(root), view)) return false;
         const inputs = this.code.uses(from);
         for (let j: uint32 = 0; j < inputs.count; j += 1) {
             const use = this.code.use(this.code.at(inputs, j));

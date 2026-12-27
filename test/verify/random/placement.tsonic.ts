@@ -548,3 +548,20 @@ export function awaits(program: Program): string {
     }
     return finishText(result);
 }
+
+export function widenedField(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    const choices = nesting(code, late);
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (!is<Call>(code.body.row(id).operation)) continue;
+        const answer = choices.at(new Site(id, 0));
+        if (answer === null || answer.original === null) return false;
+        const original = answer.original;
+        const copy = code.body.row(original.copy).operation;
+        if (!is<Copy>(copy) || !original.place.same(copy.place) || original.via.count !== 2) return false;
+        return is<Widen>(code.body.row(choices.via(original.via, 0)).operation)
+            && is<Borrow>(code.body.row(choices.via(original.via, 1)).operation);
+    }
+    return false;
+}

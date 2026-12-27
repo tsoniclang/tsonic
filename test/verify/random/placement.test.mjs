@@ -181,3 +181,14 @@ test("a moved producer retains its own delayed failure independently of the othe
         assert.equal(trace(tasks + body, (await client).awaits), expected);
     }
 });
+
+test("a read input supplies its own field through widening, but a writer or an explicit copy does not", async () => {
+    const trace = await runner();
+    const prefix = "type Field = { text: string }; " +
+        "function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; } ";
+    for (const [type, field, expected] of [["Field", "field.text", true], ["mut<Field>", "field.text", false],
+        ["Field", "copy(field.text)", false]]) {
+        const source = prefix + "export function run(field: " + type + "): uint32 { return measure(" + field + "); }";
+        assert.equal(trace(source, (await client).widenedField), expected, source);
+    }
+});
