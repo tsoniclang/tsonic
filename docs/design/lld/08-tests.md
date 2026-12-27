@@ -103,7 +103,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/libraries/packages/tree/made` | `test/libraries/packages/tree/made/index.d.ts`, `test/libraries/packages/tree/made/index.js`, `test/libraries/packages/tree/made/types.d.ts` |
 | `test/output` | `test/output/client.ts`, `test/output/generate.mjs`, `test/output/lower.mjs`, `test/output/shape.mjs`, `test/output/validate.mjs` |
 | `test/printer` | `test/printer/output.test.mjs`, `test/printer/source-maps.test.mjs` |
-| `test/program` | `test/program/body.ts`, `test/program/build.mjs`, `test/program/build.ts`, `test/program/client.ts`, `test/program/links.ts`, `test/program/modules.mjs`, `test/program/numbers.ts`, `test/program/output.ts`, `test/program/run.mjs`, `test/program/source.mjs`, `test/program/writer.mjs` |
+| `test/program` | `test/program/numbers.ts`, `test/program/source.mjs`, `test/program/writer.mjs` |
 | `test/applications` | `test/applications/departures.test.mjs`, `test/applications/operations.test.mjs`, `test/applications/operations.ts`, `test/applications/console.test.mjs`, `test/applications/entry.test.mjs`, `test/applications/reading.test.mjs`, `test/applications/reading.ts`, `test/applications/source.ts`, `test/applications/ticket.test.mjs`, `test/applications/sources.mjs` |
 | `test/project` | `test/project/build.mjs`, `test/project/project.test.mjs`, `test/project/start.test.mjs` |
 | `test/replay` | `test/replay/README.md`, `test/replay/cases.mjs`, `test/replay/command.mjs`, `test/replay/difference.mjs`, `test/replay/outcome.mjs`, `test/replay/replay.test.mjs`, `test/replay/run.mjs` |
@@ -163,6 +163,8 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
 
 ### Observations
+
+Use Tsonic source for the generated controls, owners and mixed values of part 4 section 14. For the interpreter comparison, use the shared evaluator on the accepted entry and its module constants. Read events from the returned record in evaluation memory and compare each numeric value and escaped fault with Node. The test client does not construct bodies, exits or evidence. The scope tests independently predict events from the live owners of each entered block.
 
 Shared refuses a copy of a type that has no copy. Test the internal guards in `test/layout/copies.ts` by requesting a copy helper directly for a type in an accepted program. Keep the requesting function, source position, type and cause on failure. Run the union helper on both a mutable copyable arm and an uncopyable arm. Require an independent value in the first case and an internal error in the second. Construct no program facts.
 
