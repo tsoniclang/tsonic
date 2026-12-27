@@ -166,3 +166,31 @@ export function storage(mode: string): boolean {
     return flags.flags(scope).count() === 3 && flags.flags(scope).at(0).same(guard)
         && changes.count() === 2 && changes.at(0).same(set) && changes.at(1).same(clear);
 }
+
+// Both clears consume the old state. With U set, only U clears. Without U both clear.
+export function afterClear(old: boolean): boolean {
+    const program = ticketProgram();
+    let facts = ticketFacts();
+    const scope = rootScope();
+    const empty = new Run<FlagChange>(0, 0);
+    const u = facts.flags.add(new Flag(scope, old, empty));
+    const f = facts.flags.add(new Flag(scope, true, empty));
+    const at = new Id<Start>(0);
+    facts.changes.add(new FlagChange(at, null, u, false));
+    facts.changes.add(new FlagChange(at, u, f, false));
+    const never = facts.actions.at(new Id<Action>(0)).failure;
+    facts.actions.add(new Action(scope, new Select(f, new Id<Action>(0), null), null, never, empty));
+    const code = new Verified(ticketBody(), move(facts));
+    const flags = new Flags(code, new Actions(program, code, createList<Retained>()));
+    const changes = flags.changes(at);
+    let presence = old;
+    let result = true;
+    for (let i: uint32 = 0; i < changes.count(); i += 1) {
+        const change = code.change(changes.at(i));
+        if (change.unless !== null && presence) continue;
+        if (change.flag.same(u)) presence = change.value;
+        if (change.flag.same(f)) result = change.value;
+    }
+    if (presence || changes.count() !== 2) return !old;
+    return result;
+}

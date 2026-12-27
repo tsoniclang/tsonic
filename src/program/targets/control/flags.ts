@@ -33,8 +33,8 @@ class Groups<T> {
     at(position: uint32): borrow<IdList<T>, this> { return rowAt(this.rows, this.index.at(position)); }
 }
 
-// Sample guards on entry. A retained bit keeps its ordered changes,
-// including the clear before a failing end and every read of unless.
+// Arrival order tests presence. Change arrival bits before updating presence,
+// including the clear before a failing end.
 export class Flags {
     private scopes: Groups<Flag>;
     private starts: Groups<FlagChange>;
@@ -49,22 +49,25 @@ export class Flags {
             const id = new Id<Flag>(i);
             this.scopes.add(code.flag(id).scope.position, id);
         }
-        for (let pass: uint32 = 0; pass < 2; pass += 1) {
-            for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
-                const id = new Id<FlagChange>(i);
+        this.collect(code, actions, true);
+        this.collect(code, actions, false);
+    }
+
+    private collect(this: mut<Flags>, code: Verified, actions: Actions, guarded: boolean): void {
+        for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
+            const id = new Id<FlagChange>(i);
+            const change = code.change(id);
+            const at = change.at;
+            if (!is<Id<Start>>(at) || !actions.reads(change.flag.position)) continue;
+            if ((change.unless !== null) === guarded) this.starts.add(at.position, id);
+        }
+        for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) {
+            const run = code.action(new Id<Action>(i)).changes;
+            for (let j: uint32 = 0; j < run.count; j += 1) {
+                const id = code.at(run, j);
                 const change = code.change(id);
-                const at = change.at;
-                if (!is<Id<Start>>(at) || !actions.reads(change.flag.position)) continue;
-                if ((change.unless === null) === (pass === 1)) this.starts.add(at.position, id);
-            }
-            for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) {
-                const run = code.action(new Id<Action>(i)).changes;
-                for (let j: uint32 = 0; j < run.count; j += 1) {
-                    const id = code.at(run, j);
-                    const change = code.change(id);
-                    if (!actions.reads(change.flag.position)) continue;
-                    if ((change.unless === null) === (pass === 1)) this.steps.add(i, id);
-                }
+                if (!actions.reads(change.flag.position)) continue;
+                if ((change.unless !== null) === guarded) this.steps.add(i, id);
             }
         }
     }

@@ -237,7 +237,7 @@ For `if (c) break; else continue;` both routes can have no work. The two cases s
 
 ### Flags for a body
 
-Initialize retained flags on each scope entry in flag order including every loop restart. Mark every bit read by retained actions including selected arms, then all guards of changes needed for those bits to closure. A later read can depend on an earlier clear even outside the inner scope. Preserve every such clear before calling the end on success and failure alike. A native guard can substitute if it has the same effect on all later reads. IfReady reads the saved item occupancy directly. Exclude it from the flag dependency graph. On claim or disposal consume that one occupancy.
+Initialize retained flags on each scope entry in flag order including every loop restart. Mark every bit read by retained actions including selected arms, then all guards of changes needed for those bits to closure. A later read can depend on an earlier clear even outside the inner scope. At each point the projection lists changes guarded by presence before the unconditional changes of presence. Apply them in that order so an arrival test reads the old bit. Preserve every such clear before calling the end on success and failure alike. A native guard can substitute if it has the same effect on all later reads. IfReady reads the saved item occupancy directly. Exclude it from the flag dependency graph. On claim or disposal consume that one occupancy.
 
 Shorten includes the FailedEnd route for every removed part including the last. In `m.clear(); const b=open();` a failed end must never release b.
 

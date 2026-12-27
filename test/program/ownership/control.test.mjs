@@ -27,3 +27,7 @@ test("ordinary and closing failures retain different recipients, including the h
 test("physical storage never replaces an observable end and a retained arm pulls in its guards", () => {
     for (const mode of ["none","action","type","place","all"]) assert.equal(api.storage(mode), true, mode);
 });
+
+test("a guarded clear tests the old presence even when the presence clears at the same start", () => {
+    for (const old of [true, false]) assert.equal(api.afterClear(old), old);
+});
