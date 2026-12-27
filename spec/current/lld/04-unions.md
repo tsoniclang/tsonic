@@ -8,22 +8,22 @@ The same storage can be seen as a union or as the arm that a test established. A
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/calls/application | Finish a selected call or intrinsic after evaluating its inputs, including the choice of each grant | Finding the target |
-| typing/expressions/tasks | Pending requests and continuations for the shared expression stack | Selection rules |
-| typing/rows/paths | Stable source places mapped to regions, root and projection types | Which paths are reachable |
+| typing/calls/application | Complete inference and apply the chosen call or intrinsic to the evaluated inputs, including their grants | Candidate lookup and ranking rules |
+| typing/expressions/tasks | Pending requests, forks and continuing edges on the shared expression stack | Selection rules |
+| typing/rows/paths | Map source places to regions, including fields by name, and identify stable paths | Which paths are reachable |
 | typing/context/narrowing | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
 | typing/values/patterns | Selection of a type test, presence check and matched alternatives | Union normalization |
 | typing/choices/coalesce | Selected type and grants for the present and absent cases | Evaluation order |
 | typing/collections/arrays | Fixed extents, construction, literals, subscripts and `Index` checks | Runtime representation |
-| typing/rows/offers | The members of a [list](17-arrays.md), a [text](18-text-and-maps.md), a position and a resource, and of a type name: constant, inputs and result as shapes | Checking inputs |
-| lowering/expressions/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
-| lowering/places/unions | Test, payload step and widening | Selection of a source arm |
+| typing/rows/offers | Member shapes of [collections](17-arrays.md), [texts and maps](18-text-and-maps.md), patterns, matches, unknown values, positions, resources and type names | Checking inputs |
+| lowering/expressions/tasks | Pending evaluations, projected transfers, branch destinations and incoming values, including scheduling nested indices | Selecting grants |
+| lowering/places/unions | Test a prepared place and widen a value or read loan | Selection of a source arm |
 | lowering/expressions/coalesce | Single evaluation and conditional result of coalescing | Type inference |
 | lowering/places/pins | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
-| lowering/expressions/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
+| lowering/expressions/arrays | Array and list construction, counts, index snapshots, checks, element steps and map entry lookup | Proof of bounds |
 | program/applications/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
 
-Extend the typed rows in `typing/rows/expressions`, statement walk in `typing/bodies/check`, shared expression stack in `typing/expressions/spine` and `lowering/expressions/expressions`, and the existing place and layout owners. Split the pending tasks out of the spine into `typing/expressions/tasks` as the choices grow. Each pending task holds only the ids and requests it needs.
+The typed rows in `typing/rows/expressions` carry the types of roots and projections. The statement walk in `typing/bodies/check` uses the expression stack in `typing/expressions/spine`. Lowering has its stack in `lowering/expressions/expressions`. Each task holds only the inputs it needs.
 
 ## 2. Type formation during checking
 
@@ -73,6 +73,8 @@ A layout follows every alternative and every element type. A releasable union ha
 ## 6. Arrays and checks
 
 A closed `T[N]` has a type id, element type and extent. Check all supplied values in order against T. Use `ArrayBuild` for those values or `ArrayFill` when the zero value is defined. Reject a wrong count or an unavailable default with CALL02. Numbers, `boolean`, types with `null` and arrays of these have a default. [Part 17](17-arrays.md) has the rules of a literal.
+
+For a list with spreads, count individual elements while scheduling the inputs from right to left. Each spread keeps the count to its right for [part 17, section 11](17-arrays.md). For `[0, ...xs, 1, 2, ...move(ys), ...xs, 3]` the counts are 3, 1 and 1. Emit the initial elements together, then each remaining input in source order. No spread scans the rest of the literal.
 
 A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. An `Index<N>` proves the bound for its extent. `Index.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
 
