@@ -22,6 +22,7 @@ export class Routine {
     flags: uint32[];
     selectors: Set<uint32>;
     selectedCases: Set<string>;
+    endPolicies: uint32[];
     savesFailure: boolean;
     collecting: boolean;
     fallible: boolean;
@@ -55,6 +56,7 @@ export class Routine {
         this.flags = [];
         this.selectors = new Set<uint32>();
         this.selectedCases = new Set<string>();
+        this.endPolicies = [];
         this.savesFailure = false;
         this.inputs = [];
         this.collecting = false;

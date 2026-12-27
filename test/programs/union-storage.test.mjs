@@ -1,17 +1,24 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
+import { host } from "../../scripts/command-package.mjs";
 
-function run(source) {
+function run(source, clock = false) {
     const cwd = mkdtempSync(join(tmpdir(), "union transfer "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
+    if (clock) {
+        for (const suffix of [".ts", ".rules.json"])
+            copyFileSync(join(host, "test/cost/clock" + suffix), join(cwd, "src/Clock" + suffix));
+        writeFileSync(join(cwd, "src/Clock.cs"), `using System.Threading.Tasks;
+public static class Clock { public static async Task tick() { await Task.Yield(); } }`);
+    }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000, encoding:"utf8" });
     assert.doesNotMatch(report, /warning [A-Z]+[0-9]+/);
@@ -63,4 +70,62 @@ export function main(): void {
 }`);
     assert.match(code, /Read\(UnionLoan loan\)/);
     assert.doesNotMatch(code, /result.Tag = loan.Tag/);
+});
+
+test("whole record ends share their policy, keep a partial constructor separate and deliver the last fault", () => {
+    const code = run(`import { tick } from "./Clock";
+async function leaf(log: owned<Shared<Atomic<int32>>>, n: owned<int32>): Task<void> {
+    try { await tick(); }
+    finally {
+        log.value.store(log.value.load() * 10 + n);
+        if (n === 2) throw new Error("second");
+        throw new Error("first");
+    }
+}
+class Pair {
+    a: Task<void>;
+    b: Task<void>;
+    constructor(log: Shared<Atomic<int32>>, partial: boolean) {
+        this.a = leaf(copy(log), 1);
+        if (partial) throw new Error("constructor");
+        this.b = leaf(copy(log), 2);
+    }
+}
+function consume(pair: owned<Pair>): void {}
+function finish(log: Shared<Atomic<int32>>, how: int32): void {
+    const pair = new Pair(log, how === 0);
+    if (how === 1) consume(move(pair));
+}
+export function main(): void {
+    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    for (let i: int32 = 0; i < 3; i += 1) {
+        log.value.store(0);
+        try { finish(log, i); throw new Error("missing"); }
+        catch (e) { if (e.message !== "first") throw move(e); }
+        if (log.value.load() !== (i === 0 ? 1 : 21)) throw new Error("order");
+    }
+}`, true);
+    const shared = [...code.matchAll(/public static void End\(ref T(\d+) v0\)\s*\{([^]*?)\n        \}/g)]
+        .filter(([, , body]) => body.includes("v0.f1") && body.includes("v0.f0"));
+    assert.equal(shared.length, 1);
+    const [, number, body] = shared[0];
+    assert.ok(body.indexOf("v0.f1") < body.indexOf("v0.f0"));
+    assert.match(body, /throw releaseError/);
+    assert.ok(code.split("M0.R" + number + ".End(ref ").length >= 3);
+});
+
+test("infallible fields share one whole end without failure guards", () => {
+    const code = run(`class Label {
+    first: string;
+    second: string;
+    constructor(s: string) { this.first = "a" + s; this.second = "b" + s; }
+}
+function read(x: owned<Label>): string { return x.first + x.second; }
+export function main(): void {
+    if (read(new Label("x")) !== "axbx") throw new Error("value");
+}`);
+    const methods = [...code.matchAll(/public static void End\(ref T(\d+) v0\)\s*\{([^]*?)\n        \}/g)];
+    const label = methods.find(([, , body]) => body.includes("v0.f1.End()") && body.includes("v0.f0.End()"));
+    assert.ok(label);
+    assert.doesNotMatch(label[2], /try |catch |releaseError/);
 });

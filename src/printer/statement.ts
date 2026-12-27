@@ -13,6 +13,8 @@ function collect(call: string, enabled: boolean): string {
 
 function release(symbols: Symbols, value: ReleaseValue): string {
     const place = operand(symbols, value.place);
+    const policy = value.policy;
+    if (policy !== null) return collect(`M0.R${policy}.End(ref ${place});`, value.collect);
     const group = value.group;
     const hook = value.hook;
     let call = hook === null ? "" : `F${hook}(ref ${place});`;

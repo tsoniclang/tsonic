@@ -313,6 +313,7 @@ export class Propagate implements ImplicitlyCopyable {
 }
 
 export class ReleaseValue {
+    policy: uint32 | null;
     group: uint32 | null;
     push: boolean;
     binding: boolean;
@@ -322,6 +323,7 @@ export class ReleaseValue {
     readonly free: boolean;
     constructor(place: owned<Reference>, hook: uint32 | null, free: boolean) {
         this.place = move(place);
+        this.policy = null;
         this.group = null;
         this.binding = false;
         this.push = false;

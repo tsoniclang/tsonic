@@ -42,17 +42,42 @@ function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>
     routine.statements.add(new End());
 }
 
+// Whole aggregates share the same field walk as collection elements.
+// A lone hook or a plain shell needs only the call itself.
+function compound(steps: Steps, type: TypeId): boolean {
+    const program: borrow<Program> = steps.program;
+    if (!steps.releasing.has(type)) return false;
+    if (tagged(program, type)) return true;
+    if (!ownStruct(program, type)) return false;
+    const cleanup = program.cleanup(type);
+    if (is<Cleanup>(cleanup)) {
+        if (cleanup.parts.count !== 0) return true;
+        if (cleanup.hook !== null && storage(steps.shapes, type)) return true;
+    } else if (separate(steps.shapes, type)) return false;
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = fieldAt(program, type, i);
+        if (field.content.owned() && steps.releasing.has(field.type)) return true;
+    }
+    return false;
+}
+
 export function stepRelease(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const releasing: borrow<Releasing> = steps.releasing;
     const target = releasing.group(type);
-    if (target === null) {
+    if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine);
         return;
     }
     let call = new ReleaseValue(location(place), null, false);
-    call.binding = steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
-    call.group = type.position;
-    call.push = group !== null && target === group;
+    if (target === null) {
+        call.policy = type.position;
+        routine.endPolicies.add(type.position);
+    } else {
+        call.binding = steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
+        call.group = type.position;
+        call.push = group !== null && target === group;
+    }
     call.collect = !call.push && routine.collecting && releasing.throws(type);
     routine.statements.add(move(call));
 }

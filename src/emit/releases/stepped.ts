@@ -32,13 +32,6 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         }
         tree.environments.add(move(end));
     }
-    for (const id of layout.policies) {
-        const type = new Id<TypeRow>(id);
-        let policy = new Routine(id, armType(layout.shapes, type));
-        policy.collecting = layout.releasing.throws(type);
-        stepRelease(steps, type, new Reference(0), policy, null);
-        tree.policies.add(move(policy));
-    }
     for (const id of layout.containers) {
         const type = new Id<TypeRow>(id);
         const element = program.types.argument(type, program.types.kind(type).same(kindMap) ? 1 : 0);
@@ -62,5 +55,28 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         step.collecting = layout.releasing.throws(type);
         expand(steps, type, new Reference(0), step);
         tree.steps.add(move(step));
+    }
+    policies(layout, tree);
+}
+
+// A whole end may name other whole ends. Only requested types enter
+// the queue. Recursive groups still enter through their pending action.
+function policies(layout: Layout, tree: mut<Tree>): void {
+    let seen = new Set<uint32>();
+    let queue: uint32[] = [];
+    for (const id of layout.policies) if (seen.add(id)) queue.add(id);
+    for (const row of tree.methods) for (const id of row.endPolicies) if (seen.add(id)) queue.add(id);
+    for (const row of tree.environments) for (const id of row.endPolicies) if (seen.add(id)) queue.add(id);
+    for (const row of tree.steps) for (const id of row.endPolicies) if (seen.add(id)) queue.add(id);
+    const steps = new Steps(layout.shapes, layout.releasing);
+    for (let i: uint32 = 0; i < queue.count; i += 1) {
+        const id = queue[i];
+        const type = new Id<TypeRow>(id);
+        let policy = new Routine(id, armType(layout.shapes, type));
+        policy.collecting = layout.releasing.throws(type);
+        if (layout.releasing.group(type) === null) expand(steps, type, new Reference(0), policy);
+        else stepRelease(steps, type, new Reference(0), policy, null);
+        for (const child of policy.endPolicies) if (seen.add(child)) queue.add(child);
+        tree.policies.add(move(policy));
     }
 }
