@@ -90,3 +90,10 @@ test("P6 jumps use the matching loop and the reason of an uncaught error survive
         refused(() => client.ticketMutation(bad), bad);
     }
 });
+
+test("P6 displaces just the waiting rows crossed by an error or a jump from a finalizer", () => {
+    for (const good of ["error outward", "break outward", "local break", "leave close"]) {
+        assert.equal(client.nestedTransfer(good), true, good);
+    }
+    for (const bad of ["keep displaced", "drop outer", "keep close"]) refused(() => client.nestedTransfer(bad), bad);
+});

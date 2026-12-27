@@ -1,17 +1,18 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
+import { Edge, wayLeft } from "../../../src/core/bodies/edge.js";
 import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, type Flag, type FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
 import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, type Use, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
-import { AfterLoop, type Answer, Breaking, Closer, ClosingBody, Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
+import { AfterLoop, type Answer, Breaking, Closer, Closing, ClosingBody, Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
     type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
 import { Write } from "../../../src/core/operations/transfer.js";
-import { validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
+import { Blocks, validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
 import { blockOccurrences } from "../../../src/core/bodies/walk.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Join } from "../../../src/core/operations/build.js";
 import { NamedElement, OtherElements, UnpackList } from "../../../src/core/operations/parts.js";
 import { Split } from "../../../src/core/operations/split.js";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope } from "../../../src/core/operations/control.js";
+import { BreakExit, Choose, ContinueExit, Finalizer as Finally, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../../../src/core/operations/control.js";
 import { type Operation, type OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import { AggregateConstant, ChangedElement, type Constant, FilledConstant, TextConstant } from "../../../src/core/storage/constant.js";
 import { CallSignature, Input } from "../../../src/core/storage/signature.js";
@@ -418,4 +419,50 @@ function changeWait(f: mut<Facts>, change: string): void {
         f.arrivals.append(new Context(null, null));
         f.answers.exchange(failure, new Possible(route));
     }
+}
+
+// Test the matched transfer itself. The operation leaves the inner
+// finalizer. Its loop either belongs to an outer finalizer or encloses it.
+export function nestedTransfer(change: string): boolean {
+    let rows = new BodyRows();
+    rows.scopes.add(new ScopeMark());
+    const mark = rows.loops.add(new LoopMark());
+    const empty = new Block(0, 0);
+    const error = new Id<Slot>(0);
+    const within = change === "local break" || change === "drop outer";
+    const leaves = change === "leave close" || change === "keep close";
+    const jump = within || leaves || change === "break outward";
+    const source = add(rows, jump ? new Leave(new BreakExit(mark)) : new Leave(new ThrowExit(error)));
+    const target = one(rows, source);
+    const inner = add(rows, new Protect(empty, null, new Finally(error, target)));
+    const nested = one(rows, inner);
+    const loop = add(rows, new Loop(mark, nested, empty));
+    const phase = one(rows, loop);
+    const outer = add(rows, new Protect(within ? empty : phase, null, new Finally(error, within ? phase : empty)));
+    const root = one(rows, outer);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    let f = new Facts(neverFails);
+    f.blocks = blockOccurrences(body);
+    const closing = within || leaves ? f.closings.add(new Closing(source, null)) : null;
+    const back = f.routes.add(new Route(new Normal(), null, new Completed(outer)));
+    const parent = within ? f.waiting.add(new Waiting(outer, new ClosingBody(null), back, null, closing)) : null;
+    const reason: Normal | ClosingBody = leaves ? new ClosingBody(null) : new Normal();
+    const current = f.waiting.add(new Waiting(inner, reason, back, parent, closing));
+    const cut = new Start(new Edge(source, wayLeft), current, closing);
+    f.arrivals.append(new Context(null, null));
+    const route = jump ? new Route(new Breaking(mark), null, new AfterLoop(mark)) : new Route(new Raising(error), null, new CallerError(error));
+    const resume = f.routes.add(route);
+    let answer = new Possible(resume);
+    if (jump) {
+        const kept = (within && change !== "drop outer") || change === "keep close";
+        f.arrivals.append(new Context(kept ? parent : null, kept ? closing : null));
+    } else {
+        f.arrivals.append(new Context(null, null));
+        const w = f.waiting.add(new Waiting(outer, new Raising(error), resume, change === "keep displaced" ? current : null, null));
+        answer = new Possible(f.routes.add(new Route(new Raising(error), null, new Finalizer(w))));
+        f.arrivals.append(new Context(w, null));
+    }
+    const checked = new Verified(move(body), move(f));
+    let blocks = new Blocks(checked.facts.blocks.count(), checked.body.rows.operations.count(), 1);
+    return blocks.check(checked) && validContext(checked, blocks, cut, answer);
 }

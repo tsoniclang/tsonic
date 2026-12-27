@@ -8,7 +8,7 @@ import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, Run
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
 import { AfterLoop, type Answer, Breaking, Closer, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Stop, Unreachable, Value, Caller, CallerError, ClosingBody, Completed, Empty, EnterBody, FailedEnd, Finalizer, First, Handler,
-    Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route, type Reason,
+    Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route, type Reason, Context, type ClosingId, type WaitingId, type Waiting, type Closing,
     Shorten, type Start, type StartId, Suspend, type Site, Void } from "../../core/bodies/ways.js";
 import { Call } from "../../core/operations/call.js";
 import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
@@ -135,14 +135,16 @@ function sameBlock(a: Block, b: Block): boolean { return a.first === b.first && 
 
 // Block occurrence identity is independent of the slice. In particular,
 // two empty children can have equal slices and different destinations.
-class Blocks {
+export class Blocks {
+    loops: Uint32Vector;
     scope: Uint32Vector;
     parent: Uint32Vector;
     arm: Uint32Vector;
     enclosing: Uint32Vector;
     sibling: Uint32Vector;
 
-    constructor(blocks: uint32, operations: uint32) {
+    constructor(blocks: uint32, operations: uint32, loops: uint32) {
+        this.loops = zeros(loops);
         this.scope = zeros(blocks);
         this.parent = zeros(blocks);
         this.arm = zeros(blocks);
@@ -164,6 +166,7 @@ class Blocks {
                 const owner = child.owner - 1;
                 const parent = rows.operations.at(new Id<OperationRow>(owner)).operation;
                 this.parent.replace(next, owner);
+                if (is<Loop>(parent)) this.loops.replace(parent.mark.position, this.enclosing.at(owner));
                 const side: uint32 = child.first ? 0 : is<Protect>(parent) && parent.handler !== null && child.last && parent.finalizer !== null ? 2 : 1;
                 this.arm.replace(next, side);
                 scope = is<Scope>(parent) ? parent.mark.position : this.scope.at(this.enclosing.at(owner));
@@ -447,7 +450,32 @@ function branch(blocks: Blocks, index: uint32, protect: OperationId): uint32 | n
     return null;
 }
 
-function validContext(checked: Verified, blocks: Blocks, start: Start, answer: Possible): boolean {
+function sameId<T>(left: Id<T> | null, right: Id<T> | null): boolean {
+    return left === null ? right === null : right !== null && left.same(right);
+}
+
+function matches(left: Context, right: Context): boolean {
+    return sameId<Waiting>(left.waiting, right.waiting) && sameId<Closing>(left.closing, right.closing);
+}
+
+// A local catch or jump can leave an inner finalizer while the outer
+// finalizer is still running. Only displaced rows lose their bindings.
+function retained(checked: Verified, blocks: Blocks, start: Start, at: uint32): Context {
+    const facts: borrow<Facts> = checked.facts;
+    let waiting: WaitingId | null = start.waiting;
+    let closing: ClosingId | null = start.closing;
+    while (waiting !== null) {
+        const row = facts.waiting.at(waiting);
+        const protect = checked.body.rows.operations.at(row.protect).operation;
+        const side = branch(blocks, at, row.protect);
+        if (is<Protect>(protect) && side !== null && side !== 0 && (protect.handler === null || side === 2)) break;
+        waiting = row.parent;
+        if (is<ClosingBody>(row.reason)) closing = waiting === null ? null : facts.waiting.at(waiting).closing;
+    }
+    return new Context(waiting, closing);
+}
+
+export function validContext(checked: Verified, blocks: Blocks, start: Start, answer: Possible): boolean {
     const facts: borrow<Facts> = checked.facts;
     const route = facts.routes.at(answer.route);
     const to = route.to;
@@ -455,7 +483,13 @@ function validContext(checked: Verified, blocks: Blocks, start: Start, answer: P
     const waiting = start.waiting;
     const closing = start.closing;
     if (is<Caller>(to) || is<CallerError>(to) || is<Stop>(to) || is<Closer>(to)) return arrival.waiting === null && arrival.closing === null;
-    if (is<ResumeWaiting>(to)) return waiting !== null && waiting.same(to.waiting);
+    if (is<ResumeWaiting>(to)) {
+        const row = facts.waiting.at(to.waiting);
+        return waiting !== null && waiting.same(to.waiting) && matches(arrival, new Context(row.parent, row.closing));
+    }
+    if (is<AfterLoop>(to)) return matches(arrival, retained(checked, blocks, start, blocks.loops.at(to.loop.position)));
+    if (is<LoopBody>(to)) return matches(arrival, retained(checked, blocks, start, blocks.loops.at(to.loop.position)));
+    if (is<LoopStep>(to)) return matches(arrival, retained(checked, blocks, start, blocks.loops.at(to.loop.position)));
     if (!is<Handler>(to) && !is<Finalizer>(to)) return true;
     const protect = is<Handler>(to) ? to.protect : facts.waiting.at(to.waiting).protect;
     const op = checked.body.rows.operations.at(protect).operation;
@@ -466,18 +500,20 @@ function validContext(checked: Verified, blocks: Blocks, start: Start, answer: P
     if (source !== null) child = branch(blocks, blocks.enclosing.at(source.position), protect);
     if (is<Empty>(site)) child = branch(blocks, site.block.position, protect);
     if (child === null && !is<FailedEnd>(site)) return false;
+    const keep = retained(checked, blocks, start, blocks.enclosing.at(protect.position));
     if (is<Handler>(to)) {
         const handler = op.handler;
         if (handler === null || !handler.error.same(to.error) || (child !== null && child !== 0)) return false;
         if (closing !== null && branch(blocks, blocks.enclosing.at(facts.closings.at(closing).point.position), protect) !== null) return false;
-        return true;
+        return matches(arrival, keep);
     }
     if (op.finalizer === null || (child !== null && child !== 0 && (op.handler === null || child !== 1))) return false;
     const pushed = facts.waiting.at(to.waiting);
     const parent = pushed.parent;
     const now = arrival.waiting;
     if (now === null || !now.same(to.waiting) || !saved(route.reason, pushed.reason)) return false;
-    if (parent === null ? waiting !== null : waiting === null || !parent.same(waiting)) return false;
+    if (!sameId<Waiting>(parent, keep.waiting) || !sameId<Closing>(pushed.closing, arrival.closing)) return false;
+    if (!is<ClosingBody>(route.reason) && !sameId<Closing>(pushed.closing, keep.closing)) return false;
     return saved(pushed.reason, facts.routes.at(pushed.resume).reason);
 }
 
@@ -529,10 +565,7 @@ function validIntervals(checked: Verified, id: StartId): boolean {
         if (exit.position >= facts.exits.count()) return false;
         const row = facts.exits.at(exit);
         if (!row.start.same(id) || row.scope.position >= checked.body.rows.scopes.count()) return false;
-        const first = row.first;
-        const after = row.after;
-        if (first !== null && first.position >= facts.actions.count()) return false;
-        if (after !== null && after.position >= facts.actions.count()) return false;
+        if (row.first === null && row.after !== null) return false;
     }
     return true;
 }
@@ -542,7 +575,7 @@ export function validDepartures(checked: Verified): boolean {
     const n = facts.starts.count();
     if (facts.answers.count() !== n || facts.spans.count() !== n || facts.replaced.count() !== n) return false;
     if (facts.arrivals.count() !== facts.routes.count() || facts.boundaries.count() !== checked.body.rows.scopes.count()) return false;
-    let blocks = new Blocks(facts.blocks.count(), checked.body.rows.operations.count());
+    let blocks = new Blocks(facts.blocks.count(), checked.body.rows.operations.count(), checked.body.rows.loops.count());
     if (!blocks.check(checked)) return false;
     let starts = new Starts(n);
     for (let i: uint32 = 0; i < facts.routes.count(); i += 1) {
@@ -550,11 +583,6 @@ export function validDepartures(checked: Verified): boolean {
         const route = facts.routes.at(id);
         const to = route.to;
         if (!validPair(route) || (is<Caller>(to) && !delivers(checked, route, to))) return false;
-        const context = facts.arrivals.at(id);
-        const waiting = context.waiting;
-        const closing = context.closing;
-        if (waiting !== null && waiting.position >= facts.waiting.count()) return false;
-        if (closing !== null && closing.position >= facts.closings.count()) return false;
     }
     for (let i: uint32 = 0; i < n; i += 1) {
         const id = new Id<Start>(i);
