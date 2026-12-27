@@ -8,7 +8,6 @@ import { BreakExit, ContinueExit, Leave, ReturnExit } from "../../core/operation
 import { Call, elementUse } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
-import { Matches } from "../../flow/routes.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Departing } from "../effects/waiting.js";
 import { afterOperation, beforeOperation, closedRoute, completedRoute, ControlFrame, departing, emptyBlock, enteringBody,
@@ -84,7 +83,6 @@ export function waitingReason(body: Body, item: Departing): Reason {
 export class Continuations {
     private blocks: Blocks;
     points: Points;
-    private callers: Matches;
     private sources: PairIndex;
     private labels: PairIndex;
     private extents: PairIndex;
@@ -99,7 +97,6 @@ export class Continuations {
         this.here = root;
         this.blocks = move(blocks);
         this.points = move(points);
-        this.callers = new Matches();
         this.sources = new PairIndex();
         this.labels = new PairIndex();
         this.extents = new PairIndex();
@@ -230,11 +227,9 @@ export class Continuations {
             frame = this.wait(id, reason, resume, outer);
         }
         const entry = this.child(id, ordinal, frame);
-        const key = this.callers.entry(entry, route);
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const source = calls.at(i);
-            this.callers.call(key, source);
-            this.sources.insert(frame, source, key);
+            this.sources.insert(frame, source, route);
             if (this.points.predecessors) this.points.edge(source, entry, route, source);
         }
         this.here = entry;
@@ -256,9 +251,8 @@ export class Continuations {
         }
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const caller = calls.at(i);
-            const key = this.sources.lookup(frame, caller);
-            if (key === null) throw new Error("Unmatched finalizer return");
-            this.callers.deliver(key, destination, route);
+            const incoming = this.sources.lookup(frame, caller);
+            if (incoming === null || incoming !== route) throw new Error("Unmatched finalizer return");
             if (this.points.predecessors) this.points.edge(this.here, destination, route, caller);
         }
         this.here = destination;

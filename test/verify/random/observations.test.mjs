@@ -287,39 +287,11 @@ test("flow joins only pairs propagated together in either work order", async () 
     }
 });
 
-test("a summary replays exactly to callers of its input in either discovery order", async () => {
+test("a finalizer joins the same caller edges in either discovery order and rejects an unmatched return", async () => {
     const api = await client;
-    for (const early of [false, true]) {
-        const m = api.matches(), deliveries = [];
-        function addCaller(site, input, caller) {
-            const entry = api.entry(m, site, input);
-            if (!api.call(m, entry, caller)) return;
-            for (let i = 0; i < api.answers(m, entry); i++) {
-                deliveries.push([caller, api.destination(m, entry, i), api.result(m, entry, i)]);
-            }
-        }
-        function exit(site, input, reason, value) {
-            const entry = api.entry(m, site, input);
-            if (!api.deliver(m, entry, reason, value)) return;
-            for (let i = 0; i < api.callers(m, entry); i++) deliveries.push([api.caller(m, entry, i), reason, value]);
-        }
-        const calls = () => {
-            addCaller(3, 11, 7);
-            addCaller(3, 8, 8);
-            addCaller(3, 11, 9);
-            addCaller(4, 11, 6);
-        };
-        const exits = () => {
-            exit(3, 11, 0, 11);
-            exit(3, 11, 1, 8);
-            exit(3, 8, 0, 8);
-            exit(4, 11, 2, 11);
-        };
-        if (early) exits();
-        calls();
-        exits();
-        calls();
-        assert.deepEqual(deliveries.sort(), [[6, 2, 11], [7, 0, 11], [7, 1, 8], [8, 0, 8], [9, 0, 11], [9, 1, 8]]);
+    for (const reverse of [false, true]) {
+        assert.equal(api.returnEdges(reverse, 0), true);
+        for (const wrong of [1, 2]) assert.throws(() => api.returnEdges(reverse, wrong), /Unmatched finalizer return/);
     }
 });
 

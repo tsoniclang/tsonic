@@ -1,5 +1,4 @@
 import { Observations } from "../../../src/flow/facts.js";
-import { Matches } from "../../../src/flow/routes.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 export function observations(): Observations { return new Observations(); }
 export function enter(o: mut<Observations>, point: uint32): boolean { return o.enter(point); }
@@ -17,17 +16,6 @@ export function single(o: Observations, point: uint32, index: uint32): uint32 { 
 export function pairs(o: Observations, point: uint32): uint32 { return o.pairCount(point); }
 export function left(o: Observations, point: uint32, index: uint32): uint32 { return o.leftAt(point, index); }
 export function right(o: Observations, point: uint32, index: uint32): uint32 { return o.rightAt(point, index); }
-export function matches(): Matches { return new Matches(); }
-export function entry(m: mut<Matches>, site: uint32, input: uint32): uint32 { return m.entry(site, input); }
-export function call(m: mut<Matches>, key: uint32, caller: uint32): boolean { return m.call(key, caller); }
-export function deliver(m: mut<Matches>, key: uint32, exit: uint32, fact: uint32): boolean {
-    return m.deliver(key, exit, fact);
-}
-export function callers(m: Matches, key: uint32): uint32 { return m.callers(key); }
-export function answers(m: Matches, key: uint32): uint32 { return m.answers(key); }
-export function caller(m: Matches, key: uint32, i: uint32): uint32 { return m.caller(key, i); }
-export function destination(m: Matches, key: uint32, i: uint32): uint32 { return m.destination(key, i); }
-export function result(m: Matches, key: uint32, i: uint32): uint32 { return m.result(key, i); }
 
 import { Regions } from "../../../src/flow/regions.js";
 import { Facts } from "../../../src/flow/facts.js";
@@ -384,6 +372,41 @@ export function testBasis(change: uint32): boolean {
 import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import { Normal } from "../../../src/core/bodies/ways.js";
 import { completedRoute, leftRoute, resuming } from "../../../src/verify/state/recording.js";
+
+// Revisit an entry with one old caller and a second caller from another
+// enclosing transfer. Only the two real arrivals have matching exits.
+export function returnEdges(reverse: boolean, wrong: uint32): boolean {
+    const body = guarded(false);
+    let graph = new Continuations(body, true);
+    const id = body.rows.operation(body.root, 0);
+    const reason = new Returning(new Void());
+    const first = graph.child(id, 0, 0);
+    const outer = graph.wait(id, reason, first, 0);
+    const second = graph.child(id, 0, outer);
+    let calls = new Uint32Vector(2);
+    calls.append(reverse ? second : first);
+    graph.enter(id, 1, reason, leftRoute, calls);
+    const entry = graph.here;
+    graph.resume(calls, leftRoute);
+    const end = graph.here;
+    if (graph.points.incoming(end) !== 1) return false;
+    calls.append(reverse ? first : second);
+    graph.enter(id, 1, reason, leftRoute, calls);
+    if (entry !== graph.here) return false;
+    if (wrong === 1) calls.replace(1, entry);
+    graph.resume(calls, wrong === 2 ? completedRoute : leftRoute);
+    if (graph.here !== end || graph.points.incoming(end) !== 2 || graph.points.incoming(entry) !== 2) return false;
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const call = graph.points.predecessor(entry, i);
+        const exit = graph.points.predecessor(end, i);
+        if (graph.points.from(call) !== calls.at(i) || graph.points.from(exit) !== entry) return false;
+        const from = graph.points.mate(call);
+        const to = graph.points.mate(exit);
+        if (from === null || to === null || from !== calls.at(i) || to !== calls.at(i)) return false;
+        if (graph.points.route(call) !== leftRoute || graph.points.route(exit) !== leftRoute) return false;
+    }
+    return true;
+}
 
 export function localContinuation(displaced: boolean): boolean {
     const body = looping();
