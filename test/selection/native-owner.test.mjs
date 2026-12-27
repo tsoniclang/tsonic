@@ -89,3 +89,114 @@ fn check() {
     }
 }`);
 });
+
+function deque(source, { fixed = false, borrowed = false } = {}) {
+    const generic = fixed ? "" : "<T>";
+    const item = fixed ? "Sequence<int32>" : "T";
+    const storage = borrowed ? "borrow<T>" : item + "[]";
+    const call = { fails: false, thread: "any", requires: "nothing", inputs: [] };
+    const members = [
+        { id: "items", text: `private items: ${storage};`, facts: {} },
+        { id: "make", text: "constructor();", facts: call },
+        { id: "push", text: `push(this: mut<Deque${generic}>, item: owned<${item}>): void;`,
+            facts: { ...call, inputs: [{ keeps: true }], receiver: { escapes: "no", writes: ["contents", "none"] } } },
+    ];
+    if (!fixed) members.push({ id: "pop", text: "pop(this: mut<Deque<T>>): T | null;",
+        facts: { ...call, receiver: { escapes: "result", writes: ["contents", "none"] } } });
+    const facts = { category: "owner", release: "platform" };
+    if (!fixed) facts.types = [{ takes: "any" }];
+    const items = [
+        { id: "Deque", name: "Deque", text: "export declare class Deque" + generic, facts,
+            members: borrowed ? members.slice(0, 1) : members },
+        { id: "note", name: "note", text: "export declare function note(n: int32): void;",
+            facts: { ...call, inputs: [{ escapes: "no" }] } },
+    ];
+    const entry = input("entry", source);
+    const libraries = [{ instance: "sys", module: "lib", native: "Lib", content: "1", items }];
+    const checked = api.checkSource(build(api, { modules: [entry], roots: [["app", "entry"]], library: true,
+        libraries, maps: [["app", "lib", ["sys", "lib"]]], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkClass(options, "Deque", "crate::provider::Deque");
+    for (const [name, values] of [["make", ["direct"]], ["push", ["&mut", "direct", "direct"]],
+        ["pop", ["&mut", "option(direct)"]], ["note", ["direct", "direct"]]]) {
+        api.linkFunction(options, name, "crate::provider::" + name);
+        for (const value of values) api.linkValue(options, value);
+        api.linkNeeds(options, "none", null, null, "safe");
+    }
+    return api.emitRust(checked.program, options);
+}
+
+const camera = `
+import { Deque, note } from "lib";
+class Camera {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<this>): void { note(this.n); }
+}`;
+
+function refusesRetained(source, at, options) {
+    const { project, diagnostic } = deque(source, options);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "RUST_LINK");
+    assert.equal(diagnostic.message, "Deque: Rust Drop cannot perform the planned release of a retained item");
+    assert.deepEqual(diagnostic.site, { instance: "app", source: "entry", start: source.indexOf(at) });
+}
+
+test("native drop cannot run the hooks of the two items remaining after a pop", () => {
+    refusesRetained(camera + `
+export function run(): int32 {
+    let d = new Deque<Camera>();
+    d.push(new Camera(1));
+    d.push(new Camera(2));
+    d.push(new Camera(3));
+    const item = d.pop();
+    return item === null ? 0 : item.n;
+}`, "new Deque");
+});
+
+test("a retained release with no native call is refused at the demand for its type", () => {
+    refusesRetained(camera + `
+export function run(d: owned<Deque<Camera>>): int32 { return 42; }`, "run");
+});
+
+for (const fixed of [false, true]) {
+    test("native drop cannot deliver a sequence close failure in a " + (fixed ? "fixed" : "generic") + " field", () => {
+        refusesRetained(`
+import { Deque } from "lib";
+function* items(n: owned<int32>): Sequence<int32> {
+    try { yield n; } finally { if (n < 0) throw new Error("close"); }
+}
+export function run(): void {
+    let d = new Deque${fixed ? "" : "<Sequence<int32>>"}();
+    d.push(items(-1));
+}`, "new Deque", { fixed });
+    });
+}
+
+test("a private loan imposes no owner release on the native class", () => {
+    const { diagnostic } = deque(camera + `
+export function run(d: Deque<Camera>): int32 { return 42; }`, { borrowed: true });
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+});
+
+test("a native deque can keep and return plain values", () => {
+    const { project, diagnostic } = deque(`
+import { Deque } from "lib";
+export function run(): int32 {
+    let d = new Deque<int32>();
+    d.push(42);
+    const item = d.pop();
+    return item === null ? 0 : item;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    project.files.find(file => file.path === "lib.rs").text += `
+mod provider {
+    pub type Deque<T> = Vec<T>;
+    pub fn make() -> Deque<i32> { Vec::new() }
+    pub fn push(d: &mut Deque<i32>, n: i32) { d.push(n); }
+    pub fn pop(d: &mut Deque<i32>) -> Option<i32> { d.pop() }
+}`;
+    runClient(project, "fn main() { assert_eq!(tsonic_runtime::start::finish(async { library::run() }).unwrap(), 42); }");
+});

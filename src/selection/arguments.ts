@@ -6,10 +6,12 @@ import type { Program } from "@program/rows/program";
 import type { Providers } from "./links.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { bindingType } from "@program/types/type-contents";
+import { bindingType, type TypeContents } from "@program/types/type-contents";
 import { concat, decimal } from "../platform/format.js";
+import { Id } from "@base/identity/id";
+import { internal } from "./diagnostic.js";
 import type { OutputStructs } from "./structs.js";
 
 // A string denotes an external class. A number is the program position of
@@ -129,6 +131,35 @@ function problem(program: Program, layout: Layout, type: TypeId | null, bound: T
     return concat(name, concat(" requires ", bound.trait));
 }
 
+// The provider owns only what the checked fields retain. In particular,
+// a private loan is not an obligation to end the borrowed value.
+function retained(layout: Layout, type: TypeId): boolean {
+    const contents: borrow<TypeContents> = layout.selection.contents;
+    for (let i = contents.first(type); i !== 0; i = contents.next(i)) {
+        const edge = contents.edge(i);
+        if (edge.owned && layout.releasing.has(edge.type)) return true;
+    }
+    return false;
+}
+
+function retainedProblem(program: Program, layout: Layout, providers: Providers, type: TypeId, name: string): Refusal {
+    const reason = concat(name, ": Rust Drop cannot perform the planned release of a retained item");
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const owner = program.external(providers.externals.at(i)).application.owner;
+        if (owner !== null && owner.position === type.position) {
+            return new Refusal("RUST_LINK", reason, siteOf(program, rowAt(providers.origins, i)));
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(layout.selection.demand); i += 1) {
+        const use = rowAt(layout.selection.demand, i);
+        const id = use.subject;
+        if (use.reason === "Type" && is<Id<TypeRow>>(id) && id.position === type.position) {
+            return new Refusal("RUST_LINK", reason, siteOf(program, use.origin));
+        }
+    }
+    return internal("missing demand for native class", null);
+}
+
 export function checkArguments(program: Program, layout: Layout, providers: Providers, structs: OutputStructs, bounds: Bounds): Refusal | null {
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
@@ -144,11 +175,8 @@ export function checkArguments(program: Program, layout: Layout, providers: Prov
         if (program.copies(type) && !cloneable(program, layout, type, external, bounds)) {
             return new Refusal("RUST_LINK", concat(row.name, " requires Rust Clone for its copy contract"), siteOf(program, row.origin));
         }
+        if (retained(layout, type)) return retainedProblem(program, layout, providers, type, row.name);
         const count = program.types.argumentCount(type);
-        for (let j: uint32 = 0; j < count; j += 1) {
-            if (!layout.releasing.has(program.types.argument(type, j))) continue;
-            return new Refusal("RUST_LINK", concat(row.name, concat(": ", releaseProblem(j))), siteOf(program, row.origin));
-        }
         for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
             const bound: borrow<TypeBound> = rowAt(bounds.required, j);
             const id = bound.id;
