@@ -8,7 +8,7 @@ This chapter describes a way to produce the answers. Changing a search, cache, j
 
 Use the ordered operations of part 0. Generate the applicable starts from their definitions before checking supplied results. At a step check all relevant reads, writes, transfers, supports and pending duties against the same incoming state. Record the state after the part already performed on each way out. A single before and after pair cannot describe both errors of a replacement.
 
-Every pass of the forward walk numbers the same visited sites, phases and local frames in visit order. Index the before and after points of the body frame directly by operation and phase. Index other points by site, phase and frame. Neither numbering nor matching a return depends on storing predecessor lists.
+Every pass of the forward walk numbers the same visited sites, phases and local frames in visit order. Use one index for all points, keyed by site, phase and local frame. Neither numbering nor matching a return depends on storing predecessor lists.
 
 Keep every predecessor, route and matching link in the ownership walk that supplies verification. An effect scan needs this relation for tracing an escaping failure back to a close, so keep it whenever the body contains any operation that can suspend. Without such an operation there is no close edge to trace. The loan, suspension and open-template outcome walks use their own point numbers but do not read back their predecessor lists. Omit storage for those lists only. The walk still traverses each transfer and matches each return. Reading an unrecorded predecessor relation is an internal error.
 
