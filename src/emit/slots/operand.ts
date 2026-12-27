@@ -16,7 +16,7 @@ import type { Type } from "../../tree/type.js";
 import { requireLoanType, requirePlace, runtimeCall } from "../adapters/apply.js";
 import { constantLoan, constantOperand } from "../values/constant.js";
 import { type ExpressionId, invoke, load, method0, method1, reference } from "../frame/expression.js";
-import { behind, type Frame, heldAs, heldValue, holding, Open, Result } from "../frame/frame.js";
+import { behind, type Frame, heldAs, heldRead, heldValue, holding, Open, Result } from "../frame/frame.js";
 import { movedOut, onward, still } from "./moved.js";
 import { placeValue, slotValue } from "../values/place.js";
 import type { Source } from "../frame/source.js";
@@ -80,6 +80,7 @@ export function passed(frame: mut<Frame>, source: Source, value: Taken, type: Ty
     if (heldAs(frame.link, type, content).same(heldValue)) return given;
     requireLoanType(frame.link, source.slot(value).type, type);
     requirePlace(frame.link, given);
+    if (content.read() && frame.link.layout.loans.cell(type)) return holding(frame.link, given, heldRead);
     if (!content.read() || !frame.link.layout.loans.keeps(type) || is<Load>(frame.link.tree.expressions.at(given))) return given;
     // A type whose address the input keeps.
     const pointer = runtimeCall(frame.link, runtimeLend, given);

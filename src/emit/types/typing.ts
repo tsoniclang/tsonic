@@ -237,7 +237,9 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     if (content.owned()) return new SignatureInput(conventionOwn, valueType(link, type));
     if (link.gpu.registerRead(type, content)) return new SignatureInput(conventionRead, valueType(link, type));
     const change = content.mutable();
-    if (loanForm(link.program, type, change).whole) return new SignatureInput(conventionRead, loanType(link, type, change));
+    if (loanForm(link.program, type, change).whole || (!change && link.layout.loans.cell(type))) {
+        return new SignatureInput(conventionRead, loanType(link, type, change));
+    }
     let convention: Convention = change ? conventionChange : conventionRead;
     if (!change && link.layout.loans.keeps(type)) convention = conventionPlace;
     return new SignatureInput(convention, valueType(link, type));

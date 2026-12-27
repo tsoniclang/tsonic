@@ -16,7 +16,7 @@ import type { Run } from "../tree/run.js";
 import { Deprecation, Routine, RoutineLabels } from "../tree/routine.js";
 import { type Parameter, Outcome, type Type } from "../tree/type.js";
 import { Writer } from "./body.js";
-import { Frame, heldValue } from "./frame/frame.js";
+import { Frame, inputHeld } from "./frame/frame.js";
 import { Incoming, inputSlot } from "./slots/incoming.js";
 import type { Link } from "./frame/link.js";
 import { Plan } from "./slots/plan.js";
@@ -57,7 +57,10 @@ export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId
     const incoming = new Incoming(frame.link, source, extra);
     frame.loop = incoming.loop;
     for (let position: uint32 = 0; position < incoming.bindings.count(); position += 1) {
-        frame.bind(inputSlot(source, position), incoming.bindings.at(position), heldValue);
+        const slot = inputSlot(source, position);
+        const row = source.slot(slot);
+        const held = inputHeld(frame.link, row.type, row.content);
+        frame.bind(slot, incoming.bindings.at(position), held);
     }
     writeStatements(frame, source, plan);
     const body = frame.finish();

@@ -124,3 +124,48 @@ for (const [name, expected] of Object.entries(output)) {
         }
     });
 }
+
+test("loans of cells keep one address in fields and indirect calls", () => {
+    const folder = scratch("cell-inputs");
+    write(folder, "main.ts", `class Counter {
+    n: Atomic<int32>;
+    constructor() { this.n = new Atomic<int32>(4); }
+}
+class View {
+    value: borrow<Counter, value>;
+    constructor(value: Counter) { this.value = value; }
+}
+function add(a: Counter, b: Counter): int32 {
+    a.n.store(a.n.load() + 1);
+    return b.n.load();
+}
+function call(f: (a: Counter, b: Counter) => int32, v: View, b: Counter): int32 {
+    return f(v.value, b);
+}
+function pair(a: Mutex<int32>, b: Mutex<int32>): void {
+    using first = a.lock();
+    first.value += 1;
+    using second = b.lock();
+    second.value += 2;
+}
+export function main(): void {
+    const c = new Counter();
+    const v = new View(c);
+    if (add(c, c) !== 5 || call(add, v, c) !== 6 || c.n.load() !== 6) throw new Error("cell");
+    const m = new Mutex<int32>(3);
+    try { pair(m, m); } catch {
+        using after = m.lock();
+        if (after.value === 4) return;
+    }
+    throw new Error("gate");
+}
+`);
+    const output = compileFolder(folder);
+    const text = output.files.find(file => file.path.endsWith("/main.mojo")).text;
+    assert.match(text, /def add\(a: Pointer\[Counter, ImmUnsafeAnyOrigin\]/);
+    for (const opt of ["-O0", "-O3"]) {
+        const program = buildMojo(join(output.folder, "start.mojo"), [opt, "-I", output.folder]);
+        const { code, errors } = limited(program, []);
+        assert.equal(code, 0, errors);
+    }
+});

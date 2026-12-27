@@ -24,7 +24,7 @@ import { captureCount, capturedInput, environmentPointer, settleCaptures } from 
 import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, member, method0, method1, named, reference,
     typeValue } from "../frame/expression.js";
 import type { FrameFields } from "../slots/field.js";
-import { Frame, heldAs, holding } from "../frame/frame.js";
+import { Frame, heldAs, heldValue, holding, inputHeld } from "../frame/frame.js";
 import { Incoming, inputName, inputSlot } from "../slots/incoming.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
@@ -179,7 +179,8 @@ function beginning(link: mut<Link>, source: Source, fields: FrameFields, incomin
         const slot = source.slot(id);
         const input = reference(link.tree, incoming.bindings.at(position));
         const held = heldAs(link, slot.type, slot.content);
-        const value = slot.content.owned() ? movedOut(link, slot.type, input) : holding(link, input, held);
+        const loan = inputHeld(link, slot.type, slot.content);
+        const value = slot.content.owned() ? movedOut(link, slot.type, input) : loan.same(heldValue) ? holding(link, input, held) : input;
         const name = reference(link.tree, at);
         const place = applied(link, runtimePlaceat, form, name);
         const field = member(link.tree, place, fields.slot(id));

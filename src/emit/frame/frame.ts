@@ -97,6 +97,11 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     return content.mutable() ? heldChange : heldRead;
 }
 
+// A reference parameter can be promoted to independent values for two aliases. Pass the cell address.
+export function inputHeld(link: Link, type: TypeId, content: PassingMode): Held {
+    return content.read() && link.layout.loans.cell(type) ? heldAs(link, type, content) : heldValue;
+}
+
 // The place behind a name with a pointer, or the name.
 export function behind(tree: mut<Tree>, name: ExpressionId, held: Held): ExpressionId {
     return held.same(heldValue) ? name : load(tree, name, held.same(heldChange));

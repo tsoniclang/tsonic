@@ -29,6 +29,7 @@ import { endObject, environmentType, objectName } from "./environment.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, load, member, reference, take, text,
     typeValue } from "../frame/expression.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
+import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, loopParameter, pointerTo, resultType, valueType } from "./typing.js";
 
@@ -246,7 +247,9 @@ function received(dispatch: mut<Dispatch>, concrete: TypeId, owned: boolean): Ex
     }
     const form = valueType(dispatch.link, concrete);
     const place = applied(dispatch.link, owned ? runtimeTakeobject : runtimeKnown, form, object);
-    return owned ? place : load(dispatch.link.tree, place, true);
+    if (owned) return place;
+    const value = load(dispatch.link.tree, place, true);
+    return dispatch.link.layout.loans.cell(concrete) ? holding(dispatch.link, value, heldRead) : value;
 }
 
 // def call_0(self, …) raises Failure -> R

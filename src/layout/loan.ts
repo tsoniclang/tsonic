@@ -57,21 +57,25 @@ export function loanForm(program: Program, type: TypeId, change: boolean): LoanF
     return wide(program, type) ? loanWide : loanUnion;
 }
 
-// The types of which an input for reading has to keep the address: those of a library, and those with an `Atomic` or a `Mutex`
-// in place.
+// Read inputs keep a library address by reference. Inline cells instead require a pointer, even for two identical loans.
 export class Loans {
     private kept: Uint32Vector;
+    private cells: Uint32Vector;
 
     constructor(program: Program, places: Graph) {
         this.kept = zeros(program.types.count());
+        this.cells = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             if (program.types.open(type)) continue;
             const kind = program.types.kind(type);
-            if (kind.same(kindAtomic) || kind.same(kindMutex) || foreignClassName(program, type) !== null) this.kept.replace(position, 1);
+            if (kind.same(kindAtomic) || kind.same(kindMutex)) this.cells.replace(position, 1);
+            if (foreignClassName(program, type) !== null) this.kept.replace(position, 1);
         }
         places.spread(this.kept);
+        places.spread(this.cells);
     }
 
+    cell(type: TypeId): boolean { return this.cells.at(type.position) !== 0; }
     keeps(type: TypeId): boolean { return this.kept.at(type.position) !== 0; }
 }
