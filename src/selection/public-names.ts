@@ -4,7 +4,7 @@ import { TypeNames } from "@program/types/public-names";
 import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import { className } from "../layout/platform.js";
-import { PublicType, type Publication } from "../tree/publication.js";
+import { PublicAlias, PublicType, type Publication } from "../tree/publication.js";
 import { identifier } from "./names.js";
 
 export function encoded(name: string): string {
@@ -36,7 +36,9 @@ function moduleName(stem: string): string {
 export class Names {
     readonly shared: borrow<TypeNames, names>;
     private duplicates: Set<string>;
-    constructor(names: TypeNames) {
+    private readonly space: string;
+    constructor(names: TypeNames, space: string) {
+        this.space = space;
         this.shared = names;
         this.duplicates = new Set<string>();
     }
@@ -51,6 +53,7 @@ export class Names {
             seen.set(row.owner, key);
             if (row.method === row.owner) this.duplicates.add(row.owner);
             for (const type of row.types) {
+                if (type.name === "Dispose" && (type.category === "reference" || type.category === "owner")) this.duplicates.add(type.name);
                 const prior = seen.get(type.name);
                 if (prior !== null && prior !== type.code) this.duplicates.add(type.name);
                 seen.set(type.name, type.code);
@@ -76,7 +79,7 @@ export class Names {
         const at = origin === null ? null : siteOf(program, origin);
         let name = spelling(raw);
         if (this.duplicates.has(name)) name += (at === null ? "" : encoded(at.source)) + "_" + code;
-        let type = new PublicType(name, kind, code, this.shared.collided(id));
+        let type = new PublicType(name, this.space + "." + name, kind, code, this.shared.collided(id));
         if (at !== null) {
             type.source = at.source;
             type.instance = at.instance;
@@ -84,7 +87,7 @@ export class Names {
         }
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const row = program.alias(i);
-            if (row.type.same(id) && this.shared.selected(row.root) && row.name !== raw) type.aliases.add(row.name);
+            if (row.type.same(id) && this.shared.selected(row.root) && row.name !== raw) type.aliases.add(new PublicAlias(program.module(row.root).name, row.name));
         }
         return move(type);
     }

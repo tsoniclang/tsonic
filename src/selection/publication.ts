@@ -166,9 +166,9 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
     return move(row);
 }
 
-export function publications(shapes: Shapes, entries: List<Entry>): Publication[] | Refusal {
+export function publications(shapes: Shapes, entries: List<Entry>, space: string): Publication[] | Refusal {
     if (rowCount(entries) === 0) return [];
-    let names = new Names(shapes.selected.names);
+    let names = new Names(shapes.selected.names, space);
     const ownership = new PublicOwnership(shapes.program, shapes.selected.contents);
     const first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) return first;
@@ -227,7 +227,8 @@ class Forms {
         }
         const description = this.names.describe(shapes.program, id, true);
         const type = aggregateType(shapes, id);
-        let slot = new Transport(type, type, 0, description.name);
+        let slot = new Transport(type, type, 0, "global::" + description.qualified);
+        slot.spelling = description.name;
         slot.handleId = id.position;
         this.types.add(move(description));
         return slot;
@@ -396,7 +397,8 @@ class Forms {
         let shape = new Projection(slot);
         let description = this.names.describe(program, id, false);
         let slotCopy = slot;
-        slotCopy.native = description.name;
+        slotCopy.native = "global::" + description.qualified;
+        slotCopy.spelling = description.name;
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: Field = fieldAt(program, id, i);
@@ -418,7 +420,7 @@ class Forms {
                 slotCopy.exportOnly = true;
             }
             if (part.exportOnly) slotCopy.exportOnly = true;
-            const name = field.name === slotCopy.native ? "Encoded" + encoded(field.name) : memberName(field.name);
+            const name = field.name === description.name ? "Encoded" + encoded(field.name) : memberName(field.name);
             this.path = path;
             description.parts.add(name + ": " + part.native);
             shape.names.add(name);

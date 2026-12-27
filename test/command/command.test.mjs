@@ -209,13 +209,15 @@ export function omitted(): boolean { return false; }
 `);
     invoke(cwd, "build", 0);
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
-    assert.equal(manifest.start, null);
-    assert.equal(manifest.files.includes("generated/Start.cs"), false);
+    assert.ok(manifest.start === null && !manifest.files.includes("generated/Start.cs"));
     assert.deepEqual(manifest.exports.map(row => row.name), ["echo", "seven"]);
     assert.equal(manifest.exports[1].waits, true);
     const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
-    assert.ok(source.includes("namespace " + manifest.host.slice(0, -5) + ";"));
-    const body = name => source.split("@" + name + "(")[1].split("    }")[0];
+    assert.ok(source.includes("namespace " + manifest.host.slice(0, -5) + " {"));
+    const body = name => {
+        const target = source.split("@" + name + "(")[1].match(/ExportCalls\.(Encoded_Call\d+)\(/)[1];
+        return source.split(" " + target + "(")[1].split("    }")[0];
+    };
     assert.doesNotMatch(body("echo"), /Loop\.Current/);
     assert.match(body("seven"), /Loop\.Current/);
     for (const row of manifest.exports) {

@@ -202,7 +202,7 @@ export async function see(label: string, ticket: Ticket, other: Ticket): Task<in
 }`);
     const {exports, host} = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
-    assert.match(source, /a1\.Cell\.Acquire\(false\);[^]*a2\.Cell\.Acquire\(false\);[^]*Owner\.Create<Text>\(\)/);
+    assert.match(source, /a1\.Encoded_Cell\.Acquire\(false\);[^]*a2\.Encoded_Cell\.Acquire\(false\);[^]*Owner\.Create<Text>\(\)/);
     writeFileSync(join(cwd, "Probe.cs"), `using System;
 using Api = ${exports[0].type};
 class Probe {
@@ -215,6 +215,65 @@ class Probe {
         catch (ObjectDisposedException) {}
         first.Dispose();
     });
+}`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});
+
+test("public Text, M0 and Projection0 keep their names across the CLR boundary", () => {
+    const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["wrap", "unwrap", "pack"] } } } });
+    build(cwd, `class Text {
+    value: string;
+    constructor(s: owned<string>) { this.value = move(s); }
+}
+export function wrap(s: owned<string>): Text { return new Text(move(s)); }
+export function unwrap(x: Text): string { return copy(x.value); }
+class M0 { text: Text; constructor(t: owned<Text>) { this.text = move(t); } }
+class Projection0 { value: M0; constructor(m: owned<M0>) { this.value = move(m); } }
+export function pack(s: owned<string>): Projection0 { return new Projection0(new M0(wrap(move(s)))); }`);
+    const {exports, types} = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    const space = exports[0].type.slice(0, exports[0].type.lastIndexOf("."));
+    for (const name of ["Text", "M0", "Projection0"]) {
+        const type = types.find(t => t.name === name);
+        assert.equal(type.type, space + "." + name);
+        assert.equal(type.collided, false);
+    }
+    writeFileSync(join(cwd, "Probe.cs"), `using ${space};
+using Api = ${exports[0].type};
+class Probe {
+    static void Main() {
+        Text text = Api.wrap("one");
+        Projection0 outer = Api.pack("two");
+        M0 inner = outer.value;
+        if (Api.unwrap(text) != "one" || inner.text.value != "two") throw new System.Exception();
+    }
+}`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});
+
+test("the generated handle does not declare a property or method with the name of its class", () => {
+    const cwd = project({targets:{csharp:{exports:{"src/main.ts":["create","read","open","begin"]}}}});
+    build(cwd, `class Cell {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Cell>): void {}
+}
+export function create(n: int32): Cell { return new Cell(n); }
+export function read(item: Cell): int32 { return item.n; }
+class Receive { @drop end(this: mut<Receive>): void {} }
+class Dispose { @drop end(this: mut<Dispose>): void {} }
+export function open(): Receive { return new Receive(); }
+export function begin(): Dispose { return new Dispose(); }`);
+    const {exports, types} = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    assert.ok(types.some(t => t.name === "Cell") && types.some(t => t.name === "Receive"));
+    assert.ok(types.some(t => t.name.startsWith("Dispose_")));
+    writeFileSync(join(cwd, "Probe.cs"), `using Api = ${exports[0].type};
+class Probe {
+    static void Main() {
+        using var a = Api.create(5);
+        using var b = Api.open();
+        using var c = Api.begin();
+        if (Api.read(a) != 5) throw new System.Exception();
+    }
 }`);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });

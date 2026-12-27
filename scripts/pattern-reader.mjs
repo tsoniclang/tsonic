@@ -74,12 +74,12 @@ export function embed(file, code, owner) {
     if (file === "generated/Exports.cs") {
         const space = owner.slice(0,owner.lastIndexOf("."));
         const name = owner.slice(space.length + 1);
-        const using = "using global::Tsonic.Generated;\n";
-        const header = generatedHeader + using + `namespace ${space};\npublic static class @${name}\n`;
-        if (!code.startsWith(header)) throw new Error("Unknown reader exports");
-        return generatedHeader + using + "using global::Tsonic.Generated.PatternReader;\n" +
-            `namespace ${space.replace("Tsonic.Exports.", "Tsonic.Generated.PatternReader.Exports.")};\n` +
-            `internal static class @${name}\n` + code.slice(header.length);
+        const header = generatedHeader + `using Encoded_Program = global::Tsonic.Generated;\nnamespace ${space} {\npublic static class @${name}\n`;
+        const calls = "\nnamespace Tsonic.Generated {\n";
+        if (!code.startsWith(header) || !code.includes(calls)) throw new Error("Unknown reader exports");
+        return generatedHeader + "using Encoded_Program = global::Tsonic.Generated.PatternReader;\n" +
+            `namespace ${space.replace("Tsonic.Exports.", "Tsonic.Generated.PatternReader.Exports.")} {\n` +
+            `internal static class @${name}\n` + code.slice(header.length).replace(calls,"\nnamespace Tsonic.Generated.PatternReader {\n");
     }
     const header = generatedHeader + root + "\n";
     if (!code.startsWith(header)) throw new Error("Unknown generated reader file " + file);

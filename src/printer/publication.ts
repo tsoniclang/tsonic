@@ -48,9 +48,9 @@ class Arguments {
         this.inputs.add(`${mode}${slot.native} a${i}`);
         if (slot.handleId !== null) {
             if (waits && slot.mode !== "") this.waits = true;
-            this.leases.add(`        using var lease${i} = a${i}.Cell.Acquire(${slot.mode !== "in "});`);
+            this.leases.add(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             this.args.add(slot.mode === "" ? `lease${i}.Take()` : `${slot.mode}lease${i}.Value`);
-            if (mutable && slot.type.indirect) this.writes.add(`            a${i} = ${slot.native}.Receive(lease${i}.Take());`);
+            if (mutable && slot.type.indirect) this.writes.add(`            a${i} = ${slot.native}.Encoded_Receive(lease${i}.Take());`);
             return;
         }
         if (slot.mode === "span") {
@@ -97,9 +97,18 @@ class Arguments {
     }
 }
 
-// Public argument names may hide any local, type or helper used for conversion.
-// The reserved private name is outside the image of memberName.
-function method(lines: mut<string[]>, row: Publication, hosted: boolean, notice: string, index: uint32): void {
+// Only the forwarder lives among user types. The implementation sees
+// the native types of this program without a competing public spelling.
+class Output {
+    api: string[];
+    calls: string[];
+    constructor(space: string) {
+        this.api = ["using Encoded_Program = global::Tsonic.Generated;", `namespace ${space} {`];
+        this.calls = ["namespace Tsonic.Generated {", "internal static class ExportCalls {"];
+    }
+}
+
+function method(output: mut<Output>, row: Publication, hosted: boolean, notice: string, index: uint32): void {
     let plan = new Arguments();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
@@ -107,97 +116,100 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean, notice:
     const prefix = plan.waits ? "async " : "";
     const target = `Encoded_Call${index}`;
     const result = signature(row);
-    lines.add(`    ${notice}public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => ${target}(${plan.forward.join(", ")});`);
-    lines.add(`    private static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
-    lines.add("    {");
-    if (hosted) lines.add("        _ = Loop.Current;");
-    for (const lease of plan.leases) lines.add(lease);
-    for (const local of plan.locals) lines.add(local);
+    output.api.add(`    ${notice}public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => Encoded_Program.ExportCalls.${target}(${plan.forward.join(", ")});`);
+    output.calls.add(`    internal static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
+    output.calls.add("    {");
+    if (hosted) output.calls.add("        _ = Loop.Current;");
+    for (const lease of plan.leases) output.calls.add(lease);
+    for (const local of plan.locals) output.calls.add(local);
     if (plan.pins.count !== 0) {
-        lines.add("        // Borrowed locations stay pinned through the synchronous call and writeback.");
-        lines.add("        unsafe {");
+        output.calls.add("        // Borrowed locations stay pinned through the synchronous call and writeback.");
+        output.calls.add("        unsafe {");
     }
-    for (const pin of plan.pins) lines.add(pin);
-    if (plan.pins.count !== 0) lines.add("        {");
-    if (plan.ends.count !== 0) lines.add("        try {");
-    for (const convert of plan.conversions) lines.add(convert);
-    if (plan.writes.count !== 0) lines.add("            try {");
+    for (const pin of plan.pins) output.calls.add(pin);
+    if (plan.pins.count !== 0) output.calls.add("        {");
+    if (plan.ends.count !== 0) output.calls.add("        try {");
+    for (const convert of plan.conversions) output.calls.add(convert);
+    if (plan.writes.count !== 0) output.calls.add("            try {");
     const call = `M0.F${row.id}(${plan.args.join(", ")})`;
     const transfer = row.result.handleId !== null;
-    const exported = transfer ? `${row.result.native}.Receive(result)` : converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
+    const exported = transfer ? `${row.result.native}.Encoded_Receive(result)` : converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
     const empty = row.result.native === "void";
     if (row.waits) {
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;
         const task = `${call}.${method}(static result => ${exported}${transfer ? ", true" : ""})`;
-        if (!plan.waits) lines.add(`            return ${task};`);
-        else lines.add(`            ${empty ? "" : "return "}await ${task}.ConfigureAwait(false);`);
-    } else if (empty) lines.add(`            ${call};`);
+        if (!plan.waits) output.calls.add(`            return ${task};`);
+        else output.calls.add(`            ${empty ? "" : "return "}await ${task}.ConfigureAwait(false);`);
+    } else if (empty) output.calls.add(`            ${call};`);
     else {
-        lines.add(`            var result = ${call};`);
-        if (!transfer && row.result.type.storage() && !row.readResult) lines.add(`            try { return ${exported}; } finally { result.End(); }`);
-        else lines.add(`            return ${exported};`);
+        output.calls.add(`            var result = ${call};`);
+        if (!transfer && row.result.type.storage() && !row.readResult) output.calls.add(`            try { return ${exported}; } finally { result.End(); }`);
+        else output.calls.add(`            return ${exported};`);
     }
     if (plan.writes.count !== 0) {
-        lines.add("            } finally {");
-        for (const write of plan.writes) lines.add(write);
-        lines.add("            }");
+        output.calls.add("            } finally {");
+        for (const write of plan.writes) output.calls.add(write);
+        output.calls.add("            }");
     }
     if (plan.ends.count !== 0) {
-        lines.add("        } finally {");
-        for (let i = plan.ends.count; i !== 0; i -= 1) lines.add(plan.ends[i - 1]);
-        lines.add("        }");
+        output.calls.add("        } finally {");
+        for (let i = plan.ends.count; i !== 0; i -= 1) output.calls.add(plan.ends[i - 1]);
+        output.calls.add("        }");
     }
-    if (plan.pins.count !== 0) lines.add("        } }");
-    lines.add("    }");
+    if (plan.pins.count !== 0) output.calls.add("        } }");
+    output.calls.add("    }");
 }
 
 export function library(namespaceName: string, rows: Publication[], hosted: Set<uint32>, notices: Notices): string {
-    let lines: string[] = ["using global::Tsonic.Generated;", `namespace ${namespaceName};`];
+    let output = new Output(namespaceName);
     if (hosted.count !== 0) {
-        lines.add("public static class Host {");
-        lines.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Generated.Host.Run(entry);`);
-        lines.add("}");
+        output.api.add("public static class Host {");
+        output.api.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Generated.Host.Run(entry);`);
+        output.api.add("}");
     }
     let handles = new Set<uint32>();
     for (const row of rows) {
-        handle(lines, handles, row.result, notices);
-        for (const input of row.inputs) handle(lines, handles, input, notices);
+        handle(output.api, handles, row.result, notices);
+        for (const input of row.inputs) handle(output.api, handles, input, notices);
     }
-    projections(lines, rows, notices);
     let owners = new Set<string>();
     for (const row of rows) {
         if (!owners.add(row.owner)) continue;
-        lines.add(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
-        lines.add("{");
+        output.api.add(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
+        output.api.add("{");
         for (let i: uint32 = 0; i < rows.count; i += 1) {
             const item: borrow<Publication> = rows[i];
-            if (item.owner === row.owner) method(lines, item, hosted.has(item.id), notices.methods.get(item.id) ?? "", i);
+            if (item.owner === row.owner) method(output, item, hosted.has(item.id), notices.methods.get(item.id) ?? "", i);
         }
-        lines.add("}");
+        output.api.add("}");
     }
-    return lines.join("\n") + "\n";
+    output.calls.add("}");
+    projections(output.api, output.calls, rows, notices);
+    output.api.add("}");
+    output.calls.add("}");
+    return output.api.join("\n") + "\n" + output.calls.join("\n") + "\n";
 }
 
 function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, notices: Notices): void {
     const id = slot.handleId;
     if (id === null || !seen.add(id)) return;
-    const name = slot.native;
+    const name = slot.spelling;
     lines.add(`${notices.types.get(slot.type.keyword) ?? ""}public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`);
     lines.add(`    private ${name}() {}`);
-    const type = typeName(slot.type);
-    const gate = slot.type.indirect ? ", ReferenceHandles.Gate" : "";
-    lines.add(`    internal HandleCell<${type}> Cell { get; } = new(nameof(${name})${gate});`);
+    const type = slot.type.indirect ? "global::Tsonic.Generated.Owner" : "Encoded_Program." + typeName(slot.type);
+    const gate = slot.type.indirect ? ", global::Tsonic.Generated.ReferenceHandles.Gate" : "";
+    lines.add(`    internal global::Tsonic.Generated.HandleCell<${type}> Encoded_Cell { get; } = new(nameof(${name})${gate});`);
     if (slot.type.indirect) {
-        lines.add(`    internal static ${name} Receive(Owner value) => ReferenceHandles.Receive(value, static () => new ${name}(), static item => item.Cell);`);
+        lines.add(`    internal static ${name} Encoded_Receive(${type} value) => global::Tsonic.Generated.ReferenceHandles.Receive(value, static () => new ${name}(), static item => item.Encoded_Cell);`);
     } else {
-        lines.add(`    internal static ${name} Receive(${type} value) {`);
+        lines.add(`    internal static ${name} Encoded_Receive(${type} value) {`);
         lines.add(`        var item = new ${name}();`);
-        lines.add("        item.Cell.Attach(value);");
+        lines.add("        item.Encoded_Cell.Attach(value);");
         lines.add("        return item;");
         lines.add("    }");
     }
     lines.add("    public void Dispose() {");
-    lines.add(`        if (Cell.Detach(out var value)) M0.R${id}.End(ref value);`);
+    lines.add(`        if (Encoded_Cell.Detach(out var value)) Encoded_Program.M0.R${id}.End(ref value);`);
     lines.add("    }");
     lines.add("}");
 }

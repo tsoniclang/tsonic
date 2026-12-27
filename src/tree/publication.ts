@@ -49,21 +49,29 @@ export class Projection {
     }
 }
 
+export class PublicAlias implements ImplicitlyCopyable {
+    readonly module: string;
+    readonly name: string;
+    constructor(module: string, name: string) { this.module = module; this.name = name; }
+}
+
 export class PublicType {
+    readonly qualified: string;
     readonly name: string;
     readonly category: string;
     readonly code: string;
-    readonly extended: boolean;
+    readonly collided: boolean;
     source: string | null;
     instance: string;
     start: uint32;
     parts: string[];
-    aliases: string[];
-    constructor(name: string, category: string, code: string, extended: boolean) {
+    aliases: PublicAlias[];
+    constructor(name: string, qualified: string, category: string, code: string, collided: boolean) {
+        this.qualified = qualified;
         this.name = name;
         this.category = category;
         this.code = code;
-        this.extended = extended;
+        this.collided = collided;
         this.source = null;
         this.instance = "";
         this.start = 0;
@@ -71,7 +79,7 @@ export class PublicType {
         this.aliases = [];
     }
     copy(): PublicType {
-        let row = new PublicType(this.name, this.category, this.code, this.extended);
+        let row = new PublicType(this.name, this.qualified, this.category, this.code, this.collided);
         row.source = this.source;
         row.instance = this.instance;
         row.start = this.start;

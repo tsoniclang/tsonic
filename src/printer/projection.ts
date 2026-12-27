@@ -71,18 +71,18 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     lines.add("    }");
 }
 
-export function projections(lines: mut<string[]>, rows: Publication[], notices: Notices): void {
+export function projections(api: mut<string[]>, lines: mut<string[]>, rows: Publication[], notices: Notices): void {
     let seen = new Set<string>();
     for (const row of rows) for (const shape of row.shapes) {
         const slot = shape.slot;
         if (!seen.add(slot.conversion)) continue;
         if (slot.type.item.isEmpty && !slot.type.union && !slot.type.block && !slot.type.table) {
-            lines.add(`${notices.types.get(slot.type.keyword) ?? ""}public struct ${slot.native.startsWith("@") ? "" : "@"}${slot.native} {`);
+            api.add(`${notices.types.get(slot.type.keyword) ?? ""}public struct ${slot.spelling.startsWith("@") ? "" : "@"}${slot.spelling} {`);
             for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
                 const notice = notices.types.get(`${slot.type.keyword}.f${i}`) ?? "";
-                lines.add(`    ${notice}public ${shape.fields[i].native} @${shape.names[i]} { get; set; }`);
+                api.add(`    ${notice}public ${shape.fields[i].native} @${shape.names[i]} { get; set; }`);
             }
-            lines.add("}");
+            api.add("}");
         }
         lines.add(`internal static class ${slot.conversion} {`);
         if (!slot.type.item.isEmpty) sequence(lines, shape);

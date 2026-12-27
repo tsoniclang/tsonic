@@ -136,7 +136,7 @@ export function box(x:Box):int32 { return x.n; }`);
         const {exports, types} = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
         assert.match(exports[0].type,/\.Main$/);
         assert.ok(types.some(t => t.name === "Box" && t.origin.source === "main.ts"));
-        assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, ["Mass"]);
+        assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, [{module:"main.ts",name:"Mass"}]);
         const record = types.find(t => t.parts.includes("width: int"));
         assert.match(record.name,/^Record_[0-9a-f]{8}$/);
         if (more) assert.equal(record.name, prior);

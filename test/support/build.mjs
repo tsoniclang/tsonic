@@ -37,8 +37,10 @@ function stage(cwd,row,group) {
         });
         if (file.path==="generated/Exports.cs") {
             source=source.replace(/^namespace Tsonic\.Exports\./m,"namespace "+published+".")
-                .replace("using global::Tsonic.Generated;","using global::"+space+";\nusing global::"+local+";")
-                .replace("global::Tsonic.Generated.Host.Run(","global::"+space+".Host.Run(");
+                .replace(/^namespace Tsonic\.Generated \{$/m,"namespace "+local+" {")
+                .replace(/^using Encoded_Program = global::Tsonic\.Generated;$/m,"using Encoded_Program = global::"+local+";")
+                .replace(/"(?:[^"\\]|\\.)*"|global::Tsonic\.(Exports|Generated)\./g, (token,kind) =>
+                    kind ? "global::"+(kind==="Exports" ? published : space)+"." : token);
         }
         writeFileSync(join(folder,file.path.slice(10)),source);
     }
@@ -61,7 +63,7 @@ function runtimeFiles(cwd,out,space) {
         if(!/^[\w./-]+\.cs$/.test(path)||path.includes("..")||path.startsWith("/")) throw Error(path);
         const source=readFileSync(join(runtime,path),"utf8");
         const code=path.startsWith("reader/") ?
-            source.replace(/^(namespace |using global::| +var reason = global::)Tsonic\.Generated/gm,"$1"+space) :
+            source.replace(/^(namespace |using Encoded_Program = global::| +var reason = global::)Tsonic\.Generated/gm,"$1"+space) :
             scoped(source,space);
         const lookup = path === "Fault.cs" ? "using M0 = global::" + space + ".BatchSites;\n" : "";
         writeFileSync(join(folder,path.replaceAll("/","_")),lookup+"using Generated = global::"+space+";\n"+code);

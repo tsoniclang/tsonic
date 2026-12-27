@@ -162,9 +162,10 @@ internal static class M0 {
         : throw new global::System.InvalidOperationException();
     internal static int Fail() => (int)Fault.At(SiteBase + 0U, "test").Origin!.Value.Line;
 }` },
-                { path: "generated/Exports.cs", text: `using global::Tsonic.Generated;
-namespace Tsonic.Exports.Example;
-public static class Probe { public static int Run() => M0.Fail(); }` }
+                { path: "generated/Exports.cs", text: `using Encoded_Program = global::Tsonic.Generated;
+namespace Tsonic.Exports.Example {
+public static class Probe { public static int Run() => Encoded_Program.M0.Fail(); }
+}` }
             ]
         }
     }));

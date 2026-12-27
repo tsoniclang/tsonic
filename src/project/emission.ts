@@ -74,7 +74,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (is<Refusal>(links)) return refused(links);
     const table = prepareShapes(program, selected, options.names.owners);
     const shapes = new Shapes(program, table, selected, options.names.owners);
-    const exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries) : [];
+    const space = "Tsonic.Exports." + (options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity));
+    const exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
     if (is<Refusal>(exports)) return refused(exports);
     let layout = new Layout(shapes, options.test, options.sourceRoot);
     const adapters = buildAdapters(program, layout, options.names, links);
@@ -122,15 +123,13 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.add(new CSharpFile("generated/" + name + ".cs", part.text()));
     }
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
-    if (main === null && !options.internalOnly) publish(project, options, exports, layout.hosted, new Notices(tree, types));
+    if (main === null && !options.internalOnly) publish(project, space, exports, layout.hosted, new Notices(tree, types));
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
-function publish(project: mut<CSharpProject>, options: CSharpOptions, exports: Publication[], hosted: Set<uint32>, notices: Notices): void {
-    const key = options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity);
-    const space = "Tsonic.Exports." + key;
+function publish(project: mut<CSharpProject>, space: string, exports: Publication[], hosted: Set<uint32>, notices: Notices): void {
     if (hosted.count !== 0) {
         project.host = space + ".Host";
         project.runtime.add("async/Host.cs");

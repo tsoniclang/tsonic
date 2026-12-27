@@ -45,8 +45,9 @@ test("embedded reader keeps nullable directives and checks the exact module and 
         assert.equal(embed(file,source,owner),generatedHeader+"namespace Tsonic.Generated.PatternReader;\n\n");
         assert.throws(()=>embed(file,source.replace("annotations","warnings"),owner),/Unknown generated reader/);
     }
-    const api = generatedHeader + "using global::Tsonic.Generated;\nnamespace Tsonic.Exports.Package_1;\npublic static class @Check\n";
+    const api = generatedHeader + "using Encoded_Program = global::Tsonic.Generated;\nnamespace Tsonic.Exports.Package_1 {\npublic static class @Check\n}\nnamespace Tsonic.Generated {\n";
     assert.equal(embed("generated/Exports.cs",api,owner),generatedHeader +
-        "using global::Tsonic.Generated;\nusing global::Tsonic.Generated.PatternReader;\nnamespace Tsonic.Generated.PatternReader.Exports.Package_1;\ninternal static class @Check\n");
+        "using Encoded_Program = global::Tsonic.Generated.PatternReader;\nnamespace Tsonic.Generated.PatternReader.Exports.Package_1 {\ninternal static class @Check\n}\nnamespace Tsonic.Generated.PatternReader {\n");
+    assert.throws(()=>embed("generated/Exports.cs",api.replace("namespace Tsonic.Generated {",""),owner),/Unknown reader exports/);
     assert.throws(()=>embed("generated/Exports.cs",api,owner+"X"),/Unknown reader exports/);
 });
