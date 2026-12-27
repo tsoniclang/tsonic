@@ -281,3 +281,20 @@ test("a thousand suspensions with a thousand locals keep only what is used later
     const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, client.answersFor(text, types, "suspend"), work));
     assert.deepEqual([enough(250, 135_000), enough(1000, 2_100_000), enough(1000, 1_000_000)], [true, true, false]);
 });
+
+test("a never requested producer releases owned inputs but cannot abandon a finish duty", () => {
+    const producer = type => ({ slots: [input(type), temporary(type)], operations: [start, move(1, 0), call([1])] });
+    const answer = accepted(producer(resource));
+    assert.ok(exits(answer, 0).includes("0 closed 1"));
+    assert.deepEqual(check(producer(ticket)), ["FINISH02 0 s0"]);
+});
+
+test("the owning frame alone can preserve an argument across delivery", () => {
+    const body = from => ({
+        slots: [input(int, "read"), temporary(int), loan(int), temporary(task)],
+        operations: [set(1), { kind: "lend", to: 2, from, access: "read" }, call([], 3), wait(3), call([2])],
+    });
+    assert.deepEqual(live(accepted(body(1)), 3), ["1", "2"]);
+    // The read at operation 1 reborrows input s0. It would keep that input past delivery.
+    assert.deepEqual(check(body([0, "*"])), ["SUSPEND03 1 s0"]);
+});

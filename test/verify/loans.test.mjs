@@ -243,3 +243,16 @@ test("the result of a return is needed until the last finalizer has ended", () =
     assert.deepEqual(leaves(), []);
     assert.deepEqual(leaves(set([0, "*"])), ["LOAN02 4 2"]);
 });
+
+test("an edit breaks a stored read on the arm that actually acquired it", () => {
+    // Only the yes arm binds v to a. An edit of a on no leaves the read of b valid.
+    const arm = conflict => ({
+        slots: [input(int), input(int), input(int), loan(int, "read"), local(int, "read"), loan(int, "read"), temporary(int), temporary(int)],
+        operations: [copy(6, 2),
+            { kind: "choose", test: 6, yes: [lend(5, 0, "read"), write(4, 5), ...(conflict ? [set(0)] : [])],
+                no: [lend(3, 1, "read"), write(4, 3), ...(conflict ? [] : [set(0)])] },
+            copy(7, [4, "*"])],
+    });
+    assert.deepEqual(check(arm(false)), []);
+    assert.deepEqual(check(arm(true)), ["LOAN02 7 s4"]);
+});

@@ -446,3 +446,18 @@ test("one flag tells after a break whether the sequence is still there", () => {
         [[false, "ended"], [false, "failed"], [true, "completed"]]);
     assert.deepEqual(exit(1, body.operations[1].body[1].id, "completed").map(({ place, flag }) => [place, flag]), [[[1], 0]]);
 });
+
+test("only a completed store fills a name on the way to the handler", () => {
+    const run = filled => {
+        const slots = [local, { kind: "error", type: failure, scope: 2 }, temporary];
+        const invoke = { kind: "call", instance: 1, inputs: [] };
+        const store = { kind: "set", to: 0 };
+        const read = { kind: "copy", to: 2, from: 0 };
+        const body = { slots, scopes: 3, operations: [{ kind: "protect", error: 1,
+            body: [{ kind: "scope", mark: 1, body: filled ? [store, invoke] : [invoke, store] }],
+            handler: [{ kind: "scope", mark: 2, body: [read] }] }] };
+        return check(body, instances).finds;
+    };
+    assert.deepEqual(run(true), []);
+    assert.deepEqual(run(false), ["LOCAL01 3 s0"]);
+});

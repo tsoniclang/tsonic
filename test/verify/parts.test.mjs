@@ -117,3 +117,20 @@ test("the fields of a value keep their loans apart, before and after it is taken
         ...changed, { kind: "copy", to: 8, from: [used, 0, "*"] }] });
     for (const changed of [0, 1]) for (const used of [12, 13]) assert.deepEqual(part([set(changed)], used), used - 12 === changed ? ["LOAN02 16 s" + used] : []);
 });
+
+test("direct and derived field loans keep the backing through an intervening empty choice", () => {
+    for (const derived of [false, true]) {
+        const body = change => ({
+            slots: [{ kind: "input", type: pair }, loan(int, "read"), loan(int, "read"),
+                { kind: "local", type: int, content: "read" }, temporary(), temporary(), temporary(pair), { kind: "local", type: int, content: "read" }],
+            operations: [lend(1, [0, 0], "read"), ...(derived ? [write(7, 1), lend(2, [7, "*"], "read")] : []),
+                write(3, derived ? 2 : 1), set(4), { kind: "choose", test: 4, yes: [], no: [] },
+                ...change, { kind: "copy", to: 5, from: [3, "*"] }],
+        });
+        // The break belongs to the original named loan (part 3, Loans, cause).
+        const index = derived ? 7 : 5, cause = derived ? " s7" : " s3";
+        assert.deepEqual(lending.check(body([set([0, 1])])), []);
+        assert.deepEqual(lending.check(body([set([0, 0])])), ["LOAN02 " + index + cause]);
+        assert.deepEqual(lending.check(body([call(0, [], 6), write(0, 6)])), ["LOAN02 " + (index + 1) + cause]);
+    }
+});
