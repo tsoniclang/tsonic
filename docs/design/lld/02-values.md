@@ -241,7 +241,11 @@ cannot be copied and the scalar path needs no field operations.
 ## 7. Text and positions
 
 Keep `Text` with `TextBlock*`, first and unsigned units. One allocation holds
-the header and contiguous well-formed UTF-16. Empty uses no allocation.
+the header and contiguous well-formed UTF-16. The header holds the
+claim count and capacity only, 16 bytes on a 64-bit CLR. The units
+start immediately after it. Compute their address from the current
+block at each use so no interior pointer survives a resize.
+Empty uses no allocation.
 Data0.cs owns process-lifetime literals. Count dynamic claims on copy,
 clear the source on transfer and free on last release. A view keeps its block.
 Use the limits in Storage and bounds below, including at a CLR boundary.
