@@ -158,6 +158,31 @@ export async function compareCombinations(compiler, thread, options) {
     return counts;
 }
 
+// Only the targets with immediate task close can observe these ends before run returns.
+export async function compareImmediateClear(compiler, options) {
+    const source = `import { record as note, notes } from "./boundary";
+import { later } from "./turn";
+async function pending(n: owned<int32>): Task<void> {
+    try { await later(); }
+    finally {
+        note(n);
+        if (n === 3) throw new Error("first");
+        if (n === 2) throw new Error("last");
+    }
+}
+export function run(): int32[] {
+    let xs: Task<void>[] = [pending(1), pending(2), pending(3)];
+    try { xs.clear(); }
+    catch (e) { if (xs.count === 0 && e.message === "last") note(9); }
+    xs.clear();
+    return notes();
+}`;
+    const calls = [{ call: "run", gives: [3, 2, 1, 9] }];
+    const sample = { name: "clear pending tasks", source, calls, boundary: true, turn: true };
+    const { counts } = await runSet(compiler, [sample], options);
+    return counts;
+}
+
 // The binding and read vary together. The point of observation is identical for every holder.
 const keep = (bind, read) => `${bind}
     note(10 + ID);

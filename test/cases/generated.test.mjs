@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { current } from "./current.mjs";
 import { bodies } from "./generated/bodies.mjs";
 import { chains, compareChains, compareTrees } from "./generated/chains.mjs";
-import { compareCombinations } from "./generated/combinations.mjs";
+import { compareCombinations, compareImmediateClear } from "./generated/combinations.mjs";
 import { conditions, checkConditions } from "./generated/conditions.mjs";
 import { compareConstants } from "./generated/constants.mjs";
 import { compareForms } from "./generated/forms/programs.mjs";
@@ -32,6 +32,7 @@ test("the shared compiler prepares every generated set without a target", async 
     await check("unions", compareUnions);
     await check("local combinations", compareCombinations, false);
     await check("thread combinations", compareCombinations, true);
+    await check("immediate task close", compareImmediateClear);
     await check("constants", compareConstants);
     await check("inputs", inputs, { start: 1, count: 300 });
     await check("forms", compareForms, 37);

@@ -11,7 +11,7 @@
         "calls": [{ "call": "run", "with": [], "gives": [4, 3, 1, 12, 2], "evaluation": "CONST03" }]
       },
       {
-        "name": "clear-detaches-once-despite-two-failed-ends", "boundary": true, "turn": true, "library": true, "accepted": ["run"],
+        "name": "clear-detaches-once-despite-two-failed-ends", "boundary": true, "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [], "gives": [3, 2, 1, 9], "evaluation": "CONST03" }]
       }
     ]
