@@ -394,8 +394,8 @@ The command translates results into the shared replies for missing modules,
 described modules, items, referenced types, facts and omitted names. Link
 rows keep the declaration id, declaring assembly, declaring type, native
 member, signature and conversion of each input, result and hidden output,
-with lifetime and disposal evidence. A link marks its dispatcher requirement
-for part 5, including callbacks posted by synchronous code. No emitter nodes.
+with lifetime and disposal evidence. Part 5 §5 uses the source binding and
+its checked thread rule even for a synchronous post. No emitter nodes.
 
 * An exported method is a public static C# method in the generated library,
   identified by module and name in the manifest. Inputs are checked for null,

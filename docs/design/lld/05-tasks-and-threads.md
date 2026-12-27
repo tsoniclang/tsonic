@@ -129,13 +129,13 @@ stack proportional to a chain of tasks. No prescribed FIFO order between
 independent tasks. Never depend on an arbitrary caller's synchronization
 context to preserve affinity.
 
-Choose the dispatcher with part 24, Call dependencies. Use the union of
-`startsTask` and `uses(constants, externals)`. Mark links requesting the
-dispatcher, including `observe()` that posts work and returns void.
-Process-lifetime static constants require no dispatcher. Take the supplied
-answers by body, release, callable and requirement, including through
-indirect calls and outward ends. Use one answer for hidden arguments,
-wrappers and the Host requirement. Thread independence cannot select it.
+Every application enters through `Loop.MainProgram`, even for synchronous
+`main`. For each library entry use part 24, Call dependencies. Take the
+union of `startsTask` and `uses(constants, externals)`. Select only linked
+C# source operations bound to the program thread, including the default
+when rules are absent. Only `Host.Run` establishes that thread for a library.
+Source operations with `thread: "any"`, assembly members and static constants
+add no demand. Include indirect calls and outward ends through these answers.
 
 `Background` transfers the task. Register it before a ready callback can
 remove it. Keep the registration through disposal of its result. Use
@@ -416,13 +416,15 @@ identity uses the live thread, independent of managed task ids. Never infer
 
 ## 11. An entry that waits
 
-For selected exports needing it require a live owner dispatcher before
-entry. Provide `Host.Run(Func<Task>)` in the public namespace. Invoke once,
-pump on that thread under the same lifetime rules and release in finally.
-Propagate failure to the host. Reuse the scope for calls from the program.
-Reject nested pumps and exclude incompatible callbacks under LINK10.
+Use the single answer from §5 to publish `Host.Run(Func<Task>)` if any
+export needs it, check `Loop.Current` before each such entry and refuse
+its C export. The thread-static loop belongs to this library. A foreign
+context or another library's loop fails before any effect and the error
+names `Host.Run`. A pure sibling can run outside the scope. Invoke once,
+pump on that thread, propagate failure and release in finally. Reject
+nested pumps and exclude incompatible callbacks under LINK10.
 
-A hosted normal return uses Environment.ExitCode. Use part 0, Results
+An application returns Environment.ExitCode on success. Use part 0, Results
 for uncaught program errors. Worker providers own parent-channel termination.
 
 ### Program lifetime notifications
