@@ -142,6 +142,24 @@ export class Blame {
         }
     }
 
+    // Two reborrows can encounter each other while the later operand
+    // is still being formed. A prior unrelated cut keeps its own cause.
+    private together(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, by: OperationId): boolean {
+        const support = ledger.supportOf(held, cell);
+        const cuts = ledger.supports.at(support).breaks;
+        if (ledger.supports.operations.count(cuts) === 0) return false;
+        for (let i: uint32 = 0; i < ledger.supports.operations.count(cuts); i += 1) {
+            const cut = ledger.supports.operations.at(cuts, i);
+            if (!ledger.comparisons.simultaneous(cut.position, by.position)) return false;
+        }
+        const other = ledger.supports.operations.at(cuts, 0);
+        const early = other.position < by.position;
+        const site = spanOf(ledger, early ? by : other);
+        const related = spanOf(ledger, early ? other : by);
+        this.add(Misuse.plain(issueACCESS03, site, related));
+        return true;
+    }
+
     // False if the loan in the cell cannot be used. Then there is a finding.
     use(this: mut<Blame>, ledger: mut<Ledger>, held: mut<Lending>, cell: RegionId, operation: OperationId): boolean {
         const slot = ledger.rootOf(cell);
@@ -149,6 +167,7 @@ export class Blame {
         const cause = this.search.cause(ledger, held, this.endings, cell, new Window(since, operation));
         if (cause === null) return true;
         const root = ledger.rootOf(cause);
+        if (this.together(ledger, held, cause, since ?? operation)) return false;
         const place = spanOf(ledger, operation);
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);

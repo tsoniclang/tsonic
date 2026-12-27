@@ -1,4 +1,5 @@
 import { Id } from "../../base/identity/id.js";
+import { zeros, type Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { IdList } from "../../base/identity/list.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { type OperationInputs, partSlots, resultOf } from "../../core/bodies/inputs.js";
@@ -18,11 +19,11 @@ import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { RegionId, Regions } from "../../flow/regions.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "../effects/course.js";
-import type { Entry, Touch } from "../state/entries.js";
+import type { Entry, Reached, Touch, Way } from "../state/entries.js";
 import { afterOperation, beforeOperation, completedRoute, enteringBody, failedEnd, type Points, replacing, shortening } from "../state/recording.js";
 import type { Storage } from "../state/storage.js";
 import type { Supports } from "../state/supports.js";
-import { compareTransfer, type Request, type RequestId } from "./demands.js";
+import { compareAccess, compareParent, compareTransfer, type Request, type RequestId } from "./demands.js";
 import type { Records } from "./records.js";
 
 // Reading through a reader continues to depend on its backing and on any
@@ -97,6 +98,57 @@ export function dependents(ledger: mut<Ledger>, id: SupportId, parent: RegionId)
         result.append(ledger.supports.entryId(id, i));
     }
     return move(result);
+}
+
+// The parent cell may itself have moved. Follow the actual path of the
+// operand and compare only grants with the backing that was reached.
+function parentOf(ledger: Ledger, path: Way, root: uint32): RegionId | null {
+    const cells = path.through;
+    for (let i: uint32 = 0; i < ledger.supports.cells.count(cells); i += 1) {
+        const cell = ledger.supports.cells.at(cells, i);
+        if (ledger.rootOf(cell).position === root) return cell;
+    }
+    return null;
+}
+
+function matched(ledger: mut<Ledger>, request: RequestId, a: SupportId, b: SupportId, region: RegionId): boolean {
+    let seen = false;
+    for (let i: uint32 = 0; i < ledger.supports.entryCount(a); i += 1) {
+        const first = ledger.supports.entryAt(a, i);
+        if (!ledger.storage.regions.overlaps(first.region, region)) continue;
+        for (let j: uint32 = 0; j < ledger.supports.entryCount(b); j += 1) {
+            const second = ledger.supports.entryAt(b, j);
+            ledger.work += 1;
+            if (!ledger.storage.regions.overlaps(second.region, region)) continue;
+            seen = true;
+            const left = basis(ledger.body.rows, ledger.storage.regions, first);
+            const right = basis(ledger.body.rows, ledger.storage.regions, second);
+            if (ledger.comparisons.paired(request, left, right)) return true;
+        }
+    }
+    // A parent need not have the same backing, e.g. a write to the
+    // holder itself. That access cannot be excluded by a backing pair.
+    return !seen;
+}
+
+export function joint(ledger: mut<Ledger>, held: Lending, at: Reached, cell: RegionId, entry: Entry): boolean {
+    const by = ledger.begun ?? ledger.operation().position;
+    const slot = ledger.rootOf(cell);
+    const temporary = ledger.suppliers.fillers.loan(slot);
+    const root = temporary === null ? slot : ledger.body.rows.places.at(temporary.place).root;
+    if (!is<Id<Slot>>(root)) return true;
+    const other = root.position;
+    const source = ledger.comparisons.source(by, other);
+    if (source === null) return true;
+    const first = parentOf(ledger, at.way, source);
+    const second = temporary === null ? cell : parentOf(ledger, entry.way, other);
+    if (first === null || second === null) return true;
+    const point = ledger.point;
+    if (point === null) throw new Error("Missing reborrow point");
+    const request = ledger.comparisons.request(point, source, other, compareParent);
+    const a = ledger.supportOf(held, first);
+    const b = ledger.supportOf(held, second);
+    return matched(ledger, request, a, b, at.region);
 }
 
 // Each initial input has its own origin. A new grant uses the operation
@@ -259,9 +311,63 @@ function predecessor(records: mut<Records>, inputs: OperationInputs, id: Request
     }
 }
 
+// An operand may be reserved at several matched entries of the same
+// finalizer. Number its points once, separately from the end of the call.
+class Reservations {
+    private first: Uint32Vector;
+    private next: Uint32Vector;
+
+    constructor(rows: BodyRows, points: Points) {
+        this.first = zeros(rows.operations.count());
+        this.next = zeros(points.count());
+        for (let i: uint32 = 0; i < points.count(); i += 1) {
+            if (points.phase(i) !== beforeOperation || points.incoming(i) === 0) continue;
+            const by = points.site(i);
+            this.next.replace(i, this.first.at(by));
+            this.first.replace(by, i + 1);
+        }
+    }
+
+    private require(records: mut<Records>, by: uint32, left: uint32, right: uint32): void {
+        let at = this.first.at(by);
+        while (at !== 0) {
+            records.comparisons.ask(at - 1, left, right, compareParent);
+            records.comparisons.ask(at - 1, right, left, compareParent);
+            at = this.next.at(at - 1);
+        }
+    }
+
+    project(course: Course, records: mut<Records>, request: Request): void {
+        if (request.kind.number !== compareAccess.number) return;
+        const left = new Id<Slot>(request.left);
+        const right = new Id<Slot>(request.right);
+        const a = course.fillers.loan(left);
+        const b = course.fillers.loan(right);
+        if (a === null || b === null) return;
+        const first = records.scopes.filler(left);
+        const second = records.scopes.filler(right);
+        if (first === null || second === null) throw new Error("Missing reborrow operation");
+        const x = records.body.rows.places.at(a.place).root;
+        const y = records.body.rows.places.at(b.place).root;
+        if (!is<Id<Slot>>(x) || !is<Id<Slot>>(y) || x.same(y)) return;
+        records.comparisons.reserve(first.position, second.position, x.position, y.position);
+        this.require(records, first.position, x.position, y.position);
+        this.require(records, second.position, x.position, y.position);
+        records.comparisons.ask(request.point, x.position, y.position, compareParent);
+        records.comparisons.ask(request.point, y.position, x.position, compareParent);
+    }
+}
+
 // Registration grows the same queue backwards to a fixed point. Only then
 // is the forward solution started, once for this body.
 export function solveComparisons(course: Course, records: mut<Records>): void {
+    const count = records.comparisons.count();
+    if (count === 0) return;
+    const reservations = new Reservations(records.body.rows, records.points);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const request = records.comparisons.at(i);
+        reservations.project(course, records, request);
+    }
     for (let i: uint32 = 0; i < records.comparisons.count(); i += 1) {
         const point = records.comparisons.pointAt(i);
         for (let j: uint32 = 0; j < records.points.incoming(point); j += 1) {

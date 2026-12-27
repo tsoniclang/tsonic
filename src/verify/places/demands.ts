@@ -346,8 +346,13 @@ export class Comparisons implements ComparisonAnswers {
     private rows: List<Question>;
     private answers: Observations;
     private settled: boolean;
+    // Ordered operand pairs, also indexed by the parent of the other operand.
+    private loans: PairIndex;
+    private parents: PairIndex;
 
     constructor() {
+        this.loans = new PairIndex();
+        this.parents = new PairIndex();
         this.positions = new PairIndex();
         this.subjects = new PairIndex();
         this.keys = new PairIndex();
@@ -379,6 +384,20 @@ export class Comparisons implements ComparisonAnswers {
         if (id === null) throw new Error("Missing comparison");
         if (!this.settled) throw new Error("Unsettled comparison");
         return new Id<Request>(id);
+    }
+
+    reserve(this: mut<Comparisons>, a: uint32, b: uint32, left: uint32, right: uint32): void {
+        this.loans.insert(a, b, 0);
+        this.parents.insert(a, right, left);
+        this.parents.insert(b, left, right);
+    }
+
+    simultaneous(a: uint32, b: uint32): boolean {
+        return this.loans.lookup(a, b) !== null || this.loans.lookup(b, a) !== null;
+    }
+
+    source(by: uint32, other: uint32): uint32 | null {
+        return this.parents.lookup(by, other);
     }
 
     expect(this: mut<Comparisons>, id: RequestId, edge: uint32): void {

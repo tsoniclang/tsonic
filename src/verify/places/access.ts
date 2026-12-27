@@ -23,7 +23,7 @@ import { landings, loanCells, positionCells, supportIn, usualIn } from "../state
 import type { Records } from "./records.js";
 import type { Comparisons } from "./demands.js";
 import { UseEvidence, liveUses } from "./uses.js";
-import { cuts, dependents, follows, independent, lockIdentity, viaFailedLoop } from "./overlap.js";
+import { cuts, dependents, follows, independent, joint, lockIdentity, viaFailedLoop } from "./overlap.js";
 import { Makers } from "../state/makers.js";
 import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
@@ -64,7 +64,7 @@ export class Ledger {
     // current operation does not allow.
     private guards: Uint32Vector;
     // The operation that has made the loan that begins now.
-    private begun: uint32 | null;
+    begun: uint32 | null;
     private holders: IdList<Slot>;
     unlocked: IdList<Slot>;
     // The slots that can hold a loan, those of a loop first.
@@ -408,7 +408,7 @@ export class Ledger {
         let conflicts = new IdList<Entry>();
         for (let position: uint32 = 0; position < count; position += 1) {
             const entry = this.supports.entryAt(support, position);
-            if (!cuts(this, cell, entry, at.region, touch)) continue;
+            if (!cuts(this, cell, entry, at.region, touch) || !joint(this, held, at, cell, entry)) continue;
             if (follows(this, held, cell, support)) return;
             if (this.guards.at(root.position) !== 0) {
                 this.unlocked.append(root);
