@@ -29,7 +29,9 @@ order is independent of field order.
 
 Use the selection’s labelled parts, release groups, exposure, crossing, loan and end
 marks. Only propagate private storage needs along owning edges. Use its
-active constant type, optional payload and binding terminal directly.
+activeType on the whole constant and optionalPayload on the closed type
+in layouts, callbacks and both CLR boundaries. Do not inspect union arms to recover either answer.
+C# needs no bindingType query. It emits the supplied places and follows no binding path.
 For `class Node { children: Node[]; constructor(){this.children=[];} }`
 use `struct Node { public ListHeader<Node> Children; }`. List storage cuts
 inline recursion. Storage grants no copies, finish or thread permissions.
