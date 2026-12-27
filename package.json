@@ -1,6 +1,7 @@
 {
   "name": "@tsonic/javascript",
   "version": "0.3.0",
+  "private": true,
   "description": "The Tsonic compiler for JavaScript.",
   "license": "MIT",
   "type": "module",
@@ -31,9 +32,6 @@
     "build": "node scripts/build.mjs",
     "prepack": "node scripts/check-dist.mjs",
     "test": "npm run build && node --test --test-concurrency=2 \"test/**/*.test.mjs\""
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "dependencies": {
     "@tsonic/node-js": "0.3.0",
