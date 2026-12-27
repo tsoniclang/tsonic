@@ -18,6 +18,16 @@ test("a call without a project is a mistake of the caller", () => {
     for (const wrong of [null, undefined, {}]) assert.throws(() => api.checkSource(wrong), TypeError);
 });
 
+test("a project copy has the same input fields and needs no original object identity", () => {
+    const project = projectOf({ library: true, source: "export function run(): int32 { return 7; }" });
+    for (const copied of [false, true]) {
+        const input = build(api, project);
+        const result = api.checkSource(copied ? { ...input } : input);
+        assert.ok(result.program);
+        assert.deepEqual(api.programEntries(result.program), [{ root: 0, name: "run" }]);
+    }
+});
+
 test("the installed package returns a program and describes its modules and exports", () => {
     const result = check("export function run(): int32 { return 42; }");
     assert.deepEqual([result.issue, result.limit, result.diagnostics], [null, null, []]);
