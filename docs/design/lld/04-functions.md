@@ -22,7 +22,8 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | `emit/values/view`, `emit/types/interface`, `layout/view` | trait and read representations | deciding delivery or slot order |
 | `emit/control/control` | complete blocks, their results, branches, loops and jumps | releases |
 | `emit/releases/ending`, `emit/control/finalizer` | Rust blocks for the checked destinations and bound waiting entries | deriving handler eligibility |
-| `emit/operations/parts` | `Unpack`, `UnpackList`, `Split` | |
+| `emit/operations/parts` | `Unpack`, `UnpackList` | |
+| `emit/operations/list` | `Split`, `Bound` | |
 | `emit/values/pattern`, `runtime/text/pattern` | patterns | the grammar of a pattern |
 | `emit/module`, `emit/frame/link` | what a module contains and uses | names, which the printer chooses |
 
@@ -43,12 +44,13 @@ Dispatch part 0, Steps of an operation, on each reached row. Match exhaustively.
 | Compare | select the exact subject and relation in section 12 | compute | 12 |
 | `Not` | `!x` | compute | |
 | `Convert` | `x as T`, with a check in place if it can fail | number | 12 |
-| Bound | Below uses `<` and Through uses `<=`, with the check policy of part 2. | compute | 11 |
+| Bound | Below uses `<` and Through uses `<=`, with the check policy of part 2. | list | 11 |
 | `Find` | one search in the map; with `fails` the failure, with `misses` a loan that can be missing | map | [2.8](02-values.md#8-maps-and-sets), [3.4](03-loans-and-releases.md#4-loans-that-can-be-missing) |
 | `Test` | `is_some()`, `is_null()`, or `matches!` | union | [2.4](02-values.md#4-absence-and-unions) |
 | `Begin`, `Complete` | one struct expression, or a `Space` that is filled and taken | build, literal | [2.3](02-values.md#3-classes-and-records) |
 | `ArrayBuild`, `ArrayFill` | `[a, b]`, `[0; N]` | array | [2.5](02-values.md#5-fixed-arrays) |
-| `Unpack`, `UnpackList`, `Split` | the parts into their slots | parts | 10 |
+| `Unpack`, `UnpackList` | the parts into their slots | parts | 10 |
+| `Split` | two disjoint slices | list | 10 |
 | `ClosureBuild` | an environment and a function value | closure | 6 |
 | `InterfaceBuild` | construct the named delivery with the selected loan or owned representation | view | 7 |
 | `Widen` | use the checked conversion even when no union survives | union | [2.4](02-values.md#4-absence-and-unions) |
@@ -143,7 +145,7 @@ Three places need care:
 - **Inputs that lend to the result** use native lifetimes where expressible. Preserve the actual receiver and contributing fields. Reborrow from the original backing for the approved interval. Only erase when necessary under part 3. The declared ABI and callers must agree.
 - **Result.** Use `T` or `Result<T,Failure>` according to the checked effect. For `borrow<X,x>` with a single external input use `fn get(x:&X)->&X`. Preserve independent origins on aggregates.
 - Use `?` only for bare propagation. A discarded native result may drop at the statement only when its permitted end is exactly there. Otherwise retain its checked storage.
-- Give synchronous receiver methods up to 64 verified operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Omit the hint on exported C symbols, tasks and generators.
+- Give synchronous receiver methods up to 64 verified operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Give no automatic hint to an exported C symbol, task or generator. Test a task beside a synchronous receiver. Keep explicit attributes separate.
 
 ## 6. Function values
 
@@ -382,7 +384,7 @@ Use part 0, Scalar operations. Int8, Int16, Int32 and Int64 use i8 through i64. 
 | Positive, Complement, BitAnd, BitOr, BitXor | identity, !, &, `\|`, ^ |
 | Divide, Remainder | guard zero for integers. Handle signed MIN and −1 explicitly before / or %. Remainder gives zero. Division gives MIN under Wrapping or the checked fault. Use floating / and % for IEEE. |
 | Power | integer pow by policy or platform floating powf |
-| ShiftLeft, ShiftRight, ShiftRightUnsigned | check count first. Checked left tests the widened product in i128 or u128. Otherwise shift at width. Use native right shift or shift the unsigned bits then cast back. |
+| ShiftLeft, ShiftRight, ShiftRightUnsigned | check count first. Shift left at width. For checked left shift, shifting the result back at the same width must recover the input. Use arithmetic right shift for signed values, logical for unsigned. Use native right shift or shift the unsigned bits then cast back. |
 | Preserve, IntegerModulo | identity, narrowing or sign change with as for Wrapping and try_from for Checked |
 | RoundInteger, RoundFloat | direct single rounding to destination, using the short-format helper when needed |
 | TruncateOrFault | check finite truncated value against exact half-open limits before cast |
