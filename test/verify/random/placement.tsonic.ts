@@ -111,7 +111,7 @@ import { Run } from "../../../src/core/storage/run.js";
 import { mutablePassing, ownedPassing } from "../../../src/types/rows/type-rows.js";
 import { askRight, Course } from "../../../src/verify/effects/course.js";
 import { Effects } from "../../../src/verify/effects/effects.js";
-import { compareParent, Comparisons } from "../../../src/verify/places/demands.js";
+import { compareAccess, compareGuard, compareLock, compareParent, compareTest, compareTransfer, Comparisons } from "../../../src/verify/places/demands.js";
 import { solveComparisons } from "../../../src/verify/places/overlap.js";
 import { Records } from "../../../src/verify/places/records.js";
 import { verifyComparisons } from "../../../src/verify/state/evidence.js";
@@ -311,4 +311,30 @@ export function prefixAfterSelect(same: boolean): boolean {
     facts.operations.append(new OperationFacts(reached, facts.pool.single(last), live, waits, empty));
     fillPrefixes(body, facts);
     return facts.prefixes.at(facts.pool.at(facts.prefix.at(write), 1)).canGive;
+}
+
+// Exactly the same point and ordered positions participate in six different
+// checks. A result registered for one check cannot settle another.
+export function distinctQuestions(): boolean {
+    let table = new Comparisons();
+    const a = table.ask(7, 1, 1, compareTransfer);
+    const b = table.ask(7, 1, 1, compareTest);
+    const c = table.ask(7, 1, 1, compareGuard);
+    const d = table.ask(7, 1, 1, compareParent);
+    const e = table.ask(7, 1, 1, compareAccess);
+    const f = table.ask(7, 1, 1, compareLock);
+    if (table.count() !== 6 || !table.ask(7, 1, 1, compareGuard).same(c)) return false;
+    table.exclude(a, 3, 1);
+    table.exclude(b, 3, 2);
+    table.exclude(c, 3, 3);
+    table.exclude(d, 3, 4);
+    table.exclude(e, 3, 5);
+    if (table.solve()) return false;
+    table.seed(f, 3);
+    table.offer(f, 1, 1);
+    if (!table.solve()) return false;
+    return table.request(7, 1, 1, compareTransfer).same(a) && table.request(7, 1, 1, compareTest).same(b)
+        && table.request(7, 1, 1, compareGuard).same(c) && table.request(7, 1, 1, compareParent).same(d)
+        && table.request(7, 1, 1, compareAccess).same(e) && table.request(7, 1, 1, compareLock).same(f)
+        && table.paired(f, 1, 1) && !table.paired(d, 1, 1);
 }
