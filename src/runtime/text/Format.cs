@@ -129,19 +129,26 @@ internal partial struct Text
         }
     }
 
-    // Only a granted Replace takes the prefix. Each prepared text part
-    // owns its claim, so a still-shared block cannot be resized.
-    internal static Text Extend(ref Text destination, ReadOnlySpan<Part> suffix)
+    // Replace receives one prepared text. Its claim protects every
+    // suffix unit, including a range in the destination's own block.
+    internal static Text Extend(ref Text destination, Text suffix)
     {
-        uint size = Measure(destination.units, suffix);
+        uint size = unchecked(destination.units + suffix.units);
+        if (size < destination.units) Environment.FailFast("Tsonic storage exhausted");
         var prefix = destination.Take();
         unsafe
         {
-            bool unique = prefix.first == 0 && TextBlock.Unique(prefix.block);
-            if (size > prefix.units && (!unique || prefix.block->Capacity < size))
-                Reserve(ref prefix, size, unique);
+            if (suffix.units != 0)
+            {
+                bool unique = prefix.first == 0 && TextBlock.Unique(prefix.block);
+                if (!unique || prefix.block->Capacity < size) Reserve(ref prefix, size, unique);
+                ulong bytes = (ulong)suffix.units * sizeof(char);
+                Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, bytes, bytes);
+                prefix.units = size;
+            }
+            TextBlock.Release(suffix.block);
         }
-        return Fill(prefix, suffix);
+        return prefix;
     }
 
     private static void Reserve(ref Text prefix, uint needed, bool unique)
@@ -159,29 +166,18 @@ internal partial struct Text
         }
     }
 
-    private static uint Measure(uint initial, ReadOnlySpan<Part> parts)
-    {
-        ulong total = initial;
-        foreach (ref readonly Part part in parts) total += part.Size;
-        if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        return (uint)total;
-    }
-
-    private static Text Fill(Text prefix, ReadOnlySpan<Part> parts)
-    {
-        foreach (ref readonly Part part in parts)
-        {
-            unsafe { part.Write(prefix.Data + prefix.units); }
-            prefix.units += part.Size;
-        }
-        return prefix;
-    }
-
     internal static Text Concat(ReadOnlySpan<Part> parts)
     {
-        uint size = Measure(0, parts);
+        ulong total = 0;
+        foreach (ref readonly Part part in parts) total += part.Size;
+        if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         Text result = default;
-        unsafe { if (size != 0) result.block = TextBlock.Create(size, false); }
-        return Fill(result, parts);
+        unsafe { if (total != 0) result.block = TextBlock.Create((uint)total, false); }
+        foreach (ref readonly Part part in parts)
+        {
+            unsafe { part.Write(result.Data + result.units); }
+            result.units += part.Size;
+        }
+        return result;
     }
 }

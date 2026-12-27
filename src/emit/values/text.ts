@@ -104,6 +104,12 @@ export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boole
         }
         else if (is<TextLiteral>(value)) call.brain.add(false);
         else return null;
+        if (call.arguments.count === 0 && i + 1 === row.parts.count &&
+            (is<TextLiteral>(value) || (is<Reference>(value) && value.take))) {
+            let single = new Assign(row.result.position, move(value));
+            single.install = true;
+            return move(single);
+        }
         call.arguments.add(move(value));
     }
     if (!direct) call.integerAt = null;

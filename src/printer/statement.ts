@@ -108,7 +108,7 @@ function extend(symbols: Symbols, step: Extend): string {
     const target = operand(symbols, step.prefix);
     const held = operand(symbols, step.held);
     const call = step.text
-        ? `${held}.Set(Text.Extend(ref ${target}, [Text.Part.Of(${held}.Take())]));`
+        ? `${held}.Set(Text.Extend(ref ${target}, ${held}.Take()));`
         : `${target}.AppendOwned(0, ${held}.Take()); ${held}.Set(${target}.Take());`;
     return step.flag === null ? call : `if (flag${step.flag}) { ${call} }`;
 }
