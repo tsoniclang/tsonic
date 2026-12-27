@@ -132,6 +132,10 @@ export function validDeclarations(program: Program): boolean {
     for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
         const row = program.rows.classes.at(new Id<ClassLayout>(i));
         if (!program.validOrigin(row.origin) || row.type.position >= program.types.count()) return false;
+        if (row.form.category !== null) {
+            const end = program.rows.cleanup(row.type);
+            if (end !== null && end.hook !== null) return false;
+        }
     }
     for (let i: uint32 = 0; i < program.rows.interfaces.count(); i += 1) {
         const row = program.rows.interfaces.at(new Id<InterfaceLayout>(i));

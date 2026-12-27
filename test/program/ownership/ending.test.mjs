@@ -6,12 +6,13 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 // check(). The finalizer has already run by the time this action starts.
 test("Ticket delivers the later end error to the caller or closer exactly once", async () => {
     const client = await compileClient("test/program/ownership/ending.tsonic.ts");
+    assert.equal(client.acceptsExternalHook(), false);
     assert.equal(client.closeAnswer(false), true);
     assert.equal(client.closeAnswer(true), false);
-    assert.equal(client.endingTrace("success"), "record endTicket closeSequence return");
-    assert.equal(client.endingTrace("end"), "record endTicket closeSequence caller-end-error");
-    assert.equal(client.endingTrace("check"), "check-error record endTicket closeSequence caller-end-error");
-    assert.equal(client.endingTrace("close"), "closeTask record endTicket closeSequence closer-end-error");
+    assert.equal(client.endingTrace("success"), "record endTicket closeSequence end return");
+    assert.equal(client.endingTrace("end"), "record endTicket closeSequence end caller-end-error");
+    assert.equal(client.endingTrace("check"), "check-error record endTicket closeSequence end caller-end-error");
+    assert.equal(client.endingTrace("close"), "closeTask record endTicket closeSequence end closer-end-error");
 });
 
 test("a target client and the shared fixture use one compiler package", async () => {

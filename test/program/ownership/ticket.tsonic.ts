@@ -298,15 +298,20 @@ export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> |
     return definitions(types, t, hook, t.ticket);
 }
 function definitions(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null, owner: TypeId): ProgramRows {
+    let rows = ticketImports(types, t);
+    rows.addName(new Id<Declaration>(0), "Ticket", originAt(1));
+    const form = hook === null ? new ClassForm(false, categoryOwner, false, "Ticket", null) : new ClassForm(false, null, false, null, null);
+    if (owner.same(t.ticket)) rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));
+    rows.addEvidence(owner, false, false);
+    rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart>(0, 0)));
+    return move(rows);
+}
+
+export function ticketImports(types: Types, t: TicketTypes): ProgramRows {
     let rows = new ProgramRows();
     rows.modules.append(new Module("ticket", "run", "run.ts"));
     rows.modules.append(new Module("", "", ""));
-    rows.addName(new Id<Declaration>(0), "Ticket", originAt(1));
-    const form = new ClassForm(false, categoryOwner, false, "Ticket", null);
-    if (owner.same(t.ticket)) rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));
-    rows.addEvidence(owner, false, false);
     rows.addEvidence(t.task, false, false);
-    rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart>(0, 0)));
     rows.addCleanup(new Cleanup(t.task, null, new Run<CleanupPart>(0, 0)));
     imported(rows, types, 0, "more", t.test);
     imported(rows, types, 1, "check", t.nothing);
@@ -552,7 +557,7 @@ function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned
 export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Program {
     const module = new Id<ModuleKey>(0);
     let sites = new Table<Node, Site>();
-    for (let i: uint32 = 0; i < 20; i += 1) {
+    for (let i: uint32 = 0; i < 22; i += 1) {
         const at = sourceLine(i) * 64 + i;
         sites.append(new Site(module, at, at + 1));
     }
