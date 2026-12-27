@@ -43,3 +43,7 @@ test("a use of the original owner invalidates the nested editor", () => {
 test("inclusive last uses follow the two real arms and only the matching finalizer return", () => {
     assert.equal(api.lastReads(), true);
 });
+
+test("a shared resume keeps the matching caller and each search starts empty", () => {
+    assert.equal(api.sharedReturn(), true);
+});

@@ -71,7 +71,38 @@ export function lastReads(): boolean {
     }
     let ids = new IdList<Start>();
     let seen = new PairIndex();
-    const answer = limits.find(points, facts, grant, root);
-    answer.append(ids, seen);
+    limits.find(points, facts, grant, root).append(ids, seen);
     return ids.count() === 2 && seen.lookup(0, 0) !== null && seen.lookup(1, 0) !== null;
+}
+
+// Both resume edges point to the same location. Only the second belongs
+// to our call. After every query the same scratch space is reused.
+export function sharedReturn(): boolean {
+    let limits = new Limits();
+    let points = new Points();
+    let facts = new Facts(neverFails);
+    const grant = new Id<OperationRow>(0);
+    const root = points.point(0, beforeOperation, 0);
+    const wrong = points.point(1, beforeOperation, 0);
+    const call = points.point(2, beforeOperation, 0);
+    const body = points.point(3, beforeOperation, 1);
+    const back = points.point(4, resuming, 0);
+    const late = points.point(5, beforeOperation, 0);
+    points.edge(root, call, completedRoute, null);
+    points.edge(call, body, completedRoute, call);
+    points.edge(body, back, completedRoute, wrong);
+    points.edge(body, back, completedRoute, call);
+    points.edge(back, late, completedRoute, null);
+    const edge = new Edge(new Id<OperationRow>(late), wayCompleted);
+    limits.start(late, facts.starts.add(new Start(edge, null, null)));
+    limits.use(grant, late);
+    for (let i: uint32 = 0; i < 4; i += 1) {
+        let ids = new IdList<Start>();
+        let seen = new PairIndex();
+        const at = i % 2 === 0 ? root : late;
+        limits.find(points, facts, grant, at).append(ids, seen);
+        if (at === late && ids.count() !== 0) return false;
+        if (at === root && (ids.count() !== 1 || ids.at(0).position !== 0)) return false;
+    }
+    return true;
 }

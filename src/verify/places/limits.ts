@@ -6,37 +6,66 @@ import { Edge, wayEnded, wayNo, wayYes } from "../../core/bodies/edge.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import type { Start, StartId } from "../../core/bodies/ways.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, popRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { beforeOperation, endedRoute, noRoute, type Points, resuming, yesRoute } from "../state/recording.js";
 
+// One-based links keep insertion order without a vector per point.
+class Adjacency {
+    private heads: Uint32Vector;
+    private tails: Uint32Vector;
+    private links: Uint32Vector;
+    private items: Uint32Vector;
+
+    constructor() {
+        this.heads = new Uint32Vector(0xffff_ffff);
+        this.tails = new Uint32Vector(0xffff_ffff);
+        this.links = new Uint32Vector(0xffff_ffff);
+        this.items = new Uint32Vector(0xffff_ffff);
+    }
+
+    add(this: mut<Adjacency>, point: uint32, item: uint32): void {
+        this.heads.extend(point + 1);
+        this.tails.extend(point + 1);
+        const tail = this.tails.at(point);
+        this.links.append(0);
+        this.items.append(item);
+        const link = this.items.count();
+        if (tail === 0) this.heads.replace(point, link);
+        else this.links.replace(tail - 1, link);
+        this.tails.replace(point, link);
+    }
+
+    first(point: uint32): uint32 { return point < this.heads.count() ? this.heads.at(point) : 0; }
+    after(link: uint32): uint32 { return this.links.at(link - 1); }
+    item(link: uint32): uint32 { return this.items.at(link - 1); }
+}
+
 class Edges {
-    private out: List<Uint32Vector>;
-    private starts: List<IdList<Start>>;
+    out: Adjacency;
+    private starts: Adjacency;
     private exits: Uint32Vector;
     private future: Uint32Vector;
     private marked: Uint32Vector;
 
     constructor() {
-        this.out = createList<Uint32Vector>();
-        this.starts = createList<IdList<Start>>();
+        this.out = new Adjacency();
+        this.starts = new Adjacency();
         this.exits = new Uint32Vector(0xffff_ffff);
         this.future = new Uint32Vector(0xffff_ffff);
         this.marked = new Uint32Vector(0xffff_ffff);
     }
 
     start(this: mut<Edges>, at: uint32, id: StartId): void {
-        while (rowCount(this.starts) <= at) appendRow(this.starts, new IdList<Start>());
-        editRow(this.starts, at).append(id);
+        this.starts.add(at, id.position);
     }
 
     index(this: mut<Edges>, points: Points): void {
-        if (rowCount(this.out) !== 0) return;
-        for (let i: uint32 = 0; i < points.count(); i += 1) appendRow(this.out, new Uint32Vector(0xffff_ffff));
+        if (this.exits.count() !== 0) return;
         for (let i: uint32 = 0; i < points.count(); i += 1) {
             for (let j: uint32 = 0; j < points.incoming(i); j += 1) {
                 const edge = points.predecessor(i, j);
-                editRow(this.out, points.from(edge)).append(edge);
+                this.out.add(points.from(edge), edge);
             }
         }
         this.future.extend(points.count());
@@ -45,7 +74,7 @@ class Edges {
         // every calling context. Other paths still need the matched walk.
         let pending = new Uint32Vector(0xffff_ffff);
         for (let i: uint32 = 0; i < points.count(); i += 1) {
-            if (this.count(i) !== 0) continue;
+            if (this.out.first(i) !== 0) continue;
             this.exits.replace(i, 1);
             pending.append(i);
         }
@@ -89,15 +118,11 @@ class Edges {
         return this.future.at(point) === 0 && (last === 0 || this.exits.at(point) !== 0);
     }
 
-    count(point: uint32): uint32 { return rowAt(this.out, point).count(); }
-    at(point: uint32, index: uint32): uint32 { return rowAt(this.out, point).at(index); }
-
     // An operand is read before the operation. Its outgoing start can
     // be on that point (an arm), or at the point the operation reaches.
     name(facts: Facts, point: uint32, route: uint32): uint32 {
-        if (point >= rowCount(this.starts)) return 0;
-        for (let i: uint32 = 0; i < rowAt(this.starts, point).count(); i += 1) {
-            const id = rowAt(this.starts, point).at(i);
+        for (let i = this.starts.first(point); i !== 0; i = this.starts.after(i)) {
+            const id = new Id<Start>(this.starts.item(i));
             const site = facts.starts.at(id).site;
             if (is<Edge>(site)) {
                 if (site.way.same(wayYes) && route !== yesRoute) continue;
@@ -127,6 +152,7 @@ class Visit implements ImplicitlyCopyable {
 // limit. Its exits replay only to the callers that supplied that input.
 class Search {
     private visits: List<Visit>;
+    private positions: Uint32Vector;
     private states: PairIndex;
     private seen: PairIndex;
     private entries: PairIndex;
@@ -136,7 +162,8 @@ class Search {
     private first: uint32;
     private grant: uint32;
 
-    constructor(first: uint32, grant: uint32) {
+    constructor() {
+        this.positions = new Uint32Vector(0xffff_ffff);
         this.visits = createList<Visit>();
         this.states = new PairIndex();
         this.seen = new PairIndex();
@@ -144,14 +171,37 @@ class Search {
         this.callers = new PairIndex();
         this.exits = new PairIndex();
         this.answers = new PairIndex();
+        this.first = 0;
+        this.grant = 0;
+    }
+
+    reset(this: mut<Search>, first: uint32, grant: uint32): void {
+        while (rowCount(this.visits) !== 0) {
+            const prior = popRow(this.visits);
+            this.positions.replace(prior.point, 0);
+        }
+        while (this.states.count() !== 0) this.states.pop();
+        while (this.seen.count() !== 0) this.seen.pop();
+        while (this.entries.count() !== 0) this.entries.pop();
+        while (this.callers.count() !== 0) this.callers.pop();
+        while (this.exits.count() !== 0) this.exits.pop();
+        while (this.answers.count() !== 0) this.answers.pop();
         this.first = first;
         this.grant = grant;
     }
 
     private visit(this: mut<Search>, point: uint32, last: uint32, context: uint32): void {
-        const next = this.states.count();
-        const state = this.states.insert(point, last, next) ?? next;
-        if (this.seen.insert(state, context, 0) === null) appendRow(this.visits, new Visit(point, last, context));
+        this.positions.extend(point + 1);
+        const position = this.positions.at(point);
+        if (position === 0) this.positions.replace(point, rowCount(this.visits) + 1);
+        else {
+            const old: Visit = rowAt(this.visits, position - 1);
+            if (old.last === last && old.context === context) return;
+            const next = this.states.count();
+            const state = this.states.insert(point, last, next) ?? next;
+            if (this.seen.insert(state, context, 0) !== null) return;
+        }
+        appendRow(this.visits, new Visit(point, last, context));
     }
 
     private enter(this: mut<Search>, from: Visit, entry: uint32, last: uint32): void {
@@ -162,9 +212,9 @@ class Search {
         const call = this.states.insert(from.point, from.context, site) ?? site;
         if (this.callers.insert(key, call, 0) !== null) return;
         for (let i: uint32 = 0; i < this.exits.count(); i += 1) {
-            if (this.exits.leftAt(i) !== key) continue;
+            const source = this.exits.leftAt(i);
+            if (this.states.leftAt(source) !== key || this.states.rightAt(source) !== from.point) continue;
             const finish = this.exits.rightAt(i);
-            if (this.exits.valueAt(i) !== from.point) continue;
             const to = this.states.leftAt(finish);
             const value = this.states.rightAt(finish);
             this.visit(to, value, from.context);
@@ -179,7 +229,9 @@ class Search {
         }
         const next = this.states.count();
         const end = this.states.insert(to, last, next) ?? next;
-        if (this.exits.insert(key, end, caller) !== null) return;
+        const position = this.states.count();
+        const source = this.states.insert(key, caller, position) ?? position;
+        if (this.exits.insert(source, end, 0) !== null) return;
         for (let i: uint32 = 0; i < this.callers.count(); i += 1) {
             if (this.callers.leftAt(i) !== key) continue;
             const call = this.callers.rightAt(i);
@@ -208,12 +260,12 @@ class Search {
             const from: Visit = rowAt(this.visits, i);
             const point = from.point;
             const used = i !== 0 && reads.lookup(this.grant, point) !== null;
-            if (graph.count(point) === 0) {
+            if (graph.out.first(point) === 0) {
                 const last = used ? graph.name(facts, point, 0) : from.last;
                 if (last !== 0) this.answers.insert(last, 0, 0);
             }
-            for (let j: uint32 = 0; j < graph.count(point); j += 1) {
-                const edge = graph.at(point, j);
+            for (let j = graph.out.first(point); j !== 0; j = graph.out.after(j)) {
+                const edge = graph.out.item(j);
                 let last = from.last;
                 if (used) {
                     const route = points.route(edge);
@@ -237,11 +289,13 @@ class Search {
 
 export class Limits {
     private graph: Edges;
+    private work: Search;
     private reads: PairIndex;
     private first: Uint32Vector;
 
     constructor() {
         this.graph = new Edges();
+        this.work = new Search();
         this.reads = new PairIndex();
         this.first = new Uint32Vector(0xffff_ffff);
     }
@@ -255,14 +309,14 @@ export class Limits {
         if (this.reads.insert(grant.position, point, previous) === null) this.first.replace(grant.position, this.reads.count());
     }
 
-    find(this: mut<Limits>, points: Points, facts: Facts, grant: OperationId | null, at: uint32): Search {
-        let work = new Search(at, grant === null ? 0 : grant.position);
-        if (grant === null || grant.position >= this.first.count()) return move(work);
+    find(this: mut<Limits>, points: Points, facts: Facts, grant: OperationId | null, at: uint32): borrow<Search, this> {
+        this.work.reset(at, grant === null ? 0 : grant.position);
+        if (grant === null || grant.position >= this.first.count()) return this.work;
         const first = this.first.at(grant.position);
-        if (first === 0 || (this.reads.rightAt(first - 1) === at && this.reads.valueAt(first - 1) === 0)) return move(work);
+        if (first === 0 || (this.reads.rightAt(first - 1) === at && this.reads.valueAt(first - 1) === 0)) return this.work;
         this.graph.index(points);
         this.graph.prepare(points, this.reads, first, grant.position);
-        work.run(this.graph, points, facts, this.reads);
-        return move(work);
+        this.work.run(this.graph, points, facts, this.reads);
+        return this.work;
     }
 }

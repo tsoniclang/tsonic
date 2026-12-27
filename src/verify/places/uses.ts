@@ -310,19 +310,20 @@ export class UseEvidence {
 
     private publish(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
         index: uint32 | null): UseRights {
+        if (index === null) {
+            const first = facts.pool.count();
+            return new UseRights(new Run<Support>(first, 0), new Run<Start>(first, 0));
+        }
         let rights = new IdList<Support>();
         let limits = new IdList<Start>();
         let seen = new PairIndex();
-        if (index !== null) {
-            const rows: borrow<List<Trace>> = rowAt(this.rows, index);
-            for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-                const trace: Trace = rowAt(rows, i);
-                rights.append(this.chains.publish(records, places, facts, trace));
-                let link = this.chains.at(trace.root);
-                while (link.child !== null) link = this.chains.at(link.child);
-                const work = this.limits.find(records.points, facts, link.grant, trace.point);
-                work.append(limits, seen);
-            }
+        const rows: borrow<List<Trace>> = rowAt(this.rows, index);
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            const trace: Trace = rowAt(rows, i);
+            rights.append(this.chains.publish(records, places, facts, trace));
+            let link = this.chains.at(trace.root);
+            while (link.child !== null) link = this.chains.at(link.child);
+            this.limits.find(records.points, facts, link.grant, trace.point).append(limits, seen);
         }
         const support = facts.pool.run(rights);
         return new UseRights(support, facts.pool.run(limits));
