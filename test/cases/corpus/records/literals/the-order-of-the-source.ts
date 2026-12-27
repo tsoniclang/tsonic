@@ -1,0 +1,2 @@
+class Count { n: int32; constructor() { this.n = 0; } next(this: mut<Count>): int32 { this.n += 1; return this.n; } }
+export function run(): int32 { let c = new Count(); const p = { b: c.next(), a: c.next() }; return p.a * 10 + p.b; }

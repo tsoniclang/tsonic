@@ -1,0 +1,2 @@
+const out:uint32=helper();function helper():uint32{const slot:uint32=true?uint32(3):out;return width<slot>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}
+export function readOut():uint32{return out;}

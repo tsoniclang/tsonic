@@ -1,0 +1,1 @@
+function invalid(value:owned):void{}export function main(): void {}

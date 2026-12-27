@@ -1,0 +1,1 @@
+const [n, m]: uint32[2] = [2, 3]; export function run(): int32 { let xs = new int32[n](); xs[1] = 5; return xs[1] * 10 + int32(m); }

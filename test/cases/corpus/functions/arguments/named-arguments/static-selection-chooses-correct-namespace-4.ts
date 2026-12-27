@@ -1,0 +1,1 @@
+type size=boolean;const size=uint32(3);const result=width<size>();function width<T>():uint32{return uint32(1);}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

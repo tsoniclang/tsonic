@@ -1,0 +1,1 @@
+export function run(): int32 { const value = () => 17; return value(); }

@@ -1,0 +1,1 @@
+function f(...items: string): void {}export function main(): void {}

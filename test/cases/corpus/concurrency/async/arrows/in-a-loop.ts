@@ -1,0 +1,2 @@
+async function pause(): Task<int32> { return 1; }
+export async function run(): Task<int32> { const n: int32 = 4; const f = move(async (): Task<int32> => { let sum: int32 = 0; while (sum < 9) { sum += n; await pause(); } return sum; }); return await f(); }

@@ -1,0 +1,1 @@
+export function run(): int32 { const xs: int32[] = [4]; const [n, , ] = xs; const [m, , ]: int32[] = [5]; return n * 10 + m; }

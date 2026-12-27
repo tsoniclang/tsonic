@@ -1,0 +1,2 @@
+class Bag<T> { items: T[]; constructor() { this.items = []; } put<U>(this: mut<Bag<T>>, xs: U[], make: (x: U) => T): void { for (const x of xs) this.items.add(make(x)); } }
+export function run(): uint32 { let bag = new Bag<string>(); bag.put([1, 2], x => `${x}`); return bag.items.count; }

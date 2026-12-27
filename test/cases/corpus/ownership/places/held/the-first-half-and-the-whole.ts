@@ -1,0 +1,2 @@
+function set(part: mut<Slice<int32>>): uint32 { part[0] = 1; return 1; }
+export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high]: mut<Slice<int32>> = xs.split(1); return xs[set(low)]; }

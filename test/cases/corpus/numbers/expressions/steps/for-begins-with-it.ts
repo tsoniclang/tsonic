@@ -1,0 +1,1 @@
+export function run(): int32 { let i = 0; for (++i; i < 4; i++) {} return i; }

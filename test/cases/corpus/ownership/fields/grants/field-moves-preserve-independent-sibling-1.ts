@@ -1,0 +1,1 @@
+class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}function grant(value:mut<Item>,other:int32):void{}export function main():void{let value=new Item(1,2,3);grant(value,move(value.left));}

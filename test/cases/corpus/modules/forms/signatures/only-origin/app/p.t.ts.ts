@@ -1,0 +1,1 @@
+export function f(b: string[]): borrow<string[]> { return b; }

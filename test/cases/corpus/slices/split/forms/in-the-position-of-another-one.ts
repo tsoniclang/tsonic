@@ -1,0 +1,1 @@
+export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b] = xs.split(xs.split(1).count); return 1; }

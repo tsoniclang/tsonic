@@ -1,0 +1,1 @@
+type Narrow<T extends Copyable>=T;type Apply<F extends typefn<1>>=F<boolean>;type Bad=Apply<Narrow>;export function main(): void {}

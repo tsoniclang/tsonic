@@ -1,0 +1,1 @@
+export class Seq<T> { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } parts(): Seq<T[]> { return new Seq<T[]>([]); } } export function f(x: Seq<int32>): void {}

@@ -1,0 +1,2 @@
+const out=compute(2);export function compute(n:int32):int32{let sum=0;while(true){sum+=comptime(add(2));if(sum>n)break;}return sum;}function add(x:int32):int32{return x+1;}export function main(): void {}
+export function readOut():int32{return out;}

@@ -1,0 +1,2 @@
+const result=scale<3>(1)+scale<0x3>(2)+scale<1>(3);function scale<N extends comptime<uint32>>(v:int32):int32{return v<<N;}export function main(): void {}
+export function readResult():int32{return result;}

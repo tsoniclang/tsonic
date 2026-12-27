@@ -1,0 +1,1 @@
+class Cell<Extent extends comptime<uint32>, Payload> {} type Bad = Cell<_, string>;export function main(): void {}

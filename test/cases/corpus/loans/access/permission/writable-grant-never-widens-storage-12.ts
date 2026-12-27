@@ -1,0 +1,1 @@
+function advance(value:mut<int32>):void{value+=1;}function advance(value:int32|null):void{}export function main():void{const x:int32=0;advance(x);}

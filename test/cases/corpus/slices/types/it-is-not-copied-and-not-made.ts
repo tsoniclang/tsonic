@@ -1,0 +1,1 @@
+export function run(data: Slice<int32>): void { let mine = data; new Slice<int32>(); }

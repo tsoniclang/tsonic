@@ -1,0 +1,1 @@
+class File implements Copyable{}function bad(owner:File):void{move(copy(owner));}export function main(): void {}

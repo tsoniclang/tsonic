@@ -1,0 +1,1 @@
+class C { n: int32; constructor(n: int32) { this.n = n; } private half() { return this.n; } private both(o: C) { return this.half() + o.half(); } get(o: C): int32 { return this.both(o); } } export function run(n: int32): int32 { return new C(n).get(new C(1)); }

@@ -1,0 +1,1 @@
+function describe<T>(value:T):string{return "generic";}function describe(value:int32):string{return "integer";}function run():string{return describe(int32(42));}export function main(): void {}

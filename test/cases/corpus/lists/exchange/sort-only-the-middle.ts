@@ -1,0 +1,1 @@
+export function run():int32{let a:int32[]=[8,7,2,5];{let s:mut<Slice<int32>>=a.slice(1,3);s.exchange(0,1);}return a[0]*1000+a[1]*100+a[2]*10+a[3];}

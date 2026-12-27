@@ -1,0 +1,1 @@
+export function f<T extends ImplicitlyCopyable>(a: T): void {}

@@ -1,0 +1,2 @@
+function f(n: mut<int32>, r: boolean): boolean { n += 1; return r; }
+export function run(): int32 { let n = 0; let r = true; r ||= f(n, false); r &&= f(n, false); r &&= f(n, true); r ||= f(n, true); return r ? n : -n; }

@@ -1,0 +1,1 @@
+class Bag { xs: int32[]; constructor() { this.xs = [1, 2]; } go(this: mut<Bag>): int32 { let more = (): uint32 => { this.xs.add(3); return 1; }; return this.xs[more()]; } }

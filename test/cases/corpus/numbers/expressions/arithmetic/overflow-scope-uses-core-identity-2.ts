@@ -1,0 +1,1 @@
+function checked(input:int8):int8{return input;} export function use(n:int8):int8{return checked(n+1);}export function main(): void {}

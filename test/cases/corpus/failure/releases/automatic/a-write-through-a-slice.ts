@@ -1,0 +1,1 @@
+export function run(tasks: mut<Slice<Task<void>>>, work: owned<Task<void>>): int32 { try { tasks[0] = move(work); return 1; } catch (e) {} }

@@ -1,0 +1,1 @@
+export function run(a: int32[]): int32 { return a[...a]; }

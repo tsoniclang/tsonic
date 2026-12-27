@@ -1,0 +1,2 @@
+function lent<T>(x:T):borrow<T>{return x;}
+function same<T>(x: owned<T>): T { return move(x); } class B<N extends comptime<int32>> { v: int32; constructor() { this.v = 1; } @drop end(this: mut<B<N>>): void { if (N === comptime(lent(8))) this.v = 2; } } export function run(): int32 { const b = new B<3>(); return 1; }

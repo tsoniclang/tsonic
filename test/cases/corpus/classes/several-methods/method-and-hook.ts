@@ -1,0 +1,1 @@
+class A { n: int32; constructor() { this.n = 0; } end(a: int32): void { } @drop end(this: mut<A>): void { } }

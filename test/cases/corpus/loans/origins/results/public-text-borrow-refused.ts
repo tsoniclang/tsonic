@@ -1,0 +1,1 @@
+export function first(): borrow<string> { return "x"; }

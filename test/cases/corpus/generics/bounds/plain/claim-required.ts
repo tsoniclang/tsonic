@@ -1,0 +1,1 @@
+class Point{x:int32;constructor(){this.x=0;}}function need<T extends Plain>():void{}export function main():void{need<Point>();}

@@ -1,0 +1,1 @@
+function example(arg:int8):void{1; 2e0; -arg; +arg; int8(128.0); int8(int16(128)); float32(9223372586610589697);}export function main(): void {}

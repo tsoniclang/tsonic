@@ -1,0 +1,1 @@
+class A {private constructor(){}} function f():void {new A();}export function main(): void {}

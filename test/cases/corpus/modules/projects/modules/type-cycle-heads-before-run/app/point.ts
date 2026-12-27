@@ -1,0 +1,1 @@
+import type { Native } from "./index"; export type Flag = Native;

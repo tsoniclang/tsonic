@@ -1,0 +1,1 @@
+export function run(): string { return `a${1`; }

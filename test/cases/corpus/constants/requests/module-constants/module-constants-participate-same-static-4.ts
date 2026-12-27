@@ -1,0 +1,1 @@
+const test = 1 << (true ? uint32(32):uint32(0));export function main(): void {}

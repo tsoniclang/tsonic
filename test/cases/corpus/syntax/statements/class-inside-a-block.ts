@@ -1,0 +1,1 @@
+function run(): void { class Item {} }

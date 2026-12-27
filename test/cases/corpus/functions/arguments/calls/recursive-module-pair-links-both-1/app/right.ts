@@ -1,0 +1,1 @@
+import { first } from "./left.js"; export function second(value: boolean): boolean { return first(value); }

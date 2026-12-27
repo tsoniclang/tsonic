@@ -1,0 +1,1 @@
+export function run(data: mut<Slice<int32>>, other: Slice<int32>): void { data = other; let part: mut<Slice<int32>> = data.slice(1); part = [1, 2]; }

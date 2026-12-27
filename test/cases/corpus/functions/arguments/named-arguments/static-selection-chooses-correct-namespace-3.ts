@@ -1,0 +1,1 @@
+type size<T extends Copyable>=T;const size:uint32=4;const out=width<size>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

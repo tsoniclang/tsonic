@@ -1,0 +1,1 @@
+import { each } from "./native"; export function run(value: Slice<uint8>): void { each(i => { const byte = value[i]; }); }

@@ -1,0 +1,1 @@
+export function run(text: string): string | null { const bytes = text.toBytes(); return bytes.count === text.byteCount ? string.fromBytes(bytes) : null; }

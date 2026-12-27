@@ -1,0 +1,1 @@
+export async function run(items: owned<int32[]>, task: owned<Task<void>>): Task<int32> { let sum: int32 = 0; for (const item of items) sum = sum + item; await move(task); return sum; }

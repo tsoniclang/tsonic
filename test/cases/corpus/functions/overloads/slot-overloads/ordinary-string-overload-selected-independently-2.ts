@@ -1,0 +1,2 @@
+const picked=choose("tag");function choose(label:string):uint32{return uint32(4);}function choose<Signed extends comptime<int32>>():uint32{return uint32(1);}function choose<Unsigned extends comptime<uint32>>():uint32{return uint32(2);}function choose<Flag extends comptime<boolean>>():uint32{return uint32(3);}export function main(): void {}
+export function readPicked():uint32{return picked;}

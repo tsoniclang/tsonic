@@ -1,0 +1,1 @@
+type Id<T> = T; function convert(value:Id<int64>):int32 {return int32(value);}export function main(): void {}

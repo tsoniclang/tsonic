@@ -1,0 +1,1 @@
+function label(): string { return "prefix\qtail";}export function main(): void {}

@@ -1,0 +1,1 @@
+function take(input:int32,writer:mut<int32>):borrow<int32,input>{return input;}function run(flag:boolean):void{let value=4;take(flag?value:value,value);}export function main(): void {}

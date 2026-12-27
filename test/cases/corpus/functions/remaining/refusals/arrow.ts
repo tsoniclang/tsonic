@@ -1,0 +1,1 @@
+export function run(): void { const f = (...v: Slice<int32>) => 1; }

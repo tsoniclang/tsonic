@@ -1,0 +1,1 @@
+export function run(x: (int32 | null)[], i: uint32): void { switch (x[i]) { case null: ; default: ; } }

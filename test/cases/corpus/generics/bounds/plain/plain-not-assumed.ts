@@ -1,0 +1,1 @@
+class A<T> implements Plain{x:T;constructor(v:owned<T>){this.x=move(v);}}export function main():void{}

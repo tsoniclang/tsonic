@@ -1,0 +1,1 @@
+function f(value: () =>): void {}export function main(): void {}

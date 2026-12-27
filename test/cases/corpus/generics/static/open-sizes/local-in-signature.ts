@@ -1,0 +1,1 @@
+export function read(): int32[size] { const size = 2; return [3,4]; }

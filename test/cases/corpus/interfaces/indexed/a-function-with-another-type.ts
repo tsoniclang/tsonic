@@ -1,0 +1,1 @@
+class Bag implements Indexed<int32> { value: string; constructor() { this.value = ""; } count(): int32 { return 0; } at(position: uint32): borrow<string, this> { return this.value; } }

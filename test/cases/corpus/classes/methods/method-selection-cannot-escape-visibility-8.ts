@@ -1,0 +1,1 @@
+class A<T>{use(this:A<string>):void{}}export function main(): void {}

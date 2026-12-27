@@ -1,0 +1,1 @@
+export function run(o: mut<() => int32>): void { const n = new Shared<int32>(1); let g = () => n.value; [o] = [move(g)]; }

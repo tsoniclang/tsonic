@@ -1,0 +1,1 @@
+class Box{value:int32;constructor(){this.value=1;}read(this:Box):void{const get=():int32=>this.value;}}export function main(): void {}

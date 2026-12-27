@@ -1,0 +1,1 @@
+function f<N extends comptime<uint32,int32>>():void{}export function main(): void {}

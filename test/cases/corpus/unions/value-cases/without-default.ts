@@ -1,0 +1,1 @@
+export function run(a: int32): int32 { switch (a) { case 1: return 1; case 2: return 2; } return 0; }

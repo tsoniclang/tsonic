@@ -1,0 +1,1 @@
+export function f(): uint32 { return comptime(comptime(2)); }

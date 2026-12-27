@@ -1,0 +1,1 @@
+class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function plain(packet: Packet):int32 {return move(packet.value);}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { const n = 2; return ~n ** 2; }

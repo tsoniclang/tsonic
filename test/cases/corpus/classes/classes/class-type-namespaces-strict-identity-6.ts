@@ -1,0 +1,1 @@
+class Box<T> {} type T = Box;export function main(): void {}

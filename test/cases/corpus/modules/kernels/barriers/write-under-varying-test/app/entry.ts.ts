@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; export function run(): void { each(i => { let wait = false; if (i === 0) wait = true; if (wait) sync(); }); }

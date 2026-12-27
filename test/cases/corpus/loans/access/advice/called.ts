@@ -1,0 +1,1 @@
+class G { all: int32[]; constructor() { this.all = [1]; } cell(this: mut<G>): mut<int32> { return this.all[0]; } } export function f(g: mut<G>): void { g.cell() = 5; }

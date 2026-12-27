@@ -1,0 +1,1 @@
+export async function run(items: owned<int32[]>): Task<void> { for await (const n of items) {} }

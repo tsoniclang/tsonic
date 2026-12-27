@@ -1,0 +1,1 @@
+type A<T>=Twice<A,T>;type Twice<F extends typefn<1>, T> = F<F<T>>;export function main(): void {}

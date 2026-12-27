@@ -1,0 +1,1 @@
+class Copyable{}function clone<T extends Copyable>(value:T):T{return copy(value);}export function main(): void {}

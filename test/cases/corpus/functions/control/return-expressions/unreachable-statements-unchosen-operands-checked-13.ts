@@ -1,0 +1,1 @@
+function bad(x:string):boolean {return x === 's' 'other';}export function main(): void {}

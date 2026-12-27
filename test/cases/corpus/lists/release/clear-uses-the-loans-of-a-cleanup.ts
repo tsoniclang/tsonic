@@ -1,0 +1,2 @@
+class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } @drop close(this: mut<View>): void { const empty = this.text === ""; } }
+export function run(): void { let s = "x"; let all: View[] = [new View(s)]; s = "y"; all.clear(); }

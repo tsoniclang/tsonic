@@ -1,0 +1,1 @@
+export function run(): int32 { let n: int32 = 0; rows: for (let i: int32 = 0; i < 4; i += 1) { for (let j: int32 = 0; j < 4; j += 1) { if (j === 2) continue rows; if (i === 3) break rows; n += 10 * i + j; } } return n; }

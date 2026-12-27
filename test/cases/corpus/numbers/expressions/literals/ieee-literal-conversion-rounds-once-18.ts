@@ -1,0 +1,1 @@
+function value():float32{return 3.4028236e38;}export function main(): void {}

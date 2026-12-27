@@ -1,0 +1,1 @@
+function f(...v: mut<int32[]>): void {}

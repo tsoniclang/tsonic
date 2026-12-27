@@ -1,0 +1,1 @@
+export function isSame(input:uint64):boolean{return 9007199254740993 === input;}export function main(): void {}

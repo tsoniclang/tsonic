@@ -1,0 +1,1 @@
+const out=first();function first():int32{return fail(3);}function fail(n:int32):int32{return 1/(n-3);}export function main(): void {}

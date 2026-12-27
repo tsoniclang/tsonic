@@ -1,0 +1,1 @@
+export function f(): uint32 { return copy(1) | 2; }

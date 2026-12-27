@@ -1,0 +1,1 @@
+export function run(): int32 { const [low, high] = [1, 2, 3].slice(0).split(1); return low[0]; }

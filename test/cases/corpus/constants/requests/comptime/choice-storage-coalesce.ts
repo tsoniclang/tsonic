@@ -1,0 +1,1 @@
+export function run(): int32 { const r = comptime(copy(1 ?? null)); return r ?? 2; }

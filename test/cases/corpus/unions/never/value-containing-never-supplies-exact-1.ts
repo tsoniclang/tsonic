@@ -1,0 +1,1 @@
+class Box<T>{}function fail():never{while(true){}}function accept<T>(item:Box<T>):void{}function receive<T>(item:()=>T):void{}function apply<F extends typefn<1>,T>(item:F<T>):void{}function run():void{const item=new Box<never>();accept(item);accept<never>(item);receive(fail);receive<never>(fail);apply<Box>(item);apply<Box,never>(item);}export function main(): void {}

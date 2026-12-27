@@ -1,0 +1,1 @@
+class Row { size: int32; constructor(size: int32) { this.size = size; } } function at(row: Row, other: int32 | null): borrow<int32> { return row.size; } export function f(): void {}

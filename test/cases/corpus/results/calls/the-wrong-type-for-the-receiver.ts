@@ -1,0 +1,2 @@
+class Box<T extends ImplicitlyCopyable> { private v: T; constructor(v: T) { this.v = v; } go(o: Box<int32>): boolean { return o.b("a"); } private b(x: T) { return this.go(new Box<int32>(1)); } }
+export function run(): int32 { return 1; }

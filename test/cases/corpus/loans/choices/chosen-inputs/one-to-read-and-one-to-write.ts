@@ -1,0 +1,1 @@
+class Both { read: borrow<int32, a>; write: mut<int32, b>; constructor(a: int32, b: mut<int32>) { this.read = a; this.write = b; } } function join(place: mut<int32>, value: int32): Both { while (true) {} } export function f(): void {}

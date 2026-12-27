@@ -1,0 +1,1 @@
+function restored(flag:boolean):void{let value:int32=1;for(;flag;value=1){move(value);}}export function main(): void {}

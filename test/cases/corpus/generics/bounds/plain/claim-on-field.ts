@@ -1,0 +1,1 @@
+class A implements Plain{x:boolean;constructor(){this.x=false;}}export function main():void{}

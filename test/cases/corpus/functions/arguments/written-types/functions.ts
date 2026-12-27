@@ -1,0 +1,1 @@
+function f(a: (n: int32) => int32): void {} export function g(): void { f((s: string): string => s); }

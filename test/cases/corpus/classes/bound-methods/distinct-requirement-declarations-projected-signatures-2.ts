@@ -1,0 +1,1 @@
+interface A{f<V>(value:V):void;}interface B{f<W>(other:W):void;}function use<X extends B&A>(item:X):void{item.f(true);}export function main(): void {}

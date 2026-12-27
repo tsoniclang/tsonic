@@ -1,0 +1,1 @@
+export function f(way: int32): float64 { let s: float64 = 0; for (let i = 0; i < 2; i += 1) { try { s = s * 10 + 1; if (way === 1) break; if (way === 2) continue; if (way === 3) return s * 10 + 5; s = s * 10 + 2; } finally { s = s * 10 + 3; } s = s * 10 + 4; } return s; }

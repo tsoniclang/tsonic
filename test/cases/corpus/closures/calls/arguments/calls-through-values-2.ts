@@ -1,0 +1,2 @@
+class H { k: (x: int32) => int32; constructor(k: owned<(x: int32) => int32>) { this.k = move(k); } }
+export function f(a: int32): int32 { const b = a + 0; const h = new H(move((x: int32): int32 => x * b)); const k: borrow<(x: int32) => int32> = h.k; return h.k(2) * 10 + k(1); }

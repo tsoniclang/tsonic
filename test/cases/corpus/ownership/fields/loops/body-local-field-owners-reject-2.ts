@@ -1,0 +1,1 @@
+class Box{value:int32;constructor(value:int32){this.value=value;}}function continued():void{let again:boolean=true;while(again){let cell=new Box(1);move(cell.value);again=false;continue;}}export function main(): void {}

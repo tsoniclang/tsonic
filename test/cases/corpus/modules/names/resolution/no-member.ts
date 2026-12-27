@@ -1,0 +1,1 @@
+class Limits {} function visit(x: uint8[Limits.width]): void {}

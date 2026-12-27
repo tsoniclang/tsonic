@@ -1,0 +1,1 @@
+const external:uint32=4;function read(values:int32[4]):void{const first=external;const second=first;values[second];}export function main(): void {}

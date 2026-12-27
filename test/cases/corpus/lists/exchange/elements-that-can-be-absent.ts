@@ -1,0 +1,1 @@
+export function run(): int32 { let a: (int32 | null)[] = [null, 4]; a.exchange(0, 1); return (a[0] ?? 0) * 10 + (a[1] ?? 7); }

@@ -1,0 +1,1 @@
+export function run(n: uint8): void { const a = [300, n]; }

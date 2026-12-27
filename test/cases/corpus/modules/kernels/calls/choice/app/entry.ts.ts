@@ -1,0 +1,1 @@
+import { each } from "./native"; function named(i: uint32): void {} function other(i: uint32): void {} export function run(flag: boolean): void { each(flag ? named : other); }

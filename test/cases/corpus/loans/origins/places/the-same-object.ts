@@ -1,0 +1,2 @@
+class B { all: int32[]; constructor() { this.all = []; } add(this: mut<B>, n: int32): mut<B> { this.all.add(n); return this; } }
+export function run(a: int32): uint32 { let b = new B(); b.add(a).add(2).add(3); return b.all.count; }

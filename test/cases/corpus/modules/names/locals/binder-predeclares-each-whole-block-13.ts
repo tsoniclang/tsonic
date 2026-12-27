@@ -1,0 +1,1 @@
+class Item{}export function main():void{let x:string=true;}

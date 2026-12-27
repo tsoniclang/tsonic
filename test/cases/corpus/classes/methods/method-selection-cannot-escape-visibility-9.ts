@@ -1,0 +1,1 @@
+class A{use():void{}use():void{}}export function main(): void {}

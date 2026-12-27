@@ -1,0 +1,1 @@
+export declare function take<T>(x: owned<T>): void;

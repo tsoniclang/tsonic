@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } export function f(b: owned<Box>): void { let x = move(b); replace(x, move(x)); }

@@ -1,0 +1,1 @@
+const value=pick<9223372036854775808>();function pick<N extends comptime<int64>>():int64{return N;}export function main(): void {}

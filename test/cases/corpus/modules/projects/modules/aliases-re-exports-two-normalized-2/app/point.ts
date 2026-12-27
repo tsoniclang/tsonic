@@ -1,0 +1,1 @@
+export type Value = boolean; export function evaluate(): Value { return true; }

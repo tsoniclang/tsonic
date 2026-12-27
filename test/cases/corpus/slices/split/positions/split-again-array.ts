@@ -1,0 +1,3 @@
+function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }
+function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }
+export function run(): int32 { let xs: int32[4] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(1); let [mid, end]: mut<Slice<int32>> = high.split(1); end[0] = 7; mid[0] = 8; low[0] = 9; end[1] = mid[0]; return total(xs); }

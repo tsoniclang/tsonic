@@ -1,0 +1,1 @@
+type Id<T> = T; function convert(value:Id<uint64>):uint16 {return value;}export function main(): void {}

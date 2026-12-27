@@ -1,0 +1,1 @@
+export function run(): uint32 { const a: int32[] = []; const n = new int32[0](); const b = [...a, ...a, ...n]; const c = [...a, 1]; return b.count * 10 + c.count; }

@@ -1,0 +1,1 @@
+export function run(n: int32): string { try { if (n < 0) throw new Error("negative"); return "fine"; } catch (error) { return error.message; } }

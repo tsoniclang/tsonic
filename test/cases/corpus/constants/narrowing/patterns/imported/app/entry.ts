@@ -1,0 +1,1 @@
+import { low, high } from "./sizes.js"; export function run(): int32 { return low * 10 + high; }

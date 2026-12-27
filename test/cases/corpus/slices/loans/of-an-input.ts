@@ -1,0 +1,1 @@
+export function run(data: mut<Slice<int32>>): int32 { const first: borrow<int32> = data[0]; data[1] = 2; return first; }

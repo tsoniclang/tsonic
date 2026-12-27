@@ -1,0 +1,1 @@
+export const f = (n: int32) => n;

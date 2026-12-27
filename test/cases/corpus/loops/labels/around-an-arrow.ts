@@ -1,0 +1,1 @@
+export function run(): int32 { a: while (true) { const f = (): void => { break a; }; f(); } return 1; }

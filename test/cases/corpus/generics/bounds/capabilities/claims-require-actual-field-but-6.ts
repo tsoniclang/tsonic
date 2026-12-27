@@ -1,0 +1,1 @@
+class Holder<T> implements Copyable{item:T|null;constructor(){this.item=null;}}export function main(): void {}

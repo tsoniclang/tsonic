@@ -1,0 +1,1 @@
+export function run<T>(row: owned<T | null>): void { if (row === null) return; }

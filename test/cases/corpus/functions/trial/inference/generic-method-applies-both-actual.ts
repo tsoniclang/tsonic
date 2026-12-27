@@ -1,0 +1,1 @@
+class Box<T>{map<U>(value:U, op:(x:T,y:U)=>origins<U,y>):void{}}function run(b:Box<boolean>,token:int8):void{b.map(token,(flag,arg)=>flag?arg:int8(2));}export function main(): void {}

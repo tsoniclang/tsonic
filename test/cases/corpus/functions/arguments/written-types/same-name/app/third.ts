@@ -1,0 +1,1 @@
+export class Item {} export function take(a: Item): void {}

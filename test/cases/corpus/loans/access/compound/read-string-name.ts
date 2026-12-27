@@ -1,0 +1,1 @@
+export function run():string{let x:string="ab";x+=x;return x;}

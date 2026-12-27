@@ -1,0 +1,1 @@
+function broken():int32{let value:int32=1;while(true){move(value);break;}return value;}export function main(): void {}

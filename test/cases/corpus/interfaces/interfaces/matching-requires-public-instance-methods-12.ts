@@ -1,0 +1,1 @@
+interface Equal{compare(other:this):boolean;}type Illegal=Equal;export function main(): void {}

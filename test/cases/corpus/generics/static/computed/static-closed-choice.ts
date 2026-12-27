@@ -1,0 +1,1 @@
+export function run(): uint32 { const big = false; const k = big ? 2 : 5; const a = new int32[k](); let total: uint32 = 0; for (const x of a) total += 1; return total; }

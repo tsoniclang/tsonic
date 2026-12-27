@@ -1,0 +1,1 @@
+class A {} export function run():void{const x:{n:int32}={...new A()};}

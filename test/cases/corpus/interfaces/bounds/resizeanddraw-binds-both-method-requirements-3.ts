@@ -1,0 +1,6 @@
+interface Drawable {draw():int32;}
+interface Resizable {resize(this:mut<this>,size:uint32):void;}
+function resizeAndDraw<T extends Drawable>(item:mut<T>):int32 {
+    item.resize(4);
+    return item.draw();
+}export function main(): void {}

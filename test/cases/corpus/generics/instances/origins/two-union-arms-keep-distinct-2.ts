@@ -1,0 +1,1 @@
+function accept<T>(fn:((x:T,y:T)=>borrow<T,y>)|((x:T,y:T)=>borrow<T,x>)):void{}function first(x:int8,y:int8):borrow<int8,x>{return x;}function run():void{accept(first);}export function main(): void {}

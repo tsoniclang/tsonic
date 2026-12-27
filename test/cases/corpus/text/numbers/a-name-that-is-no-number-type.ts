@@ -1,0 +1,1 @@
+export function run(): boolean { return boolean.parse("true") ?? false; }

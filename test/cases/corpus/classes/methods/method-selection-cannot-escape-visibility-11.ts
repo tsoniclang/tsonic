@@ -1,0 +1,1 @@
+class A<T>{static use(x:T):void{}}export function main(): void {}

@@ -1,0 +1,1 @@
+import { each } from "./native"; function touch<T>(x: T): void {} export function run(v: uint32): void { const add = (x: uint32): uint32 => x + v; each(i => touch(add(i))); }

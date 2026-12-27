@@ -1,316 +1,89 @@
 {
-  "rules": [
-    {
-      "rule": "a choice of two classes fits a parameter with their interface",
-      "cases": [
-        {
-          "name": "choice-parameter-1",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t<T>(s: T): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : new B()); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-2",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: A | B): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : new B()); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "CALL04", "at": "t(b ? new A() : new B())", "start": 263, "end": 287, "related": [{ "at": "t", "start": 184, "end": 185 }] }
-          ]
-        },
-        {
-          "name": "choice-parameter-3",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : new A()); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-4",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : (b ? new B() : new A())); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-5",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S, n: int32): int32 { return 1; }",
-            "function t(s: S, n: boolean): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : new B(), true); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 2 }, { "call": "f", "with": [false], "gives": 2 }]
-        },
-        {
-          "name": "choice-parameter-6",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function g(): A | null { return null; }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(): int32 { return t(g() ?? new B()); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-7",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t((b ? new A() : null) ?? new B()); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-8",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t((b ? new A() : new B()) ?? new B()); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "BODY03", "at": "new B()", "start": 280, "end": 287, "related": [{ "at": "new A()", "start": 270, "end": 277 }] }
-          ]
-        },
-        {
-          "name": "choice-parameter-9",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "function t(s: S | null): int32 { return 1; }",
-            "function t<T>(s: T, n: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : null); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-10",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "function t(s: S | null): int32 { return 1; }",
-            "function t<T>(s: T): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : null); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 2 }, { "call": "f", "with": [false], "gives": 2 }]
-        },
-        {
-          "name": "choice-parameter-11",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "function t(s: S | null): int32 { return 1; }",
-            "function t(s: A | null): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : null); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 2 }, { "call": "f", "with": [false], "gives": 2 }]
-        },
-        {
-          "name": "choice-parameter-12",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "function t(s: S | null): int32 { return 1; }",
-            "function t(s: S | int32 | null): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : null); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "CALL04", "at": "t(b ? new A() : null)", "start": 228, "end": 249, "related": [{ "at": "t", "start": 138, "end": 139 }] }
-          ]
-        },
-        {
-          "name": "choice-parameter-13",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t((b ? new A() : new B())); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-14",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: owned<S>): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { const x = new A(); const y = new B(); return t(b ? move(x) : move(y)); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-15",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { const x = new A(); const y = new B(); return t(b ? x : y); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-16",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "class Q { constructor(s: S) {} }",
-            "export function f(b: boolean): void { const q = new Q(b ? new A() : new B()); }"
-          ],
-          "library": true,
-          "accepted": ["f"]
-        },
-        {
-          "name": "choice-parameter-17",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S, r: S): int32 { return 1; }",
-            "function t(s: S, r: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : new B(), b ? new B() : new A()); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-18",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class K implements S { area(): int32 { return 1; } @finish done(this: owned<K>): void {} }",
-            "function t(s: owned<S>): int32 { return 1; }",
-            "function t(s: int32): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? new A() : new K()); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "FINISH02", "at": "new K()", "start": 324, "end": 331, "related": [{ "at": "S", "start": 103, "end": 104 }] }
-          ]
-        },
-        {
-          "name": "choice-parameter-19",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "function t(s: S | int32 | null): int32 { return 1; }",
-            "function t(s: string): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? (b ? new A() : int32(3)) : (b ? null : new B())); }"
-          ],
-          "library": true,
-          "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
-        },
-        {
-          "name": "choice-parameter-20",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class N {}",
-            "function t(s: S | int32 | null): int32 { return 1; }",
-            "function t(s: string): int32 { return 2; }",
-            "export function f(b: boolean): int32 { return t(b ? (b ? new A() : int32(3)) : (b ? null : new N())); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "CALL03", "at": "new N()", "start": 282, "end": 289, "related": [{ "at": "s: S | int32 | null", "start": 106, "end": 125 }] }
-          ]
-        },
-        {
-          "name": "choice-parameter-21",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "class V { static [operators.add](a: V, b: S): int32 { return 1; } static [operators.add](a: V, b: int32): int32 { return 2; } }",
-            "export function f(b: boolean): int32 { return new V() + (b ? new A() : new B()); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "BODY03", "at": "new B()", "start": 336, "end": 343, "related": [{ "at": "new A()", "start": 326, "end": 333 }] }
-          ]
-        },
-        {
-          "name": "choice-parameter-22",
-          "source": [
-            "interface S { area(): int32; }",
-            "class A implements S { area(): int32 { return 1; } }",
-            "class B implements S { area(): int32 { return 2; } }",
-            "class V { static [operators.add](a: V, b: S): int32 { return 1; } }",
-            "export function f(b: boolean): int32 { return new V() + (b ? new A() : new B()); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "BODY03", "at": "new B()", "start": 276, "end": 283, "related": [{ "at": "new A()", "start": 266, "end": 273 }] }
-          ]
-        }
-      ]
-    }
-  ]
+  "rules": [{
+    "rule": "a choice of two classes fits a parameter with their interface",
+    "cases": [
+      {
+        "name": "choice-parameter-1", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-2", "library": true,
+        "refused": [{ "code": "CALL04", "at": "t(b ? new A() : new B())", "start": 263, "end": 287, "related": [{ "at": "t", "start": 184, "end": 185 }] }]
+      },
+      {
+        "name": "choice-parameter-3", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-4", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-5", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 2 }, { "call": "f", "with": [false], "gives": 2 }]
+      },
+      { "name": "choice-parameter-6", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 1 }] },
+      {
+        "name": "choice-parameter-7", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-8", "library": true,
+        "refused": [{ "code": "BODY03", "at": "new B()", "start": 280, "end": 287, "related": [{ "at": "new A()", "start": 270, "end": 277 }] }]
+      },
+      {
+        "name": "choice-parameter-9", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-10", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 2 }, { "call": "f", "with": [false], "gives": 2 }]
+      },
+      {
+        "name": "choice-parameter-11", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 2 }, { "call": "f", "with": [false], "gives": 2 }]
+      },
+      {
+        "name": "choice-parameter-12", "library": true,
+        "refused": [{ "code": "CALL04", "at": "t(b ? new A() : null)", "start": 228, "end": 249, "related": [{ "at": "t", "start": 138, "end": 139 }] }]
+      },
+      {
+        "name": "choice-parameter-13", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-14", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-15", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      { "name": "choice-parameter-16", "library": true, "accepted": ["f"] },
+      {
+        "name": "choice-parameter-17", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-18", "library": true,
+        "refused": [{ "code": "FINISH02", "at": "new K()", "start": 324, "end": 331, "related": [{ "at": "S", "start": 103, "end": 104 }] }]
+      },
+      {
+        "name": "choice-parameter-19", "library": true, "accepted": ["f"],
+        "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 1 }]
+      },
+      {
+        "name": "choice-parameter-20", "library": true,
+        "refused": [{ "code": "CALL03", "at": "new N()", "start": 282, "end": 289, "related": [{ "at": "s: S | int32 | null", "start": 106, "end": 125 }] }]
+      },
+      {
+        "name": "choice-parameter-21", "library": true,
+        "refused": [{ "code": "BODY03", "at": "new B()", "start": 336, "end": 343, "related": [{ "at": "new A()", "start": 326, "end": 333 }] }]
+      },
+      {
+        "name": "choice-parameter-22", "library": true,
+        "refused": [{ "code": "BODY03", "at": "new B()", "start": 276, "end": 283, "related": [{ "at": "new A()", "start": 266, "end": 273 }] }]
+      }
+    ]
+  }]
 }

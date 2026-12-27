@@ -1,0 +1,1 @@
+export type { uint32 as Size };

@@ -1,0 +1,1 @@
+class A{x:boolean;constructor(){this.x=true;} f():void{this.x=false;}}export function main(): void {}

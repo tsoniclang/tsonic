@@ -1,0 +1,1 @@
+function run(x:mut<int32|null>):int32{while(x===null)x=1;return x;}export function main(): void {}

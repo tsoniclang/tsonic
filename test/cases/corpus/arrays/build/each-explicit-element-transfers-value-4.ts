@@ -1,0 +1,1 @@
+function touch(first:mut<uint32>,second:uint32[1]):void{}function run(value:mut<uint32>):void{touch(value,[value]);}export function main(): void {}

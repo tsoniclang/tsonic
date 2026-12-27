@@ -1,0 +1,1 @@
+export function run(): int32 { const p = { x: 1 }; const c = { r: 2, g: 3 }; const b = { ...p, ...c }; return b.x * 100 + b.r * 10 + b.g; }

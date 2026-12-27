@@ -1,0 +1,1 @@
+export const [size]: (int32 | null)[] = [3];

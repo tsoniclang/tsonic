@@ -1,0 +1,1 @@
+class A { constructor(a: int32) { } private constructor(b: int32) { } }

@@ -1,0 +1,2 @@
+class Work { constructor() {} @finish end(this: owned<Work>): void {} }
+export function run(w: owned<Work | null>, b: boolean): void { if (b) { if (w === null) return; } else if (w === null) return; move(w).end(); }

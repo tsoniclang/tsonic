@@ -1,0 +1,1 @@
+class A {} export function f(): void { A.make(); int32.from("a"); }

@@ -1,0 +1,1 @@
+export function rejoin(x: int32 | null): int32 { if (x !== null) {} else {} return x; }

@@ -1,0 +1,12 @@
+function next(count:mut<uint32>):uint32 {
+    const result=count;
+    count+=1;
+    return result;
+}
+export function run(i:uint32):int32 {
+    let count:uint32=0;
+    let row:int32[3]=[2,3,4];
+    row[next(count)] += 8;
+    const proof=Index.from<3>(i);
+    return proof===null ? -1 : row[proof]*10 + int32(count);
+}

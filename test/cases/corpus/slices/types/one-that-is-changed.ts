@@ -1,0 +1,2 @@
+function fill(data: mut<Slice<int32>>, value: int32): void { for (let i: uint32 = 0; i < data.count; i += 1) { data[i] = value; } }
+export function run(): int32 { let fixed: int32[3] = [1, 2, 3]; let list: int32[] = [10, 20]; fill(fixed, 5); fill(list.slice(1), 7); return fixed[2] + list[0] + list[1]; }

@@ -1,0 +1,2 @@
+function ask(n: int32): boolean { if (n === 2) throw new Error("no"); return true; }
+export function run(): int32 { let n: int32 = 0; try { do { n += 1; } while (ask(n)); } catch { return n; } return -1; }

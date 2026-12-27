@@ -1,0 +1,1 @@
+export function run(items: Indexed<int32> | null): int32 { let all: int32 = 0; if (items !== null) for (const item of items) all = all + item; return all; }

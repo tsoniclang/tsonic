@@ -1,0 +1,1 @@
+export declare function tile(s: string): uint32;

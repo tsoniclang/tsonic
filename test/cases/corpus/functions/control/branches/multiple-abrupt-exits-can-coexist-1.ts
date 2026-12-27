@@ -1,0 +1,1 @@
+function f(left:boolean,right:boolean):void{if(left)return;if(right)stop();}function stop():never{return stop();}export function main(): void {}

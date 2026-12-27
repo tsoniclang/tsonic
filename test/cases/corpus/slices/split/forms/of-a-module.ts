@@ -1,0 +1,1 @@
+const xs: int32[3] = [1, 2, 3]; const [a, b] = xs.split(1); export function run(): int32 { return a[0]; }

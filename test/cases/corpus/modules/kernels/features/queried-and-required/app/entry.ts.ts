@@ -1,0 +1,1 @@
+import { each, supports, wide } from "./native"; export function run(x: uint32): void { each(i => { if (supports("wide")) wide(i + x); }); }

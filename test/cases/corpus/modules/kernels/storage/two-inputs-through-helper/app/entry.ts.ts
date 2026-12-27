@@ -1,0 +1,1 @@
+import { each, Memory, read } from "./native"; function pick(a: Memory, b: Memory, i: uint32): Memory { if (i === 0) return a; return b; } export function run(left: Memory, right: Memory): void { each(i => { read(pick(left, right, i)); }); }

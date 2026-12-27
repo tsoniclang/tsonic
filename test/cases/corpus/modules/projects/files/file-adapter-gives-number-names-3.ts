@@ -1,0 +1,1 @@
+function id(x:int32):int32 {return x;} export function main():void {}

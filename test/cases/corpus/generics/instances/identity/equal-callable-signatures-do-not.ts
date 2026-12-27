@@ -1,0 +1,1 @@
+class R<T>{first():void{this.second();}second():void{this.first();}}function start(a:R<boolean>,b:R<int32>):void{b.first();a.first();b.first();}type Domain=R<int32>|R<boolean>;export function main(): void {}

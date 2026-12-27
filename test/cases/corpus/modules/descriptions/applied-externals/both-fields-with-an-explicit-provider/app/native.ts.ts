@@ -1,0 +1,2 @@
+export class Pair<T, U> { first: origins<T, first>; second: origins<U, second>; constructor(first: owned<T>, second: owned<U>) { this.first = move(first); this.second = move(second); } }
+export declare function pair<T>(x: owned<T>): origins<Pair<T, T>, x>;

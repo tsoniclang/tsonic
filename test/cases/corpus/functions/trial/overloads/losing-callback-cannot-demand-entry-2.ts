@@ -1,0 +1,1 @@
+function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function sink<T>(value:T):void{}function run():boolean{return choose(input=>{sink(input);return !input;});}export function main(): void {}

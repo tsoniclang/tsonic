@@ -1,0 +1,1 @@
+class X<N extends comptime<int8>> {} export function f(x: X<-1>): int32 { return x; }

@@ -1,0 +1,1 @@
+class A { x: boolean; y: boolean; constructor() { this.x = true; this.y = comptime(this.x); } }

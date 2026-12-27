@@ -1,0 +1,1 @@
+function f<T extends int8 | uint8 | float64>(x: T): T { return 300; }

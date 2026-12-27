@@ -1,0 +1,2 @@
+function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { const z = copy(all[0] ?? y); all[0] = y; return 3; }
+export function run(): int32 { let p: int32[] = [1, 2]; const r=f<int32>(p, 4);return 10*r+p[0]; }

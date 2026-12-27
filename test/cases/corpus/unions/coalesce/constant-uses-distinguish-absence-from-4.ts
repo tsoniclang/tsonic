@@ -1,0 +1,1 @@
+function f():void{if(('' ?? 'x') !== '')return;}export function main(): void {}

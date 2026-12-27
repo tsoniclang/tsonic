@@ -1,0 +1,1 @@
+export function run(): void { let l = [1, 2]; l.insert(0, 1); }

@@ -1,0 +1,1 @@
+export function run(): boolean { let first = ""; let second = ""; try { try { throw new Error("a"); } catch (error) { first = error.message; throw move(error); } finally { second = "b"; } } catch (error) { return first === error.message && second === "b"; } }

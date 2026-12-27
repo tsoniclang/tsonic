@@ -1,0 +1,1 @@
+export function run(): int32 { let a: int32[] = [1, 2]; a.insert(a.count - 1, a[0] + 6); return a[0] * 100 + a[1] * 10 + a[2]; }

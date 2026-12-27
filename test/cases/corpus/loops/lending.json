@@ -4,247 +4,82 @@
       "rule": "The source is lent until the loop is left",
       "cases": [
         {
-          "name": "loop-source-fails-once",
-          "source": "export function run(items: mut<int32[]>): int32 { for (const item of items) { items.clear(); return item; } return 0; }",
-          "library": true,
-          "refused": [
-            {"code": "LOAN02", "at": "items", "start": 78, "end": 83, "related": [{"at": "items", "start": 69, "end": 74}]}
-          ]
+          "name": "loop-source-fails-once", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 78, "end": 83, "related": [{ "at": "items", "start": 69, "end": 74 }] }]
         },
         {
-          "name": "loop-source-and-independent-reader",
-          "source": "export function run(items: mut<int32[]>): int32 { const a: borrow<int32> = items[0]; for (const item of items) { items.clear(); return item + a; } return 0; }",
-          "library": true,
-          "refused": [
-            {"code": "LOAN02", "at": "items", "start": 113, "end": 118, "related": [{"at": "items", "start": 104, "end": 109}]},
-            {"code": "LOAN02", "at": "a", "start": 142, "end": 143, "related": [{"at": "const a: borrow<int32> = items[0];", "start": 50, "end": 84}]}
-          ]
+          "name": "loop-source-and-independent-reader", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 113, "end": 118, "related": [{ "at": "items", "start": 104, "end": 109 }] }, { "code": "LOAN02", "at": "a", "start": 142, "end": 143, "related": [{ "at": "const a: borrow<int32> = items[0];", "start": 50, "end": 84 }] }]
         },
         {
-          "name": "the-list-grows-inside",
-          "source": "export function run(items: mut<int32[]>): void { for (const item of items) items.add(1); }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 75, "end": 80, "related": [{ "at": "items", "start": 68, "end": 73 }] }
-          ]
+          "name": "the-list-grows-inside", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 75, "end": 80, "related": [{ "at": "items", "start": 68, "end": 73 }] }]
         },
         {
-          "name": "an-item-is-added-again",
-          "source": "export function run(items: mut<int32[]>): void { for (const item of items) items.add(item); }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 75, "end": 80, "related": [{ "at": "items", "start": 68, "end": 73 }] }
-          ]
+          "name": "an-item-is-added-again", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 75, "end": 80, "related": [{ "at": "items", "start": 68, "end": 73 }] }]
         },
         {
-          "name": "the-list-is-cleared-inside",
-          "source": "export function run(): void { let items: int32[] = [1]; for (const item of items) { items.clear(); } }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 84, "end": 89, "related": [{ "at": "items", "start": 75, "end": 80 }] }
-          ]
+          "name": "the-list-is-cleared-inside", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 84, "end": 89, "related": [{ "at": "items", "start": 75, "end": 80 }] }]
         },
         {
-          "name": "an-element-is-stored-inside",
-          "source": "export function run(items: mut<int32[3]>): void { for (const item of items) items[0] = 1; }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items[0]", "start": 76, "end": 84, "related": [{ "at": "items", "start": 69, "end": 74 }] }
-          ]
+          "name": "an-element-is-stored-inside", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items[0]", "start": 76, "end": 84, "related": [{ "at": "items", "start": 69, "end": 74 }] }]
         },
         {
-          "name": "the-source-is-replaced-inside",
-          "source": "export function run(): void { let items: int32[] = [1]; for (const item of items) { items = [2]; } }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 84, "end": 89, "related": [{ "at": "items", "start": 75, "end": 80 }] }
-          ]
+          "name": "the-source-is-replaced-inside", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 84, "end": 89, "related": [{ "at": "items", "start": 75, "end": 80 }] }]
         },
         {
-          "name": "the-source-is-moved-inside",
-          "source": [
-            "function take(items: owned<int32[]>): void {}",
-            "export function run(): void { let items: int32[] = [1]; for (const item of items) { take(move(items)); items = []; } }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 140, "end": 145, "related": [{ "at": "items", "start": 121, "end": 126 }] },
-            { "code": "LOAN02", "at": "items", "start": 149, "end": 154, "related": [{ "at": "items", "start": 121, "end": 126 }] }
-          ]
+          "name": "the-source-is-moved-inside", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 140, "end": 145, "related": [{ "at": "items", "start": 121, "end": 126 }] }, { "code": "LOAN02", "at": "items", "start": 149, "end": 154, "related": [{ "at": "items", "start": 121, "end": 126 }] }]
         },
         {
-          "name": "the-source-is-lent-for-change-inside",
-          "source": [
-            "function change(items: mut<int32[]>): void {}",
-            "export function run(items: mut<int32[]>): void { for (const item of items) change(items); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 128, "end": 133, "related": [{ "at": "items", "start": 114, "end": 119 }] }
-          ]
+          "name": "the-source-is-lent-for-change-inside", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 128, "end": 133, "related": [{ "at": "items", "start": 114, "end": 119 }] }]
         },
         {
-          "name": "a-change-before-leaving-is-refused-too",
-          "source": "export function run(items: mut<int32[]>): void { for (const item of items) { items.add(1); break; } }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 77, "end": 82, "related": [{ "at": "items", "start": 68, "end": 73 }] }
-          ]
+          "name": "a-change-before-leaving-is-refused-too", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 77, "end": 82, "related": [{ "at": "items", "start": 68, "end": 73 }] }]
         },
         {
-          "name": "the-owner-of-the-list-is-changed-inside",
-          "source": [
-            "class Row { cells: int32[]; name: string; constructor() { this.cells = []; this.name = \"\"; } }",
-            "export function run(row: mut<Row>): void { for (const cell of row.cells) { row.name = \"x\"; } for (const cell of row.cells) { row.cells = []; } }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "row.cells", "start": 220, "end": 229, "related": [{ "at": "row.cells", "start": 207, "end": 216 }] }
-          ]
+          "name": "the-owner-of-the-list-is-changed-inside", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "row.cells", "start": 220, "end": 229, "related": [{ "at": "row.cells", "start": 207, "end": 216 }] }]
         },
         {
-          "name": "the-item-is-not-used-after-the-change",
-          "source": [
-            "class Name { text: string; constructor(text: string) { this.text = text; } }",
-            "export function run(names: mut<Name[]>): uint32 { let count: uint32 = 0; for (const name of names) { names.clear(); if (name.text === \"a\") count = 1; } return count; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "names", "start": 178, "end": 183, "related": [{ "at": "names", "start": 169, "end": 174 }] }
-          ]
+          "name": "the-item-is-not-used-after-the-change", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "names", "start": 178, "end": 183, "related": [{ "at": "names", "start": 169, "end": 174 }] }]
         },
         {
-          "name": "two-loops-over-one-list",
-          "source": "export function run(items: mut<int32[]>): void { for (const left of items) for (const right of items) items.add(1); }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "items", "start": 102, "end": 107, "related": [{ "at": "items", "start": 68, "end": 73 }] },
-            { "code": "LOAN02", "at": "items", "start": 102, "end": 107, "related": [{ "at": "items", "start": 95, "end": 100 }] }
-          ]
+          "name": "two-loops-over-one-list", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "items", "start": 102, "end": 107, "related": [{ "at": "items", "start": 68, "end": 73 }] }, { "code": "LOAN02", "at": "items", "start": 102, "end": 107, "related": [{ "at": "items", "start": 95, "end": 100 }] }]
         },
+        { "name": "reading-inside", "library": true, "accepted": ["run"] },
+        { "name": "a-change-after-the-loop", "library": true, "accepted": ["run"] },
+        { "name": "another-list-changes-inside", "library": true, "accepted": ["run"] },
+        { "name": "a-loop-with-an-index-can-change-the-list", "library": true, "accepted": ["run"] },
         {
-          "name": "reading-inside",
-          "source": "export function run(items: int32[]): int32 { let sum: int32 = 0; for (const item of items) { sum = sum + items[0]; for (const other of items) sum = sum + other; } return sum; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "a-change-after-the-loop",
-          "source": "export function run(items: mut<int32[]>): void { for (const item of items) { if (item === 1) break; } items.add(1); }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "another-list-changes-inside",
-          "source": "export function run(items: int32[], other: mut<int32[]>): void { for (const item of items) other.add(item); }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "a-loop-with-an-index-can-change-the-list",
-          "source": "export function run(items: mut<int32[]>): void { for (let i: uint32 = 0; i < items.count; i += 1) items[i] = items[i] + 1; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "for-of-source-lent-reading-inside-change-after-observable",
-          "library": true,
-          "source": [
-            "function append(items: mut<int32[]>, value: int32): void {",
-            "    items.add(value);",
-            "}",
-            "export function run(n: int32): int32 {",
-            "    let items: int32[] = [n, n + 1];",
-            "    let sum: int32 = 0;",
-            "    for (const item of items) {",
-            "        sum = sum + item + items[0];",
-            "    }",
-            "    append(items, n + 9);",
-            "    return sum + items[2];",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3], "gives": 25}, {"call": "run", "with": [7], "gives": 45}]
+          "name": "for-of-source-lent-reading-inside-change-after-observable", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 25 }, { "call": "run", "with": [7], "gives": 45 }]
         }
       ]
     },
     {
       "rule": "A live loan across a wait needs a stable path to retained backing with no conflicting access",
       "cases": [
+        { "name": "waiting-inside", "library": true, "accepted": ["run"] },
+        { "name": "waiting-with-an-index", "library": true, "accepted": ["run"] },
+        { "name": "waiting-after-the-loop", "library": true, "accepted": ["run"] },
         {
-          "name": "waiting-inside",
-          "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(items: owned<int32[]>): Task<void> { for (const item of items) await pause(); }"
-          ],
-          "library": true,
-          "accepted": ["run"]
+          "name": "the-item-of-a-retained-slice-after-a-wait", "library": true, "accepted": ["run"], "turn": true,
+          "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
         },
+        { "name": "a-yield-inside", "library": true, "accepted": ["run"] },
+        { "name": "a-yield-with-an-index", "library": true, "accepted": ["run"] },
         {
-          "name": "waiting-with-an-index",
-          "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(items: owned<int32[]>): Task<int32> { let sum: int32 = 0; for (let i: uint32 = 0; i < items.count; i += 1) { await pause(); sum = sum + items[i]; } return sum; }"
-          ],
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "waiting-after-the-loop",
-          "source": "export async function run(items: owned<int32[]>, task: owned<Task<void>>): Task<int32> { let sum: int32 = 0; for (const item of items) sum = sum + item; await move(task); return sum; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "the-item-of-a-retained-slice-after-a-wait",
-          "source": [
-            "import { later } from \"./turn\";",
-            "class Name { text: string; constructor(text: string) { this.text = text; } }",
-            "async function pause(): Task<void> { await later(); }",
-            "async function find(names: owned<Name[]>): Task<uint32> { let count: uint32 = 0; for (const name of names.slice(1)) { await pause(); if (name.text === \"a\") count = 1; } return count; }",
-            "export async function run(): Task<uint32> { return await find([new Name(\"b\"), new Name(\"a\")]); }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "turn": true,
-          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
-        },
-        {
-          "name": "a-yield-inside",
-          "source": "export function* run(items: owned<int32[]>): Sequence<int32> { for (const item of items) yield item; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "a-yield-with-an-index",
-          "source": "export function* run(items: owned<int32[]>): Sequence<int32> { for (let i: uint32 = 0; i < items.count; i += 1) yield items[i]; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "read-a-lent-element-after-a-real-wait",
-          "library": true,
-          "source": [
-            "import { later } from \"./turn\";",
-            "class Item {",
-            "    n: int32;",
-            "    constructor(n: int32) { this.n = n; }",
-            "}",
-            "async function sum(items: owned<Item[]>): Task<int32> {",
-            "    let result: int32 = 0;",
-            "    for (const item of items) {",
-            "        await later();",
-            "        result = 10 * result + item.n;",
-            "    }",
-            "    return result;",
-            "}",
-            "export async function run(n: int32): Task<int32> {",
-            "    const items: Item[] = [new Item(n), new Item(n + 1)];",
-            "    return await sum(move(items));",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3], "gives": 34, "evaluation": "CONST03"}, {"call": "run", "with": [7], "gives": 78, "evaluation": "CONST03"}],
+          "name": "read-a-lent-element-after-a-real-wait", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 34, "evaluation": "CONST03" }, { "call": "run", "with": [7], "gives": 78, "evaluation": "CONST03" }],
           "turn": true
         }
       ]

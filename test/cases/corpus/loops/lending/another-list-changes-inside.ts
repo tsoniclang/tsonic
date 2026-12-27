@@ -1,0 +1,1 @@
+export function run(items: int32[], other: mut<int32[]>): void { for (const item of items) other.add(item); }

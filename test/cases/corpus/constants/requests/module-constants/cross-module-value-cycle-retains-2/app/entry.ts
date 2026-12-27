@@ -1,0 +1,1 @@
+import { other } from "./owner.js"; export const local:boolean = other;export function main(): void {}

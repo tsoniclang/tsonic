@@ -1,0 +1,1 @@
+function bad():void{const value=move;}export function main(): void {}

@@ -1,0 +1,1 @@
+type Bad = string export function main(): void {}

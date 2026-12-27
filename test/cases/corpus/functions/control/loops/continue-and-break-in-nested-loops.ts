@@ -1,0 +1,1 @@
+export function run(limit:int32):int32{let count:int32=0;for(let i:int32=0;i<limit;i+=1){let j:int32=0;while(true){j+=1;if(j===2)continue;if(j>3)break;count+=1;}if(i===1)continue;if(i===3)break;count+=100;}return count;}

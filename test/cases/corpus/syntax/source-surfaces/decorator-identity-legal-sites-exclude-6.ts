@@ -1,0 +1,1 @@
+function f(): void { var name = 0; }export function main(): void {}

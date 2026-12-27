@@ -1,0 +1,1 @@
+export function f(a: int32, b: int32): void { let at: borrow<int32> = a; at = b; }

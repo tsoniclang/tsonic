@@ -1,0 +1,1 @@
+function h():int32{return 1;}export function run():int32{const j=h;return (()=>comptime((()=>j())()))();}

@@ -1,0 +1,1 @@
+class Box<T> { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Box<T>>): void { if (this.n === 1) { throw new Error("x"); } } }

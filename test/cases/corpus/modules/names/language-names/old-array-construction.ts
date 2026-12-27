@@ -1,0 +1,1 @@
+export function run(): void { new FixedArray<int32, 3>(1, 2, 3); }

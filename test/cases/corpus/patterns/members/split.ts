@@ -1,0 +1,1 @@
+export function run(t: string): uint32 { return t.split(/,\s*/).count + t.split("a").count; }

@@ -1,0 +1,2 @@
+function t(b: boolean): boolean { return b; }
+export function run(): uint32 { const a: boolean = true; const b: boolean = a ? false : true; const d: boolean = comptime(t(true)); return b ? 1 : d ? 2 : 3; }

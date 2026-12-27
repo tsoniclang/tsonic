@@ -1,0 +1,1 @@
+class Map<F extends typefn<1>>{}class Wrap<T>{}function label(value:Map<Wrap>):boolean{return is<Map<_>>(value);}export function main(): void {}

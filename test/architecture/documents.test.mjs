@@ -14,7 +14,8 @@ test("all relative test imports resolve to actual inputs of the test runners", (
         for (const file of Object.keys(applicationFiles(name))) supplied.add("test/applications/" + name + "/" + file);
     }
     const paths = readdirSync("test", { recursive: true });
-    checkTestImports(paths.map(path => "test/" + path.replaceAll("\\", "/")), supplied);
+    // The imports of a case belong to its project.
+    checkTestImports(paths.map(path => "test/" + path.replaceAll("\\", "/")).filter(path => !path.startsWith("test/cases/corpus/")), supplied);
 });
 
 const root = fileURLToPath(new URL("../../", import.meta.url));

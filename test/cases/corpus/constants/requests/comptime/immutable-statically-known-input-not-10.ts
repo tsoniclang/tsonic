@@ -1,0 +1,1 @@
+function f(x:int32):int32{return x<<comptime(31+1);}export function main(): void {}

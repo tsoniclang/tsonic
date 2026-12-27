@@ -1,0 +1,1 @@
+class Dim<N extends comptime<uint32>>{}function make():Dim<3>{return new Dim<3>();}export function main(): void {}

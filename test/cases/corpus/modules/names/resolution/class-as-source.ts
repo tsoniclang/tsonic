@@ -1,0 +1,1 @@
+class Limits { static readonly width: uint32 = 3; } export function run(): uint32 { const bytes = new uint8[Limits.width](); return bytes.slice(0).count; }

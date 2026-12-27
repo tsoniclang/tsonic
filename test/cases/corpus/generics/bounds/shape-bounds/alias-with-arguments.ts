@@ -1,0 +1,1 @@
+type Item<V> = { item: V }; export function get<T extends Item<string>>(x: T): void {} export function f(a: { item: int32 }): void { get(a); }

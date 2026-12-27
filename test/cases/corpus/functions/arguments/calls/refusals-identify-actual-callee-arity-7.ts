@@ -1,0 +1,1 @@
+function take(flag:boolean):void {}function local(take: boolean):void { take(false); }export function main(): void {}

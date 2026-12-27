@@ -1,0 +1,1 @@
+function both(a:mut<int32>,b:mut<int32|null>):void{}function f(x:mut<int32|null>):void{if(x!==null)both(x,x);}export function main(): void {}

@@ -1,0 +1,1 @@
+const { p: [a, , c], q: { r } } = { p: [1, 2, 3], q: { r: 4 } }; export function run(): int32 { return a * 100 + c * 10 + r; }

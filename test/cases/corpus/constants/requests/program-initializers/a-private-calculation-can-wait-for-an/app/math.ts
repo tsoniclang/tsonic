@@ -1,0 +1,1 @@
+export const amount: int32 = 4 * 5;

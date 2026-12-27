@@ -4,88 +4,22 @@
       "rule": "A loan stored through an input can come through that input but must not depend on another local name",
       "cases": [
         {
-          "name": "keep-the-borrow-and-change-the-offset",
-          "library": true,
-          "source": [
-            "class View {",
-            "    n: borrow<int32, n>;",
-            "    offset: int32;",
-            "    constructor(n: int32, offset: int32) { this.n = n; this.offset = offset; }",
-            "}",
-            "function advance(view: mut<View>): void {",
-            "    view = new View(view.n, view.offset + 1);",
-            "}",
-            "export function run(n: int32): int32 {",
-            "    let view = new View(n, 2);",
-            "    advance(view);",
-            "    return view.n + view.offset;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [7], "gives": 10}]
+          "name": "keep-the-borrow-and-change-the-offset", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [7], "gives": 10 }]
         },
+        { "name": "through-a-local-alias", "library": true, "accepted": ["advance"] },
         {
-          "name": "through-a-local-alias",
-          "library": true,
-          "source": [
-            "class View {",
-            "    n: borrow<int32, n>;",
-            "    offset: int32;",
-            "    constructor(n: int32, offset: int32) { this.n = n; this.offset = offset; }",
-            "}",
-            "export function advance(view: mut<View>): void {",
-            "    const n: borrow<int32> = view.n;",
-            "    view = new View(n, view.offset + 1);",
-            "}"
-          ],
-          "accepted": ["advance"]
-        },
-        {
-          "name": "through-a-local-alias-loses-backing",
-          "source": [
-            "class View {",
-            "    n: borrow<int32, n>;",
-            "    offset: int32;",
-            "    constructor(n: int32, offset: int32) { this.n = n; this.offset = offset; }",
-            "}",
-            "export function advance(view: mut<View>): void {",
-            "    const n: borrow<int32> = view.offset;",
-            "    view = new View(n, view.offset + 1);",
-            "}"
-          ],
-          "library": true,
-          "refused": [
-            {"code": "ORIGIN02", "at": "new View(n, view.offset + 1)", "start": 240, "end": 268, "related": [{"at": "view: mut<View>", "start": 162, "end": 177}]}
-          ]
+          "name": "through-a-local-alias-loses-backing", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(n, view.offset + 1)", "start": 240, "end": 268, "related": [{ "at": "view: mut<View>", "start": 162, "end": 177 }] }]
         }
       ]
     },
     {
       "rule": "A public view keeps the origin of a scalar field when returned to its caller",
-      "cases": [
-        {
-          "name": "public-scalar-origin-in-returned-view",
-          "library": true,
-          "source": [
-            "class View { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }",
-            "export function view(x: int32): origins<View, x> { return new View(x); }",
-            "export function read(x: int32): int32 { return view(x).n; }"
-          ],
-          "accepted": [
-            "view",
-            "read"
-          ],
-          "calls": [
-            {
-              "call": "read",
-              "with": [
-                37
-              ],
-              "gives": 37
-            }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "public-scalar-origin-in-returned-view", "library": true, "accepted": ["view", "read"],
+        "calls": [{ "call": "read", "with": [37], "gives": 37 }]
+      }]
     }
   ]
 }

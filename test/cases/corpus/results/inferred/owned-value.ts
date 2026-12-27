@@ -1,0 +1,1 @@
+class C { n: int32; constructor(n: int32) { this.n = n; } } function make(n: int32) { return new C(n); } export function run(n: int32): int32 { return make(n).n; }

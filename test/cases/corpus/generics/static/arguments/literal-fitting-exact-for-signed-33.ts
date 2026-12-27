@@ -1,0 +1,1 @@
+const value=pick<- /* comment */ 0x10>();function pick<N extends comptime<int32>>():int32{return N;}export function main(): void {}

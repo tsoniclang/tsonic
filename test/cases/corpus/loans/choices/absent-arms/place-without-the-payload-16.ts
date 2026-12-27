@@ -1,0 +1,2 @@
+function set(b: mut<int32 | null>): void { b = 1; }
+export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; if (x !== null) return -1; const m: mut<int32 | null> = x; const p: borrow<int32> = m ?? other; set(x); return p; }

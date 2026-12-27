@@ -1,0 +1,3 @@
+class View implements Copyable { n: borrow<Shared<int32>>; constructor(n: Shared<int32>) { this.n = n; } }
+class V { f: View | null; constructor(f: owned<View | null>) { this.f = move(f); } }
+export function run<T extends Copyable>(t: owned<T>, s: owned<T>, g: (t: mut<T>) => mut<V, t>, to: (t: owned<T>) => T): void { let x = move(s); { const n = new Shared<int32>(1); let y = move(t); g(y).f = new View(n); x = to(move(y)); } const z = move(x); }

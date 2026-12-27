@@ -1,0 +1,1 @@
+interface Reader{use<T extends Copyable>(value:T):void;}class Read implements Reader{use<U extends Copyable>(value:U):void{copy(value);}}export function main(): void {}

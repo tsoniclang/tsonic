@@ -1,0 +1,1 @@
+function test(item:checked):void{}export function main(): void {}

@@ -1,0 +1,1 @@
+function mark():void{const inner:(slot:int32)=>()=>int32=outer=>()=>outer;}export function main(): void {}

@@ -1,0 +1,1 @@
+class Dim<N extends comptime<uint32>>{}type Use<F extends typefn<1>>=F<uint32>;type Bad=Use<Dim>;export function main(): void {}

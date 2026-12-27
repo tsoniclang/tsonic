@@ -1,0 +1,4 @@
+class Node<T> { next: Shared<Node<T>>[]; item: T; constructor(item: owned<T>) { this.item = move(item); this.next = []; } }
+export function run(whole: mut<Node<int32>[]>, part: mut<Shared<Node<int32>>[]>): int32 {
+    try { whole.clear(); part.clear(); return 1; } catch (e) {}
+}

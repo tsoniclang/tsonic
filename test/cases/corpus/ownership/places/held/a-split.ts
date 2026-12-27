@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs = [8, 9]; return 1; }; const [a, b] = xs.split(more()); return a[0] * 10 + b[0]; }

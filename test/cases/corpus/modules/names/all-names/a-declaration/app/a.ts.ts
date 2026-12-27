@@ -1,0 +1,1 @@
+import { C, D } from "./b.ts"; export function run(): int32 { return new C().k * 10 + new D().m; }

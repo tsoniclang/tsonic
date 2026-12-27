@@ -1,0 +1,1 @@
+export function run(code: uint32): string | null { return string.fromCode(code); }

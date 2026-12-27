@@ -1,0 +1,1 @@
+type Bad=void[0];export function main(): void {}

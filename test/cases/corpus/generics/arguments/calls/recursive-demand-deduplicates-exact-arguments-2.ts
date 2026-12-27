@@ -1,0 +1,1 @@
+class Cell<T>{}function loop<T>():void{loop<Cell<T>>();}function run():void{loop<int32>();}export function main(): void {}

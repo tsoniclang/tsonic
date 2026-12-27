@@ -1,0 +1,1 @@
+class A{} class B{use(this:A):void{}}export function main(): void {}

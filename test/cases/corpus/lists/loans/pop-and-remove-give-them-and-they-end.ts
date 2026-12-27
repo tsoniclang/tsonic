@@ -1,0 +1,2 @@
+class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+export function run(): boolean { let s = "x"; let all: View[] = [new View(s)]; const first = all.remove(0); s = "y"; return first.text === "x"; }

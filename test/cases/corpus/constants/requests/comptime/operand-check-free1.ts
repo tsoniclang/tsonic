@@ -1,0 +1,1 @@
+export function run():void{const invoke:()=>int32=()=>1;(()=>{comptime(invoke());(()=>{})()})()}

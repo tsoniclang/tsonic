@@ -1,0 +1,1 @@
+type Pair = { left: int32, left: string };

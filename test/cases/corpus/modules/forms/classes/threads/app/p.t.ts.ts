@@ -1,0 +1,1 @@
+export class A { private f: () => void; constructor(f: owned<() => void>) { this.f = f; } }

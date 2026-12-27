@@ -1,0 +1,1 @@
+export function run(items: mut<int32[]>): int32 { const seen: borrow<Indexed<int32>> = items; const one: borrow<int32> = seen.at(0); items.add(3); return one; }

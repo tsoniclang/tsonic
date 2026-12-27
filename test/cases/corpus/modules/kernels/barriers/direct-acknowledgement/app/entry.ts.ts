@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; export function run(): void { each(i => { if (i === 0) unsafe(() => sync()); }); }

@@ -1,0 +1,1 @@
+export class A { constructor() { oops; } g(): int32 { return oops; } }

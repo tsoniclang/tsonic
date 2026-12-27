@@ -1,0 +1,1 @@
+function value():int32{return -2147483649;}export function main(): void {}

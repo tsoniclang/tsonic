@@ -1,0 +1,1 @@
+export function run(): int32 { let x: int32 | null = null; x ??= 3; x ??= 4; return x; }

@@ -1,0 +1,1 @@
+type Sum = (a: int32, b float64) => int32;

@@ -1,0 +1,2 @@
+class Bag implements Indexed<int32> { items: int32[]; constructor() { this.items = [1]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<int32, this> { return this.items[position]; } }
+export function run(): void { let bag = new Bag(); for (const item of bag) bag.items.add(1); }

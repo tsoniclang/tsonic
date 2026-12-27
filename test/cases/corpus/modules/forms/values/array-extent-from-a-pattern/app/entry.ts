@@ -1,0 +1,1 @@
+import { size } from "./sizes"; function visit(): void { const xs = new int32[size](); }

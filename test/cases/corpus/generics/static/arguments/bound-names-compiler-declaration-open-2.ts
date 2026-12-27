@@ -1,0 +1,1 @@
+type comptime<T>=T;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

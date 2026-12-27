@@ -1,0 +1,1 @@
+function value():float64{return 1.7_976931348623157e+3_08;}export function main(): void {}

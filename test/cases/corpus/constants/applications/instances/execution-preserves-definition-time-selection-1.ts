@@ -1,0 +1,2 @@
+const label=display<int32>(2);function tag<T>(x:T):string{return "generic";}function tag(x:int32):string{return "integer";}function display<T>(x:T):string{return tag(x);}export function main(): void {}
+export function readLabel():string{return label;}

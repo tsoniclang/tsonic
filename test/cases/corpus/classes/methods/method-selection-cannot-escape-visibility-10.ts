@@ -1,0 +1,1 @@
+class A{static use():void{this;}}export function main(): void {}

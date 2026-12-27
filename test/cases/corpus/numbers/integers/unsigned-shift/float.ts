@@ -1,0 +1,1 @@
+export function run(): int32 { const m: float64 = 1; const n = m >>> 1; return 1; }

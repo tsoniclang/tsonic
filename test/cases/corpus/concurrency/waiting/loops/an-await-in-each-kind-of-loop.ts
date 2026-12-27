@@ -1,0 +1,2 @@
+async function wait(s: string): Task<uint32> { return s.byteCount; }
+export async function run(l: owned<string[]>, m: owned<Map<string, string>>, s: owned<Set<string>>, t: owned<string>): Task<uint32> { let sum: uint32 = 0; for (const x of l) { const k = await wait(x); sum += k; sum += x.byteCount; } for (const { key, value } of m) { const k = await wait(key); sum += k; sum += value.byteCount; } for (const x of s) { const k = await wait(x); sum += k; sum += x.byteCount; } for (const c of t) { const k = await wait(""); sum += k; if (c === 97) sum += 1; } return sum; }

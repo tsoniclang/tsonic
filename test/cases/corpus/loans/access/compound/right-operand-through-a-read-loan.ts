@@ -1,0 +1,1 @@
+export function run():int32{let n:int32=3;const p:borrow<int32>=n;n+=p;return n;}

@@ -1,0 +1,1 @@
+function write(values:mut<int32[4]>,index:uint32,slot:Index<4>):void{values[1]=2;values[index]+=1;values[slot]+=1;}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(items: mut<int32[]>): int32 { for (const item of items) { items.clear(); return item; } return 0; }

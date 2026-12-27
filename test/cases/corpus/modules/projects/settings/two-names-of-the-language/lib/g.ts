@@ -1,0 +1,1 @@
+export class Map { constructor() {} } export type Task = int32;

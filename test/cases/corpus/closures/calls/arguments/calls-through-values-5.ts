@@ -1,0 +1,2 @@
+function fold<T>(n: int32, start: owned<T>, k: (x: owned<T>, i: int32) => origins<T, x>): origins<T, start> { let r = move(start); for (let i = 0; i < n; i += 1) r = k(move(r), i); return move(r); }
+export function f(a: int32): int32 { return fold<int32>(a, 1, (x: owned<int32>, i: int32): int32 => x * 3 + i); }

@@ -1,0 +1,1 @@
+class Link implements Copyable{item:Link|null;constructor(){this.item=null;}}export function main(): void {}

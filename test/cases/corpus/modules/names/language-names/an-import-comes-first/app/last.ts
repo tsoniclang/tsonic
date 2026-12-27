@@ -1,0 +1,1 @@
+export function copy(): int32 { return 7; }

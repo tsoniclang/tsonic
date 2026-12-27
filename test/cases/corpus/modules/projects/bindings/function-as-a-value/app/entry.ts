@@ -1,0 +1,1 @@
+export function f(): int32 { const h = now; return h(); }

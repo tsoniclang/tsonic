@@ -1,0 +1,1 @@
+export function run(a: owned<int32[]>): int32[3] { return a; }

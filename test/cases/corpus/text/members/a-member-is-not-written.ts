@@ -1,0 +1,1 @@
+export function run(text: string): void { let own = text; own.byteCount = 1; }

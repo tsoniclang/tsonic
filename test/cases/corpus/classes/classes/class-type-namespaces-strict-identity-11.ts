@@ -1,0 +1,1 @@
+@reference class A {} function test(x:A):A {return x;}export function main(): void {}

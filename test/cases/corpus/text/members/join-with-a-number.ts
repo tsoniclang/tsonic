@@ -1,0 +1,1 @@
+export function run(x: string[]): string { return x.join(1); }

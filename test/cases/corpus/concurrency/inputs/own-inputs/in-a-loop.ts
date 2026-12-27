@@ -1,0 +1,2 @@
+async function pause(): Task<int32> { return 1; }
+export async function f(n: int32): Task<int32> { let all: int32 = 0; for (let i: int32 = 0; i < n; i += 1) { const a = await pause(); all += a; } return all; }

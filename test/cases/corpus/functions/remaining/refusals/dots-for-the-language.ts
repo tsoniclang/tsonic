@@ -1,0 +1,1 @@
+export function run(): void { const l: string[] = ["a"]; const e = new Error(...l); }

@@ -1,0 +1,14 @@
+
+class Tx {
+    read(): int32 { return 1; }
+    @finish commit(this: owned<Tx>): void {}
+    @finish rollback(this: owned<Tx>): void {}
+}
+function done(t: owned<Tx>, v: int32): void { move(t).commit(); }
+
+        class Group {
+            tx: Tx;
+            constructor() { this.tx = new Tx(); }
+            @finish close(this: owned<Group>): void {  }
+        }
+    export function main(): void {}

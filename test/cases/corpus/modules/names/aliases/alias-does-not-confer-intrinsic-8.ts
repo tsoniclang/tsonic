@@ -1,0 +1,1 @@
+type Flag = boolean;function f(x: Flag):void {}function f(y: boolean):void {}export function main(): void {}

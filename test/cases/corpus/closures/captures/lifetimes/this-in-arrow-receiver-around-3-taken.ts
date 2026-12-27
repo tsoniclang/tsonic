@@ -1,0 +1,2 @@
+class N { v: int32; constructor(v: int32) { this.v = v; } } function look(n: N): int32 { return n.v; } class Z { x: N; constructor() { this.x = new N(1); } r(): void { const k = move((): int32 => look(this.x)); } }
+export function main(): void {}

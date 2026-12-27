@@ -1,0 +1,1 @@
+function hidden(): int32 { return 1; }

@@ -1,0 +1,1 @@
+export function run(): int32 { const f: (a: int32, b: int32) => int32 = true ? (a => a) : ((a, b) => b); return f(1, 2); }

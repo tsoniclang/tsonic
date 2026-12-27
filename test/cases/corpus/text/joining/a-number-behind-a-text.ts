@@ -1,0 +1,1 @@
+export function run(count: int32): string { return "n: " + count; }

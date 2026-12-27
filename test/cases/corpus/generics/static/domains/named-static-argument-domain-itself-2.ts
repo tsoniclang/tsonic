@@ -1,0 +1,1 @@
+const size:uint32=4;type Domain<N extends comptime<uint32>>=uint32;function width<M extends comptime<Domain<size>>>():uint32{return M;}const bad=width<true>();export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(data: Slice<int32>[]): uint32 { return data.count; }

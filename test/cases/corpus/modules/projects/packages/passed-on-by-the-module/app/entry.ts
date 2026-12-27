@@ -1,0 +1,1 @@
+export { now }; export function f(): int32 { return now(); }

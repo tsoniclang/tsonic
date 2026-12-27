@@ -1,0 +1,1 @@
+function read(value:int32):int32{return move(value);}export function main(): void {}

@@ -1,0 +1,1 @@
+function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:int32):borrow<int32,second>{return second;}function run(flag:boolean):void{let value=1;write(value,flag?value:0);}export function main(): void {}

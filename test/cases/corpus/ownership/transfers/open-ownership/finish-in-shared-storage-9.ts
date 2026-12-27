@@ -1,0 +1,1 @@
+export function f<T>(t: owned<T>): Shared<T> { return new Shared<T>(move(t)); }

@@ -1,0 +1,1 @@
+function bad(n: int32): string { return "x" + n; }export function main(): void {}

@@ -1,0 +1,2 @@
+function each(f: () => uint32): uint32 { return f(); }
+export function run(): uint32 { const m: uint32 = comptime(each(() => { const n: uint32 = 1; while (n === 1) { return 5; } return 2; })); return m; }

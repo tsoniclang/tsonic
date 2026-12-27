@@ -1,0 +1,1 @@
+export function run(): int32 { const f: ((a: int32) => int32) | ((a: string, b: int32) => int32) | null = a => 5; return 1; }

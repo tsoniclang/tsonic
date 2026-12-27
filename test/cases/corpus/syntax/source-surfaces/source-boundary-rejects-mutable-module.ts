@@ -1,0 +1,1 @@
+let global = 1;export function main(): void {}

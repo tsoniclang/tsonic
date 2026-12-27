@@ -1,0 +1,2 @@
+class T { v: borrow<int32>; f: (() => int32)[]; constructor(v: int32) { this.v = v; this.f = []; } all(this: mut<T>): mut<(() => int32)[]> { return this.f; } turn(this: mut<T>): void { const f = this.all().pop(); if (f !== null) this.all().add(move(f)); } }
+export function run(a: int32): int32 { let t = new T(a); t.f.add(() => 4); t.turn(); return t.f[0]() + t.v; }

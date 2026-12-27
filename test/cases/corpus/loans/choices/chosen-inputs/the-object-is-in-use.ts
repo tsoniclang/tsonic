@@ -1,0 +1,1 @@
+class Grid { private cells: int32[]; constructor() { this.cells = [5, 7]; } set(this: mut<Grid>, value: int32): void { this.cells[0] = value; } cell(index: uint32): borrow<int32> { return this.cells[index]; } } export function run(): int32 { let grid = new Grid(); const cell: borrow<int32> = grid.cell(0); grid.set(3); return cell; }

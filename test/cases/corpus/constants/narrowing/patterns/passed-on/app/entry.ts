@@ -1,0 +1,1 @@
+import { x, y } from "./passes.js"; export function run(): int32 { return x * 10 + y; }

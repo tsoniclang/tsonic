@@ -1,0 +1,1 @@
+export function run(n: int32): int32 { const a: (int32 | null)[3] = [n, null, 3]; return a[0] ?? 0; }

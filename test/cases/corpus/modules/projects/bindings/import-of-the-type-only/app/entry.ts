@@ -1,0 +1,1 @@
+import type { Clock } from "g"; export function f(): Clock { return new Clock(); }

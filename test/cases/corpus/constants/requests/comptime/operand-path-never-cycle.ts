@@ -1,0 +1,1 @@
+function rec<T>():never {return comptime(rec<T>());}export function run():void{rec<int32>();}

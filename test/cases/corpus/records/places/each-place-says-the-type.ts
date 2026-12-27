@@ -1,0 +1,1 @@
+export function run(): int32 { let n: int64 = 0; let s: string | null = null; [n, s] = [5, "abc"]; return s === null ? 0 : int32(n); }

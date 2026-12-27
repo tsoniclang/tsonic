@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; function maybe(n: uint32): void { if (n === 0) return; touch(n); } function touch<T>(x: T): void {} export function run(): void { each(i => { maybe(i); sync(); }); }

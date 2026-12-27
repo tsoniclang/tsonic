@@ -1,0 +1,1 @@
+function build<T,N extends comptime<uint32>>():void{new T[N]();}function run():void{build<string,0>();}export function main(): void {}

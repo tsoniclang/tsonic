@@ -1,0 +1,1 @@
+const all = { xs: [1, 2] }; const { xs } = all; export function run(): int32 { return xs[0]; }

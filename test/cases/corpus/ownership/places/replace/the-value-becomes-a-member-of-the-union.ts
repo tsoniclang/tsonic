@@ -1,0 +1,1 @@
+export function run(): int32 { let x: int32 | string = 4; const old = replace(x, "abc"); return is<int32>(old) && is<string>(x) ? old * 10 : 0; }

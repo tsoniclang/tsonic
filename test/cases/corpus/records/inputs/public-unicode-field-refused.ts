@@ -1,0 +1,1 @@
+export function field(p: { é: int32 }): void { p.é = 2; }

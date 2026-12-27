@@ -1,0 +1,1 @@
+export function run(): int32 { const rows = [{ a: 1 }]; let sum = 0; for (const { a } of rows) { const a = 5; sum += a; } return sum; }

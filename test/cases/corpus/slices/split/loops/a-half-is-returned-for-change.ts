@@ -1,0 +1,2 @@
+function rest(xs: mut<Slice<int32>>): mut<Slice<int32>, xs> { let [, high]: mut<Slice<int32>> = xs.split(1); return high; }
+export function run(): int32 { let xs: int32[] = [1, 2, 3]; let r: mut<Slice<int32>> = rest(xs); r[0] = 5; return xs[1]; }

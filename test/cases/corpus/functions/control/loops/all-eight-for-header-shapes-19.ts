@@ -1,0 +1,1 @@
+function run():void{for(;1;){} }export function main(): void {}

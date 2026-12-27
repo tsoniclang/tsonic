@@ -1,0 +1,2 @@
+class A { static f(n: int32): int32 { return n; } static f(s: string): int32 { return 10; } static f(a: int32, b: int32): int32 { return A.f(a) + A.f(""); } }
+export function run(): int32 { return A.f(1) * 100 + A.f("") + A.f(2, 3); }

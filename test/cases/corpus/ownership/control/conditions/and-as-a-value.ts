@@ -1,0 +1,3 @@
+class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }
+function fail(): never { throw new Error("x"); }
+export function t(a: boolean): void { const q = a && fail(); }

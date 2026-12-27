@@ -1,0 +1,1 @@
+function f(n: int32) { if (n > 0) f(n - 1); } export function run(n: int32): int32 { f(n); return n; }

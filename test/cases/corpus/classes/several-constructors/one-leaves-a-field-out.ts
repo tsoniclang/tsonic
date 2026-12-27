@@ -1,0 +1,1 @@
+class A { n: int32; m: int32; constructor() { this.n = 1; this.m = 2; } constructor(n: int32) { this.n = n; } }

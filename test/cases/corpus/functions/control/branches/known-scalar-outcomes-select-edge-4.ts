@@ -1,0 +1,1 @@
+function choose():string{const flag=false;if(!flag) return 'off';else return unknownValue;}export function main(): void {}

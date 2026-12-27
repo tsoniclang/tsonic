@@ -1,0 +1,1 @@
+export function run(flag: boolean): void { const f: () => Task<int32> = flag ? async () => 1 : async () => 2; const g = flag ? async (): Task<int32> => 1 : async (): Task<int32> => 2; }

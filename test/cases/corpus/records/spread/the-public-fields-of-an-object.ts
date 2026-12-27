@@ -1,0 +1,2 @@
+class C { a: int32; private b: int32; c: int32; constructor() { this.a = 1; this.b = 2; this.c = this.b + 1; } }
+export function run(): int32 { const o = new C(); const r: { a: int32, c: int32 } = { ...o }; const s = { ...new C(), a: 7 }; return r.a * 1000 + r.c * 100 + s.a * 10 + s.c; }

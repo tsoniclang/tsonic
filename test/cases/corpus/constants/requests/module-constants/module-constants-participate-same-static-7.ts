@@ -1,0 +1,1 @@
+const test = 1 << (true ? uint32(32):other());function other():uint32{return 32;}export function main(): void {}

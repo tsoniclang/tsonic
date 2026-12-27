@@ -1,0 +1,2 @@
+function both(a: mut<int32>, b: mut<int32>, c: mut<int32>, d: mut<int32>): void { a += 1; b += 2; c += 3; d += 4; }
+export function run(): int32 { let x = 1; let y = 2; let z = 3; let w = 4; both(x, y, z, w); return 1000*x + 100*y + 10*z + w; }

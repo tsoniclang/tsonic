@@ -1,0 +1,2 @@
+class Cell<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } see(this: mut<Cell<T>>, k: T): boolean { return true; } }
+export function run(): boolean { let c = new Cell<int32>(1); return c.see(c.item); }

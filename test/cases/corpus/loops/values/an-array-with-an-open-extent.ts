@@ -1,0 +1,2 @@
+function sum<N extends comptime<uint32>>(items: int32[N]): int32 { let all: int32 = 0; for (const item of items) all = all + item; return all; }
+export function run(): int32 { return sum([1, 2, 3]) + sum([4]); }

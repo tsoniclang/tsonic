@@ -1,0 +1,1 @@
+const out=width<extent>();const extent=comptime(helper());function helper():uint32{return out;}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

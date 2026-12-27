@@ -1,0 +1,1 @@
+function run():void{while(true)let i=1;}export function main(): void {}

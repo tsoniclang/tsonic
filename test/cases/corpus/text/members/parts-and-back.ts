@@ -1,0 +1,1 @@
+export function run(text: string): string { const parts = text.split(", "); return `${parts.count}:` + parts.join("|"); }

@@ -1,0 +1,1 @@
+function clear(x:mut<int32|null>):void{x=null;}export function main():void{let x:int32=1;clear(x);}

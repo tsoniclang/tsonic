@@ -1,0 +1,1 @@
+function use():int32{return f<string>()+f<int32>();}function f<T>():int32{return comptime(is<T>(0)?1/0:7);}export function main(): void {}

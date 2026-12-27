@@ -1,0 +1,1 @@
+function f<N extends comptime<float32>>():void{}export function main(): void {}

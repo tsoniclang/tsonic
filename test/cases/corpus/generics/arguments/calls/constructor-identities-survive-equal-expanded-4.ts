@@ -1,0 +1,1 @@
+class Box<T>{}type Wrap<T>=Box<T>;function consume<F extends typefn<1>,T>(box:F<T>):void{}class Narrow<X extends Copyable>{}function run(x:Narrow<int32>):void{consume<Narrow,int32>(x);}export function main(): void {}

@@ -1,0 +1,2 @@
+class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }
+export function f(x: int32 | null): void { const t = new Tx(); if (x === null ? true : x !== null) return; move(t).end(); }

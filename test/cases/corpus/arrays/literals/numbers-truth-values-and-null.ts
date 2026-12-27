@@ -1,0 +1,1 @@
+export function run(): int32 { let a = new int32[4](); let b = new boolean[2](); let c = new (string | null)[3](); a[1] = 7; return b[0] || c[2] !== null ? 0 : a[1]; }

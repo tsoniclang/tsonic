@@ -3,19 +3,9 @@
     {
       "rule": "a narrowed constant element copies its present value while retaining union storage",
       "cases": [
+        { "name": "narrowed-constant-element-copies-present", "accepted": true },
         {
-          "name": "narrowed-constant-element-copies-present",
-          "source": "function read(values:(int32|null)[2]):int32{if(values[0]===null)return 0;return values[0];}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "present-value-of-an-element",
-          "source": [
-            "function read(values:(int32|null)[2]):int32{if(values[0]===null)return 0;return values[0];}",
-            "export function run(first:int32|null):int32{const values: (int32|null)[2]=[first,7];return read(values);}"
-          ],
-          "library": true,
-          "accepted": ["run"],
+          "name": "present-value-of-an-element", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [null], "gives": 0 }, { "call": "run", "with": [5], "gives": 5 }]
         }
       ]
@@ -23,99 +13,50 @@
     {
       "rule": "assignments and compounds publish index places with constant, dynamic and bounded modes",
       "cases": [
+        { "name": "assignments-compounds-publish-index-places", "accepted": true },
         {
-          "name": "assignments-compounds-publish-index-places",
-          "source": "function write(values:mut<int32[4]>,index:uint32,slot:Index<4>):void{values[1]=2;values[index]+=1;values[slot]+=1;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "stored-elements",
-          "source": [
-            "function write(values:mut<int32[4]>,index:uint32,slot:Index<4>):void{values[1]=2;values[index]+=1;values[slot]+=1;}",
-            "export function run(index:uint32,bounded:uint32,read:uint32):int32{const slot=Index.from<4>(bounded);if(slot===null)return -1;let a: int32[4]=[10,20,30,40];write(a,index,slot);return a[read];}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [
-            { "call": "run", "with": [1, 1, 1], "gives": 4 },
-            { "call": "run", "with": [0, 3, 0], "gives": 11 },
-            { "call": "run", "with": [0, 3, 3], "gives": 41 },
-            { "call": "run", "with": [4, 0, 0], "throws": "The index is out of range" }
-          ]
+          "name": "stored-elements", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1, 1, 1], "gives": 4 }, { "call": "run", "with": [0, 3, 0], "gives": 11 }, { "call": "run", "with": [0, 3, 3], "gives": 41 }, { "call": "run", "with": [4, 0, 0], "throws": "The index is out of range" }]
         }
       ]
     },
     {
       "rule": "a narrowed nullable constant cell survives writes to a disjoint constant cell",
       "cases": [
+        { "name": "narrowed-nullable-constant-cell-survives", "accepted": true },
         {
-          "name": "narrowed-nullable-constant-cell-survives",
-          "source": "function preserve(values:mut<(int32|null)[2]>,flag:boolean):int32{if(values[0]===null)return 0;values[1]=3;if(flag)values[1]=4;return values[0];}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "disjoint-cells",
-          "source": [
-            "function preserve(values:mut<(int32|null)[2]>,flag:boolean):int32{if(values[0]===null)return 0;values[1]=3;if(flag)values[1]=4;return values[0];}",
-            "export function run(first:int32|null,flag:boolean):int32{let a: (int32|null)[2]=[first,null];const kept=preserve(a,flag);return kept*10+(a[1]??0);}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [
-            { "call": "run", "with": [5, true], "gives": 54 },
-            { "call": "run", "with": [5, false], "gives": 53 },
-            { "call": "run", "with": [null, true], "gives": 0 }
-          ]
+          "name": "disjoint-cells", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5, true], "gives": 54 }, { "call": "run", "with": [5, false], "gives": 53 }, { "call": "run", "with": [null, true], "gives": 0 }]
         }
       ]
     },
     {
       "rule": "writing through a read-only array parameter is refused",
-      "cases": [
-        {
-          "name": "writing-through-read-only-array",
-          "source": "function overwrite(values:int32[4]):void{values[1]=2;}export function main(): void {}",
-          "refused": [
-            { "code": "FIELD06", "at": "values[1]", "start": 41, "end": 50, "related": [{ "at": "values", "start": 41, "end": 47 }] }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "writing-through-read-only-array",
+        "refused": [{ "code": "FIELD06", "at": "values[1]", "start": 41, "end": 50, "related": [{ "at": "values", "start": 41, "end": 47 }] }]
+      }]
     },
     {
       "rule": "an incompatible element value is refused on assignment",
-      "cases": [
-        {
-          "name": "incompatible-element-value-refused-on",
-          "source": "function overwrite(values:mut<int32[4]>):void{values[1]=true;}export function main(): void {}",
-          "refused": [
-            { "code": "BODY02", "at": "true", "start": 56, "end": 60, "related": [{ "at": "values", "start": 46, "end": 52 }] }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "incompatible-element-value-refused-on",
+        "refused": [{ "code": "BODY02", "at": "true", "start": 56, "end": 60, "related": [{ "at": "values", "start": 46, "end": 52 }] }]
+      }]
     },
     {
       "rule": "a dynamic write invalidates a constant cell proof before a strict return",
-      "cases": [
-        {
-          "name": "dynamic-write-invalidates-constant-cell",
-          "source": "function invalidate(values:mut<(int32|null)[2]>,index:uint32):int32{if(values[0]===null)return 0;values[index]=null;return values[0];}export function main(): void {}",
-          "refused": [
-            { "code": "BODY02", "at": "values[0]", "start": 123, "end": 132, "related": [{ "at": "int32", "start": 62, "end": 67 }] }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "dynamic-write-invalidates-constant-cell",
+        "refused": [{ "code": "BODY02", "at": "values[0]", "start": 123, "end": 132, "related": [{ "at": "int32", "start": 62, "end": 67 }] }]
+      }]
     },
     {
       "rule": "reassigning the same constant cell invalidates its proof before a strict return",
-      "cases": [
-        {
-          "name": "reassigning-same-constant-cell-invalidates",
-          "source": "function replace(values:mut<(int32|null)[2]>):int32{if(values[0]===null)return 0;values[0]=null;return values[0];}export function main(): void {}",
-          "refused": [
-            { "code": "BODY02", "at": "values[0]", "start": 103, "end": 112, "related": [{ "at": "int32", "start": 46, "end": 51 }] }
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "reassigning-same-constant-cell-invalidates",
+        "refused": [{ "code": "BODY02", "at": "values[0]", "start": 103, "end": 112, "related": [{ "at": "int32", "start": 46, "end": 51 }] }]
+      }]
     }
   ]
 }

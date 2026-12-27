@@ -1,0 +1,1 @@
+import { exit } from "absent"; function stop(): never { exit(1); } export function main(): void {}

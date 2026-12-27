@@ -1,0 +1,1 @@
+export const n: float64 = 0.0;

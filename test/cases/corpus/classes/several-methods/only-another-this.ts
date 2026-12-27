@@ -1,0 +1,1 @@
+class A { n: int32; constructor() { this.n = 0; } f(n: int32): void { } f(this: mut<A>, m: int32): void { this.n = m; } }

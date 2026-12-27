@@ -1,0 +1,1 @@
+type Use<F extends typefn<[int32 | float64]>> = F<uint32>;

@@ -1,0 +1,1 @@
+const bad=1/0;export function main(): void {}

@@ -1,0 +1,1 @@
+import {choose as pick} from "./other.js";export const value=pick("42");export function main(): void {}

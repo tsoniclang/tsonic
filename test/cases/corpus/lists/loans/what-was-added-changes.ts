@@ -1,0 +1,2 @@
+class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+export function run(): uint32 { let s = "x"; let all: View[] = []; all.add(new View(s)); s = "y"; return all.count; }

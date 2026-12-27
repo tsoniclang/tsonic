@@ -1,0 +1,1 @@
+function f(...v: Slice<int32>, a: int32): void {}

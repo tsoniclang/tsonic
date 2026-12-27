@@ -1,0 +1,1 @@
+export function test(flag:boolean):boolean {factory()(flag); return !(check)(flag ? check(true) : false,) === false; check(false); }function factory(): (item: boolean) => boolean { return check; }function check(item: boolean): boolean {return item;}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[][] = [[1, 2], [3]]; let more = (): uint32 => { xs.clear(); return 1; }; return xs[0][more()]; }

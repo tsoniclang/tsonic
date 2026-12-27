@@ -1,0 +1,1 @@
+export class C { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.sum() + C.one(); } private sum() { return this.half() + this.half(); } private half() { return this.n; } private static one() { return 1; } } export function run(n: int32): int32 { return new C(n).get(); }

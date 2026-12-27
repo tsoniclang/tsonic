@@ -1,0 +1,1 @@
+export function run(name: string | null): string { return "a" + name; }

@@ -1,0 +1,1 @@
+const first=second;const second=third;const third=first;export function main(): void {}

@@ -1,0 +1,1 @@
+function convert(input:float32): float32 {return (float32)(input);}export function main(): void {}

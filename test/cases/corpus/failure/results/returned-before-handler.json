@@ -1,42 +1,19 @@
 {
-  "rules": [
-    {
-      "rule": "the result of a return whose release fails ends before the handler or the finalizer",
-      "cases": [
-        {
-          "name": "value-that-has-to-be-finished",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): Ticket { try { const t = bad(); return new Ticket(); } catch { return new Ticket(); } }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "return new Ticket();", "start": 250, "end": 270, "related": [{"at": "return new Ticket();", "start": 250, "end": 270}]}]
-        },
-        {
-          "name": "sequence",
-          "source": [
-            "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
-            "function f(n: int32): string { try { for (const x of steps()) { return \"a\"; } } catch { return `b${n}`; } return \"c\"; }",
-            "export function run(): string { return f(3); }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": "b3", "evaluation": "CONST03" }]
-        },
-        {
-          "name": "sequence-in-a-loop",
-          "source": [
-            "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
-            "function f(n: int32): int32 { const m = [n, 2]; while (true) { for (const x of steps()) { return m[0]; } break; } return 1; }",
-            "export function run(): int32 { try { return f(3); } catch { return 5; } }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 5, "evaluation": "CONST03" }]
-        }
-      ]
-    }
-  ]
+  "rules": [{
+    "rule": "the result of a return whose release fails ends before the handler or the finalizer",
+    "cases": [
+      {
+        "name": "value-that-has-to-be-finished", "library": true,
+        "refused": [{ "code": "FINISH02", "at": "return new Ticket();", "start": 250, "end": 270, "related": [{ "at": "return new Ticket();", "start": 250, "end": 270 }] }]
+      },
+      {
+        "name": "sequence", "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": "b3", "evaluation": "CONST03" }]
+      },
+      {
+        "name": "sequence-in-a-loop", "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": 5, "evaluation": "CONST03" }]
+      }
+    ]
+  }]
 }

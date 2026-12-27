@@ -1,0 +1,2 @@
+function pick(n: int32): string | null { if (n === 0) return null; if (n === 1) return "one"; if (n === 2) return "two"; return ""; }
+export function run(n: int32): int32 { const word = pick(n); switch (word) { case null: return 0; case "one": return 1; case "two": return 2; default: return -1; } }

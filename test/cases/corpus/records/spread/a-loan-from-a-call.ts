@@ -1,0 +1,2 @@
+function first(l: { x: int32, y: int32 }[]): borrow<{ x: int32, y: int32 }> { return l[0]; }
+export function run(): int32 { const l: { x: int32, y: int32 }[] = [{ x: 3, y: 4 }]; const b = { ...first(l), y: 6 }; return b.x * 10 + b.y; }

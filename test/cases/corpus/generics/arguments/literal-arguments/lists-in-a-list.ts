@@ -1,0 +1,2 @@
+function sizes<T>(rows: T[][]): uint32 { let out: uint32 = 0; for (const row of rows) out = out * 10 + row.count; return out; }
+export function run(): uint32 { return sizes([[1], [], [2, 3]]) * 1000 + sizes([["a", "b"], ["c"]]); }

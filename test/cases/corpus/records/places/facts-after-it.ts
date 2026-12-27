@@ -1,0 +1,1 @@
+export function run(): int32 { let a: int32 | null = null; let b = 0; [a, b] = [4, 5]; return a + b; }

@@ -1,0 +1,1 @@
+export type { C } from "./e.ts";

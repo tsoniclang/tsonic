@@ -1,0 +1,2 @@
+@reference class Token { constructor() {} }
+function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();true||inspect(move(token));inspect(move(token));}export function main(): void {}

@@ -1,0 +1,1 @@
+export function f(value: string): string { return copy(value); }

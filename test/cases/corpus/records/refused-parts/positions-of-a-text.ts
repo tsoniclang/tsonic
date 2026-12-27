@@ -1,0 +1,1 @@
+export function run(p: string): int32 { const [a] = p; return 1; }

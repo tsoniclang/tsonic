@@ -1,0 +1,1 @@
+export function f<T extends int32 | float64>(x: T, y: T): T { try { return x / y; } catch (e) { } }

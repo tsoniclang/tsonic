@@ -1,0 +1,1 @@
+export function run(items: mut<Map<string, int32>>): void { items.set("a", "b"); }

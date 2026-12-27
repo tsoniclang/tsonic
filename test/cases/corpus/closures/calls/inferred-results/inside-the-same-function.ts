@@ -1,0 +1,2 @@
+function pick<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, call: (x: T) => U, n: int32): origins<U, call> { if (n > 0) return call(x); const y = pick(1, z => x, 2); return call(y); }
+export function run(): int32 { return pick(5, z => z > 1, 0) ? 1 : 2; }

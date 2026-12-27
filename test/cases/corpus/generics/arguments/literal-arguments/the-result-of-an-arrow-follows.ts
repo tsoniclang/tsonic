@@ -1,0 +1,2 @@
+function map<T, U extends ImplicitlyCopyable>(xs: T[], use: (value: T) => U): origins<U[], use> { let out: U[] = []; for (const x of xs) out.add(use(x)); return move(out); }
+export function run(): int32 { const all = map([1, 2, 3], x => x + 1); let sum: int32 = 0; for (const x of all) sum = sum * 10 + x; return sum; }

@@ -1,0 +1,1 @@
+export function label<T extends { name: string } & { age: int32 }>(x: T): void {} export class User { name: string; age: int32; constructor(name: string) { this.name = name; this.age = 1; } } export function f(a: User): void { label(a); }

@@ -1,0 +1,1 @@
+class Box<T>{}function same<T>(first:Box<T>,second:Box<T>):void{}function run(left:Box<never>,right:Box<boolean>):void{same(right,left);}export function main(): void {}

@@ -1,0 +1,1 @@
+function width<N extends comptime<uint32>>():uint32{is<N>(N);return N;}export function main(): void {}

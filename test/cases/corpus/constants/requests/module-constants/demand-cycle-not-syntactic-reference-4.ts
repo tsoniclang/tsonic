@@ -1,0 +1,1 @@
+const stop=false&&missing;export function main(): void {}

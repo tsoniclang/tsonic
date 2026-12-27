@@ -1,0 +1,1 @@
+function f(a: int32 | null): void { const b = a!; }

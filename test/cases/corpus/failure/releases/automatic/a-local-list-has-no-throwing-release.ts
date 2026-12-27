@@ -1,0 +1,1 @@
+export function run(): int32 { let items: int32[] = [2]; try { items.clear(); return 1; } catch (e) {} }

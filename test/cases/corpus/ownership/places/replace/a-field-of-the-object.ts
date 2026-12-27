@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } class Slot { box: Box; constructor() { this.box = new Box(1); } next(this: mut<Slot>): Box { return replace(this.box, new Box(2)); } } export function run(): int32 { let slot = new Slot(); return slot.next().n * 10 + slot.box.n; }

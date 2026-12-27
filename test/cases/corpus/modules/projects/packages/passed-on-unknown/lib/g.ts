@@ -1,0 +1,1 @@
+export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }

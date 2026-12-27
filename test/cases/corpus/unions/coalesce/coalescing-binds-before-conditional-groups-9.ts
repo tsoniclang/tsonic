@@ -1,0 +1,1 @@
+function f(input:boolean|null):boolean{return true && false ?? input;}export function main(): void {}

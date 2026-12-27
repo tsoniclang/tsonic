@@ -4,103 +4,63 @@
       "rule": "Recovery after an invalid name skips the rest of that declaration and reports an independent error in the next one.",
       "cases": [
         {
-          "name": "punctuation-after-a-function-name",
-          "library": true,
-          "source": "function read#(): void {}\ntype Missing int32;",
-          "refused": [{"code": "SYN06", "at": "#", "start": 13, "end": 14, "production": "BindingName", "reason": null}, {"code": "SYN03", "at": "int32", "start": 39, "end": 44}]
+          "name": "punctuation-after-a-function-name", "library": true,
+          "refused": [{ "code": "SYN06", "at": "#", "start": 13, "end": 14, "production": "BindingName", "reason": null }, { "code": "SYN03", "at": "int32", "start": 39, "end": 44 }]
         },
         {
-          "name": "import-alias-is-not-a-name",
-          "library": true,
-          "source": "import { value as 1 } from \"./items.ts\";\ntype Missing int32;",
-          "refused": [{"code": "SYN03", "at": "1", "start": 18, "end": 19, "expected": "BindingName"}, {"code": "SYN03", "at": "int32", "start": 54, "end": 59}]
+          "name": "import-alias-is-not-a-name", "library": true,
+          "refused": [{ "code": "SYN03", "at": "1", "start": 18, "end": 19, "expected": "BindingName" }, { "code": "SYN03", "at": "int32", "start": 54, "end": 59 }]
         },
         {
-          "name": "export-alias-is-not-a-name",
-          "library": true,
-          "source": "export { value as 1 } from \"./items.ts\";\ntype Missing int32;",
-          "refused": [{"code": "SYN03", "at": "1", "start": 18, "end": 19, "expected": "BindingName"}, {"code": "SYN03", "at": "int32", "start": 54, "end": 59}]
+          "name": "export-alias-is-not-a-name", "library": true,
+          "refused": [{ "code": "SYN03", "at": "1", "start": 18, "end": 19, "expected": "BindingName" }, { "code": "SYN03", "at": "int32", "start": 54, "end": 59 }]
         },
         {
-          "name": "default-as-a-type-name",
-          "library": true,
-          "source": "import { type default } from \"./items.ts\";",
-          "refused": [{"code": "SYN06", "at": "default", "start": 14, "end": 21, "production": "ModuleList"}]
+          "name": "default-as-a-type-name", "library": true,
+          "refused": [{ "code": "SYN06", "at": "default", "start": 14, "end": 21, "production": "ModuleList" }]
         }
       ]
     },
     {
       "rule": "The colon after a static constant needs a type.",
-      "cases": [
-        {
-          "name": "static-constant-without-its-type",
-          "library": true,
-          "source": "class Box { static readonly size: = 3; }",
-          "refused": [{"code": "SYN03", "at": "=", "start": 34, "end": 35}]
-        }
-      ]
+      "cases": [{ "name": "static-constant-without-its-type", "library": true, "refused": [{ "code": "SYN03", "at": "=", "start": 34, "end": 35 }] }]
     },
     {
       "rule": "A function type needs a closed input list and a name and colon for each input.",
       "cases": [
         {
-          "name": "unclosed-function-inputs",
-          "library": true,
-          "source": "type Read = (offset: int32 => string;",
-          "refused": [{"code": "SYN03", "at": "=>", "start": 27, "end": 29, "expected": "RParen"}]
+          "name": "unclosed-function-inputs", "library": true,
+          "refused": [{ "code": "SYN03", "at": "=>", "start": 27, "end": 29, "expected": "RParen" }]
         },
         {
-          "name": "second-input-without-a-colon",
-          "library": true,
-          "source": "type Sum = (a: int32, b float64) => int32;",
-          "refused": [{"code": "SYN03", "at": "float64", "start": 24, "end": 31, "expected": "Colon"}]
+          "name": "second-input-without-a-colon", "library": true,
+          "refused": [{ "code": "SYN03", "at": "float64", "start": 24, "end": 31, "expected": "Colon" }]
         },
-        {
-          "name": "null-is-not-a-parameter",
-          "library": true,
-          "source": "function accept(f: (null) => int32): void {}",
-          "refused": [{"code": "SYN03", "at": "=>", "start": 26, "end": 28}]
-        }
+        { "name": "null-is-not-a-parameter", "library": true, "refused": [{ "code": "SYN03", "at": "=>", "start": 26, "end": 28 }] }
       ]
     },
     {
       "rule": "A trailing comma in the type arguments has no effect on the parameters of the map.",
-      "cases": [
-        {
-          "name": "trailing-comma-in-map-type",
-          "library": true,
-          "source": ["type Items = Map<string, int32,>;", "export function run(): int32 {", "    let items: Items = new Map<string, int32>();", "    items.set(\"x\", 8);", "    return items[\"x\"];", "}"],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 8}]
-        }
-      ]
+      "cases": [{ "name": "trailing-comma-in-map-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }]
     },
     {
       "rule": "A contextual name inside a failed list stays part of that declaration. Recovery still checks the next type alias.",
       "cases": [
         {
-          "name": "input-called-type",
-          "library": true,
-          "source": "function read(a int32, type: int32): void {}\ntype Missing uint32;",
-          "refused": [{"code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 58, "end": 64, "expected": "Assign"}]
+          "name": "input-called-type", "library": true,
+          "refused": [{ "code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon" }, { "code": "SYN03", "at": "uint32", "start": 58, "end": 64, "expected": "Assign" }]
         },
         {
-          "name": "input-called-async",
-          "library": true,
-          "source": "function read(a int32, async: int32): void {}\ntype Missing uint32;",
-          "refused": [{"code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 59, "end": 65, "expected": "Assign"}]
+          "name": "input-called-async", "library": true,
+          "refused": [{ "code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon" }, { "code": "SYN03", "at": "uint32", "start": 59, "end": 65, "expected": "Assign" }]
         },
         {
-          "name": "argument-called-type",
-          "library": true,
-          "source": "type Lookup = Map<, type>;\ntype Missing uint32;",
-          "refused": [{"code": "SYN03", "at": ",", "start": 18, "end": 19, "expected": "Type"}, {"code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign"}]
+          "name": "argument-called-type", "library": true,
+          "refused": [{ "code": "SYN03", "at": ",", "start": 18, "end": 19, "expected": "Type" }, { "code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign" }]
         },
         {
-          "name": "parameter-called-async",
-          "library": true,
-          "source": "type Pair<T U, async> = T;\ntype Missing uint32;",
-          "refused": [{"code": "SYN03", "at": "U", "start": 12, "end": 13, "expected": "Greater"}, {"code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign"}]
+          "name": "parameter-called-async", "library": true,
+          "refused": [{ "code": "SYN03", "at": "U", "start": 12, "end": 13, "expected": "Greater" }, { "code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign" }]
         }
       ]
     },
@@ -108,64 +68,44 @@
       "rule": "Comparison advice needs a left operand. A function name cannot be followed by a comparison.",
       "cases": [
         {
-          "name": "equal-after-a-name",
-          "library": true,
-          "source": "function read==(): void {}",
-          "refused": [{"code": "SYN06", "at": "==", "start": 13, "end": 15, "production": "BindingName", "reason": null}]
+          "name": "equal-after-a-name", "library": true,
+          "refused": [{ "code": "SYN06", "at": "==", "start": 13, "end": 15, "production": "BindingName", "reason": null }]
         },
         {
-          "name": "unequal-before-parameters",
-          "library": true,
-          "source": "function read != (): void {}",
-          "refused": [{"code": "SYN06", "at": "!=", "start": 14, "end": 16, "production": "Parameters", "reason": null}]
+          "name": "unequal-before-parameters", "library": true,
+          "refused": [{ "code": "SYN06", "at": "!=", "start": 14, "end": 16, "production": "Parameters", "reason": null }]
         },
         {
-          "name": "unequal-after-an-operand",
-          "library": true,
-          "source": "function read(n: int32): boolean { return n != 2; }",
-          "refused": [{"code": "SYN06", "at": "!=", "start": 44, "end": 46, "production": "Expression", "reason": "Write !==. Both sides have the same type."}]
+          "name": "unequal-after-an-operand", "library": true,
+          "refused": [{ "code": "SYN06", "at": "!=", "start": 44, "end": 46, "production": "Expression", "reason": "Write !==. Both sides have the same type." }]
         }
       ]
     },
     {
       "rule": "The methods of an external class are public.",
-      "cases": [
-        {
-          "name": "private-method-of-an-external-class",
-          "library": true,
-          "source": "declare class Port { private read(): int32; }",
-          "refused": [
-            {"code": "SYN06", "at": "(", "start": 33, "end": 34, "production": "Class"}
-          ]
-        }
-      ]
+      "cases": [{
+        "name": "private-method-of-an-external-class", "library": true,
+        "refused": [{ "code": "SYN06", "at": "(", "start": 33, "end": 34, "production": "Class" }]
+      }]
     },
     {
       "rule": "Only the expression reader has a left operand for a comparison. A closing brace alone cannot begin a declaration.",
       "cases": [
         {
-          "name": "after-a-local-annotation",
-          "library": true,
-          "source": "function run(): void { let n: int32 == 0; }",
-          "refused": [{"code": "SYN06", "at": "==", "start": 36, "end": 38, "production": "Local", "reason": null}]
+          "name": "after-a-local-annotation", "library": true,
+          "refused": [{ "code": "SYN06", "at": "==", "start": 36, "end": 38, "production": "Local", "reason": null }]
         },
         {
-          "name": "after-a-record-key",
-          "library": true,
-          "source": "function run(): void { const record = { name == 1 }; }",
-          "refused": [{"code": "SYN06", "at": "==", "start": 45, "end": 47, "production": "Record", "reason": null}]
+          "name": "after-a-record-key", "library": true,
+          "refused": [{ "code": "SYN06", "at": "==", "start": 45, "end": 47, "production": "Record", "reason": null }]
         },
         {
-          "name": "after-a-field-of-a-type",
-          "library": true,
-          "source": "function run(): void { let item: { name == 1 }; }",
-          "refused": [{"code": "SYN06", "at": "==", "start": 40, "end": 42, "production": "BindingName", "reason": null}]
+          "name": "after-a-field-of-a-type", "library": true,
+          "refused": [{ "code": "SYN06", "at": "==", "start": 40, "end": 42, "production": "BindingName", "reason": null }]
         },
         {
-          "name": "closing-brace-at-module-level",
-          "library": true,
-          "source": "}",
-          "refused": [{"code": "SYN06", "at": "}", "start": 0, "end": 1, "production": "Declaration", "reason": "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function."}]
+          "name": "closing-brace-at-module-level", "library": true,
+          "refused": [{ "code": "SYN06", "at": "}", "start": 0, "end": 1, "production": "Declaration", "reason": "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function." }]
         }
       ]
     },
@@ -173,65 +113,39 @@
       "rule": "A cleanup decorator belongs on a method with a body. A constructor cannot be readonly.",
       "cases": [
         {
-          "name": "external-member-with-decorator",
-          "library": true,
-          "source": "declare class Port { @drop close(): void; }",
-          "refused": [{"code": "SYN06", "at": "@", "start": 21, "end": 22, "production": "Class", "reason": null}]
+          "name": "external-member-with-decorator", "library": true,
+          "refused": [{ "code": "SYN06", "at": "@", "start": 21, "end": 22, "production": "Class", "reason": null }]
         },
         {
-          "name": "readonly-constructor",
-          "library": true,
-          "source": "class Value { readonly constructor() {} }",
-          "refused": [{"code": "SYN06", "at": "constructor", "start": 23, "end": 34, "production": "Class", "reason": null}]
+          "name": "readonly-constructor", "library": true,
+          "refused": [{ "code": "SYN06", "at": "constructor", "start": 23, "end": 34, "production": "Class", "reason": null }]
         },
         {
-          "name": "decorator-on-field",
-          "library": true,
-          "source": "class Resource { @drop amount: int32; }",
-          "refused": [{"code": "SYN06", "at": ":", "start": 29, "end": 30, "production": "Decorator", "reason": null}]
+          "name": "decorator-on-field", "library": true,
+          "refused": [{ "code": "SYN06", "at": ":", "start": 29, "end": 30, "production": "Decorator", "reason": null }]
         }
       ]
     },
     {
       "rule": "A function without a body names its result.",
-      "cases": [
-        {
-          "name": "external-without-a-result",
-          "library": true,
-          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "entry.ts", "text": "export declare function size()", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}],
-          "roots": [["app", "entry"]],
-          "refused": [{"code": "RESULT01", "at": "size", "start": 24, "end": 28}]
-        }
-      ]
+      "cases": [{
+        "name": "external-without-a-result", "library": true,
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "entry.ts", "named": [{ "id": "size", "name": "size", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+        "roots": [["app", "entry"]], "refused": [{ "code": "RESULT01", "at": "size", "start": 24, "end": 28 }]
+      }]
     },
     {
       "rule": "Type parameters need an available name and allow a trailing comma.",
       "cases": [
-        {
-          "name": "built-in-as-type-parameter",
-          "library": true,
-          "source": "function choose<this>(): void {}",
-          "refused": [{"code": "SYN05", "at": "this", "start": 16, "end": 20}]
-        },
-        {
-          "name": "last-comma-in-parameters",
-          "library": true,
-          "source": ["type Item<T,> = T;", "export function run(): Item<int32> { return 4; }"],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 4}]
-        }
+        { "name": "built-in-as-type-parameter", "library": true, "refused": [{ "code": "SYN05", "at": "this", "start": 16, "end": 20 }] },
+        { "name": "last-comma-in-parameters", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
     },
     {
       "rule": "A named import needs a from clause.",
-      "cases": [
-        {
-          "name": "import-without-from",
-          "library": true,
-          "source": "import { size }",
-          "refused": [{"code": "SYN03", "at": "", "start": 15, "end": 15, "expected": "From"}]
-        }
-      ]
+      "cases": [{
+        "name": "import-without-from", "library": true, "refused": [{ "code": "SYN03", "at": "", "start": 15, "end": 15, "expected": "From" }]
+      }]
     }
   ]
 }

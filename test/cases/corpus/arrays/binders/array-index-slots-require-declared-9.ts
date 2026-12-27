@@ -1,0 +1,1 @@
+const width:int32=4;type Row=float32[width];export function run(): float32 { const row: Row = new float32[4](); return row[3]; }

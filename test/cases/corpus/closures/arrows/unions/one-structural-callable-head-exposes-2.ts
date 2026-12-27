@@ -1,0 +1,1 @@
+function accept<T>(fn:((x:T)=>T)|undefined):void{}function run():void{accept(x=>int8(1));}export function main(): void {}

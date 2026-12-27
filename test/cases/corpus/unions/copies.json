@@ -1,434 +1,99 @@
 {
- "rules": [
-  {
-   "rule": "a copy of a union has its own members",
-   "cases": [
+  "rules": [
     {
-     "name": "a-loan-for-reading-of-a-list",
-     "source": [
-      "class View implements Copyable { v: borrow<int32[], v>; count: int32; constructor(v: int32[]) { this.v = v; this.count = 0; } }",
-      "type Member = string | int32 | View;",
-      "function check(m: Member): int32 { if (is<string>(m)) return -1; let c = copy(m); if (is<int32>(c)) return c; c.count += 1; return c.count; }",
-      "export function go(flag: boolean): int32 { let values: int32[] = []; values.add(7); let v = new View(values); const r = flag ? check(v) : check(42); return v.count * 100 + r; }"
-     ],
-     "library": true,
-     "accepted": [
-      "go"
-     ],
-     "calls": [
-      {
-       "call": "go",
-       "with": [
-        true
-       ],
-       "gives": 1
-      },
-      {
-       "call": "go",
-       "with": [
-        false
-       ],
-       "gives": 42
-      }
-     ]
+      "rule": "a copy of a union has its own members",
+      "cases": [
+        {
+          "name": "a-loan-for-reading-of-a-list", "library": true, "accepted": ["go"],
+          "calls": [{ "call": "go", "with": [true], "gives": 1 }, { "call": "go", "with": [false], "gives": 42 }]
+        },
+        {
+          "name": "such-a-loan-inside-of-a-class", "library": true, "accepted": ["go"],
+          "calls": [{ "call": "go", "with": [true], "gives": 3 }, { "call": "go", "with": [false], "gives": 42 }]
+        }
+      ]
     },
     {
-     "name": "such-a-loan-inside-of-a-class",
-     "source": [
-      "class View implements Copyable { v: borrow<int32[], v>; count: int32; constructor(v: int32[]) { this.v = v; this.count = 0; } }",
-      "class Outer implements Copyable { view: View; own: int32; constructor(view: owned<View>) { this.view = move(view); this.own = 0; } }",
-      "type Member = string | int32 | Outer;",
-      "function check(m: Member): int32 { if (is<string>(m)) return -1; let c = copy(m); if (is<int32>(c)) return c; c.view.count += 1; c.own += 2; return c.view.count + c.own; }",
-      "export function go(flag: boolean): int32 { let values: int32[] = []; values.add(7); let v = new Outer(new View(values)); const r = flag ? check(v) : check(42); return (v.view.count + v.own) * 100 + r; }"
-     ],
-     "library": true,
-     "accepted": [
-      "go"
-     ],
-     "calls": [
-      {
-       "call": "go",
-       "with": [
-        true
-       ],
-       "gives": 3
-      },
-      {
-       "call": "go",
-       "with": [
-        false
-       ],
-       "gives": 42
-      }
-     ]
+      "rule": "a test excludes the members that have no copy",
+      "cases": [
+        {
+          "name": "a-loan-for-change", "library": true, "accepted": ["go"],
+          "calls": [{ "call": "go", "with": [true], "gives": 0 }, { "call": "go", "with": [false], "gives": 42 }]
+        },
+        {
+          "name": "a-loan-for-change-inside-of-a-class", "library": true, "accepted": ["go"],
+          "calls": [{ "call": "go", "with": [true], "gives": 0 }, { "call": "go", "with": [false], "gives": 42 }]
+        },
+        {
+          "name": "a-list", "library": true, "accepted": ["go"],
+          "calls": [{ "call": "go", "with": [true], "gives": 0 }, { "call": "go", "with": [false], "gives": 42 }]
+        },
+        {
+          "name": "a-loan-for-change-inside-of-a-record", "library": true, "accepted": ["go"],
+          "calls": [{ "call": "go", "with": [true], "gives": 0 }, { "call": "go", "with": [false], "gives": 42 }]
+        }
+      ]
+    },
+    {
+      "rule": "A final read of a narrowed optional preserves earlier reads, outstanding loans and every cleanup",
+      "cases": [
+        {
+          "name": "earlier-read-outside-a-choice", "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
+            { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890!" }
+          ]
+        },
+        {
+          "name": "later-read-outside-a-choice", "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
+            { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "!abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }
+          ]
+        },
+        {
+          "name": "both-branches-read-an-optional", "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
+            { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }
+          ]
+        },
+        {
+          "name": "two-reads-in-the-same-branch", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }, { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "?!" }]
+        },
+        {
+          "name": "one-arm-takes-the-owner", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true, true], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [true, false], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [false, false], "gives": 0, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "a-later-argument-fails-after-taking-the-owner", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 11, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 2, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "a-narrowed-text-with-a-later-failing-operand", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", true], "gives": "failed" }, { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", false], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789!" }]
+        },
+        {
+          "name": "one-branch-uses-a-narrowed-text", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", true], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" }, { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", false], "gives": "unused" }]
+        },
+        {
+          "name": "the-same-statement-keeps-a-loan-of-the-narrowed-text", "library": true, "accepted": ["run"],
+          "calls": [{
+            "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789"],
+            "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789"
+          }]
+        },
+        {
+          "name": "two-reads-of-one-optional-in-one-list", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789"], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" }]
+        },
+        {
+          "name": "a-reader-uses-the-code-then-keeps-the-position", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a中abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 20013 }, { "call": "run", "with": ["ä😀abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 128512 }, { "call": "run", "with": ["a"], "gives": 1114112 }, { "call": "run", "with": [""], "gives": 0 }]
+        }
+      ]
     }
-   ]
-  },
-  {
-   "rule": "a test excludes the members that have no copy",
-   "cases": [
-    {
-     "name": "a-loan-for-change",
-     "source": [
-      "class Edit { v: mut<int32, v>; count: int32; constructor(v: mut<int32>) { this.v = v; this.count = 0; } }",
-      "type Member = string | int32 | Edit;",
-      "function plain(m: Member): string | int32 { if (is<Edit>(m)) return 0; return copy(m); }",
-      "export function go(flag: boolean): int32 { let x: int32 = 7; let e = new Edit(x); e.count += 1; const r = flag ? plain(e) : plain(42); return is<int32>(r) ? r : 0; }"
-     ],
-     "library": true,
-     "accepted": [
-      "go"
-     ],
-     "calls": [
-      {
-       "call": "go",
-       "with": [
-        true
-       ],
-       "gives": 0
-      },
-      {
-       "call": "go",
-       "with": [
-        false
-       ],
-       "gives": 42
-      }
-     ]
-    },
-    {
-     "name": "a-loan-for-change-inside-of-a-class",
-     "source": [
-      "class Edit { v: mut<int32, v>; count: int32; constructor(v: mut<int32>) { this.v = v; this.count = 0; } }",
-      "class Outer { edit: Edit; own: int32; constructor(edit: owned<Edit>) { this.edit = move(edit); this.own = 0; } }",
-      "type Member = string | int32 | Outer;",
-      "function plain(m: Member): string | int32 { if (is<Outer>(m)) return 0; return copy(m); }",
-      "export function go(flag: boolean): int32 { let x: int32 = 7; let e = new Outer(new Edit(x)); e.own += 1; const r = flag ? plain(e) : plain(42); return is<int32>(r) ? r : 0; }"
-     ],
-     "library": true,
-     "accepted": [
-      "go"
-     ],
-     "calls": [
-      {
-       "call": "go",
-       "with": [
-        true
-       ],
-       "gives": 0
-      },
-      {
-       "call": "go",
-       "with": [
-        false
-       ],
-       "gives": 42
-      }
-     ]
-    },
-    {
-     "name": "a-list",
-     "source": [
-      "class Many { ids: int32[]; constructor() { this.ids = []; } }",
-      "type Member = string | int32 | Many;",
-      "function plain(m: Member): string | int32 { if (is<Many>(m)) return 0; return copy(m); }",
-      "export function go(flag: boolean): int32 { let many = new Many(); many.ids.add(1); const r = flag ? plain(many) : plain(42); return is<int32>(r) ? r : 0; }"
-     ],
-     "library": true,
-     "accepted": [
-      "go"
-     ],
-     "calls": [
-      {
-       "call": "go",
-       "with": [
-        true
-       ],
-       "gives": 0
-      },
-      {
-       "call": "go",
-       "with": [
-        false
-       ],
-       "gives": 42
-      }
-     ]
-    },
-    {
-     "name": "a-loan-for-change-inside-of-a-record",
-     "source": [
-      "class Edit { v: mut<int32, v>; count: int32; constructor(v: mut<int32>) { this.v = v; this.count = 0; } }",
-      "type Shape = { edit: Edit; own: int32 };",
-      "type Member = string | int32 | Shape;",
-      "function plain(m: Member): string | int32 { if (is<Shape>(m)) return 0; return copy(m); }",
-      "export function go(flag: boolean): int32 { let x: int32 = 7; let e: Shape = { edit: new Edit(x), own: 0 }; e.own += 1; const r = flag ? plain(e) : plain(42); return is<int32>(r) ? r : 0; }"
-     ],
-     "library": true,
-     "accepted": [
-      "go"
-     ],
-     "calls": [
-      {
-       "call": "go",
-       "with": [
-        true
-       ],
-       "gives": 0
-      },
-      {
-       "call": "go",
-       "with": [
-        false
-       ],
-       "gives": 42
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "rule": "A final read of a narrowed optional preserves earlier reads, outstanding loans and every cleanup",
-   "cases": [
-    {
-     "name": "earlier-read-outside-a-choice",
-     "library": true,
-     "source": [
-      "function work(next: owned<string | null>, use: boolean): string[] {",
-      "    if (next === null) return [];",
-      "    return [next, use ? next : \"!\"];",
-      "}",
-      "export function run(text: string, use: boolean): string {",
-      "    const pair = work(text + text, use);",
-      "    return pair[0] + pair[1];",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890!" }
-     ]
-    },
-    {
-     "name": "later-read-outside-a-choice",
-     "library": true,
-     "source": [
-      "function work(next: owned<string | null>, use: boolean): string[] {",
-      "    if (next === null) return [];",
-      "    return [use ? next : \"!\", next];",
-      "}",
-      "export function run(text: string, use: boolean): string {",
-      "    const pair = work(text + text, use);",
-      "    return pair[0] + pair[1];",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "!abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }
-     ]
-    },
-    {
-     "name": "both-branches-read-an-optional",
-     "library": true,
-     "source": [
-      "function work(next: owned<string | null>, use: boolean): string[] {",
-      "    if (next === null) return [];",
-      "    return [next, use ? next : next];",
-      "}",
-      "export function run(text: string, use: boolean): string {",
-      "    const pair = work(text + text, use);",
-      "    return pair[0] + pair[1];",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }
-     ]
-    },
-    {
-     "name": "two-reads-in-the-same-branch",
-     "library": true,
-     "source": [
-      "function work(next: owned<string | null>, use: boolean): string[] {",
-      "    if (next === null) return [];",
-      "    return use ? [next, next] : [\"?\", \"!\"];",
-      "}",
-      "export function run(text: string, use: boolean): string {",
-      "    const pair = work(text + text, use);",
-      "    return pair[0] + pair[1];",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" },
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "?!" }
-     ]
-    },
-    {
-     "name": "one-arm-takes-the-owner",
-     "library": true,
-     "source": [
-      "class Token {",
-      "    count: Shared<Atomic<int32>>;",
-      "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
-      "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
-      "}",
-      "function maybe(count: Shared<Atomic<int32>>, present: boolean): Shared<Token> | null {",
-      "    if (!present) return null;",
-      "    return new Shared<Token>(new Token(copy(count)));",
-      "}",
-      "function take(item: owned<Shared<Token>>): void {}",
-      "function work(count: Shared<Atomic<int32>>, present: boolean, use: boolean): void {",
-      "    const next = maybe(count, present);",
-      "    if (next === null) return;",
-      "    if (use) take(move(next));",
-      "}",
-      "export function run(present: boolean, use: boolean): int32 {",
-      "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-      "    work(count, present, use);",
-      "    return count.value.load();",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": [true, true], "gives": 1, "evaluation": "CONST03" },
-      { "call": "run", "with": [true, false], "gives": 1, "evaluation": "CONST03" },
-      { "call": "run", "with": [false, false], "gives": 0, "evaluation": "CONST03" }
-     ]
-    },
-    {
-     "name": "a-later-argument-fails-after-taking-the-owner",
-     "library": true,
-     "source": [
-      "class Token {",
-      "    count: Shared<Atomic<int32>>;",
-      "    constructor(count: owned<Shared<Atomic<int32>>>) { this.count = move(count); }",
-      "    @drop end(this: mut<Token>): void { this.count.value.store(this.count.value.load() + 1); }",
-      "}",
-      "function maybe(count: Shared<Atomic<int32>>, present: boolean): Shared<Token> | null {",
-      "    if (!present) return null;",
-      "    return new Shared<Token>(new Token(copy(count)));",
-      "}",
-      "function fail(bad: boolean): int32 { if (bad) throw new Error(\"later\"); return 1; }",
-      "function take(item: owned<Shared<Token>>, n: int32): void { item.value.count.value.store(item.value.count.value.load() + n); }",
-      "export function run(bad: boolean): int32 {",
-      "    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-      "    const next = maybe(count, true);",
-      "    if (next === null) return -1;",
-      "    try { take(move(next), fail(bad)); } catch { return count.value.load() + 10; }",
-      "    return count.value.load();",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": [true], "gives": 11, "evaluation": "CONST03" },
-      { "call": "run", "with": [false], "gives": 2, "evaluation": "CONST03" }
-     ]
-    },
-    {
-     "name": "a-narrowed-text-with-a-later-failing-operand",
-     "library": true,
-     "source": [
-      "function fail(bad: boolean): string { if (bad) throw new Error(\"later\"); return \"!\"; }",
-      "function take(x: owned<string>, suffix: owned<string>): string { return x + suffix; }",
-      "function work(next: owned<string | null>, bad: boolean): string {",
-      "    if (next === null) return \"missing\";",
-      "    return take(next, fail(bad));",
-      "}",
-      "export function run(text: string, bad: boolean): string {",
-      "    try { return work(text + text, bad); } catch { return \"failed\"; }",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", true], "gives": "failed" },
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", false], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789!" }
-     ]
-    },
-    {
-     "name": "one-branch-uses-a-narrowed-text",
-     "library": true,
-     "source": [
-      "function work(next: owned<string | null>, use: boolean): string {",
-      "    if (next === null) return \"missing\";",
-      "    if (use) return next;",
-      "    return \"unused\";",
-      "}",
-      "export function run(text: string, use: boolean): string { return work(text + text, use); }"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", true], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" },
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", false], "gives": "unused" }
-     ]
-    },
-    {
-     "name": "the-same-statement-keeps-a-loan-of-the-narrowed-text",
-     "library": true,
-     "source": [
-      "function both(x: owned<string>, y: string): string { return x + y; }",
-      "function work(next: owned<string | null>): string {",
-      "    if (next === null) return \"\";",
-      "    const pair: string[] = [next, next];",
-      "    return pair[0] + pair[1] + both(next, next);",
-      "}",
-      "export function run(text: string): string { return work(text + text); }"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789"], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" }
-     ]
-    },
-    {
-     "name": "two-reads-of-one-optional-in-one-list",
-     "library": true,
-     "source": [
-      "function work(next: owned<string | null>): string[] {",
-      "    if (next === null) return [];",
-      "    return [next, next];",
-      "}",
-      "export function run(text: string): string {",
-      "    const pair = work(text + text);",
-      "    return pair[0] + pair[1];",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789"], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" }
-     ]
-    },
-    {
-     "name": "a-reader-uses-the-code-then-keeps-the-position",
-     "library": true,
-     "source": [
-      "class Reader {",
-      "    at: Position; code: uint32;",
-      "    constructor(text: string) { this.at = text.start; this.code = 0; }",
-      "    take(this: mut<Reader>): boolean {",
-      "        const next = this.at.next();",
-      "        if (next === null) return false;",
-      "        this.code = next.code ?? 1114112;",
-      "        this.at = next;",
-      "        return true;",
-      "    }",
-      "}",
-      "export function run(text: string): uint32 {",
-      "    let r = new Reader(text);",
-      "    if (!r.take()) return 0;",
-      "    return r.code;",
-      "}"
-     ],
-     "accepted": ["run"],
-     "calls": [
-      { "call": "run", "with": ["a中abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 20013 },
-      { "call": "run", "with": ["ä😀abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 128512 },
-      { "call": "run", "with": ["a"], "gives": 1114112 },
-      { "call": "run", "with": [""], "gives": 0 }
-     ]
-    }
-   ]
-  }
- ]
+  ]
 }

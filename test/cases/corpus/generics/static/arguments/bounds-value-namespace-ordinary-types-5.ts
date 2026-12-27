@@ -1,0 +1,1 @@
+function f<N extends comptime<boolean>&Copyable>():void{}export function main(): void {}

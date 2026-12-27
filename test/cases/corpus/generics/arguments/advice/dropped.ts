@@ -1,0 +1,1 @@
+export function f<T>(a: owned<T>): void {}

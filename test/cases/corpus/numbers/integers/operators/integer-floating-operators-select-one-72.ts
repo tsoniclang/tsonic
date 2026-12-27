@@ -1,0 +1,1 @@
+function pair(value:uint32):boolean{return 2 >= value;}export function main(): void {}

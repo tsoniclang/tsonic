@@ -1,0 +1,1 @@
+export function run(n: uint32): void { const f = (): uint8[n] => [1, 2]; }

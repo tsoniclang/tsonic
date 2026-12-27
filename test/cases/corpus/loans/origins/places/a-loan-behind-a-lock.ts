@@ -1,0 +1,2 @@
+class In { f: () => int32; constructor() { this.f = () => 1; } }
+export function run(m: Shared<Mutex<In>>): void { const n = new Shared<int32>(1); using g = m.value.lock(); let e: mut<In> = g.value; e.f = () => n.value; }

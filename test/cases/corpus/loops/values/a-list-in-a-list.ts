@@ -1,0 +1,1 @@
+export function run(rows: float64[][]): float64 { let sum = 0.0; for (const row of rows) for (const cell of row) sum = sum + cell; return sum; }

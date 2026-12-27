@@ -1,0 +1,2 @@
+function values<T>(a: { v: T } | null): T[] { return []; }
+export function run(a: int32): uint32 { const r: { v: int32 } | null = a > 0 ? { v: a } : null; const x: int32[] = values(r); const y: string[] = values({ v: "a" }); return x.count + y.count; }

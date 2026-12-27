@@ -1,0 +1,1 @@
+class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}class Bad{}function mix(x:Point|Bad):Point|Bad{return copy(x);}export function main(): void {}

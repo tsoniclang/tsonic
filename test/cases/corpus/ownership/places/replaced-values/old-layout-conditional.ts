@@ -1,0 +1,1 @@
+function f<T extends ImplicitlyCopyable>(p:mut<(T|null)[]>,y:T):void{p[0]??=y;}export function run():int32{let p:(int32|null)[]=[null];f<int32>(p,7);return p[0]??0;}

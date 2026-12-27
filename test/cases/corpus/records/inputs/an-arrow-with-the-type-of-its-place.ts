@@ -1,0 +1,2 @@
+function call(f: (p: { a: int32, b: int32 }, k: int32) => int32): int32 { return f({ a: 1, b: 2 }, 3); }
+export function run(): int32 { return call(({ a, b }, k) => { const c = a + b; return c * 10 + k; }); }

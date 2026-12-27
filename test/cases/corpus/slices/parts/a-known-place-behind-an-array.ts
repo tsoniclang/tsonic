@@ -1,0 +1,1 @@
+export function run(): void { const items: int32[3] = [1, 2, 3]; items.slice(1, 4); items.slice(4); items.slice(3); }

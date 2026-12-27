@@ -1,0 +1,1 @@
+function read(flag:boolean,a:boolean,b:boolean):int32{let value:int32;if(flag){if(a)value=1;else value=2;}else{if(b){}else value=4;}return value;}export function main():void{}

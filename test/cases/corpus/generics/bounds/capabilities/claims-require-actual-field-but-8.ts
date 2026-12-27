@@ -1,0 +1,1 @@
+class Unit implements Movable{}function bad(x:Unit):Unit{return copy(x);}export function main(): void {}

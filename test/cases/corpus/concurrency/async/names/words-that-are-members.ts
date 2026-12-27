@@ -1,0 +1,2 @@
+class A { static: int32; private: int32; async: int32; constructor() { this.static = 1; this.private = 2; this.async = 3; } }
+export function run(): int32 { const a = new A(); return a.static + a.private + a.async; }

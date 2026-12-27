@@ -1,0 +1,1 @@
+type Row = { code: string }; function first(rows: Row[]): borrow<Row> { return rows[0]; } export function run(): string { let rows: Row[] = [{ code: "a" }]; const row: Row = first(rows); rows.clear(); return row.code; }

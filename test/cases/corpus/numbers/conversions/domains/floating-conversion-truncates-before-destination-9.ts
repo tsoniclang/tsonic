@@ -1,0 +1,1 @@
+const result=int64(-1.0/0.0);export function main(): void {}

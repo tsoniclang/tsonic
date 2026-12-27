@@ -1,0 +1,1 @@
+function run():void{if(false)break;}export function main(): void {}

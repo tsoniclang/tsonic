@@ -1,0 +1,2 @@
+function set(a:mut<Slice<int32>>,i:uint32):void{unsafe(()=>(a[i]=3));unsafe(()=>a[i]+=2);}
+export function run(): int32 { let list: int32[] = [1, 3, 7]; { let part: mut<Slice<int32>> = list.slice(1); set(part, 1); } return list[2]; }

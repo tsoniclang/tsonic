@@ -1,0 +1,1 @@
+function read(f: () => void): void { f(); } function bad(): void { let x = 0; read(() => { x += 1; }); }export function main(): void {}

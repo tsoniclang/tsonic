@@ -1,0 +1,2 @@
+class Q { readonly x: int32; constructor(q: boolean) { try { if (q) return; throw new Error("a"); } finally { this.x = 1; } } }
+export function run(q: boolean): int32 { const a = new Q(q); return a.x; }

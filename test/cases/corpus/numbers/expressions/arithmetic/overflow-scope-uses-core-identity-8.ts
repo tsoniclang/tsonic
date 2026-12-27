@@ -1,0 +1,1 @@
+function test():void{checked();}export function main(): void {}

@@ -1,0 +1,1 @@
+type Copyable=string;class Fake implements Copyable{}export function main(): void {}

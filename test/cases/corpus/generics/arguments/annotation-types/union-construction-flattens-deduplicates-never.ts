@@ -1,0 +1,2 @@
+function f0(x: boolean | (null | string) | undefined | never): void {}function f1(x: string | (boolean | null) | string): void {}function f2(x: (() => string) | boolean): void {}function f3(x: () => string | boolean): void {}function f4(x: (flag: boolean) => () => string): void {}function f5(x: (other: boolean,)
+=> () => (string)): void {}function f6(x: undefined | null): void {}function f7(x: never | never): void {}export function main(): void {}

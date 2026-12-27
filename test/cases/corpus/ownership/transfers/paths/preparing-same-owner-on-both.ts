@@ -1,0 +1,1 @@
+class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(flag:boolean):void{let packet:Packet=new Packet(1);accept(flag?move(packet):move(packet));const after:Packet=packet;}export function main(): void {}

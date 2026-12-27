@@ -1,0 +1,1 @@
+type Producer<T> = () => T; type Task = Producer<void>;export function main(): void {}

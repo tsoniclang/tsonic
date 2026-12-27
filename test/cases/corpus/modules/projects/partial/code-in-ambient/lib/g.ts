@@ -1,0 +1,1 @@
+export function run(): int32 { return code<(x: int32) => int32>({ text: "x => missing", types: [] })(1); }

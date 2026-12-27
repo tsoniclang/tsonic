@@ -1,0 +1,1 @@
+export function run(): uint32 { const a: uint8[] = [1]; const l = [...a, 2]; const m = [3, ...a]; const n: uint8 = l[1]; const k: uint8 = m[0]; return uint32(n) * 10 + uint32(k); }

@@ -1,0 +1,2 @@
+function second<N extends comptime<uint32>>(xs: int32[N]): int32 { const [, a] = xs; return a; }
+export function run(): int32 { const xs: int32[2] = [7, 8]; const ys: int32[3] = [1, 2, 3]; return second<2>(xs) * 10 + second<3>(ys); }

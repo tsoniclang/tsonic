@@ -1,0 +1,3 @@
+async function pause(): Task<int32> { return 1; }
+async function twice(f: (n: int32) => Task<int32>): Task<int32> { const a = f(1); const b = f(2); return await move(a) + await move(b); }
+export async function run(): Task<int32> { const block = async (n: int32): Task<int32> => { const m = await pause(); return m; }; return await twice(block) + await twice(async n => await pause()) + await twice(async (n) => 4) + await twice(async (n: int32) => { return await pause(); }) + await (async (): Task<int32> => 5)(); }

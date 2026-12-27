@@ -1,0 +1,1 @@
+import { each } from "./native"; interface View { read(): int32; } function touch<T>(x: T): void {} export function run(value: View): void { each(i => { touch(value); }); }

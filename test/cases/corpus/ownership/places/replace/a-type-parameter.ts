@@ -1,0 +1,1 @@
+function swap<T>(x: mut<T>, value: owned<T>): origins<T, x> { return replace(x, move(value)); } export function run(): int32 { let n: int32 = 7; const old = swap(n, 3); return old * 10 + n; }

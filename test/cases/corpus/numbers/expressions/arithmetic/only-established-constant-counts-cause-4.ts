@@ -1,0 +1,1 @@
+function sample(input:int32):int32{return input << ((8<<2));}export function main(): void {}

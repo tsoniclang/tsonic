@@ -1,0 +1,1 @@
+type Erase<T> = boolean; type Fail = Erase<Box<void>>;class Box<T>{value:T;constructor(){this.value=fail();}}function fail():never{return fail();}export function main(): void {}

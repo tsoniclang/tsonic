@@ -1,0 +1,1 @@
+interface Resizable { resize(this: mut<this>, size:uint32):void; }class Dot implements Resizable{resize(this:mut<Dot>,size:mut<uint32>):void{}}export function main(): void {}

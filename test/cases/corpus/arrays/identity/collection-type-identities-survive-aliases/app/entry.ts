@@ -1,0 +1,1 @@
+import type {Slot} from "./bridge.js";type Direct=boolean[4];type Next=Slot<4>;type Other=Next[2];class Array<T,N extends comptime<uint32>>{}class Index<N extends comptime<uint32>>{}type Mine=Array<boolean,4>;type Position=Index<4>;function same(a:Mine,b:Position):boolean{return true;}export function main(): void {}

@@ -1,0 +1,1 @@
+function need<T extends Plain>():void{}function pass<U extends ImplicitlyCopyable>():void{need<U>();}export function main():void{}

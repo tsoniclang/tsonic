@@ -1,0 +1,1 @@
+export function f(b: boolean): uint32 { let y: uint32 = 2; y |= (b ? 1 : 0); return y; }

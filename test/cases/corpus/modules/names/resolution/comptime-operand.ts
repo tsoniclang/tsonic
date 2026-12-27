@@ -1,0 +1,1 @@
+function visit(): void { const n = comptime(Missing); }

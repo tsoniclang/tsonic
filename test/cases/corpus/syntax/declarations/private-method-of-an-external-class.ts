@@ -1,0 +1,1 @@
+declare class Port { private read(): int32; }

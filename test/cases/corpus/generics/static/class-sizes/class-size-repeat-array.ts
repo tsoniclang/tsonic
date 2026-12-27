@@ -1,0 +1,2 @@
+class Ring<N extends comptime<uint32>> { static readonly items: uint32[2] = [N,N+1]; read(): uint32 {return Ring.items[0];} read2(): uint32 {return Ring.items[0];} }
+export function run(): uint32 { const r = new Ring<4>(); return r.read()+r.read2(); }

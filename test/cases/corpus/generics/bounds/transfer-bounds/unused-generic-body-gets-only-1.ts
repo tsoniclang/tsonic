@@ -1,0 +1,1 @@
+function clone<T extends Copyable>(value:T):T{return copy(value);}function identity<T extends ImplicitlyCopyable>(value:T):T{return value;}export function main(): void {}

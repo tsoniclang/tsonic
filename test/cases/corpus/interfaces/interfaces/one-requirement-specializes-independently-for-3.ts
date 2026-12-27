@@ -1,0 +1,1 @@
+class Bucket<T> implements Sink<T>{accept<V>(y:T,self:Bucket<T>,last:V):void{}}interface Sink<T>{accept<U>(x:T,other:this,more:U):void;}class Drawer implements Sink<string>{accept<W>(s:string,self:Bucket<string>,w:W):void{}}export function main(): void {}

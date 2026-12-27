@@ -1,0 +1,1 @@
+export function run():int32{const a:int32[]=[2,7];a.exchange(0,1);return a[0];}

@@ -1,0 +1,2 @@
+function show(a: Slice<int32>): string { let s = ""; for (const x of a) { s = `${s}${x},`; } return s; }
+export function run(f: boolean): string { const a = [1, 2]; const b = [3, 4]; const l = [...(f ? a : b)]; return show(l); }

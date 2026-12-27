@@ -1,0 +1,1 @@
+export class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } set(this: mut<Box<T>>, item: owned<T>): void { this.item = move(item); } }

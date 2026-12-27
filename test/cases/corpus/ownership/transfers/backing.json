@@ -3,238 +3,469 @@
     {
       "rule": "The loss of the original value takes precedence over a sibling dependency in the same store",
       "cases": [
+        { "name": "separate-holder-keeps-both-fields", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         {
-          "name": "separate-holder-keeps-both-fields",
-          "library": true,
-          "source": [
-            "class Holder { n: int32; f: () => int32; constructor() { this.n = 1; this.f = (): int32 => 0; } }",
-            "export function run(): int32 {",
-            "    let source = new Holder();",
-            "    let o = new Holder();",
-            "    o.f = (): int32 => source.n + source.f();",
-            "    return o.f();",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1 }]
+          "name": "sibling-first", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "(): int32 => o.n + o.f()", "start": 156, "end": 180, "related": [{ "at": "let o = new Holder();", "start": 128, "end": 149 }] }]
         },
-        {"name": "sibling-first", "library": true, "source": "class Holder { n: int32; f: () => int32; constructor() { this.n = 1; this.f = (): int32 => 0; } }\nexport function run(): void { let o = new Holder(); o.f = (): int32 => o.n + o.f(); }", "refused": [{"code": "ORIGIN02", "at": "(): int32 => o.n + o.f()", "start": 156, "end": 180, "related": [{"at": "let o = new Holder();", "start": 128, "end": 149}]}]},
-        {"name": "origin-first", "library": true, "source": "class Holder { n: int32; f: () => int32; constructor() { this.n = 1; this.f = (): int32 => 0; } }\nexport function run(): void { let o = new Holder(); o.f = (): int32 => o.f() + o.n; }", "refused": [{"code": "ORIGIN02", "at": "(): int32 => o.f() + o.n", "start": 156, "end": 180, "related": [{"at": "let o = new Holder();", "start": 128, "end": 149}]}]}
+        {
+          "name": "origin-first", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "(): int32 => o.f() + o.n", "start": 156, "end": 180, "related": [{ "at": "let o = new Holder();", "start": 128, "end": 149 }] }]
+        }
       ]
     },
     {
       "rule": "Only an intact return of a checked body guarantees compatible rights to the receiver",
       "noRuntime": "These tests compare rights at the return and at the next handoff.",
       "cases": [
-        {"name": "whole-delivery-moved", "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(): void { let s = new State(); let o = view(s); let p = move(o); take(p); }", "library": true, "accepted": true},
-        {"name": "conflict-at-return", "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nexport function run(s: mut<State>): origins<Two, s> { let o = new Two(new Many(s.a), new Many(s.b)); o.b = new Many(o.a.n); return move(o); }", "library": true, "refused": [{"code": "ACCESS03", "at": "move(o)", "start": 439, "end": 446, "related": [{"at": "o.a.n", "start": 424, "end": 429}]}]},
-        {"name": "derived-after-delivery", "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(): void { let s = new State(); let o = view(s); o.b = new Many(o.a.n); take(o); }", "library": true, "refused": [{"code": "ACCESS03", "at": "o", "start": 567, "end": 568, "related": [{"at": "o.a.n", "start": 554, "end": 559}]}]},
-        {"name": "repeated-whole-delivery", "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(count: int32): void { let s = new State(); for (let i: int32 = 0; i < count; i += 1) { let o = view(s); take(o); } }", "library": true, "accepted": true},
-        {"name": "external-origin-alone", "modules": [{"instance": "app", "module": "entry.ts", "text": "import { view, State, Two } from \"./native.ts\";\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(): void { let s = new State(); let o = view(s); take(o); }"}, {"instance": "app", "module": "native.ts", "text": "export class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nexport class Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nexport class State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nexport declare function view(s: mut<State>): origins<Two, s>;", "named": [{"id": "view", "name": "view", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}], "roots": [["app", "entry.ts"]], "library": true, "refused": [{"code": "ACCESS03", "at": "o", "start": 188, "end": 189, "related": [{"at": "s", "start": 179, "end": 180}]}]}
+        { "name": "whole-delivery-moved", "library": true, "accepted": true },
+        {
+          "name": "conflict-at-return", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 439, "end": 446, "related": [{ "at": "o.a.n", "start": 424, "end": 429 }] }]
+        },
+        {
+          "name": "derived-after-delivery", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "o", "start": 567, "end": 568, "related": [{ "at": "o.a.n", "start": 554, "end": 559 }] }]
+        },
+        { "name": "repeated-whole-delivery", "library": true, "accepted": true },
+        {
+          "name": "external-origin-alone",
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "view", "name": "view", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "roots": [["app", "entry.ts"]], "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "o", "start": 188, "end": 189, "related": [{ "at": "s", "start": 179, "end": 180 }] }]
+        }
       ]
     },
     {
       "rule": "An intact input supplies compatible rights after the caller checks each packed carrier",
       "noRuntime": "The checker compares the grants before a container hides the separate positions.",
       "cases": [
-        {"name": "input-element-to-call", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(xs: mut<Two[]>): void { take(xs[0]); }", "accepted": ["run"]},
-        {"name": "input-element-to-return", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(xs: mut<Two[]>): mut<Two> { return xs[0]; }", "accepted": ["run"]},
-        {"name": "intact-element-through-list", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(): void { let s = new State(); let o = view(s); let xs: Two[] = [move(o)]; use(xs); }", "accepted": ["run"]},
-        {"name": "incompatible-at-list-literal", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(): void { let s = new State(); let o = view(s); o.b = new Many(o.a.n); let xs: Two[] = [move(o)]; use(xs); }", "refused": [{"code": "ACCESS03", "at": "move(o)", "start": 631, "end": 638, "related": [{"at": "o.a.n", "start": 606, "end": 611}]}]},
-        {"name": "incompatible-at-index-write", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(): void { let s = new State(); let o = view(s); o.b = new Many(o.a.n); let xs: Two[] = []; xs[0] = move(o); use(xs); }", "refused": [{"code": "ACCESS03", "at": "move(o)", "start": 642, "end": 649, "related": [{"at": "o.a.n", "start": 606, "end": 611}]}]},
-        {"name": "incompatible-at-widen", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(): void { let s = new State(); let o = view(s); o.b = new Many(o.a.n); let x: Two | null = move(o); }", "refused": [{"code": "ACCESS03", "at": "move(o)", "start": 582, "end": 589, "related": [{"at": "o.a.n", "start": 554, "end": 559}]}]},
-        {"name": "input-element-after-partial-write", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(xs: mut<Two[]>): void { xs[0].b = new Many(xs[0].a.n); take(xs[0]); }", "refused": [{"code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{"at": "xs[0].a.n", "start": 534, "end": 543}]}]},
-        {"name": "input-element-after-other-change", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(xs: mut<Two[]>): void { xs[0].b = new Many(xs[1].a.n); take(xs[0]); }", "refused": [{"code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{"at": "xs[1].a.n", "start": 534, "end": 543}]}]},
-        {"name": "separate-element-arguments", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nexport function run(xs: mut<Two[]>): void { let o = new Two(new Many(xs[0].a.n), new Many(xs[1].a.n)); take(o); }", "refused": [{"code": "ACCESS03", "at": "xs[1]", "start": 561, "end": 566, "related": [{"at": "new Many(xs[0].a.n)", "start": 531, "end": 550}]}]}
+        { "name": "input-element-to-call", "library": true, "accepted": ["run"] },
+        { "name": "input-element-to-return", "library": true, "accepted": ["run"] },
+        { "name": "intact-element-through-list", "library": true, "accepted": ["run"] },
+        {
+          "name": "incompatible-at-list-literal", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 631, "end": 638, "related": [{ "at": "o.a.n", "start": 606, "end": 611 }] }]
+        },
+        {
+          "name": "incompatible-at-index-write", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 642, "end": 649, "related": [{ "at": "o.a.n", "start": 606, "end": 611 }] }]
+        },
+        {
+          "name": "incompatible-at-widen", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 582, "end": 589, "related": [{ "at": "o.a.n", "start": 554, "end": 559 }] }]
+        },
+        {
+          "name": "input-element-after-partial-write", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{ "at": "xs[0].a.n", "start": 534, "end": 543 }] }]
+        },
+        {
+          "name": "input-element-after-other-change", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[0]", "start": 551, "end": 556, "related": [{ "at": "xs[1].a.n", "start": 534, "end": 543 }] }]
+        },
+        {
+          "name": "separate-element-arguments", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[1]", "start": 561, "end": 566, "related": [{ "at": "new Many(xs[0].a.n)", "start": 531, "end": 550 }] }]
+        }
       ]
     },
     {
       "rule": "A handoff compares a new part with simultaneous grants retained inside one list position",
       "noRuntime": "The input list is supplied by an external caller. The conflict belongs to the handoff.",
       "cases": [
-        {"name": "retained-in-list-whole", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(xs: mut<Two[]>): void { xs[0].b = new Many(xs[0].a.n); use(xs); }", "refused": [{"code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{"at": "xs[0].a.n", "start": 586, "end": 595}]}]},
-        {"name": "retained-in-list-different", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(xs: mut<Two[]>): void { xs[0].b = new Many(xs[1].a.n); use(xs); }", "refused": [{"code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{"at": "xs[1].a.n", "start": 586, "end": 595}]}]},
-        {"name": "retained-in-list-join-changed", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(xs: mut<Two[]>, c: boolean): void { if (c) { xs[0].b = new Many(xs[0].a.n); } use(xs); }", "refused": [{"code": "ACCESS03", "at": "xs", "start": 625, "end": 627, "related": [{"at": "xs[0].a.n", "start": 607, "end": 616}]}]},
-        {"name": "retained-in-list-dormant", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(xs: mut<Two[]>): void { xs[0].b = new Many(xs[0].a.n); }", "accepted": ["run"]},
-        {"name": "retained-in-list-replace", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(xs: mut<Two[]>): void { xs[0].b = new Many(xs[0].a.n); xs = []; use(xs); }", "accepted": ["run"]},
-        {"name": "retained-in-list-join-replaced", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(xs: mut<Two[]>, c: boolean): void { if (c) { xs[0].b = new Many(xs[0].a.n); xs = []; } use(xs); }", "accepted": ["run"]},
-        {"name": "retained-in-list-join", "library": true, "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nclass State { a: string[]; b: string[]; constructor() { this.a = []; this.b = []; } }\nfunction view(s: mut<State>): origins<Two, s> { return new Two(new Many(s.a), new Many(s.b)); }\nfunction take(o: mut<Two>): void { o.a.n.clear(); o.b.n.clear(); }\nfunction use(xs: mut<Two[]>): void { take(xs[0]); } export function run(c: boolean): void { let s = new State(); let o = view(s); let xs: Two[] = c ? [move(o)] : [move(o)]; use(xs); }", "accepted": ["run"]}
+        {
+          "name": "retained-in-list-whole", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{ "at": "xs[0].a.n", "start": 586, "end": 595 }] }]
+        },
+        {
+          "name": "retained-in-list-different", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 602, "end": 604, "related": [{ "at": "xs[1].a.n", "start": 586, "end": 595 }] }]
+        },
+        {
+          "name": "retained-in-list-join-changed", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 625, "end": 627, "related": [{ "at": "xs[0].a.n", "start": 607, "end": 616 }] }]
+        },
+        { "name": "retained-in-list-dormant", "library": true, "accepted": ["run"] },
+        { "name": "retained-in-list-replace", "library": true, "accepted": ["run"] },
+        { "name": "retained-in-list-join-replaced", "library": true, "accepted": ["run"] },
+        { "name": "retained-in-list-join", "library": true, "accepted": ["run"] }
       ]
     },
     {
       "rule": "A scalar assignment through a loan leaves the original right in place",
       "noRuntime": "The caller provides an exclusive input, including the list element in the indexed cases.",
       "cases": [
-        {"name": "through-editor-scalar", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nexport function run(e: mut<Editor>): void { e.n = e.n; use(e); }", "accepted": ["run"]},
-        {"name": "through-editor-list", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nfunction all(xs: mut<Editor[]>): void { use(xs[0]); }\nexport function run(xs: mut<Editor[]>): void { xs[0].n = xs[0].n; all(xs); }", "accepted": ["run"]},
-        {"name": "through-editor-member", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nexport function run(xs: mut<Editor[]>): void { xs[0].n = xs[0].n; use(xs[0]); }", "accepted": ["run"]},
-        {"name": "through-editor-exact", "library": true, "source": "class Editor { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }\nfunction use(e: mut<Editor>): void { e.n += 1; }\nexport function run(e: mut<Editor>): void { e.n += 1; use(e); }", "accepted": ["run"]}
+        { "name": "through-editor-scalar", "library": true, "accepted": ["run"] },
+        { "name": "through-editor-list", "library": true, "accepted": ["run"] },
+        { "name": "through-editor-member", "library": true, "accepted": ["run"] },
+        { "name": "through-editor-exact", "library": true, "accepted": ["run"] }
       ]
     },
     {
       "rule": "A generated loan type cannot displace a public user name",
       "noRuntime": "These public types require a native caller to check the exported names.",
-      "cases": [
-        {"name": "public-choice", "source": "export type Choice = int32 | string;\nexport type Choice_Loan = { n: int32 };\nexport function f(x: Choice, y: Choice_Loan): void {}", "library": true, "accepted": true},
-        {"name": "public-item", "source": "export type Item = int32 | string;\nexport type Item_Loan = { n: int32 };\nexport function f(x: Item, y: Item_Loan): void {}", "library": true, "accepted": true}
-      ]
+      "cases": [{ "name": "public-choice", "library": true, "accepted": true }, { "name": "public-item", "library": true, "accepted": true }]
     },
     {
       "rule": "Loan, transfer and lifetime decisions for storage, rights and competing uses",
       "noRuntime": "Acceptance, diagnostics and byte positions are properties of the source checker.",
       "cases": [
-        {"name": "rule-01a", "source": "function take(xs: owned<string[]>): void {}\nfunction read(xs: string[]): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; read(xs); read(xs); }", "library": true, "accepted": true},
-        {"name": "rule-01b", "source": "function take(xs: owned<string[]>): void {}\nfunction read(xs: string[]): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; take(move(xs)); read(xs); }", "library": true, "refused": [{"code": "LOCAL01", "at": "xs", "start": 160, "end": 162, "related": [{"at": "xs", "start": 115, "end": 117}]}]},
-        {"name": "rule-02a", "source": "type Box = { items: string[] };\nexport function run(): void { let xs: string[] = [\"one\"]; let n: int32 = 1; let m = n; n = m; }", "library": true, "accepted": true},
-        {"name": "rule-02b", "source": "type Box = { items: string[] };\nexport function run(): void { let xs: string[] = [\"one\"]; let n: int32 = 1; let y: Box = { items: xs }; }", "library": true, "refused": [{"code": "BODY04", "at": "xs", "start": 130, "end": 132, "related": [{"at": "xs", "start": 66, "end": 68}]}]},
-        {"name": "rule-03a", "source": "export function run(): int32 { let n: int32 = 7; const m = move(n); n = 1; return n; }", "library": true, "accepted": true},
-        {"name": "rule-03b", "source": "export function run(): int32 { const n: int32 = 7; const m = move(n); return n; }", "library": true, "refused": [{"code": "LOCAL01", "at": "n", "start": 77, "end": 78, "related": [{"at": "n", "start": 37, "end": 38}]}]},
-        {"name": "rule-05a", "source": "@reference class R { n: int32; constructor(n: int32) { this.n = n; } }\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction own(r: owned<R>): void {}\nexport function run(): void { let r = new R(1); edit(r.n); own(move(r)); }", "library": true, "accepted": true},
-        {"name": "rule-05b", "source": "@reference class R { n: int32; constructor(n: int32) { this.n = n; } }\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction own(r: owned<R>): void {}\nexport function run(): void { let r = new R(1); edit(r.n); own(copy(r)); }", "library": true, "refused": [{"code": "CAP04", "at": "r", "start": 221, "end": 222, "related": [{"at": "copy", "start": 216, "end": 220}]}]},
-        {"name": "rule-06a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\n@reference class R { n: string; constructor(n: string) { this.n = n; } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const r = new R(a); }", "library": true, "accepted": true},
-        {"name": "rule-06b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\n@reference class R { v: View; constructor(v: owned<View>) { this.v = move(v); } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const r = new R(new View(a)); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "new View(a)", "start": 238, "end": 249, "related": [{"at": "let a = `a${1}`;", "start": 188, "end": 204}]}]},
-        {"name": "rule-07a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let w = new View(a); { let x = `new${1}`; w = new View(x); return w.n; } }", "library": true, "accepted": true},
-        {"name": "rule-07b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let w = new View(a); { let x = `new${1}`; w = new View(x); } return w.n; }", "library": true, "refused": [{"code": "LOAN02", "at": "w.n", "start": 210, "end": 213, "related": [{"at": "let w = new View(a);", "start": 142, "end": 162}]}]},
-        {"name": "rule-09a", "source": "class Style implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }\nfunction take(s: owned<Style>): void {}\nexport function run(): void { const settings = new Style(2); take(copy(settings)); }", "library": true, "accepted": true},
-        {"name": "rule-09b", "source": "class Style implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }\nfunction take(s: owned<Style>): void {}\nexport function run(): void { const settings = new Style(2); take(settings); }", "library": true, "refused": [{"code": "BODY04", "at": "settings", "start": 190, "end": 198, "related": [{"at": "settings", "start": 160, "end": 168}]}]},
-        {"name": "rule-10a", "source": "class View implements Copyable { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nfunction take(s: owned<string>): void {}\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let alias = new View(a); const w = copy(alias); alias = new View(b);  return w.n; }", "library": true, "accepted": true},
-        {"name": "rule-10b", "source": "class View implements Copyable { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nfunction take(s: owned<string>): void {}\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let alias = new View(a); const w = copy(alias); alias = new View(b); take(move(a)); return w.n; }", "library": true, "refused": [{"code": "LOAN02", "at": "w.n", "start": 294, "end": 297, "related": [{"at": "const w = copy(alias);", "start": 228, "end": 250}]}]},
-        {"name": "rule-11a", "source": "export function run(): void { let xs: int32[] = [1, 2]; let ys: int32[] = [...xs]; }", "library": true, "accepted": true},
-        {"name": "rule-11b", "source": "export function run(): void { let xs: int32[] = [1, 2]; let ys: int32[] = copy(xs); }", "library": true, "refused": [{"code": "CAP04", "at": "xs", "start": 79, "end": 81, "related": [{"at": "copy", "start": 74, "end": 78}]}]},
-        {"name": "rule-13a", "source": "class Style implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }\ninterface Sink { put(x: owned<Style>): void; }\nexport function run(s: Sink): void { const a = new Style(1); s.put(copy(a)); }", "library": true, "accepted": true},
-        {"name": "rule-13b", "source": "class Style implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }\ninterface Sink { put(x: owned<Style>): void; }\nexport function run(s: Sink): void { const a = new Style(1); s.put(a); }", "library": true, "refused": [{"code": "BODY04", "at": "a", "start": 198, "end": 199, "related": [{"at": "a", "start": 174, "end": 175}]}]},
-        {"name": "rule-14a", "source": "type P = { a: int32; b: int32 };\nfunction both(a: mut<int32>, b: mut<int32>): void { a += b; }\nexport function run(): void { let p: P = { a: 2, b: 3 }; both(p.a, p.b); }", "library": true, "accepted": true},
-        {"name": "rule-14b", "source": "type P = { a: int32; b: int32 };\nfunction both(a: mut<int32>, b: mut<int32>): void { a += b; }\nexport function run(): void { let p: P = { a: 2, b: 3 }; both(p.a, p.a); }", "library": true, "refused": [{"code": "ACCESS03", "at": "p.a", "start": 162, "end": 165, "related": [{"at": "p.a", "start": 157, "end": 160}]}]},
-        {"name": "rule-15a", "source": "type Bag = { a: string[]; b: int32 };\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(p: mut<Bag>): string[] { return replace(p.a, fresh()); }", "library": true, "accepted": true},
-        {"name": "rule-15b", "source": "type Bag = { a: string[]; b: int32 };\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(p: mut<Bag>): string[] { return move(p.a); }", "library": true, "refused": [{"code": "MOVE01", "at": "p.a", "start": 142, "end": 145, "related": [{"at": "move", "start": 137, "end": 141}]}]},
-        {"name": "rule-16a", "source": "function take(xs: owned<string[]>): void {}\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(): void { let xs: string[] = [\"one\"]; take(fresh()); }", "library": true, "accepted": true},
-        {"name": "rule-16b", "source": "function take(xs: owned<string[]>): void {}\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(): void { let xs: string[] = [\"one\"]; take(xs); }", "library": true, "refused": [{"code": "BODY04", "at": "xs", "start": 154, "end": 156, "related": [{"at": "xs", "start": 125, "end": 127}]}]},
-        {"name": "rule-17a", "source": "function read(xs: string[]): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(): void { read(view(fresh())); }", "library": true, "accepted": true},
-        {"name": "rule-17b", "source": "function read(xs: string[]): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(): void { const w = view(fresh()); read(w); }", "library": true, "refused": [{"code": "LOAN01", "at": "fresh()", "start": 194, "end": 201}]},
-        {"name": "rule-18a", "source": "export function run(): string[] { let xs: string[] = [\"one\"]; return move(xs); }", "library": true, "accepted": true},
-        {"name": "rule-18b", "source": "export function run(): string[] { let xs: string[] = [\"one\"]; return xs; }", "library": true, "refused": [{"code": "BODY04", "at": "xs", "start": 69, "end": 71, "related": [{"at": "xs", "start": 38, "end": 40}]}]},
-        {"name": "rule-19a", "source": "type P = { a: int32; b: int32 };\nfunction both(a: mut<int32>, b: mut<int32>): void { a += b; }\nfunction changePair(p: mut<P>, a: mut<int32>): void { p.a = a; }\nexport function run(): void { let p: P = { a: 2, b: 3 }; both(p.a, p.b); }", "library": true, "accepted": true},
-        {"name": "rule-19b", "source": "type P = { a: int32; b: int32 };\nfunction both(a: mut<int32>, b: mut<int32>): void { a += b; }\nfunction changePair(p: mut<P>, a: mut<int32>): void { p.a = a; }\nexport function run(): void { let p: P = { a: 2, b: 3 }; changePair(p, p.a); }", "library": true, "refused": [{"code": "ACCESS03", "at": "p.a", "start": 231, "end": 234, "related": [{"at": "p", "start": 228, "end": 229}]}]},
-        {"name": "rule-20a", "source": "function both(a: mut<int32>, b: mut<int32>): void { a += b; }\nexport function run(i: uint32, j: uint32): void { let xs: int32[2] = [2, 3]; both(xs[0], xs[1]); }", "library": true, "accepted": true},
-        {"name": "rule-20b", "source": "function both(a: mut<int32>, b: mut<int32>): void { a += b; }\nexport function run(i: uint32, j: uint32): void { let xs: int32[2] = [2, 3]; both(xs[i], xs[j]); }", "library": true, "refused": [{"code": "ACCESS03", "at": "xs[j]", "start": 151, "end": 156, "related": [{"at": "xs[i]", "start": 144, "end": 149}]}]},
-        {"name": "rule-21a", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nexport function run(): void { let p: P = { a: 2, b: 3 }; let q: mut<P> = p; edit(q.a); edit(p.a); }", "library": true, "accepted": true},
-        {"name": "rule-21b", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nexport function run(): void { let p: P = { a: 2, b: 3 }; let q: mut<P> = p; edit(p.a); edit(q.a); }", "library": true, "refused": [{"code": "LOAN02", "at": "q.a", "start": 172, "end": 175, "related": [{"at": "let q: mut<P> = p;", "start": 137, "end": 155}]}]},
-        {"name": "rule-22a", "source": "function set(a: mut<int32>, b: int32): void { a = b; }\nfunction clearAndCount(xs: mut<int32[]>): int32 { xs.clear(); return 0; }\nexport function run(): void { let xs: int32[] = [1]; set(xs[0], xs[0]); }", "library": true, "accepted": true},
-        {"name": "rule-22b", "source": "function set(a: mut<int32>, b: int32): void { a = b; }\nfunction clearAndCount(xs: mut<int32[]>): int32 { xs.clear(); return 0; }\nexport function run(): void { let xs: int32[] = [1]; set(xs[0], clearAndCount(xs)); }", "library": true, "refused": [{"code": "ACCESS03", "at": "xs", "start": 207, "end": 209, "related": [{"at": "xs[0]", "start": 186, "end": 191}]}]},
-        {"name": "rule-23a", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction editChoice(n: mut<int32 | null>): void { n = null; }\nexport function run(): void { let n: int32 = 3; edit(n); }", "library": true, "accepted": true},
-        {"name": "rule-23b", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction editChoice(n: mut<int32 | null>): void { n = null; }\nexport function run(): void { let n: int32 = 3; editChoice(n); }", "library": true, "refused": [{"code": "ACCESS02", "at": "n", "start": 168, "end": 169, "related": [{"at": "n: mut<int32 | null>", "start": 67, "end": 87}]}]},
-        {"name": "rule-24a", "source": "type O = { n: int32; tx: int32 | null };\nfunction reset(o: mut<O>): void { o.tx = null; }\nexport function run(o: mut<O>): int32 { if (o.tx === null) return 0; o.n = 3; return o.tx; }", "library": true, "accepted": true},
-        {"name": "rule-24b", "source": "type O = { n: int32; tx: int32 | null };\nfunction reset(o: mut<O>): void { o.tx = null; }\nexport function run(o: mut<O>): int32 { if (o.tx === null) return 0; reset(o); return o.tx; }", "library": true, "refused": [{"code": "BODY02", "at": "o.tx", "start": 176, "end": 180, "related": [{"at": "int32", "start": 122, "end": 127}]}]},
-        {"name": "rule-25a", "source": "function take(xs: owned<string[]>): void {}\nfunction fresh(): string[] { return [\"new\"]; }\nclass Bag { a: string[]; b: int32; constructor() { this.a = fresh(); this.b = 1; } }\nexport function run(): void { let p = new Bag(); take(move(p.a)); const k = p.b; p.a = fresh(); }", "library": true, "accepted": true},
-        {"name": "rule-25b", "source": "function take(xs: owned<string[]>): void {}\nfunction fresh(): string[] { return [\"new\"]; }\nclass Bag { readonly a: string[]; b: int32; constructor() { this.a = fresh(); this.b = 1; } }\nexport function run(): void { let p = new Bag(); take(move(p.a)); const k = p.b; p.a = fresh(); }", "library": true, "refused": [{"code": "MOVE01", "at": "p.a", "start": 244, "end": 247, "related": [{"at": "move", "start": 239, "end": 243}]}, {"code": "FIELD06", "at": "p.a", "start": 266, "end": 269, "related": [{"at": "a", "start": 112, "end": 113}]}]},
-        {"name": "rule-26a", "source": "type Bag = { a: string[]; b: int32 };\nfunction fresh(): string[] { return [\"new\"]; }\nfunction risky(c: boolean): void { if (c) throw new Error(\"x\"); }\nexport function run(c: boolean): void { let p: Bag = { a: fresh(), b: 1 }; let q = move(p.a);  p.a = move(q); }", "library": true, "accepted": true},
-        {"name": "rule-26b", "source": "type Bag = { a: string[]; b: int32 };\nfunction fresh(): string[] { return [\"new\"]; }\nfunction risky(c: boolean): void { if (c) throw new Error(\"x\"); }\nexport function run(c: boolean): void { let p: Bag = { a: fresh(), b: 1 }; let q = move(p.a); risky(c); p.a = move(q); }", "library": true, "refused": [{"code": "MOVE02", "at": "risky(c)", "start": 245, "end": 253, "related": [{"at": "p", "start": 195, "end": 196}]}]},
-        {"name": "rule-27a", "source": "function fresh(): string[] { return [\"new\"]; }\nexport function run(i: uint32): string[] { let xs: string[][] = [fresh()]; return replace(xs[i], fresh()); }", "library": true, "accepted": true},
-        {"name": "rule-27b", "source": "function fresh(): string[] { return [\"new\"]; }\nexport function run(i: uint32): string[] { let xs: string[][] = [fresh()]; return move(xs[i]); }", "library": true, "refused": [{"code": "MOVE01", "at": "xs[i]", "start": 134, "end": 139, "related": [{"at": "move", "start": 129, "end": 133}]}]},
-        {"name": "rule-28a", "source": "function fresh(): string[] { return [\"new\"]; }\nexport function run(): void { let xs: string[] = [\"one\"]; const old = replace(xs, fresh()); }", "library": true, "accepted": true},
-        {"name": "rule-28b", "source": "function fresh(): string[] { return [\"new\"]; }\nexport function run(): void { let xs: string[] = [\"one\"]; const old = (xs = fresh()); }", "library": true, "refused": [{"code": "SYN03", "at": "=", "start": 121, "end": 122}]},
-        {"name": "rule-30a", "source": "class A { a: int32; constructor() { this.a = 1; } }\nclass B { b: int32; constructor() { this.b = 2; } }\nfunction useA(a: A): void {}\nexport function run(u: mut<A | B>): void { const prev = replace(u, new A()); if (is<A>(prev)) useA(prev); }", "library": true, "accepted": true},
-        {"name": "rule-30b", "source": "class A { a: int32; constructor() { this.a = 1; } }\nclass B { b: int32; constructor() { this.b = 2; } }\nfunction useA(a: A): void {}\nexport function run(u: mut<A | B>): void { const prev = replace(u, new A());  useA(prev); }", "library": true, "refused": [{"code": "CALL03", "at": "prev", "start": 216, "end": 220, "related": [{"at": "a: A", "start": 118, "end": 122}]}]},
-        {"name": "rule-32a", "source": "function take(xs: owned<string[]>): void {}\nfunction read(xs: string[]): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nexport function run(): void { let xs: string[] = [\"one\"]; const q = view(xs); read(q); }", "library": true, "accepted": true},
-        {"name": "rule-32b", "source": "function take(xs: owned<string[]>): void {}\nfunction read(xs: string[]): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nexport function run(): void { let xs: string[] = [\"one\"]; const q = view(xs); take(move(q)); }", "library": true, "refused": [{"code": "MOVE01", "at": "q", "start": 234, "end": 235, "related": [{"at": "move", "start": 229, "end": 233}]}]},
-        {"name": "rule-33a", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction editPart(a: mut<int32>): mut<int32, a> { return a; }\nexport function run(): int32 { let a: int32 = 3; let q = editPart(a); edit(q); return q; }", "library": true, "accepted": true},
-        {"name": "rule-33b", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction editPart(a: mut<int32>): mut<int32, a> { return a; }\nexport function run(): int32 { let a: int32 = 3; const q = editPart(a); edit(a); return q; }", "library": true, "refused": [{"code": "LOAN02", "at": "q", "start": 197, "end": 198, "related": [{"at": "const q = editPart(a);", "start": 158, "end": 180}]}]},
-        {"name": "rule-34a", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction part(p: P): borrow<P, p> { return p; }\nexport function run(): int32 { let p: P = { a: 2, b: 3 }; const old = p.a; edit(p.a); return old; }", "library": true, "accepted": true},
-        {"name": "rule-34b", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction part(p: P): borrow<P, p> { return p; }\nexport function run(): int32 { let p: P = { a: 2, b: 3 }; const q = part(p); edit(p.a); return q.a; }", "library": true, "refused": [{"code": "LOAN02", "at": "q.a", "start": 223, "end": 226, "related": [{"at": "const q = part(p);", "start": 186, "end": 204}]}]},
-        {"name": "rule-35a", "source": "function take(xs: owned<string[]>): void {}\nfunction read(xs: string[]): void {}\nexport function run(m: Map<string, string[]>, k: string): void { const x = m.get(k); if (x !== null) read(x); }", "library": true, "accepted": true},
-        {"name": "rule-35b", "source": "function take(xs: owned<string[]>): void {}\nfunction read(xs: string[]): void {}\nexport function run(m: Map<string, string[]>, k: string): void { const x = m.get(k); if (x !== null) take(move(x)); }", "library": true, "refused": [{"code": "MOVE01", "at": "x", "start": 192, "end": 193, "related": [{"at": "move", "start": 187, "end": 191}]}]},
-        {"name": "rule-36a", "source": "export function run(m: Map<string, int32>, k: string): int32 | null { return m.get(k); }", "library": true, "accepted": true},
-        {"name": "rule-36b", "source": "export function run(m: Map<string, int32>, k: string): borrow<int32 | null, m> { return m.get(k); }", "library": true, "refused": [{"code": "LOAN01", "at": "m.get(k)", "start": 88, "end": 96}]},
-        {"name": "rule-37a", "source": "function view(xs: string[]): borrow<string[], xs> { return xs; }\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(arg: string[]): borrow<string[], arg> { const local = fresh(); return view(arg); }", "library": true, "accepted": true},
-        {"name": "rule-37b", "source": "function view(xs: string[]): borrow<string[], xs> { return xs; }\nfunction fresh(): string[] { return [\"new\"]; }\nexport function run(arg: string[]): borrow<string[], arg> { const local = fresh(); return view(local); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "view(local)", "start": 202, "end": 213, "related": [{"at": "const local = fresh();", "start": 172, "end": 194}]}]},
-        {"name": "rule-38a-l16", "source": "export function run(a: string[], c: boolean): borrow<string[]> { return a; }", "library": true, "accepted": true},
-        {"name": "rule-38b", "source": "export function run(a: string[], b: string[], c: boolean): borrow<string[]> { return a; }", "library": true, "refused": [{"code": "ORIGIN01", "at": "borrow<string[]>", "start": 59, "end": 75}]},
-        {"name": "rule-39a", "source": "function read(xs: string[]): void {}\nfunction pick(a: string[], b: string[], c: boolean): borrow<string[], a | b> { return c ? a : b; }\nexport function run(c: boolean): void { let a: string[] = []; let b: string[] = []; let q = pick(a, b, c); read(q); a.clear(); }", "library": true, "accepted": true},
-        {"name": "rule-39b", "source": "function read(xs: string[]): void {}\nfunction pick(a: string[], b: string[], c: boolean): borrow<string[], a | b> { return c ? a : b; }\nexport function run(c: boolean): void { let a: string[] = []; let b: string[] = []; let q = pick(a, b, c); a.clear(); read(q); }", "library": true, "refused": [{"code": "LOAN02", "at": "q", "start": 259, "end": 260, "related": [{"at": "let q = pick(a, b, c);", "start": 220, "end": 242}]}]},
-        {"name": "rule-40a-l14", "source": "class Pair { left: borrow<string, a>; right: borrow<string, b>; constructor(a: string, b: string) { this.left = a; this.right = b; } }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; const pair = new Pair(a, b); b = \"new\"; return pair.left; }", "library": true, "accepted": true},
-        {"name": "rule-40b", "source": "class Pair { left: borrow<string, a>; right: borrow<string, b>; constructor(a: string, b: string) { this.left = a; this.right = b; } }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; const pair = new Pair(a, b); b = \"new\"; return pair.right; }", "library": true, "refused": [{"code": "LOAN02", "at": "pair.right", "start": 248, "end": 258, "related": [{"at": "const pair = new Pair(a, b);", "start": 201, "end": 229}]}]},
-        {"name": "rule-41a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nclass Box { v: View; constructor(v: owned<View>) { this.v = move(v); } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const box = new Box(new View(a)); }", "library": true, "accepted": true},
-        {"name": "rule-41b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\n@reference class Box { v: View; constructor(v: owned<View>) { this.v = move(v); } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const box = new Box(new View(a)); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "new View(a)", "start": 244, "end": 255, "related": [{"at": "let a = `a${1}`;", "start": 190, "end": 206}]}]},
-        {"name": "rule-42a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; }  }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const w = new View(a); const s = w.n; a = \"new\"; }", "library": true, "accepted": true},
-        {"name": "rule-42b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } @drop end(this: mut<View>): void { const s = this.n; } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const w = new View(a); const s = w.n; a = \"new\"; }", "library": true, "refused": [{"code": "LOAN02", "at": "}", "start": 244, "end": 245, "related": [{"at": "const w = new View(a);", "start": 195, "end": 217}]}]},
-        {"name": "rule-44a", "source": "class V { n: borrow<string, n>; constructor(n: string, other: string) { this.n = n; } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const w = new V(a, b); }", "library": true, "accepted": true},
-        {"name": "rule-44b", "source": "class V { n: borrow<string, n>; constructor(n: string, other: string) { this.n = other; } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const w = new V(a, b); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "other", "start": 81, "end": 86, "related": [{"at": "other: string", "start": 55, "end": 68}]}]},
-        {"name": "rule-45a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nexport function run(w: mut<View>): void { const local = `l${1}`; w = new View(w.n); throw new Error(\"x\"); }", "library": true, "accepted": true},
-        {"name": "rule-45b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nexport function run(w: mut<View>): void { const local = `l${1}`; w = new View(local); throw new Error(\"x\"); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "new View(local)", "start": 145, "end": 160, "related": [{"at": "const local = `l${1}`;", "start": 118, "end": 140}]}]},
-        {"name": "rule-46a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nclass Tr { a: origins<View, a>; b: origins<View, b>; constructor(a: owned<View>, b: owned<View>) { this.a = move(a); this.b = move(b); } }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let o = new Tr(new View(a), new View(b)); o.b = new View(o.a.n); let p = move(o); return `${p.a.n} ${p.b.n}`; }", "library": true, "accepted": true},
-        {"name": "rule-46b", "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nfunction bad(p: mut<Two>): string { let out = ``; for (const x of p.a.n) { p.b.n.clear(); out = `${out}${x}`; } return out; }\nexport function run(): string { let base: string[] = [`b${1}`, `b${2}`]; let other: string[] = []; let o = new Two(new Many(base), new Many(other)); o.b = new Many(o.a.n); return bad(o); }", "library": true, "refused": [{"code": "ACCESS03", "at": "o", "start": 531, "end": 532, "related": [{"at": "o.a.n", "start": 512, "end": 517}]}]},
-        {"name": "rule-47a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nclass Title { n: string; constructor(n: string) { this.n = n; } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const h = new Shared<Title>(new Title(a)); }", "library": true, "accepted": true},
-        {"name": "rule-47b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nclass Title { n: string; constructor(n: string) { this.n = n; } }\nexport function run(): void { let a = `a${1}`; let b = `b${2}`; const h = new Shared<View>(new View(a)); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "new View(a)", "start": 233, "end": 244, "related": [{"at": "let a = `a${1}`;", "start": 172, "end": 188}]}]},
-        {"name": "rule-48a", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction read(n: int32): void {}\nexport function run(): void { let p: P = { a: 2, b: 3 }; const f = () => p.a; read(f()); edit(p.a); }", "library": true, "accepted": true},
-        {"name": "rule-48b", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction read(n: int32): void {}\nexport function run(): void { let p: P = { a: 2, b: 3 }; const f = () => p.a; edit(p.a); read(f()); }", "library": true, "refused": [{"code": "LOAN02", "at": "f", "start": 207, "end": 208, "related": [{"at": "const f = () => p.a;", "start": 170, "end": 190}]}]},
-        {"name": "rule-49a", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction size(p: P): int32 { return p.a + p.b; }\nexport function run(): int32 { let p: P = { a: 2, b: 3 }; const f = () => p.a; edit(p.b); return f(); }", "library": true, "accepted": true},
-        {"name": "rule-49b", "source": "type P = { a: int32; b: int32 };\nfunction edit(a: mut<int32>): void { a += 1; }\nfunction size(p: P): int32 { return p.a + p.b; }\nexport function run(): int32 { let p: P = { a: 2, b: 3 }; const f = () => size(p); edit(p.b); return f(); }", "library": true, "refused": [{"code": "LOAN02", "at": "f", "start": 230, "end": 231, "related": [{"at": "const f = () => size(p);", "start": 187, "end": 211}]}]},
-        {"name": "rule-50a", "source": "export function run(): void { let n: int32 = 0; let f = () => { n++; }; f(); }", "library": true, "accepted": true},
-        {"name": "rule-50b", "source": "export function run(): void { let n: int32 = 0; const f = () => { n++; }; f(); }", "library": true, "refused": [{"code": "ARROW02", "at": "() => { n++; }", "start": 58, "end": 72, "related": [{"at": "() => { n++; }", "start": 58, "end": 72}]}]},
-        {"name": "rule-51a", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction visit(x: mut<int32>, f: (x: mut<int32>) => void): void { f(x); }\nexport function run(): void { let n: int32 = 0; visit(n, (x: mut<int32>) => edit(x)); }", "library": true, "accepted": true},
-        {"name": "rule-51b", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction visit(x: mut<int32>, f: (x: int32) => void): void { f(x); }\nexport function run(): void { let n: int32 = 0; visit(n, (x: mut<int32>) => edit(x)); }", "library": true, "refused": [{"code": "CALL03", "at": "(x: mut<int32>) => edit(x)", "start": 173, "end": 199, "related": [{"at": "f: (x: int32) => void", "start": 77, "end": 98}]}]},
-        {"name": "rule-52a", "source": "type P = { a: int32; b: int32 };\nexport function run(x: mut<P | null>, c: boolean): int32 { if (x === null) return 0; let f = () => { if (c) x = null; return x === null ? 0 : x.a; }; return f(); }", "library": true, "accepted": true},
-        {"name": "rule-52b", "source": "type P = { a: int32; b: int32 };\nexport function run(x: mut<P | null>, c: boolean): int32 { if (x === null) return 0; let f = () => { if (c) x = null; return x.a; }; return f(); }", "library": true, "refused": [{"code": "FIELD04", "at": "a", "start": 160, "end": 161}]},
-        {"name": "rule-53a-l18", "source": "function read(xs: string[]): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; let n: int32 = 0; const f = move(() => n); n = 9; const k = f(); }", "library": true, "accepted": true},
-        {"name": "rule-53b", "source": "function read(xs: string[]): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; let n: int32 = 0; const f = move(() => xs.count); read(xs); }", "library": true, "refused": [{"code": "LOCAL01", "at": "xs", "start": 150, "end": 152, "related": [{"at": "xs", "start": 71, "end": 73}]}]},
-        {"name": "rule-55a", "source": "export function run(n: mut<int32>): void { let f = () => { n++; }; f(); }", "library": true, "accepted": true},
-        {"name": "rule-55b", "source": "export function run(n: mut<int32>): void { let f = move(() => { n++; }); f(); }", "library": true, "refused": [{"code": "ARROW02", "at": "n", "start": 64, "end": 65, "related": [{"at": "n: mut<int32>", "start": 20, "end": 33}]}]},
-        {"name": "rule-56a", "source": "function take(xs: owned<string[]>): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; let f = move(() => { take(replace(xs, [])); }); f(); f(); }", "library": true, "accepted": true},
-        {"name": "rule-56b", "source": "function take(xs: owned<string[]>): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; let f = move(() => { take(move(xs)); }); f(); f(); }", "library": true, "refused": [{"code": "ARROW02", "at": "}", "start": 139, "end": 140, "related": [{"at": "let xs: string[] = [\"one\"];", "start": 74, "end": 101}]}]},
-        {"name": "rule-57a", "source": "class Tx { constructor() {} @finish commit(this: owned<Tx>): void {} }\nfunction read(t: Tx): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; const f = move(() => xs.count); }", "library": true, "accepted": true},
-        {"name": "rule-57b", "source": "class Tx { constructor() {} @finish commit(this: owned<Tx>): void {} }\nfunction read(t: Tx): void {}\nexport function run(): void { const tx = new Tx(); const f = move(() => read(tx)); }", "library": true, "refused": [{"code": "ARROW02", "at": "tx", "start": 178, "end": 180, "related": [{"at": "const tx = new Tx();", "start": 131, "end": 151}]}]},
-        {"name": "rule-58a", "source": "function read(xs: string[]): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nexport function run(): void { let xs: string[] = [\"one\"]; const f: (x: string[]) => borrow<string[], x> = view; const q = f(xs);  read(q); }", "library": true, "accepted": true},
-        {"name": "rule-58b", "source": "function read(xs: string[]): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nexport function run(): void { let xs: string[] = [\"one\"]; const f: (x: string[]) => borrow<string[], x> = view; const q = f(xs); xs.clear(); read(q); }", "library": true, "refused": [{"code": "LOAN02", "at": "q", "start": 248, "end": 249, "related": [{"at": "const q = f(xs);", "start": 214, "end": 230}]}]},
-        {"name": "rule-59a", "source": "export function run(): () => uint32 { let xs: string[] = [\"one\"]; return move(() => xs.count); }", "library": true, "accepted": true},
-        {"name": "rule-59b", "source": "export function run(): () => uint32 { let xs: string[] = [\"one\"]; return () => xs.count; }", "library": true, "refused": [{"code": "ORIGIN02", "at": "() => xs.count", "start": 73, "end": 87, "related": [{"at": "let xs: string[] = [\"one\"];", "start": 38, "end": 65}]}]},
-        {"name": "rule-60a", "source": "@reference class Keep { k: () => uint32; constructor(k: owned<() => uint32>) { this.k = move(k); } }\nexport function run(): void { let xs: string[] = [\"one\"]; const w = new Keep(move(() => xs.count)); }", "library": true, "accepted": true},
-        {"name": "rule-60b", "source": "@reference class Keep { k: () => uint32; constructor(k: owned<() => uint32>) { this.k = move(k); } }\nexport function run(): void { let xs: string[] = [\"one\"]; const w = new Keep(() => xs.count); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "() => xs.count", "start": 178, "end": 192, "related": [{"at": "let xs: string[] = [\"one\"];", "start": 131, "end": 158}]}]},
-        {"name": "rule-61a", "source": "@reference class Keep { k: () => uint32; constructor(k: owned<() => uint32>) { this.k = move(k); } }\nfunction now(f: owned<() => uint32>): void { f(); }\nexport function run(): void { let xs: string[] = [\"one\"]; now(() => xs.count); }", "library": true, "accepted": true},
-        {"name": "rule-61b", "source": "@reference class Keep { k: () => uint32; constructor(k: owned<() => uint32>) { this.k = move(k); } }\nfunction now(f: owned<() => uint32>): void { const w = new Keep(move(f)); }\nexport function run(): void { let xs: string[] = [\"one\"]; now(() => xs.count); }", "library": true, "refused": [{"code": "ORIGIN02", "at": "() => xs.count", "start": 239, "end": 253, "related": [{"at": "let xs: string[] = [\"one\"];", "start": 207, "end": 234}]}]},
-        {"name": "rule-62a", "source": "async function tick(): Task<void> {}\nfunction read(xs: string[]): void {}\nexport async function run(p: owned<string[]>, n: owned<int32>): Task<int32> { await tick(); read(p); return n; }", "library": true, "accepted": true},
-        {"name": "rule-62b", "source": "async function tick(): Task<void> {}\nfunction read(xs: string[]): void {}\nexport async function run(p: string[], n: owned<int32>): Task<int32> { await tick(); read(p); return n; }", "library": true, "refused": [{"code": "SUSPEND03", "at": "p", "start": 164, "end": 165, "related": [{"at": "p: string[]", "start": 100, "end": 111}]}]},
-        {"name": "rule-63a", "source": "function take(xs: owned<string[]>): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nfunction read(xs: string[]): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; const i: uint32 = 0; const x = xs[i]; }", "library": true, "accepted": true},
-        {"name": "rule-63b", "source": "function take(xs: owned<string[]>): void {}\nfunction view(xs: string[]): borrow<string[], xs> { return xs; }\nfunction read(xs: string[]): void {}\nexport function run(): void { let xs: string[] = [\"one\"]; const v = view(xs); take(move(xs)); read(v); }", "library": true, "refused": [{"code": "LOAN02", "at": "v", "start": 245, "end": 246, "related": [{"at": "const v = view(xs);", "start": 204, "end": 223}]}]},
-        {"name": "rule-64a", "source": "class Style implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }\nexport function run(): void { let xs: string[] = [\"one\"]; const style = new Style(1); let other = copy(style); }", "library": true, "accepted": true},
-        {"name": "rule-64b", "source": "class Style implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }\nexport function run(): void { let xs: string[] = [\"one\"]; const style = new Style(1); let other = xs; }", "library": true, "refused": [{"code": "BODY04", "at": "xs", "start": 182, "end": 184, "related": [{"at": "xs", "start": 118, "end": 120}]}]},
-        {"name": "rule-65a", "source": "function read(xs: string[]): void {}\nexport function run(m: mut<Map<string, string[]>>, k: string): void { const v = m.get(k); if (v !== null) { read(v); m.clear(); } }", "library": true, "accepted": true},
-        {"name": "rule-65b", "source": "function read(xs: string[]): void {}\nexport function run(m: mut<Map<string, string[]>>, k: string): void { const v = m.get(k); if (v !== null) { m.clear(); read(v); } }", "library": true, "refused": [{"code": "LOAN02", "at": "v", "start": 161, "end": 162, "related": [{"at": "const v = m.get(k);", "start": 107, "end": 126}]}]},
-        {"name": "rule-66a", "source": "class Counter { n: int32; constructor() { this.n = 0; } next(this: mut<Counter>): void { this.n++; } }\nexport function run(c: mut<Counter>): void { c.next(); }", "library": true, "accepted": true},
-        {"name": "rule-66b", "source": "class Counter { n: int32; constructor() { this.n = 0; } next(this: mut<Counter>): void { this.n++; } }\nexport function run(c: Counter): void { c.next(); }", "library": true, "refused": [{"code": "ACCESS01", "at": "c", "start": 143, "end": 144, "related": [{"at": "this: mut<Counter>", "start": 61, "end": 79}]}]},
-        {"name": "rule-67a", "source": "export function run(): void { let xs: string[] = [\"one\"]; for (const x of xs) { const y = x; } xs.clear(); }", "library": true, "accepted": true},
-        {"name": "rule-67b", "source": "export function run(): void { let xs: string[] = [\"one\"]; for (const x of xs) { xs.clear(); } }", "library": true, "refused": [{"code": "LOAN02", "at": "xs", "start": 80, "end": 82, "related": [{"at": "xs", "start": 74, "end": 76}]}]},
-        {"name": "rule-68a", "source": "export function run(m: Shared<int32>): int32 { const h = copy(m);  return h.value; }", "library": true, "accepted": true},
-        {"name": "rule-68b", "source": "export function run(m: Shared<int32>): int32 { const h = copy(m); h.value = 1; return h.value; }", "library": true, "refused": [{"code": "FIELD06", "at": "value", "start": 68, "end": 73, "related": [{"at": "h", "start": 66, "end": 67}]}]},
-        {"name": "rule-71a", "source": "class Tx { constructor() {} @finish commit(this: owned<Tx>): void {} }\nfunction risky(c: boolean): void { if (c) throw new Error(\"x\"); }\nexport function run(c: boolean): void { const tx = new Tx(); move(tx).commit(); risky(c); }", "library": true, "accepted": true},
-        {"name": "rule-71b", "source": "class Tx { constructor() {} @finish commit(this: owned<Tx>): void {} }\nfunction risky(c: boolean): void { if (c) throw new Error(\"x\"); }\nexport function run(c: boolean): void { const tx = new Tx(); risky(c); move(tx).commit(); }", "library": true, "refused": [{"code": "FINISH02", "at": "risky(c)", "start": 198, "end": 206, "related": [{"at": "const tx = new Tx();", "start": 177, "end": 197}]}]},
-        {"name": "rule-78a", "source": "async function tick(): Task<void> {}\nexport async function run(m: owned<Mutex<int32>>): Task<void> { { using g = m.lock(); } await tick(); }", "library": true, "accepted": true},
-        {"name": "rule-78b", "source": "async function tick(): Task<void> {}\nexport async function run(m: owned<Mutex<int32>>): Task<void> { using g = m.lock(); await tick(); }", "library": true, "refused": [{"code": "SUSPEND03", "at": "await tick()", "start": 121, "end": 133, "related": [{"at": "using g = m.lock();", "start": 101, "end": 120}]}]},
-        {"name": "rule-79a", "source": "async function tick(): Task<void> {}\nexport async function run(): Task<void> { const t = tick(); await move(t);  }", "library": true, "accepted": true},
-        {"name": "rule-79b", "source": "async function tick(): Task<void> {}\nexport async function run(): Task<void> { const t = tick(); await move(t); await move(t); }", "library": true, "refused": [{"code": "LOCAL01", "at": "t", "start": 123, "end": 124, "related": [{"at": "t", "start": 85, "end": 86}]}]},
-        {"name": "rule-80a", "source": "function worker<T extends Sendable>(message: owned<T>): T { return move(message); }\nexport function run(): void { let xs: string[] = [\"one\"]; worker(move(xs)); }", "library": true, "accepted": true},
-        {"name": "rule-80b", "source": "function worker<T extends Sendable>(message: owned<T>): T { return move(message); }\nexport function run(): void { let xs: string[] = [\"one\"]; worker(() => xs.count); }", "library": true, "refused": [{"code": "BOUND01", "at": "() => xs.count", "start": 149, "end": 163, "related": [{"at": "T extends Sendable", "start": 16, "end": 34}]}]},
-        {"name": "rule-81a", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction update(x: mut<int32>, f: mut<() => void>): void { f(); x++; }\nexport function run(): void { let n: int32 = 0; let m: int32 = 0; update(n, () => edit(m)); }", "library": true, "accepted": true},
-        {"name": "rule-81b", "source": "function edit(a: mut<int32>): void { a += 1; }\nfunction update(x: mut<int32>, f: mut<() => void>): void { f(); x++; }\nexport function run(): void { let n: int32 = 0; let m: int32 = 0; update(n, () => edit(n)); }", "library": true, "refused": [{"code": "ACCESS03", "at": "() => edit(n)", "start": 194, "end": 207, "related": [{"at": "n", "start": 191, "end": 192}]}]},
-        {"name": "rule-82a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nexport function run(c: boolean): string { let a = `a${1}`; let b = `b${2}`; let w = new View(b); if (c) w = new View(a); else a = \"new\"; return w.n; }", "library": true, "accepted": true},
-        {"name": "rule-82b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nexport function run(c: boolean): string { let a = `a${1}`; let b = `b${2}`; let w = new View(b); if (c) { w = new View(a); a = \"new\"; } return w.n; }", "library": true, "refused": [{"code": "LOAN02", "at": "w.n", "start": 219, "end": 222, "related": [{"at": "let w = new View(b);", "start": 152, "end": 172}]}]},
-        {"name": "rule-83a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nclass Seen { v: origins<View, v>; k: string; constructor(v: owned<View>, k: string) { this.v = move(v); this.k = k; } }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let o = new Seen(new View(a), `k${3}`); o.v = new View(b); return o.v.n; }", "library": true, "accepted": true},
-        {"name": "rule-83b", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nclass Seen { v: origins<View, v>; k: string; constructor(v: owned<View>, k: string) { this.v = move(v); this.k = k; } }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let o = new Seen(new View(a), `k${3}`); o.v = new View(o.k); return o.v.n; }", "library": true, "refused": [{"code": "LOAN02", "at": "o.v", "start": 302, "end": 305, "related": [{"at": "o.k", "start": 317, "end": 320}]}]},
-        {"name": "rule-84a", "source": "class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }\nclass Tr { a: origins<View, a>; b: origins<View, b>; constructor(a: owned<View>, b: owned<View>) { this.a = move(a); this.b = move(b); } }\nfunction show(p: owned<Tr>): string { return `${p.a.n} ${p.b.n}`; }\nexport function run(): string { let a = `a${1}`; let b = `b${2}`; let o = new Tr(new View(a), new View(a)); return show(move(o)); }", "library": true, "accepted": true},
-        {"name": "rule-84b", "source": "class Many { n: mut<string[], n>; constructor(n: mut<string[]>) { this.n = n; } }\nclass Two { a: origins<Many, a>; b: origins<Many, b>; constructor(a: owned<Many>, b: owned<Many>) { this.a = move(a); this.b = move(b); } }\nfunction bad(p: owned<Two>): string { let out = ``; for (const x of p.a.n) { p.b.n.clear(); out = `${out}${x}`; } return out; }\nexport function run(): string { let base: string[] = [`b${1}`, `b${2}`]; let other: string[] = []; let o = new Two(new Many(base), new Many(other)); o.b = new Many(o.a.n); return bad(move(o)); }", "library": true, "refused": [{"code": "ACCESS03", "at": "move(o)", "start": 533, "end": 540, "related": [{"at": "o.a.n", "start": 514, "end": 519}]}]}
+        { "name": "rule-01a", "library": true, "accepted": true },
+        {
+          "name": "rule-01b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "xs", "start": 160, "end": 162, "related": [{ "at": "xs", "start": 115, "end": 117 }] }]
+        },
+        { "name": "rule-02a", "library": true, "accepted": true },
+        {
+          "name": "rule-02b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 130, "end": 132, "related": [{ "at": "xs", "start": 66, "end": 68 }] }]
+        },
+        { "name": "rule-03a", "library": true, "accepted": true },
+        {
+          "name": "rule-03b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "n", "start": 77, "end": 78, "related": [{ "at": "n", "start": 37, "end": 38 }] }]
+        },
+        { "name": "rule-05a", "library": true, "accepted": true },
+        {
+          "name": "rule-05b", "library": true,
+          "refused": [{ "code": "CAP04", "at": "r", "start": 221, "end": 222, "related": [{ "at": "copy", "start": 216, "end": 220 }] }]
+        },
+        { "name": "rule-06a", "library": true, "accepted": true },
+        {
+          "name": "rule-06b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 238, "end": 249, "related": [{ "at": "let a = `a${1}`;", "start": 188, "end": 204 }] }]
+        },
+        { "name": "rule-07a", "library": true, "accepted": true },
+        {
+          "name": "rule-07b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 210, "end": 213, "related": [{ "at": "let w = new View(a);", "start": 142, "end": 162 }] }]
+        },
+        { "name": "rule-09a", "library": true, "accepted": true },
+        {
+          "name": "rule-09b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "settings", "start": 190, "end": 198, "related": [{ "at": "settings", "start": 160, "end": 168 }] }]
+        },
+        { "name": "rule-10a", "library": true, "accepted": true },
+        {
+          "name": "rule-10b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 294, "end": 297, "related": [{ "at": "const w = copy(alias);", "start": 228, "end": 250 }] }]
+        },
+        { "name": "rule-11a", "library": true, "accepted": true },
+        {
+          "name": "rule-11b", "library": true,
+          "refused": [{ "code": "CAP04", "at": "xs", "start": 79, "end": 81, "related": [{ "at": "copy", "start": 74, "end": 78 }] }]
+        },
+        { "name": "rule-13a", "library": true, "accepted": true },
+        {
+          "name": "rule-13b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "a", "start": 198, "end": 199, "related": [{ "at": "a", "start": 174, "end": 175 }] }]
+        },
+        { "name": "rule-14a", "library": true, "accepted": true },
+        {
+          "name": "rule-14b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "p.a", "start": 162, "end": 165, "related": [{ "at": "p.a", "start": 157, "end": 160 }] }]
+        },
+        { "name": "rule-15a", "library": true, "accepted": true },
+        {
+          "name": "rule-15b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "p.a", "start": 142, "end": 145, "related": [{ "at": "move", "start": 137, "end": 141 }] }]
+        },
+        { "name": "rule-16a", "library": true, "accepted": true },
+        {
+          "name": "rule-16b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 154, "end": 156, "related": [{ "at": "xs", "start": 125, "end": 127 }] }]
+        },
+        { "name": "rule-17a", "library": true, "accepted": true },
+        { "name": "rule-17b", "library": true, "refused": [{ "code": "LOAN01", "at": "fresh()", "start": 194, "end": 201 }] },
+        { "name": "rule-18a", "library": true, "accepted": true },
+        {
+          "name": "rule-18b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 69, "end": 71, "related": [{ "at": "xs", "start": 38, "end": 40 }] }]
+        },
+        { "name": "rule-19a", "library": true, "accepted": true },
+        {
+          "name": "rule-19b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "p.a", "start": 231, "end": 234, "related": [{ "at": "p", "start": 228, "end": 229 }] }]
+        },
+        { "name": "rule-20a", "library": true, "accepted": true },
+        {
+          "name": "rule-20b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs[j]", "start": 151, "end": 156, "related": [{ "at": "xs[i]", "start": 144, "end": 149 }] }]
+        },
+        { "name": "rule-21a", "library": true, "accepted": true },
+        {
+          "name": "rule-21b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q.a", "start": 172, "end": 175, "related": [{ "at": "let q: mut<P> = p;", "start": 137, "end": 155 }] }]
+        },
+        { "name": "rule-22a", "library": true, "accepted": true },
+        {
+          "name": "rule-22b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "xs", "start": 207, "end": 209, "related": [{ "at": "xs[0]", "start": 186, "end": 191 }] }]
+        },
+        { "name": "rule-23a", "library": true, "accepted": true },
+        {
+          "name": "rule-23b", "library": true,
+          "refused": [{ "code": "ACCESS02", "at": "n", "start": 168, "end": 169, "related": [{ "at": "n: mut<int32 | null>", "start": 67, "end": 87 }] }]
+        },
+        { "name": "rule-24a", "library": true, "accepted": true },
+        {
+          "name": "rule-24b", "library": true,
+          "refused": [{ "code": "BODY02", "at": "o.tx", "start": 176, "end": 180, "related": [{ "at": "int32", "start": 122, "end": 127 }] }]
+        },
+        { "name": "rule-25a", "library": true, "accepted": true },
+        {
+          "name": "rule-25b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "p.a", "start": 244, "end": 247, "related": [{ "at": "move", "start": 239, "end": 243 }] }, { "code": "FIELD06", "at": "p.a", "start": 266, "end": 269, "related": [{ "at": "a", "start": 112, "end": 113 }] }]
+        },
+        { "name": "rule-26a", "library": true, "accepted": true },
+        {
+          "name": "rule-26b", "library": true,
+          "refused": [{ "code": "MOVE02", "at": "risky(c)", "start": 245, "end": 253, "related": [{ "at": "p", "start": 195, "end": 196 }] }]
+        },
+        { "name": "rule-27a", "library": true, "accepted": true },
+        {
+          "name": "rule-27b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "xs[i]", "start": 134, "end": 139, "related": [{ "at": "move", "start": 129, "end": 133 }] }]
+        },
+        { "name": "rule-28a", "library": true, "accepted": true },
+        { "name": "rule-28b", "library": true, "refused": [{ "code": "SYN03", "at": "=", "start": 121, "end": 122 }] },
+        { "name": "rule-30a", "library": true, "accepted": true },
+        {
+          "name": "rule-30b", "library": true,
+          "refused": [{ "code": "CALL03", "at": "prev", "start": 216, "end": 220, "related": [{ "at": "a: A", "start": 118, "end": 122 }] }]
+        },
+        { "name": "rule-32a", "library": true, "accepted": true },
+        {
+          "name": "rule-32b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "q", "start": 234, "end": 235, "related": [{ "at": "move", "start": 229, "end": 233 }] }]
+        },
+        { "name": "rule-33a", "library": true, "accepted": true },
+        {
+          "name": "rule-33b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q", "start": 197, "end": 198, "related": [{ "at": "const q = editPart(a);", "start": 158, "end": 180 }] }]
+        },
+        { "name": "rule-34a", "library": true, "accepted": true },
+        {
+          "name": "rule-34b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q.a", "start": 223, "end": 226, "related": [{ "at": "const q = part(p);", "start": 186, "end": 204 }] }]
+        },
+        { "name": "rule-35a", "library": true, "accepted": true },
+        {
+          "name": "rule-35b", "library": true,
+          "refused": [{ "code": "MOVE01", "at": "x", "start": 192, "end": 193, "related": [{ "at": "move", "start": 187, "end": 191 }] }]
+        },
+        { "name": "rule-36a", "library": true, "accepted": true },
+        { "name": "rule-36b", "library": true, "refused": [{ "code": "LOAN01", "at": "m.get(k)", "start": 88, "end": 96 }] },
+        { "name": "rule-37a", "library": true, "accepted": true },
+        {
+          "name": "rule-37b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "view(local)", "start": 202, "end": 213, "related": [{ "at": "const local = fresh();", "start": 172, "end": 194 }] }]
+        },
+        { "name": "rule-38a-l16", "library": true, "accepted": true },
+        { "name": "rule-38b", "library": true, "refused": [{ "code": "ORIGIN01", "at": "borrow<string[]>", "start": 59, "end": 75 }] },
+        { "name": "rule-39a", "library": true, "accepted": true },
+        {
+          "name": "rule-39b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q", "start": 259, "end": 260, "related": [{ "at": "let q = pick(a, b, c);", "start": 220, "end": 242 }] }]
+        },
+        { "name": "rule-40a-l14", "library": true, "accepted": true },
+        {
+          "name": "rule-40b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "pair.right", "start": 248, "end": 258, "related": [{ "at": "const pair = new Pair(a, b);", "start": 201, "end": 229 }] }]
+        },
+        { "name": "rule-41a", "library": true, "accepted": true },
+        {
+          "name": "rule-41b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 244, "end": 255, "related": [{ "at": "let a = `a${1}`;", "start": 190, "end": 206 }] }]
+        },
+        { "name": "rule-42a", "library": true, "accepted": true },
+        {
+          "name": "rule-42b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "}", "start": 244, "end": 245, "related": [{ "at": "const w = new View(a);", "start": 195, "end": 217 }] }]
+        },
+        { "name": "rule-44a", "library": true, "accepted": true },
+        {
+          "name": "rule-44b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "other", "start": 81, "end": 86, "related": [{ "at": "other: string", "start": 55, "end": 68 }] }]
+        },
+        { "name": "rule-45a", "library": true, "accepted": true },
+        {
+          "name": "rule-45b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(local)", "start": 145, "end": 160, "related": [{ "at": "const local = `l${1}`;", "start": 118, "end": 140 }] }]
+        },
+        { "name": "rule-46a", "library": true, "accepted": true },
+        {
+          "name": "rule-46b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "o", "start": 531, "end": 532, "related": [{ "at": "o.a.n", "start": 512, "end": 517 }] }]
+        },
+        { "name": "rule-47a", "library": true, "accepted": true },
+        {
+          "name": "rule-47b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 233, "end": 244, "related": [{ "at": "let a = `a${1}`;", "start": 172, "end": 188 }] }]
+        },
+        { "name": "rule-48a", "library": true, "accepted": true },
+        {
+          "name": "rule-48b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "f", "start": 207, "end": 208, "related": [{ "at": "const f = () => p.a;", "start": 170, "end": 190 }] }]
+        },
+        { "name": "rule-49a", "library": true, "accepted": true },
+        {
+          "name": "rule-49b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "f", "start": 230, "end": 231, "related": [{ "at": "const f = () => size(p);", "start": 187, "end": 211 }] }]
+        },
+        { "name": "rule-50a", "library": true, "accepted": true },
+        {
+          "name": "rule-50b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "() => { n++; }", "start": 58, "end": 72, "related": [{ "at": "() => { n++; }", "start": 58, "end": 72 }] }]
+        },
+        { "name": "rule-51a", "library": true, "accepted": true },
+        {
+          "name": "rule-51b", "library": true,
+          "refused": [{ "code": "CALL03", "at": "(x: mut<int32>) => edit(x)", "start": 173, "end": 199, "related": [{ "at": "f: (x: int32) => void", "start": 77, "end": 98 }] }]
+        },
+        { "name": "rule-52a", "library": true, "accepted": true },
+        { "name": "rule-52b", "library": true, "refused": [{ "code": "FIELD04", "at": "a", "start": 160, "end": 161 }] },
+        { "name": "rule-53a-l18", "library": true, "accepted": true },
+        {
+          "name": "rule-53b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "xs", "start": 150, "end": 152, "related": [{ "at": "xs", "start": 71, "end": 73 }] }]
+        },
+        { "name": "rule-55a", "library": true, "accepted": true },
+        {
+          "name": "rule-55b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "n", "start": 64, "end": 65, "related": [{ "at": "n: mut<int32>", "start": 20, "end": 33 }] }]
+        },
+        { "name": "rule-56a", "library": true, "accepted": true },
+        {
+          "name": "rule-56b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "}", "start": 139, "end": 140, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 74, "end": 101 }] }]
+        },
+        { "name": "rule-57a", "library": true, "accepted": true },
+        {
+          "name": "rule-57b", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "tx", "start": 178, "end": 180, "related": [{ "at": "const tx = new Tx();", "start": 131, "end": 151 }] }]
+        },
+        { "name": "rule-58a", "library": true, "accepted": true },
+        {
+          "name": "rule-58b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q", "start": 248, "end": 249, "related": [{ "at": "const q = f(xs);", "start": 214, "end": 230 }] }]
+        },
+        { "name": "rule-59a", "library": true, "accepted": true },
+        {
+          "name": "rule-59b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "() => xs.count", "start": 73, "end": 87, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 38, "end": 65 }] }]
+        },
+        { "name": "rule-60a", "library": true, "accepted": true },
+        {
+          "name": "rule-60b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "() => xs.count", "start": 178, "end": 192, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 131, "end": 158 }] }]
+        },
+        { "name": "rule-61a", "library": true, "accepted": true },
+        {
+          "name": "rule-61b", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "() => xs.count", "start": 239, "end": 253, "related": [{ "at": "let xs: string[] = [\"one\"];", "start": 207, "end": 234 }] }]
+        },
+        { "name": "rule-62a", "library": true, "accepted": true },
+        {
+          "name": "rule-62b", "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "p", "start": 164, "end": 165, "related": [{ "at": "p: string[]", "start": 100, "end": 111 }] }]
+        },
+        { "name": "rule-63a", "library": true, "accepted": true },
+        {
+          "name": "rule-63b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "v", "start": 245, "end": 246, "related": [{ "at": "const v = view(xs);", "start": 204, "end": 223 }] }]
+        },
+        { "name": "rule-64a", "library": true, "accepted": true },
+        {
+          "name": "rule-64b", "library": true,
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 182, "end": 184, "related": [{ "at": "xs", "start": 118, "end": 120 }] }]
+        },
+        { "name": "rule-65a", "library": true, "accepted": true },
+        {
+          "name": "rule-65b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "v", "start": 161, "end": 162, "related": [{ "at": "const v = m.get(k);", "start": 107, "end": 126 }] }]
+        },
+        { "name": "rule-66a", "library": true, "accepted": true },
+        {
+          "name": "rule-66b", "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "c", "start": 143, "end": 144, "related": [{ "at": "this: mut<Counter>", "start": 61, "end": 79 }] }]
+        },
+        { "name": "rule-67a", "library": true, "accepted": true },
+        {
+          "name": "rule-67b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "xs", "start": 80, "end": 82, "related": [{ "at": "xs", "start": 74, "end": 76 }] }]
+        },
+        { "name": "rule-68a", "library": true, "accepted": true },
+        {
+          "name": "rule-68b", "library": true,
+          "refused": [{ "code": "FIELD06", "at": "value", "start": 68, "end": 73, "related": [{ "at": "h", "start": 66, "end": 67 }] }]
+        },
+        { "name": "rule-71a", "library": true, "accepted": true },
+        {
+          "name": "rule-71b", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "risky(c)", "start": 198, "end": 206, "related": [{ "at": "const tx = new Tx();", "start": 177, "end": 197 }] }]
+        },
+        { "name": "rule-78a", "library": true, "accepted": true },
+        {
+          "name": "rule-78b", "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await tick()", "start": 121, "end": 133, "related": [{ "at": "using g = m.lock();", "start": 101, "end": 120 }] }]
+        },
+        { "name": "rule-79a", "library": true, "accepted": true },
+        {
+          "name": "rule-79b", "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "t", "start": 123, "end": 124, "related": [{ "at": "t", "start": 85, "end": 86 }] }]
+        },
+        { "name": "rule-80a", "library": true, "accepted": true },
+        {
+          "name": "rule-80b", "library": true,
+          "refused": [{ "code": "BOUND01", "at": "() => xs.count", "start": 149, "end": 163, "related": [{ "at": "T extends Sendable", "start": 16, "end": 34 }] }]
+        },
+        { "name": "rule-81a", "library": true, "accepted": true },
+        {
+          "name": "rule-81b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "() => edit(n)", "start": 194, "end": 207, "related": [{ "at": "n", "start": 191, "end": 192 }] }]
+        },
+        { "name": "rule-82a", "library": true, "accepted": true },
+        {
+          "name": "rule-82b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 219, "end": 222, "related": [{ "at": "let w = new View(b);", "start": 152, "end": 172 }] }]
+        },
+        { "name": "rule-83a", "library": true, "accepted": true },
+        {
+          "name": "rule-83b", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "o.v", "start": 302, "end": 305, "related": [{ "at": "o.k", "start": 317, "end": 320 }] }]
+        },
+        { "name": "rule-84a", "library": true, "accepted": true },
+        {
+          "name": "rule-84b", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "move(o)", "start": 533, "end": 540, "related": [{ "at": "o.a.n", "start": 514, "end": 519 }] }]
+        }
       ]
     },
     {
       "rule": "The two editors must be disjoint on each path through a loop or finalizer",
       "noRuntime": "The conflicting alternative must be rejected even if a call supplies a nonconflicting path.",
       "cases": [
-        {"name": "finally-distinct", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(c: boolean, r: boolean): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  if (c) {\n    const old = move(x);\n    x = move(y);\n    y = move(old);\n  }\n  try {\n    if (r) return;\n  } finally {\n    both(x.n, y.n);\n  }\n}", "library": true, "accepted": true},
-        {"name": "finally-conflict", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(c: boolean, r: boolean): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  if (c) {\n    y = new Many(x.n);\n  }\n  try {\n    if (r) return;\n  } finally {\n    both(x.n, y.n);\n  }\n}", "library": true, "refused": [{"code": "ACCESS03", "at": "y.n", "start": 407, "end": 410, "related": [{"at": "x.n", "start": 402, "end": 405}]}]},
-        {"name": "loop-distinct", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(n: int32): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  let i: int32 = 0;\n  while (i < n) {\n    const old = move(x);\n    x = move(y);\n    y = move(old);\n    i += 1;\n  }\n  both(x.n, y.n);\n}", "library": true, "accepted": true},
-        {"name": "loop-conflict", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(n: int32): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  let i: int32 = 0;\n  while (i < n) {\n    y = new Many(x.n);\n    i += 1;\n  }\n  both(x.n, y.n);\n}", "library": true, "refused": [{"code": "ACCESS03", "at": "y.n", "start": 389, "end": 392, "related": [{"at": "x.n", "start": 384, "end": 387}]}]},
-        {"name": "loop-distinct-reversed", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(n: int32): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  let i: int32 = 0;\n  while (i < n) {\n    const old = move(x);\n    x = move(y);\n    y = move(old);\n    i += 1;\n  }\n  both(y.n, x.n);\n}", "library": true, "accepted": true},
-        {"name": "loop-conflict-reversed", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(n: int32): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  let i: int32 = 0;\n  while (i < n) {\n    y = new Many(x.n);\n    i += 1;\n  }\n  both(y.n, x.n);\n}", "library": true, "refused": [{"code": "ACCESS03", "at": "x.n", "start": 389, "end": 392, "related": [{"at": "y.n", "start": 384, "end": 387}]}]},
-        {"name": "finally-distinct-reversed", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(c: boolean, r: boolean): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  if (c) {\n    const old = move(x);\n    x = move(y);\n    y = move(old);\n  }\n  try {\n    if (r) return;\n  } finally {\n    both(y.n, x.n);\n  }\n}", "library": true, "accepted": true},
-        {"name": "finally-conflict-reversed", "source": "class Many {\n  n: mut<string[], n>;\n  constructor(n: mut<string[]>) { this.n = n; }\n}\nfunction both(x: mut<string[]>, y: mut<string[]>): void { x.clear(); y.clear(); }\nexport function run(c: boolean, r: boolean): void {\n  let a: string[] = [];\n  let b: string[] = [];\n  let x = new Many(a);\n  let y = new Many(b);\n  if (c) {\n    y = new Many(x.n);\n  }\n  try {\n    if (r) return;\n  } finally {\n    both(y.n, x.n);\n  }\n}", "library": true, "refused": [{"code": "ACCESS03", "at": "x.n", "start": 407, "end": 410, "related": [{"at": "y.n", "start": 402, "end": 405}]}]}
+        { "name": "finally-distinct", "library": true, "accepted": true },
+        {
+          "name": "finally-conflict", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "y.n", "start": 407, "end": 410, "related": [{ "at": "x.n", "start": 402, "end": 405 }] }]
+        },
+        { "name": "loop-distinct", "library": true, "accepted": true },
+        {
+          "name": "loop-conflict", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "y.n", "start": 389, "end": 392, "related": [{ "at": "x.n", "start": 384, "end": 387 }] }]
+        },
+        { "name": "loop-distinct-reversed", "library": true, "accepted": true },
+        {
+          "name": "loop-conflict-reversed", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x.n", "start": 389, "end": 392, "related": [{ "at": "y.n", "start": 384, "end": 387 }] }]
+        },
+        { "name": "finally-distinct-reversed", "library": true, "accepted": true },
+        {
+          "name": "finally-conflict-reversed", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x.n", "start": 407, "end": 410, "related": [{ "at": "y.n", "start": 402, "end": 405 }] }]
+        }
       ]
     }
   ]

@@ -1,0 +1,2 @@
+interface I { m<F extends typefn<[int32 | uint32 | float64]>>(): int32; k<F extends typefn<[int32 | uint32]>>(): int32; }
+export class C implements I { m<F extends typefn<[int32 | float64]>>(): int32 { return 1; } k<F extends typefn<[int32 | uint32 | float64]>>(): int32 { return 1; } }

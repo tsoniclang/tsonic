@@ -1,0 +1,1 @@
+export function f(a: int32 | null, b: int32): int32 { return a + b; }

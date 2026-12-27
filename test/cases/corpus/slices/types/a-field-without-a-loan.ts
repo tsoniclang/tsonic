@@ -1,0 +1,1 @@
+export class Reader { data: Slice<int32>; constructor(data: Slice<int32>) { this.data = data; } }

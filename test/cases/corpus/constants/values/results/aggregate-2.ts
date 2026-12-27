@@ -1,0 +1,1 @@
+export function f(): int32 { const p = comptime([1, 2, 3]); return p[0]; }

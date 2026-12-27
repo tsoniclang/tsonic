@@ -1,0 +1,1 @@
+function f() { return f(); } function g() { return h(); } function h(): int32 { return "x"; }

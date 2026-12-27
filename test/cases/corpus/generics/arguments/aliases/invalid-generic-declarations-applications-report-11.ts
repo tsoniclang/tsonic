@@ -1,0 +1,1 @@
+type Fn<T> = (value:T)=>void;type Bad = Fn<void>;export function main(): void {}

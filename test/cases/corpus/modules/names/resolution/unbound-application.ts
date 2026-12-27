@@ -1,0 +1,1 @@
+function visit(x: missing.Box<(n: int32) => boolean>): void {}

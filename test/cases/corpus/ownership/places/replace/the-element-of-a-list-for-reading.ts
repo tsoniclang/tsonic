@@ -1,0 +1,1 @@
+export function f(a: int32[]): int32 { return replace(a[0], 1); }

@@ -1,0 +1,2 @@
+class View { s: borrow<string, s>; constructor(s: string) { this.s = s; } }
+export function run(): void { let l: View[] = []; { const t: string = `a${1}`; l.insert(0, new View(t)); } const n = l.count; }

@@ -1,0 +1,1 @@
+export function run(): void { code({ text: "", types: [] }); }

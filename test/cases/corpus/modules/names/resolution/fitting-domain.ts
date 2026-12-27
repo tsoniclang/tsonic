@@ -1,0 +1,1 @@
+const width: int32 = 4; function visit(xs: uint8[width]): void {}

@@ -1,0 +1,1 @@
+class C { constructor() {} go(b: B): int32 { return this.a(b); } private a(b: B) { return b.c(); } private c() { const z: int32 = "q"; return z; } } class B { constructor() {} c(): string { return "x"; } }

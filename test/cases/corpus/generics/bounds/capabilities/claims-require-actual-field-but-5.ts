@@ -1,0 +1,1 @@
+class Marker<T> implements ImplicitlyCopyable{}@reference class File{}function pass(m:Marker<File>):Marker<File>{return m;}export function main(): void {}

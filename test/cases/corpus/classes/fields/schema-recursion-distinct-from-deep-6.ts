@@ -1,0 +1,1 @@
+function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}type X = Bad;class Bad{item:X; constructor(){this.item=fail();}}export function main(): void {}

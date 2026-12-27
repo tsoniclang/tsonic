@@ -1,0 +1,1 @@
+export function main():void{let channel:uint8=0;channel += 1;channel -= 1;channel *= 1;channel /= 1;channel %= 1;channel &= 1;channel |= 1;channel ^= 1;channel <<= 1;channel >>= 1;}

@@ -1,0 +1,1 @@
+export function run(): string { return comptime([new Error("seven")][0].message); }

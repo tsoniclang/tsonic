@@ -1,0 +1,1 @@
+class Pair<A,B>{} function label(value:Pair<int32,string>|Pair<int32,boolean>|Pair<int64,boolean>):boolean{return is<Pair<int32,_>>(value);}export function main(): void {}

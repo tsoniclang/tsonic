@@ -1,0 +1,1 @@
+export function run(a: string[], b: string[], c: boolean): borrow<string[]> { return a; }

@@ -1,0 +1,2 @@
+const notFound: int32 = 404;
+export function run(code: int32): string { switch (code) { case 200: case 204: return "done"; case notFound: return "nothing"; case -1: return "minus"; case notFound + 1: return "after"; default: return "error"; } }

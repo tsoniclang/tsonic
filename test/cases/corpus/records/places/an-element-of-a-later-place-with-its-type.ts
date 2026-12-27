@@ -1,0 +1,1 @@
+export function run(): int64 { let x: int64[] | null = null; [x, x[0]] = [[int64(3)], int64(5)]; return x[0]; }

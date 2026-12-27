@@ -1,0 +1,1 @@
+class Packet { value:int32; constructor(){this.value=1;} }class Source{get(value:int32):int32{return 1/value;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Source().get(input);item.value=before;}export function main(): void {}

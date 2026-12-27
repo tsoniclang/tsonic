@@ -1,0 +1,1 @@
+function pair(first:int32,second:mut<int32>):void{}function choose():void{let fallbackValue:int32=1;pair(null??fallbackValue,fallbackValue);}export function main(): void {}

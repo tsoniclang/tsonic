@@ -1,0 +1,1 @@
+export async function run(): Task<void> { for await (let i: int32 = 0; i < 1; i += 1) {} }

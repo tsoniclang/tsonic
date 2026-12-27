@@ -1,0 +1,1 @@
+function invalid(value:owned<int32>|null):void{}export function main(): void {}

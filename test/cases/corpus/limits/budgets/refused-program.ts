@@ -1,0 +1,1 @@
+function bad():int32{return false;}function wrong():boolean{return 1;}export function main():void{}

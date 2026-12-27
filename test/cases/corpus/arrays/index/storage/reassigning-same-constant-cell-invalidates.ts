@@ -1,0 +1,1 @@
+function replace(values:mut<(int32|null)[2]>):int32{if(values[0]===null)return 0;values[0]=null;return values[0];}export function main(): void {}

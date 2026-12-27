@@ -1,0 +1,1 @@
+export const [n, m]: uint32[2] = [3, 4];

@@ -1,0 +1,1 @@
+function f<T>():void {}function g(x:T):void {}export function main(): void {}

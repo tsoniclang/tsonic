@@ -1,0 +1,1 @@
+function call<T>(run:()=>T):T{return run();}function noop():void{}function use():void{call<void>(noop);}export function main(): void {}

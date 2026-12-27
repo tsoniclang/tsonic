@@ -1,0 +1,2 @@
+class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { try { const v = int64(this.v); } catch { } } }
+export function run(): int32 { const b = new Box<float64>(1.0e30); return 1; }

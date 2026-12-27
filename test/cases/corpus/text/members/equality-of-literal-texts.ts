@@ -1,0 +1,1 @@
+export function run(): boolean { return "az" !== "ba" && "á" === "á"; }

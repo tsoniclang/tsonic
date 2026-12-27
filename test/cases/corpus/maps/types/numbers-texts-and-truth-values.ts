@@ -1,0 +1,1 @@
+export function run(): uint32 { let a = new Map<string, int32>(); let b = new Map<uint64, string>(); let c = new Set<boolean>(); a.set("x", 1); b.set(2, "y"); c.add(true); return a.count + b.count + c.count; }

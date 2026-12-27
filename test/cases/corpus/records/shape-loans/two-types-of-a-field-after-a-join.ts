@@ -1,0 +1,1 @@
+export function run<T>(x: T): void { if (has<{ a: int32 }>(x) || has<{ a: string }>(x)) { const y = x.a; } }

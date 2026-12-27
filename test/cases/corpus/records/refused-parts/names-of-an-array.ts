@@ -1,0 +1,1 @@
+export function run(p: int32[]): int32 { const { count } = p; return 1; }

@@ -1,0 +1,1 @@
+export interface I<U> { get(a: U): int32; }

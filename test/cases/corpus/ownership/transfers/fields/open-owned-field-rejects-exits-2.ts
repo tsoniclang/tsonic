@@ -1,0 +1,1 @@
+class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function risky(packet: owned<Packet>, divisor:int32):int32 {const taken=move(packet.value);const result=packet.sibling/divisor;packet.value=taken;return result+packet.value;}export function main(): void {}

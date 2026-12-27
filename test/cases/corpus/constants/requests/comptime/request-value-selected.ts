@@ -1,0 +1,1 @@
+function h():int32{return 1;}function stop():never{throw new Error("s");}export function run():int32{return comptime(((null??h)??stop())());}

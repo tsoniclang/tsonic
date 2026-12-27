@@ -1,0 +1,1 @@
+export function run(): void { const p = { x: 1 }; const q = { x: 2, ...p }; }

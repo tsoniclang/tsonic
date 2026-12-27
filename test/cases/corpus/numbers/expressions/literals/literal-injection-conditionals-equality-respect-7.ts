@@ -1,0 +1,1 @@
+function isSame(input:uint8):boolean{return input === 256;}export function main(): void {}

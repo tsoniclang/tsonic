@@ -1,0 +1,2 @@
+type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };
+export function run(x: mut<A | B>): int32 { if (x.v === null) return 0; let sum: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { sum += x.v; if (is<A>(x)) { x.v = null; } } return sum; }

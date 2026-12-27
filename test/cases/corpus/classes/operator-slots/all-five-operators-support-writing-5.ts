@@ -1,0 +1,1 @@
+class Cell { static [operators.subtract](a:Cell,b:uint8):boolean{return true;} }export function main():void{let cell=new Cell();(cell)-=4;}

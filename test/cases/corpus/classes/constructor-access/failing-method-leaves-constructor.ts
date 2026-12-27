@@ -1,0 +1,2 @@
+class A { n: int32; constructor() { this.n = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; throw new Error("x"); } }
+export function f(): int32 { try { return new A().n; } catch (e) { return 5; } }

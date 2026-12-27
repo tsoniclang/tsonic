@@ -1,0 +1,1 @@
+function run<T,U,V>(first:((x:U)=>int32)|((x:boolean)=>V),second:((x:T)=>int8)|((x:boolean)=>U),seed:T):void{}function apply():void{const a=(x:boolean):int32=>1;const b=(x:boolean):int8=>1;run(a,b,int32(2));}export function main(): void {}

@@ -1,0 +1,1 @@
+import { each } from "./native"; class Resource { constructor() {} @drop close(this: mut<Resource>): void {} } function touch<T>(x: T): void {} export function run(value: Resource): void { each(i => { touch(value); }); }

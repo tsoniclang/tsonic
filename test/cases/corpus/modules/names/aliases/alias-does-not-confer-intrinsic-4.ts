@@ -1,0 +1,1 @@
+type Flag = boolean; type Fl\u0061g = string;export function main(): void {}

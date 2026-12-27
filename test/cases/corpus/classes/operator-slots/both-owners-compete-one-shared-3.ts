@@ -1,0 +1,1 @@
+class Pair {static add():void{} static [operators.add](a:Pair,b:Pair):void{}}export function main():void{new Pair()+new Pair();Pair.add();}

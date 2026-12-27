@@ -1,0 +1,2 @@
+function join<T extends ImplicitlyCopyable>(xs: T[], show: (value: T) => string): string { let out = ""; for (const x of xs) out = `${out}${show(x)};`; return out; }
+export function run(): string { return join(["a", "b"], x => `${x}${x}`); }

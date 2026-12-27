@@ -1,0 +1,1 @@
+const out=shift(32);function shift(n:uint32):int32{return 1<<n;}export function main(): void {}

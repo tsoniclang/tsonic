@@ -1,0 +1,1 @@
+export function run(a: string): void { const l = [...a]; }

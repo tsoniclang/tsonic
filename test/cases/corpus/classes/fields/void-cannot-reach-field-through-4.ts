@@ -1,0 +1,1 @@
+function make():void{new Box<void>();}class Box<T>{value:T;constructor(){this.value=fail();}}function fail():never{return fail();}export function main(): void {}

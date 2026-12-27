@@ -1,0 +1,2 @@
+class A { f(g: () => int32): int32 { return g(); } f(g: (x: int32) => int32, x: int32): int32 { return g(x); } }
+export function run(): int32 { const a = new A(); return a.f(() => 3) * 10 + a.f(x => x + 1, 4); }

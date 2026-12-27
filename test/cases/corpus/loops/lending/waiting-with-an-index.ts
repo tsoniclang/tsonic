@@ -1,0 +1,2 @@
+async function pause(): Task<void> {}
+export async function run(items: owned<int32[]>): Task<int32> { let sum: int32 = 0; for (let i: uint32 = 0; i < items.count; i += 1) { await pause(); sum = sum + items[i]; } return sum; }

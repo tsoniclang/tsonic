@@ -1,0 +1,1 @@
+export function pick(): boolean { return true; }function pick(text: string): string { return text; }

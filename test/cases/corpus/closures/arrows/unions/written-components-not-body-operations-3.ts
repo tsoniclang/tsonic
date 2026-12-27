@@ -1,0 +1,1 @@
+function run():void{const f:((n:int32)=>int32)|((b:boolean)=>boolean)=(x):int32=>x+1;}export function main(): void {}

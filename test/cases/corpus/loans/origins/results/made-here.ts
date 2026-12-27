@@ -1,0 +1,1 @@
+export function f(a: int32): borrow<string> { return a === 1 ? "a" : `${a}`; }

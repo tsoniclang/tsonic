@@ -1,0 +1,1 @@
+function pair(first:int32,second:mut<int32|null>):void{}function run(flag:boolean,input:owned<int32|null>,other:int32):void{pair((flag?input:other)??0,input);}export function main(): void {}

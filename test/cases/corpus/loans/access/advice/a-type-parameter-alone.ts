@@ -1,0 +1,1 @@
+export function f<T>(a: T, b: T): T { throw new Error("no"); }

@@ -1,0 +1,1 @@
+export function run(): int32 { let a: int32[] = [5, 6]; let i: uint32 = 0; [i, a[i]] = [1, 9]; return a[0] * 10 + a[1]; }

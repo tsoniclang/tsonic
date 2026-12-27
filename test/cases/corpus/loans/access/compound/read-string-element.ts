@@ -1,0 +1,1 @@
+export function run():string{let a:string[]=["ab"];a[0]+=a[0];return a[0];}

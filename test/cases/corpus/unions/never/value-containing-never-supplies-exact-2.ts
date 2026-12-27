@@ -1,0 +1,1 @@
+function fail():never{while(true){}}function accept<T>(item:T):void{}function run():void{accept(fail());}export function main(): void {}

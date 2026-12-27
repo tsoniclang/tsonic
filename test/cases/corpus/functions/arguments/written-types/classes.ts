@@ -1,0 +1,1 @@
+class Metres {} class Feet {} function f(a: Metres): void {} export function g(): void { f(new Feet()); }

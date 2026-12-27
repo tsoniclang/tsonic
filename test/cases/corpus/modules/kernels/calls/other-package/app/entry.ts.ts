@@ -1,0 +1,1 @@
+import { each } from "./native"; import { inspect } from "outside"; export function run(): void { each(i => inspect(i)); }

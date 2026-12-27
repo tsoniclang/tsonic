@@ -1,0 +1,1 @@
+export class A {} export class B {} export function f(a: A): void {}

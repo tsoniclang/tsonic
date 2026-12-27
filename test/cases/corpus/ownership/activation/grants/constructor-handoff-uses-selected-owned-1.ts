@@ -1,0 +1,1 @@
+class Token{}class Holder{item:Token;constructor(item:owned<Token>){this.item=move(item);}}export function main():void{let token=new Token();new Holder(move(token));}

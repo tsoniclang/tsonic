@@ -1,0 +1,1 @@
+import { visible } from "library"; export function run(value: int32): int32 { return visible(value); }

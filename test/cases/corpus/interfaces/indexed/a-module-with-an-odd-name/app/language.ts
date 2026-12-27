@@ -1,0 +1,1 @@
+export interface Indexed<T> { count(): uint32; }

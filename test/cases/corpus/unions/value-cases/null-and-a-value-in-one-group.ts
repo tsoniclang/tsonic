@@ -1,0 +1,2 @@
+function pick(n: int32): int32 | null { return n === 0 ? null : n; }
+export function run(n: int32): int32 { const x = pick(n); switch (x) { case null: case 1: return 7; case 2: return x + 1; default: return x; } }

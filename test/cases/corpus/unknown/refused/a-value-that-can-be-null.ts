@@ -1,0 +1,1 @@
+export function f(a: string | null): Unknown { return Unknown.from(a); }

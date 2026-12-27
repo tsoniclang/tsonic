@@ -1,0 +1,1 @@
+class A { constructor() {} } export { A, A as B };

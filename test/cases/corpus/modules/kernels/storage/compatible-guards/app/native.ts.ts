@@ -1,0 +1,1 @@
+export declare function each(f: (i: uint32) => void): void; export declare class Memory implements ImplicitlyCopyable {} export declare function read(m: Memory): void; export declare function write(m: Memory): void; export declare function cells(m: Memory): void; export declare function supports(name: string): boolean;

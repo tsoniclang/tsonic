@@ -1,0 +1,1 @@
+type Slot = Index<Missing>;

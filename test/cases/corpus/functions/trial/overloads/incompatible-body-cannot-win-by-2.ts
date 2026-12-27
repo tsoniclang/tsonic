@@ -1,0 +1,1 @@
+function run(op:(x:boolean)=>boolean, n:int8):boolean{return op(true);}function run(op:(x:int32)=>int32, n:int32):int32{return op(1);}export function use():boolean{return run(x=>!x,1);}export function main(): void {}

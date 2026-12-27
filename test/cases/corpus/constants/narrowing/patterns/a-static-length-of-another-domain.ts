@@ -1,0 +1,1 @@
+const n = 2; export function run(): int32 { const xs = new int32[n](); return xs[0]; }

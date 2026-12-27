@@ -1,0 +1,1 @@
+import { evaluate } from "absent"; export function main(): void {}

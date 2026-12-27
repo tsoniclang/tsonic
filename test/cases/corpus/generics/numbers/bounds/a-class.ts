@@ -1,0 +1,2 @@
+class Sum<T extends int32 | float64> { private total: T; constructor() { this.total = 0; } add(this: mut<Sum<T>>, x: T): void { this.total += x; } value(): T { return this.total; } }
+export function run(): float64[] { let a = new Sum<int32>(); a.add(3); a.add(4); let b = new Sum<float64>(); b.add(1.5); return [float64(a.value()), b.value()]; }

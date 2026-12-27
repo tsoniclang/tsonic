@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; export function run(): void { each(i => { const a: uint32[2] = [i, 2]; for (const x of a) { if (x === 1) break; sync(); } }); }

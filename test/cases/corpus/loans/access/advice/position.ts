@@ -1,0 +1,1 @@
+export function f(list: mut<int32[]>): void { list.add(list.pop() ?? 0); }

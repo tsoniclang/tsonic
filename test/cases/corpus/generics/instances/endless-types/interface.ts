@@ -1,0 +1,1 @@
+export interface Tree<T> { child(): Tree<T[]>; }

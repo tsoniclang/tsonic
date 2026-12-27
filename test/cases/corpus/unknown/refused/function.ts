@@ -1,0 +1,1 @@
+export function f(): Unknown { return Unknown.from((x: int32) => x); }

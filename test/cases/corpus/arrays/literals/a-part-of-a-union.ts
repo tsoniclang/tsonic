@@ -1,0 +1,1 @@
+export function run(b: boolean): int32[2] | null { const a: int32[2] | null = b ? [1, 2] : null; return b ? null : [3, 4]; }

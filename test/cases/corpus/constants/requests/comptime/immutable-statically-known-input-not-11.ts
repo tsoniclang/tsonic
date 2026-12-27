@@ -1,0 +1,1 @@
+const a=comptime(1<<32);export function main(): void {}

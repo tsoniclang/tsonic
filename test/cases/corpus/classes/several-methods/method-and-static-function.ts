@@ -1,0 +1,2 @@
+class A { f(n: int32): int32 { return 1; } f(s: string): int32 { return 2; } static f(n: int32): int32 { return 3; } static f(s: string): int32 { return 4; } }
+export function run(): int32 { const a = new A(); return a.f(1) * 1000 + a.f("") * 100 + A.f(1) * 10 + A.f(""); }

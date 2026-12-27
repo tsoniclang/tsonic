@@ -1,0 +1,1 @@
+class A implements Plain { @drop end(this: mut<A>): void {} } export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(a: uint8): int32 { switch (a) { case 256: return 1; default: return 2; } }

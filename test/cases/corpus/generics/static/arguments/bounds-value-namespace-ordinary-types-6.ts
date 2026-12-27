@@ -1,0 +1,1 @@
+function f<N extends comptime<1>>():void{}export function main(): void {}

@@ -1,0 +1,1 @@
+export class Box<T extends { name: string }> { value: T; constructor(value: owned<T>) { this.value = move(value); } } export function f(x: Box<int32>): void {}

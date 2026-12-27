@@ -1,0 +1,1 @@
+export function run(): void { const a = [[1, 2], [3]]; }

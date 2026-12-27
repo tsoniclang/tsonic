@@ -1,0 +1,1 @@
+import * as b from "./b.ts"; export function run(): int32 { return new b.C(3).n; }

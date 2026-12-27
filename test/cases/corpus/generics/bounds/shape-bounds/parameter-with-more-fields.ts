@@ -1,0 +1,1 @@
+export function label<T extends { name: string }>(x: T): void {} export function g<U extends { name: string, age: int32 }>(u: U): void { label(u); }

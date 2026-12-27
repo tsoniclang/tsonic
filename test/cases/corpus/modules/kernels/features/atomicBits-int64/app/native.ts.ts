@@ -1,0 +1,1 @@
+export declare function each(f: (i: uint32) => void): void; export declare class Cells<T extends Plain> implements ImplicitlyCopyable { change(i: uint32, value: T): void; }

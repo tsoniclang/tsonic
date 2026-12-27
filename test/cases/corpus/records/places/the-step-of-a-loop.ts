@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 0; let b = 1; for (let i = 0; i < 9; [i, a, b] = [i + 1, b, a + b]) {} return a; }

@@ -1,0 +1,2 @@
+function preserve(values:mut<(int32|null)[2]>,flag:boolean):int32{if(values[0]===null)return 0;values[1]=3;if(flag)values[1]=4;return values[0];}
+export function run(first:int32|null,flag:boolean):int32{let a: (int32|null)[2]=[first,null];const kept=preserve(a,flag);return kept*10+(a[1]??0);}

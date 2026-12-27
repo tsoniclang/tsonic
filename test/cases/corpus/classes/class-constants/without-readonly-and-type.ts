@@ -1,0 +1,1 @@
+class A { static size = 1; }

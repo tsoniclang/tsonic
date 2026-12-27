@@ -1,0 +1,1 @@
+class N { next: N[]; constructor() { this.next = []; } } export function f(n: N): void { let at: borrow<N> = n; at = at.next[0]; }

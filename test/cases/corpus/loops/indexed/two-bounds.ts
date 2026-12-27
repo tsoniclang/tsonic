@@ -1,0 +1,1 @@
+export function run<S extends Indexed<int32> & Indexed<string>>(items: S): void { for (const item of items) {} }

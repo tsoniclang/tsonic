@@ -1,0 +1,1 @@
+export function run(t: string): string { const r = /a/; return t.replaceAll(r, (m) => m.text.replaceAll(r, "b")); }

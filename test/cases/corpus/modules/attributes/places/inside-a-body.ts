@@ -1,0 +1,1 @@
+export function run(): int32 { attr(inline); return 5; }

@@ -1,0 +1,1 @@
+function f<T extends float64 | int8 | float32>(x: T): T { return x & 1; }

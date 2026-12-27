@@ -1,0 +1,1 @@
+type Lift<H extends typefn<1>,T>=Twice<H,T>;type Twice<F extends typefn<1>, T> = F<F<T>>;type Link<T>=(slot:mut<T>)=>T;type Identity<T>=T;type Id<T> = T;type A=Lift<Link,uint32>;type B=Lift<Id,boolean>;type C=Lift<Identity,boolean>;type Ignore<U>=string; type D=Lift<Ignore,boolean>;export function main(): void {}

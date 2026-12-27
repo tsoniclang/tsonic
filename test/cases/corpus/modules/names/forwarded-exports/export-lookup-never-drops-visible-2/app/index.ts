@@ -1,0 +1,1 @@
+import { pick } from "./barrel.js"; function select(): () => boolean { return pick; } export function main(): void {}

@@ -1,0 +1,1 @@
+export { extent as width } from "./values.js";

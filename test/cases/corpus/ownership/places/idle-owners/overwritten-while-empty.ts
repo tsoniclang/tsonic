@@ -1,0 +1,1 @@
+export function run<T>(row: owned<T | null>, make: () => T, use: (value: owned<T>) => void): void { if (row === null) row = make(); use(move(row)); }

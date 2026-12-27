@@ -1,0 +1,1 @@
+function f():void{const x:int32|null=null;if(x!==null){const copy=x; if(copy+1===2)return;}}export function main(): void {}

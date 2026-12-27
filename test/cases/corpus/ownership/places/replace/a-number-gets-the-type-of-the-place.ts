@@ -1,0 +1,1 @@
+export function run(): int32 { let x: uint8 = 1; const old = replace(x, 200); return int32(old) + int32(x); }

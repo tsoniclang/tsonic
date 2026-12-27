@@ -1,0 +1,2 @@
+function each<A extends ImplicitlyCopyable, B extends ImplicitlyCopyable>(a: A, call: (a: A, b: B) => int32, make: () => B): int32 { return call(a, make()); }
+export function run(): int32 { return each(3, a => a + 1, () => "text"); }

@@ -1,0 +1,1 @@
+function mark(main: (string), seen: boolean,) : void {}export function main(): void {}

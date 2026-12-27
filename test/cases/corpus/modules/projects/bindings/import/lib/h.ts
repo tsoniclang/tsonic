@@ -1,0 +1,1 @@
+export function now(): string { return "a"; }

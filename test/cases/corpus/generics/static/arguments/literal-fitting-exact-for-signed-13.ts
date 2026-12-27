@@ -1,0 +1,1 @@
+const value=pick<-32768>();function pick<N extends comptime<int16>>():int16{return N;}export function main(): void {}

@@ -1,0 +1,1 @@
+function wrong():float32{return ~1.0;}export function main(): void {}

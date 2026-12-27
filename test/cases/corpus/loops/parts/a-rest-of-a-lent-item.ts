@@ -1,0 +1,1 @@
+export function run(): void { const rows = [{ a: 1, b: 2 }]; for (const { a, ...rest } of rows) { } }

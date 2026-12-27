@@ -1,0 +1,1 @@
+@reference function f():void {}export function main(): void {}

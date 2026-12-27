@@ -1,0 +1,1 @@
+class C { a: borrow<string>; constructor(a: string, b: string) { this.a = a; } } export function f(): void {}

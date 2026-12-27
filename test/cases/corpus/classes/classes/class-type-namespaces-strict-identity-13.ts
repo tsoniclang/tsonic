@@ -1,0 +1,1 @@
+class A {} class B {} function f(x:A):void {} function f(y:B):void {}export function main(): void {}

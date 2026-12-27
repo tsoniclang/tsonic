@@ -1,0 +1,1 @@
+export declare function Table(name: string): void;

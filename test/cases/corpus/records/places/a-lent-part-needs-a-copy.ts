@@ -1,0 +1,1 @@
+export function run(row: { xs: int32[] }): void { let xs: int32[] = []; ({ xs } = row); }

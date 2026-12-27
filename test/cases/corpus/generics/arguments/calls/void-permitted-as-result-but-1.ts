@@ -1,0 +1,1 @@
+function sink<T>():void{let value:T;}function forward<U>():void{sink<U>();}function hop<V>():void{forward<V>();}function run():void{hop<void>();}export function main(): void {}

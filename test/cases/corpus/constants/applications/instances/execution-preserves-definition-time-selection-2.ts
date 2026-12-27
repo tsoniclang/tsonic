@@ -1,0 +1,2 @@
+const result=run();export function run():int32{let x=1;Ops.add<int32>(x);Ops.add<int32>(x);Ops.add<string>(x);return id(x);}function id<T extends ImplicitlyCopyable>(x:T):T{return x;}class Ops{static add<T>(value:mut<int32>):void{if(is<T>(value))value+=2;}}export function main(): void {}
+export function readResult():int32{return result;}

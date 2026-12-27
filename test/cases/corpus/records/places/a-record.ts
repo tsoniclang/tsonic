@@ -1,0 +1,2 @@
+class P { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
+export function run(): int32 { let x = 1; let y = 2; const p = new P(3, 4); ({ x, y } = p); return x * 10 + y; }

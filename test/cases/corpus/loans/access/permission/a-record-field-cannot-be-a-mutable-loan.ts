@@ -1,0 +1,1 @@
+type Bad = { bytes: uint8[]; cell: mut<int32> }; export function main(): void {}

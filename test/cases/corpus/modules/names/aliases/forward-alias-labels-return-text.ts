@@ -1,0 +1,1 @@
+export type Label = Text; export function echo(value: string): Label { return value; } type Text = string;

@@ -1,0 +1,1 @@
+const row: int32[3] = [1, 2, 3]; export function run(): uint32 { return comptime(row.slice(1).count); }

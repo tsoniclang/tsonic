@@ -1,0 +1,1 @@
+export function sum(items: Indexed<int32>): int32 { return 0; }

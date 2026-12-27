@@ -1,0 +1,1 @@
+export function run(n: int32): string { const xs: string[] = [`a${n}`, `b${n}`]; const [x] = move(xs); return x; }

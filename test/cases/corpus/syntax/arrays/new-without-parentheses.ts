@@ -1,0 +1,1 @@
+export function run(): void { new int32[2]; }

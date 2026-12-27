@@ -1,0 +1,2 @@
+function pick(n: int32): int32 | string { return n === 0 ? "a" : n; }
+export function run(n: int32): int32 { const x = pick(n); switch (x) { case is<string>: return 0; case 5: return 50; case is<int32>: return x; } }

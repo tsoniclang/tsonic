@@ -1,0 +1,1 @@
+import type { Print as Show } from "./via.js";class P implements Show {render():string{return "ok";}}export function main(): void {}

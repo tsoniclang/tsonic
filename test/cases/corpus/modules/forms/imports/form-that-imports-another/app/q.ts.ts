@@ -1,0 +1,1 @@
+import type { S } from "./p.ts"; export function g(s: S): void {}

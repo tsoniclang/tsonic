@@ -1,0 +1,1 @@
+import { each } from "./native"; function named(i: uint32): void {} export function run(): void { named(3); each(named); }

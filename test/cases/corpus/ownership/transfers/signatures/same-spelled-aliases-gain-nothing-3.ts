@@ -1,0 +1,1 @@
+function invalid(value:owned<mut<int32>>):void{}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run<F extends typefn<1>, T extends Copyable>(value: owned<F<T>>): void {}

@@ -1,0 +1,1 @@
+import { rest } from "./sizes.js"; export function run(): int32 { return rest; }

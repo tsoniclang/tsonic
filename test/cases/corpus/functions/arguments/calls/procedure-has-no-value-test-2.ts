@@ -1,0 +1,1 @@
+function action():void {} function run():boolean {return undefined !== action();}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { let a: int32[2][2] = [[1, 2], [3, 4]]; a.exchange(0, 1); a[0].exchange(0, 1); return a[0][0] * 1000 + a[0][1] * 100 + a[1][0] * 10 + a[1][1]; }

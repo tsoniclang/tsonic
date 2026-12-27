@@ -1,0 +1,1 @@
+class Cell{static [operators.add](value:Cell,part:uint8):uint8{return part;}static [operators.add](value:Cell,part:int32):boolean{return true;}}function run(value:Cell):boolean{return value+(1+2);}export function main(): void {}

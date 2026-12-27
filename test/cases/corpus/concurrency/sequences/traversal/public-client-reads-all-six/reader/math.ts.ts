@@ -1,0 +1,1 @@
+export declare function double(x:int32):int32;

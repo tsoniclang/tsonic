@@ -1,0 +1,1 @@
+function fresh(flag:boolean):void{for(;flag;){let value:int32=1;move(value);}}export function main(): void {}

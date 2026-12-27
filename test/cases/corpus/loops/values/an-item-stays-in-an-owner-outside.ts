@@ -1,0 +1,1 @@
+export function run(names: string[]): string[] { let all: string[] = []; for (const name of names) all.add(copy(name)); return move(all); }

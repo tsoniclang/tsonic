@@ -1,0 +1,1 @@
+const q = main();export function main(): void {}

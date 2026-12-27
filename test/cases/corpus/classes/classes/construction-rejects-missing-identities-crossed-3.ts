@@ -1,0 +1,1 @@
+class Point {} class Pair<T,U> {} type Alias = Point; function f():void {new Alias();}export function main(): void {}

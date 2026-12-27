@@ -1,0 +1,1 @@
+function width<N extends comptime<uint32>>(): uint32 { return N; } function visit(): void { width<Missing>(); }

@@ -4,264 +4,116 @@
       "rule": "only the established numeric peer supplies the same-domain context, in either operand order",
       "cases": [
         {
-          "name": "only-established-numeric-peer-supplies-1",
-          "source": [
-            "const result = (127 + 1) < int8(0);export function main(): void {}",
-            "export function readResult():boolean{return result;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readResult"],
+          "name": "only-established-numeric-peer-supplies-1", "library": true, "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": true }]
         },
         {
           "name": "only-established-numeric-peer-supplies-2",
-          "source": "const result = checked((127 + 1) < int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-3",
-          "source": [
-            "const result = int8(0) < (127 + 1);export function main(): void {}",
-            "export function readResult():boolean{return result;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readResult"],
+          "name": "only-established-numeric-peer-supplies-3", "library": true, "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": false }]
         },
         {
           "name": "only-established-numeric-peer-supplies-4",
-          "source": "const result = checked(int8(0) < (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-5",
-          "source": [
-            "const result = (127 + 1) <= int8(0);export function main(): void {}",
-            "export function readResult():boolean{return result;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readResult"],
+          "name": "only-established-numeric-peer-supplies-5", "library": true, "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": true }]
         },
         {
           "name": "only-established-numeric-peer-supplies-6",
-          "source": "const result = checked((127 + 1) <= int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-7",
-          "source": [
-            "const result = int8(0) <= (127 + 1);export function main(): void {}",
-            "export function readResult():boolean{return result;}"
-          ],
-          "library": true,
-          "accepted": ["main", "readResult"],
+          "name": "only-established-numeric-peer-supplies-7", "library": true, "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": false }]
         },
         {
           "name": "only-established-numeric-peer-supplies-8",
-          "source": "const result = checked(int8(0) <= (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-9",
-          "source": "const result = (127 + 1) > int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-9", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-10",
-          "source": "const result = checked((127 + 1) > int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-11",
-          "source": "const result = int8(0) > (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-11", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-12",
-          "source": "const result = checked(int8(0) > (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-13",
-          "source": "const result = (127 + 1) >= int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-13", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-14",
-          "source": "const result = checked((127 + 1) >= int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-15",
-          "source": "const result = int8(0) >= (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-15", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-16",
-          "source": "const result = checked(int8(0) >= (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-17",
-          "source": "const result = (127 + 1) === int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-17", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-18",
-          "source": "const result = checked((127 + 1) === int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-19",
-          "source": "const result = int8(0) === (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-19", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-20",
-          "source": "const result = checked(int8(0) === (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-21",
-          "source": "const result = (127 + 1) !== int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-21", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-22",
-          "source": "const result = checked((127 + 1) !== int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-23",
-          "source": "const result = int8(0) !== (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-23", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-24",
-          "source": "const result = checked(int8(0) !== (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-25",
-          "source": "const result = (127 + 1) & int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-25", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-26",
-          "source": "const result = checked((127 + 1) & int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-27",
-          "source": "const result = int8(0) & (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-27", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-28",
-          "source": "const result = checked(int8(0) & (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-29",
-          "source": "const result = (127 + 1) | int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-29", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-30",
-          "source": "const result = checked((127 + 1) | int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-31",
-          "source": "const result = int8(0) | (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-31", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-32",
-          "source": "const result = checked(int8(0) | (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-33",
-          "source": "const result = (127 + 1) ^ int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-33", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-34",
-          "source": "const result = checked((127 + 1) ^ int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-35",
-          "source": "const result = int8(0) ^ (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-35", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-36",
-          "source": "const result = checked(int8(0) ^ (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-37",
-          "source": "const result = (127 + 1) + int8(0);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-37", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-38",
-          "source": "const result = checked((127 + 1) + int8(0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-39",
-          "source": "const result = int8(0) + (127 + 1);export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "only-established-numeric-peer-supplies-39", "accepted": true },
         {
           "name": "only-established-numeric-peer-supplies-40",
-          "source": "const result = checked(int8(0) + (127 + 1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
         }
       ]
     },
@@ -270,57 +122,29 @@
       "cases": [
         {
           "name": "peer-dependency-does-not-change-1",
-          "source": "const result = checked((127+1) < (int8(1)/0));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127+1", "start": 24, "end": 29 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127+1", "start": 24, "end": 29 }] }]
         },
         {
           "name": "peer-dependency-does-not-change-2",
-          "source": "const result = checked((int8(1)/0) === (127+1));export function main(): void {}",
-          "refused": [
-            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ZeroDivisor", "related": [{ "at": "int8(1)/0", "start": 24, "end": 33 }] }
-          ]
+          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ZeroDivisor", "related": [{ "at": "int8(1)/0", "start": 24, "end": 33 }] }]
         },
         {
           "name": "peer-dependency-does-not-change-3",
-          "source": "function wrong(value:uint8):boolean{return value < (int32(1)+2);}export function main(): void {}",
-          "refused": [
-            { "code": "BODY03", "at": "(int32(1)+2)", "start": 51, "end": 63, "related": [{ "at": "value", "start": 43, "end": 48 }] }
-          ]
+          "refused": [{ "code": "BODY03", "at": "(int32(1)+2)", "start": 51, "end": 63, "related": [{ "at": "value", "start": 43, "end": 48 }] }]
         },
-        {
-          "name": "peer-dependency-does-not-change-4",
-          "source": "function wrong(value:uint8):boolean{return value === (256+1);}export function main(): void {}",
-          "refused": [{ "code": "NUM01", "at": "256", "start": 54, "end": 57 }]
-        }
+        { "name": "peer-dependency-does-not-change-4", "refused": [{ "code": "NUM01", "at": "256", "start": 54, "end": 57 }] }
       ]
     },
     {
       "rule": "shifts contextualize a pure left operand from the result but independently require a uint32 count",
       "cases": [
         {
-          "name": "shifts-contextualize-pure-left-operand-1",
-          "source": [
-            "export function shift(distance:uint32):uint8{return (1+2)<<distance;}const shifted=shift(1);const other=uint8(3)<<(1+1);export function main(): void {}",
-            "export function readShifted():uint8{return shifted;}",
-            "export function readOther():uint8{return other;}"
-          ],
-          "library": true,
-          "accepted": ["shift", "main", "readShifted", "readOther"],
-          "calls": [
-            { "call": "readShifted", "gives": 6 },
-            { "call": "readOther", "gives": 12 },
-            { "call": "shift", "with": [7], "gives": 128 },
-            { "call": "shift", "with": [8], "throws": "The shift count is out of range" }
-          ]
+          "name": "shifts-contextualize-pure-left-operand-1", "library": true, "accepted": ["shift", "main", "readShifted", "readOther"],
+          "calls": [{ "call": "readShifted", "gives": 6 }, { "call": "readOther", "gives": 12 }, { "call": "shift", "with": [7], "gives": 128 }, { "call": "shift", "with": [8], "throws": "The shift count is out of range" }]
         },
         {
           "name": "shifts-contextualize-pure-left-operand-2",
-          "source": "function wrong(distance:uint8):uint8{return (1+2)<<distance;}export function main(): void {}",
-          "refused": [
-            { "code": "BODY03", "at": "distance", "start": 51, "end": 59, "related": [{ "at": "(1+2)", "start": 44, "end": 49 }] }
-          ]
+          "refused": [{ "code": "BODY03", "at": "distance", "start": 51, "end": 59, "related": [{ "at": "(1+2)", "start": 44, "end": 49 }] }]
         }
       ]
     },
@@ -328,239 +152,78 @@
       "rule": "A conditional checks a numeric literal arm in the type of the other arm, after any expected type",
       "cases": [
         {
-          "name": "int8-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: int8 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "int8-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "int16-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: int16 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "int16-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "int32-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: int32 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "int32-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "int64-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: int64 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "int64-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "uint8-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: uint8 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "uint8-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "uint16-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: uint16 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "uint16-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "uint32-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: uint32 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "uint32-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "uint64-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: uint64 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "uint64-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "float32-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: float32 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "float32-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "float64-in-either-arm",
-          "source": [
-            "export function run(c: boolean): int32 {",
-            "    const x: float64 = 8;",
-            "    const a = c ? (1 + 2) : x;",
-            "    const b = c ? x : (+4);",
-            "    return int32(a * 10 + b);",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 38}, {"call": "run", "with": [false], "gives": 84}]
+          "name": "float64-in-either-arm", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 38 }, { "call": "run", "with": [false], "gives": 84 }]
         },
         {
-          "name": "nested-float",
-          "source": [
-            "export function run(c: boolean, d: boolean): float32 {",
-            "    const x: float32 = 2.5;",
-            "    const n = c ? -1 : d ? 1 : x;",
-            "    return n;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true, false], "gives": -1}, {"call": "run", "with": [false, true], "gives": 1}, {"call": "run", "with": [false, false], "gives": 2.5}]
+          "name": "nested-float", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true, false], "gives": -1 }, { "call": "run", "with": [false, true], "gives": 1 }, { "call": "run", "with": [false, false], "gives": 2.5 }]
         },
         {
-          "name": "field-of-narrowed-record",
-          "source": [
-            "type Rate = { value: uint8 };",
-            "export function run(which: boolean): uint8 {",
-            "    const x: Rate | null = which ? { value: 7 } : null;",
-            "    const n = x === null ? (250 + 10) : x.value;",
-            "    return n;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 4}]
+          "name": "field-of-narrowed-record", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 7 }, { "call": "run", "with": [false], "gives": 4 }]
+        },
+        { "name": "int64-extent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+        { "name": "uint8-extent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+        {
+          "name": "expected-float", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 4.5 }, { "call": "run", "with": [false], "gives": 1 }]
         },
         {
-          "name": "int64-extent",
-          "source": [
-            "const w: int64 = 3;",
-            "export function run(): uint32 {",
-            "    const row = new int32[(w === 0 ? 0 : w)]();",
-            "    return row.slice(0).count;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 3}]
+          "name": "unused-arm-too-large", "library": true,
+          "refused": [{ "code": "NUM01", "at": "256", "start": 60, "end": 63, "expected": "UInt8", "actual": "Integer" }]
         },
         {
-          "name": "uint8-extent",
-          "source": [
-            "const w: uint8 = 3;",
-            "export function run(): uint32 {",
-            "    const row = new int32[(w === 0 ? 0 : w)]();",
-            "    return row.slice(0).count;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 3}]
+          "name": "negative-on-left", "library": true,
+          "refused": [{ "code": "NUM01", "at": "(-1)", "start": 57, "end": 61, "expected": "UInt8", "actual": "Integer" }]
         },
         {
-          "name": "expected-float",
-          "source": [
-            "export function run(c: boolean): float32 {",
-            "    const n: float32 = c ? 4.5 : 1;",
-            "    return n;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 4.5}, {"call": "run", "with": [false], "gives": 1}]
+          "name": "union-has-no-domain", "library": true,
+          "refused": [{ "code": "BODY03", "at": "0", "start": 77, "end": 78, "expected": "Union", "actual": "Int32", "related": [{ "at": "x", "start": 73, "end": 74 }] }]
         },
         {
-          "name": "unused-arm-too-large",
-          "source": "export function run(x: uint8): uint8 { const n = true ? x : 256; return n; }",
-          "library": true,
-          "refused": [{"code": "NUM01", "at": "256", "start": 60, "end": 63, "expected": "UInt8", "actual": "Integer"}]
+          "name": "mixed-literals", "library": true,
+          "refused": [{ "code": "BODY03", "at": "1.0", "start": 58, "end": 61, "expected": "Int32", "actual": "Float64", "related": [{ "at": "1", "start": 54, "end": 55 }] }]
         },
         {
-          "name": "negative-on-left",
-          "source": "export function run(x: uint8): uint8 { const n = false ? (-1) : x; return n; }",
-          "library": true,
-          "refused": [{"code": "NUM01", "at": "(-1)", "start": 57, "end": 61, "expected": "UInt8", "actual": "Integer"}]
-        },
-        {
-          "name": "union-has-no-domain",
-          "source": "export function run(c: boolean, x: float32 | null): void { const n = c ? x : 0; }",
-          "library": true,
-          "refused": [{"code": "BODY03", "at": "0", "start": 77, "end": 78, "expected": "Union", "actual": "Int32", "related": [{"at": "x", "start": 73, "end": 74}]}]
-        },
-        {
-          "name": "mixed-literals",
-          "source": "export function run(c: boolean): void { const n = c ? 1 : 1.0; }",
-          "library": true,
-          "refused": [{"code": "BODY03", "at": "1.0", "start": 58, "end": 61, "expected": "Int32", "actual": "Float64", "related": [{"at": "1", "start": 54, "end": 55}]}]
-        },
-        {
-          "name": "two-domains",
-          "source": "export function run(c: boolean, x: uint8, y: int32): void { const n = c ? x : y; }",
-          "library": true,
-          "refused": [{"code": "BODY03", "at": "y", "start": 78, "end": 79, "expected": "UInt8", "actual": "Int32", "related": [{"at": "x", "start": 74, "end": 75}]}]
+          "name": "two-domains", "library": true,
+          "refused": [{ "code": "BODY03", "at": "y", "start": 78, "end": 79, "expected": "UInt8", "actual": "Int32", "related": [{ "at": "x", "start": 74, "end": 75 }] }]
         }
       ]
     }

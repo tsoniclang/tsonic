@@ -1,0 +1,1 @@
+export function run(names: string[]): string { return `${names}`; }

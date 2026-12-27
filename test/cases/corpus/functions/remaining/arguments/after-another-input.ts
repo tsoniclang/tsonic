@@ -1,0 +1,2 @@
+function join(first: string, ...others: Slice<string>): string { let text = first; for (const o of others) text += o; return text; }
+export function run(): string { return join("a") + join("b", "c", "d"); }

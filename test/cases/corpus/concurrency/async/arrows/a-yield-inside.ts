@@ -1,0 +1,1 @@
+export function run(): void { const f = async (): Task<void> => { yield 1; }; }

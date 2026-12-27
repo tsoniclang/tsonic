@@ -1,0 +1,2 @@
+async function pause(n: int32): Task<string> { return n === 1 ? "a" : "b"; }
+export async function run(n: int32): Task<int32> { switch (await pause(n)) { case "a": return 1; case "b": await pause(0); return 2; default: return 0; } }

@@ -1,0 +1,1 @@
+import { each, supports, wide } from "./native"; const flag = "wide"; export function run(): void { each(i => { if (supports(flag)) wide(i); }); }

@@ -1,0 +1,1 @@
+function view(first:int32,second:int32):void{}function run(values:int32[65536],index:uint32,slot:Index<65536>):void{view(values[index],values[index]);view(values[slot],values[slot]);view(values[index],values[slot]);view(values[2],values[index]);}export function main(): void {}

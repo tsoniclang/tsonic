@@ -1,0 +1,2 @@
+class V { n: mut<int32>; constructor(n: mut<int32>) { this.n = n; } put(this: mut<V>, x: int32): void { this.n = x; } }
+export function run(): int32 { let n: int32 = 3; let v = new V(n); const m = n; v.put(m); return n; }

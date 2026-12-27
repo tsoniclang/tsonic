@@ -1,0 +1,1 @@
+class Log { text: string; constructor() { this.text = ""; } } class Part { name: string; log: mut<Log>; constructor(name: string, log: mut<Log>) { this.name = name; this.log = log; } @drop end(this: mut<Part>): void { this.log.text += this.name; } } export function run(): string { let log = new Log(); { let x = new Part("a", log); } return log.text; }

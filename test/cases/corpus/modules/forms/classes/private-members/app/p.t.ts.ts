@@ -1,0 +1,1 @@
+export class A { private a: int64; private b: int32; constructor(n: int32) { this.a = 1; this.b = n; } }

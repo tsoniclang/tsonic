@@ -1,0 +1,2 @@
+class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void {} }
+export function f<T extends float32 | uint8>(x: T): int8 { const t = new Tx(); const r = int8(x); move(t).end(); return r; }

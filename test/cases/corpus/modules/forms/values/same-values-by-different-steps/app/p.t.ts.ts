@@ -1,0 +1,1 @@
+const n: int32 = 0; export const a: int32[3] = [1, n, 3]; export function run(): int32 { return a[0] * 100 + a[1] * 10 + a[2]; }

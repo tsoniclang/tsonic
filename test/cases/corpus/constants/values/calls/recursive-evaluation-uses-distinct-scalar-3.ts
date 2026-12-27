@@ -1,0 +1,2 @@
+const out=fact(6)+fact(4);function fact(n:int32):int32{const before=n;if(n===0)return 1;const tail=fact(n-1);return before*tail;}export function main(): void {}
+export function readOut():int32{return out;}

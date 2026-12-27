@@ -1,0 +1,1 @@
+class Cell { static [operators.divide](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)/=cell;}

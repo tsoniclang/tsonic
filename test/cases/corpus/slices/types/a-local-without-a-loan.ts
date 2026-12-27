@@ -1,0 +1,1 @@
+export function run(data: int32[]): void { const part: Slice<int32> = data.slice(0); }

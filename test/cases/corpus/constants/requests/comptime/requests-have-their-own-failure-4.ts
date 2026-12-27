@@ -1,0 +1,1 @@
+const bad:int32=comptime(bad);export function main(): void {}

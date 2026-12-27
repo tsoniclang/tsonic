@@ -1,0 +1,2 @@
+function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): int32 { const go = (m: int32): int32 => m === 0 ? (is<boolean>(y) ? 1 : 2) : two<U>(y, x, m - 1); return go(n); }
+export function run(n: int32): int32 { return two("a", true, n); }

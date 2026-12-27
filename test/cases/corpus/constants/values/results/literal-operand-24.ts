@@ -1,0 +1,1 @@
+export function f(x: uint32): boolean { return x < copy(2); }

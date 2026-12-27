@@ -1,0 +1,1 @@
+export function f<T extends { v: (int32) }>(x: T): int32 { return x.v; }

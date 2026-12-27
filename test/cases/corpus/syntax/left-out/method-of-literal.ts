@@ -1,0 +1,1 @@
+function f(): void { const a = { b() {} }; }

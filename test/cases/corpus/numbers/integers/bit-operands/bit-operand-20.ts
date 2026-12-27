@@ -1,0 +1,1 @@
+export function f(): uint32 | null { return 1 | 2; }

@@ -1,0 +1,1 @@
+export async function run<T extends Copyable & Sendable>(items: owned<AsyncSequence<T>>): Task<uint32> { let count: uint32 = 0; for await (const item of move(items)) count += 1; return count; }

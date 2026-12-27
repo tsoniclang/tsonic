@@ -1,0 +1,1 @@
+export class Limits { static readonly max: int32 = 8; }

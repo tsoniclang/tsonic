@@ -1,0 +1,1 @@
+export function run(): void { let xs: int32[] = [1, 2]; let ys: int32[] = copy(xs); }

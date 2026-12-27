@@ -1,0 +1,1 @@
+function choose(op:(item:int32)=>void,enabled:boolean):void{}function choose(op:(item:mut<int32>)=>void,mode:int32):void{}export function main():void{choose(item=>{item=int32(2);},true);}

@@ -1,0 +1,4 @@
+interface Reader { read(): int32; }
+class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }
+function use(value: Reader): int32 { return value.read(); }
+export function run(): int32 { return use(new ReaderImpl()); }

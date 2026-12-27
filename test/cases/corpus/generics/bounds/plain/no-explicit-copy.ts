@@ -1,0 +1,1 @@
+function clone<T extends Plain>(value:T):T{return copy(value);}export function main(): void {}

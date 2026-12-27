@@ -1,0 +1,1 @@
+function touch(value:mut<int32>):void{}export function main():void{const run:(value:mut<int32>)=>void=(value:mut<int32>)=>{value=2;touch(value);};}

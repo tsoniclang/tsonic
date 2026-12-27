@@ -1,0 +1,1 @@
+import { M as N } from "./m"; export function run(): uint32 { let n: uint32 = 0; for (const b of new uint8[N.size]()) n += 1; return n; }

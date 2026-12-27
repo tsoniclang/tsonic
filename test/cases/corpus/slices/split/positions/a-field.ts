@@ -1,0 +1,2 @@
+class Bag { xs: int32[]; constructor() { this.xs = [1, 2, 3]; } }
+export function run(): int32 { let bag = new Bag(); let [low, high]: mut<Slice<int32>> = bag.xs.split(1); high[1] = low[0]; return bag.xs[2]; }

@@ -1,0 +1,7 @@
+class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }
+async function pause():Task<int32>{ return 42; }
+export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{
+    const x:int32=1;
+    try { if(b) return 1; } finally { await pause(); }
+    return v.n;
+}

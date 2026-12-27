@@ -1,0 +1,1 @@
+export function ma\u{30}: void {}

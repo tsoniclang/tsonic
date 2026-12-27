@@ -1,0 +1,1 @@
+function read(): void { console.log(1); }export function main(): void {}

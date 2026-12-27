@@ -1,0 +1,2 @@
+function fill<T extends Copyable>(m: mut<Map<string, T>>, all: mut<T[]>, value: T): void { m.set("a", copy(value)); m.has("a"); m.clear(); all.add(copy(value)); all.remove(0); all.resize(2, value); all.clear(); }
+export function run(m: mut<Map<string, int32 | null>>, all: mut<(int32 | null)[]>): void { fill<int32 | null>(m, all, null); }

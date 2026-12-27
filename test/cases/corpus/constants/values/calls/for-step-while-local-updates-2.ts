@@ -1,0 +1,2 @@
+const out=run(2);export function run(n:int32):int32{let x:int32;if(n===2){x=2;}else{x=1;}{const x=n+100;x;}for(;;){x+=1;if(x===5)break;}return x;}export function main(): void {}
+export function readOut():int32{return out;}

@@ -1,0 +1,1 @@
+interface A{run(x:int32,x:int32):void;}export function main(): void {}

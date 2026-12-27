@@ -1,0 +1,1 @@
+export function run(): int32 { let i = 0; while (i < 5) { const f = (x: int32) => x + i; i = f(1) + 1; } return i; }

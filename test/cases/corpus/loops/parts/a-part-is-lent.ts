@@ -1,0 +1,2 @@
+class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }
+export function run(): int32 { const rows = [{ box: new Box(1), k: 2 }, { box: new Box(3), k: 4 }]; let sum = 0; for (const { box, k } of rows) sum += box.n * 10 + k; return sum; }

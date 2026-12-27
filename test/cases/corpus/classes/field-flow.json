@@ -3,39 +3,9 @@
     {
       "rule": "field refinement addresses the tested payload while the field declaration retains the whole slot",
       "cases": [
+        { "name": "field-refinement-addresses-tested-payload", "accepted": true },
         {
-          "name": "field-refinement-addresses-tested-payload",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function inspect(pair:mut<Pair>):int32{",
-            "    if(pair.left.value===null)return -1;",
-            "    increment((pair.left.value));",
-            "    reset(pair.right.value);",
-            "    return pair.left.value;",
-            "}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "payload-changes-through-the-narrowed-field",
-          "source": [
-            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}",
-            "class Pair{left:Cell;right:Cell;constructor(){this.left=new Cell(1);this.right=new Cell(2);}}",
-            "function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}",
-            "function inspect(pair:mut<Pair>):int32{if(pair.left.value===null)return -1;increment((pair.left.value));reset(pair.right.value);return pair.left.value;}",
-            "export function run():int32{let pair=new Pair();const left=inspect(pair);return left*10+(pair.right.value??7);}"
-          ],
-          "library": true,
-          "accepted": ["run"],
+          "name": "payload-changes-through-the-narrowed-field", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 27 }]
         }
       ]
@@ -45,338 +15,46 @@
       "cases": [
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-1",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        pair.left.value=null;",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "pair.left.value", "start": 491, "end": 506, "related": [{ "at": "int32", "start": 395, "end": 400 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "pair.left.value", "start": 491, "end": 506, "related": [{ "at": "int32", "start": 395, "end": 400 }] }]
         },
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-2",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        reset(pair.left.value);",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "pair.left.value", "start": 493, "end": 508, "related": [{ "at": "int32", "start": 395, "end": 400 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "pair.left.value", "start": 493, "end": 508, "related": [{ "at": "int32", "start": 395, "end": 400 }] }]
         },
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-3",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        pair.left.reset();",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "pair.left.value", "start": 488, "end": 503, "related": [{ "at": "int32", "start": 395, "end": 400 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "pair.left.value", "start": 488, "end": 503, "related": [{ "at": "int32", "start": 395, "end": 400 }] }]
         },
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-4",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        pair.left=new Cell(null);",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "pair.left.value", "start": 495, "end": 510, "related": [{ "at": "int32", "start": 395, "end": 400 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "pair.left.value", "start": 495, "end": 510, "related": [{ "at": "int32", "start": 395, "end": 400 }] }]
         },
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-5",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        pair=new Pair();",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "pair.left.value", "start": 486, "end": 501, "related": [{ "at": "int32", "start": 395, "end": 400 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "pair.left.value", "start": 486, "end": 501, "related": [{ "at": "int32", "start": 395, "end": 400 }] }]
         },
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-6",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        if(flag)pair.left.reset();",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "pair.left.value", "start": 496, "end": 511, "related": [{ "at": "int32", "start": 395, "end": 400 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "pair.left.value", "start": 496, "end": 511, "related": [{ "at": "int32", "start": 395, "end": 400 }] }]
         },
-        {
-          "name": "writes-overlapping-prefixes-mutable-receivers-7",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        pair.right.value=null;",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "writes-overlapping-prefixes-mutable-receivers-8",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        pair.right.reset();",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "writes-overlapping-prefixes-mutable-receivers-9",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        if(flag)pair.right.reset();",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "writes-overlapping-prefixes-mutable-receivers-10",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        pair.left.value+=1;",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "writes-overlapping-prefixes-mutable-receivers-11",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        if(flag){pair.left.reset();return 1;}",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "writes-overlapping-prefixes-mutable-receivers-12",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        {let pair=new Pair();pair.left.reset();}",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "accepted": true
-        },
+        { "name": "writes-overlapping-prefixes-mutable-receivers-7", "accepted": true },
+        { "name": "writes-overlapping-prefixes-mutable-receivers-8", "accepted": true },
+        { "name": "writes-overlapping-prefixes-mutable-receivers-9", "accepted": true },
+        { "name": "writes-overlapping-prefixes-mutable-receivers-10", "accepted": true },
+        { "name": "writes-overlapping-prefixes-mutable-receivers-11", "accepted": true },
+        { "name": "writes-overlapping-prefixes-mutable-receivers-12", "accepted": true },
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-13",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function reset(item:mut<int32|null>):void{item=null;}",
-            "function increment(item:mut<int32>):void{item+=1;}function read(pair:mut<Pair>,flag:boolean):int32{",
-            "        if(pair.left.value===null)return 0;",
-            "        reset(pair.left.value);increment(pair.left.value);",
-            "        return pair.left.value;",
-            "    }export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "CALL03", "at": "pair.left.value", "start": 487, "end": 502, "related": [{ "at": "item:mut<int32>", "start": 321, "end": 336 }] },
-            { "code": "BODY02", "at": "pair.left.value", "start": 520, "end": 535, "related": [{ "at": "int32", "start": 395, "end": 400 }] }
-          ]
+          "refused": [{ "code": "CALL03", "at": "pair.left.value", "start": 487, "end": 502, "related": [{ "at": "item:mut<int32>", "start": 321, "end": 336 }] }, { "code": "BODY02", "at": "pair.left.value", "start": 520, "end": 535, "related": [{ "at": "int32", "start": 395, "end": 400 }] }]
         },
         {
           "name": "writes-overlapping-prefixes-mutable-receivers-14",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function replace(item:mut<Pair>):boolean{item=new Pair();return true;}function read(p:mut<Pair>):int32{if(p.left.value!==null&&replace(p))return p.left.value;return 0;}export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY02", "at": "p.left.value", "start": 393, "end": 405, "related": [{ "at": "int32", "start": 345, "end": 350 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "p.left.value", "start": 393, "end": 405, "related": [{ "at": "int32", "start": 345, "end": 350 }] }]
         },
+        { "name": "writes-overlapping-prefixes-mutable-receivers-15", "accepted": true },
         {
-          "name": "writes-overlapping-prefixes-mutable-receivers-15",
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
-            "}function replace(item:mut<Pair>):boolean{item=new Pair();return true;}function read(p:mut<Pair>):int32{if(replace(p)&&p.left.value!==null)return p.left.value;return 0;}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "overlapping-prefix-sibling-exiting-result",
-          "library": true,
-          "source": [
-            "class Cell {",
-            "    value:int32|null;",
-            "    constructor(value:int32|null){this.value=value;}",
-            "    reset(this:mut<Cell>):void{this.value=null;}",
-            "}",
-            "class Pair {",
-            "    left:Cell;",
-            "    right:Cell;",
-            "    constructor(){this.left=new Cell(5);this.right=new Cell(2);}",
-            "}",
-            "function read(pair:mut<Pair>, flag:boolean):int32{",
-            "    if(pair.left.value===null)return 0;",
-            "    pair.right.reset();",
-            "    if(flag){pair.left.reset();return 1;}",
-            "    return pair.left.value;",
-            "}",
-            "export function run(flag:boolean):int32{",
-            "    let pair=new Pair();",
-            "    return read(pair,flag);",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 5}]
+          "name": "overlapping-prefix-sibling-exiting-result", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 5 }]
         }
       ]
     }

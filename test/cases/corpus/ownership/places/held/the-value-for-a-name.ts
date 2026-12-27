@@ -1,0 +1,1 @@
+export function run(): int32 { let x = 1; let more = (): int32 => { x += 5; return x + 1; }; x = more(); return x; }

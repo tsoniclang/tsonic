@@ -1,0 +1,2 @@
+class N { m: origins<(() => int32)[], m | k>; constructor(m: owned<(() => int32)[]>, k: owned<() => int32>) { this.m = move(m); this.m.add(move(k)); } }
+export function run(n: int32): int32 { const a = new N([() => 1], () => 2); return n + a.m[0]() + a.m[1](); }

@@ -1,0 +1,1 @@
+function readAfterMove(flag:boolean):int32{let value:int32=1;if(flag){const took=move(value);}return value;}export function main(): void {}

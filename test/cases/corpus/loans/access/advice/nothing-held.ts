@@ -1,0 +1,1 @@
+export function f(a: string): origins<int32, a> { return 1; }

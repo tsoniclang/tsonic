@@ -1,0 +1,1 @@
+export function run(): int32 { let a: int32[] = [7]; a.add(a[0]); return a[1]; }

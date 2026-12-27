@@ -1,0 +1,1 @@
+export function run(): borrow<Slice<int32>> { const items: int32[] = [1]; return items.slice(0); }

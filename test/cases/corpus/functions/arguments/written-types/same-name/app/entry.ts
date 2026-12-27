@@ -1,0 +1,1 @@
+import { Item } from "./other.js"; import { take } from "./third.js"; export function f(): void { take(new Item()); }

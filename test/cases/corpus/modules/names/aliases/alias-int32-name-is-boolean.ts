@@ -1,0 +1,1 @@
+type int32 = boolean; export function check(value: boolean): int32 { return value; }

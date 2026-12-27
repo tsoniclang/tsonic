@@ -1,0 +1,2 @@
+class View { n: borrow<string, n>; constructor(n: string) { this.n = n; } }
+export function run(): string { let a = `a${1}`; let b = `b${2}`; let w = new View(a); { let x = `new${1}`; w = new View(x); return w.n; } }

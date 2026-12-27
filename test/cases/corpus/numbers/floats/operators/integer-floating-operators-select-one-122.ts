@@ -1,0 +1,1 @@
+function wrong(input:int8):int32{return input + 1;}export function main(): void {}

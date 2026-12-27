@@ -1,0 +1,1 @@
+export function run(): uint32 { let items = new Map<string, int32[]>(); items.set("a", [1]); const one: borrow<int32[]> = items["a"]; const n = one.count; items.clear(); return n + items.count; }

@@ -1,0 +1,1 @@
+export async function run(items: owned<int32[]>, next: owned<Task<void>>): Task<void> { const seen: borrow<Indexed<int32>> = items; for (const item of seen) await move(next); }

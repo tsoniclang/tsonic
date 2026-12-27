@@ -1,0 +1,1 @@
+export function main():void{let table:int32=3;table[]}

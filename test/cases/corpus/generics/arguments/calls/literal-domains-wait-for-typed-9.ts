@@ -1,0 +1,1 @@
+function id<T>(x:T):T{return x;}function use():boolean{return id(true);}export function main(): void {}

@@ -1,0 +1,1 @@
+export class A { n: int32; constructor(n: int32) { this.n = n; } static one(): int32 { return 1; } }

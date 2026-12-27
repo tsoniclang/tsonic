@@ -1,0 +1,1 @@
+import { a } from "./sizes.js"; const [b, c] = [a + 4, a + 5]; export function run(): int32 { return b * 10 + c; }

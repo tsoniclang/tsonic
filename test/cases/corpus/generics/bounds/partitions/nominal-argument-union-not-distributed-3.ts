@@ -1,0 +1,1 @@
+function certain(x:int32):boolean{if(is<int32>(x))return true;}export function main(): void {}

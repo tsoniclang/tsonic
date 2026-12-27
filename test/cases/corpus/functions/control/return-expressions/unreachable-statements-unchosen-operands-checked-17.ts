@@ -1,0 +1,1 @@
+function f():boolean {return missing || absent;}export function main(): void {}

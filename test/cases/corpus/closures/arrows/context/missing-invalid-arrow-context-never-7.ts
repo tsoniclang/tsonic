@@ -1,0 +1,1 @@
+export function main():void{const value: (input:mut<int32>)=>void = (input:int32):void=>{};}

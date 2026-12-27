@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; function touch<T>(x: T): void {} export function run(): void { each(i => { if (i === 0) touch(i); else touch(i + 1); sync(); }); }

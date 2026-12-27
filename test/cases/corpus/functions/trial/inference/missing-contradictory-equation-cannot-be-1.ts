@@ -1,0 +1,1 @@
+function factory<T>(op:(arg:T)=>T):T{while(true){}}function apply<T>(value:T,op:(arg:T)=>T):origins<T,value>{return op(value);}function bad(value:int8):int8{return factory(arg=>int8(1));}export function main(): void {}

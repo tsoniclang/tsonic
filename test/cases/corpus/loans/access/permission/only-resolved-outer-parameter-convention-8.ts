@@ -1,0 +1,1 @@
+type Alias=mut<int32>;export function main(): void {}

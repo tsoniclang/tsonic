@@ -1,0 +1,1 @@
+export class S { constructor() {} } export function f(): int32 { return 1; }

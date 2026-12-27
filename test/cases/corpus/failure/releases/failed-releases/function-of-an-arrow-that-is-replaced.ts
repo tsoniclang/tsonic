@@ -1,0 +1,2 @@
+class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }
+export function run(g: owned<() => void>): void { let swap = move(() => { const t = new Ticket(); g = () => {}; move(t).end(); }); swap(); }

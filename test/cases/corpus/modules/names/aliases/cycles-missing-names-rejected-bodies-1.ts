@@ -1,0 +1,1 @@
+type A = B; type B = A; type C = Miss\u0069ng; function f(): string {}export function main(): void {}

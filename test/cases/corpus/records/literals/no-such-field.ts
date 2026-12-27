@@ -1,0 +1,1 @@
+export function run(p: { x: int32 }): int32 { return p.y; }

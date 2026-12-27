@@ -1,0 +1,1 @@
+export function run<T extends { name: int32 }>(x: T): int32 { return x.age; }

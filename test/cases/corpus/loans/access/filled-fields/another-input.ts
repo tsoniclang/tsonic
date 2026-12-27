@@ -1,0 +1,1 @@
+export class N { m: origins<(() => int32)[], m>; constructor(m: owned<(() => int32)[]>, k: owned<() => int32>) { this.m = move(m); this.m.add(move(k)); } }

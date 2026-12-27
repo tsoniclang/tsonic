@@ -1,0 +1,1 @@
+function probe(v:int32):int32 {return int32(v);}type int32 = string; function int32(v:string):string {return v;}export function main(): void {}

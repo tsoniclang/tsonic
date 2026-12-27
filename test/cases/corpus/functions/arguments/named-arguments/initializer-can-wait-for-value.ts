@@ -1,0 +1,2 @@
+const out=width<extent>();const extent:uint32=helper();function helper():uint32{const result=other;return result;}const other=width<value>();const value=uint32(5);function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}
+export function readOut():uint32{return out;}

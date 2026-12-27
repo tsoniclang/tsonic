@@ -1,0 +1,1 @@
+class Shape<N extends comptime<uint32>>{}function length<N extends comptime<uint32>>(value:uint32):uint32{return N;}function run():void{const size=uint32(7);move(size);new Shape<size>();}export function main(): void {}

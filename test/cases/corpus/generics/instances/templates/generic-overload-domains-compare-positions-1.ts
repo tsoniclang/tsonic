@@ -1,0 +1,1 @@
+type Both<A,B> = (left:A) => (right:B) => A | B;function f<T,U>(callback: Both<T,U>): void {}function f<T,U>(callback: Both<U,T>): void {}function f<T,U,V>(callback: Both<T,U>): void {}export function main(): void {}

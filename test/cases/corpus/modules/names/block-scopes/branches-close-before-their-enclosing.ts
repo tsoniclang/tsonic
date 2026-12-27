@@ -1,0 +1,1 @@
+function choose(flag:boolean):void{{if(flag){{return;}}else{}}if(false){}else{{}}}export function main(): void {}

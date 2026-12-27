@@ -1,0 +1,1 @@
+async function f<R>(op:()=>R):Task<R>{return op();} function g():void{}export async function run():Task<int32>{await f(g);return 5;}

@@ -1,0 +1,1 @@
+type Illegal=|void;export function main(): void {}

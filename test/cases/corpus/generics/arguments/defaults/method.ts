@@ -1,0 +1,1 @@
+class A { f<T = int32>(x: T): int32 { return 1; } }

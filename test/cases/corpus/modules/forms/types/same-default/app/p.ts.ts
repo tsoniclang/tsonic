@@ -1,0 +1,1 @@
+export type A<K, V = K> = K | V | null;

@@ -1,0 +1,1 @@
+class Left{static [operators.add](a:Left,b:Right):void{}static [operators.add](a:Left,b:Right):void{}}class Right{}export function main(): void {}

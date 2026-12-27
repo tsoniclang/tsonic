@@ -1,0 +1,2 @@
+type M = { a: int32, k: int32 } | { a: int32, k: string };
+export function run(x: int32 | null): void { let y = x; while (y !== null) { const a: M = { a: y, k: "a" }; y = null; const b: M = { a: y ?? 1, k: 1 }; } }

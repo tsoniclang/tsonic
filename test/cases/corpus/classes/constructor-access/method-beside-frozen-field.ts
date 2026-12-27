@@ -1,0 +1,2 @@
+class A { readonly n: int32; m: int32; constructor() { this.n = 1; this.m = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.m += this.n + by; } }
+export function f(): int32 { return new A().m; }

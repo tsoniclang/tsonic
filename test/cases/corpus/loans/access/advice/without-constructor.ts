@@ -1,0 +1,1 @@
+class C { a: borrow<string>; } export function f(): void {}

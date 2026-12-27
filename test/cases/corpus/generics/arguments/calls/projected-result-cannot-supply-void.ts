@@ -1,0 +1,1 @@
+function call<T>(run:()=>T){return run()}function noop():void{}function use(){comptime(call(noop))}export function main():void{}

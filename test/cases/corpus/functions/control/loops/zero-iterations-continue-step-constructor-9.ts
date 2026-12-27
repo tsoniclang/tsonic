@@ -1,0 +1,1 @@
+class Cell{readonly x:int32;constructor(flag:boolean){for(;;){this.x=2;break;}}}export function main(): void {}

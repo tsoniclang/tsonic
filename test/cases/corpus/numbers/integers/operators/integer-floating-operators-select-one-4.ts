@@ -1,0 +1,1 @@
+export function pair(value:int8):int8{return 2 / value;}export function main(): void {}

@@ -1,0 +1,1 @@
+export function f(k: int32 | null, other: int32): int32 { const p: borrow<int32> = k ?? other; return p; }

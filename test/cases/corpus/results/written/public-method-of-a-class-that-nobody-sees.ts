@@ -1,0 +1,1 @@
+class C { constructor() {} get() { return 1; } static of() { return 2; } }

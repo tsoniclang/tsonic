@@ -1,0 +1,1 @@
+export function f<T>(n: owned<Sequence<T>>): void { }

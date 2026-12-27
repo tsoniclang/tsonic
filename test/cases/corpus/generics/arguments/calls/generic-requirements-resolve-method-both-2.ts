@@ -1,0 +1,1 @@
+interface I<X>{} class Q implements I<boolean>{} class C<T>{f<U extends I<T>>(x:U):void{}}function run(a:C<boolean>,b:Q):void{a.f(b);}export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { const o = { p: { x: 1, y: 2 } }; const l = [{ x: 3, y: 4 }]; const a = { ...o.p, x: 5 }; const b = { ...l[0], y: 6 }; return a.x * 1000 + a.y * 100 + b.x * 10 + b.y; }

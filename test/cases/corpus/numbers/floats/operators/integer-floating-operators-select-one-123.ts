@@ -1,0 +1,1 @@
+function wrong():string{return "a" + "b";}export function main(): void {}

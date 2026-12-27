@@ -1,0 +1,2 @@
+function make(flag: boolean): Error { return new Error(flag ? "a" : "b"); }
+export function run(flag: boolean): int32 { try { throw make(flag); } catch (e) { return e.message === "a" ? 1 : e.message === "b" ? 2 : 0; } }

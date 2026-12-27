@@ -1,0 +1,4 @@
+class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}
+function stop():never{while(true){}}
+function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();throw new Error("bad");}
+export function run(x:owned<Tx|null>):void{try{put(x,0);}catch(e){}}

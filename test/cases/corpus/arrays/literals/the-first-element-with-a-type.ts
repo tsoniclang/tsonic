@@ -1,0 +1,1 @@
+export function run(n: uint8): uint8 { const a = [1, n, 3]; return a[0]; }

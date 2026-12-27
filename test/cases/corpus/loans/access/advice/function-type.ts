@@ -1,0 +1,1 @@
+export type F = (a: string, b: string) => borrow<string>; export function f(): void {}

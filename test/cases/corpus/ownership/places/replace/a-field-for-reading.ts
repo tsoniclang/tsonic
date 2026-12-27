@@ -1,0 +1,1 @@
+class P { readonly n: int32; constructor() { this.n = 1; } } export function f(p: mut<P>): int32 { return replace(p.n, 1); }

@@ -1,0 +1,1 @@
+export function run<T extends ImplicitlyCopyable>(x: T, y: T): int32 { let z = x; if (has<{ age: int32 }>(z)) { z = y; return z.age; } return 0; }

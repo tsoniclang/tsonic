@@ -1,0 +1,1 @@
+class Token implements Copyable{}function finish(item:owned<Token>):void{}export function main():void{let item=new Token();finish(item);}

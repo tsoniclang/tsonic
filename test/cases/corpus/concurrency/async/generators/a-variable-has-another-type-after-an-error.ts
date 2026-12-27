@@ -1,0 +1,2 @@
+async function* rows(): AsyncSequence<int32> { yield 1; }
+export async function run(): Task<int32> { let v: int32 | null = 1; try { v = null; for await (const n of rows()) v = n; v = 2; } catch (e) { return v; } return v; }

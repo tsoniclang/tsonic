@@ -1,0 +1,2 @@
+const out=f();export function f():int32{let x:int32|null=7;clear(x);return x??4;}function clear(n:mut<int32|null>):void{n=null;}export function main(): void {}
+export function readOut():int32{return out;}

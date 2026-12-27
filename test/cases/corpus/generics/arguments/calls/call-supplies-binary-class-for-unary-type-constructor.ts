@@ -1,0 +1,1 @@
+class Pair<A, B> {} function use<F extends typefn<1>>(): void {} export function go(): void { use<Pair>(); }

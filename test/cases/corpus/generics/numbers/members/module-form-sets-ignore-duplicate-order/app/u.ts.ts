@@ -1,0 +1,1 @@
+import { f } from "./p"; export function run(x: int32): int32 { return f(x); }

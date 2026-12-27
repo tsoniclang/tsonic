@@ -1,0 +1,1 @@
+import { each, Memory, read, write } from "./native"; function same(x: Memory): Memory { return x; } export function run(input: Memory): void { each(i => { read(same(input)); write(input); }); }

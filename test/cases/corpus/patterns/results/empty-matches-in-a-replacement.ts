@@ -1,0 +1,1 @@
+export function run(t: string): string { return t.replace(/(?:)/, "-") + "|" + t.replaceAll(/(?:)/, "-"); }

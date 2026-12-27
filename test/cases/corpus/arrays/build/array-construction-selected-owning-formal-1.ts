@@ -1,0 +1,1 @@
+function take(first:owned<int32>,next:mut<int32>):void{}function run(flag:boolean,a:mut<int32[2]>,b:mut<int32[2]>):void{take((flag?a:b)[0],a[0]);const made: int32[1] = [a[0]];}export function main(): void {}

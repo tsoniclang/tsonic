@@ -1,0 +1,1 @@
+type reference = boolean;@reference class Link {}export function main(): void {}

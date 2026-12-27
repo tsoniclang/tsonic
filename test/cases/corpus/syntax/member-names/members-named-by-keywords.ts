@@ -1,0 +1,2 @@
+class Cell{readonly class:int32;constructor(){this.class=1;}public readonly():int32{return this.cl\u0061ss;}static default():int32{return 2;}}
+export function run():int32{return new Cell().readonly()*10+Cell.def\u0061ult();}

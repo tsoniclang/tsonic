@@ -1,0 +1,1 @@
+function absent():null {return undefined}export function main(): void {}

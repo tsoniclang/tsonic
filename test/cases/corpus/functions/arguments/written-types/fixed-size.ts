@@ -1,0 +1,1 @@
+export function f(): void { const a = ["p"]; const b = a.count; }

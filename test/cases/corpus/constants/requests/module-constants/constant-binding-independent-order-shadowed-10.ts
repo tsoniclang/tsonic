@@ -1,0 +1,1 @@
+const x=1;class x{}export function main(): void {}

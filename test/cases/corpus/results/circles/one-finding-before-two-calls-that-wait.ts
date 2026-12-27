@@ -1,0 +1,1 @@
+class C { constructor() {} private a() { const x: string = 1; return C.b() + C.c(); } private b() { return 1; } private c() { return 2; } private static b() { return 3; } private static c() { return 4; } go(): int32 { return this.a(); } }

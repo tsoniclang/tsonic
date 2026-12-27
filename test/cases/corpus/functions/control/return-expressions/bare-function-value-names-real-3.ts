@@ -1,0 +1,1 @@
+function f():void {}function f(x:string):void {}function factory():()=>void {return f;}export function main(): void {}

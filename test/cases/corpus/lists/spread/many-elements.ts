@@ -1,0 +1,1 @@
+export function run(): uint32 { let a: uint32[] = []; a.resize(100000, 1); let sum: uint32 = 0; const l = [...a, 2, ...a]; for (const x of l) sum += x; return sum; }

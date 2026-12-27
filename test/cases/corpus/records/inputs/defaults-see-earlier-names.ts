@@ -1,0 +1,2 @@
+function f({ a, b = a + 1 }: { a: int32, b: int32 | null }, { c = a + b }: { c: int32 | null }): int32 { return a * 100 + b * 10 + c; }
+export function run(x: int32 | null): int32 { return f({ a: 1, b: x }, { c: null }); }

@@ -1,0 +1,1 @@
+function bad(value:int32):void{new uint32();}export function main(): void {}

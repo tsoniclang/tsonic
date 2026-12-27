@@ -1,0 +1,1 @@
+function A(): void {}type B = A;export function main(): void {}

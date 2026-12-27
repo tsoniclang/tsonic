@@ -1,0 +1,1 @@
+class Item{}function build():void{let item=new Item();const made: Item[1] = [item];}export function main(): void {}

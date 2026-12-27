@@ -1,0 +1,1 @@
+export function run(x: int32 | null): int32 { const [a, { b = a + 1 }] = [10, { b: x }]; return b; }

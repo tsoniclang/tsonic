@@ -1,0 +1,1 @@
+class Box<T> { f: () => void; constructor(f: owned<() => void>) { this.f = move(f); } @drop end(this: mut<Box<T>>): void { this.f(); } }

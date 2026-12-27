@@ -1,0 +1,1 @@
+export {value} from "./point.js"; export function main(): void {}

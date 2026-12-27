@@ -1,0 +1,1 @@
+const shifted = 1 << amount;const amount:uint32 = 16+16;export function main(): void {}

@@ -1,0 +1,1 @@
+import { Pair as P } from "./module.js";function create(): P<boolean,string> {return new P<boolean,string>();}export function main(): void {}

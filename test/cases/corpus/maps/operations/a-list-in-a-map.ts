@@ -1,0 +1,1 @@
+export function run(): int32 { let all = new Map<string, int32[]>(); if (!all.has("a")) all.set("a", []); all["a"].add(4); all["a"].add(5); return all["a"][1] * 10 + int32(all["a"].count); }

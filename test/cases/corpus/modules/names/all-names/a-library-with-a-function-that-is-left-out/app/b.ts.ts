@@ -1,0 +1,1 @@
+export function f(): void {} export const n = 1;

@@ -1,0 +1,1 @@
+class A { f(a: int32): void { } f(b: string): void { } }

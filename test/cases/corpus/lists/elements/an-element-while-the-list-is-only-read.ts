@@ -1,0 +1,1 @@
+export function run(a: mut<string[]>): boolean { const first: borrow<string> = a[0]; const n = a.count; return first === a[n - 1]; }

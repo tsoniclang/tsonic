@@ -1,0 +1,2 @@
+async function* make(): AsyncSequence<{ a: int32, b: int32 }> { yield { a: 1, b: 2 }; yield { a: 3, b: 4 }; }
+export async function run(): Task<int32> { let sum = 0; for await (const { a, b } of make()) sum = sum * 100 + a * 10 + b; return sum; }

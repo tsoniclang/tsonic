@@ -1,0 +1,2 @@
+class Reader { data: borrow<Slice<int32>, data>; constructor(data: Slice<int32>) { this.data = data; } second(): int32 { return this.data[1]; } }
+export function run(): int32 { const items: int32[] = [4, 5, 6]; const reader = new Reader(items.slice(1)); return reader.second(); }

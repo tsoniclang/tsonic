@@ -1,0 +1,1 @@
+function loan(value:mut<void>):void{}export function main(): void {}

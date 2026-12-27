@@ -1,0 +1,2 @@
+function f<T extends ImplicitlyCopyable>(x: T | null): int32 { switch (x) { case null: return 1; case has<{ a: int32 }>: return x.a; default: return 3; } }
+export function run(): int32 { return f<{ a: int32 }>({ a: 5 }) * 10 + f<int32>(1); }

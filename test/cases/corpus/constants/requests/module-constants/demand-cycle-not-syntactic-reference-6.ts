@@ -1,0 +1,1 @@
+const stop=true?false:0;export function main(): void {}

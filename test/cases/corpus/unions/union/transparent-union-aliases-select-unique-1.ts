@@ -1,0 +1,1 @@
+type Choice=int8 | uint8;type Value=Choice;const positive:Value=200;const negative:Value=-1;export function main(): void {}

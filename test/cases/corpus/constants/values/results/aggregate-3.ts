@@ -1,0 +1,1 @@
+export function f(): int32 { const p = comptime(FixedArray.fill<int32, 3>(1)); return p[0]; }

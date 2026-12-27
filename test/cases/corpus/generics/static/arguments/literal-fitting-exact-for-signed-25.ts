@@ -1,0 +1,1 @@
+const value=pick<0>();function pick<N extends comptime<uint64>>():uint64{return N;}export function main(): void {}

@@ -1,0 +1,1 @@
+export function f(b: boolean): uint32 { const y = (b ? 1 : 0) | 2; return y; }

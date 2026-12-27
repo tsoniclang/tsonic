@@ -1,0 +1,1 @@
+export function f(): uint32 { let a: int32[] = [1]; const g = move(() => a.count); return a.count; }

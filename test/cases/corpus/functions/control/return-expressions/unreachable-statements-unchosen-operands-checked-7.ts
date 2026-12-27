@@ -1,0 +1,1 @@
+function bad():string {return null ? 'y' : 'n';}export function main(): void {}

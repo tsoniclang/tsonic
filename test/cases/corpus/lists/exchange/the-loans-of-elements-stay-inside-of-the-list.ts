@@ -1,0 +1,1 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let a = [new View(one), new View(two)]; a.exchange(0, 1); return a[0].box.n * 10 + a[1].box.n; }

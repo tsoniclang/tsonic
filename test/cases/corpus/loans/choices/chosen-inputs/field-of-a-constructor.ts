@@ -1,0 +1,1 @@
+class Row { size: int32; constructor(size: int32) { this.size = size; } } class View { row: borrow<Row>; first: uint32; constructor(row: Row, first: uint32) { this.row = row; this.first = first; } } export function run(): int32 { const row = new Row(4); return new View(row, 1).row.size; }

@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high] = xs.split(1); low[0] = 3; return high[0]; }

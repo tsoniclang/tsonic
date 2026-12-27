@@ -1,0 +1,2 @@
+class A { n: int32; constructor(n: int32) { this.n = n; } }
+export function run(): int32 { let a: A[] = [new A(1), new A(2)]; let b: A[] = [new A(3)]; const l = [...move(a), new A(4), ...move(b)]; let n: int32 = 0; for (const x of l) n = n * 10 + x.n; return n; }

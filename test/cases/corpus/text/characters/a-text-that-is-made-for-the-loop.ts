@@ -1,0 +1,1 @@
+export function run(a: string): uint32 { let last: uint32 = 0; for (const c of a + "z") last = c; return last; }

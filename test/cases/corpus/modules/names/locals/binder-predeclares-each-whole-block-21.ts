@@ -1,0 +1,1 @@
+function f(x:boolean):void{let x=true;}export function main(): void {}

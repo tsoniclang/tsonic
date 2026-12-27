@@ -1,0 +1,1 @@
+function test(cl\u0061ss:int32):void{}export function main(): void {}

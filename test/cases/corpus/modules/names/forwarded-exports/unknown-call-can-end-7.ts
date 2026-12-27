@@ -1,0 +1,1 @@
+import { exit } from "absent"; function give(flag: boolean): int32 { if (flag) {} else { const x = exit(1); } } export function main(): void {}

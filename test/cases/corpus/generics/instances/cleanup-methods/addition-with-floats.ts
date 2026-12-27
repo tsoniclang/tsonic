@@ -1,0 +1,2 @@
+class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(this.x + this.x > this.x ? 1 + 2 : 4); } }
+export function run(): int32 { const b = new Box<float64>(4); return 1; }

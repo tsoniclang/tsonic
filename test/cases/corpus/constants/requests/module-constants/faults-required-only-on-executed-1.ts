@@ -1,0 +1,1 @@
+const first=second;const second=third;const third=7/0;const other=checked(2147483647+1);const unknownName=missing;const bad=int32(1.0/0.0);const more=third;export function main(): void {}

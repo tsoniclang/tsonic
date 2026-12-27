@@ -1,0 +1,1 @@
+export function run(): int32 { let sum = 0; for (let i: uint32 = 0; i < 4; i++) sum += 1; for (let i: uint8 = 9; i > 4; --i) sum++; return sum; }

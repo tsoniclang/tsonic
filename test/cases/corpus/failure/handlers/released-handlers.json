@@ -4,181 +4,63 @@
       "rule": "a throw in a handler that only a release leads to leaves the function",
       "cases": [
         {
-          "name": "handler-of-a-task",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "function f(): void { try { const pending = bad(); } catch { throw new Error(\"again\"); } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f()", "start": 339, "end": 342, "related": [{"at": "const t = new Ticket();", "start": 315, "end": 338}]}]
+          "name": "handler-of-a-task", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f()", "start": 339, "end": 342, "related": [{ "at": "const t = new Ticket();", "start": 315, "end": 338 }] }]
         },
         {
-          "name": "finalizer-of-a-task",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "function f(): void { try { const pending = bad(); } finally { throw new Error(\"again\"); } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f()", "start": 341, "end": 344, "related": [{"at": "const t = new Ticket();", "start": 317, "end": 340}]}]
+          "name": "finalizer-of-a-task", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f()", "start": 341, "end": 344, "related": [{ "at": "const t = new Ticket();", "start": 317, "end": 340 }] }]
         },
         {
-          "name": "handler-of-a-sequence",
-          "source": [
-            "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
-            "function bad(): void { for (const x of steps()) { break; } }",
-            "function f(): void { try { bad(); } catch { throw new Error(\"again\"); } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f()", "start": 352, "end": 355, "related": [{"at": "const t = new Ticket();", "start": 328, "end": 351}]}]
+          "name": "handler-of-a-sequence", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f()", "start": 352, "end": 355, "related": [{ "at": "const t = new Ticket();", "start": 328, "end": 351 }] }]
         },
         {
-          "name": "through-a-further-function",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "function h(): void { try { const pending = bad(); } catch { throw new Error(\"again\"); } }",
-            "function f(): void { h(); }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f()", "start": 367, "end": 370, "related": [{"at": "const t = new Ticket();", "start": 343, "end": 366}]}]
+          "name": "through-a-further-function", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f()", "start": 367, "end": 370, "related": [{ "at": "const t = new Ticket();", "start": 343, "end": 366 }] }]
         },
         {
-          "name": "in-a-circle",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "function f(n: int32): void { if (n > 0) h(n - 1); }",
-            "function h(n: int32): void { f(n); try { const pending = bad(); } catch { throw new Error(\"again\"); } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): void { const t = new Ticket(); f(3); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f(3)", "start": 405, "end": 409, "related": [{"at": "const t = new Ticket();", "start": 381, "end": 404}]}]
+          "name": "in-a-circle", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f(3)", "start": 405, "end": 409, "related": [{ "at": "const t = new Ticket();", "start": 381, "end": 404 }] }]
         },
         {
-          "name": "in-a-handler-of-a-handler",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "function f(): void { try { try { const pending = bad(); } catch { const pending = bad(); } } catch { throw new Error(\"again\"); } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f()", "start": 380, "end": 383, "related": [{"at": "const t = new Ticket();", "start": 356, "end": 379}]}]
+          "name": "in-a-handler-of-a-handler", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f()", "start": 380, "end": 383, "related": [{ "at": "const t = new Ticket();", "start": 356, "end": 379 }] }]
         },
         {
-          "name": "arrow",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "export function run(): void { const f = (): void => { try { const pending = bad(); } catch { throw new Error(\"again\"); } }; const t = new Ticket(); f(); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f()", "start": 343, "end": 346, "related": [{"at": "const t = new Ticket();", "start": 319, "end": 342}]}]
+          "name": "arrow", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f()", "start": 343, "end": 346, "related": [{ "at": "const t = new Ticket();", "start": 319, "end": 342 }] }]
         }
       ]
     },
     {
       "rule": "such a throw is one of the source, so a cleanup method cannot let it out",
       "cases": [
+        { "name": "caught-before-drop-returns", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         {
-          "name": "caught-before-drop-returns",
-          "source": [
-            "class Box { @drop end(this: mut<Box>): void { try { throw new Error(\"caught\"); } catch {} } }",
-            "export function run(): int32 { const box = new Box(); return 1; }"
-          ],
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 1
-            }
-          ]
+          "name": "written-in-the-method", "library": true,
+          "refused": [{ "code": "DROP03", "at": "{ try { const pending = bad(); } catch {…", "start": 215, "end": 285, "related": [{ "at": "@drop end(this: mut<Q>): void { try { co…", "start": 185, "end": 285 }] }]
         },
         {
-          "name": "written-in-the-method",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "class Q { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Q>): void { try { const pending = bad(); } catch { throw new Error(\"again\"); } } }"
-          ],
-          "library": true,
-          "refused": [{"code": "DROP03", "at": "{ try { const pending = bad(); } catch {…", "start": 215, "end": 285, "related": [{"at": "@drop end(this: mut<Q>): void { try { co…", "start": 185, "end": 285}]}]
+          "name": "in-a-called-function", "library": true,
+          "refused": [{ "code": "DROP03", "at": "{ f(); }", "start": 305, "end": 313, "related": [{ "at": "@drop end(this: mut<Q>): void { f(); }", "start": 275, "end": 313 }] }]
         },
-        {
-          "name": "in-a-called-function",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "function f(): void { try { const pending = bad(); } catch { throw new Error(\"again\"); } }",
-            "class Q { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Q>): void { f(); } }"
-          ],
-          "library": true,
-          "refused": [{"code": "DROP03", "at": "{ f(); }", "start": 305, "end": 313, "related": [{"at": "@drop end(this: mut<Q>): void { f(); }", "start": 275, "end": 313}]}]
-        },
-        {
-          "name": "the-error-of-the-release",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "class Q { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Q>): void { bad(); } }"
-          ],
-          "library": true,
-          "accepted": []
-        }
+        { "name": "the-error-of-the-release", "library": true, "accepted": [] }
       ]
     },
     {
       "rule": "a sequence that is left does the same as a task",
       "cases": [
         {
-          "name": "sequence-in-a-handler",
-          "source": [
-            "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
-            "function bad(): void { for (const x of steps()) { break; } }",
-            "function f(): void { try { bad(); } catch { throw new Error(\"again\"); } }",
-            "export function run(n: int32): int32 { let k: int32 = n; try { try { f(); } finally { k += 10; } } catch (e) { return e.message === \"again\" ? k + 1 : k + 2; } return k; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
+          "name": "sequence-in-a-handler", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [5], "gives": 16, "evaluation": "CONST03" }]
         },
         {
-          "name": "sequence-in-a-finalizer",
-          "source": [
-            "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
-            "function bad(): void { for (const x of steps()) { break; } }",
-            "function f(): void { try { bad(); } finally { throw new Error(\"again\"); } }",
-            "export function run(n: int32): int32 { let k: int32 = n; try { try { f(); } finally { k += 10; } } catch (e) { return e.message === \"again\" ? k + 1 : k + 2; } return k; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
+          "name": "sequence-in-a-finalizer", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [5], "gives": 16, "evaluation": "CONST03" }]
         },
         {
-          "name": "return-in-the-handler",
-          "source": [
-            "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
-            "function bad(): void { for (const x of steps()) { break; } }",
-            "export function run(n: int32): int32 { try { bad(); } catch { return n + 1; } return n; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
+          "name": "return-in-the-handler", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [5], "gives": 6, "evaluation": "CONST03" }]
         }
       ]
@@ -187,40 +69,12 @@
       "rule": "a cleanup method that cannot fail makes nothing fail",
       "cases": [
         {
-          "name": "the-other-one-leaves",
-          "source": [
-            "async function tick(): Task<void> { }",
-            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-            "class A { @drop end(this: mut<A>): void { const t = bad(); } }",
-            "class B { @drop end(this: mut<B>): void { } }",
-            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
-            "function f(): void { try { const b = new B(); } catch { } const a = new A(); }",
-            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
-          ],
-          "library": true,
-          "refused": [{"code": "FINISH02", "at": "f()", "start": 437, "end": 440, "related": [{"at": "const t = new Ticket();", "start": 413, "end": 436}]}]
+          "name": "the-other-one-leaves", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f()", "start": 437, "end": 440, "related": [{ "at": "const t = new Ticket();", "start": 413, "end": 436 }] }]
         },
         {
-          "name": "the-nonfailing-hook-leaves-the-ticket-for-its-owner",
-          "library": true,
-          "source": [
-            "class Ticket { @finish end(this: owned<Ticket>): void {} }",
-            "class Counter {",
-            "    log: Shared<Atomic<int32>>;",
-            "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
-            "    @drop end(this: mut<Counter>): void { this.log.value.store(1); }",
-            "}",
-            "function countOnce(log: Shared<Atomic<int32>>): void { const count = new Counter(log); }",
-            "export function run(): int32 {",
-            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    const ticket = new Ticket();",
-            "    countOnce(log);",
-            "    move(ticket).end();",
-            "    return log.value.load();",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
+          "name": "the-nonfailing-hook-leaves-the-ticket-for-its-owner", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
         }
       ]
     }

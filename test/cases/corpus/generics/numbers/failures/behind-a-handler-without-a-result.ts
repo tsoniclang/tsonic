@@ -1,0 +1,1 @@
+function f<T extends int32 | float64>(x: T): int64 { try { return int64(x); } catch { } }

@@ -1,0 +1,1 @@
+export function run(x: uint8): uint8 { const n = false ? (-1) : x; return n; }

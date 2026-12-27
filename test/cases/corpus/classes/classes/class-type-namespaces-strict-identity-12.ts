@@ -1,0 +1,1 @@
+class A {} type B = A; function f(x:A):void {} function f(y:B):void {}export function main(): void {}

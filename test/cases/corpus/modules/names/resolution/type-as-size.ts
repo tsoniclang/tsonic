@@ -1,0 +1,1 @@
+type Known = int32; function visit(xs: uint8[Known]): void {}

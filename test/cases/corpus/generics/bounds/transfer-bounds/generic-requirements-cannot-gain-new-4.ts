@@ -1,0 +1,1 @@
+interface Reader{use<T>(value:T):origins<T,value>;}class Read implements Reader{use<U extends Copyable>(value:U):origins<U,value>{return copy(value);}}export function main(): void {}

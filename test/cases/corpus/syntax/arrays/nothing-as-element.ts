@@ -1,0 +1,1 @@
+export function run(a: void[2]): void {}

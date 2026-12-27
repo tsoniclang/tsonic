@@ -1,0 +1,1 @@
+export async function* rows(): AsyncSequence<int32 | null> { yield null; yield 1; }

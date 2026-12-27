@@ -1,0 +1,1 @@
+function visit(x: int32): void { switch (x) { case Missing: return; default: return; } }

@@ -1,0 +1,1 @@
+class Point {} class Pair<T,U> {} function f():void { new Missing(); }export function main(): void {}

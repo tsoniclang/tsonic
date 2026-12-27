@@ -4,135 +4,50 @@
       "rule": "each parameter, definition and grouped annotation names its real callable slot",
       "cases": [
         {
-          "name": "two-functions-use-the-same-type-name-for-a-parameter",
-          "source": [
-            "function first(Int32: int32): int32 { return Int32 + 1; }",
-            "function second(Int32: int32): int32 { return Int32 * 2; }",
-            "export function run(n: int32): int32 { return second(first(n)); }"
-          ],
-          "library": true,
-          "accepted": ["run"],
+          "name": "two-functions-use-the-same-type-name-for-a-parameter", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [8], "gives": 18 }]
         },
-        {
-          "name": "each-parameter-definition-grouped-annotation-1",
-          "source": "function mark(main: (string), seen: boolean,) : void {}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "each-parameter-definition-grouped-annotation-2",
-          "source": "function mark(main: (string), seen: boolean,) : void {}",
-          "refused": [{ "code": "ENTRY01", "at": "", "start": 55, "end": 55 }]
-        },
-        {
-          "name": "grouped-annotation-parameter-slot",
-          "library": true,
-          "source": [
-            "function pick(main: (string), seen: boolean,): string {",
-            "    if (seen) { return main; }",
-            "    return \"no\";",
-            "}",
-            "export function run(): string { return pick(\"yes\", true); }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "yes"}]
-        }
+        { "name": "each-parameter-definition-grouped-annotation-1", "accepted": true },
+        { "name": "each-parameter-definition-grouped-annotation-2", "refused": [{ "code": "ENTRY01", "at": "", "start": 55, "end": 55 }] },
+        { "name": "grouped-annotation-parameter-slot", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "yes" }] }
       ]
     },
     {
       "rule": "overload identity uses ordered input types, not grouping, local names, absence spelling or result",
       "cases": [
-        {
-          "name": "overload-identity-uses-ordered-input-1",
-          "source": "function f(x: string, y: boolean): void {}function f(y: boolean, x: string): void {}function g(first: string, last: (boolean)): void {}function h(z: null): void {}function k(z: undefined): void {}export function main(): void {}",
-          "accepted": true
-        },
+        { "name": "overload-identity-uses-ordered-input-1", "accepted": true },
         {
           "name": "overload-identity-uses-ordered-input-2",
-          "source": "function f(x: null): void {}function f(y: (undefined)): boolean {}export function main(): void {}",
-          "refused": [
-            { "code": "BIND01", "at": "f", "start": 37, "end": 38, "related": [{ "at": "f", "start": 9, "end": 10 }] },
-            { "code": "BODY01", "at": "}", "start": 65, "end": 66, "related": [{ "at": "boolean", "start": 56, "end": 63 }] }
-          ]
+          "refused": [{ "code": "BIND01", "at": "f", "start": 37, "end": 38, "related": [{ "at": "f", "start": 9, "end": 10 }] }, { "code": "BODY01", "at": "}", "start": 65, "end": 66, "related": [{ "at": "boolean", "start": 56, "end": 63 }] }]
         },
-        {
-          "name": "ordered-input-overload-identity",
-          "library": true,
-          "source": [
-            "function select(x: string, y: boolean): int32 { if (y) { return 1; } return 2; }",
-            "function select(y: boolean, x: string): int32 { if (y) { return 3; } return 4; }",
-            "function grouped(first: string, last: (boolean)): int32 { if (last) { return 5; } return 6; }",
-            "export function run(): int32 { return select(\"a\", true) + select(true, \"a\") + grouped(\"b\", true); }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 9}]
-        }
+        { "name": "ordered-input-overload-identity", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] }
       ]
     },
     {
       "rule": "illicit parameter and root forms cannot acquire an entry",
       "cases": [
-        {
-          "name": "illicit-parameter-root-forms-cannot-1",
-          "source": "function f(name: (void)): void {}export function main(): void {}",
-          "refused": [{ "code": "SIG01", "at": "(void)", "start": 17, "end": 23 }]
-        },
+        { "name": "illicit-parameter-root-forms-cannot-1", "refused": [{ "code": "SIG01", "at": "(void)", "start": 17, "end": 23 }] },
         {
           "name": "illicit-parameter-root-forms-cannot-2",
-          "source": "export function main(): void {}function main(flag: boolean): void {}",
           "refused": [{ "code": "ENTRY04", "at": "main", "start": 40, "end": 44, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
         },
         {
-          "name": "illicit-parameter-root-forms-cannot-3",
-          "source": "export function main(text: string): void {}",
-          "refused": [{ "code": "ENTRY03", "at": "text: string", "start": 21, "end": 33 }]
+          "name": "illicit-parameter-root-forms-cannot-3", "refused": [{ "code": "ENTRY03", "at": "text: string", "start": 21, "end": 33 }]
         },
-        {
-          "name": "illicit-parameter-root-forms-cannot-4",
-          "source": "function f(flag): void {}export function main(): void {}",
-          "refused": [{ "code": "SYN03", "at": ")", "start": 15, "end": 16 }]
-        },
-        {
-          "name": "illicit-parameter-root-forms-cannot-5",
-          "source": "function f(flag?: string): void {}export function main(): void {}",
-          "refused": [{ "code": "SYN03", "at": "?", "start": 15, "end": 16 }]
-        },
-        {
-          "name": "illicit-parameter-root-forms-cannot-6",
-          "source": "function f(flag: string = ''): void {}export function main(): void {}",
-          "refused": [{ "code": "SYN03", "at": "=", "start": 24, "end": 25 }]
-        },
-        {
-          "name": "illicit-parameter-root-forms-cannot-7",
-          "source": "function f(...items: string): void {}export function main(): void {}",
-          "refused": [{ "code": "SIG01", "at": "string", "start": 21, "end": 27 }]
-        },
-        {
-          "name": "illicit-parameter-root-forms-cannot-8",
-          "source": "function f(flag: string,,): void {}export function main(): void {}",
-          "refused": [{ "code": "SYN03", "at": ",", "start": 24, "end": 25 }]
-        },
+        { "name": "illicit-parameter-root-forms-cannot-4", "refused": [{ "code": "SYN03", "at": ")", "start": 15, "end": 16 }] },
+        { "name": "illicit-parameter-root-forms-cannot-5", "refused": [{ "code": "SYN03", "at": "?", "start": 15, "end": 16 }] },
+        { "name": "illicit-parameter-root-forms-cannot-6", "refused": [{ "code": "SYN03", "at": "=", "start": 24, "end": 25 }] },
+        { "name": "illicit-parameter-root-forms-cannot-7", "refused": [{ "code": "SIG01", "at": "string", "start": 21, "end": 27 }] },
+        { "name": "illicit-parameter-root-forms-cannot-8", "refused": [{ "code": "SYN03", "at": ",", "start": 24, "end": 25 }] },
         {
           "name": "illicit-parameter-root-forms-cannot-9",
-          "source": "function f(): never {}export function main(): void {}",
           "refused": [{ "code": "BODY01", "at": "}", "start": 21, "end": 22, "related": [{ "at": "never", "start": 14, "end": 19 }] }]
         }
       ]
     },
     {
       "rule": "A grouped input type and a trailing comma are allowed together.",
-      "cases": [
-        {
-          "name": "grouped-type-and-trailing-comma",
-          "library": true,
-          "source": [
-            "function mark(main: (string), seen: boolean,): string { return seen ? main : \"\"; }",
-            "export function run(): string { return mark(\"item\", true); }"
-          ],
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "item" }]
-        }
-      ]
+      "cases": [{ "name": "grouped-type-and-trailing-comma", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "item" }] }]
     }
   ]
 }

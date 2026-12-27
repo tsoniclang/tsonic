@@ -1,0 +1,1 @@
+export function f(a: int32): int32 { let n = a; let k = move((): int32 => { n += 1; return n; }); k(); n = 50; return k() * 100 + n; }

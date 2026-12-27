@@ -1,0 +1,1 @@
+function choose(input:int32|null,fallback:int32):void{accept(input??fallback);}function accept(value:owned<int32>):void{}export function main(): void {}

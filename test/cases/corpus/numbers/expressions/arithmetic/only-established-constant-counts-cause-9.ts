@@ -1,0 +1,1 @@
+function sample(input:int32):int32{return input << (false && (1/0 === 1) ? 0 : 32);}export function main(): void {}

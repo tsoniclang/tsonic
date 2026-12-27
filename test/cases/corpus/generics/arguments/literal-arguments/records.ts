@@ -1,0 +1,2 @@
+function total<T>(xs: T[], read: (value: T) => int32): int32 { let sum: int32 = 0; for (const x of xs) sum = sum * 10 + read(x); return sum; }
+export function run(): int32 { return total([{ a: 1, b: 2 }, { b: 3, a: 4 }], x => x.a + x.b); }

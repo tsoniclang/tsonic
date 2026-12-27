@@ -1,0 +1,2 @@
+class Pair { a: mut<int32[]>; b: int32; constructor(a: mut<int32[]>) { this.a = a; this.b = 0; } }
+export function run(): int32 { let xs: int32[] = [1, 2]; let pair = new Pair(xs); let more = (): uint32 => { pair.b = 1; return 1; }; pair.a[more()] = 5; return pair.a[1]; }

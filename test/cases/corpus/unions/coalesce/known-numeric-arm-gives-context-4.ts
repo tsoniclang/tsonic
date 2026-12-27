@@ -1,0 +1,1 @@
+function f(item:uint64|null):void{item ?? main();}export function main(): void {}

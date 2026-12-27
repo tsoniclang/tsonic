@@ -1,0 +1,1 @@
+class Box<T> {} function visit(x: Box<Missing>): void {}

@@ -1,0 +1,1 @@
+@reference class A {} @reference class B {} function test(x:A,y:B):boolean {return x !== y;}export function main(): void {}

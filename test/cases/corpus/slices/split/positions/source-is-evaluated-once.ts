@@ -1,0 +1,2 @@
+class Log { n: int32; xs: int32[]; constructor() { this.n = 0; this.xs = [1, 2, 3]; } list(this: mut<Log>): mut<int32[], this> { this.n += 1; return this.xs; } }
+export function run(): int32 { let log = new Log(); let [low, high]: mut<Slice<int32>> = log.list().split(1); low[0] = 4; high[0] = 5; return log.n * 1000 + log.xs[0] * 100 + log.xs[1] * 10 + log.xs[2]; }

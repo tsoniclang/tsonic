@@ -1,0 +1,2 @@
+function f<T>(list: T[], i: uint32): int32 { try { if (has<{ v: int32 }>(list[i])) return 1; return 2; } catch (e) { return 3; } }
+export function run(): int32 { const a: int32[] = [7]; const b: { v: int32 }[] = [{ v: 7 }]; return f(a, 0) * 1000 + f(a, 1) * 100 + f(b, 0) * 10 + f(b, 1); }

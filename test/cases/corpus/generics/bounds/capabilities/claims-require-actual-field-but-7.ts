@@ -1,0 +1,1 @@
+@reference class Line implements Copyable{}export function main(): void {}

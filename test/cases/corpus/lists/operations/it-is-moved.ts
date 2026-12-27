@@ -1,0 +1,1 @@
+export function run(a: owned<int32[]>): uint32 { let b = move(a); b.add(1); return a.count; }

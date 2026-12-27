@@ -1,0 +1,1 @@
+export declare function look<T>(x: int32): T;

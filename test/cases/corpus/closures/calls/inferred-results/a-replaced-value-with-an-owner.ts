@@ -1,0 +1,2 @@
+class Box { n: int32; constructor(n: int32) { this.n = n; } }
+export function run(): int32 { const f = (x: int32) => { try { return new Box(x); } finally { return "abc"; } }; const y: string = f(1); return y === "abc" ? 3 : 0; }

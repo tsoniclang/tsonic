@@ -1,0 +1,1 @@
+export function run(): int32 { const r = { ...comptime({ a: 1, b: 2 }), a: 5 }; return r.a + r.b; }

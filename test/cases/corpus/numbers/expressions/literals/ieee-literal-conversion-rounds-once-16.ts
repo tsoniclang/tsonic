@@ -1,0 +1,1 @@
+function value():float64{return 4.94e-324;}export function main(): void {}

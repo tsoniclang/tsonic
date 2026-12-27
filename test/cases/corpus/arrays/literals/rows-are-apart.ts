@@ -1,0 +1,1 @@
+export function run(): int32 { let a = new int32[2][3](); a[0][1] = 5; return a[1][1] * 10 + a[0][1]; }

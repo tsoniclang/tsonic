@@ -1,0 +1,2 @@
+const out=tri(10);export function tri(n:int32):int32{let sum=0;for(let i=1;i<=n;i+=1){if(i===5)continue;let j=0;while(j<i){j+=1;if(j>8)break;sum+=1;}}return sum;}export function main(): void {}
+export function readOut():int32{return out;}

@@ -1,0 +1,1 @@
+function run(f: (arg: boolean) => boolean, flag: boolean): boolean { return f(flag); }function invert(arg:boolean):boolean {return !arg;}function keep(arg:boolean):boolean {return arg;}export function main():void {run(invert, true); run(keep, false);}

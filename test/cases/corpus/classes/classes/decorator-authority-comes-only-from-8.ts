@@ -1,0 +1,1 @@
+@reference @reference class Box {}export function main(): void {}

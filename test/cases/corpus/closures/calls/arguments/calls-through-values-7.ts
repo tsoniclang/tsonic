@@ -1,0 +1,1 @@
+export function f(a: int32): int32 { let n = 0; let k = (x: int32): int32 => { n += x; if (x === 0) return n; return 10 / x; }; const r = k(a) * k(5); return r * 100 + n * 10 + (n > 5 ? 1 : 0); }

@@ -1,0 +1,1 @@
+class Token{}function take(t:owned<Token>):void{}function run(a:Token[1]):void{const made: Token[1] = [a[0]];}export function main(): void {}

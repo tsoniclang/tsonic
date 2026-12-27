@@ -1,0 +1,1 @@
+interface Mapper<T>{f<V>(value:V,other:T):void;}function use<X extends Mapper<uint8>&Mapper<int8>>(item:X):void{item.f(true,1);}export function main(): void {}

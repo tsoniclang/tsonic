@@ -1,0 +1,1 @@
+export function run(): int32 { const a = [{ n: 1 }, { n: 2 }]; const l = [...a, { n: 3 }]; return l[0].n * 100 + l[1].n * 10 + l[2].n; }

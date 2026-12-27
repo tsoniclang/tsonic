@@ -3,37 +3,10 @@
     {
       "rule": "nested applications infer the element and a single extent shared with Index",
       "cases": [
+        { "name": "nested-applications-infer-element-single", "accepted": true },
         {
-          "name": "nested-applications-infer-element-single",
-          "source": [
-            "type Pair<T>=T[2];",
-            "type Rows<T,N extends comptime<uint32>>=Pair<T>[N];",
-            "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Index<N>):void{}",
-            "function run(rows:(boolean[2])[3],position:Index<3>):void{",
-            "    observeRow(rows,position);",
-            "    observeRow<boolean,3>(rows,position);",
-            "}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "nested-generic-index-extent-wrapper",
-          "library": true,
-          "source": [
-            "type Pair<T> = T[2];",
-            "type Rows<T, N extends comptime<uint32>> = Pair<T>[N];",
-            "function cell<T extends ImplicitlyCopyable, N extends comptime<uint32>>(rows: Rows<T, N>, position: Index<N>): origins<T, rows> {",
-            "    return rows[position][1];",
-            "}",
-            "export function run(): int32 {",
-            "    const rows: Rows<int32, 3> = [[1, 2], [3, 4], [5, 6]];",
-            "    const position = Index.from<3>(2);",
-            "    if (position === null) return 0;",
-            "    return cell(rows, position);",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [], "gives": 6}]
+          "name": "nested-generic-index-extent-wrapper", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
         }
       ]
     },
@@ -42,25 +15,11 @@
       "cases": [
         {
           "name": "repeated-extent-must-agree-even-1",
-          "source": [
-            "type Pair<T>=T[2];",
-            "type Rows<T,N extends comptime<uint32>>=Pair<T>[N];",
-            "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Index<N>):void{}function run(rows:Rows<boolean,3>,position:Index<2>):void{observeRow(rows,position);}export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "CALL06", "at": "position", "start": 235, "end": 243, "related": [{ "at": "rows", "start": 230, "end": 234 }] }
-          ]
+          "refused": [{ "code": "CALL06", "at": "position", "start": 235, "end": 243, "related": [{ "at": "rows", "start": 230, "end": 234 }] }]
         },
         {
           "name": "repeated-extent-must-agree-even-2",
-          "source": [
-            "type Pair<T>=T[2];",
-            "type Rows<T,N extends comptime<uint32>>=Pair<T>[N];",
-            "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Index<N>):void{}function run<N extends comptime<uint32>,M extends comptime<uint32>>(rows:Rows<boolean,N>,position:Index<M>):void{observeRow(rows,position);}export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "CALL06", "at": "position", "start": 290, "end": 298, "related": [{ "at": "rows", "start": 285, "end": 289 }] }
-          ]
+          "refused": [{ "code": "CALL06", "at": "position", "start": 290, "end": 298, "related": [{ "at": "rows", "start": 285, "end": 289 }] }]
         }
       ]
     },
@@ -68,123 +27,26 @@
       "rule": "only one direct array, list or slice access may acknowledge its range",
       "cases": [
         {
-          "name": "acknowledgement-is-not-a-proof-for-the-next-access",
-          "library": true,
-          "source": [
-            "function compare(values:int32[],i:uint32):boolean{return unsafe(()=>values[i])===values[i];}",
-            "export function run(): boolean { const list: int32[] = [1, 3]; return compare(list, 1); }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": true}]
+          "name": "acknowledgement-is-not-a-proof-for-the-next-access", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
         },
-        {
-          "name": "acknowledged-slice-write",
-          "library": true,
-          "source": [
-            "function set(a:mut<Slice<int32>>,i:uint32):void{unsafe(()=>(a[i]=3));unsafe(()=>a[i]+=2);}",
-            "export function run(): int32 { let list: int32[] = [1, 3, 7]; { let part: mut<Slice<int32>> = list.slice(1); set(part, 1); } return list[2]; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 5}]
-        },
-        {
-          "name": "acknowledged-fixed-read",
-          "library": true,
-          "source": [
-            "function get(a:int32[4],i:uint32):int32{return unsafe(()=>a[i]);}",
-            "export function run(): int32 { const row: int32[4] = [2, 4, 6, 8]; return get(row, 2); }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 6}]
-        },
-        {
-          "name": "acknowledged-short-circuit",
-          "library": true,
-          "source": [
-            "function set(a:mut<boolean[]>,i:uint32):void{unsafe(()=>a[i]&&=false);}",
-            "export function run(): boolean { let flags: boolean[] = [true, false]; set(flags, 0); set(flags, 1); return flags[0] || flags[1]; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": false}]
-        },
+        { "name": "acknowledged-slice-write", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
+        { "name": "acknowledged-fixed-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
+        { "name": "acknowledged-short-circuit", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": false }] },
         {
           "name": "acknowledged-out-of-range",
-          "source": "function get(a:int32[2]):int32{return unsafe(()=>a[2]);}export function main(): void {}",
-          "refused": [
-            {
-              "code": "INDEX01",
-              "at": "2",
-              "start": 51,
-              "end": 52,
-              "related": [
-                {
-                  "at": "a",
-                  "start": 49,
-                  "end": 50
-                }
-              ]
-            }
-          ]
+          "refused": [{ "code": "INDEX01", "at": "2", "start": 51, "end": 52, "related": [{ "at": "a", "start": 49, "end": 50 }] }]
+        },
+        { "name": "acknowledged-map-read", "refused": [{ "code": "UNSAFE02", "at": "unsafe(()=>a[k])", "start": 56, "end": 72 }] },
+        { "name": "acknowledged-map-write", "refused": [{ "code": "UNSAFE02", "at": "unsafe(()=>a[k]=1)", "start": 53, "end": 71 }] },
+        {
+          "name": "acknowledged-compound-expression", "refused": [{ "code": "UNSAFE02", "at": "unsafe(()=>a[i]+1)", "start": 46, "end": 64 }]
         },
         {
-          "name": "acknowledged-map-read",
-          "source": "function get(a:Map<string,int32>,k:string):int32{return unsafe(()=>a[k]);}export function main(): void {}",
-          "refused": [
-            {
-              "code": "UNSAFE02",
-              "at": "unsafe(()=>a[k])",
-              "start": 56,
-              "end": 72
-            }
-          ]
+          "name": "acknowledged-arrow-argument", "refused": [{ "code": "UNSAFE02", "at": "unsafe((i:uint32)=>a[i])", "start": 37, "end": 61 }]
         },
         {
-          "name": "acknowledged-map-write",
-          "source": "function set(a:mut<Map<string,int32>>,k:string):void{unsafe(()=>a[k]=1);}export function main(): void {}",
-          "refused": [
-            {
-              "code": "UNSAFE02",
-              "at": "unsafe(()=>a[k]=1)",
-              "start": 53,
-              "end": 71
-            }
-          ]
-        },
-        {
-          "name": "acknowledged-compound-expression",
-          "source": "function get(a:int32[],i:uint32):int32{return unsafe(()=>a[i]+1);}export function main(): void {}",
-          "refused": [
-            {
-              "code": "UNSAFE02",
-              "at": "unsafe(()=>a[i]+1)",
-              "start": 46,
-              "end": 64
-            }
-          ]
-        },
-        {
-          "name": "acknowledged-arrow-argument",
-          "source": "function get(a:int32[]):int32{return unsafe((i:uint32)=>a[i]);}export function main(): void {}",
-          "refused": [
-            {
-              "code": "UNSAFE02",
-              "at": "unsafe((i:uint32)=>a[i])",
-              "start": 37,
-              "end": 61
-            }
-          ]
-        },
-        {
-          "name": "acknowledged-write-has-no-result",
-          "source": "function get(a:mut<int32[]>,i:uint32):int32{return unsafe(()=>a[i]=1);}export function main(): void {}",
-          "refused": [
-            {
-              "code": "UNSAFE02",
-              "at": "unsafe(()=>a[i]=1)",
-              "start": 51,
-              "end": 69
-            }
-          ]
+          "name": "acknowledged-write-has-no-result", "refused": [{ "code": "UNSAFE02", "at": "unsafe(()=>a[i]=1)", "start": 51, "end": 69 }]
         }
       ]
     }

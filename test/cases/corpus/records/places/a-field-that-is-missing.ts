@@ -1,0 +1,1 @@
+export function run(): void { let a = 1; ({ a } = { b: 1 }); }

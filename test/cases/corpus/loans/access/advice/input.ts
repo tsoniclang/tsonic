@@ -1,0 +1,1 @@
+export function f(n: int32): void { n = 1; }

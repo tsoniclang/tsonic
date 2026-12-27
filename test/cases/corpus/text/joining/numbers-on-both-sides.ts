@@ -1,0 +1,1 @@
+export function run(count: int32): int32 { return count + 1; }

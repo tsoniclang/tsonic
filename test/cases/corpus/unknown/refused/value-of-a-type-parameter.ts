@@ -1,0 +1,1 @@
+export function f<T extends Copyable>(a: T): Unknown { return Unknown.from(copy(a)); }

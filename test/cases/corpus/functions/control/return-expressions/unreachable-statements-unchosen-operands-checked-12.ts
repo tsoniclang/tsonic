@@ -1,0 +1,1 @@
+function bad(x: boolean | string):string {return x;}export function main(): void {}

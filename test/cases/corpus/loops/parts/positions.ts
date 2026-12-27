@@ -1,0 +1,1 @@
+export function run(): int32 { const rows: int32[2][2] = [[1, 2], [3, 4]]; let sum = 0; for (const [a, b] of rows) { sum = sum * 100 + b * 10 + a; } return sum; }

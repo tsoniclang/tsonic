@@ -1,0 +1,1 @@
+const [a, b] = [1, 2]; export function run(): int32 { return a * 10 + b; }

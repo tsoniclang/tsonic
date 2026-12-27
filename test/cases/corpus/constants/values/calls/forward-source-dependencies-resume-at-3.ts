@@ -1,0 +1,2 @@
+const out=first();function first():int32{return second+third;}const second=next();function next():int32{return 19;}const third=late();function late():int32{return 23;}export function main(): void {}
+export function readOut():int32{return out;}

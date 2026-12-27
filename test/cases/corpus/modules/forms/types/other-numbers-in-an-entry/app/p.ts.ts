@@ -1,0 +1,1 @@
+export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[int32 | float64]>>(): void { }

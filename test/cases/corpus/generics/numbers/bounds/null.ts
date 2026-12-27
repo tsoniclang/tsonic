@@ -1,0 +1,1 @@
+export function f<T extends int32 | null>(x: T): void {}

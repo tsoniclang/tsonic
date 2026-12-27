@@ -1,0 +1,1 @@
+class Dim<N extends comptime<uint32>>{}type Bad=Dim<uint32>;export function main(): void {}

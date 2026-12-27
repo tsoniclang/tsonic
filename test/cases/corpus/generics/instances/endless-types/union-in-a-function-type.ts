@@ -1,0 +1,1 @@
+export class Node<T> { call: (x: Node<T | null>) => void; constructor(call: owned<(x: Node<T | null>) => void>) { this.call = move(call); } } export function f(x: Node<int32>): void {}

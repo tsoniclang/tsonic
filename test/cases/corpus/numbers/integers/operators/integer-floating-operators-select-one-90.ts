@@ -1,0 +1,1 @@
+function pair(value:uint64):uint64{return 2 & value;}export function main(): void {}

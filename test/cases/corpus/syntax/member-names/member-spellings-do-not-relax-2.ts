@@ -1,0 +1,1 @@
+function test():void{const default=1;}export function main(): void {}

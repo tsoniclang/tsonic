@@ -1,0 +1,1 @@
+class Visitor<R> { visit(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);} } function g(n:int32):void{}export function run():int32{const v=new Visitor<void>();v.visit(3,g);return 3;}

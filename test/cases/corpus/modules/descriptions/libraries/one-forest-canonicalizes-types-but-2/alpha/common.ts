@@ -1,0 +1,1 @@
+type Box<T> = T; export function same(value: Box<boolean>): boolean { return value; }

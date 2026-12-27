@@ -1,0 +1,1 @@
+function f(x:mut<int32>,y:int32):int32{if(decide(x,x)===1)return x;else return y;}function decide(left:mut<int32>,right:int32):borrow<int32,right>{left=right;return right;}export function main(): void {}

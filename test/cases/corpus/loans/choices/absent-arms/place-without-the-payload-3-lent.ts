@@ -1,0 +1,2 @@
+function pair(a: int32, b: mut<int32 | null>): borrow<int32, a> { return a; }
+export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null || flag) pair((flag ? x : other) ?? 0, x); }

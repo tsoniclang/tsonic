@@ -1,0 +1,1 @@
+const row: int32[] = [1, 2, 3]; export function run(): int32 { return comptime(row.slice(1))[0]; }

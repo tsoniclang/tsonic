@@ -1,0 +1,1 @@
+export class C<U> { constructor() {} take<T extends { a: U }>(x: T): void {} } export function f(c: C<int32>, x: { a: int32 }, y: { a: string }): void { c.take(x); c.take(y); }

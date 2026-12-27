@@ -1,0 +1,1 @@
+function reset(x:int32):void{x=0;}export function main(): void {}

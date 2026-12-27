@@ -1,74 +1,19 @@
 {
-  "rules": [
-    {
-      "rule": "End only the remaining owners, in reverse order, and finish a detached range before reporting its last error",
-      "cases": [
-        {
-          "name": "two-named-items-and-two-residual-intervals",
-          "boundary": true,
-          "source": [
-            "import { record as note, notes } from \"./boundary\";",
-            "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
-            "export function run(): int32[] {",
-            "    {",
-            "        const xs: Item[] = [new Item(1), new Item(2), new Item(3), new Item(4), new Item(5)];",
-            "        const [a, , c] = move(xs);",
-            "        note(a.n * 10 + c.n);",
-            "    }",
-            "    return notes();",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": [5, 4, 2, 13, 3, 1], "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-moved-middle-field-leaves-three-owners",
-          "boundary": true,
-          "source": [
-            "import { record as note, notes } from \"./boundary\";",
-            "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
-            "export function run(): int32[] {",
-            "    {",
-            "        const row = { a: new Item(1), b: new Item(2), c: new Item(3), d: new Item(4) };",
-            "        const { b: middle } = move(row);",
-            "        note(middle.n + 10);",
-            "    }",
-            "    return notes();",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": [4, 3, 1, 12, 2], "evaluation": "CONST03" }]
-        },
-        {
-          "name": "clear-detaches-once-despite-two-failed-ends",
-          "boundary": true,
-          "turn": true,
-          "source": [
-            "import { record as note, notes } from \"./boundary\";",
-            "import { later } from \"./turn\";",
-            "async function pending(n: owned<int32>): Task<void> {",
-            "    try { await later(); }",
-            "    finally {",
-            "        note(n);",
-            "        if (n === 3) throw new Error(\"first\");",
-            "        if (n === 2) throw new Error(\"last\");",
-            "    }",
-            "}",
-            "export function run(): int32[] {",
-            "    let xs: Task<void>[] = [pending(1), pending(2), pending(3)];",
-            "    try { xs.clear(); }",
-            "    catch (e) { if (xs.count === 0 && e.message === \"last\") note(9); }",
-            "    xs.clear();",
-            "    return notes();",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": [3, 2, 1, 9], "evaluation": "CONST03" }]
-        }
-      ]
-    }
-  ]
+  "rules": [{
+    "rule": "End only the remaining owners, in reverse order, and finish a detached range before reporting its last error",
+    "cases": [
+      {
+        "name": "two-named-items-and-two-residual-intervals", "boundary": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [5, 4, 2, 13, 3, 1], "evaluation": "CONST03" }]
+      },
+      {
+        "name": "a-moved-middle-field-leaves-three-owners", "boundary": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [4, 3, 1, 12, 2], "evaluation": "CONST03" }]
+      },
+      {
+        "name": "clear-detaches-once-despite-two-failed-ends", "boundary": true, "turn": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [3, 2, 1, 9], "evaluation": "CONST03" }]
+      }
+    ]
+  }]
 }

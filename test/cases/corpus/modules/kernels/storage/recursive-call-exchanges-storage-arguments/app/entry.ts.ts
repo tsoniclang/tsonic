@@ -1,0 +1,1 @@
+import { each, Memory, read, write } from "./native"; function visit(a: Memory, b: Memory, n: uint32): void { if (n === 0) { write(a); return; } visit(b, a, n - 1); } export function run(left: Memory, right: Memory): void { each(i => { read(right); visit(left, right, i); }); }

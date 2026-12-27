@@ -1,0 +1,1 @@
+export function run(): string { const text = "a"; text += "b"; return text; }

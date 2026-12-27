@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; function step(x: uint32): void { if (x === 0) return; sync(); } export function run(): void { each(i => step(i)); }

@@ -1,0 +1,1 @@
+import { each, sync } from "./native"; export function run(): void { each(i => { for (let n = 0; n < 4; n += 1) { if (i === 0) continue; sync(); } }); }

@@ -1,0 +1,1 @@
+export function run(): void { const f = async (n: int32): int32 => n; }

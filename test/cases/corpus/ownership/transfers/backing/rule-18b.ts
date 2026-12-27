@@ -1,0 +1,1 @@
+export function run(): string[] { let xs: string[] = ["one"]; return xs; }

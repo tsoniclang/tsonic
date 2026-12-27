@@ -1,0 +1,1 @@
+export class C { constructor() {} get() { return 1; } }

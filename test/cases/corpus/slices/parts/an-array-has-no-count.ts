@@ -1,0 +1,1 @@
+export function run(items: int32[3]): uint32 { return items.count; }

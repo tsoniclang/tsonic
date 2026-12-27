@@ -1,0 +1,1 @@
+export function read(): uint32 { const x: uint64 = 4294967296; const a = new int32[x](); return a.slice(0).count; }

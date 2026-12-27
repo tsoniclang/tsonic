@@ -1,0 +1,1 @@
+function reset(n:mut<int32|null>):boolean{n=null;return true;}function take(a:boolean,b:int32):void{}function f(x:mut<int32|null>,y:mut<int32|null>):void{if(x!==null)take(reset(x),x);}export function main(): void {}

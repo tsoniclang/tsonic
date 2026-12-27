@@ -1,0 +1,1 @@
+export function run():string{let x:string="ab";let p:mut<string>=x;p+=p;return p;}

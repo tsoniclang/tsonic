@@ -1,0 +1,1 @@
+@Reference class A {}export function main(): void {}

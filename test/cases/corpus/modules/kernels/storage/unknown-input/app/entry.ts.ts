@@ -1,0 +1,1 @@
+import { each, Memory, read, make } from "./native"; export function run(): void { each(i => { read(make()); }); }

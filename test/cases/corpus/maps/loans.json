@@ -4,234 +4,81 @@
       "rule": "A value that is lent keeps the map as it is",
       "cases": [
         {
-          "name": "nothing-is-added",
-          "source": "export function run(items: mut<Map<string, int32[]>>): uint32 { const one: borrow<int32[]> = items[\"a\"]; items.set(\"b\", []); return one.count; }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "one", "start": 132, "end": 135, "related": [{ "at": "const one: borrow<int32[]> = items[\"a\"];", "start": 64, "end": 104 }] }
-          ]
+          "name": "nothing-is-added", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "one", "start": 132, "end": 135, "related": [{ "at": "const one: borrow<int32[]> = items[\"a\"];", "start": 64, "end": 104 }] }]
         },
         {
-          "name": "nothing-is-removed",
-          "source": "export function run(items: mut<Map<string, int32[]>>): uint32 { const one: borrow<int32[]> = items[\"a\"]; items.remove(\"b\"); return one.count; }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "one", "start": 131, "end": 134, "related": [{ "at": "const one: borrow<int32[]> = items[\"a\"];", "start": 64, "end": 104 }] }
-          ]
+          "name": "nothing-is-removed", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "one", "start": 131, "end": 134, "related": [{ "at": "const one: borrow<int32[]> = items[\"a\"];", "start": 64, "end": 104 }] }]
         },
         {
-          "name": "no-other-value-is-changed",
-          "source": "export function run(items: mut<Map<string, int32>>): int32 { const one: borrow<int32> = items[\"a\"]; items[\"b\"] = 2; return one; }",
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "one", "start": 123, "end": 126, "related": [{ "at": "const one: borrow<int32> = items[\"a\"];", "start": 61, "end": 99 }] }
-          ]
+          "name": "no-other-value-is-changed", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "one", "start": 123, "end": 126, "related": [{ "at": "const one: borrow<int32> = items[\"a\"];", "start": 61, "end": 99 }] }]
         },
+        { "name": "it-is-free-afterwards", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },
         {
-          "name": "it-is-free-afterwards",
-          "source": "export function run(): uint32 { let items = new Map<string, int32[]>(); items.set(\"a\", [1]); const one: borrow<int32[]> = items[\"a\"]; const n = one.count; items.clear(); return n + items.count; }",
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 1 }]
-        },
-        {
-          "name": "others-are-read-at-the-same-time",
-          "source": "export function run(): int32 { let items = new Map<string, int32>(); items.set(\"a\", 1); items.set(\"b\", 2); const one: borrow<int32> = items[\"a\"]; return one + items[\"b\"] + int32(items.count); }",
-          "library": true,
-          "accepted": ["run"],
+          "name": "others-are-read-at-the-same-time", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 5 }]
         },
+        { "name": "a-value-leaves-with-its-map", "library": true, "accepted": ["run"] },
         {
-          "name": "a-value-leaves-with-its-map",
-          "source": "export function run(items: Map<string, int32[]>): borrow<int32[], items> { return items[\"a\"]; }",
-          "library": true,
-          "accepted": ["run"]
+          "name": "but-not-with-an-own-one", "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "items[\"a\"]", "start": 129, "end": 139, "related": [{ "at": "let items = new Map<string, int32[]>();", "start": 62, "end": 101 }] }]
+        },
+        { "name": "the-key-is-free-after-the-search", "library": true, "accepted": ["run"] },
+        {
+          "name": "the-value-does-not-change-the-map-first", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "items", "start": 160, "end": 165, "related": [{ "at": "items[\"a\"]", "start": 142, "end": 152 }] }]
         },
         {
-          "name": "but-not-with-an-own-one",
-          "source": "export function run(other: int32[]): borrow<int32[], other> { let items = new Map<string, int32[]>(); items.set(\"a\", []); return items[\"a\"]; }",
-          "library": true,
-          "refused": [
-            { "code": "ORIGIN02", "at": "items[\"a\"]", "start": 129, "end": 139, "related": [{ "at": "let items = new Map<string, int32[]>();", "start": 62, "end": 101 }] }
-          ]
+          "name": "nor-does-the-key", "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "items", "start": 164, "end": 169, "related": [{ "at": "items[grow(items)]", "start": 153, "end": 171 }] }]
         },
         {
-          "name": "the-key-is-free-after-the-search",
-          "source": "export function run(items: Map<string, int32>, name: mut<string>): int32 { const one: borrow<int32> = items[name]; name = \"b\"; return one; }",
-          "library": true,
-          "accepted": ["run"]
-        },
-        {
-          "name": "the-value-does-not-change-the-map-first",
-          "source": [
-            "function grow(items: mut<Map<string, int32>>): int32 { items.clear(); return 1; }",
-            "export function run(items: mut<Map<string, int32>>): void { items[\"a\"] = grow(items); }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "items", "start": 160, "end": 165, "related": [{ "at": "items[\"a\"]", "start": 142, "end": 152 }] }
-          ]
-        },
-        {
-          "name": "nor-does-the-key",
-          "source": [
-            "function grow(items: mut<Map<string, int32>>): string { items.clear(); return \"a\"; }",
-            "export function run(items: mut<Map<string, int32>>): int32 { return items[grow(items)]; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "items", "start": 164, "end": 169, "related": [{ "at": "items[grow(items)]", "start": 153, "end": 171 }] }
-          ]
-        },
-        {
-          "name": "an-entry-of-the-same-map-is-set",
-          "source": "export function run(): int32 { let items = new Map<string, int32>(); items.set(\"a\", 1); const one = items[\"a\"]; items.set(\"b\", one + 1); return items[\"b\"]; }",
-          "library": true,
-          "accepted": ["run"],
+          "name": "an-entry-of-the-same-map-is-set", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 2 }]
         },
-        {
-          "name": "the-count-of-the-map-that-changes",
-          "source": "export function run(): uint32 { let items = new Map<string, uint32>(); items.set(\"a\", items.count); items.set(\"b\", items.count); return items[\"b\"]; }",
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call":"run","gives":1}]
-        }
+        { "name": "the-count-of-the-map-that-changes", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
       ]
     },
     {
       "rule": "A map can hold loans",
       "cases": [
         {
-          "name": "only-inside-of-a-class",
-          "source": "export function run(): int32 { const a: int32 = 5; let lent = new Map<string, borrow<int32>>(); return 0; }",
-          "library": true,
-          "refused": [{ "code": "SIG08", "at": "borrow<int32>", "start": 78, "end": 91 }]
+          "name": "only-inside-of-a-class", "library": true, "refused": [{ "code": "SIG08", "at": "borrow<int32>", "start": 78, "end": 91 }]
         },
         {
-          "name": "a-value-with-a-loan",
-          "source": [
-            "class View { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
-            "export function run(): int32 { let n: int32 = 5; let views = new Map<string, View>(); views.set(\"a\", new View(n)); n = 6; return views[\"a\"].n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "views[\"a\"]", "start": 203, "end": 213, "related": [{ "at": "let views = new Map<string, View>();", "start": 123, "end": 159 }] },
-            { "code": "LOAN02", "at": "views[\"a\"].n", "start": 203, "end": 215, "related": [{ "at": "let views = new Map<string, View>();", "start": 123, "end": 159 }] }
-          ]
+          "name": "a-value-with-a-loan", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "views[\"a\"]", "start": 203, "end": 213, "related": [{ "at": "let views = new Map<string, View>();", "start": 123, "end": 159 }] }, { "code": "LOAN02", "at": "views[\"a\"].n", "start": 203, "end": 215, "related": [{ "at": "let views = new Map<string, View>();", "start": 123, "end": 159 }] }]
         },
         {
-          "name": "whose-source-does-not-change",
-          "source": [
-            "class View { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
-            "export function run(): int32 { let n: int32 = 5; let views = new Map<string, View>(); views.set(\"a\", new View(n)); return views[\"a\"].n; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+          "name": "whose-source-does-not-change", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 5 }]
         }
       ]
     },
     {
       "rule": "Only clearing one whole container ends all its stored loans",
       "cases": [
+        { "name": "clear-ends-the-stored-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
+        { "name": "clear-and-lend-again", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
+        { "name": "clear-through-a-single-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
+        { "name": "clear-a-list-of-loans", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
+        { "name": "clear-runs-the-nested-hook", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         {
-          "name": "clear-ends-the-stored-loan",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(): uint32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); m.clear(); x = 2; return m.count; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0 }]
+          "name": "clear-only-one-path", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "m[1]", "start": 212, "end": 216, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }, { "code": "LOAN02", "at": "m[1].n", "start": 212, "end": 218, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }]
         },
         {
-          "name": "clear-and-lend-again",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(): uint32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); m.clear(); m.set(1, new D(x)); return m.count; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1 }]
+          "name": "clear-only-one-of-two-maps", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "m[1]", "start": 283, "end": 287, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }, { "code": "LOAN02", "at": "m[1].n", "start": 283, "end": 289, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }]
         },
         {
-          "name": "clear-through-a-single-loan",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(): uint32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); let a: mut<Map<int32, D>> = m; a.clear(); x = 2; return m.count; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0 }]
+          "name": "set-leaves-another-entry", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "m[1]", "start": 253, "end": 257, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }, { "code": "LOAN02", "at": "m[1].n", "start": 253, "end": 259, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }]
         },
         {
-          "name": "clear-a-list-of-loans",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(): uint32 { let x = 0; let m: D[] = []; m.add(new D(x)); m.clear(); x = 2; return m.count; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0 }]
-        },
-        {
-          "name": "clear-runs-the-nested-hook",
-          "source": [
-            "class D { n: mut<uint32, n>; constructor(n: mut<uint32>) { this.n = n; } @drop close(this: mut<D>): void { this.n += 1; } }",
-            "export function run(): uint32 { let x: uint32 = 0; { let m = new Map<int32, D[]>(); m.set(1, [new D(x)]); m.clear(); m.set(1, [new D(x)]); } return x; }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 2 }]
-        },
-        {
-          "name": "clear-only-one-path",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(flag: boolean): int32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); if (flag) m.clear(); x = 2; return m[1].n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "m[1]", "start": 212, "end": 216, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] },
-            { "code": "LOAN02", "at": "m[1].n", "start": 212, "end": 218, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }
-          ]
-        },
-        {
-          "name": "clear-only-one-of-two-maps",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(flag: boolean): int32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); let a = new Map<int32, D>(); let either: mut<Map<int32, D>> = flag ? m : a; either.clear(); x = 2; return m[1].n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "m[1]", "start": 283, "end": 287, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] },
-            { "code": "LOAN02", "at": "m[1].n", "start": 283, "end": 289, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }
-          ]
-        },
-        {
-          "name": "set-leaves-another-entry",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(flag: boolean): int32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); let y = 1; let z = 2; m.set(2, new D(y)); m.set(2, new D(z)); x = 2; return m[1].n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "m[1]", "start": 253, "end": 257, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] },
-            { "code": "LOAN02", "at": "m[1].n", "start": 253, "end": 259, "related": [{ "at": "let m = new Map<int32, D>();", "start": 128, "end": 156 }] }
-          ]
-        },
-        {
-          "name": "clear-another-inner-map",
-          "source": [
-            "class D { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }",
-            "export function run(flag: boolean): int32 { let x = 0; let m = new Map<int32, D>(); m.set(1, new D(x)); let both = [move(m), new Map<int32, D>()]; both[1].clear(); x = 2; return both[0][1].n; }"
-          ],
-          "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "both[0][1]", "start": 251, "end": 261, "related": [{ "at": "let both = [move(m), new Map<int32, D>()…", "start": 177, "end": 219 }] },
-            { "code": "LOAN02", "at": "both[0][1].n", "start": 251, "end": 263, "related": [{ "at": "let both = [move(m), new Map<int32, D>()…", "start": 177, "end": 219 }] }
-          ]
+          "name": "clear-another-inner-map", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "both[0][1]", "start": 251, "end": 261, "related": [{ "at": "let both = [move(m), new Map<int32, D>()…", "start": 177, "end": 219 }] }, { "code": "LOAN02", "at": "both[0][1].n", "start": 251, "end": 263, "related": [{ "at": "let both = [move(m), new Map<int32, D>()…", "start": 177, "end": 219 }] }]
         }
       ]
     }

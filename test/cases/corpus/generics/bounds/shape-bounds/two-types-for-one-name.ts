@@ -1,0 +1,1 @@
+export function label<T extends { name: string } & { name: int32 }>(x: T): void {}

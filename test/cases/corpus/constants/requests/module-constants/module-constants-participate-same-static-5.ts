@@ -1,0 +1,1 @@
+const n:uint32=31; const shifted=1<<n;export function main(): void {}

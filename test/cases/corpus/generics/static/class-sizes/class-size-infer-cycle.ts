@@ -1,0 +1,2 @@
+class Ring<N extends comptime<uint32>>  { static readonly size = Ring.first + N; static readonly first = Ring.size; width(): uint32 { return Ring.size; } }
+export function run(): uint32 { return new Ring<2>().width(); }

@@ -1,0 +1,1 @@
+export function f(): int32 { const n: int32 = 1; let g = move((): int32 => { n += 1; return n; }); return g(); }

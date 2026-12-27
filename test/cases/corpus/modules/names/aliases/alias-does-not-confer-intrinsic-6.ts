@@ -1,0 +1,1 @@
+type A = () => A;export function main(): void {}

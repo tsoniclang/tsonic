@@ -1,0 +1,1 @@
+export function run(n: int32): string { return `a${n === 0 ? `none${`!`}` : `{${n}}`}b`; }

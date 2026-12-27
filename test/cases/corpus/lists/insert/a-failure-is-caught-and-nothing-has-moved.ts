@@ -1,0 +1,1 @@
+export function run(): string { let a: string[] = ["a"]; try { a.insert(2, "x"); } catch { a.add("y"); } return a.join(""); }

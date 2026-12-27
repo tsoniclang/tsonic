@@ -1,0 +1,1 @@
+export function run(): uint32 { const b: boolean = comptime(b ? true : false); return b ? 1 : 2; }

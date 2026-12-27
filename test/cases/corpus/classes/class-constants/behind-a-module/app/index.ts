@@ -1,0 +1,1 @@
+import * as m from "./m"; export function run(): int32 { return m.M.size; }

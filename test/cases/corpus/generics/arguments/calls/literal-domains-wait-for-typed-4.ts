@@ -1,0 +1,1 @@
+function combine<T>(left:T,right:T):void{}function use(a:uint32,b:int32):void{combine(a,b);}export function main(): void {}

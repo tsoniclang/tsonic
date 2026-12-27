@@ -1,0 +1,1 @@
+export function run(): int32 { let p: int32[2] = [1, 2]; let a = 0; [[a, p[0]], p[1]] = [p, 9]; return a * 100 + p[0] * 10 + p[1]; }

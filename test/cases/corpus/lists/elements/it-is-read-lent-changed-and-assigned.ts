@@ -1,0 +1,2 @@
+class Item { n: int32; constructor(n: int32) { this.n = n; } raise(this: mut<Item>): void { this.n += 1; } }
+export function run(all: mut<Item[]>, i: uint32): int32 { all[i].n = 3; all[i].raise(); all[0] = new Item(1); const item: borrow<Item> = all[i]; return item.n; }

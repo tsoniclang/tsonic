@@ -1,0 +1,1 @@
+@reference class File{}function bad(owner:mut<File>):void{move(owner);}export function main(): void {}

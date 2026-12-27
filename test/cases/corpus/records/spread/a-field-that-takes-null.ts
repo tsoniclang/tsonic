@@ -1,0 +1,2 @@
+type Q = { name: string, nick: string | null };
+export function run(): string { const p = { name: "a", nick: "b" }; const q: Q = { ...p }; const r: Q = { ...q, nick: null }; return `${q.nick ?? "-"}${r.nick ?? "-"}`; }

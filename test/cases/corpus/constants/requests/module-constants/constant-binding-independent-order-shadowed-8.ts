@@ -1,0 +1,1 @@
+function x():void{}const x=1;export function main(): void {}

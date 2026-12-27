@@ -1,0 +1,1 @@
+export function calc():int8{return -int8(7) - 4 - 1;}export function main(): void {}

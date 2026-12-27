@@ -1,0 +1,2 @@
+function last(xs: int32[]): uint32 { return xs.count - 1; }
+export function run(): int32 { let xs: int32[] = [1, 2]; let n = 0; for (let i: uint32 = 0; i < 2; i += 1) { n += xs[last(xs)]; let more = (): void => { xs.add(5); }; more(); } return n; }

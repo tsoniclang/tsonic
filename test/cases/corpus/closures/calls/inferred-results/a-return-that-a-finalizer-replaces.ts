@@ -1,0 +1,1 @@
+export function run(): int32 { const f = (x: int32) => { try { return "a"; } finally { return x; } }; const y: int32 = f(5); return y; }

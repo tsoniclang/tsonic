@@ -1,0 +1,2 @@
+class A { async f(n: int32): Task<int32> { return n; } async f(s: string): Task<int32> { return 10; } }
+export async function run(): Task<int32> { const a = new A(); return await a.f(1) + await a.f(""); }

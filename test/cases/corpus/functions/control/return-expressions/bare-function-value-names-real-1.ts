@@ -1,0 +1,1 @@
+function factory(): () => string { return undefined; }function undefined():string {return 'ok'}export function main(): void {}

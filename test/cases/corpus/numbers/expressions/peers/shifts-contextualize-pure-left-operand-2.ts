@@ -1,0 +1,1 @@
+function wrong(distance:uint8):uint8{return (1+2)<<distance;}export function main(): void {}

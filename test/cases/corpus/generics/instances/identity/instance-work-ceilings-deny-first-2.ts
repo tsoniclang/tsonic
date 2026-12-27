@@ -1,0 +1,1 @@
+class R<T>{grow():void{new R<R<T>>().grow();}}function start(a:R<int32>):void{a.grow();}export function main(): void {}

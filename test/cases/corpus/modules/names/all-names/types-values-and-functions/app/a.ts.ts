@@ -1,0 +1,1 @@
+import { C, limit, size, low, Shape } from "./b.ts"; export function run(): int32 { const s: Shape = { n: 1 }; return new C(3).n * 1000 + limit * 100 + size("ab") * 10 + size(4) + low + s.n; }

@@ -1,0 +1,1 @@
+export function last<T extends Copyable>(all: mut<(T | null)[]>): void { all.pop(); }

@@ -1,0 +1,1 @@
+type Bad<P extends Copyable<boolean>>=boolean;export function main(): void {}

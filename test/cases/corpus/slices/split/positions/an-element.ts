@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[][] = [[1, 2], [3, 4]]; let [low, high]: mut<Slice<int32>> = xs[1].split(1); low[0] = 5; high[0] = 6; return xs[1][0] * 10 + xs[1][1]; }

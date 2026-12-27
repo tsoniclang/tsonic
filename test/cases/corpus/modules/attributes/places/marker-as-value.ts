@@ -1,0 +1,1 @@
+export function run(): int32 { const x = inline; return 6; }

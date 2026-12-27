@@ -1,0 +1,1 @@
+export function run(all: owned<Sequence<string>>): uint32 { let count: uint32 = 0; for (const item of move(all)) count = count + 1; return count; }

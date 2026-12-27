@@ -1,0 +1,1 @@
+import { each } from "./native"; @reference class ObjectRef { constructor() {} } function touch<T>(x: T): void {} export function run(value: ObjectRef): void { each(i => { touch(value); }); }

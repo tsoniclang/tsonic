@@ -1,0 +1,1 @@
+function f(...v: int32): void {}

@@ -1,0 +1,1 @@
+interface A{run():void;run():void;}export function main(): void {}

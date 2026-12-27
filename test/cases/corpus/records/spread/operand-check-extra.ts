@@ -1,0 +1,1 @@
+class A {} export function run():int32{const x={...new A(),n:3};return x.n;}

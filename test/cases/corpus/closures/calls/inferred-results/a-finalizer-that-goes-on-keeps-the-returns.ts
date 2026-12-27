@@ -1,0 +1,1 @@
+export function run(): int32 { const f = (b: boolean) => { let n = 0; try { if (b) return 1; return "a"; } finally { n += 1; } }; return is<string>(f(false)) ? 2 : 3; }

@@ -1,0 +1,1 @@
+export declare function tile(n: uint32): boolean;

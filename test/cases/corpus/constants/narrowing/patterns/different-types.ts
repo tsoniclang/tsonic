@@ -1,0 +1,1 @@
+const [n, s] = [5, "abc"]; export function run(): int32 { return s === "abc" ? n : 0; }

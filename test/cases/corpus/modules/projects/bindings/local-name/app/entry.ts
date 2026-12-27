@@ -1,0 +1,1 @@
+export function f(now: string): string { const pi = now; return pi; }

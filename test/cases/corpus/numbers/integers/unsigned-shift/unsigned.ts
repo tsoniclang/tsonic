@@ -1,0 +1,1 @@
+export function run(): uint8 { const m: uint8 = 200; return m >>> 3; }

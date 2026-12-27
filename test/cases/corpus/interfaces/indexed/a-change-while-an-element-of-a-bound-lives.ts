@@ -1,0 +1,2 @@
+function first<S extends Indexed<int32>>(items: S): borrow<int32, items> { return items.at(0); }
+export function run(items: mut<int32[]>): int32 { const one: borrow<int32> = first(items); items.add(3); return one; }

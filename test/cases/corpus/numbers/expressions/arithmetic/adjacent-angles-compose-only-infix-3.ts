@@ -1,0 +1,1 @@
+function part(input:int8):int8{return input < /* gap */ < 2;}export function main(): void {}

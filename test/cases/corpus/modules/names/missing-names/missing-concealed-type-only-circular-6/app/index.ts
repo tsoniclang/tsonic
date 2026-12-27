@@ -1,0 +1,1 @@
+import {bad} from "./point.js"; function again(): boolean { return bad; } export function main(): void {}

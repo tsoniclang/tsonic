@@ -1,0 +1,1 @@
+function get():uint32{return 8;}export function main():void{let value:uint8=1;const amount=get();value<<=amount;}

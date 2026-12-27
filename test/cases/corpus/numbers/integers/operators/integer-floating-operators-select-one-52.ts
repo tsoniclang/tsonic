@@ -1,0 +1,1 @@
+function pair(value:int32):int32{return 2 / value;}export function main(): void {}

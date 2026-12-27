@@ -1,0 +1,1 @@
+export function f(x: mut<int32>): int32 { return unsafe(() => replace(x, 1)); }

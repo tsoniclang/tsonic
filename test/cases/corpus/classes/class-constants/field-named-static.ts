@@ -1,0 +1,2 @@
+class A { static: int32; readonly: int32; constructor() { this.static = 1; this.readonly = 2; } static readonly(): int32 { return 3; } }
+export function run(): int32 { const a = new A(); return a.static + a.readonly + A.readonly(); }

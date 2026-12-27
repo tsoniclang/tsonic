@@ -1,0 +1,1 @@
+export function run(error: Error): string { return error.stack; }

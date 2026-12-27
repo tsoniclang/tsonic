@@ -1,0 +1,2 @@
+class Row { cells: int32[]; name: string; constructor() { this.cells = []; this.name = ""; } }
+export function run(row: mut<Row>): void { for (const cell of row.cells) { row.name = "x"; } for (const cell of row.cells) { row.cells = []; } }

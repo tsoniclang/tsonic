@@ -1,0 +1,1 @@
+import { each, fail } from "./native"; export function run(): void { each(i => { if (i === 0) fail("empty"); }); }

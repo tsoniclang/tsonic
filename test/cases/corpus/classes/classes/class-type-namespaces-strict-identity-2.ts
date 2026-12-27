@@ -1,0 +1,1 @@
+type Box = boolean; class Box {}export function main(): void {}

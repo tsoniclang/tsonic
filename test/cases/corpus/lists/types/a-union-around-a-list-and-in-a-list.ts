@@ -1,0 +1,1 @@
+export function run(a: int32[] | null, b: (int32 | null)[]): int32 { return (a === null ? 0 : a[0]) + (b[0] ?? 1); }

@@ -1,0 +1,1 @@
+function run(): void { const record = { name == 1 }; }

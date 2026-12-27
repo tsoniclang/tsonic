@@ -1,0 +1,1 @@
+export function run(): int32 { const m: Map<string, Map<string, Map<string, int32>>> = new Map<string, Map<string, Map<string, int32>>>(); return int32(m.count); }

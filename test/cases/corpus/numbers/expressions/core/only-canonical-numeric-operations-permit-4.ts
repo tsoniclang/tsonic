@@ -1,0 +1,1 @@
+function f(x:int32):uint32 {return uint32();}export function main(): void {}

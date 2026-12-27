@@ -1,0 +1,2 @@
+const value=width<7>();function width<N extends comptime<Id<(Word)>>>():Word{return N;}type Word=Choose<3>;type Choose<M extends comptime<uint32>>=int16;type Id<T>=T;export function main(): void {}
+export function readValue():int16{return value;}

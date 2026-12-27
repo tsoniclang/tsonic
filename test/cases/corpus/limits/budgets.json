@@ -2,30 +2,20 @@
   "rules": [
     {
       "rule": "A project must have room for its first module.",
-      "cases": [
-        {
-          "name": "exact-module-source-node-requirements-2",
-          "source": "export function main(): void {}",
-          "limits": { "modules": 0 },
-          "limited": { "dimension": "modules", "used": 0, "requested": "1" }
-        }
-      ]
+      "cases": [{
+        "name": "exact-module-source-node-requirements-2", "limits": { "modules": 0 },
+        "limited": { "dimension": "modules", "used": 0, "requested": "1" }
+      }]
     },
     {
       "rule": "Diagnostics cannot be published in part.",
       "cases": [
         {
           "name": "first-unpaid-operation-wins-before-2",
-          "source": "export function main(): boolean {}",
-          "refused": [
-            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31 },
-            { "code": "BODY01", "at": "}", "start": 33, "end": 34, "related": [{ "at": "boolean", "start": 24, "end": 31 }] }
-          ]
+          "refused": [{ "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31 }, { "code": "BODY01", "at": "}", "start": 33, "end": 34, "related": [{ "at": "boolean", "start": 24, "end": 31 }] }]
         },
         {
-          "name": "first-unpaid-operation-wins-before-4",
-          "source": "export function main(): boolean {}",
-          "limits": { "diagnostics": 1 },
+          "name": "first-unpaid-operation-wins-before-4", "limits": { "diagnostics": 1 },
           "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
         }
       ]
@@ -36,75 +26,22 @@
       "cases": [
         {
           "name": "decode-charge-for-entire-view-1",
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "bytes": "7aCA"
-            }
-          ],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "bytes": "7aCA" }],
           "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "src/entry.ts" }
         },
         {
           "name": "decode-charge-for-entire-view-4",
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "bytes": "7aCA"
-            }
-          ],
-          "limits": { "bytes": 2 },
-          "limited": { "dimension": "bytes", "used": 0, "requested": "3" }
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "bytes": "7aCA" }],
+          "limits": { "bytes": 2 }, "limited": { "dimension": "bytes", "used": 0, "requested": "3" }
         },
         {
           "name": "decode-charge-for-entire-view-5",
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": [
-                "function helper(): void {}",
-                "export function main(): void {}"
-              ]
-            },
-            {
-              "instance": "a",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "bad!"
-            }
-          ],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "a", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": true
         },
         {
           "name": "decode-charge-for-entire-view-6",
-          "modules": [
-            {
-              "instance": "a",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "bad!"
-            },
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": [
-                "function helper(): void {}",
-                "export function main(): void {}"
-              ]
-            }
-          ],
+          "modules": [{ "instance": "a", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": true
         }
       ]
@@ -115,22 +52,12 @@
       "cases": [
         {
           "name": "accepted-program",
-          "source": [
-            "const result=sum(4);",
-            "function sum(n:int32):int32{if(n===0)return 0;return checked(n+sum(n-1));}",
-            "export function main():void{}"
-          ],
           "cuts": ["modules", "bytes", "nodes", "depth", "work", "instances", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
           "accepted": true
         },
         {
-          "name": "refused-program",
-          "source": "function bad():int32{return false;}function wrong():boolean{return 1;}export function main():void{}",
-          "cuts": ["diagnostics"],
-          "refused": [
-            { "code": "BODY02", "at": "false", "start": 28, "end": 33, "related": [{ "at": "int32", "start": 15, "end": 20 }] },
-            { "code": "BODY02", "at": "1", "start": 67, "end": 68, "related": [{ "at": "boolean", "start": 52, "end": 59 }] }
-          ]
+          "name": "refused-program", "cuts": ["diagnostics"],
+          "refused": [{ "code": "BODY02", "at": "false", "start": 28, "end": 33, "related": [{ "at": "int32", "start": 15, "end": 20 }] }, { "code": "BODY02", "at": "1", "start": 67, "end": 68, "related": [{ "at": "boolean", "start": 52, "end": 59 }] }]
         }
       ]
     },
@@ -140,79 +67,35 @@
       "cases": [
         {
           "name": "parentheses-of-a-type-128",
-          "source": {
-            "parts": [
-              "export function main():",
-              { "repeat": "(", "times": 128 },
-              "void",
-              { "repeat": ")", "times": 128 },
-              "{}"
-            ]
-          },
+          "source": { "parts": ["export function main():", { "repeat": "(", "times": 128 }, "void", { "repeat": ")", "times": 128 }, "{}"] },
           "accepted": true
         },
         {
           "name": "parentheses-of-a-type-129",
-          "source": {
-            "parts": [
-              "export function main():",
-              { "repeat": "(", "times": 129 },
-              "void",
-              { "repeat": ")", "times": 129 },
-              "{}"
-            ]
-          },
+          "source": { "parts": ["export function main():", { "repeat": "(", "times": 129 }, "void", { "repeat": ")", "times": 129 }, "{}"] },
           "limited": { "dimension": "depth" }
         },
         {
           "name": "blocks-128",
-          "source": {
-            "parts": [
-              "export function main():void{",
-              { "repeat": "{", "times": 128 },
-              "return;",
-              { "repeat": "}", "times": 128 },
-              "}"
-            ]
-          },
+          "source": { "parts": ["export function main():void{", { "repeat": "{", "times": 128 }, "return;", { "repeat": "}", "times": 128 }, "}"] },
           "accepted": true
         },
         {
           "name": "blocks-129",
-          "source": {
-            "parts": [
-              "export function main():void{",
-              { "repeat": "{", "times": 129 },
-              "return;",
-              { "repeat": "}", "times": 129 },
-              "}"
-            ]
-          },
+          "source": { "parts": ["export function main():void{", { "repeat": "{", "times": 129 }, "return;", { "repeat": "}", "times": 129 }, "}"] },
           "limited": { "dimension": "depth" }
         },
         {
           "name": "parentheses-of-a-value-128",
           "source": {
-            "parts": [
-              "export function main():void{const x:int32=",
-              { "repeat": "(", "times": 128 },
-              "1",
-              { "repeat": ")", "times": 128 },
-              ";}"
-            ]
+            "parts": ["export function main():void{const x:int32=", { "repeat": "(", "times": 128 }, "1", { "repeat": ")", "times": 128 }, ";}"]
           },
           "accepted": true
         },
         {
           "name": "parentheses-of-a-value-129",
           "source": {
-            "parts": [
-              "export function main():void{const x:int32=",
-              { "repeat": "(", "times": 129 },
-              "1",
-              { "repeat": ")", "times": 129 },
-              ";}"
-            ]
+            "parts": ["export function main():void{const x:int32=", { "repeat": "(", "times": 129 }, "1", { "repeat": ")", "times": 129 }, ";}"]
           },
           "limited": { "dimension": "depth" }
         }

@@ -1,0 +1,2 @@
+function both<T extends ImplicitlyCopyable>(a: Slice<T>, b: Slice<T>): origins<T[], a | b> { return [...a, ...b]; }
+export function run(): int32 { const l = both([1, 2], [3]); return l[0] * 100 + l[1] * 10 + l[2]; }

@@ -1,0 +1,2 @@
+function q<N extends comptime<uint32>>(): uint32 { return N; }
+export function run(n: uint32): uint32 { const f = (): uint32 => { const g = (): uint8[n] => [1, 2]; return uint32(g()[1]); }; return 0; }

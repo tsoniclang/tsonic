@@ -1,0 +1,1 @@
+export function run(): int32 { const a = [1, 2]; const l: int32[][] = [[...a, 3], [...a]]; return l[0][2] * 10 + int32(l[1].count); }

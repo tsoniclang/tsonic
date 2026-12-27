@@ -1,0 +1,1 @@
+class Pair<A,B>{} function f<T>(x:Pair<T,boolean>):void{if(is<Pair<_,boolean>>(x))return;}export function main(): void {}

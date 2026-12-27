@@ -1,0 +1,1 @@
+function f<T extends int8 | int32>(x: T): T { return -129; }

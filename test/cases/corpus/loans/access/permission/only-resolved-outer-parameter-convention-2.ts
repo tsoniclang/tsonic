@@ -1,0 +1,1 @@
+type mut<T>=T;function advance(value:mut<int32>):void{value+=1;}export function main(): void {}

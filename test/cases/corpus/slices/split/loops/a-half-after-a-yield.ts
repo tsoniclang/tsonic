@@ -1,0 +1,2 @@
+function* halves(xs: owned<int32[]>): Sequence<int32> { const [low, high] = xs.split(1); yield low[0]; yield high[0]; }
+export function run(): int32 { let n: int32 = 0; for (const x of halves([2, 5])) n = n * 10 + x; return n; }

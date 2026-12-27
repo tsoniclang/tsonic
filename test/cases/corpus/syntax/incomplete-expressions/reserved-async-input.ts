@@ -1,0 +1,1 @@
+const read = async this => 1;

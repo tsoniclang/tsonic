@@ -1,0 +1,1 @@
+export function* f(name: string): Sequence<string> { yield name; }

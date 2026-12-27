@@ -1,0 +1,1 @@
+const [a, b] = [larger(1, 2), larger(4, 3)]; function larger(x: int32, y: int32): int32 { return x > y ? x : y; } export function run(): int32 { return a * 10 + b; }

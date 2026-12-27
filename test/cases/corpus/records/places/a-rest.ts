@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 0; let tail: int32[] = []; [a, ...tail] = [4, 5, 6]; return a * 100 + tail[0] * 10 + tail[1]; }

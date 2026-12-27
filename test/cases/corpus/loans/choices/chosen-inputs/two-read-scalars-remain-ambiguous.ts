@@ -1,0 +1,1 @@
+function choose(x:int32,y:boolean):borrow<int32>{return x;}

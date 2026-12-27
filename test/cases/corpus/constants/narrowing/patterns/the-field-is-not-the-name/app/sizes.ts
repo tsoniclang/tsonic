@@ -1,0 +1,1 @@
+export const { rest: other } = { rest: 1 };

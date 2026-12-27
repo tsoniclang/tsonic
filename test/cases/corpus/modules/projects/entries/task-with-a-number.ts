@@ -1,0 +1,1 @@
+export async function main(): Task<int32> { return 1; }

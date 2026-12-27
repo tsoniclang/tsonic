@@ -1,0 +1,1 @@
+function value():boolean{return 2.0 === 2;}export function main(): void {}

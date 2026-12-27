@@ -1,0 +1,1 @@
+class Dim<N extends comptime<Word>>{}type Word=Dim<3>;export function main(): void {}

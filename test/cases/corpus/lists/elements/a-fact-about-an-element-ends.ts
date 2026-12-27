@@ -1,0 +1,1 @@
+export function run(a: mut<(int32 | null)[]>): int32 { if (a[0] !== null) { a.add(1); return a[0]; } return 0; }

@@ -1,0 +1,1 @@
+class Point {} class Pair<T,U> {} function f():void {new Point(42);}export function main(): void {}

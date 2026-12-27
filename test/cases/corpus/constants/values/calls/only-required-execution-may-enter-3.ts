@@ -1,0 +1,2 @@
+const result=read();function read():int32{const n=comptime(previous());return comptime(n+1);}function previous():int32{return 2;}export function main(): void {}
+export function readResult():int32{return result;}

@@ -1,0 +1,1 @@
+function wrong(value:uint8):boolean{return value < (int32(1)+2);}export function main(): void {}

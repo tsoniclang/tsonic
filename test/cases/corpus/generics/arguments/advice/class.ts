@@ -1,0 +1,1 @@
+class File { constructor() {} @finish close(this: owned<File>): void {} } export function f(): void { const a = new File(); }

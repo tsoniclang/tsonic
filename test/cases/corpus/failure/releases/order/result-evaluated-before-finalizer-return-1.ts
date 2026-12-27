@@ -1,0 +1,1 @@
+export function f(q: boolean): int32 { let n = 1; try { return n; } finally { n = 5; if (q) return n; } }

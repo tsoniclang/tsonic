@@ -1,0 +1,1 @@
+export function run(): float64 { const a = [1, 2.5]; const b: float64 = a[0]; return b; }

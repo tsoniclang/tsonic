@@ -1,0 +1,1 @@
+function f():void{if(false ?? true)return;}export function main(): void {}

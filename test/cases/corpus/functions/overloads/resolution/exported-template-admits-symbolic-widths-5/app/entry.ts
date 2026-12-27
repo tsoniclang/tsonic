@@ -1,0 +1,1 @@
+import {offset} from "./library.js";const first=offset<1>();const second=offset<5>();export function main(): void {}

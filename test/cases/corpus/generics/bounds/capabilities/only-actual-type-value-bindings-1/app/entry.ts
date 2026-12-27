@@ -1,0 +1,1 @@
+import {type Duplicate as Can,duplicate as clone} from "./traits.js";class Token implements Can{}function take(x:Token):Token{return clone(x);}export function main(): void {}

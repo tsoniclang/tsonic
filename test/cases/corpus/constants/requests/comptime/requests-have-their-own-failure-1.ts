@@ -1,0 +1,1 @@
+const fault=true||comptime(1/0===0);export function main(): void {}

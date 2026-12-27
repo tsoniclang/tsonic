@@ -1,0 +1,1 @@
+interface I { f(a: int32): void; f(a: string): void; }

@@ -1,0 +1,1 @@
+export async function run<T extends Movable>(items: owned<AsyncSequence<T>>): Task<void> { for await (const item of move(items)) {} }

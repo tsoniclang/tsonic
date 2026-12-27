@@ -1,0 +1,1 @@
+function value():int16{return -0o100_000;}export function main(): void {}

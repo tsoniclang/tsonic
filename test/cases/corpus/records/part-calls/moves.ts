@@ -1,0 +1,1 @@
+export function run(): int32 { let f = () => 1; let g = () => 2; const [a, b] = [move(f), move(g)]; return a() + b(); }

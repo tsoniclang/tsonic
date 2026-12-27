@@ -1,0 +1,1 @@
+export function run(): void { const value = comptime([new Error("a"), new Error("b")][1]); }

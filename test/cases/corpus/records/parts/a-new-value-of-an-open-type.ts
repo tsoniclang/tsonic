@@ -1,0 +1,1 @@
+export function run<T extends { a: int32 }>(p: owned<T>): int32 { const { a } = move(p); return a; }

@@ -1,0 +1,2 @@
+function f<T extends int32 | float64, U extends int32 | int8>(x: T | U): string { switch (x) { case is<int32>: return "i"; case is<float64>: return "f"; case is<int8>: return "b"; } }
+export function run(): string { return f<float64, int8>(1.5) + f<float64, int8>(int8(2)); }

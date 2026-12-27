@@ -1,0 +1,1 @@
+function loop<T>(){comptime(loop<T>())}function run(){loop<int32>();for(const q of[2]){loop<string>()}}export function main():void{}

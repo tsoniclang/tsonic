@@ -1,0 +1,1 @@
+interface Equal{compare(other:this):boolean;}function store(x:Equal):void{}export function main(): void {}

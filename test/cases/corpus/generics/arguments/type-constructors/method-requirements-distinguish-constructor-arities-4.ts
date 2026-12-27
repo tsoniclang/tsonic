@@ -1,0 +1,1 @@
+class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Apply<F extends typefn<2>,T,U>=F<U,T>;type Out=Apply<Pair,int32,boolean>;export function main(): void {}

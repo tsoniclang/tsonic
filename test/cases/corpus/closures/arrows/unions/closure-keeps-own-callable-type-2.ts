@@ -1,0 +1,1 @@
+function run():void{const callback:null|((n:int32)=>int32)=x=>x;}export function main(): void {}

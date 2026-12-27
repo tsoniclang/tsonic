@@ -1,0 +1,1 @@
+export function f(a: int32[two]): void {}

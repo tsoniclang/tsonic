@@ -1,0 +1,1 @@
+class A { @drop @drop close(this: mut<A>): void {} }export function main(): void {}

@@ -1,0 +1,1 @@
+export function run(): int32 { let n = 0; let f = (x: int32) => { n += x; }; f(3); f(4); return n; }

@@ -1,0 +1,1 @@
+export class A { n: int64; constructor() { this.n = 1; } }

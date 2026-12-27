@@ -1,0 +1,1 @@
+import {A as Label} from "./types.js"; function name(a:Label):string {return a.name;}export function main():void { name(new Label("a")); }

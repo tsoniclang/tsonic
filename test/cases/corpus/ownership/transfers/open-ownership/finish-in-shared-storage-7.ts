@@ -1,0 +1,1 @@
+export function f<T>(a: owned<Shared<T>>, b: owned<Weak<T>>, c: owned<Mutex<T>>): void { }

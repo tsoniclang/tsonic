@@ -1,0 +1,1 @@
+export function run(): string { return new Error("a").message; }

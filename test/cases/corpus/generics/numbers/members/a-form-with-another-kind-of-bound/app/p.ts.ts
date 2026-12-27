@@ -1,0 +1,1 @@
+export function f<T extends Copyable>(x: T): T { return x; }

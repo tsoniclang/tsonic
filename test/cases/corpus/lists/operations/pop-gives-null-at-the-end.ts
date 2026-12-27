@@ -1,0 +1,1 @@
+export function run(a: mut<string[]>): string { const last = a.pop(); return last === null ? "none" : move(last); }

@@ -1,0 +1,1 @@
+class Packet { value:int32; constructor(){this.value=1;} }class Safe{constructor(value:int32){value+1;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Safe(input);item.value=before;}export function main(): void {}

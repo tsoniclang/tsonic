@@ -1,0 +1,1 @@
+export class C { constructor() {} equals(other: C) { return true; } }

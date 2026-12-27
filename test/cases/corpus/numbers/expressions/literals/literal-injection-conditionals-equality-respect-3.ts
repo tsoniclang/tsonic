@@ -1,0 +1,1 @@
+export function caseOf(flag:boolean):int8{return flag ? -128 : (+127);}export function main(): void {}

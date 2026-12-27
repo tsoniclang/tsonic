@@ -1,0 +1,1 @@
+const q=f();function f():int32{return missing;}export function main(): void {}

@@ -1,0 +1,1 @@
+class Box{readonly data:int32;constructor(flag:boolean){if(flag){this.data=1;}else{this.data=2;return;}this.read();}read():int32{return this.data;}}export function main(): void {}

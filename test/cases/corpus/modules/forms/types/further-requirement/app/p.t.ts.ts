@@ -1,0 +1,1 @@
+export interface I { get(): int32; set(): void; }

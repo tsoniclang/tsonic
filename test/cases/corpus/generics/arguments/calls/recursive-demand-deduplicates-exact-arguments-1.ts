@@ -1,0 +1,1 @@
+function loop<T>():void{loop<T>();}function run():void{loop<int32>();loop<string>();}export function main(): void {}

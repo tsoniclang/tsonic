@@ -1,0 +1,1 @@
+function write(first:mut<int32|null>,second:int32):void{}function run(flag:boolean,input:owned<int32|null>,other:int32):void{if(input===null)write(input,(flag?input:other)??0);}export function main(): void {}

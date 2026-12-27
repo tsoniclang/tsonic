@@ -1,0 +1,1 @@
+function use():int32{return f<int32>(0);}function f<T>(n:int32):int32{return comptime(n);}export function main(): void {}

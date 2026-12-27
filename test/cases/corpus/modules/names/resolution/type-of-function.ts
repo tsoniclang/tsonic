@@ -1,0 +1,1 @@
+function width<T>(): uint32 { return 1; } function visit(): void { width<Missing>(); }

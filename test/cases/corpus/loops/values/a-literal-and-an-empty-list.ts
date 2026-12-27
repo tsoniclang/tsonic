@@ -1,0 +1,1 @@
+export function run(): int32 { let sum: int32 = 0; const none: int32[] = []; for (const item of none) sum = item; for (const item of [1, 2, 3]) sum = sum + item; return sum; }

@@ -1,0 +1,1 @@
+export function run(n: int32): int32 { const p = { x: n, done: true }; return p.done ? p.x + 1 : 0; }

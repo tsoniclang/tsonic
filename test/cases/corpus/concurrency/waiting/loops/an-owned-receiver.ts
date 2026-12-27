@@ -1,0 +1,2 @@
+class B { items: int32[]; constructor() { this.items = [1, 2]; } *all(this: owned<B>): Sequence<int32> { for (const n of this.items) { yield 3; yield n; } } }
+export function run(): int32 { let all: int32 = 0; for (const n of new B().all()) all = all * 10 + n; return all; }

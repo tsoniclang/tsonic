@@ -1,0 +1,3 @@
+function put(a:mut<int32>,v:int32):void{a=v;}
+function inc(n:int32):int32{return n+1;}
+export function run():int32{const m=new Mutex<int32>(3);using g=m.lock();put(g.value,inc(g.value));return g.value;}

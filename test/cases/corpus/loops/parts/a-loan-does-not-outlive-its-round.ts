@@ -1,0 +1,2 @@
+class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }
+export function run(): int32 { let rows: { box: Box }[] = [{ box: new Box(1) }]; for (const { box } of rows) { rows.add({ box: new Box(2) }); if (box.n === 1) return 1; } return 0; }

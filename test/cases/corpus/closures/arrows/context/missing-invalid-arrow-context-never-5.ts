@@ -1,0 +1,1 @@
+export function main():void{const value = (input: void): int8 => 17;}

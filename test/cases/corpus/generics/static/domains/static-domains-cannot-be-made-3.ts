@@ -1,0 +1,1 @@
+type Identity<T>=T;type Float=float32;type Text=string;class Token{} type FloatDomain=Identity<Float>;type TextDomain=Identity<Text>;type AggregateDomain=Identity<Token>;function bad<N extends comptime<AggregateDomain>>():void{}export function main(): void {}

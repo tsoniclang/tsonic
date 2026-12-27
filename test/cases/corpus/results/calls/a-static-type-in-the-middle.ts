@@ -1,0 +1,2 @@
+function deep<T extends ImplicitlyCopyable, U>(x: T, y: U[], n: int32): uint32 { if (n === 0) return y.count; const other: T[] = [x, x]; return deep<T>(x, other, n - 1); }
+export function run(n: int32): uint32 { const start: string[] = ["a"]; return deep(1, start, n); }

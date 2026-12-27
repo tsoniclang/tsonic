@@ -1,0 +1,1 @@
+export function run(x: float64): int32 { switch (x) { case 0.5: return 1; case 0: return 2; case -2.25: return 3; default: return 4; } }

@@ -1,0 +1,1 @@
+class Pixel { red: int32; constructor(red: int32) { this.red = red; } }function f():void {new Pixel();}export function main(): void {}

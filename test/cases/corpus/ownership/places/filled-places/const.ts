@@ -1,0 +1,1 @@
+export function run(): int32 { const x: int32 | null = null; x ??= 2; return 1; }

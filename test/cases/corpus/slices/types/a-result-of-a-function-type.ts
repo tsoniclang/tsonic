@@ -1,0 +1,1 @@
+export function run(make: () => Slice<int32>): void {}

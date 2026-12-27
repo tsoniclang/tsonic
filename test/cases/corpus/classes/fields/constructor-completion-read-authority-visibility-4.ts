@@ -1,0 +1,1 @@
+class A {x:boolean; constructor(){this.x=this.x;} }export function main(): void {}

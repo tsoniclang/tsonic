@@ -1,0 +1,2 @@
+import { join, under, Log } from "native";
+export function f(l: string[]): void { const a = new Log("a"); const b = new Log("a", "b", "c"); const c = Log.of(...l); a.add(1); b.add(1, "x", "y"); c.add(2, ...l); Log.of(); new Log("a", ...l); }

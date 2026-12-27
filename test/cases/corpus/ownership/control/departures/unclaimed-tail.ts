@@ -1,0 +1,1 @@
+export function run(s: string): string { let xs: string[] = [s + "a", s + "b"]; const [first] = move(xs); return first; }

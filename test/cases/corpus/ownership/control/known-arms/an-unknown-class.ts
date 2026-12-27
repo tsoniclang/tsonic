@@ -1,0 +1,1 @@
+export function run<T>(x: owned<T | string[]>, then: (value: owned<T>) => void): void { if (is<string[]>(x)) return; then(move(x)); }

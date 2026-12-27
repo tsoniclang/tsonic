@@ -1,0 +1,2 @@
+class Token{id:int32;constructor(id:int32){this.id=id;}finish(this:owned<Token>):Token{return move(this);}}
+export function run():int32{let value=new Token(4);const same=move(value).finish();value=new Token(5);return same.id*10+value.id;}

@@ -1,0 +1,1 @@
+import { each, sync, At } from "./native"; export function run(): void { each(i => { if (i.group === 0) sync(); }); }

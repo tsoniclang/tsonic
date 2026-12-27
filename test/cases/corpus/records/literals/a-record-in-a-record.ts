@@ -1,0 +1,1 @@
+export function run(n: int32): int32 { const p = { inner: { x: n }, y: 1 }; return p.inner.x + p.y; }

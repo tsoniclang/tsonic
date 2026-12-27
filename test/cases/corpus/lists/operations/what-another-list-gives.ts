@@ -1,0 +1,1 @@
+export function run(a: mut<int32[]>, b: mut<int32[]>): void { a.add(b.remove(0)); a.add(a.remove(0)); }

@@ -1,0 +1,2 @@
+function down<T>(x: T): int32 { if (has<{ v: { v: { v: int32 } } }>(x)) return 1 + down(x.v); if (has<{ v: { v: int32 } }>(x)) return 10 + down(x.v); if (has<{ v: int32 }>(x)) return 100 + down(x.v); return 1000; }
+export function run(): int32 { return down({ v: { v: { v: 5 } } }); }

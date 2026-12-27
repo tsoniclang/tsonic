@@ -1,0 +1,1 @@
+function move(value:int32):int32{return value;}export function use(value:int32):int32{return move(value);}export function main(): void {}

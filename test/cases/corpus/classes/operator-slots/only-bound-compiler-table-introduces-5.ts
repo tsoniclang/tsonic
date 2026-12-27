@@ -1,0 +1,1 @@
+class Cell { private static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main(): void {}

@@ -1,0 +1,1 @@
+export type Value = int32; export function evaluate(x: int32): Value { return x + 1; }

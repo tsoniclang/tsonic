@@ -1,0 +1,1 @@
+export const v: int32 = 1;

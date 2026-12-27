@@ -1,0 +1,1 @@
+export function run(): string { return `\`\${x}\\ $ {} $x \u{1F600}\n`; }

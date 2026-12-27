@@ -1,0 +1,1 @@
+export declare function same<T>(x: owned<T>): T;

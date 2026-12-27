@@ -1,0 +1,1 @@
+export function main():void{const width:uint32=8;let n:uint8=1;n<<=copy(width);}

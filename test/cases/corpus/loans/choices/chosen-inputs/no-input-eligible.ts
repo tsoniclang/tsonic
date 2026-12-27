@@ -1,0 +1,1 @@
+function none(x:owned<string>):borrow<string>{return x;}

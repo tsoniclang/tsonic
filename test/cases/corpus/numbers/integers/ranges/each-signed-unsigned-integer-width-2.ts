@@ -1,0 +1,1 @@
+function value():int8{return -127;}export function main(): void {}

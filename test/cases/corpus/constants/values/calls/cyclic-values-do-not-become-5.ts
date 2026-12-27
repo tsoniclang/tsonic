@@ -1,0 +1,1 @@
+function f():int32{return comptime(f());}export function main(): void {}

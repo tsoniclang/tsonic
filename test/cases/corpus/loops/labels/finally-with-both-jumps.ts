@@ -1,0 +1,1 @@
+export function run(): int32 { let n: int32 = 0; let m: int32 = 0; a: while (n < 4) { while (true) { n += 1; try { if (n === 1) continue; if (n === 2) continue a; break a; } finally { m = m * 10 + n; } } } return m; }

@@ -1,0 +1,1 @@
+export * from "./q.ts"; export const n: int32 = 1;

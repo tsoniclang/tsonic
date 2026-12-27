@@ -1,0 +1,1 @@
+export function f(a: int32): int32 { let n = a; let m = 1; let k = (): void => { n += m; m += 1; }; for (let i = 0; i < 3; i += 1) k(); return n * 10 + m; }

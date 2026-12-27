@@ -77,6 +77,8 @@ export function checkFolders(roots: string[]): void {
         for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
             if (!item.isFile()) continue;
             const folder = item.parentPath.replaceAll("\\", "/");
+            // The programs of one file of cases stand together, however many they are.
+            if (folder.startsWith("test/cases/corpus/") && item.name.endsWith(".ts")) continue;
             const files = byFolder.get(folder) ?? new Set<string>();
             files.add(item.name);
             byFolder.set(folder, files);

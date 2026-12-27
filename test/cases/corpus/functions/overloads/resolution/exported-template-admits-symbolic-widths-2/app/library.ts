@@ -1,0 +1,1 @@
+export function offset<N extends comptime<uint32>>():int32{return comptime(float32(1) << N);}

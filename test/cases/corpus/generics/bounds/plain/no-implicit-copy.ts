@@ -1,0 +1,1 @@
+function identity<T extends Plain>(value:T):T{return value;}export function main(): void {}

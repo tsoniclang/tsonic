@@ -1,0 +1,1 @@
+function run(): int32 { const b: boolean = comptime({ b: "x" }); return b ? 1 : 2; }

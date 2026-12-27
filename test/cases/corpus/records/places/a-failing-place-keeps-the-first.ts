@@ -1,0 +1,1 @@
+export function run(): int32 { let a = 1; let xs: int32[] = []; try { [a, xs[3]] = [5, 6]; } catch (error) { return a; } return 0; }

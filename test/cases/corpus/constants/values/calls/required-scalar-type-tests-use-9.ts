@@ -1,0 +1,1 @@
+const out=is<null>(null);export function main(): void {}

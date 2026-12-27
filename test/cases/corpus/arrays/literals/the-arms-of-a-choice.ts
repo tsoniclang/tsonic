@@ -1,0 +1,1 @@
+export function run(b: boolean): uint64[1] { return b ? [1] : [2]; }

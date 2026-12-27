@@ -1,4 +1,5 @@
 import { textOf as libraryText } from "../../bootstrap/statements.mjs";
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { boundary } from "./boundary.mjs";
 import { excerpt, positioned, textOf } from "./text.mjs";
@@ -95,14 +96,33 @@ function checkCase(name, content) {
     }
 }
 
+const plain = text => typeof text === "string" || Array.isArray(text);
+
+// A program stands in a file of its own: `<file>/<name>.ts` for a source, `<file>/<name>/<instance>/<module>.ts` for a module.
+// One with repeated parts, with bytes that are no text or with two modules of one name stays in the JSON file.
+function withPrograms(folder, file, content) {
+    const read = path => readFileSync(new URL(file + "/" + content.name + path + ".ts", folder), "utf8");
+    if (content.modules === undefined) {
+        if (folder === corpus && plain(content.source)) complain(content.name, "a program belongs in its file");
+        return content.source === undefined ? { ...content, source: read("") } : content;
+    }
+    const keys = new Set(content.modules.map(row => row.instance + "/" + row.module));
+    const movable = keys.size > 0 && keys.size === content.modules.length && content.modules.every(row => plain(row.text));
+    if (folder === corpus && movable) complain(content.name, "a program belongs in its files");
+    const modules = content.modules.map(row => row.text === undefined && row.bytes === undefined && row.repeat === undefined
+        ? { ...row, text: read("/" + row.instance + "/" + row.module) } : row);
+    return { ...content, modules };
+}
+
 // All cases of a file with their full names.
 async function readRules(folder, file) {
     const names = new Set();
     const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
-    function read(content) {
-        const name = file + ":" + content.name;
+    function read(written) {
+        const name = file + ":" + written.name;
         if (names.has(name)) complain(name, "second case with this name");
         names.add(name);
+        const content = withPrograms(folder, file, written);
         checkCase(name, content);
         return { name, content };
     }
@@ -114,9 +134,17 @@ export async function readFileOfCases(folder, file) {
 }
 
 export async function corpusRules() {
-    const files = (await readdir(corpus, { recursive: true })).filter(path => path.endsWith(".json"))
-        .map(path => path.replaceAll("\\", "/").slice(0, -5)).sort();
-    return (await Promise.all(files.map(file => readRules(corpus, file)))).flat();
+    const paths = (await readdir(corpus, { recursive: true })).map(path => path.replaceAll("\\", "/"));
+    const files = paths.filter(path => path.endsWith(".json")).map(path => path.slice(0, -5)).sort();
+    const rules = (await Promise.all(files.map(file => readRules(corpus, file)))).flat();
+    // A program that no case names would never run.
+    const names = new Set(rules.flatMap(row => row.cases).map(({ name }) => name.replace(":", "/")));
+    for (const path of paths.filter(path => path.endsWith(".ts") && !path.endsWith(".tsonic.ts"))) {
+        const owner = files.find(file => path.startsWith(file + "/")) ?? "";
+        const name = path.slice(owner.length + 1).split("/")[0];
+        if (!names.has(owner + "/" + name.replace(/\.ts$/, ""))) complain(path, "no case has this program");
+    }
+    return rules;
 }
 
 // A choice is the name of a case, a file or a group. Without a choice all cases are read.

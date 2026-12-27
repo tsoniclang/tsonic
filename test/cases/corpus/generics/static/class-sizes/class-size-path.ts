@@ -1,0 +1,2 @@
+class Ring<N extends comptime<uint32>>  { static readonly dimensions = { shape: { width: N + 1 } }; make(): int32[Ring.dimensions.shape.width] { return new int32[Ring.dimensions.shape.width](); } }
+export function run(): uint32 { const a: int32[5] = new Ring<4>().make(); let total: uint32 = 0; for (const x of a) total += 1; return total; }

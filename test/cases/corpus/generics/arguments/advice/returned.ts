@@ -1,0 +1,1 @@
+export function f<T>(items: Slice<T>): T { return items[0]; }

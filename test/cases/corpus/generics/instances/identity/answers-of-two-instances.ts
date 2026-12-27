@@ -1,0 +1,2 @@
+class Example<T>{matches(value:T):boolean{return is<string>(value);}}
+export function run():int32{const a=new Example<string>();const b=new Example<int32>();return (a.matches("first")?1:0)*10+(b.matches(42)?1:0);}

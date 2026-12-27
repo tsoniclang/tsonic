@@ -1,0 +1,1 @@
+type A<T> = Box<T>; type Fail = A<void>;class Box<T>{value:T;constructor(){this.value=fail();}}function fail():never{return fail();}export function main(): void {}

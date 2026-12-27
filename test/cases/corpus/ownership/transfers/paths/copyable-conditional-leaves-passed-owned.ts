@@ -1,0 +1,1 @@
+function choose(flag:boolean,left:int32,right:int32):void{accept(flag?left:right);}function accept(value:owned<int32>):void{}export function main(): void {}

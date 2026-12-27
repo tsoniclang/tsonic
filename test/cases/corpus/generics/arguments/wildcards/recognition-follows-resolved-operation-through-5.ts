@@ -1,0 +1,1 @@
+class Pair<A,B>{} type Bad=Pair<_,string>;export function main(): void {}

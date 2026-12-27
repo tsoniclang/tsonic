@@ -1,0 +1,1 @@
+function g(n: int32): int32 { return n; } export function f(n: int32): int32 { return comptime(g(n)); }

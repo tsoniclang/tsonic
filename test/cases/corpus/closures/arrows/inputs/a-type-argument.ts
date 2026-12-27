@@ -1,0 +1,2 @@
+function each<T extends ImplicitlyCopyable>(x: T, call: (n: T, m: T) => origins<T, n | m>): origins<T, x> { return call(x, x); }
+export function run(): int32 { return each<int32>(3, n => n + 1) + each(4, () => 5); }

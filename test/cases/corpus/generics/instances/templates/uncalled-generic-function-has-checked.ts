@@ -1,0 +1,1 @@
+type T = string; type Callback<V> = (value:V)=>void; export function accept<T,U>(consume: Callback<T>, other: U, T: T):void {}function keep(input:T):void {}export function main(): void {}function unused<T>():void {}

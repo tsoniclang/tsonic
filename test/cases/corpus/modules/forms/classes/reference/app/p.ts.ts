@@ -1,0 +1,1 @@
+@reference export class A { constructor() {} }

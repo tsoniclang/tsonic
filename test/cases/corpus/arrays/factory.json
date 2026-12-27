@@ -3,103 +3,31 @@
     {
       "rule": "the selected factory returns the exact bounded index or absence, even for a known miss",
       "cases": [
+        { "name": "selected-factory-returns-exact-bounded", "accepted": true },
         {
-          "name": "selected-factory-returns-exact-bounded",
-          "source": [
-            "const width:uint32=4;",
-            "function forward<N extends comptime<uint32>>(value:uint32):Index<N>|null{return Index.from<N>(value);}",
-            "function run(value:uint32):void{",
-            "    Index.from<4>(4);",
-            "    Index.from<0>(0);",
-            "    Index.from<width>(value);",
-            "    forward<4>(value);",
-            "}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "a-generic-index-selects-the-bounded-cell",
-          "source": [
-            "function index<N extends comptime<uint32>>(n: uint32): Index<N> | null { return Index.from<N>(n); }",
-            "export function run(n: uint32): int32 {",
-            "    const values: int32[4] = [3, 7, 9, 12];",
-            "    const slot = index<4>(n);",
-            "    if (slot === null) return -1;",
-            "    return values[slot];",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [
-            {"call": "run", "with": [3], "gives": 12},
-            {"call": "run", "with": [4], "gives": -1},
-            {"call": "run", "with": [0], "gives": 3}
-          ]
+          "name": "a-generic-index-selects-the-bounded-cell", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 12 }, { "call": "run", "with": [4], "gives": -1 }, { "call": "run", "with": [0], "gives": 3 }]
         }
       ]
     },
     {
       "rule": "the actual value receiver selects a factory, including through grouping; parameter shadowing wins",
       "cases": [
+        { "name": "actual-value-receiver-selects-factory", "accepted": true },
         {
-          "name": "actual-value-receiver-selects-factory",
-          "source": [
-            "class Local{from<N extends comptime<uint32>>(input:uint32):boolean{return true;}}",
-            "function shadow(Index:Local):boolean{return Index.from<2>(0);}",
-            "function group():void{const size:uint32=2;((Index).from)<size>(1);}export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "bound-of-the-factory",
-          "source": [
-            "export function inside(value:uint32):boolean{return Index.from<4>(value)!==null;}",
-            "export function none(value:uint32):boolean{return Index.from<0>(value)!==null;}"
-          ],
-          "library": true,
-          "accepted": ["inside", "none"],
-          "calls": [
-            { "call": "inside", "with": [3], "gives": true },
-            { "call": "inside", "with": [4], "gives": false },
-            { "call": "none", "with": [0], "gives": false }
-          ]
+          "name": "bound-of-the-factory", "library": true, "accepted": ["inside", "none"],
+          "calls": [{ "call": "inside", "with": [3], "gives": true }, { "call": "inside", "with": [4], "gives": false }, { "call": "none", "with": [0], "gives": false }]
         }
       ]
     },
     {
       "rule": "a checked factory holds only its actual read input against other live accesses",
       "cases": [
+        { "name": "checked-factory-holds-only-actual-1", "accepted": true },
+        { "name": "checked-factory-holds-only-actual-2", "accepted": [] },
         {
-          "name": "checked-factory-holds-only-actual-1",
-          "source": "function touch(first:mut<uint32>,second:Index<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Index.from<2>(0));}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "checked-factory-holds-only-actual-2",
-          "source": "function touch(first:mut<uint32>,second:Index<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Index.from<2>(value));}export function main(): void {}",
-          "accepted": []
-        },
-        {
-          "name": "checked-factory-holds-actual-read-only",
-          "library": true,
-          "source": [
-            "function touch(first: mut<uint32>, second: Index<2> | null): uint32 {",
-            "    first += 1;",
-            "    if (second === null) return first;",
-            "    const numbers: uint32[2] = [3, 7];",
-            "    return 10 * first + numbers[second];",
-            "}",
-            "export function run(input: uint32): uint32 {",
-            "    let value: uint32 = 5;",
-            "    return touch(value, Index.from<2>(input));",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [
-            {"call": "run", "with": [0], "gives": 63},
-            {"call": "run", "with": [1], "gives": 67},
-            {"call": "run", "with": [2], "gives": 6}
-          ]
+          "name": "checked-factory-holds-actual-read-only", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 63 }, { "call": "run", "with": [1], "gives": 67 }, { "call": "run", "with": [2], "gives": 6 }]
         }
       ]
     },
@@ -108,97 +36,46 @@
       "cases": [
         {
           "name": "ordinary-integer-different-bound-missing-1",
-          "source": "function run(input:uint32):Index<4>|null{return Index.from<3>(input);}export function main(): void {}",
-          "refused": [
-            { "code": "BODY02", "at": "Index.from<3>(input)", "start": 48, "end": 68, "related": [{ "at": "Index<4>|null", "start": 27, "end": 40 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "Index.from<3>(input)", "start": 48, "end": 68, "related": [{ "at": "Index<4>|null", "start": 27, "end": 40 }] }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-2",
-          "source": "function run(input:uint32):Index<4>{return Index.from<4>(input);}export function main(): void {}",
-          "refused": [
-            { "code": "BODY02", "at": "Index.from<4>(input)", "start": 43, "end": 63, "related": [{ "at": "Index<4>", "start": 27, "end": 35 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "Index.from<4>(input)", "start": 43, "end": 63, "related": [{ "at": "Index<4>", "start": 27, "end": 35 }] }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-3",
-          "source": "function run(input:int32):Index<4>|null{return Index.from<4>(input);}export function main(): void {}",
-          "refused": [
-            { "code": "CALL03", "at": "input", "start": 61, "end": 66, "related": [{ "at": "Index.from", "start": 47, "end": 57 }] }
-          ]
+          "refused": [{ "code": "CALL03", "at": "input", "start": 61, "end": 66, "related": [{ "at": "Index.from", "start": 47, "end": 57 }] }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-4",
-          "source": "function run(input:uint32):Index<4>|null{return Index.from<4>(input,input);}export function main(): void {}",
-          "refused": [
-            { "code": "CALL02", "at": "Index.from<4>(input,input)", "start": 48, "end": 74, "related": [{ "at": "Index.from", "start": 48, "end": 58 }] }
-          ]
+          "refused": [{ "code": "CALL02", "at": "Index.from<4>(input,input)", "start": 48, "end": 74, "related": [{ "at": "Index.from", "start": 48, "end": 58 }] }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-5",
-          "source": "function run(input:uint32):Index<4>|null{return Index.from<4>();}export function main(): void {}",
-          "refused": [
-            { "code": "CALL02", "at": "Index.from<4>()", "start": 48, "end": 63, "related": [{ "at": "Index.from", "start": 48, "end": 58 }] }
-          ]
+          "refused": [{ "code": "CALL02", "at": "Index.from<4>()", "start": 48, "end": 63, "related": [{ "at": "Index.from", "start": 48, "end": 58 }] }]
         },
+        { "name": "ordinary-integer-different-bound-missing-6", "refused": [{ "code": "SIG03", "at": "<4,5>", "start": 58, "end": 63 }] },
         {
-          "name": "ordinary-integer-different-bound-missing-6",
-          "source": "function run(input:uint32):Index<4>|null{return Index.from<4,5>(input);}export function main(): void {}",
-          "refused": [{ "code": "SIG03", "at": "<4,5>", "start": 58, "end": 63 }]
-        },
-        {
-          "name": "ordinary-integer-different-bound-missing-7",
-          "source": "function run(input:uint32):Index<4>|null{return Index.from(input);}export function main(): void {}",
-          "refused": [{ "code": "SIG03", "at": "Index.from", "start": 48, "end": 58 }]
+          "name": "ordinary-integer-different-bound-missing-7", "refused": [{ "code": "SIG03", "at": "Index.from", "start": 48, "end": 58 }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-8",
-          "source": "function run(input:uint32):Index<4>|null{return Index.from<input>(input);}export function main(): void {}",
-          "refused": [{"code":"CONST03","at":"input","start":59,"end":64,"reason":"A parameter gets its value when the program runs.","related":[]}]
+          "refused": [{ "code": "CONST03", "at": "input", "start": 59, "end": 64, "reason": "A parameter gets its value when the program runs.", "related": [] }]
         },
-        {
-          "name": "ordinary-integer-different-bound-missing-9",
-          "source": "function run(input:uint32):Index<4>|null{return new Index<4>();}export function main(): void {}",
-          "refused": [{ "code": "CALL05", "at": "Index", "start": 52, "end": 57 }]
-        },
+        { "name": "ordinary-integer-different-bound-missing-9", "refused": [{ "code": "CALL05", "at": "Index", "start": 52, "end": 57 }] },
         {
           "name": "ordinary-integer-different-bound-missing-10",
-          "source": "function run(input:uint32):Index<4>{return input;}export function main(): void {}",
-          "refused": [
-            { "code": "BODY02", "at": "input", "start": 43, "end": 48, "related": [{ "at": "Index<4>", "start": 27, "end": 35 }] }
-          ]
+          "refused": [{ "code": "BODY02", "at": "input", "start": 43, "end": 48, "related": [{ "at": "Index<4>", "start": 27, "end": 35 }] }]
         }
       ]
     },
     {
       "rule": "an array of nullable owners starts with null in each slot while a nonempty array of lists needs its elements",
       "cases": [
+        { "name": "fixed-array-null-owner-start", "library": true, "accepted": ["read"], "calls": [{ "call": "read", "gives": true }] },
         {
-          "name": "fixed-array-null-owner-start",
-          "library": true,
-          "source": [
-            "type Item = int32[] | null;",
-            "export function read(): boolean {",
-            "    let a = new Item[2]();",
-            "    if (a[0] !== null || a[1] !== null) return false;",
-            "    let value: int32[] = [4];",
-            "    a[0] = move(value);",
-            "    return a[0] !== null && a[1] === null;",
-            "}"
-          ],
-          "accepted": ["read"],
-          "calls": [{"call": "read", "gives": true}]
-        },
-        {
-          "name": "fixed-array-null-owner-start-refused",
-          "library": true,
-          "source": [
-            "type Item = int32[];",
-            "export function read(): void { new Item[2](); }"
-          ],
-          "refused": [
-            {"code": "CALL02", "at": "new Item[2]()", "start": 52, "end": 65, "expected": 2, "actual": 0}
-          ]
+          "name": "fixed-array-null-owner-start-refused", "library": true,
+          "refused": [{ "code": "CALL02", "at": "new Item[2]()", "start": 52, "end": 65, "expected": 2, "actual": 0 }]
         }
       ]
     }

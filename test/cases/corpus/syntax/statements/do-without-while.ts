@@ -1,0 +1,1 @@
+function run(): void { do {} until (false); }

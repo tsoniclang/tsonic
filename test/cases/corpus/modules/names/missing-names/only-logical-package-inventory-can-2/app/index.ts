@@ -1,0 +1,1 @@
+import { evaluate } from "./../index.js"; export function main(): void {}

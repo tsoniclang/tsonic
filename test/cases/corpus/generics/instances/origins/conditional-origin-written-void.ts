@@ -1,0 +1,1 @@
+function f(n:int32):origins<void,n>{}

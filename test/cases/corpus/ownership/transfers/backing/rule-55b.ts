@@ -1,0 +1,1 @@
+export function run(n: mut<int32>): void { let f = move(() => { n++; }); f(); }

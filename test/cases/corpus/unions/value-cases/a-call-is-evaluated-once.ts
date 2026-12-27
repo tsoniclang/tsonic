@@ -1,0 +1,2 @@
+class Counter { n: int32; constructor() { this.n = 0; } next(this: mut<Counter>): int32 { this.n += 1; return this.n; } }
+export function run(): int32 { let c = new Counter(); let r = 0; switch (c.next()) { case 3: r = 30; case 2: r = 20; case 1: r = 10; default: r = 90; } return r + c.n; }

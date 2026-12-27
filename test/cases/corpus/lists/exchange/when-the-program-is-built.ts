@@ -1,0 +1,1 @@
+function sorted(): int32 { let a: int32[] = [2, 1]; if (a[0] > a[1]) a.exchange(0, 1); return a[0] * 10 + a[1]; } export function run(): int32 { return comptime(sorted()); }

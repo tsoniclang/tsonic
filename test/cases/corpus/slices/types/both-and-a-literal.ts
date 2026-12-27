@@ -1,0 +1,2 @@
+function total(data: Slice<int32>): int32 { let sum: int32 = 0; for (const item of data) { sum += item; } return sum; }
+export function run(): int32 { const fixed: int32[3] = [1, 2, 3]; const list: int32[] = [10, 20]; return total(fixed) + total(list) + total([100, 200]) + total([]); }

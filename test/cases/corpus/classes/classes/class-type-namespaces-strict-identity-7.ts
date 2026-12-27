@@ -1,0 +1,1 @@
+class Box {} type T = Box<boolean>;export function main(): void {}

@@ -1,0 +1,1 @@
+function read(values:int32[4],index:int32):int32{return values[index];}export function main(): void {}

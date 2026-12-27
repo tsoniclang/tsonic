@@ -1,0 +1,1 @@
+declare class A { static readonly size: int32 = 1; }

@@ -1,0 +1,1 @@
+export function f(b: boolean): boolean { return (b ? 1 : 0) | 2; }

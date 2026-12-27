@@ -1,0 +1,1 @@
+function make(type: TypeAst): TypeAst { if (is<ListType>(type)) return new ListType(type.element); throw new Error("no list"); }

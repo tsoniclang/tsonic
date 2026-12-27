@@ -1,0 +1,1 @@
+export declare function read(x: boolean): boolean;

@@ -1,0 +1,1 @@
+function value():int16|uint16{return 3;}export function main(): void {}

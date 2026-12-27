@@ -1,0 +1,1 @@
+export function run(items: mut<int32[]>): void { for (let i: uint32 = 0; i < items.count; i += 1) items[i] = items[i] + 1; }

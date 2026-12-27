@@ -1,0 +1,1 @@
+import { each } from "./native"; function touch<T>(x: T): void {} export function run(): void { each(i => touch(i)); each(j => touch(j + 1)); }

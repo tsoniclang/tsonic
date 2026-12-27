@@ -1,0 +1,2 @@
+class A { static *f(n: owned<int32>): Sequence<int32> { yield n; } static *f(n: owned<int32>, m: owned<int32>): Sequence<int32> { yield n; yield m; } }
+export function run(): int32 { let s: int32 = 0; for (const x of A.f(1)) s = s * 10 + x; for (const x of A.f(2, 3)) s = s * 10 + x; return s; }

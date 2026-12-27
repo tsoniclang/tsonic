@@ -1,0 +1,1 @@
+import { C } from "./b.ts"; import { make } from "./c.ts"; export function run(): int32 { const c: C = make(); return c.n; }

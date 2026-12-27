@@ -2,108 +2,30 @@
   "rules": [
     {
       "rule": "An abrupt argument ends evaluation before Unknown.from can wrap a value",
-      "cases": [
-        {
-          "name": "abrupt-argument",
-          "library": true,
-          "source": [
-            "function fail(): never { throw new Error(\"end\"); }",
-            "export function run(): int32 {",
-            "    try { const value = Unknown.from(fail()); }",
-            "    catch (e) { if (e.message === \"end\") return 1; }",
-            "    return 0;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1 }]
-        }
-      ]
+      "cases": [{ "name": "abrupt-argument", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }]
     },
     {
       "rule": "each question answers for its own kind and gives null for the others",
       "cases": [
         {
-          "name": "a-text",
-          "source": [
-            "export function text(): string | null { return Unknown.from(\"a\").asString(); }",
-            "export function truth(): boolean | null { return Unknown.from(\"true\").asBoolean(); }",
-            "export function number(): int32 | null { return Unknown.from(\"3\").asNumber<int32>(); }",
-            "export function absent(): boolean { return Unknown.from(\"\").isAbsent(); }"
-          ],
-          "library": true,
-          "accepted": ["text", "truth", "number", "absent"],
-          "calls": [
-            { "call": "text", "gives": "a", "evaluation": "CONST03" },
-            { "call": "truth", "gives": null, "evaluation": "CONST03" },
-            { "call": "number", "gives": null, "evaluation": "CONST03" },
-            { "call": "absent", "gives": false, "evaluation": "CONST03" }
-          ]
+          "name": "a-text", "library": true, "accepted": ["text", "truth", "number", "absent"],
+          "calls": [{ "call": "text", "gives": "a", "evaluation": "CONST03" }, { "call": "truth", "gives": null, "evaluation": "CONST03" }, { "call": "number", "gives": null, "evaluation": "CONST03" }, { "call": "absent", "gives": false, "evaluation": "CONST03" }]
         },
         {
-          "name": "a-truth-value",
-          "source": [
-            "export function text(): string | null { return Unknown.from(false).asString(); }",
-            "export function truth(): boolean | null { return Unknown.from(false).asBoolean(); }",
-            "export function number(): int32 | null { return Unknown.from(true).asNumber<int32>(); }",
-            "export function absent(): boolean { return Unknown.from(false).isAbsent(); }"
-          ],
-          "library": true,
-          "accepted": ["text", "truth", "number", "absent"],
-          "calls": [
-            { "call": "text", "gives": null, "evaluation": "CONST03" },
-            { "call": "truth", "gives": false, "evaluation": "CONST03" },
-            { "call": "number", "gives": null, "evaluation": "CONST03" },
-            { "call": "absent", "gives": false, "evaluation": "CONST03" }
-          ]
+          "name": "a-truth-value", "library": true, "accepted": ["text", "truth", "number", "absent"],
+          "calls": [{ "call": "text", "gives": null, "evaluation": "CONST03" }, { "call": "truth", "gives": false, "evaluation": "CONST03" }, { "call": "number", "gives": null, "evaluation": "CONST03" }, { "call": "absent", "gives": false, "evaluation": "CONST03" }]
         },
         {
-          "name": "a-number",
-          "source": [
-            "export function text(): string | null { return Unknown.from(0).asString(); }",
-            "export function truth(): boolean | null { return Unknown.from(0).asBoolean(); }",
-            "export function number(): int32 | null { return Unknown.from(0).asNumber<int32>(); }",
-            "export function absent(): boolean { return Unknown.from(0).isAbsent(); }"
-          ],
-          "library": true,
-          "accepted": ["text", "truth", "number", "absent"],
-          "calls": [
-            { "call": "text", "gives": null, "evaluation": "CONST03" },
-            { "call": "truth", "gives": null, "evaluation": "CONST03" },
-            { "call": "number", "gives": 0, "evaluation": "CONST03" },
-            { "call": "absent", "gives": false, "evaluation": "CONST03" }
-          ]
+          "name": "a-number", "library": true, "accepted": ["text", "truth", "number", "absent"],
+          "calls": [{ "call": "text", "gives": null, "evaluation": "CONST03" }, { "call": "truth", "gives": null, "evaluation": "CONST03" }, { "call": "number", "gives": 0, "evaluation": "CONST03" }, { "call": "absent", "gives": false, "evaluation": "CONST03" }]
         },
         {
-          "name": "no-value",
-          "source": [
-            "export function text(): string | null { return Unknown.from(null).asString(); }",
-            "export function truth(): boolean | null { return Unknown.from(null).asBoolean(); }",
-            "export function number(): int32 | null { return Unknown.from(undefined).asNumber<int32>(); }",
-            "export function absent(): boolean { return Unknown.from(null).isAbsent(); }"
-          ],
-          "library": true,
-          "accepted": ["text", "truth", "number", "absent"],
-          "calls": [
-            { "call": "text", "gives": null, "evaluation": "CONST03" },
-            { "call": "truth", "gives": null, "evaluation": "CONST03" },
-            { "call": "number", "gives": null, "evaluation": "CONST03" },
-            { "call": "absent", "gives": true, "evaluation": "CONST03" }
-          ]
+          "name": "no-value", "library": true, "accepted": ["text", "truth", "number", "absent"],
+          "calls": [{ "call": "text", "gives": null, "evaluation": "CONST03" }, { "call": "truth", "gives": null, "evaluation": "CONST03" }, { "call": "number", "gives": null, "evaluation": "CONST03" }, { "call": "absent", "gives": true, "evaluation": "CONST03" }]
         },
         {
-          "name": "computed-values",
-          "source": [
-            "export function text(a: string): string | null { return Unknown.from(`${a}!`).asString(); }",
-            "export function number(a: int32): int32 | null { return Unknown.from(checked(a + 1)).asNumber<int32>(); }",
-            "export function truth(a: int32): boolean | null { return Unknown.from(a > 1).asBoolean(); }"
-          ],
-          "library": true,
-          "accepted": ["text", "number", "truth"],
-          "calls": [
-            { "call": "text", "with": ["a"], "gives": "a!", "evaluation": "CONST03" },
-            { "call": "number", "with": [1], "gives": 2, "evaluation": "CONST03" },
-            { "call": "truth", "with": [2], "gives": true, "evaluation": "CONST03" }
-          ]
+          "name": "computed-values", "library": true, "accepted": ["text", "number", "truth"],
+          "calls": [{ "call": "text", "with": ["a"], "gives": "a!", "evaluation": "CONST03" }, { "call": "number", "with": [1], "gives": 2, "evaluation": "CONST03" }, { "call": "truth", "with": [2], "gives": true, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -111,15 +33,7 @@
       "rule": "a number is given only as a type that has exactly this number",
       "cases": [
         {
-          "name": "from-float64",
-          "source": [
-            "export function byte(a: float64): uint8 | null { return Unknown.from(a).asNumber<uint8>(); }",
-            "export function whole(a: float64): int32 | null { return Unknown.from(a).asNumber<int32>(); }",
-            "export function single(a: float64): float32 | null { return Unknown.from(a).asNumber<float32>(); }",
-            "export function same(a: float64): float64 | null { return Unknown.from(a).asNumber<float64>(); }"
-          ],
-          "library": true,
-          "accepted": ["byte", "whole", "single", "same"],
+          "name": "from-float64", "library": true, "accepted": ["byte", "whole", "single", "same"],
           "calls": [
             { "call": "byte", "with": [255], "gives": 255, "evaluation": "CONST03" },
             { "call": "byte", "with": [256], "gives": null, "evaluation": "CONST03" },
@@ -140,15 +54,7 @@
           ]
         },
         {
-          "name": "from-integers",
-          "source": [
-            "export function wide(a: int64): float64 | null { return Unknown.from(a).asNumber<float64>(); }",
-            "export function same(a: int64): int64 | null { return Unknown.from(a).asNumber<int64>(); }",
-            "export function unsigned(a: int64): uint64 | null { return Unknown.from(a).asNumber<uint64>(); }",
-            "export function small(a: uint64): int8 | null { return Unknown.from(a).asNumber<int8>(); }"
-          ],
-          "library": true,
-          "accepted": ["wide", "same", "unsigned", "small"],
+          "name": "from-integers", "library": true, "accepted": ["wide", "same", "unsigned", "small"],
           "calls": [
             { "call": "wide", "with": [{ "integer": "9007199254740992" }], "gives": 9007199254740992, "evaluation": "CONST03" },
             { "call": "wide", "with": [{ "integer": "9007199254740993" }], "gives": null, "evaluation": "CONST03" },
@@ -164,27 +70,11 @@
       "rule": "an Unknown is a value of its own beside null and string",
       "cases": [
         {
-          "name": "no-value-inside-is-present",
-          "source": [
-            "function pick(kind: int32): Unknown | null { return kind === 0 ? null : kind === 1 ? Unknown.from(null) : Unknown.from(\"a\"); }",
-            "export function kind(a: int32): string { const v = pick(a); if (v === null) return \"nothing\"; return v.isAbsent() ? \"absent\" : v.asString() ?? \"other\"; }"
-          ],
-          "library": true,
-          "accepted": ["kind"],
-          "calls": [
-            { "call": "kind", "with": [0], "gives": "nothing" },
-            { "call": "kind", "with": [1], "gives": "absent", "evaluation": "CONST03" },
-            { "call": "kind", "with": [2], "gives": "a", "evaluation": "CONST03" }
-          ]
+          "name": "no-value-inside-is-present", "library": true, "accepted": ["kind"],
+          "calls": [{ "call": "kind", "with": [0], "gives": "nothing" }, { "call": "kind", "with": [1], "gives": "absent", "evaluation": "CONST03" }, { "call": "kind", "with": [2], "gives": "a", "evaluation": "CONST03" }]
         },
         {
-          "name": "a-text-inside-is-not-the-string",
-          "source": [
-            "function pick(inside: boolean): Unknown | string { return inside ? Unknown.from(\"a\") : \"a\"; }",
-            "export function kind(inside: boolean): string { const v = pick(inside); return is<string>(v) ? \"text\" : \"unknown\"; }"
-          ],
-          "library": true,
-          "accepted": ["kind"],
+          "name": "a-text-inside-is-not-the-string", "library": true, "accepted": ["kind"],
           "calls": [{ "call": "kind", "with": [true], "gives": "unknown", "evaluation": "CONST03" }, { "call": "kind", "with": [false], "gives": "text" }]
         }
       ]
@@ -193,45 +83,12 @@
       "rule": "it is held and copied",
       "cases": [
         {
-          "name": "in-a-field-a-list-and-a-map",
-          "source": [
-            "class Row { value: Unknown; constructor(value: Unknown) { this.value = value; } }",
-            "export function all(): string {",
-            "    const row = new Row(Unknown.from(\"a\"));",
-            "    const list = [row.value, Unknown.from(2)];",
-            "    let map = new Map<string, Unknown>();",
-            "    map.set(\"k\", list[1]);",
-            "    const again = list[0];",
-            "    const number = map[\"k\"].asNumber<int32>();",
-            "    return `${again.asString() ?? \"none\"}${row.value.asString() ?? \"none\"}${number ?? 0}`;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["all"],
+          "name": "in-a-field-a-list-and-a-map", "library": true, "accepted": ["all"],
           "calls": [{ "call": "all", "gives": "aa2", "evaluation": "CONST03" }]
         },
-        {
-          "name": "replaced",
-          "source": "export function last(): int32 | null { let v = Unknown.from(\"a\"); v = Unknown.from(7); return v.asNumber<int32>(); }",
-          "library": true,
-          "accepted": ["last"],
-          "calls": [{ "call": "last", "gives": 7, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "in-a-shared",
-          "source": "export function f(v: Unknown): string | null { const s = new Shared<Unknown>(v); return s.value.asString(); }",
-          "library": true,
-          "accepted": ["f"]
-        },
-        {
-          "name": "a-class-of-the-program-with-this-name",
-          "source": [
-            "class Unknown { x: int32; constructor() { this.x = 1; } }",
-            "export function f(): int32 { return new Unknown().x; }"
-          ],
-          "library": true,
-          "accepted": ["f"]
-        }
+        { "name": "replaced", "library": true, "accepted": ["last"], "calls": [{ "call": "last", "gives": 7, "evaluation": "CONST03" }] },
+        { "name": "in-a-shared", "library": true, "accepted": ["f"] },
+        { "name": "a-class-of-the-program-with-this-name", "library": true, "accepted": ["f"] }
       ]
     }
   ]

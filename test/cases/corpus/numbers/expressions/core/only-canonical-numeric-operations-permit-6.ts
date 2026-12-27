@@ -1,0 +1,1 @@
+function f<T>(x:T):int32 {return int32(x);}export function main(): void {}

@@ -1,0 +1,1 @@
+import { base } from "./entry.js"; export const length=base+1;

@@ -1,521 +1,119 @@
 {
-  "rules": [
-    {
-      "rule": "integer and floating operators select one numeric domain and a separate result, never an implicit promotion",
-      "cases": [
-        {
-          "name": "checked-division-and-product-at-the-limits",
-          "source": [
-            "export function quotient(a: int32, b: int32): int32 {",
-            "    try { return checked(a / b); } catch { return 19; }",
-            "}",
-            "export function product(a: int32, b: int32): int32 {",
-            "    try { return checked(a * b); } catch { return 19; }",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["quotient", "product"],
-          "calls": [
-            { "call": "quotient", "with": [-2147483648, -1], "gives": 19 },
-            { "call": "quotient", "with": [-5, 2], "gives": -2 },
-            { "call": "quotient", "with": [12, 0], "gives": 19 },
-            { "call": "product", "with": [-2147483648, 1], "gives": -2147483648 },
-            { "call": "product", "with": [-2147483648, -1], "gives": 19 }
-          ]
-        },
-        {
-          "name": "integer-floating-operators-select-one-1",
-          "source": "export function pair(value:int8):int8{return 2 + value;}export function main(): void {}",
-          "library": true,
-          "accepted": ["pair", "main"],
-          "calls": [{ "call": "pair", "with": [127], "gives": -127 }]
-        },
-        {
-          "name": "integer-floating-operators-select-one-2",
-          "source": "export function pair(value:int8):int8{return 2 - value;}export function main(): void {}",
-          "library": true,
-          "accepted": ["pair", "main"],
-          "calls": [{ "call": "pair", "with": [-128], "gives": -126 }]
-        },
-        {
-          "name": "integer-floating-operators-select-one-3",
-          "source": "export function pair(value:int8):int8{return 2 * value;}export function main(): void {}",
-          "library": true,
-          "accepted": ["pair", "main"],
-          "calls": [{ "call": "pair", "with": [100], "gives": -56 }]
-        },
-        {
-          "name": "integer-floating-operators-select-one-4",
-          "source": "export function pair(value:int8):int8{return 2 / value;}export function main(): void {}",
-          "library": true,
-          "accepted": ["pair", "main"],
-          "calls": [
-            { "call": "pair", "with": [0], "throws": "Division by zero" },
-            { "call": "pair", "with": [-1], "gives": -2 },
-            { "call": "pair", "with": [3], "gives": 0 }
-          ]
-        },
-        {
-          "name": "integer-floating-operators-select-one-5",
-          "source": "function pair(value:int8):int8{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-6",
-          "source": "function pair(value:int8):int8{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-7",
-          "source": "function pair(value:int8):int8{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-8",
-          "source": "function pair(value:int8):int8{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-9",
-          "source": "function pair(value:int8):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-10",
-          "source": "function pair(value:int8):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-11",
-          "source": "function pair(value:int8):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-12",
-          "source": "function pair(value:int8):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-13",
-          "source": "function pair(value:uint8):uint8{return 2 + value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-14",
-          "source": "function pair(value:uint8):uint8{return 2 - value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-15",
-          "source": "function pair(value:uint8):uint8{return 2 * value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-16",
-          "source": "function pair(value:uint8):uint8{return 2 / value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-17",
-          "source": "function pair(value:uint8):uint8{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-18",
-          "source": "function pair(value:uint8):uint8{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-19",
-          "source": "function pair(value:uint8):uint8{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-20",
-          "source": "function pair(value:uint8):uint8{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-21",
-          "source": "function pair(value:uint8):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-22",
-          "source": "function pair(value:uint8):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-23",
-          "source": "function pair(value:uint8):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-24",
-          "source": "function pair(value:uint8):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-25",
-          "source": "function pair(value:int16):int16{return 2 + value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-26",
-          "source": "function pair(value:int16):int16{return 2 - value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-27",
-          "source": "function pair(value:int16):int16{return 2 * value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-28",
-          "source": "function pair(value:int16):int16{return 2 / value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-29",
-          "source": "function pair(value:int16):int16{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-30",
-          "source": "function pair(value:int16):int16{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-31",
-          "source": "function pair(value:int16):int16{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-32",
-          "source": "function pair(value:int16):int16{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-33",
-          "source": "function pair(value:int16):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-34",
-          "source": "function pair(value:int16):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-35",
-          "source": "function pair(value:int16):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-36",
-          "source": "function pair(value:int16):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-37",
-          "source": "function pair(value:uint16):uint16{return 2 + value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-38",
-          "source": "function pair(value:uint16):uint16{return 2 - value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-39",
-          "source": "function pair(value:uint16):uint16{return 2 * value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-40",
-          "source": "function pair(value:uint16):uint16{return 2 / value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-41",
-          "source": "function pair(value:uint16):uint16{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-42",
-          "source": "function pair(value:uint16):uint16{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-43",
-          "source": "function pair(value:uint16):uint16{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-44",
-          "source": "function pair(value:uint16):uint16{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-45",
-          "source": "function pair(value:uint16):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-46",
-          "source": "function pair(value:uint16):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-47",
-          "source": "function pair(value:uint16):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-48",
-          "source": "function pair(value:uint16):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-49",
-          "source": "function pair(value:int32):int32{return 2 + value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-50",
-          "source": "function pair(value:int32):int32{return 2 - value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-51",
-          "source": "function pair(value:int32):int32{return 2 * value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-52",
-          "source": "function pair(value:int32):int32{return 2 / value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-53",
-          "source": "function pair(value:int32):int32{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-54",
-          "source": "function pair(value:int32):int32{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-55",
-          "source": "function pair(value:int32):int32{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-56",
-          "source": "function pair(value:int32):int32{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-57",
-          "source": "function pair(value:int32):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-58",
-          "source": "function pair(value:int32):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-59",
-          "source": "function pair(value:int32):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-60",
-          "source": "function pair(value:int32):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-61",
-          "source": "function pair(value:uint32):uint32{return 2 + value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-62",
-          "source": "function pair(value:uint32):uint32{return 2 - value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-63",
-          "source": "function pair(value:uint32):uint32{return 2 * value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-64",
-          "source": "function pair(value:uint32):uint32{return 2 / value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-65",
-          "source": "function pair(value:uint32):uint32{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-66",
-          "source": "function pair(value:uint32):uint32{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-67",
-          "source": "function pair(value:uint32):uint32{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-68",
-          "source": "function pair(value:uint32):uint32{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-69",
-          "source": "function pair(value:uint32):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-70",
-          "source": "function pair(value:uint32):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-71",
-          "source": "function pair(value:uint32):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-72",
-          "source": "function pair(value:uint32):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-73",
-          "source": "function pair(value:int64):int64{return 2 + value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-74",
-          "source": "function pair(value:int64):int64{return 2 - value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-75",
-          "source": "function pair(value:int64):int64{return 2 * value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-76",
-          "source": "function pair(value:int64):int64{return 2 / value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-77",
-          "source": "function pair(value:int64):int64{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-78",
-          "source": "function pair(value:int64):int64{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-79",
-          "source": "function pair(value:int64):int64{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-80",
-          "source": "function pair(value:int64):int64{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-81",
-          "source": "function pair(value:int64):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-82",
-          "source": "function pair(value:int64):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-83",
-          "source": "function pair(value:int64):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-84",
-          "source": "function pair(value:int64):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-85",
-          "source": "function pair(value:uint64):uint64{return 2 + value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-86",
-          "source": "function pair(value:uint64):uint64{return 2 - value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-87",
-          "source": "function pair(value:uint64):uint64{return 2 * value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-88",
-          "source": "function pair(value:uint64):uint64{return 2 / value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-89",
-          "source": "function pair(value:uint64):uint64{return 2 % value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-90",
-          "source": "function pair(value:uint64):uint64{return 2 & value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-91",
-          "source": "function pair(value:uint64):uint64{return 2 | value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-92",
-          "source": "function pair(value:uint64):uint64{return 2 ^ value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-93",
-          "source": "function pair(value:uint64):boolean{return 2 < value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-94",
-          "source": "function pair(value:uint64):boolean{return 2 <= value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-95",
-          "source": "function pair(value:uint64):boolean{return 2 > value;}export function main(): void {}",
-          "accepted": true
-        },
-        {
-          "name": "integer-floating-operators-select-one-96",
-          "source": "function pair(value:uint64):boolean{return 2 >= value;}export function main(): void {}",
-          "accepted": true
-        }
-      ]
-    }
-  ]
+  "rules": [{
+    "rule": "integer and floating operators select one numeric domain and a separate result, never an implicit promotion",
+    "cases": [
+      {
+        "name": "checked-division-and-product-at-the-limits", "library": true, "accepted": ["quotient", "product"],
+        "calls": [{ "call": "quotient", "with": [-2147483648, -1], "gives": 19 }, { "call": "quotient", "with": [-5, 2], "gives": -2 }, { "call": "quotient", "with": [12, 0], "gives": 19 }, { "call": "product", "with": [-2147483648, 1], "gives": -2147483648 }, { "call": "product", "with": [-2147483648, -1], "gives": 19 }]
+      },
+      {
+        "name": "integer-floating-operators-select-one-1", "library": true, "accepted": ["pair", "main"],
+        "calls": [{ "call": "pair", "with": [127], "gives": -127 }]
+      },
+      {
+        "name": "integer-floating-operators-select-one-2", "library": true, "accepted": ["pair", "main"],
+        "calls": [{ "call": "pair", "with": [-128], "gives": -126 }]
+      },
+      {
+        "name": "integer-floating-operators-select-one-3", "library": true, "accepted": ["pair", "main"],
+        "calls": [{ "call": "pair", "with": [100], "gives": -56 }]
+      },
+      {
+        "name": "integer-floating-operators-select-one-4", "library": true, "accepted": ["pair", "main"],
+        "calls": [{ "call": "pair", "with": [0], "throws": "Division by zero" }, { "call": "pair", "with": [-1], "gives": -2 }, { "call": "pair", "with": [3], "gives": 0 }]
+      },
+      { "name": "integer-floating-operators-select-one-5", "accepted": true },
+      { "name": "integer-floating-operators-select-one-6", "accepted": true },
+      { "name": "integer-floating-operators-select-one-7", "accepted": true },
+      { "name": "integer-floating-operators-select-one-8", "accepted": true },
+      { "name": "integer-floating-operators-select-one-9", "accepted": true },
+      { "name": "integer-floating-operators-select-one-10", "accepted": true },
+      { "name": "integer-floating-operators-select-one-11", "accepted": true },
+      { "name": "integer-floating-operators-select-one-12", "accepted": true },
+      { "name": "integer-floating-operators-select-one-13", "accepted": true },
+      { "name": "integer-floating-operators-select-one-14", "accepted": true },
+      { "name": "integer-floating-operators-select-one-15", "accepted": true },
+      { "name": "integer-floating-operators-select-one-16", "accepted": true },
+      { "name": "integer-floating-operators-select-one-17", "accepted": true },
+      { "name": "integer-floating-operators-select-one-18", "accepted": true },
+      { "name": "integer-floating-operators-select-one-19", "accepted": true },
+      { "name": "integer-floating-operators-select-one-20", "accepted": true },
+      { "name": "integer-floating-operators-select-one-21", "accepted": true },
+      { "name": "integer-floating-operators-select-one-22", "accepted": true },
+      { "name": "integer-floating-operators-select-one-23", "accepted": true },
+      { "name": "integer-floating-operators-select-one-24", "accepted": true },
+      { "name": "integer-floating-operators-select-one-25", "accepted": true },
+      { "name": "integer-floating-operators-select-one-26", "accepted": true },
+      { "name": "integer-floating-operators-select-one-27", "accepted": true },
+      { "name": "integer-floating-operators-select-one-28", "accepted": true },
+      { "name": "integer-floating-operators-select-one-29", "accepted": true },
+      { "name": "integer-floating-operators-select-one-30", "accepted": true },
+      { "name": "integer-floating-operators-select-one-31", "accepted": true },
+      { "name": "integer-floating-operators-select-one-32", "accepted": true },
+      { "name": "integer-floating-operators-select-one-33", "accepted": true },
+      { "name": "integer-floating-operators-select-one-34", "accepted": true },
+      { "name": "integer-floating-operators-select-one-35", "accepted": true },
+      { "name": "integer-floating-operators-select-one-36", "accepted": true },
+      { "name": "integer-floating-operators-select-one-37", "accepted": true },
+      { "name": "integer-floating-operators-select-one-38", "accepted": true },
+      { "name": "integer-floating-operators-select-one-39", "accepted": true },
+      { "name": "integer-floating-operators-select-one-40", "accepted": true },
+      { "name": "integer-floating-operators-select-one-41", "accepted": true },
+      { "name": "integer-floating-operators-select-one-42", "accepted": true },
+      { "name": "integer-floating-operators-select-one-43", "accepted": true },
+      { "name": "integer-floating-operators-select-one-44", "accepted": true },
+      { "name": "integer-floating-operators-select-one-45", "accepted": true },
+      { "name": "integer-floating-operators-select-one-46", "accepted": true },
+      { "name": "integer-floating-operators-select-one-47", "accepted": true },
+      { "name": "integer-floating-operators-select-one-48", "accepted": true },
+      { "name": "integer-floating-operators-select-one-49", "accepted": true },
+      { "name": "integer-floating-operators-select-one-50", "accepted": true },
+      { "name": "integer-floating-operators-select-one-51", "accepted": true },
+      { "name": "integer-floating-operators-select-one-52", "accepted": true },
+      { "name": "integer-floating-operators-select-one-53", "accepted": true },
+      { "name": "integer-floating-operators-select-one-54", "accepted": true },
+      { "name": "integer-floating-operators-select-one-55", "accepted": true },
+      { "name": "integer-floating-operators-select-one-56", "accepted": true },
+      { "name": "integer-floating-operators-select-one-57", "accepted": true },
+      { "name": "integer-floating-operators-select-one-58", "accepted": true },
+      { "name": "integer-floating-operators-select-one-59", "accepted": true },
+      { "name": "integer-floating-operators-select-one-60", "accepted": true },
+      { "name": "integer-floating-operators-select-one-61", "accepted": true },
+      { "name": "integer-floating-operators-select-one-62", "accepted": true },
+      { "name": "integer-floating-operators-select-one-63", "accepted": true },
+      { "name": "integer-floating-operators-select-one-64", "accepted": true },
+      { "name": "integer-floating-operators-select-one-65", "accepted": true },
+      { "name": "integer-floating-operators-select-one-66", "accepted": true },
+      { "name": "integer-floating-operators-select-one-67", "accepted": true },
+      { "name": "integer-floating-operators-select-one-68", "accepted": true },
+      { "name": "integer-floating-operators-select-one-69", "accepted": true },
+      { "name": "integer-floating-operators-select-one-70", "accepted": true },
+      { "name": "integer-floating-operators-select-one-71", "accepted": true },
+      { "name": "integer-floating-operators-select-one-72", "accepted": true },
+      { "name": "integer-floating-operators-select-one-73", "accepted": true },
+      { "name": "integer-floating-operators-select-one-74", "accepted": true },
+      { "name": "integer-floating-operators-select-one-75", "accepted": true },
+      { "name": "integer-floating-operators-select-one-76", "accepted": true },
+      { "name": "integer-floating-operators-select-one-77", "accepted": true },
+      { "name": "integer-floating-operators-select-one-78", "accepted": true },
+      { "name": "integer-floating-operators-select-one-79", "accepted": true },
+      { "name": "integer-floating-operators-select-one-80", "accepted": true },
+      { "name": "integer-floating-operators-select-one-81", "accepted": true },
+      { "name": "integer-floating-operators-select-one-82", "accepted": true },
+      { "name": "integer-floating-operators-select-one-83", "accepted": true },
+      { "name": "integer-floating-operators-select-one-84", "accepted": true },
+      { "name": "integer-floating-operators-select-one-85", "accepted": true },
+      { "name": "integer-floating-operators-select-one-86", "accepted": true },
+      { "name": "integer-floating-operators-select-one-87", "accepted": true },
+      { "name": "integer-floating-operators-select-one-88", "accepted": true },
+      { "name": "integer-floating-operators-select-one-89", "accepted": true },
+      { "name": "integer-floating-operators-select-one-90", "accepted": true },
+      { "name": "integer-floating-operators-select-one-91", "accepted": true },
+      { "name": "integer-floating-operators-select-one-92", "accepted": true },
+      { "name": "integer-floating-operators-select-one-93", "accepted": true },
+      { "name": "integer-floating-operators-select-one-94", "accepted": true },
+      { "name": "integer-floating-operators-select-one-95", "accepted": true },
+      { "name": "integer-floating-operators-select-one-96", "accepted": true }
+    ]
+  }]
 }

@@ -1,0 +1,1 @@
+class A { static readonly a: int32 = 2; } export function f(): void {}

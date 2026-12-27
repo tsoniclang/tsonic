@@ -1,0 +1,1 @@
+function f():void{if(true){return;}else const n=2;}export function main(): void {}

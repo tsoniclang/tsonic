@@ -1,0 +1,1 @@
+type X<T,U=T>=X<int32>;

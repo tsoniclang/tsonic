@@ -1,0 +1,1 @@
+export function* run(items: owned<int32[]>): Sequence<int32> { for (let i: uint32 = 0; i < items.count; i += 1) yield items[i]; }

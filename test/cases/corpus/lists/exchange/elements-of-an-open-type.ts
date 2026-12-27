@@ -1,0 +1,1 @@
+function turn<T>(xs: mut<T[]>): void { for (let i: uint32 = 0; i < xs.count / 2; i += 1) { const j = xs.count - 1 - i; xs.exchange(i, j); } } export function run(): int32 { let a: int32[] = [1, 2, 3]; turn(a); return a[0] * 100 + a[1] * 10 + a[2]; }

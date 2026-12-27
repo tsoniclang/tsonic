@@ -1,0 +1,2 @@
+function first<T extends ImplicitlyCopyable>(xs: T[]): T { return xs[0]; }
+export function run(text: string | null): string { let out = ""; for (let i: int32 = 0; i < 2; i += 1) { if (text !== null) out = `${out}${first([text, "b"])}`; } return out; }

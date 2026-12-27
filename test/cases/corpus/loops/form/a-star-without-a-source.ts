@@ -1,0 +1,1 @@
+export function* run(): Sequence<int32> { yield*; }

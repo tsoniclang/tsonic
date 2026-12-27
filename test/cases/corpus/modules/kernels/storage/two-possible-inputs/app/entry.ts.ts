@@ -1,0 +1,1 @@
+import { each, Memory, read } from "./native"; export function run(left: Memory, right: Memory): void { each(i => { read(i === 0 ? left : right); }); }

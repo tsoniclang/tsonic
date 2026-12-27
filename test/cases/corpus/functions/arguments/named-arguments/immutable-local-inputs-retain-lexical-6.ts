@@ -1,0 +1,1 @@
+function f(arg:uint32):uint32{const size=true?uint32(4):arg;return width<size>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

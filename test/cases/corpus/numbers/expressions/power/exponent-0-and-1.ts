@@ -1,0 +1,1 @@
+export function run(): int32 { const n: int32 = -7; return n ** 0 * 100 + n ** 1; }

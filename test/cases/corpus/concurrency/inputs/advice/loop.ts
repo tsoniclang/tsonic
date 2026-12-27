@@ -1,0 +1,1 @@
+async function wait(): Task<void> {} export async function f(list: owned<int32[]>): Task<void> { for (const n of list) await wait(); }

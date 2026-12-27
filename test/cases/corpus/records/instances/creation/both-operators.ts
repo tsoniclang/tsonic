@@ -1,0 +1,2 @@
+function grow<T>(x: T, n: int32): int32 { if (n > 0 && has<{ v: int32 }>(x)) return x.v + grow<T[]>([], n); if (n < 0 || !has<{ v: int32 }>(x)) return 7; return 8; }
+export function run(): int32 { return grow(1, 1) * 10 + grow({ v: 2 }, 1); }

@@ -1,0 +1,1 @@
+export function run(a: int32[][], b: int32[][3], c: int32[3][]): int32 { return a[0][1] + b[0][0] + c[0][2]; }

@@ -1,0 +1,1 @@
+export function run(i: uint32): void { Fin.from<3>(i); }

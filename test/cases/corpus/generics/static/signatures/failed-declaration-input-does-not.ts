@@ -1,0 +1,1 @@
+const size:int32=4;class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Bad=Dim<size>;const broken:int32=1/0;function unrelated():int32{return true;}export function main(): void {}

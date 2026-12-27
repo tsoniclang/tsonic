@@ -1,0 +1,1 @@
+export declare function each(f: (i: uint32) => void): void; export declare function supports(name: string): boolean; export declare function host(): void;

@@ -1,0 +1,1 @@
+export interface N { name(): string; } export function l<T extends { name: string }>(x: T): void {} export function f(u: N): void { l(u); }

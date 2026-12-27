@@ -1,0 +1,1 @@
+export function run(): int32[] { const l: int32[] = [...comptime([1, 2])]; return move(l); }

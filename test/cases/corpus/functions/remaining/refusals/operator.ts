@@ -1,0 +1,1 @@
+class A { constructor() {} static [Operator.add](...v: Slice<A>): A { return new A(); } }

@@ -1,0 +1,1 @@
+function twice(item:owned<int32>):int32{const first=move(item);return move(item);}export function main(): void {}

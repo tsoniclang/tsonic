@@ -1,0 +1,1 @@
+import { evaluate } from "./point.ts"; export function run(x: int32): int32 { return evaluate(x); }

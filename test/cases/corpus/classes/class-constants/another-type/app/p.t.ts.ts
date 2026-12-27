@@ -1,0 +1,1 @@
+export class A { static readonly a: int64 = 2; }

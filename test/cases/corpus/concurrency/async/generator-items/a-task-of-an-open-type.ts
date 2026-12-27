@@ -1,0 +1,1 @@
+export async function run<T extends Movable>(task: owned<Task<T>>): Task<T> { return await move(task); }

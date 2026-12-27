@@ -1,0 +1,1 @@
+export function run(a: string): string { return a.replace("a", "b"); }

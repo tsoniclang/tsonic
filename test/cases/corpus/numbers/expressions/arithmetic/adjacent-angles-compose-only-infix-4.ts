@@ -1,0 +1,1 @@
+function part(input:int8):int8{return input >>> 3;}export function main(): void {}

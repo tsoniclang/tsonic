@@ -1,0 +1,1 @@
+function prior():void{missing;comptime(1);}export function main(): void {}

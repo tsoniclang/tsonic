@@ -1,0 +1,2 @@
+function f<T, N extends comptime<int32>>(x: T): int32 { if (has<{ v: int32 }>(x)) { const k = comptime(100 / N); return k; } return 3; }
+export function run(): int32 { return f<{ v: int32 }, 0>({ v: 1 }); }

@@ -1,0 +1,1 @@
+export function run(a: uint32[], i: uint32): uint32 { return a[a[a[i]]]; }

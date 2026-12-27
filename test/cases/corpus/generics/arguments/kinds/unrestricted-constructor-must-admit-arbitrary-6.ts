@@ -1,0 +1,1 @@
+type Apply<F extends typefn<1>,T>=F<T>;interface Drawable{draw():int32;}class Pixel implements ImplicitlyCopyable,Drawable{draw():int32{return 0;}}class Restricted<T extends Drawable>{}class Pair<A,B extends Drawable>{}type Fixed<T>=Pair<T,Pixel>;type Result=Apply<Fixed,boolean>;type Expected=Pair<boolean,Pixel>;export function main(): void {}

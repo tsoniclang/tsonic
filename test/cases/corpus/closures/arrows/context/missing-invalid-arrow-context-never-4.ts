@@ -1,0 +1,1 @@
+export function main():void{const callback: () => int32 = () => true;}

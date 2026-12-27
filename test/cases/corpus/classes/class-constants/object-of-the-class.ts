@@ -1,0 +1,2 @@
+class P { static readonly origin: P = new P(1, 2); readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
+export function run(): int32 { return P.origin.x + P.origin.y; }

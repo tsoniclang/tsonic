@@ -1,0 +1,1 @@
+function f(x:string):int32 {return int32(x);}export function main(): void {}

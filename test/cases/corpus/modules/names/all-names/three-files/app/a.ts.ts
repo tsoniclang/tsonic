@@ -1,0 +1,1 @@
+export * from "./b.ts"; export const x: int32 = 1; import { y, z } from "./c.ts"; export function run(): int32 { return x * 100 + y * 10 + z; }

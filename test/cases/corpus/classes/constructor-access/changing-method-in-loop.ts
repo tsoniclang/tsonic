@@ -1,0 +1,2 @@
+class A { n: int32; constructor() { this.n = 1; for (let i: int32 = 0; i < 3; i += 1) this.add(i); } add(this: mut<A>, by: int32): void { this.n += by; } }
+export function f(): int32 { return new A().n; }

@@ -79,6 +79,19 @@ test("calls convert nested arrays in both directions and wait for the result or 
         { throws: "Division by zero" });
 });
 
+test("a program and each module are read from the files that the names give", async () => {
+    await mkdir(".temp", { recursive: true });
+    const folder = await mkdtemp(".temp/case-programs-"), text = "\u{1f642}\r\nend";
+    await mkdir(join(folder, "probe/several/app"), { recursive: true });
+    await writeFile(join(folder, "probe/one.ts"), text);
+    await writeFile(join(folder, "probe/several/app/entry.ts"), text);
+    const several = { name: "several", modules: [{ instance: "app", module: "entry" }, { instance: "app", module: "b", bytes: "/w==" }], accepted: [] };
+    await writeFile(join(folder, "probe.json"), JSON.stringify({ rules: [{ rule: "r", cases: [{ name: "one", accepted: [] }, several] }] }));
+    const [one, two] = await readFileOfCases(pathToFileURL(folder + "/"), "probe");
+    assert.equal(one.content.source, text);
+    assert.deepEqual(two.content.modules, [{ ...several.modules[0], text }, several.modules[1]]);
+});
+
 test("the case reader rejects unknown fields and requires one input and one expectation", async () => {
     const base = { name: "one", source: "", accepted: [] };
     for (const [fields, reason] of [
@@ -88,7 +101,7 @@ test("the case reader rejects unknown fields and requires one input and one expe
         [{ cuts: ["calls"] }, /unknown limit calls/],
         [{ accepted: undefined }, /needs one expectation/],
         [{ refused: [] }, /needs one expectation/],
-        [{ source: undefined }, /needs a source or modules/],
+        [{ source: undefined }, /no such file.*probe\/one\.ts/],
         [{ modules: [] }, /needs a source or modules/],
         [{ calls: [] }, /calls need an accepted library/],
         [{ library: true, calls: [{ call: "absent" }] }, /calls absent/],

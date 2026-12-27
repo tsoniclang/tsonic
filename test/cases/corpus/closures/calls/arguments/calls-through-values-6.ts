@@ -1,0 +1,2 @@
+function run(k: () => int32): int32 { try { return k(); } catch { return -5; } }
+export function f(a: int32): int32 { let n = 0; try { const k = (): int32 => 12 / a; n = k() * 100; } catch { n = 7; } return n + run((): int32 => 6 / a); }

@@ -1,0 +1,2 @@
+const result=branch();export function branch():int32{return choose(2,true)*10+choose(2,false);}function choose(value:owned<int32>,flag:boolean):int32{if(flag){value=move(value)+1;}else{value=move(value)+3;}return value;}export function main(): void {}
+export function readResult():int32{return result;}

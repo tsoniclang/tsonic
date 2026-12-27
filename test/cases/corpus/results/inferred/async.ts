@@ -1,0 +1,1 @@
+async function f(n: int32) { return n; } async function g() {} export async function run(): Task<int32> { await g(); return await f(1); }

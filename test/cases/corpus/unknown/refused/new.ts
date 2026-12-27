@@ -1,0 +1,1 @@
+export function f(): Unknown { return new Unknown(); }

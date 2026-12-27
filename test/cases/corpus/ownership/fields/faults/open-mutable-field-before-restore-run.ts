@@ -1,0 +1,3 @@
+class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}
+function build(divisor:int32):Pair {let local=new Pair();const old=move(local.left);const total=local.right+old;const constant=checked(1+2);const half=checked(local.right/2);const dynamic=old/2;const skipped=true?1:local.right/divisor;local.left=total+constant+half+dynamic;const risky=local.right/divisor;local.right=risky+skipped+constant;return move(local);}
+export function run(divisor:int32):int32{const p=build(divisor);return p.left+p.right+divisor;}

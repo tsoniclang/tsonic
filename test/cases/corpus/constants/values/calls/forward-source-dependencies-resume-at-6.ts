@@ -1,0 +1,1 @@
+const q=f();function f():int32{const x=missing;return comptime(g());}function g():int32{return 1;}export function main(): void {}

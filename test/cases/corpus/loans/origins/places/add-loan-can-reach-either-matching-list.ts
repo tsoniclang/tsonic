@@ -1,0 +1,2 @@
+class H { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<H>): mut<(() => int32)[]> { return this.a; } }
+export function run(): (() => int32)[] { let h = new H(); const n = new Shared<int32>(1); h.all().add(() => n.value); return replace(h.b, []); }

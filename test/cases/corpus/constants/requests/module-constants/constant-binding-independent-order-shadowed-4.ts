@@ -1,0 +1,1 @@
+const x=1;function edit(v:mut<int32>):void{}function change():void{edit(x);}export function main(): void {}

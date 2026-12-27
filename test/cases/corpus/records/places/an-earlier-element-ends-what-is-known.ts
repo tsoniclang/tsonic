@@ -1,0 +1,2 @@
+function edit(n: mut<int32 | null>): uint32 { n = null; return 0; }
+export function run(): int32 { let n: int32 | null = 4; let i: uint32 = 0; let m = 0; if (n === null) return 0; [i, m] = [edit(n), n + 1]; return m; }

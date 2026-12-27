@@ -1,0 +1,1 @@
+import { type Flag } from "./point.js"; export type Native = boolean; export function read(): Flag { return true; } export function main(): void {}

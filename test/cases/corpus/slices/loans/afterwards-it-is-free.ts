@@ -1,0 +1,1 @@
+export function run(): int32 { let items: int32[] = [1, 2]; const part = items.slice(1); const last = part[0]; items.add(last); return items[2]; }

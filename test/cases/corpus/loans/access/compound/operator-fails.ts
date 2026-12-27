@@ -1,0 +1,2 @@
+class Cell{n:int32;constructor(n:int32){this.n=n;}static [operators.add](a:Cell,b:Cell):Cell{throw new Error("stop");}}
+export function run():int32{let c=new Cell(4);try{c+=new Cell(9);}catch(e){return c.n;}return 0;}

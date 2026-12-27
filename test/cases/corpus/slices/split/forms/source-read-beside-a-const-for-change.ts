@@ -1,0 +1,1 @@
+export function run(): int32 { let xs: int32[] = [1, 2]; const [low, high]: mut<Slice<int32>> = xs.split(1); const n = xs[0]; return n * 100 + low[0] * 10 + high[0]; }

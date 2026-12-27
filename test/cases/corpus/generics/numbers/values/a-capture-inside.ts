@@ -1,0 +1,2 @@
+function f<N extends comptime<uint32>>(xs: int32[4]): int32 { const at: uint32 = N; const read = (ys: int32[4]): int32 => ys[at]; try { return read(xs); } catch { return 99; } }
+export function run(): int32 { return f<3>([1, 2, 3, 4]); }

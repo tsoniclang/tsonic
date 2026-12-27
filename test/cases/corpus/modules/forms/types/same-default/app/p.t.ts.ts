@@ -1,0 +1,1 @@
+export type A<T, U = T> = T | U | null;

@@ -1,0 +1,1 @@
+const value=read();function read():uint32{const extent=width<8>();return width<extent>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}

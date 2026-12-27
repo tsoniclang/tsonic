@@ -1,0 +1,1 @@
+export function run(p: { x: int32 | null }): int32 { return p.x === null ? 0 : p.x; }

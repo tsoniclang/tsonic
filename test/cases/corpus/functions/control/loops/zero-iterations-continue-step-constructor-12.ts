@@ -1,0 +1,1 @@
+function run():int32{while(true){continue;}}export function main(): void {}

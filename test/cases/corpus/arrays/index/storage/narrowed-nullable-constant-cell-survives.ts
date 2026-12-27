@@ -1,0 +1,1 @@
+function preserve(values:mut<(int32|null)[2]>,flag:boolean):int32{if(values[0]===null)return 0;values[1]=3;if(flag)values[1]=4;return values[0];}export function main(): void {}

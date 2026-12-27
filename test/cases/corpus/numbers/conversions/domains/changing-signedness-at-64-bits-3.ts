@@ -1,0 +1,1 @@
+const result=checked(uint64(int64(-1)));export function main(): void {}

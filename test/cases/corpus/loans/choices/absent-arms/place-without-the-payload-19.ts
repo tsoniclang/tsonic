@@ -1,0 +1,1 @@
+export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; let sum: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { if (x === null) { x = i; } const p: borrow<int32> = (flag ? x : other) ?? other; x = null; sum += p; } return sum; }

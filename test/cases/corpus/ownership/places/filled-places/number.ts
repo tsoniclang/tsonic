@@ -1,0 +1,1 @@
+export function run(): int32 { let r = 1; r &&= 2; return r; }

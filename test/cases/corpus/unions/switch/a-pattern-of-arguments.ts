@@ -1,0 +1,2 @@
+class Box<T extends ImplicitlyCopyable> { item: T; constructor(item: T) { this.item = item; } }
+export function run(x: Box<int32> | string): int32 { switch (x) { case is<Box<_>>: return x.item; case is<string>: return 0; } }

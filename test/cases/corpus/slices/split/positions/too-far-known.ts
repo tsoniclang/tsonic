@@ -1,0 +1,1 @@
+export function run(): uint32 { const xs: int32[2] = [1, 2]; const [low, high] = xs.split(3); return low.count + high.count; }

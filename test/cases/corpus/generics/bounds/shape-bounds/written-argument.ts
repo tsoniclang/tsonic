@@ -1,0 +1,1 @@
+export function l<T extends { a: int32 }>(x: T): void {} export function f(u: { a: string }): void { l<{ a: string }>(u); }

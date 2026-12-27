@@ -1,0 +1,1 @@
+export function f(x: mut<int32>): int64 { return replace<int64>(x, 1); }
