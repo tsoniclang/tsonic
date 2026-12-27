@@ -98,12 +98,11 @@ export class Changes {
             if (subject !== null) this.clear(facts, ids, id, subject);
         }
         if (is<Install>(work)) {
-            const log: borrow<Records> = this.records;
-            for (let i: uint32 = 0; i < log.journal.count(); i += 1) {
-                const row = log.journal.at(i);
+            for (let i: uint32 = 0; i < this.records.journal.count(); i += 1) {
+                const row = this.records.journal.at(i);
                 if (!is<Fill>(row) || !work.write.same(row.operation)) continue;
-                const after = log.journal.pointAt(i);
-                if (log.points.frame(after) === log.points.frame(point)) this.put(facts, ids, id, row);
+                const after = this.records.journal.pointAt(i);
+                if (this.records.points.frame(after) === this.records.points.frame(point)) this.put(facts, ids, id, row);
             }
         }
         return facts.pool.run(ids);
@@ -113,8 +112,8 @@ export class Changes {
         let ids = new IdList<FlagChange>();
         for (let i: uint32 = 0; i < this.records.journal.count(); i += 1) {
             const row = this.records.journal.at(i);
-            if (!is<Fill>(row) && !is<Drain>(row)) continue;
-            const op = row.operation;
+            if (!is<Fill | Drain>(row)) continue;
+            const op = is<Fill>(row) ? row.operation : row.operation;
             if (is<Fill>(row) && is<Write>(this.records.body.row(op).operation)) continue;
             const point = this.records.journal.pointAt(i);
             const starts = graph.operations.at(op.position);

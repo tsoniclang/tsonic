@@ -3,7 +3,7 @@ import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
-import { Action, type ActionId, always, ByFlag, Conditional, EndRemaining, FirstStore, type FlagChange, ifReady, Install,
+import { Action, type ActionId, type Always, always, ByFlag, Conditional, EndRemaining, FirstStore, type FlagChange, ifReady, Install,
     LivePath, LivePlace, Occupied, Range, Release, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd,
     ScopeExit, Select, Whole, type Work, descendingIndex } from "../../core/bodies/release.js";
 import { type Facts, Frame, FrameDelivery, FrameDetails, frameError, frameExhausted, frameRequest, frameValue, OperationFacts,
@@ -15,14 +15,14 @@ import { Advance, Await, Start as Initial, Yield } from "../../core/operations/c
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import { rootScope, type ScopeId } from "../../core/storage/marks.js";
-import { FieldStep, Place, type PlaceId, type Step } from "../../core/storage/place.js";
+import { FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Fallible } from "../obligations/fallible.js";
 import { Departure, NewPlace, Replacement } from "../places/journal.js";
-import { ForkStep, type ListId, type ListRow, noReleases, OwnerStep, PartStep } from "../places/lists.js";
+import { ForkStep, type ListId, type ListRow, type ListStep, noReleases, OwnerStep, PartStep } from "../places/lists.js";
 import type { Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/uses.js";
 import { dutyNothing, dutyPlain } from "../state/evidence.js";
@@ -190,7 +190,7 @@ export class Publication {
             const type = this.records.subjects.type(subject);
             const plain = this.records.subjects.lenient(subject).same(dutyPlain);
             const place = this.place(subject);
-            const guard = row.flagged ? new ByFlag(this.changes.flag(subject)) : always;
+            const guard: ByFlag | Always = row.flagged ? new ByFlag(this.changes.flag(subject)) : always;
             release = new Release(place, type, guard, plain);
             const root = this.records.subjects.root(subject);
             fails = this.records.subjects.slot(root).same(subject) ? this.fallible.slot(root) : this.fallible.type(type);
@@ -218,7 +218,7 @@ export class Publication {
         while (stack.count() !== 0) {
             const step = this.records.lists.at(stack.pop()).step;
             if (step === null) throw new Error("Missing release step");
-            const row = this.records.lists.step(step);
+            const row: ListStep = this.records.lists.step(step);
             if (is<ForkStep>(row)) {
                 const yes = this.sequence(section, row.first, null);
                 const no = this.sequence(section, row.second, null);
@@ -241,7 +241,7 @@ export class Publication {
         if (list.same(noReleases())) return this.facts.replacements.add(new FirstStore());
         const step = this.records.lists.at(list).step;
         if (step === null) throw new Error("Missing old owner");
-        const row = this.records.lists.step(step);
+        const row: ListStep = this.records.lists.step(step);
         const parts = this.facts.parts.add(new RemainingParts(root, new Whole(), reverseDeclaration));
         const occupied = this.facts.replacements.add(new Occupied(parts));
         if (!is<OwnerStep>(row) || !row.flagged) return occupied;
@@ -267,7 +267,7 @@ export class Publication {
 
     private close(this: mut<Publication>, t: Transfer, id: OperationId, next: ActionId | null): ActionId | null {
         const op = this.records.body.row(id).operation;
-        const value = is<Await>(op) ? op.task : is<Yield>(op) ? op.value : is<Advance>(op) ? op.source : null;
+        const value: Taken | null = is<Await>(op) ? op.task : is<Yield>(op) ? op.value : is<Advance>(op) ? op.source : null;
         if (!is<Id<Slot>>(value)) return next;
         const subject = this.records.subjects.slot(value);
         const place = this.place(subject);
