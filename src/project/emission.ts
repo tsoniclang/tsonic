@@ -23,7 +23,7 @@ import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
 import { OutputStructs } from "../selection/structs.js";
-import { resolveLinks } from "../selection/links.js";
+import { type Link, resolveLinks } from "../selection/links.js";
 import { selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
@@ -67,7 +67,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     let structs = new OutputStructs(program, reach, entries);
     const problem = structs.resolve(program, options.classes, options.fields);
     if (problem !== null) return refused(problem);
-    const layout = plan(program, options, structs, reach);
+    const layout = plan(program, options, structs, reach, links);
     if (is<Refusal>(layout)) return refused(layout);
     const selected = modules(program, reach);
     let files = createList<RustFile>();
@@ -125,7 +125,7 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
     }
 }
 
-function plan(program: Program, options: RustOptions, structs: OutputStructs, reach: Reach): Layout | Refusal {
+function plan(program: Program, options: RustOptions, structs: OutputStructs, reach: Reach, links: List<Link>): Layout | Refusal {
     let attributes = createList<Mark>();
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const mark = resolved(program, options.markers, i);
@@ -143,7 +143,10 @@ function plan(program: Program, options: RustOptions, structs: OutputStructs, re
         }
     }
     const context = new EntryContext(program, options.test, options.loops);
-    const layout = new Layout(program, move(attributes), context, structs.deliveries, move(fields));
+    let layout = new Layout(program, move(attributes), context, structs.deliveries, move(fields));
+    for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
+        if (rowAt(links, i).unsafe()) layout.unsafeCalls.replace(reach.externals.at(i).position, 1);
+    }
     const bound = checkArguments(program, layout, reach, structs, options.bounds);
     if (bound !== null) return bound;
     return move(layout);

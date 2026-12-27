@@ -49,8 +49,8 @@ export function linkCallback(options: mut<RustOptions>, input: uint32, bound: st
     options.links.callback(input, bound);
 }
 
-export function linkNeeds(options: mut<RustOptions>, error: string, completion: string | null): void {
-    options.links.finish(error, completion);
+export function linkNeeds(options: mut<RustOptions>, error: string, completion: string | null, safety: string): void {
+    options.links.finish(error, completion, safety);
 }
 
 export function linkMarker(options: mut<RustOptions>, id: string, path: string, derive: boolean): void {

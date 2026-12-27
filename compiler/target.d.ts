@@ -74,7 +74,7 @@ export function linkClass(options: RustOptions, id: string, path: string): void;
 export function linkFunction(options: RustOptions, id: string, path: string): void;
 export function linkValue(options: RustOptions, conversion: string): void;
 export function linkCallback(options: RustOptions, input: number, bound: "Fn" | "FnMut" | "FnOnce"): void;
-export function linkNeeds(options: RustOptions, error: string, completion: string | null): void;
+export function linkNeeds(options: RustOptions, error: string, completion: string | null, safety: string): void;
 
 export function linkMarker(options: RustOptions, id: string, path: string, derive: boolean): void;
 export function linkLoop(options: RustOptions, site: number): void;

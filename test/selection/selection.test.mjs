@@ -15,7 +15,8 @@ function example(extra = {}) {
     const edge = input("edge", "export declare function tick(): int32;");
     const facts = { fails: false, thread: "any", requires: "nothing", inputs: [], ...extra };
     edge.named = [{ name: "tick", id: "edge#tick", facts }];
-    const entry = input("entry", 'import { tick } from "./edge"; export function run(): int32 { return tick(); }');
+    const call = facts.requires === "nothing" ? "tick()" : "unsafe(() => tick())";
+    const entry = input("entry", `import { tick } from "./edge"; export function run(): int32 { return ${call}; }`);
     const project = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
     const checked = api.checkSource(build(api, project));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
@@ -36,7 +37,7 @@ test("the native link uses the declaration identity and guards the synchronous c
     assert.equal(missing.diagnostic.site.start, site.start);
     api.linkFunction(options, site.id, "native::tick");
     api.linkValue(options, "direct");
-    api.linkNeeds(options, "none", null);
+    api.linkNeeds(options, "none", null, "safe");
     const { project, diagnostic } = api.emitRust(program, options);
     assert.equal(diagnostic, null);
     assert.match(project.files.find(row => row.path === "lib.rs").text, /tsonic_runtime::native\(\|\| native::tick\(\)\)/);
@@ -47,7 +48,7 @@ test("wrong conversion count, path and effect fail at the declaration", () => {
         const { program, options } = example();
         api.linkFunction(options, "edge#tick", path);
         if (count) api.linkValue(options, "direct");
-        api.linkNeeds(options, error, null);
+        api.linkNeeds(options, error, null, "safe");
         const { diagnostic, project } = api.emitRust(program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
@@ -70,7 +71,7 @@ test("a Rust string conversion keeps ordinary errors at the external boundary", 
     api.linkFunction(options, "edge#read", "std::fs::read_to_string");
     api.linkValue(options, "str");
     api.linkValue(options, "string");
-    api.linkNeeds(options, "display", null);
+    api.linkNeeds(options, "display", null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
@@ -86,7 +87,7 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
         for (let i = 0; i < count; i++) {
             api.linkFunction(options, "edge#tick", "native::tick");
             api.linkValue(options, "direct");
-            api.linkNeeds(options, "none", null);
+            api.linkNeeds(options, "none", null, "safe");
         }
         const result = api.emitRust(program, options);
         assert.equal(result.project, null);
@@ -106,7 +107,7 @@ function nativeExample(declaration, entryText, name, conversions, waits) {
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#" + name, "native::" + name);
     for (const conversion of conversions) api.linkValue(options, conversion);
-    api.linkNeeds(options, "none", waits ? "none" : null);
+    api.linkNeeds(options, "none", waits ? "none" : null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.find(row => row.path === "lib.rs").text;
@@ -176,7 +177,7 @@ test("a native callback with a propagation contract returns its failure unchange
     api.linkFunction(options, "edge#apply", "native::apply");
     api.linkCallback(options, 0, "FnMut");
     api.linkValue(options, "direct");
-    api.linkNeeds(options, "failure", null);
+    api.linkNeeds(options, "failure", null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
@@ -204,7 +205,7 @@ test("a native callback converts an owned vector on both sides of the call", () 
     api.linkFunction(options, "edge#apply", "native::apply");
     api.linkValue(options, "FnOnce(vec(string),vec(string))");
     api.linkValue(options, "direct");
-    api.linkNeeds(options, "failure", null);
+    api.linkNeeds(options, "failure", null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
@@ -217,7 +218,7 @@ test("qualified trait paths allow exactly one member and no expression", () => {
         const { program, options } = example();
         api.linkFunction(options, "edge#tick", name);
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null);
+        api.linkNeeds(options, "none", null, "safe");
         const { project, diagnostic } = api.emitRust(program, options);
         if (name === path) {
             assert.equal(diagnostic, null);
@@ -232,7 +233,7 @@ test("the selected closed external site owns its native bound", () => {
         api.linkInstance(options, 0, "native::tick");
         api.linkParameter(options, 0, 0, [], bound);
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null);
+        api.linkNeeds(options, "none", null, "safe");
         const { diagnostic, project } = api.emitRust(program, options);
         if (bound === "core::clone::Clone") {
             assert.equal(diagnostic, null);
@@ -251,7 +252,7 @@ test("a closed native call cannot also inherit a declaration link", () => {
         () => api.linkInstance(options, 0, "native::other")]) {
         register();
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null);
+        api.linkNeeds(options, "none", null, "safe");
     }
     assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
 });
@@ -269,7 +270,7 @@ test("the same native declaration receives distinct explicit type arguments", ()
     for (let site = 0; site < 2; site++) {
         api.linkInstance(options, site, "native::size");
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null);
+        api.linkNeeds(options, "none", null, "safe");
     }
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
@@ -304,7 +305,7 @@ test("a closed record of integers meets a native static bound", () => {
     api.selectEntry(options, 0);
     api.linkInstance(options, 0, "native::size");
     api.linkValue(options, "direct");
-    api.linkNeeds(options, "none", null);
+    api.linkNeeds(options, "none", null, "safe");
     api.linkActual(options, 0, 0, "'static");
     assert.equal(api.emitRust(checked.program, options).diagnostic, null);
 });
@@ -344,7 +345,7 @@ export function run(): int32 { return twice(provide); }`);
     api.linkFunction(options, "edge#twice", "native::twice");
     api.linkValue(options, "FnOnce(FnOnce(direct))");
     api.linkValue(options, "direct");
-    api.linkNeeds(options, "failure", null);
+    api.linkNeeds(options, "failure", null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     const text = project.files.find(row => row.path === "lib.rs").text;
@@ -357,7 +358,7 @@ test("a synchronous native registration needs a loop through its callers", () =>
         api.linkInstance(options, 0, "native::tick");
         if (registration) api.linkLoop(options, 0);
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null);
+        api.linkNeeds(options, "none", null, "safe");
         const { project, diagnostic } = api.emitRust(program, options);
         assert.equal(diagnostic, null);
         assert.equal(project.files.some(file => file.text.includes("start::require(")), registration);
@@ -377,7 +378,7 @@ test("a callback lends converted String and Option<String> until the call return
     api.linkFunction(options, "edge#notify", "native::notify");
     api.linkValue(options, "FnMut(string,option(string),direct)");
     api.linkValue(options, "direct");
-    api.linkNeeds(options, "failure", null);
+    api.linkNeeds(options, "failure", null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
@@ -389,7 +390,7 @@ test("device-capable scalar operations retain their CPU link", () => {
     const { program, options } = example({ device: true, deviceRole: "uniform" });
     api.linkInstance(options, 0, "native::tick");
     api.linkValue(options, "direct");
-    api.linkNeeds(options, "none", null);
+    api.linkNeeds(options, "none", null, "safe");
     const { project, diagnostic } = api.emitRust(program, options);
     assert.equal(diagnostic, null);
     assert.ok(project.files.some(row => row.text.includes("native::tick()")));
@@ -424,7 +425,7 @@ test("native conversion mismatches report the declaration site", () => {
         api.linkFunction(options, site.id, "native::echo");
         api.linkValue(options, first);
         api.linkValue(options, last);
-        api.linkNeeds(options, "none", null);
+        api.linkNeeds(options, "none", null, "safe");
         const { project, diagnostic } = api.emitRust(checked.program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
@@ -440,11 +441,39 @@ test("Rust paths use XID identifiers and advance over complete scalars", () => {
         const { program, options } = example();
         api.linkFunction(options, "edge#tick", path);
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null);
+        api.linkNeeds(options, "none", null, "safe");
         const { diagnostic, project } = api.emitRust(program, options);
         if (valid) {
             assert.equal(diagnostic, null);
             assert.ok(project.files.some(row => row.text.includes(path + "()")));
         } else assert.equal(diagnostic.code, "RUST_LINK");
+    }
+});
+
+test("the Rust declaration alone selects unsafe adapter calls", () => {
+    for (const safety of ["safe", "unsafe"]) {
+        const { program, options } = example({requires: {text: "the lane is in range"}});
+        api.linkFunction(options, "edge#tick", "native::tick");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", null, safety);
+        const { project, diagnostic } = api.emitRust(program, options);
+        assert.equal(diagnostic, null);
+        const code = project.files.map(file => file.text).join("\n");
+        assert.match(code, /native::tick\(\)/);
+        assert.equal(/unsafe fn external_/.test(code), safety === "unsafe", code);
+        assert.equal(/unsafe \{ native::tick\(\) \}/.test(code), safety === "unsafe", code);
+        assert.equal(/unsafe \{ crate::external_/.test(code), safety === "unsafe", code);
+    }
+});
+
+test("missing native safety or an unacknowledged unsafe declaration fails at the link", () => {
+    for (const safety of ["unsafe", "", undefined]) {
+        const { program, options } = example();
+        api.linkFunction(options, "edge#tick", "native::tick");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", null, safety);
+        const { diagnostic } = api.emitRust(program, options);
+        assert.equal(diagnostic.code, "RUST_LINK");
+        assert.ok(diagnostic.site);
     }
 });

@@ -48,6 +48,7 @@ export class Layout {
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
+    unsafeCalls: Uint32Vector;
     private readonly starts: Reached;
     private readonly registers: Reached | null;
     needsLoop(position: uint32): boolean {
@@ -72,6 +73,7 @@ export class Layout {
         this.boxes = new Boxes(places);
         this.clones = needsClone(program, places, this.boxes);
         this.test = context.test;
+        this.unsafeCalls = zeros(program.rows.externals.count());
         this.attributes = move(attributes);
         const bodies = new BodyList(program);
         const callers = new Callers(program, bodies);

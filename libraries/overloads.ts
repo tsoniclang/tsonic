@@ -71,7 +71,9 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
     if (j.field(sig, "is_c_variadic") === "true") { item.reason = "C variadic input"; return; }
     if (!forms.bounds.error.isEmpty) { item.reason = forms.bounds.error; return; }
     if (!forms.loans.error.isEmpty) { item.reason = forms.loans.error; return; }
-    if (j.field(header, "is_unsafe") === "true") { safety(item, j.field(row, "docs")); }
+    const nativeSafety = j.field(header, "is_unsafe");
+    if (nativeSafety === "true") { safety(item, j.field(row, "docs")); }
+    else if (nativeSafety !== "false") { item.reason = "missing Rust call safety"; return; }
     if (!item.reason.isEmpty) { return; }
     let result = forms.read(j.get(sig, "output"), "result");
     if (!result.error.isEmpty) { item.reason = result.error; return; }

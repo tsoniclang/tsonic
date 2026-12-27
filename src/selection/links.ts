@@ -1,3 +1,4 @@
+import { Run } from "@core/storage/run";
 import { has } from "@base/text/scalar-rows";
 import { unitWidth } from "@platform/text";
 import { rustParts, rustStarts } from "./identifiers.js";
@@ -61,14 +62,18 @@ export class Link implements ImplicitlyCopyable {
     readonly completion: string | null;
     readonly waits: boolean;
     readonly start: uint32;
+    readonly safety: string;
 
-    constructor(path: string, count: uint32, error: string, completion: string | null, start: uint32) {
+    unsafe(): boolean { return this.safety === "unsafe"; }
+
+    constructor(path: string, conversions: Run<string>, error: string, completion: string | null, safety: string) {
         this.path = path;
-        this.count = count;
+        this.count = conversions.count;
         this.error = error;
         this.completion = completion;
         this.waits = completion !== null;
-        this.start = start;
+        this.start = conversions.first;
+        this.safety = safety;
     }
 }
 
@@ -93,7 +98,7 @@ export class Links {
     }
 
     begin(this: mut<Links>, id: string, path: string): void {
-        if (this.ids.count() !== rowCount(this.rows)) this.finish("", null);
+        if (this.ids.count() !== rowCount(this.rows)) this.finish("", null, "");
         const index = this.ids.intern(id);
         this.duplicate = index === null || index !== rowCount(this.rows);
         if (this.duplicate) this.duplicates.intern(id);
@@ -127,10 +132,11 @@ export class Links {
         this.value(bound);
     }
 
-    finish(this: mut<Links>, error: string, completion: string | null): void {
+    finish(this: mut<Links>, error: string, completion: string | null, safety: string): void {
         if (this.duplicate) return;
         if (this.ids.count() === rowCount(this.rows)) throw new Error("Missing linkFunction");
-        appendRow(this.rows, new Link(this.path, this.count, error, completion, rowCount(this.values) - this.count));
+        const conversions = new Run<string>(rowCount(this.values) - this.count, this.count);
+        appendRow(this.rows, new Link(this.path, conversions, error, completion, safety));
     }
 
     conversion(link: Link, index: uint32): string {
@@ -150,6 +156,8 @@ function checked(program: Program, external: External, links: Links, position: u
     const site = siteOf(program, external.origin);
     const link = links.selected(external.rules.id, position);
     if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
+    if (link.safety !== "safe" && !link.unsafe()) return new Refusal("RUST_LINK", "Missing Rust call safety", site);
+    if (link.unsafe() && !external.rules.unsafe) return new Refusal("RUST_LINK", "Unsafe Rust function needs a source safety condition", site);
     if (!functionPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
     if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
     const form = links.conversion(link, external.signature.inputs.count);

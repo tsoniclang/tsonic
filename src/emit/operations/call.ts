@@ -69,7 +69,7 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
         const values = tree.expressions.run(args);
         const fails = program.rows.externals.at(target).rules.effects.mayFail;
         const call = new Builtin(path, values, fails);
-        const native = program.rows.externals.at(target).rules.unsafe ? tree.verified(call) : tree.expressions.add(call);
+        const native = frame.layout.unsafeCalls.at(target.position) !== 0 ? tree.verified(call) : tree.expressions.add(call);
         const slot = row.result;
         if (slot === null) return new Evaluate(native);
         return new Assign(frame.name(slot), native);

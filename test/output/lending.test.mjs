@@ -250,7 +250,7 @@ ${body}`));
     assert.equal(missing.diagnostic.site.source, "units.ts");
     api.linkInstance(options, 0, "crate::unit");
     for (let i = 0; i < 3; i++) api.linkValue(options, "direct");
-    api.linkNeeds(options, "none", null);
+    api.linkNeeds(options, "none", null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.map(file => file.text).join("\n");

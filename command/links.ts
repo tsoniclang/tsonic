@@ -381,7 +381,7 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
     linkInstance(options, key.position, link.path);
     if (link.requiresLoop) linkLoop(options, key.position);
     for (const value of link.conversions) linkValue(options, value);
-    linkNeeds(options, link.immediate, link.waits ? link.error : null);
+    linkNeeds(options, link.immediate, link.waits ? link.error : null, link.unsafe ? "unsafe" : "safe");
 }
 
 function classFields(program: Program, type: TypeId, link: Link): string {
