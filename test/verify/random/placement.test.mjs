@@ -34,14 +34,21 @@ test("FirstStore is exact across branches, loop visits, moves and a failed old e
     const trace = await runner();
     const { stores } = await client;
     const owner = "class Box { constructor() {} @drop close(this: mut<Box>): void {} } ";
+    const failures = [];
     for (const [text, expected] of [
         ['export function f():void { let x = "a"; x = "b"; }', "FO"],
         ['export function f(b:boolean):void { let x:string; if (b) x = "a"; x = "b"; }', "FO"],
         ['export function f(b:boolean):void { let x:int32; while (b) x = 1; }', "O"],
         [owner + 'export function f():void { let x = new Box(); let prior = move(x); x = new Box(); }', "FF"],
-        [owner.replace("void {}", 'void { throw new Error("end"); }') +
-            'export function f():void { let x = new Box(); try { x = new Box(); } catch { x = new Box(); } }', "FOO"],
-    ]) assert.equal(trace(text, stores), expected, text);
+        ['type F = () => void; export function f(a:owned<F>,b:owned<F>,c:owned<F>):void {' +
+            ' let x = move(a); try { x = move(b); } catch { x = move(c); } }', "FOO"],
+    ]) {
+        try {
+            const actual = trace(text, stores);
+            if (actual !== expected) failures.push({text, expected, actual});
+        } catch (error) { failures.push({text, error: String(error)}); }
+    }
+    assert.deepEqual(failures, []);
 });
 
 test("only a supplying read of an unchanged destination can give storage at Replace", async () => {
