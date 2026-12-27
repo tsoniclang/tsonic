@@ -213,7 +213,7 @@ Use one object with the number of the occurrence. The drop method records that n
 | try | leave normally, or throw to a handler. Both go through the finalizer |
 | await | resume after a turn of the target and use the saved value, or use two scopes as below |
 | yield | take the first item and stop, or advance to the last item and the end |
-| task | finish after a real wait, or abandon the pending task before that wait completes |
+| task | await completion after a real wait |
 | thread | run the body on another thread. Test the capability of what it receives separately |
 
 The two arms have different numbers. An occurrence in the first round or the try has number 1, the next round or handler has number 2, the finalizer has number 3. Every path sums the numbers it actually reads. The program calls an external recorder and returns the sum or the yielded items. The test then asks for the ordered log, which empties it before another call. No source inspects a counter to choose the next branch.
@@ -224,7 +224,7 @@ Keep the frame-owned object, its named read, the borrowing and owning closures a
 
 A synchronous guard cannot cross. In its accepted case end the first scope before suspension and start the second on resumption. Keeping the guard live for cleanup gives SUSPEND03 at the suspension. Reading its payload after resumption gives another SUSPEND03 at that use.
 
-The task column has a different question. The task starts on this thread, suspends and then makes the holder in its own frame. Even a holder that cannot cross a suspension is allowed there. A caller that gives up the pending task must never see an acquisition, a use or a release of something that was not made. A separate call waits for the result and checks all three. The task stays on the thread where it began ([part 9](../09-concurrency.md#a-task-stays-on-its-thread)).
+The task column has a different question. The task starts on this thread, suspends and then makes the holder in its own frame. Even a holder that cannot cross a suspension is allowed there. The shared caller awaits the result and checks acquisition, use and release. Targets with immediate close also test each holder with a caller that gives up the pending task before resumption. No holder has been made at that point. See [ending ownership of a task](../09-concurrency.md#ending-ownership-of-a-task). The task stays on the thread where it began ([part 9](../09-concurrency.md#a-task-stays-on-its-thread)).
 
 The language has no operation to start a thread. For this column the target runs the emitted body on another thread. The runner sends the inputs to the target's adapter. Never send an active task, a closure, an interface, a guard or a loan to that thread. The positive program demands a `Sendable` argument. It uses a concrete owner where one is transferable and otherwise a number from which it makes the holder locally. A second program for each forbidden transfer demands the capability of the holder itself. A function value, even with an owning capture, an interface value and an object containing a loan do not satisfy the bound (BOUND01). A guard cannot be passed as a value (LOCK01). A naked loan used as an ordinary input would just lend its referent to the call. Use a field holding the loan to test sending the loan itself. An adapter that cannot start a thread has no evidence for running this column. A call on the program thread alone cannot supply it.
 
@@ -237,7 +237,7 @@ The calculation has no input from the compiler or a target. For occurrence `i`, 
 - 1 and 3, or 1, 2 and 3, for the try.
 - The first acquisition, marker 8 on resumption, then use and both closing records for a holder that can stay. For a holder that cannot stay, occurrence 1 in full, marker 8, then occurrence 2 in full.
 - At an early close of the sequence, the first item is 8. For a holder that can stay, keep just the acquisition and the two closing records. Otherwise keep the complete first occurrence. There is no resumption marker. A full iteration also gives the sum as the last item.
-- In a completed task the resumption marker precedes the complete occurrence. Only the caller's marker 7 is recorded if it gives up the pending task.
+- In a completed task the resumption marker precedes the complete occurrence. Only the immediate-close target suites require the exact log `[7]` when the caller records 7 and leaves before resumption. On JavaScript the pending task can still resume.
 - In the thread, one complete occurrence with the received number.
 
 The runner compares the returned values, any failure, and every record in order. It checks six holders at each place, both sides of each choice and the specified refusals. No leg of the product depends on a random sample. Each program names its holder and place so a missing pair and a wrong comparison identify the same small source.
