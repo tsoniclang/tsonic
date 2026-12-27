@@ -16,7 +16,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/owners/probes.mjs` | Read the declarations of the client and follow its re-exports of values once per declaration file to generate calls into the compiler | Type-only exports and direct platform operations of `providers.mjs`, which the JavaScript view supplies |
 | `test/cases/corpus/<group>/<path>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
-| `test/cases/read.test.mjs` | Repeating a source and a module with structured fields | Comparing compiler outcomes |
+| `test/cases/read.test.mjs` | Repeated structured inputs and distinct module keys in case comparisons | Emitting code |
 | `test/cases/attributes.mjs` | a described library marker imported under an alias, accepted by the shared compiler | each target's support and refusal at the marker |
 | `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |
 | `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
