@@ -29,6 +29,7 @@ export class FrameName implements ImplicitlyCopyable {
     readonly name: string;
     readonly step: string;
     run: string | null;
+    inputs: string | null;
     // The task or the sequence that a call gives.
     readonly result: TypeId;
 
@@ -38,6 +39,7 @@ export class FrameName implements ImplicitlyCopyable {
         this.name = name;
         this.step = step;
         this.run = null;
+        this.inputs = null;
         this.result = result;
     }
 }
@@ -112,7 +114,10 @@ export class FrameNames {
                 const name = names.free(module.position, concat(owner, "_frame"));
                 const step = names.free(module.position, concat(owner, "_step"));
                 let row = new FrameName(body, module, name, step, result);
-                if (form.yields && !form.waits && runs.at(result.position) !== 0) row.run = names.free(module.position, concat(owner, "_run"));
+                if (form.yields && !form.waits && runs.at(result.position) !== 0) {
+                    row.run = names.free(module.position, concat(owner, "_run"));
+                    row.inputs = names.free(module.position, concat(owner, "_inputs"));
+                }
                 appendRow(this.rows, row);
                 if (i === 0) this.positions.replace(body, rowCount(this.rows));
                 if (host === null) break;

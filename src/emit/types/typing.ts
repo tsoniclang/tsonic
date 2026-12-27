@@ -273,6 +273,15 @@ export function frameType(link: mut<Link>, body: uint32): Id<Type> {
 
 export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
     const binding = link.frameAt(position);
+    return placedType(link, position, binding);
+}
+
+export function inputsType(link: mut<Link>, position: uint32): Id<Type> {
+    const binding = link.inputsAt(position);
+    return placedType(link, position, binding);
+}
+
+function placedType(link: mut<Link>, position: uint32, binding: Id<Binding>): Id<Type> {
     const body = link.names.frames.row(position).body;
     let inputs = new IdList<Type>();
     if (link.layout.frameReads(body)) {

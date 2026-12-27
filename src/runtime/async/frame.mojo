@@ -123,6 +123,13 @@ comptime stepitem = Step(1)
 comptime stepends = Step(2)
 
 
+trait Unopened(Movable):
+    """An input record starts with Head in state zero and contains no child frame."""
+
+    def start(deinit self, mut loop: Loop) -> Address:
+        ...
+
+
 trait Stepped(Deinitable, Movable):
     """The frame of a sequence that does not need the loop. Its first field is its `Base`."""
 
@@ -153,7 +160,7 @@ def framecell[F: Movable](mut slot: Space[F]) -> Pointer[F, MutUnsafeAnyOrigin]:
 
 
 @always_inline
-def makeframe[F: Deinitable & Movable](
+def makeframe[F: Movable](
     var frame: F, number: UInt32, slot: Optional[Pointer[F, MutUnsafeAnyOrigin]] = None,
 ) -> Address:
     """Containment supplies stable uninitialized storage at the caller."""
@@ -174,6 +181,39 @@ def freeframe[F: Deinitable & Movable](at: Address):
     frame.unsafe_deinit_pointee()
     if independent:
         frame.unsafe_free()
+
+
+@always_inline
+def requestcell[F: Movable](mut slot: Space[F]) -> Address:
+    # The record cannot name the type of a recursive caller. Only its own start restores F.
+    return framecell(slot).unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+@always_inline
+def storedcell[F: Movable](cell: Optional[Address]) -> Optional[Pointer[F, MutUnsafeAnyOrigin]]:
+    if not cell:
+        return None
+    # The maker saved exactly this frame type in requestcell.
+    return cell.value().unsafe_bitcast[F]().unsafe_origin_cast[MutUnsafeAnyOrigin]()
+
+
+@always_inline
+def takeinputs[F: Unopened](home: FrameRef) -> F:
+    # Only the owner of the unopened handle can make this transfer.
+    var at = home.unsafe_bitcast[F]()
+    var independent = headat(home.unsafe_origin_cast[MutUntrackedOrigin]()).independent
+    var inputs = at.unsafe_take_pointee()
+    if independent:
+        at.unsafe_free()
+    return inputs^
+
+
+@always_inline
+def requestframe[F: Unopened](home: FrameRef, mut loop: Loop) -> Address:
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
+    if headat(at).state:
+        return at
+    return takeinputs[F](home).start(loop)
 
 
 def beginsequence[F: Stepped](home: FrameRef):

@@ -6,7 +6,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { kindMatch } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAddress, runtimeEndnative, runtimeEndsequence, runtimeEndsequencelooped, runtimeFailure, runtimeHeadat, runtimeMatches, runtimeNextnative, runtimeNextitem,
-    runtimeNextitemlooped, runtimeUnreached } from "../../runtime/catalog.js";
+    runtimeNextitemlooped, runtimeRequestframe, runtimeUnreached } from "../../runtime/catalog.js";
 import { receiver } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { copyNever, Method, StructField, StructItem } from "../../tree/item.js";
@@ -18,7 +18,7 @@ import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, loopParameter, typeOf1, valueType } from "./typing.js";
+import { frameTypeAt, inputsType, loopParameter, typeOf1, valueType } from "./typing.js";
 
 const addressName = "at";
 
@@ -59,7 +59,11 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
         const index = rowAt(rows, position);
         const row: FrameName = link.names.frames.row(index);
         const form = frameTypeAt(link, index);
-        const at = address(link);
+        let at = address(link);
+        if (row.inputs !== null) {
+            const pending = inputsType(link, index);
+            at = applied2(link, runtimeRequestframe, pending, at, loop);
+        }
         let call = at;
         if (link.layout.looped(row.body)) call = applied2(link, result === null ? runtimeEndsequencelooped : runtimeNextitemlooped, form, at, loop);
         else call = applied(link, result === null ? runtimeEndsequence : runtimeNextitem, form, at);

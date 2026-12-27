@@ -275,7 +275,7 @@ export function run(from: int32): int32 {
     const file = output.files.find(file => file.path.endsWith("/main.mojo"));
     const module = file.path.replace(/\.mojo$/, "").replaceAll("/", ".");
     assert.match(file.text, /def down_run\[Visit: def\(var Int32\) -> Bool\]/);
-    write(output.folder, "use.mojo", `from ${module} import down_run
+    write(output.folder, "use.mojo", `from ${module} import down, down_run
 from tsonic_runtime.fault import Failure
 
 def gather(start: Int32, stop: Int32) raises Failure -> Int32:
@@ -283,7 +283,7 @@ def gather(start: Int32, stop: Int32) raises Failure -> Int32:
     def visit(var item: Int32) {imm stop, mut} -> Bool:
         sum = sum * 10 + item
         return item != stop
-    var all = down_run(start, visit)
+    var all = down_run(down(start).leave(), visit)
     return sum if all else -sum
 
 def main():

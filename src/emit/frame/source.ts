@@ -8,6 +8,7 @@ import type { Body } from "@core/bodies/body";
 import { Widen } from "@core/operations/build";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
+import { Stays } from "@program/targets/control/stays";
 import { frameBody, makerOf } from "@program/targets/control/frames";
 import { Advance, Await, Choose, Element, Entry, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
@@ -21,7 +22,7 @@ import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindCallable, kindList } from "@types/domains/domains";
+import { kindArray, kindCallable, kindList, kindSequence } from "@types/domains/domains";
 import type { Layout } from "../../layout/layout.js";
 import { plainType } from "../../layout/shape.js";
 
@@ -79,6 +80,7 @@ export class Source {
     running: boolean;
     readonly form: BodyForm;
     private readonly tasks: Uint32Vector;
+    private localRecords: Uint32Vector;
     // The object that a constructor makes, or null.
     readonly object: SlotId | null;
     private readonly placements: Placements;
@@ -111,6 +113,7 @@ export class Source {
         this.arms = zeros(count);
         this.pins = zeros(count);
         this.nulls = zeros(count);
+        this.localRecords = zeros(0);
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
         const fillers = new Fillers(code.body);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -129,12 +132,18 @@ export class Source {
                 if (is<Element>(item)) this.kept.replace(item.at.position, 1);
                 if (is<Entry>(item)) this.kept.replace(item.at.position, 1);
             }
+            if (is<Call>(operation) && operation.result !== null && this.localRecords.count() === 0
+                && program.types.kind(code.body.slot(operation.result).type).same(kindSequence)) this.localRecords = containedInputs(program, code);
             // A sequence comes back into its slot.
             const back = returnedTo(operation);
             if (back !== null) this.kept.replace(back.position, 1);
             if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
             else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
+    }
+
+    holdsInputs(call: OperationId): boolean {
+        return this.localRecords.count() !== 0 && this.localRecords.at(call.position) !== 0;
     }
 
     private widen(this: mut<Source>, id: OperationId, value: SlotId): void {
@@ -284,4 +293,16 @@ function producers(program: Program, layout: Layout, code: Verified): Uint32Vect
         if (body !== null && layout.bodies.form(program, body).same(taskForm)) tasks.replace(task.position, body + 1);
     }
     return move(tasks);
+}
+
+// Fixed records carry no child activation, including in recursive calls.
+function containedInputs(program: Program, code: Verified): Uint32Vector {
+    const stays = new Stays(code);
+    let local = zeros(code.body.operationCount());
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (!is<Call>(op) || op.result === null || !program.types.kind(code.body.slot(op.result).type).same(kindSequence)) continue;
+        if (stays.inside(program, id)) local.replace(id.position, 1);
+    }
+    return move(local);
 }

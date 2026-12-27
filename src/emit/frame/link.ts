@@ -68,6 +68,7 @@ export class Link {
     private frames: Uint32Vector;
     private steps: Uint32Vector;
     private runs: Uint32Vector;
+    private unopened: Uint32Vector;
     // By type of the program and by form: one more than the type of the output, or zero.
     private types: Uint32Vector;
     // By type of the program: one more than the binding of its struct.
@@ -99,6 +100,7 @@ export class Link {
         this.frames = zeros(names.frames.count());
         this.steps = zeros(names.frames.count());
         this.runs = zeros(names.frames.count());
+        this.unopened = zeros(names.frames.count());
         this.types = zeros(program.types.count() * typeForms);
         this.structs = zeros(program.types.count());
         this.libraryNames = new TextIndex(0xffff_fff0);
@@ -208,6 +210,17 @@ export class Link {
         const row: FrameName = this.names.frames.row(position);
         const binding = this.own(row.module, row.name);
         this.frames.replace(position, binding.position + 1);
+        return binding;
+    }
+
+    inputsAt(this: mut<Link>, position: uint32): Id<Binding> {
+        const known = this.unopened.at(position);
+        if (known !== 0) return new Id<Binding>(known - 1);
+        const row: FrameName = this.names.frames.row(position);
+        const name = row.inputs;
+        if (name === null) throw new Error("Expected an unopened sequence");
+        const binding = this.own(row.module, name);
+        this.unopened.replace(position, binding.position + 1);
         return binding;
     }
 
