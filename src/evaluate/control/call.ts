@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { type BuiltIn, builtError, builtErrorText } from "../../types/builtins/operations.js";
 import { CallableConstant, type ConstantId } from "../../core/storage/constant.js";
-import { ordinaryForm } from "../../core/bodies/function.js";
+import type { BodyForm } from "../../core/bodies/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { rootScope } from "../../core/storage/marks.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
@@ -70,10 +70,15 @@ export function neededByCall(machine: Machine, source: Source, code: Verified, c
     return is<Id<InstanceKey>>(target) && !source.ready(target) ? new NeededInstance(target) : null;
 }
 
-// Only ordinary functions of the program and the creation of an error may run.
+// A constructor has a receiver but, like an ordinary function, it
+// completes in this machine. A task or a sequence needs a runtime.
+function immediate(form: BodyForm): boolean {
+    return !form.waits && !form.yields;
+}
+
 function permitted(source: Source, target: InstanceId | ClosureId | BuiltIn): boolean {
-    if (is<Id<InstanceKey>>(target)) return source.instance(target).form.same(ordinaryForm);
-    if (is<Id<ClosureKey>>(target)) return source.closure(target).form.same(ordinaryForm);
+    if (is<Id<InstanceKey>>(target)) return immediate(source.instance(target).form);
+    if (is<Id<ClosureKey>>(target)) return immediate(source.closure(target).form);
     return target.same(builtError) || target.same(builtErrorText);
 }
 
