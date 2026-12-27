@@ -85,7 +85,7 @@ test("a map is complete after a release that fails, and empty after a clearing t
     for (const [key, value] of [["b", 3], ["c", 4], ["d", 2]]) maps.put(map, key, value, release);
     seen.length = 0;
     assert.throws(() => maps.clearMap(map, release), /release 3/);
-    assert.deepEqual([seen, map.size], [[[2, 0], [4, 0], [3, 0], [2, 0]], 0]);
+    assert.deepEqual([seen, map.size], [[[2, 3], [4, 2], [3, 1], [2, 0]], 0]);
 });
 
 test("a map and a set use native iteration, including when empty", async () => {

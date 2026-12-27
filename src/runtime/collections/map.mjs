@@ -57,22 +57,33 @@ export function include(set, key) {
 // Empties the map and releases the values, the last one first. After an error the others are released too, and the last
 // error is thrown.
 export function clearMap(map, release) {
-    const entries = Array.from(map.values());
-    map.clear();
+    const keys = Array.from(map.keys());
     let failed = false, last;
-    while (entries.length !== 0) {
+    while (keys.length !== 0) {
         try {
-            release(entries.pop().value);
+            release(take(map, keys[keys.length - 1]));
         } catch (error) {
             failed = true;
             last = error;
         }
+        keys.pop();
     }
     if (failed) throw last;
 }
 
-// Empties the map and leaves its values in `work`, the last one on top.
+// Keep the current key until the entire value tree has ended, including after a failure.
+function resume(cursor, work) {
+    cursor.keys.pop();
+    schedule(cursor, work);
+}
+
+function schedule(cursor, work) {
+    const { map, keys, step } = cursor;
+    if (keys.length === 0) return;
+    const value = take(map, keys[keys.length - 1]);
+    work.push(resume, cursor, step, value);
+}
+
 export function spreadMap(map, step, work) {
-    for (const entry of map.values()) work.push(step, entry.value);
-    map.clear();
+    schedule({ map, step, keys: Array.from(map.keys()) }, work);
 }

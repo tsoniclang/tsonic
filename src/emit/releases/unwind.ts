@@ -228,7 +228,7 @@ export function emptied(link: mut<Link>, types: Closed, shape: MapShape, value: 
     return link.invoke(runtimeClearMap, inputs);
 }
 
-// spreadMap(map, step, work): the values go into the list, and the last one is on top.
+// spreadMap(map, step, work): the last value goes on top of the remaining work for this map.
 function stepMap(link: mut<Link>, shape: MapShape, value: ExpressionId, work: ExpressionId): IdList<Statement> {
     const inside = shape.value;
     if (inside === null) throw new Error("A set has nothing to release");

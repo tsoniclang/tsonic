@@ -209,3 +209,21 @@ test("clear and shrink detach the entire suffix before the first end, including 
         assert.deepEqual(list, count ? [1] : []);
     }
 });
+
+test("recursive map ends retain the remaining entries through failing descendants", () => {
+    const map = new Map([[1, { value: 1 }], [2, { value: 2 }], [3, { value: 3 }]]);
+    map.delete(2);
+    map.set(2, { value: 2 });
+    const seen = [];
+    function child(n) {
+        seen.push([n, map.size]);
+        if (n !== 3) throw new Error("child " + n);
+    }
+    function parent(n, work) {
+        seen.push([-n, map.size, work.length]);
+        work.push(child, n);
+    }
+    assert.throws(() => unwind((items, work) => spreadMap(items, parent, work), map), { message: "child 1" });
+    assert.deepEqual(seen, [[-2, 2, 2], [2, 2], [-3, 1, 2], [3, 1], [-1, 0, 2], [1, 0]]);
+    assert.equal(map.size, 0);
+});
