@@ -576,18 +576,14 @@ function pinned(out: mut<Writer>, tree: Tree, row: PinnedTask): void {
         out.text(" = core::pin::pin!(None);");
         return;
     }
-    out.text("pin");
-    out.text(index);
-    out.text(".set(Some(");
-    expression(out, tree, future);
-    out.text(")); ");
     const manual = tree.bindings.at(row.target).manual;
     if (manual) out.text("unsafe { ");
     out.text(binding(tree, row.target));
     out.text(manual ? ".write(" : " = ");
-    out.text("tsonic_runtime::task::local(pin");
+    out.text("tsonic_runtime::task::local(&mut pin");
     out.text(index);
-    out.text(".as_mut().as_pin_mut().unwrap()");
+    out.text(", ");
+    expression(out, tree, future);
     taskResult(out, row.release, null);
     if (manual) out.text(") }");
     out.text(";");

@@ -60,9 +60,11 @@ pub struct Local<'a, F, T> {
     release: fn(T) -> Result<(), Failure>,
 }
 
-pub async fn local<F: Future<Output = Delivery<T>>, T>(
-    mut frame: Pin<&mut F>, release: fn(T) -> Result<(), Failure>,
-) -> Local<'_, F, T> {
+pub async fn local<'a, F: Future<Output = Delivery<T>>, T>(
+    slot: &'a mut Pin<&mut Option<F>>, future: F, release: fn(T) -> Result<(), Failure>,
+) -> Local<'a, F, T> {
+    slot.set(Some(future));
+    let mut frame = slot.as_mut().as_pin_mut().expect("installed local task");
     let result = poll_fn(|cx| {
         // A new activation started by a finalizer is not being closed.
         if closing(cx) { Poll::Ready(frame.as_mut().poll(&mut Context::from_waker(Waker::noop()))) }
@@ -318,14 +320,15 @@ mod tests {
     fn local_child_retains_the_parent_wake_until_the_second_poll() {
         let polls = Cell::new(0);
         drive(async {
-            let future = std::pin::pin!(poll_fn(|cx| {
+            let future = poll_fn(|cx| {
                 polls.set(polls.get() + 1);
                 if polls.get() == 1 {
                     cx.waker().wake_by_ref();
                     Poll::Pending
                 } else { Poll::Ready(Delivered(6)) }
-            }));
-            let task = local(future, |_| panic!()).await;
+            });
+            let mut slot = std::pin::pin!(None);
+            let task = local(&mut slot, future, |_| panic!()).await;
             assert_eq!(polls.get(), 1);
             assert!(matches!(task.wait().await, Delivered(6)));
             Ok(())
@@ -337,18 +340,20 @@ mod tests {
     fn local_frame_polls_at_call_and_reuses_the_result() {
         let polls = Cell::new(0);
         drive(async {
-            let future = std::pin::pin!(poll_fn(|_| {
+            let future = poll_fn(|_| {
                 polls.set(polls.get() + 1);
                 Poll::Ready(Delivered(12))
-            }));
-            let task = local(future, |_| panic!()).await;
+            });
+            let mut slot = std::pin::pin!(None);
+            let task = local(&mut slot, future, |_| panic!()).await;
             assert_eq!(polls.get(), 1);
             assert!(matches!(task.wait().await, Delivered(12)));
-            let pending = std::pin::pin!(poll_fn(|cx| {
+            let pending = poll_fn(|cx| {
                 if closing(cx) { Poll::Ready(Closed(Err(crate::fault::bounds("local")))) }
                 else { Poll::Pending }
-            }));
-            let task = local(pending, |_: ()| panic!()).await;
+            });
+            let mut slot = std::pin::pin!(None);
+            let task = local(&mut slot, pending, |_: ()| panic!()).await;
             assert_eq!(task.close().unwrap_err().place(), "local");
             Ok(())
         }).unwrap();
