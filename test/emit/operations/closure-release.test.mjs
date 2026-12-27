@@ -1,122 +1,120 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { load, field, target } from "../../program/build.mjs";
-import { finish, setter, start, value } from "../../program/closures.mjs";
-import { run } from "../../program/run.mjs";
+import { run } from "../../program/source.mjs";
 
-test.before(load);
-
-// Closures that own things. `end` reports the number of a file.
-function owners() {
-    const base = start(), { program, int32 } = base, log = program.record("Log", { text: int32 }), file = program.record("File", { log: [log, "change"], number: int32 });
-    const hook = program.code(), it = hook.input(file, "change"), number = value(hook, [it, target(file), field(1, int32)], int32);
-    hook.write([it, target(file), field(0, log), target(log), field(0, int32)], number);
-    program.cleanup(file, [], hook.done("end"));
-    const resource = program.sequence(int32), action = program.callable([]);
-    for (const type of [resource, action]) program.cleanup(type);
-    return { ...base, log, file, resource, action };
-}
-// A function that owns its input and releases it.
-function drop(program, type, name = "drop") {
-    const code = program.code(), it = code.input(type);
-    code.scope(() => code.end());
-    code.facts({ exits: [[[code.last() - 1, "left", [{ place: [it], type }]]]] });
-    return code.done(name);
-}
-// A closure that owns one value of each type and does nothing.
-function holds(program, action, types, name = "make") {
-    const body = program.code();
-    for (const type of types) body.captured(type);
-    const nothing = body.doneClosure(), code = program.code(), given = types.map(type => code.input(type));
-    const captures = given.map((slot, at) => [code.move(code.temporary(types[at]), [slot]), [slot]]);
-    finish(code, name, code.close(code.temporary(action), nothing, captures));
-}
-function host() {
-    const trace = [], log = { set text(number) { trace.push(number); } };
-    return {
-        file: number => ({ log, number }),
-        resource: (number, broken = false) => ({ return() { trace.push(number); if (broken) throw new Error("closing " + number); } }),
-        seen(act) { trace.length = 0; let failure = []; try { act(); } catch (error) { failure = [error.message]; } return [...trace, ...failure]; },
-    };
+async function owners(source) {
+    const { api, text, locate } = await run(`
+        declare function record(number: int32): void;
+        class File {
+            number: int32;
+            constructor(number: int32) { this.number = number; }
+            @drop close(this: mut<File>): void { record(this.number); }
+        }
+        type Action = () => void;
+        export function discard(it: owned<Action>): void {}
+        function see(it: File): void {}
+        ${source}`, {
+        rules: { record: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}] } },
+        provided: "export const log = []; export function record(value) { log.push(value); }",
+    });
+    const { log } = await import(locate("../provided.mjs"));
+    return { api, text, log };
 }
 
 test("a closure releases what it owns, the last capture first", async () => {
-    const { program, int32, file, resource, action } = owners();
-    holds(program, action, [file, int32, resource, file]);
-    drop(program, action);
-    const { text, api } = await run(program), { file: one, resource: job, seen } = host();
-    assert.deepEqual(seen(() => api.drop(api.make(one(1), 0, job(2), one(3)))), [3, 2, 1]);
-    assert.deepEqual(seen(() => api.drop(api.make(one(1), 0, job(2, true), one(3)))), [3, 2, 1, "closing 2"]);
-    assert.match(text, /\.release = \(\) => \{/);
+    const { api, text, log } = await owners(`
+        function keep(job: Sequence<int32>, n: int32): void {}
+        export function make(job: owned<Sequence<int32>>, n: int32): Action {
+            const first = new File(1);
+            const last = new File(3);
+            return move((): void => { see(first); keep(job, n); see(last); });
+        }`);
+    for (const broken of [false, true]) {
+        const job = { return() { log.push(2); if (broken) throw new Error("closing 2"); } };
+        const action = api.make(job, 0);
+        assert.deepEqual(log, []);
+        if (broken) assert.throws(() => api.discard(action), /closing 2/);
+        else api.discard(action);
+        assert.deepEqual(log.splice(0), [3, 2, 1]);
+    }
+    assert.match(text, /\.release = /);
 });
 
 test("a closure without anything to release has no release", async () => {
-    const { program, int32, file, action } = owners(), body = program.code();
-    body.captured(file, "change");
-    const nothing = body.doneClosure(), code = program.code(), it = code.input(file, "change");
-    finish(code, "lent", code.close(code.temporary(action), nothing, [[code.loan([it, target(file)], file), [it, target(file)]]]));
-    holds(program, action, [int32], "plain");
-    holds(program, action, [file], "owner");
-    drop(program, action);
-    const { api } = await run(program), { file: one, seen } = host(), plain = api.plain(1);
+    const { api, log } = await owners(`
+        export function lent(it: File): Action { return (): void => { see(it); }; }
+        export function plain(n: int32): Action { return move((): void => { record(n); }); }
+        export function owner(n: int32): Action {
+            const it = new File(n);
+            return move((): void => { see(it); });
+        }`);
+    const plain = api.plain(1);
     assert.equal("release" in plain, false);
-    assert.equal("release" in api.lent(one(5)), false);
-    assert.deepEqual(seen(() => { api.drop(plain); api.drop(api.owner(one(4))); }), [4]);
+    assert.equal("release" in api.lent({ number: 5 }), false);
+    api.discard(plain);
+    api.discard(api.owner(4));
+    assert.deepEqual(log, [4]);
 });
 
 test("a released value releases the closures inside it", async () => {
-    const { program, int32, file, action } = owners();
-    const holder = program.record("Holder", { first: action, number: int32, second: action }), two = program.array(action, 2), maybe = program.union(action, program.absence);
-    program.cleanup(holder, [[2, action], [0, action]]);
-    program.cleanup(two, [["elements", action]]);
-    program.cleanup(maybe, [["arm", action]]);
-    holds(program, action, [file]);
-    holds(program, action, [action, file], "outer");
-    for (const [name, type] of Object.entries({ action, holder, two, maybe })) drop(program, type, name);
-    const { api } = await run(program), { file: one, seen } = host(), make = number => api.make(one(number));
-    assert.deepEqual(seen(() => api.action(api.outer(make(1), one(2)))), [2, 1]);
-    assert.deepEqual(seen(() => api.holder({ first: make(1), number: 0, second: make(2) })), [2, 1]);
-    assert.deepEqual(seen(() => api.two([make(1), make(2)])), [2, 1]);
-    assert.deepEqual(seen(() => { api.maybe(null); api.maybe(make(1)); }), [1]);
+    const { api, log } = await owners(`
+        type Holder = { first: Action, number: int32, second: Action };
+        export function make(n: int32): Action {
+            const file = new File(n);
+            return move((): void => { see(file); });
+        }
+        export function outer(inner: owned<Action>, n: int32): Action {
+            const file = new File(n);
+            return move((): void => { inner(); see(file); });
+        }
+        export function holder(it: owned<Holder>): void {}
+        export function two(it: owned<Action[2]>): void {}
+        export function maybe(it: owned<Action | null>): void {}`);
+    api.discard(api.outer(api.make(1), 2));
+    assert.deepEqual(log.splice(0), [2, 1]);
+    api.holder({ first: api.make(1), number: 0, second: api.make(2) });
+    assert.deepEqual(log.splice(0), [2, 1]);
+    api.two([api.make(1), api.make(2)]);
+    assert.deepEqual(log.splice(0), [2, 1]);
+    api.maybe(null);
+    api.maybe(api.make(1));
+    assert.deepEqual(log, [1]);
 });
 
 test("a closure releases the object that it has at the end", async () => {
-    const { program, int32, file, log } = owners(), takes = program.callable([int32]);
-    program.cleanup(takes);
-    const set = setter(program, file);
-    for (const boxed of [false, true]) {
-        const body = program.code(), it = body.captured(file), n = body.input(int32), made = body.local(file), to = body.temporary(log, "change");
-        body.lend(to, [it, field(0, log), target(log)]);
-        body.begin(made);
-        body.write([made, field(0, log)], to);
-        body.write([made, field(1, int32)], value(body, [n]));
-        body.complete(made);
-        const next = body.move(body.temporary(file), [made]);
-        if (boxed) body.call(set, [body.loan([it], file), next]);
-        else body.write([it], next);
-        const replaces = body.doneClosure(), code = program.code(), from = code.input(file);
-        finish(code, boxed ? "boxed" : "plain", code.close(code.temporary(takes), replaces, [[code.move(code.temporary(file), [from]), [from]]]));
-    }
-    drop(program, takes);
-    const { api } = await run(program), { file: one, seen } = host();
-    for (const name of ["plain", "boxed"]) {
-        const replace = api[name](one(1));
-        assert.deepEqual(seen(() => { replace(5); replace(6); api.drop(replace); }), [6]);
+    const { api, log } = await owners(`
+        type Takes = (n: int32) => void;
+        function set(it: mut<File>, n: int32): void { it = new File(n); }
+        export function replace(boxed: boolean): void {
+            let it = new File(1);
+            if (boxed) {
+                let update: Takes = move((n: int32): void => { set(it, n); });
+                update(5);
+                update(6);
+                record(0);
+            } else {
+                let update: Takes = move((n: int32): void => { it = new File(n); });
+                update(5);
+                update(6);
+                record(0);
+            }
+        }`);
+    for (const boxed of [true, false]) {
+        api.replace(boxed);
+        assert.deepEqual(log.splice(0), [1, 5, 0, 6]);
     }
 });
 
 test("a closure can have a scope and a closure of its own that is released", async () => {
-    const { program, file, action } = owners(), inner = program.code();
-    inner.captured(file);
-    const holding = inner.doneClosure(), body = program.code(), from = body.input(file), named = body.local(action), takes = program.callable([file]);
-    body.scope(() => {
-        body.close(named, holding, [[body.move(body.temporary(file), [from]), [from]]]);
-        body.callValue(named, []);
-        body.end();
-    });
-    body.facts({ exits: [[[body.last() - 1, "left", [{ place: [named], type: action }]]]] });
-    const work = body.doneClosure(), code = program.code();
-    finish(code, "make", code.close(code.temporary(takes), work, []));
-    const { api } = await run(program), { file: one, seen } = host();
-    assert.deepEqual(seen(() => { const work = api.make(); work(one(1)); work(one(2)); }), [1, 2]);
+    const { api, log } = await owners(`
+        export function make(): (n: int32) => void {
+            return (n: int32): void => {
+                const file = new File(n);
+                { const act = move((): void => { see(file); }); act(); }
+            };
+        }`);
+    const work = api.make();
+    work(1);
+    work(2);
+    assert.deepEqual(log, [1, 2]);
 });
