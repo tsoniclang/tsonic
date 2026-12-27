@@ -323,6 +323,8 @@ Each of these ends with exit code 3, also the last. After a step that failed, th
 
 ## 8. `new`
 
+Before creating a library, require a nonempty `plainName` for the command argument and apply the same name check as `settings/package` in section 4. A reserved or path-like name fails before any write. Report the reason and return 2 for a bad argument. An invalid name read from existing settings still gives SET03 and exit 1.
+
 | Folder | Result |
 | --- | --- |
 | no `tsonic.json` | write `tsonic.json`, `src/main.ts` or for a library `src/index.ts`, and `tsconfig.json`. If the source already exists, write nothing. |
