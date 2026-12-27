@@ -14,6 +14,24 @@ pub fn native<T>(call: impl FnOnce() -> T) -> T {
 use crate::{Failure, task::{Delivery::{self, Closed, Delivered}, closing}};
 use std::{future::{Future, poll_fn}, mem::ManuallyDrop, pin::{Pin, pin}, task::Poll};
 
+// Only owned foreign resources use this representation. A borrowed
+// call sees the very same object. An owned call takes the field back.
+#[repr(transparent)]
+pub struct Native<T>(pub T);
+
+impl<T> crate::Release for Native<T> {
+    fn release(self) { native(|| drop(self.0)) }
+}
+
+impl<T> std::ops::Deref for Native<T> {
+    type Target = T;
+    fn deref(&self) -> &T { &self.0 }
+}
+
+impl<T> std::ops::DerefMut for Native<T> {
+    fn deref_mut(&mut self) -> &mut T { &mut self.0 }
+}
+
 struct Guarded<F>(ManuallyDrop<F>);
 
 impl<F> Drop for Guarded<F> {
@@ -133,5 +151,24 @@ mod tests {
     fn ordinary_errors_cross_the_boundary() {
         assert_eq!(native(|| Err::<(), i32>(3)), Err(3));
         assert_eq!(native(|| String::from("ok")), "ok");
+    }
+}
+
+#[cfg(test)]
+mod owners {
+    use crate::{Native, Release};
+    use std::cell::RefCell;
+
+    struct Row<'a>(usize, &'a RefCell<Vec<usize>>);
+    impl Drop for Row<'_> {
+        fn drop(&mut self) { self.1.borrow_mut().push(self.0); }
+    }
+
+    #[test]
+    fn release_returns_native_rows_once_in_reverse_order() {
+        let ends = RefCell::new(Vec::new());
+        let rows: Vec<_> = (0..5).map(|i| Native(Row(i, &ends))).collect();
+        rows.release();
+        assert_eq!(*ends.borrow(), [4, 3, 2, 1, 0]);
     }
 }

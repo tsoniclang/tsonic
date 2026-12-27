@@ -10,7 +10,7 @@ import { structPath } from "../../layout/class.js";
 import { move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
 import { kindCallable } from "@types/domains/domains";
-import { Callback, Converted, Field, NativeField, ObjectValue, Initializer, Tuple, Method, Adapt, Address, Cast, type Expression, Variable } from "../../tree/expression.js";
+import { Builtin, Callback, Converted, Field, NativeField, ObjectValue, Initializer, Tuple, Method, Adapt, Address, Cast, type Expression, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import { type Type } from "../../tree/type.js";
 import { contentType, Forms, valueType } from "../types/typing.js";
@@ -109,11 +109,37 @@ export function children(text: string, start: uint32): List<string> {
     return move(items);
 }
 
+// A direct binding describes the provider ABI. The owner is a storage
+// choice on this side only. Reuse the ordinary container conversions.
+function ownership(tree: Tree, type: Type): boolean {
+    let current = type;
+    while (current.name === "Vec" || current.name === "Option" || current.name === "") {
+        const inner = current.inner;
+        if (inner === null || emptyArray(current)) return false;
+        current = tree.types.at(inner);
+    }
+    return current.name === "tsonic_runtime::Native";
+}
+
+function directOwner(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Side): Id<Expression> | null {
+    const name = side.type.name;
+    if (name !== "tsonic_runtime::Native") {
+        const conversion = name === "Vec" ? "vec(direct)" : name === "Option" ? "option(direct)" : "array(direct)";
+        return convert(tree, forms, value, conversion, side);
+    }
+    if (side.input) return tree.expressions.add(new NativeField(value, 0, false));
+    let fields = new IdList<Expression>();
+    fields.append(value);
+    const run = tree.expressions.run(fields);
+    return tree.expressions.add(new Builtin("tsonic_runtime::Native", run, false));
+}
+
 export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: string, side: Side): Id<Expression> | null {
     if (side.input && (text === "Fn" || text === "FnOnce" || text === "FnMut")) {
         const direct = createList<string>();
         return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct));
     }
+    if (text === "direct" && ownership(tree, side.type)) return directOwner(tree, forms, value, side);
     const simple = side.input ? incoming(tree, forms, value, text, side) : outgoing(tree, value, text, side.type);
     if (simple !== null) return simple;
     const at = findUnits(text, "(", 0);

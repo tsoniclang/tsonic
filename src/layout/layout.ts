@@ -4,7 +4,7 @@ import type { DeliveryKey } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
-import type { FieldName } from "./class.js";
+import { type FieldName, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type origins, type borrow, type owned, type uint32 } from "@platform/core";
@@ -112,7 +112,7 @@ export class Layout {
                 kind.same(kindTask) || steps(kind)) local.replace(i, 1);
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.
-            const resource = row !== null && row.form.external !== null && !program.copies(type);
+            const resource = nativeOwner(program, type);
             if (resource || contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         contents.named().spread(local);

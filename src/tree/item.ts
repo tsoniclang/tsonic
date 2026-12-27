@@ -170,9 +170,7 @@ export class NativeAlias implements ImplicitlyCopyable {
     readonly name: string;
     readonly path: string;
     readonly args: Run<Type>;
-    readonly release: Cleanup | null;
-    constructor(name: string, path: string, args: Run<Type>, release: Cleanup | null) {
-        this.release = release;
+    constructor(name: string, path: string, args: Run<Type>) {
         this.name = name;
         this.path = path;
         this.args = args;

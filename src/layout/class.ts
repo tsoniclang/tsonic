@@ -8,6 +8,11 @@ import { concat, decimal } from "../platform/format.js";
 export function structName(id: TypeId): string { return concat("T", decimal(id.position)); }
 export function structPath(id: TypeId): string { return concat("crate::tsonic_types::", structName(id)); }
 
+export function nativeOwner(program: Program, id: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
+    return row !== null && row.form.external !== null && !program.copies(id);
+}
+
 export function identity(program: Program, id: TypeId): boolean {
     const layout: borrow<ClassLayout | null> = program.classLayout(id);
     return layout !== null && layout.form.reference;

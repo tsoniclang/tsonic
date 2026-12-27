@@ -45,10 +45,10 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text("}");
     const access = row.form.access;
     if (access !== null) record(out, tree, row, access);
-    releaseImpl(out, tree, row.name, row.release, false);
+    releaseImpl(out, tree, row.name, row.release);
 }
 
-export function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | null, native: boolean): void {
+function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | null): void {
     if (release === null) return;
     if (release.recursive) return structureStep(out, tree, name, release);
     out.line();
@@ -62,10 +62,6 @@ export function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release:
         out.line();
     }
     sequence(out, tree, release.actions);
-    if (native) {
-        out.text("tsonic_runtime::native(|| drop(self));");
-        out.line();
-    }
     if (release.fails) out.text("cleanup");
     out.depth -= 1;
     out.line();

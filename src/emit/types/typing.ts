@@ -10,7 +10,7 @@ import { readPath, viewPath } from "../../layout/view.js";
 import { kindStaticValue, kindUInt32, kindString, kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { structPath } from "../../layout/class.js";
+import { nativeOwner, structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
 import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
 import { scalarType } from "../../layout/shape.js";
@@ -55,6 +55,7 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
         return new Type(decimal(value.bits.low), null, null, null);
     }
     if (forms.program.types.kind(id).same(kindString)) return new Type("String", null, null, null);
+    if (nativeOwner(forms.program, id)) return new Type(structPath(id), null, null, null);
     return valueType(tree, forms, id);
 }
 
@@ -106,7 +107,10 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         if (value === null) return null;
         return new Type("tsonic_runtime::map::Map", first, null, value);
     }
-    if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) return new Type(structPath(id), null, null, null);
+    if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
+        const item = new Type(structPath(id), null, null, null);
+        return nativeOwner(program, id) ? new Type("tsonic_runtime::Native", tree.types.add(item), null, null) : item;
+    }
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) return scalarType(kind);
     const item = valueRow(tree, forms, program.types.argument(id, 0));
     if (item === null) return null;

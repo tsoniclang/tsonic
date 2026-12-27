@@ -56,8 +56,6 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
         const layout: borrow<ClassLayout | null> = program.classLayout(type);
         const site = layout === null ? null : siteOf(program, layout.origin);
         const path = structs.path(i);
-        const method = releaseMethod(tree, program, forms, type);
-        if (is<Refusal>(method)) return method;
         if (path !== "") {
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
@@ -66,9 +64,11 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
                 args.append(tree.types.add(arg));
             }
             const run = tree.types.run(args);
-            tree.items.add(new NativeAlias(structName(type), path, run, method));
+            tree.items.add(new NativeAlias(structName(type), path, run));
             continue;
         }
+        const method = releaseMethod(tree, program, forms, type);
+        if (is<Refusal>(method)) return method;
         const fields = program.fieldsOf(type);
         if (fields === null) return internal("aggregate layout", site);
         let types = new IdList<Type>();
