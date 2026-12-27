@@ -92,7 +92,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/evaluate` | `test/evaluate/bodies.mjs`, `test/evaluate/evaluate.test.mjs`, `test/evaluate/evaluation.mjs`, `test/evaluate/session.ts` |
 | `test/examples` | `test/examples/examples.test.mjs`, `test/examples/recorder.test.mjs` |
 | `test/examples/recorder` | `test/examples/recorder/events.mjs`, `test/examples/recorder/events.ts`, `test/examples/recorder/fixtures.ts`, `test/examples/recorder/main.ts`, `test/examples/recorder/matrix.ts`, `test/examples/recorder/product.ts`, `test/examples/recorder/samples.ts` |
-| `test/layout` | `test/layout/copies.test.mjs`, `test/layout/inspect.ts`, `test/layout/layout.test.mjs` |
+| `test/layout` | `test/layout/copies.test.mjs`, `test/layout/copies.ts`, `test/layout/inspect.ts`, `test/layout/layout.test.mjs` |
 | `test/layout/loans` | `test/layout/loans/borrows.test.mjs`, `test/layout/loans/keys.test.mjs`, `test/layout/loans/loans.test.mjs`, `test/layout/loans/places.test.mjs` |
 | `test/layout/model` | `test/layout/model/records.test.mjs`, `test/layout/model/unions.test.mjs`, `test/layout/model/views.test.mjs` |
 | `test/libraries` | `test/libraries/callbacks.test.mjs`, `test/libraries/carry.mjs`, `test/libraries/choices.test.mjs`, `test/libraries/describe.test.mjs`, `test/libraries/foreign.test.mjs`, `test/libraries/libraries.test.mjs`, `test/libraries/library-rest.test.mjs`, `test/libraries/node-types.test.mjs`, `test/libraries/npm.test.mjs`, `test/libraries/projects.mjs`, `test/libraries/shapes.test.mjs`, `test/libraries/typings.test.mjs` |
@@ -163,6 +163,8 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
 
 ### Observations
+
+Shared refuses a copy of a type that has no copy. Test the internal guards in `test/layout/copies.ts` by requesting a copy helper directly for a type in an accepted program. Keep the requesting function, source position, type and cause on failure. Run the union helper on both a mutable copyable arm and an uncopyable arm. Require an independent value in the first case and an internal error in the second. Construct no program facts.
 
 The tests of whole programs use the same sources for observations of the emitted project and of the language wherever both matter. Check the JavaScript error category and operation for all failing numeric inputs, in addition to the error message that every target checks.
 
