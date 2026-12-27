@@ -250,12 +250,16 @@ export class Publication {
 
     private close(this: mut<Publication>, t: Transfer, id: OperationId, rest: Chain): ActionId | null {
         const op = this.records.body.row(id).operation;
+        // A synchronous request takes the item before the producer can be closed.
+        if (is<Yield>(op) && !this.records.evidence.form().waits) return rest.head;
         const value: Taken | null = is<Await>(op) ? op.task : is<Yield>(op) ? op.value : is<Advance>(op) ? op.source : null;
         if (!is<Id<Slot>>(value)) return rest.head;
         const subject = this.records.subjects.slot(value);
+        const duty = this.records.subjects.lenient(subject);
+        if (duty.same(dutyNothing)) return rest.head;
         const place = this.place(subject);
         const slot = this.records.body.slot(value);
-        const release = new Release(place, slot.type, is<Yield>(op) ? ifReady : always, false);
+        const release = new Release(place, slot.type, is<Yield>(op) ? ifReady : always, duty.same(dutyPlain));
         const section = this.section(t, slot.scope, 0, rest);
         const step = this.facts.releases.add(release);
         const fails = this.fallible.slot(value);

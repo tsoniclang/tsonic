@@ -67,3 +67,10 @@ export function run(digit: int32): Mark {
 }`;
     assert.equal(observed(source, api.uniqueEnds), true);
 });
+
+test("only an asynchronous offer can still own the item at close", () => {
+    const item = "class Item { constructor() {} @drop close(this: mut<Item>): void {} }";
+    assert.equal(observed(item + "export function* plain(): Sequence<Item> { yield new Item(); }"), "no end");
+    assert.equal(observed(item + "export async function* later(): AsyncSequence<Item> { yield new Item(); }"), "quiet");
+    assert.equal(observed("export async function* plain(): AsyncSequence<int32> { let i = 1; yield i; }"), "no end");
+});
