@@ -19,7 +19,7 @@ def nothingleft[T: AnyType](var value: Optional[T]):
 @fieldwise_init
 struct _Spot(TrivialRegisterPassable):
     var at: Int
-    var found: Bool
+    var entry: Int  # The live row, or free on a miss.
 
 
 @fieldwise_init
@@ -65,24 +65,22 @@ struct OrderedMap[K: MapKey, V: AnyType](
     def spot(self, key: Self.K, code: UInt32) -> _Spot:
         """The matching slot or the first free slot past any tombstones."""
         if len(self.table) == 0:
-            return _Spot(0, False)
+            return _Spot(0, free)
         var mask = len(self.table) - 1
         var at = Int(code) & mask
         while True:
             # The mask bounds the probe and only live entries have nonnegative indices.
             var entry = self.table.unsafe_get(at)
             if entry == free:
-                return _Spot(at, False)
+                return _Spot(at, free)
             if entry >= 0 and self.hashes.unsafe_get(entry) == code:
                 if self.keys.unsafe_get(entry).unsafe_value() == key:
-                    return _Spot(at, True)
+                    return _Spot(at, entry)
             at = (at + 1) & mask
 
     def find(self, key: Self.K) -> Int:
         """The number of the entry, or -1."""
-        var slot = self.spot(key, UInt32(hash(key)))
-        # A successful probe names a slot in the current table.
-        return self.table.unsafe_get(slot.at) if slot.found else -1
+        return self.spot(key, UInt32(hash(key))).entry
 
     @always_inline
     def first(self) -> Int:
@@ -183,11 +181,11 @@ struct OrderedMap[K: MapKey, V: AnyType](
         """A miss installs at once. A hit retains the incoming value until install."""
         var code = UInt32(hash(key))
         var slot = self.spot(key, code)
-        if not slot.found:
+        if slot.entry == free:
             self._add(slot.at, key^, code, value^)
             return None
         # The successful probe selects an initialized value for replacement.
-        ref place = self.values.unsafe_get(self.table.unsafe_get(slot.at)).unsafe_value()
+        ref place = self.values.unsafe_get(slot.entry).unsafe_value()
         # The slot is inside this map. The pending update borrows the whole map.
         var cell = Pointer(to=place).unsafe_origin_cast[origin_of(self)]()
         return _Pending[Self.V, origin_of(self)](cell, value^)
@@ -206,10 +204,10 @@ struct OrderedMap[K: MapKey, V: AnyType](
     def take(mut self, key: Self.K) -> Optional[Self.V] where conforms_to(Self.V, Movable):
         """Removes the key, and gives its value."""
         var slot = self.spot(key, UInt32(hash(key)))
-        if not slot.found:
+        if slot.entry == free:
             return None
         # The live row is removed from the index before its payload moves.
-        var entry = self.table.unsafe_get(slot.at)
+        var entry = slot.entry
         self.table.unsafe_get(slot.at) = gone
         self.keys.unsafe_get(entry) = None
         self.gaps += 1
@@ -333,7 +331,7 @@ def includekey[K: MapKey](mut set: OrderedMap[K, Present], var key: K) -> Bool:
     """Whether the key is new."""
     var code = UInt32(hash(key))
     var slot = set.spot(key, code)
-    if slot.found:
+    if slot.entry != free:
         return False
     set._add(slot.at, key^, code, Present())
     return True
