@@ -308,13 +308,15 @@ The exact recursion group gives the group of bodies that call each other so that
 
     Frames.walk(body: uint32, loop: OperationId, running: boolean) → boolean
     Frames.relay(body: uint32, loop: OperationId) → OperationId?
-    Frames.traversal(body: uint32, call: OperationId) → OperationId?
+    Frames.traversal(body: uint32, call: OperationId, running: boolean) → OperationId?
 
 `walk` holds for a reached Loop whose reached `request(loop)` is an Advance taking a synchronous sequence and whose round can be completed without a pause. The loop owns the sequence ([part 15, section 1](15-iteration-and-async.md#1-forof)), whether from a parameter, a field or a call. A sequence that has begun always continues by requests.
 
 The target supplies `running` from the form it emits for the enclosing body. Only when it runs a synchronous producer with a consumer may that producer’s own Yield deliver to the consumer without pausing. This includes forwarding through `yield*`, even recursively. Any other reached suspension in the round, including in a nested block, prevents the walk. A wait outside the loop does not.
 
-Classify each round once. `traversal` returns the Loop when `Frames.inside(body, call)` holds, exactly one reached Advance traverses the result through its holders and `walk(body, loop, false)` holds. Otherwise it returns null. Only this placement needs a known maker and the exclusion of cycles. A target may read `Stays.outline` to reuse the block tree of this same body.
+Classify each round once. `traversal` returns the Loop when the call has a known synchronous producer, its result stays in this body, the same call is the unique maker for all its holders (section 6, conditions 1–4), exactly one reached Advance traverses it and `walk(body, loop, running)` holds. Otherwise it returns null. The caller supplies `running` as for `walk`.
+
+In the request form also require `Frames.inside(body, call)`, including the exclusion of cycles. In the running form the producer runs on the native stack. A recursive `yield* branch(n - 1)` can traverse its local call this way without containing its frame. This grants no permission to place a frame. Keep the evaluated arguments until use or release, and preserve the close path even if no request occurs. A target may read `Stays.outline` to reuse the block tree of this same body.
 
 For a synchronous producer, `relay` returns the Yield of a loop eligible for `walk(body, loop, true)` whose round only forwards the delivered item. Require the exact Advance then Yield of its unchanged slot and an empty step. There must be no other work or changes from delivery to Yield or from its resumption to the next request. Otherwise return null. Only in the running form may the target then pass the same consumer down, including through recursion. Keep every intervening closed and failed route. A round yielding `item + 1` needs its own consumer.
 
