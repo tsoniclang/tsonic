@@ -68,9 +68,10 @@ function closedTypes(bindings: Bindings, tasks: mut<HeaderTasks>, name: string, 
 function prepare(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>, reports: mut<Reports>): boolean {
     constants.requests.number(bindings, tasks);
     let order = new Order(constants.evaluations, bodies, constants.requests);
-    if (!order.headers(bindings, tasks, reports) || !order.types(bindings, tasks, null, reports)) return false;
+    if (!order.headers(bindings, tasks, reports) || !tasks.settle(bindings, reports)
+        || !order.types(bindings, tasks, null, reports)) return false;
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports) || reports.hasErrors()) return false;
-    const headers = tasks.publish(reports);
+    const headers = tasks.view();
     return checkConstructors(bindings, headers, reports);
 }
 
@@ -112,7 +113,7 @@ function run(bindings: mut<Bindings>, texts: List<string>, reports: mut<Reports>
         if (id !== null) roots.append(id);
     }
     if (reports.hasErrors() || !order.follow(bindings, tasks, roots, reports) || reports.hasErrors()) return null;
-    let headers = tasks.view();
+    let headers = tasks.publish(reports);
     let demand = new Demand(bindings, demandCode);
     for (let position: uint32 = 0; position < roots.count(); position += 1) demand.reserveDefinition(headers, roots.at(position), reports);
     let rows = new ProgramRows();
