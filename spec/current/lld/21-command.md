@@ -306,7 +306,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | the folder of each installed package of which the target has told, also if it is no library of Tsonic | `package/libraries` |
 | the native file of each module of the program, if it is there | `project/plan` |
 | a file that the output copies | `output/output` |
-| a file that the target has read for itself, including the native project, assembly and all checked inputs (B8) | the target, with `output.uses(path)` |
+| a file that the target has read for itself, including the native project, assembly and all checked inputs (B8) | the target, with `output.uses(path)`. If a platform tool reads an import without reporting it, the command cannot check that path. An unreported import in the output can be lost when the command replaces the folder. |
 
 What a native file loads when the program runs is not known to the command.
 
