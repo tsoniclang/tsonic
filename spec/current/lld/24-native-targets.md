@@ -307,6 +307,7 @@ The exact recursion group gives the group of bodies that call each other so that
 **A consuming round**
 
     Frames.walk(body: uint32, loop: OperationId, running: boolean) → boolean
+    Frames.relay(body: uint32, loop: OperationId) → OperationId?
     Frames.traversal(body: uint32, call: OperationId) → OperationId?
 
 `walk` holds for a reached Loop whose reached `request(loop)` is an Advance taking a synchronous sequence and whose round can be completed without a pause. The loop owns the sequence ([part 15, section 1](15-iteration-and-async.md#1-forof)), whether from a parameter, a field or a call. A sequence that has begun always continues by requests.
@@ -314,6 +315,8 @@ The exact recursion group gives the group of bodies that call each other so that
 The target supplies `running` from the form it emits for the enclosing body. Only when it runs a synchronous producer with a consumer may that producer’s own Yield deliver to the consumer without pausing. This includes forwarding through `yield*`, even recursively. Any other reached suspension in the round, including in a nested block, prevents the walk. A wait outside the loop does not.
 
 Classify each round once. `traversal` returns the Loop when `Frames.inside(body, call)` holds, exactly one reached Advance traverses the result through its holders and `walk(body, loop, false)` holds. Otherwise it returns null. Only this placement needs a known maker and the exclusion of cycles. A target may read `Stays.outline` to reuse the block tree of this same body.
+
+For a synchronous producer, `relay` returns the Yield of a loop eligible for `walk(body, loop, true)` whose round only forwards the delivered item. Require the exact Advance then Yield of its unchanged slot and an empty step. There must be no other work or changes from delivery to Yield or from its resumption to the next request. Otherwise return null. Only in the running form may the target then pass the same consumer down, including through recursion. Keep every intervening closed and failed route. A round yielding `item + 1` needs its own consumer.
 
 A target may pass that round to the producer. Claim each offered item once. Continue requests the next item. On exit run the consumer’s work up to the end of the producer. There take the closed route of the current yield and feed any close failure to that consumer action’s FailedEnd. Preserve the consumer’s pending transfer and remaining cleanup. A break, return or error from the round is not an error thrown into the producer.
 
