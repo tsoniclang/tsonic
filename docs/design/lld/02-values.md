@@ -348,9 +348,11 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 ## 11. Constants
 
 For a reachable module place the crate stores one `VALUE_n` in
-`tsonic_types`. The following table shows the payloads. The static wraps
-the payload in transparent `Fixed<T>` and reads it through `get()`. Its
-unsafe constructor is reserved for verified immutable constants. A nested
+`tsonic_types`. The following table shows the payloads. Use the Rust payload directly, including inside `LazyLock`, so Rust checks
+its thread safety. Only a type containing a function value or a raw address
+needs the transparent `Fixed<T>` wrapper and a read through `get()`. Decide
+this once from the storage structure, including every arm and element.
+Only verified immutable constants may use its unsafe constructor. A nested
 list, function adapter or pattern requires first-use initialization of
 the containing value. A write to a constant place cannot be emitted.
 

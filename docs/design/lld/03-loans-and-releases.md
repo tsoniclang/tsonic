@@ -65,6 +65,7 @@ The form depends on the closed type and on the access. It is the same in a varia
 | input of a function | a reference: `x: &T`, `x: &mut T`, `x: &[T]` |
 | input of an async function or a generator | a pointer. Its body goes on after the call has returned, so the time of one call is over. |
 | slot that names a place whose way is fixed | nothing: every use is written as the place itself |
+| shared loan from a shared reference input through plain fields | a shared reference |
 | any other slot, result of a function, field, capture, item of a list | a pointer |
 | input of a library | what the library declares ([part 6](06-libraries.md#5-forms)) |
 
@@ -72,7 +73,18 @@ The form depends on the closed type and on the access. It is the same in a varia
 
 **A slot that names a place.** Keep the place of an immediate operation. A temporary that only names that place during the operation has no address variable. Evaluate the base, indices, arguments and right side once in the order and failure regions of Program. A field update on a local writes the field itself. For a call that takes a reference during the call only, pass a reference to the selected place with the requested access. Never reborrow the whole owner to access a field beside a live sibling.
 
-A loan kept in a variable, field, capture, result or alongside another element loan keeps the verified address. Use the result origins of the selected signature, including lends and lendsInput. A guard, iterator, view or task that retains an input keeps its address even when the result is immediately consumed. Failed acquisition still runs its planned releases. Preserve the original allocation and access rights on projections. Do not infer retention from a type name or the result of a Rust compilation.
+A shared reference input lives throughout the body. A shared loan slot
+defined from it through plain fields can therefore keep a shared reference
+across blocks and suspension. Stop at a stored address, owner payload or
+cell. Coerce to an address when storing in an address-bearing representation.
+
+A single-use loan passed to a nonretaining call can name its place across
+other address formations, scalar copies and constants in the same block.
+Stop at a write, move, release, call, suspension or check that can leave.
+For mutable access every other place operand must have another root or
+diverge at a plain field. If disjointness is unknown keep the address.
+
+Other loans kept in variables, fields, captures, results or alongside another element loan keep the verified address. Use the result origins of the selected signature, including lends and lendsInput. A guard, iterator, view or task that retains an input keeps its address even when the result is immediately consumed. Failed acquisition still runs its planned releases. Preserve the original allocation and access rights on projections. Do not infer retention from a type name or the result of a Rust compilation.
 
 **A retained loan has an address.**
 
