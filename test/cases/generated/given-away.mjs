@@ -17,6 +17,6 @@ function* cases(every) {
 
 export async function givenAway(compiler, every, options) {
     const { counts } = await runSet(compiler, cases(every), options);
-    assert.ok(counts.calls > 0);
+    if (!options?.prepareOnly) assert.ok(counts.calls > 0);
     return counts;
 }

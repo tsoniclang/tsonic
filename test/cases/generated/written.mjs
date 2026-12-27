@@ -258,6 +258,11 @@ function* comparisons(compiler, samples, families, counts) {
 export async function writtenComparisons(compiler, options) {
     const families = [], extra = { unavailable: 0, equal: 0, thrown: 0 };
     const { counts, answers } = await runSet(compiler, comparisons(compiler, await readCases(), families, extra), options);
+    if (options?.prepareOnly) {
+        assert.ok(families.length > 375, families.length + " pairs");
+        assert.equal(counts.programs, families.length * 2);
+        return counts;
+    }
     for (const key of families) {
         const [first] = answers.get(key + " generic"), [second] = answers.get(key + " written");
         assert.deepEqual(first, second, key);

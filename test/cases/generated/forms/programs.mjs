@@ -175,6 +175,10 @@ export async function compareForms(compiler, size, options, fixture = sequences)
         }
     }
     const { answers, counts } = await runSet(compiler, programs(), options);
+    if (options?.prepareOnly) {
+        assert.equal(counts.programs - counts.refused, groups.length * 4);
+        return counts;
+    }
     assert.equal(counts.calls, groups.length * 4);
     for (const group of groups) {
         let first;

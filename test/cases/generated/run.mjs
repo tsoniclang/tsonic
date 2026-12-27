@@ -31,6 +31,14 @@ export async function runSet(compiler, cases, options) {
             yield { name, project, program, calls: calls ?? [{ call: "run" }], differences: [] };
         }
     }
+    // Shared tests stop at the same boundary where a target would receive a checked program.
+    if (options?.prepareOnly) {
+        let accepted = 0;
+        for (const _ of prepared()) accepted += 1;
+        assert.equal(accepted, counts.programs - counts.refused);
+        assert.ok(accepted > 0, "a generated group must prepare at least one program");
+        return { counts };
+    }
     const { rows, results, wrong } = await runBatch(compiler, prepared(), options);
     assert.deepEqual(wrong, []);
     const waiting = options?.pending?.length ?? 0;
