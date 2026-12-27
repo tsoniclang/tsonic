@@ -26,7 +26,7 @@ import { build, reusesValue } from "./operations/build.js";
 import { Growth } from "./operations/growth.js";
 import { call, reusesInput } from "./operations/call.js";
 import type { Block as NativeBlock } from "../tree/block.js";
-import { Closing, unopened } from "./control/closing.js";
+import { unopened } from "./control/closing.js";
 import { type Captured, captured, install, owns, setRelease } from "./operations/closure.js";
 import { compute } from "./operations/compute.js";
 import { afterTest, countedStep, doWhile, headTest, Loops, repeat, separated, stepValue, unitCounter } from "./control/control.js";
@@ -56,7 +56,6 @@ class Writer {
     private readonly source: borrow<Source, source>;
     private readonly projection: borrow<Projection, plan>;
     private scopes: origins<Scopes, source | plan>;
-    private closing: Closing;
     private readonly homes: borrow<Homes, plan>;
     private readonly declarations: Declarations;
     private loops: Loops;
@@ -74,7 +73,6 @@ class Writer {
         this.homes = plan.homes;
         this.declarations = new Declarations(source, plan.levels, plan.homes);
         this.scopes = new Scopes(source, plan.projection);
-        this.closing = new Closing(source, plan.outline, plan.projection);
         this.iteration = null;
         this.index = null;
         this.growth = new Growth(source);
@@ -128,7 +126,7 @@ class Writer {
 
     start(this: mut<Writer>): NativeBlock | null {
         this.scopes.routes.flags.name(this.frame);
-        this.closing.declare(this.frame);
+        this.scopes.routes.prepareCatch(this.frame);
         return unopened(this.frame, this.scopes.routes);
     }
 
@@ -235,7 +233,7 @@ class Writer {
         else if (is<Advance>(operation)) this.advance(id, operation);
         else if (is<Start>(operation)) start(this.frame, this.source, this.projection, id);
         else if (is<Background>(operation)) background(this.frame, this.source, operation);
-        else suspend(this.frame, this.source, this.homes, this.closing, id);
+        else suspend(this.frame, this.source, this.homes, id);
     }
 
     // Advance names the source and the item. The loop owns its header.
@@ -413,7 +411,6 @@ class Writer {
     private loopStep(this: mut<Writer>, loop: Loop): IdList<Statement> {
         // The step comes after any `continue`, and the body after any step.
         this.frame.enter();
-        this.closing.beforeStep(this.frame, loop.mark);
         const counter = this.index;
         if (counter !== null) {
             const index = reference(this.frame.link.tree, counter);
@@ -479,7 +476,6 @@ class Writer {
             repeat(this.frame, label, test, null, both);
         }
         this.frame.link.tree.from(mark);
-        this.closing.afterLoop(this.frame, loop.mark);
     }
 
     private protect(this: mut<Writer>, id: OperationId, protect: Protect): void {
@@ -495,7 +491,7 @@ class Writer {
             binding = error;
             if (!this.homes.written(handler.error)) this.frame.settle(error);
             this.frame.enter();
-            this.closing.pass(this.frame, id, error);
+            this.scopes.routes.pass(this.frame, error);
             const value = reference(this.frame.link.tree, error);
             if (this.source.form.waits && this.homes.read(handler.error)) {
                 const converted = this.frame.link.invoke1(runtimeErrorFrom, value);

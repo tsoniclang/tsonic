@@ -1,7 +1,10 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { type ActionId, FailedEnd, Finalizer, Possible, ResumeWaiting, type RouteId, type Start, type StartId, type WaitingId } from "@core/bodies/release";
+import { type ActionId, Closer, FailedEnd, Finalizer, Handler, Possible, ResumeWaiting, type Route, type RouteId, type Start, type StartId, type WaitingId } from "@core/bodies/release";
+import type { Verified } from "@core/bodies/verified";
+import { ClosingBody, Raising } from "@core/bodies/ways";
+import { Protect } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type origins, type uint32 } from "@platform/core";
@@ -9,7 +12,8 @@ import { createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Projection } from "@program/targets/control/releases";
 import { Binding } from "../../tree/binding.js";
 import { Assign } from "../../tree/expression.js";
-import { Evaluate, Variable } from "../../tree/statement.js";
+import { TruthLiteral } from "../../tree/literal.js";
+import { Evaluate, If, Raise, type Statement, Variable } from "../../tree/statement.js";
 import { integer, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -25,6 +29,21 @@ export class Open implements ImplicitlyCopyable {
     }
 }
 
+// The native catch needs a guard only where the body can both handle
+// an error and pass a closing error through to its caller.
+function canPass(code: Verified): boolean {
+    for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
+        const to = code.route(new Id<Route>(i)).to;
+        if (!is<Closer>(to) || to.error === null) continue;
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const operation = code.body.row(id).operation;
+            if (is<Protect>(operation) && operation.handler !== null) return true;
+        }
+        return false;
+    }
+    return false;
+}
+
 // An ordinary edge and a failed end write the same enclosing bindings.
 export class Routes {
     private readonly source: borrow<Source, source>;
@@ -33,11 +52,13 @@ export class Routes {
     private pending: Uint32Vector;
     private names: IdList<Binding>;
     private failures: Uint32Vector;
+    private closing: Id<Binding> | null;
 
     constructor(source: Source, projection: Projection) {
         this.source = source;
         this.flags = new Flags(source, projection);
         this.open = createList<Open>();
+        this.closing = null;
         this.pending = zeros(source.code.body.operationCount());
         this.names = new IdList<Binding>();
         this.failures = zeros(source.code.actionCount());
@@ -70,14 +91,53 @@ export class Routes {
         return index === 0 ? null : this.names.at(index - 1);
     }
 
+    prepareCatch(this: mut<Routes>, frame: mut<Frame>): void {
+        if (!this.source.form.yields || !canPass(this.source.code)) return;
+        const binding = frame.link.tree.bindings.add(new Binding("closing"));
+        const value = frame.link.tree.expressions.add(new TruthLiteral(false));
+        frame.statement(new Variable(binding, value));
+        this.closing = binding;
+    }
+
+    pass(frame: mut<Frame>, error: Id<Binding>): void {
+        const binding = this.closing;
+        if (binding === null) return;
+        const test = reference(frame.link.tree, binding);
+        const thrown = reference(frame.link.tree, error);
+        let inside = new IdList<Statement>();
+        inside.append(frame.link.tree.addStatement(new Raise(thrown)));
+        const block = frame.link.tree.block(inside);
+        frame.statement(new If(test, block, null));
+    }
+
+    // This bit describes an escaping error, not the lifetime of a close.
+    // An inner failure can have a local handler. A saved failure gets its
+    // own decision back when its waiting route actually resumes.
+    private delivery(frame: mut<Frame>, route: Route): void {
+        const binding = this.closing;
+        if (binding === null) return;
+        const to = route.to;
+        const reason = route.reason;
+        let skip = false;
+        if (is<Closer>(to)) skip = to.error !== null;
+        else if (is<ClosingBody>(reason)) skip = reason.error !== null;
+        else if (!is<Raising>(reason) && !is<Handler>(to)) return;
+        const target = reference(frame.link.tree, binding);
+        const value = frame.link.tree.expressions.add(new TruthLiteral(skip));
+        const set = frame.link.tree.expressions.add(new Assign(target, value));
+        frame.statement(new Evaluate(set));
+    }
+
     private arrive(frame: mut<Frame>, route: RouteId): void {
         let current = route;
         for (;;) {
-            const to = this.source.code.route(current).to;
+            const row = this.source.code.route(current);
+            const to = row.to;
             if (is<ResumeWaiting>(to)) {
                 current = this.source.code.waiting(to.waiting).resume;
                 continue;
             }
+            this.delivery(frame, row);
             if (is<Finalizer>(to)) {
                 const waiting = this.source.code.arrival(current).waiting;
                 const binding = this.name(waiting);

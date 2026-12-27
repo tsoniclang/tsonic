@@ -13,7 +13,7 @@ import type { Block } from "../../tree/block.js";
 import { Anonymous, Arrow, Assign, type Expression, Unary, YieldValue } from "../../tree/expression.js";
 import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
 import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
-import { type Closing, initialClose } from "./closing.js";
+import { initialClose } from "./closing.js";
 import type { Projection } from "@program/targets/control/releases";
 import { type ExpressionId, invoke, member, nothing, reference, returning } from "../frame/expression.js";
 import { type Frame, receipt } from "../frame/frame.js";
@@ -80,12 +80,11 @@ export function start(frame: mut<Frame>, source: Source, projection: Projection,
     if (!source.form.waits && starts(source, projection, id)) wait(frame, null);
 }
 
-export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing: Closing, id: OperationId): void {
+export function suspend(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId): void {
     const operation = source.code.body.row(id).operation;
     if (is<Yield>(operation)) {
         const value = incoming(frame, source, operation.value, false).value;
-        if (closing.marks(id)) closing.give(frame, value);
-        else wait(frame, value);
+        wait(frame, value);
     } else if (is<Await>(operation)) {
         const input = operation.task;
         const task = incoming(frame, source, input, false).value;

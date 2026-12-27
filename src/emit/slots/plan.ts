@@ -8,7 +8,6 @@ import type { Source } from "../frame/source.js";
 
 // JavaScript needs no physical storage ends in addition to the checked work.
 export class Plan {
-    readonly outline: Outline;
     readonly projection: Projection;
     readonly levels: Levels;
     readonly homes: Homes;
@@ -19,7 +18,6 @@ export class Plan {
         const levels = new Levels(outline, projection, source.code);
         this.homes = new Homes(source, projection, levels, outline);
         this.levels = move(levels);
-        this.outline = move(outline);
         this.projection = move(projection);
     }
 }

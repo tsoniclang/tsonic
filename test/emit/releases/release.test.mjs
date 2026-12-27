@@ -452,3 +452,38 @@ test("replacement in a finalizer follows a suspended close or normal completion"
         assert.deepEqual(finish(true), close ? [3, 4, "closing 3"] : [3, 9, 4]);
     }
 });
+
+test("a local catch in a finalizer handles its own error then resumes the closing error", async () => {
+    const { api, seen } = await host(`
+        export function* run(): Job {
+            try {
+                try { yield 1; }
+                finally {
+                    try { throw new Error("escaping"); }
+                    finally {
+                        try { throw new Error("local"); }
+                        catch (inner) { record(7); }
+                    }
+                }
+            } catch (outer) { record(8); }
+        }`);
+    for (const mode of ["return", "next"]) {
+        const rows = api.run();
+        assert.equal(rows.next().value, 1);
+        const actual = seen(() => rows[mode]());
+        assert.deepEqual(actual, mode === "return" ? [7, "escaping"] : [7, 8]);
+    }
+});
+
+test("a failed end at yield passes the enclosing catch only on close", async () => {
+    const { api, seen, job } = await host(`
+        export function* run(input: owned<Job>): Job {
+            try { const child = move(input); yield 1; }
+            catch (outer) { record(9); }
+        }`);
+    for (const mode of ["return", "next"]) {
+        const rows = api.run(job(3, true));
+        assert.equal(rows.next().value, 1);
+        assert.deepEqual(seen(() => rows[mode]()), mode === "return" ? [3, "closing 3"] : [3, 9]);
+    }
+});
