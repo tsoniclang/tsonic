@@ -355,6 +355,30 @@ export function emptyRoutes(jumping: boolean): boolean {
     return target === step && graph.points.phase(target) === emptyBlock;
 }
 
+import { Edge, wayClosed } from "../../../src/core/bodies/edge.js";
+
+export function closeContexts(): boolean {
+    const body = looping();
+    let graph = new Continuations(body);
+    const id = new Id<OperationRow>(0);
+    const resume = graph.here;
+    const pending = graph.wait(id, new Returning(new Void()), resume, 0);
+    const edge = new Edge(id, wayClosed);
+    const waiting = graph.child(id, 0, pending);
+    graph.here = waiting;
+    graph.leave(edge);
+    const first = graph.frame();
+    if (graph.points.frameAt(first).outer !== pending) return false;
+    const plain = graph.child(id, 0, 0);
+    graph.here = plain;
+    graph.leave(edge);
+    const second = graph.frame();
+    if (first === second || graph.points.frameAt(second).outer !== 0) return false;
+    graph.here = waiting;
+    graph.leave(edge);
+    return graph.frame() === first;
+}
+
 export function closeInsideReturn(): boolean {
     const body = looping();
     let graph = new Continuations(body);

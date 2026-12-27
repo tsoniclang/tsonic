@@ -174,7 +174,9 @@ export class Continuations {
 
     close(this: mut<Continuations>, id: OperationId, outer: uint32): uint32 {
         const saved = new ControlFrame(null, null, null, outer, id);
-        return this.points.context(id.position, 0, saved);
+        // The suspended point already distinguishes the local waiting frames.
+        // Two visits to one Await can be closing different pending returns.
+        return this.points.context(this.here, 0, saved);
     }
 
     // A local frame only depends on the departure site and the active
