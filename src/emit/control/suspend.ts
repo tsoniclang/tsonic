@@ -148,8 +148,10 @@ export function frameSlots(plan: Plan, row: mut<Routine>): void {
         const slot = row.slots[i];
         if (slot.captured || row.omitted.has(i)) continue;
         const type = slot.type;
+        const source = code.body.slot(new Id<Slot>(i));
         if (type.address || type.borrowed || type.view || (slot.mode !== "" && !row.atBinding.has(i)) ||
-            (!type.scalar && type.runner === "" && type.keyword !== "ErrorValue")) row.nativeSlots.add(i);
+            (!type.scalar && type.runner === "" && type.keyword !== "ErrorValue" &&
+                (!source.content.owned() || type.storage() || plan.shapes.selected.hasDuty(source.type)))) row.nativeSlots.add(i);
     }
     addresses(code, row);
 }

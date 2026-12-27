@@ -536,6 +536,7 @@ export async function main(): Task<void> {
     const branch = blocks.find(text => /Address<int>/.test(text));
     assert.ok(box && branch);
     assert.doesNotMatch(box, /internal (int|Job<)/);
+    assert.equal(box.match(/internal T\d+ f\d+;/g)?.length, 1);
     assert.doesNotMatch(branch, /internal (bool|Job<)/);
     assert.equal(branch.match(/internal int f\d+;/g)?.length, 1);
     assert.match(code, /internal ref int (v\d+) => ref slots\.Data<Slots>\(\)\.f\d+;[^]*?loan\d+ = Address\.Of\(in \1\);/);
