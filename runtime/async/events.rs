@@ -150,6 +150,56 @@ mod tests {
     }
 
     #[test]
+    fn only_unhandled_failures_close_the_other_task() {
+        use crate::task::Delivery::*;
+        use std::{future::poll_fn, process::ExitCode, task::Poll};
+        for from_main in [false, true] {
+            for accepted in [false, true] {
+                let saved = Rc::new(Cell::new(None));
+                let outcome = saved.clone();
+                let offers = Rc::new(Cell::new(0));
+                let calls = offers.clone();
+                let code = crate::start::run(|| {
+                    if accepted {
+                        on_uncaught(move |failure, task| {
+                            assert_eq!(failure.place(), "events");
+                            assert_eq!(task, !from_main);
+                            calls.set(calls.get() + 1);
+                            Ok(true)
+                        })?;
+                    }
+                    if !from_main {
+                        let mut first = true;
+                        let fail_later = poll_fn(move |cx| {
+                            if std::mem::take(&mut first) {
+                                cx.waker().wake_by_ref();
+                                return Poll::Pending;
+                            }
+                            Poll::Ready(Failed(missing()))
+                        });
+                        task::begin(fail_later, |_: ()| Ok(()), "call")?.background("detach")?;
+                    }
+                    let mut first = true;
+                    let save_later = poll_fn(move |cx| {
+                        if std::mem::take(&mut first) {
+                            cx.waker().wake_by_ref();
+                            return Poll::Pending;
+                        }
+                        let closed = task::closing(cx);
+                        assert_eq!(outcome.replace(Some(!closed)), None);
+                        Poll::Ready(if closed { Closed(Ok(())) } else { Delivered(()) })
+                    });
+                    task::begin(save_later, |_| Ok(()), "call")?.background("detach")?;
+                    if from_main { Err(missing()) } else { Ok(()) }
+                });
+                assert_eq!(offers.get(), i32::from(accepted));
+                assert_eq!(saved.get(), Some(accepted));
+                assert_eq!(code, if accepted { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+            }
+        }
+    }
+
+    #[test]
     fn listener_receives_failure_of_late_result_end_once() {
         let seen = Rc::new(Cell::new(0));
         let events = seen.clone();
