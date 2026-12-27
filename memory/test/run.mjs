@@ -62,7 +62,7 @@ async function run(group, name, expected, check) {
         assert.ok(result.ok && result.code === 0, text);
         assert.equal(text, "");
     }
-    console.log("PASS", native ? check?.name ?? "mojo" : "js", name);
+    console.log("PASS", native ? check?.name ?? "native" : "js", name);
 }
 
 if (library === "pointers" && !native) {
