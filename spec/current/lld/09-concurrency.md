@@ -31,10 +31,10 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 
 | What is added | Where |
 | --- | --- |
-| an `await` goes to `AwaitSite`, a call of the core operation `unsafe` to `acknowledged` | typing/expressions/spine |
-| `yield` goes to `YieldSite`, `using` to `GuardSite`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/bodies/check |
-| a member of a library type goes to `ResourceUse.member`, `new` of one to `ResourceUse.construct`; a chosen external operation goes through `ExternalUse` | typing/inputs/callee, typing/calls/calls |
-| the change of a `mut` input is that of the contract, at both ends of the call | typing/calls/application, typing/expressions/spine |
+| an `await` goes to `AwaitSite`, a call of the core operation `unsafe` to `acknowledged` | typing/choices/operands, typing/expressions/calling |
+| `yield` goes to `YieldSite`, `using` to `GuardSite`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/bodies/check, typing/statements/assignment |
+| a member of a library type goes to `ResourceUse.member`, `new` of one to `ResourceUse.construct`; a chosen external operation goes through `ExternalUse` | typing/calls/calls, typing/calls/application |
+| the change of a `mut` input is that of the contract, at both ends of the call | typing/calls/externals, typing/expressions/spine |
 | `Payload` in each walk over places: what is known, narrowing, captures, coalescing, transfers | typing/rows/paths, typing/places/places, typing/rows/known, typing/closures/captures, typing/choices/coalesce, typing/places/transfers, typing/closures/callables |
 | the variants of section 2 | typing/rows/expressions, typing/rows/statements |
 | the thread bounds of a type argument, and the demands that follow from them | typing/inputs/callee, signatures/types/threads |
@@ -49,7 +49,7 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | Type | Fields | Meaning |
 | --- | --- | --- |
 | `Awaiting` in typing/rows/expressions | task | The expression has the type of the result |
-| `ResourceCall` in typing/rows/expressions | operation, type, first, count, input | A built-in operation of this resource. A receiver is the first input. `input` is the type of the value that is given, if there is one. |
+| `ResourceCall` in typing/rows/expressions | operation, type, first, count, input | A built-in operation of this resource. A receiver is the first input. `input` is an optional Arrival with the type and optional view of the incoming value. |
 | `Payload` in typing/rows/expressions | base, rights | The value inside a `Shared`, read only, or inside a guard, which can be changed. Nothing can be moved out of either. |
 | `Yielding` in typing/rows/statements | value, element | The element type is that of the sequence |
 | `FunctionModifier` in syntax/tokens/modifier | word, star | The places of `async` and `*`. `program/types/declarations` computes the form from these marks and stores it in `Instance.form` or `Closure.form` ([part 15](15-iteration-and-async.md#2-async-methods-and-arrows)). |
@@ -68,14 +68,15 @@ The checker projects the following questions from the selected bodies, types and
 | `mayFail(external)`, `executionMayFail(external)`, `closeMayFail(external)`, `independent(external)` | Entry, later execution, close and independence from the contract. Unknown applicable failure remains possible. |
 | `keeps(target, input)`, `replaces(target, input)` | from the contract or the built-in, for either end of the call |
 | `supplied(constant)` | the body or the external operation of a function constant |
-| `unreliable(type)` | its release can fail: it owns a task, a sequence, a function or an interface value |
+| `unreliable(type)` | a type-level possible failure from a task, sequence, function, interface value or fallible external cleanup |
+| `doubtful(type)` | the release depends on an unresolved type |
 | `conceals(type)` | it owns a function or an interface value, so nobody knows what its release runs |
 | `hooks(type)` | the cleanup methods that its release runs |
 | `obliged(type)` | the class that somebody has to finish in a value of this type |
 | `stores(target)` | the call puts its inputs into new shared storage: the constructor of `Shared`, `Mutex`, `Atomic` or of a `@reference` class |
 | `guard(type)` | it is a `Guard` |
 
-**How the program answers.** `program/types/layouts` follows owned storage already for `finishes` and `releases`. Two more facts go along the same edges: `unreliable` starts at a task, a sequence, a function and an interface value, `conceals` at a function and an interface value. A `Shared`, a `Weak`, an `Atomic`, a `Mutex`, a `Guard`, a `Task` and a `Sequence` have a release of their own, and their payload is in the walk. A `Weak` and a `Guard` do not own the payload, so no fact goes from it to them. `hooks` collects the cleanup methods below a type along the same owned edges.
+**How the program answers.** `program/types/layouts` follows owned storage already for `finishes` and `releases`. It reads `unreliable` and `doubtful` from `signatures/relations/releases`. That search follows owned fields and nonempty elements, including owned type arguments. A local cleanup method has its own body effect. The separate fact `conceals` starts at a function or interface value. A `Shared`, a `Weak`, an `Atomic`, a `Mutex`, a `Guard`, a `Task` and a `Sequence` have a release of their own, and their payload is in the walk. A `Weak` and a `Guard` do not own the payload, so no fact goes from it to them. `hooks` collects the cleanup methods below a type along the same owned edges.
 
 ## 3. Tasks and sequences
 
@@ -380,9 +381,9 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 
 | Code | Rule | Where |
 | --- | --- | --- |
-| SUSPEND01 | the result type and the inputs of an `async` function or a generator | signatures/inputs/type-syntax |
+| SUSPEND01 | the result type and the inputs of an `async` function or a generator | signatures/inputs/type-syntax, signatures/types/results, typing/closures/arrows |
 | SUSPEND02 | `await` and `yield` only in the function they belong to | typing/resources/suspension |
-| SUSPEND03 | no guard or loan across a suspension except the loans allowed by section 5 | verify/releases/suspension, reported by verify/obligations/blame |
+| SUSPEND03 | no guard or loan across a suspension except the loans allowed by section 5 | verify/checks/loans, verify/releases/suspension, verify/obligations/blame |
 | CLOSE01 | no suspension while a sequence or a task is closed | verify/releases/suspension |
 | LOCK01 | a lock is taken in a `using` | typing/branches/guards |
 | LOCK02 | no second lock of the same mutex | verify/checks/loans |
@@ -390,7 +391,7 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 | RESOURCE01 | the types that `Atomic`, `Shared` and `Mutex` accept | signatures/types/named-types, typing/resources/resources |
 | EXTERNAL01, EXTERNAL02 | a contract fits the declaration | signatures/inputs/external |
 | UNSAFE01 to UNSAFE03 | an acknowledgement stands at the call that needs it, and no condition is known to be false | typing/calls/externals, instances/checks |
-| FINISH02 | a value that has to be finished survives no closing | verify/checks/ownership |
+| FINISH02 | a value that has to be finished survives no closing | verify/releases/release, verify/obligations/unfinished |
 | CONST03 | tasks, locks and external operations do not run in an evaluation | evaluate |
 
 Apply the following diagnostic rules.
