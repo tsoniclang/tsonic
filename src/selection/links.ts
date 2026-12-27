@@ -3,6 +3,9 @@ import { Callers } from "@program/targets/callers";
 import { zeros } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
+import type { TypeRow } from "@types/rows/type-rows";
+import type { ClassLayout } from "@core/storage/layout";
+import { platformOwner } from "../layout/class.js";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -23,6 +26,20 @@ class Link {
     }
 }
 
+// The private fields describe containment, not the CLR layout. Dispose
+// cannot enter a generated hook or report a failing close on an item.
+function retained(program: Program, selected: Selection, type: Id<TypeRow>, origin: Origin): Refusal | null {
+    if (!platformOwner(program, type) || program.types.argumentCount(type) === 0) return null;
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    if (row === null) throw new Error("A platform owner needs its closed class");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = program.field(program.at(row.fields, i));
+        if (!field.content.owned() || !selected.hasDuty(field.type)) continue;
+        return new Refusal("CSHARP_LINK", `Cannot link ${row.name}. Dispose cannot run the checked end of retained items. Keep these owners in the program.`, siteOf(program, origin));
+    }
+    return null;
+}
+
 export function selectLinks(program: Program, selected: Selection, names: OutputNames): Link[] | Refusal {
     let ids = createList<string>();
     for (const supplier of names.suppliers) appendRow(ids, supplier.id);
@@ -31,6 +48,10 @@ export function selectLinks(program: Program, selected: Selection, names: Output
     for (let n: uint32 = 0; n < rowCount(selected.demand); n += 1) {
         const item = rowAt(selected.demand, n);
         const key = item.subject;
+        if (item.reason === "Type" && is<Id<TypeRow>>(key)) {
+            const issue = retained(program, selected, key, item.origin);
+            if (issue !== null) return move(issue);
+        }
         if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
         used.append(key);
         appendRow(origins, item.origin);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -87,4 +87,76 @@ test("a control character in a source path cannot be a native module reference",
     const { files } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const units = files.filter(file => file.startsWith("generated/M_")).map(file => readFileSync(join(cwd, "out/csharp", file), "utf8"));
     assert.ok(units.some(text => text.includes(worker + ".ts")));
+});
+
+function dequeClient() {
+    const cwd = project({main: "src/main.ts", targets: ["csharp"]});
+    writeFileSync(join(cwd, "src/QueueApi.ts"), `export declare class Deque<T> {
+    private items: T[];
+    constructor();
+    push(this: mut<Deque<T>>, item: owned<T>): void;
+    pop(this: mut<Deque<T>>): T | null;
+}
+export declare function note(n: int32): void;
+export declare function started(items: owned<Sequence<int32>>): Sequence<int32>;`);
+    const op = {thread:"any", requires:"nothing", fails:false, reenters:false, inputs:[]};
+    writeFileSync(join(cwd, "src/QueueApi.rules.json"), JSON.stringify({
+        Deque: {category:"owner", release:"platform", types:[{takes:"any"}]},
+        "Deque.constructor": op,
+        "Deque.push": {...op, inputs:[{keeps:true}], receiver:{escapes:"no", writes:["contents","none"]}},
+        "Deque.pop": {...op, receiver:{escapes:"result", writes:["contents","none"]}},
+        started: {...op, thread:"program", inputs:[{}]},
+        note: {...op, inputs:[{}]},
+    }));
+    writeFileSync(join(cwd, "src/QueueApi.cs"), `using System.Collections.Generic;
+public static class QueueApi {
+    public static void note(int n) => System.Console.Write(n);
+    public static IEnumerator<int> started(IEnumerator<int> items) {
+        if (!items.MoveNext()) throw new System.Exception("empty");
+        return items;
+    }
+    public sealed class Deque<T> : System.IDisposable where T : struct {
+        private readonly Stack<T> items = new();
+        public void push(T value) => items.Push(value);
+        public T? pop() => items.TryPop(out var v) ? v : null;
+        public void Dispose() => items.Clear();
+    }
+}`);
+    return cwd;
+}
+
+test("a generic provider cannot silently discard the checked ends of retained items", () => {
+    const mark = `class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop close(this: mut<Mark>): void { note(this.n); }
+}`;
+    const sequence = `function* values(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("closed"); }
+}`;
+    const imports = 'import { Deque, note, started } from "./QueueApi";\n';
+    const push = `q.push(new Mark(1));
+    q.push(new Mark(2));
+    q.push(new Mark(3));
+    const x = q.pop();
+    if (x === null || x.n !== 3) throw new Error("pop");`;
+    for (const [type, declaration, body] of [
+        ["Mark", mark, push], ["Mark", mark, ""],
+        ["Sequence<int32>", sequence, "q.push(started(values()));"],
+    ]) {
+        const cwd = dequeClient();
+        const message = build(cwd, `${imports}${declaration}
+export function main(): void {
+    let q = new Deque<${type}>();
+    ${body}
+}`, 1);
+        assert.match(message, /main\.ts:\d+:\d+ CSHARP_LINK.*Deque.*retained/);
+        assert.equal(existsSync(join(cwd, "out/csharp")), false);
+    }
+    const cwd = dequeClient();
+    build(cwd, imports + `export function main(): void {
+    let q = new Deque<int32>();
+    q.push(1);
+}`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {cwd, timeout:60000});
 });
