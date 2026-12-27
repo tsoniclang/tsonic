@@ -59,7 +59,6 @@ function aliases(d: mut<Declaration>, types: PublicTypes, module: OutputModule):
     for (let i: uint32 = 0; i < types.program.aliases(); i += 1) {
         const alias = types.program.alias(i);
         if (!alias.root.same(module.module)) continue;
-        d.begin();
         const local = types.local(d.prefix, alias.name);
         d.out.text(local === alias.name ? "export type " : "type ");
         d.out.text(local);
@@ -112,7 +111,6 @@ function parameters(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: 
 }
 
 function signature(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: JavaScriptExport, i: uint32): void {
-    d.begin();
     // A local type and a function can merge. Two re-exports of the same spelling cannot.
     const local = types.local(d.prefix, row.name);
     const shared = local !== row.name;
@@ -135,6 +133,7 @@ function root(d: mut<Declaration>, types: PublicTypes, module: OutputModule, ent
         signature(d, types, entry, rowAt(rows, i), i);
         if (entry.name === "default") hasDefault = true;
     }
+    types.definitions(d);
     // NodeNext resolves .mjs to .d.mts and the .js reference below to .d.ts.
     const target = concat(concat(" from \"./", module.stem), ".js\";\n");
     const forward = concat("export *", target);
@@ -153,7 +152,7 @@ export function declarations(program: Program, layout: Layout, modules: OutputMo
         if (seen.at(position) !== 0) continue;
         seen.replace(position, 1);
         const module = modules.at(position);
-        const types = new PublicTypes(program, layout, home, selection.names, modules);
+        const types = new PublicTypes(program, layout, home, selection, modules);
         const forward = root(d, types, module, entries, rows);
         appendRow(files, new JavaScriptFile(module.types, d.out.finish(), null, ""));
         appendRow(files, new JavaScriptFile(concat(module.stem, ".d.mts"), forward, null, ""));
