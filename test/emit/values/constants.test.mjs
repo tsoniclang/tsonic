@@ -2,73 +2,74 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/javascript";
 import { emit } from "../../support/adapter.mjs";
-import { load, field, target } from "../../program/build.mjs";
-import { finish, run, start } from "../../program/modules.mjs";
+import { run } from "../../program/source.mjs";
 import { compile, exercise, text } from "../../support/project.mjs";
 
 test("an object that never changes is one constant of the module, any other is new at each use", async () => {
-    await load();
-    const { program, pixel, int32 } = start();
-    const other = program.record("Other", { from: pixel, count: int32 });
-    const small = program.aggregate(pixel, [program.number(1), program.number(-2)]);
-    const values = { fixed: [pixel, small], changed: [other, program.aggregate(other, [small, program.number(3)])] };
-    for (const [name, [type, constant]] of Object.entries(values)) {
-        const code = program.code(), out = code.output(type);
-        code.writeConstant([out], constant);
-        code.end();
-        code.done(name, out);
-    }
-    const code = program.code(), it = code.input(other, "change");
-    code.write([it, target(other), field(1, int32)], code.compute(code.temporary(int32), "Add", 1, 1));
-    code.done("change");
-    const { text, api } = await run(program);
+    const { text, api } = await run(`
+        class Pixel implements Copyable {
+            readonly red: int32; readonly blue: int32;
+            constructor() { this.red = 1; this.blue = -2; }
+        }
+        type Other = { from: Pixel, count: int32 };
+        function pixel(): Pixel { return new Pixel(); }
+        function other(): Other { return { from: pixel(), count: 3 }; }
+        export function fixed(): Pixel { return comptime(pixel()); }
+        export function changed(): Other { return comptime(other()); }
+        export function change(it: mut<Other>): void { it.count = 2; }`);
     assert.deepEqual([api.fixed(), api.changed()], [{ red: 1, blue: -2 }, { from: { red: 1, blue: -2 }, count: 3 }]);
     assert.equal(api.fixed(), api.fixed());
     assert.notEqual(api.changed(), api.changed());
-    assert.match(text, /const constant = \{ red: 1, blue: -2 \};/);
+    const object = api.changed();
+    api.change([object], 0);
+    assert.deepEqual([object.count, api.changed().count], [2, 3]);
+    assert.match(text, /const \w+ = \{ (?:red: 1, blue: -2|blue: -2, red: 1) \};/);
 });
 
 test("constants of every kind", async () => {
-    await load();
-    const { program, pixel, int32 } = start();
-    const { text: words, absence, float64, truth } = program;
-    const wide = program.union(int32, float64, words, absence), plain = program.union(int32, words, absence), action = program.callable([int32], int32);
-    const add = program.code(), a = add.input(int32);
-    const callee = finish(add, "increment", int32, add.compute(add.temporary(int32), "Add", [a], 1));
-    const outside = program.external("double", "./provided.mjs", [int32], int32);
-    const row = program.array(int32, 3), one = program.number(1), word = program.textValue("a\"b\n");
-    const all = program.record("All", { row, wide, word: wide, none: wide, plain, truth, call: action, other: action });
-    const parts = [program.aggregate(row, [one, program.number(-1), one]), program.aggregate(wide, [one]), program.aggregate(wide, [word]),
-        program.aggregate(wide, [program.absent()]), program.aggregate(plain, [one]), program.truthValue(true),
-        program.functionValue(action, callee), program.externalValue(action, outside)];
-    const constant = program.constant("table", all, program.aggregate(all, parts));
-    const code = program.code();
-    finish(code, "get", all, code.lend(code.temporary(all, "read"), code.constantPlace(constant, all), "read"), "read");
-    const arrow = program.code();
-    finish(arrow, "apply", int32, arrow.callConstant(parts[6], [{ constant: one }], arrow.temporary(int32)));
-    const { text, api } = await run(program, "export function double(value) { return value * 2; }"), it = api.get();
-    assert.deepEqual([it.row, it.wide.value, it.word.value, it.none, it.plain, it.truth], [[1, -1, 1], 1, "a\"b\n", null, 1, true]);
+    const { text, api } = await run(`
+        type Wide = int32 | float64 | string | null;
+        type Action = (n: int32) => int32;
+        function increment(n: int32): int32 { return n + 1; }
+        declare function double(n: int32): int32;
+        class All implements Copyable {
+            readonly wide: Wide; readonly word: Wide; readonly none: Wide; readonly plain: int32 | string | null;
+            readonly truth: boolean;
+            constructor() {
+                this.wide = 1; this.word = "a\\"b\\n";
+                this.none = null; this.plain = 1; this.truth = true;
+            }
+        }
+        const table = new All();
+        const data: int32[3] = [1, -1, 1];
+        export function row(): int32[3] { return comptime(data); }
+        export function call(): Action { return increment; }
+        export function other(): Action { return double; }
+        export function get(): All { return copy(table); }
+        export function apply(): int32 { const f: Action = increment; return f(1); }`, {
+        rules: { double: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}] } },
+        provided: "export function double(value) { return value * 2; }",
+    });
+    const it = api.get();
+    assert.deepEqual([api.row(), it.wide.value, it.word.value, it.none, it.plain, it.truth], [[1, -1, 1], 1, "a\"b\n", null, 1, true]);
     assert.notEqual(it.wide.tag, it.word.tag);
-    assert.deepEqual([it.call(4), it.other(4), api.apply()], [5, 8, 2]);
+    assert.deepEqual([api.call()(4), api.other()(4), api.apply()], [5, 8, 2]);
     assert.equal(api.get(), it);
     assert.match(text, /const table = \{/);
 });
 
 test("an array that is mostly zero is written with its changes only", async () => {
-    await load();
-    const { program, int32 } = start();
-    const { text: words, absence, truth } = program, optional = program.union(words, absence);
-    const big = program.array(int32, 100000), flags = program.array(truth, 40), names = program.array(optional, 40);
-    const constants = {
-        zeros: [big, program.filled(big, {})], numbers: [big, program.filled(big, { 5: program.number(1), 99999: program.number(-2) })],
-        flags: [flags, program.filled(flags, { 39: program.truthValue(true) })],
-        names: [names, program.filled(names, { 3: program.aggregate(optional, [program.textValue("three")]) })],
-    };
-    for (const [name, [type, value]] of Object.entries(constants)) {
-        const table = program.constant(name, type, value), code = program.code();
-        finish(code, name + "Of", type, code.lend(code.temporary(type, "read"), code.constantPlace(table, type), "read"), "read");
-    }
-    const { text, api } = await run(program);
+    const { text, api } = await run(`
+        function fill(): int32[100000] {
+            let a = new int32[100000](); a[5] = 1; a[99999] = -2; return move(a);
+        }
+        function bit(): boolean[40] { let a = new boolean[40](); a[39] = true; return move(a); }
+        function word(): (string | null)[40] { let a = new (string | null)[40](); a[3] = "three"; return move(a); }
+        const zeros = new int32[100000](); const numbers = fill(); const flags = bit(); const names = word();
+        export function zerosOf(): int32[100000] { return comptime(zeros); }
+        export function numbersOf(): int32[100000] { return comptime(numbers); }
+        export function flagsOf(): boolean[40] { return comptime(flags); }
+        export function namesOf(): (string | null)[40] { return comptime(names); }`);
     const expected = (length, zero, changes) => Object.assign(Array(length).fill(zero), changes);
     assert.deepEqual(api.zerosOf(), expected(100000, 0, {}));
     assert.deepEqual(api.numbersOf(), expected(100000, 0, { 5: 1, 99999: -2 }));
@@ -79,38 +80,31 @@ test("an array that is mostly zero is written with its changes only", async () =
 });
 
 test("a module imports functions and constants of another one", async () => {
-    await load();
-    const { program, int32 } = start();
-    const base = program.constant("base", int32, program.number(5)), code = program.code();
-    const get = finish(code, "get", int32, code.constant(code.temporary(int32), base));
-    program.module("second");
-    const other = program.code();
-    const sum = other.compute(other.temporary(int32), "Add", [other.call(get, [], other.temporary(int32))], [other.constant(other.temporary(int32), base)]);
-    const twice = finish(other, "get", int32, sum);
-    const third = program.code();
-    finish(third, "last", int32, third.call(twice, [], third.temporary(int32)));
-    const { texts, place } = await run(program), api = await import(place + "/module1.mjs");
-    assert.deepEqual([api.get(), api.last()], [10, 10]);
-    assert.match(texts[1], /import \{ .*base.* \} from "\.\/module0\.mjs";/);
+    const output = compile({
+        "first.ts": "export const base: int32 = 5; export function get(): int32 { return base; }",
+        "main.ts": `
+            import { get as read, base } from "./first.ts";
+            export function get(): int32 { return read() + base; }
+            export function last(): int32 { return get(); }`,
+    }, { names: ["get", "last"] });
+    exercise(output, "assert.deepEqual([api.get(), api.last()], [10, 10]);");
+    assert.match(output.modules.map(file => text(output, file)).join(""), /import \{ [^}]*\bbase\b[^}]* \} from "\.\/module\d+\.mjs";/);
 });
 
 // Calls and loans.
 
 test("a constant without parts is written in place, and a name of the module needs no second one", async () => {
-    await load();
-    const { program, int32 } = start();
-    const either = program.union(int32, program.text), base = program.constant("base", int32, program.number(5));
-    const plain = program.code(), out = plain.output(either);
-    plain.writeConstant([out], program.aggregate(either, [program.number(7)]));
-    plain.end();
-    plain.done("plain", out);
-    const take = program.external("take", "./provided.mjs", [int32, int32], int32), code = program.code(), a = code.input(int32);
-    const inputs = [code.constant(code.temporary(int32), base), code.compute(code.temporary(int32), "Add", [a], 1)];
-    finish(code, "sum", int32, code.callExternal(take, inputs, code.temporary(int32)));
-    const { text, api } = await run(program, "export function take(left, right) { return left + right; }");
+    const { text, api } = await run(`
+        const base: int32 = 5;
+        declare function take(left: int32, right: int32): int32;
+        export function plain(): int32 | string { return 7; }
+        export function sum(a: int32): int32 { return take(base, a + 1); }`, {
+        rules: { take: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}, {}] } },
+        provided: "export function take(left, right) { return left + right; }",
+    });
     assert.deepEqual([api.plain(), api.sum(2)], [7, 8]);
     assert.match(text, /return 7;/);
-    assert.match(text, /return take\(base, \$\d+\);/);
+    assert.match(text, /return take\(base, /);
 });
 
 test("a constant of a class has the name of the class in front", () => {
@@ -141,42 +135,37 @@ test("choices of constants survive another call and a wait", async context => {
 });
 
 test("a filled array and a callable keep their distinct arms when a constant is returned directly", async () => {
-    await load();
-    const { program, int32 } = start(), call = program.callable([int32], int32);
-    const plus = program.code(), input = plus.input(int32);
-    const callee = finish(plus, "plus", int32, plus.compute(plus.temporary(int32), "Add", [input], 3));
-    const array = program.array(int32, 8), other = program.array(int32, 2);
-    const either = program.union(array, other, call), values = program.filled(array, { 5: program.number(7) });
-    for (const [name, type, value] of [
-        ["direct", array, values],
-        ["numbers", either, program.aggregate(either, [values])],
-        ["action", either, program.aggregate(either, [program.functionValue(call, callee)])],
-    ]) {
-        const code = program.code(), out = code.output(type);
-        code.writeConstant([out], value);
-        code.end();
-        code.done(name, out);
-    }
-    const blank = program.code(), empty = program.array(program.absence, 3);
-    finish(blank, "empty", empty, blank.fill(blank.temporary(empty)));
-    const { api } = await run(program);
+    const { api } = await run(`
+        type Action = (n: int32) => int32;
+        type Either = int32[8] | int32[2] | Action;
+        class Box { v: Either; constructor(v: owned<Either>) { this.v = move(v); } }
+        function plus(n: int32): int32 { return n + 3; }
+        function fill(): int32[8] { let a = new int32[8](); a[5] = 7; return move(a); }
+        function numbers(): Either { return comptime(fill()); }
+        function action(): Either { return plus; }
+        export function getNumbers(): Box { return new Box(numbers()); }
+        export function getAction(): Box { return new Box(action()); }
+        export function direct(): int32[8] { return comptime(fill()); }
+        export function empty(): null[3] { return new null[3](); }`);
     assert.deepEqual(api.empty(), [null, null, null]);
     assert.deepEqual(api.direct(), [0, 0, 0, 0, 0, 7, 0, 0]);
-    assert.equal(api.direct(), api.direct());
-    assert.deepEqual(api.numbers().value, api.direct());
-    assert.notEqual(api.action().tag, api.numbers().tag);
-    assert.equal(api.action().value(4), 7);
+    // A mutable array that leaves the project needs its own storage (part 2, section 10).
+    const exposed = api.direct();
+    exposed[5] = 8;
+    assert.equal(api.direct()[5], 7);
+    assert.deepEqual(api.getNumbers().v.value, api.direct());
+    assert.notEqual(api.getAction().v.tag, api.getNumbers().v.tag);
+    assert.equal(api.getAction().v.value(4), 7);
 });
 
 test("an unused loan from either of two places does not consume either input", async () => {
-    await load();
-    for (const content of ["read", "change"]) {
-        const { program, int32 } = start(), code = program.code();
-        const left = code.input(int32), right = code.input(int32), flag = code.input(program.truth);
-        const slot = code.temporary(int32, content);
-        code.choose([flag], () => code.lend(slot, [left], content), () => code.lend(slot, [right], content));
-        finish(code, "sum", int32, code.compute(code.temporary(int32), "Add", [left], [right]));
-        const { api } = await run(program);
+    for (const content of ["borrow", "mut"]) {
+        const { api } = await run(`
+            export function sum(x: int32, y: int32, flag: boolean): int32 {
+                let left = x; let right = y;
+                const unused: ${content}<int32> = flag ? left : right;
+                return left + right;
+            }`);
         assert.deepEqual([api.sum(2, 3, true), api.sum(2, 3, false)], [5, 5]);
     }
 });
