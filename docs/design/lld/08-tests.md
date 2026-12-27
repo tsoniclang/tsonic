@@ -220,6 +220,23 @@ writes answers separately from console output. The runner alone sees the
 expected answers. The pending list is empty. Missing fixture links and
 unimplemented cases fail this test. These tests require the full build budget.
 
+Run `node --test test/cases/generated.test.mjs` on the CLR and repeat with
+`TSONIC_CSHARP_AOT=1` for NativeAOT. Both use direct calls to the published
+entries so the native linker sees every method. Record each program’s
+answers separately. Report every mismatched observation in a group,
+including all four forms of each seed and their live counts. Run the other
+groups even when one fails.
+
+For each sequence and task fixture run 8 form seeds, 12 release seeds,
+the short chain selection and 2 tree seeds. With `TSONIC_FULL=1` use 37
+form seeds, 80 release seeds, every chain and 24 tree seeds. Include
+constants, unions and local and thread combinations in both runs.
+Trace return, break, continue and throw across one and two finalizers in
+ordinary functions, tasks and generators. Cross these with a surrounding
+catch or propagation to the caller and successful or failing cleanup.
+Check the exact order of drop hooks and handlers, including the two
+failure sites of a discarded remove and a failing clear before yield.
+
 Run the shared `scripts/handbook.mjs --target=csharp` for handbook
 examples. It uses `scripts/handbook-native.mjs` with the C# command.
 

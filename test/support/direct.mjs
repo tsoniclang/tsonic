@@ -1,0 +1,54 @@
+// Statically reference every generated entry so NativeAOT sees the same
+// calls as the CLR. The shared generators use only integral arguments.
+export function direct(programs) {
+    const methods = [], dispatch = [];
+    for (const { id, host, inputs } of programs) {
+        const calls = inputs.map(({owner, name, args}) => {
+            if (!args.every(Number.isSafeInteger)) throw Error("Unexpected generated argument for " + name);
+            return `        await Put(w, ${owner}.@${name}(${args.join(", ")}));`;
+        });
+        methods.push(`    static async Task Run${id}(Utf8JsonWriter w) {
+${calls.join("\n")}
+    }`);
+        const call = host ? `${host}.Run(() => Run${id}(w))` : `Run${id}(w).GetAwaiter().GetResult()`;
+        dispatch.push(`                case "C${id}": ${call}; break;`);
+    }
+    return `using System;
+using System.IO;
+using System.Text.Json;
+using System.Threading.Tasks;
+internal static class Caller {
+    static Task Put(Utf8JsonWriter w, int n) {
+        w.WriteStartObject(); w.WriteNumber("gives", n); w.WriteEndObject();
+        return Task.CompletedTask;
+    }
+    static Task Put(Utf8JsonWriter w, string s) {
+        w.WriteStartObject(); w.WriteString("gives", s); w.WriteEndObject();
+        return Task.CompletedTask;
+    }
+    static Task Put(Utf8JsonWriter w, int[] items) {
+        w.WriteStartObject(); w.WriteStartArray("gives");
+        foreach (int n in items) w.WriteNumberValue(n);
+        w.WriteEndArray(); w.WriteEndObject();
+        return Task.CompletedTask;
+    }
+    static async Task Put(Utf8JsonWriter w, Task<int> task) => await Put(w, await task);
+    static async Task Put(Utf8JsonWriter w, Task<int[]> task) => await Put(w, await task);
+    static async Task Put(Utf8JsonWriter w, Task<string> task) => await Put(w, await task);
+${methods.join("\n")}
+    static void Main(string[] folders) {
+        foreach (string folder in folders) {
+            using var data = new MemoryStream();
+            using var w = new Utf8JsonWriter(data);
+            w.WriteStartArray();
+            switch (folder) {
+${dispatch.join("\n")}
+                default: throw new ArgumentException(folder);
+            }
+            w.WriteEndArray();
+            w.Flush();
+            File.WriteAllBytes(Path.Combine(folder, "answers.json"), data.ToArray());
+        }
+    }
+}`;
+}
