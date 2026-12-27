@@ -91,8 +91,8 @@ compilation. They apply to the whole new project, including handwritten
 files. Keep these analyzers enabled if you need their early diagnostics.
 The command never changes an existing SDK project or requires these settings.
 For native publication add `<PublishAot>true</PublishAot>` in PropertyGroup.
-Include the SDK reference check of section 4 for a project that consumes
-checked references. Use the standard project snippet described there.
+For CLR imports restore dependencies first. Build ordinary referenced projects
+in Release as described in section 4.
 
 Then set up Tsonic and emit source.
 
