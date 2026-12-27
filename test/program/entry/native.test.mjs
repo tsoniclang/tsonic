@@ -413,6 +413,21 @@ function differences(program, other) {
     return found;
 }
 
+test("only a producer step can start work in a traversal and scalar slots have no frame", () => {
+    const text = `
+export function f(a: int32[]): int32 {
+    let n: int32 = 0;
+    for (const x of a) n = n + x;
+    return n;
+}`;
+    const program = compile(text, { library: true }), other = compile(text, { client: slow, library: true });
+    const body = at(bodiesOf(program), "f");
+    assert.equal(api.bodyReaches(api.startsTask(api.callers(program)), body), false);
+    const marks = api.stays(program, body);
+    for (const row of range(api.operationCount(program, body))) assert.equal(api.marked(marks, row), false);
+    assert.deepEqual(differences(program, other), []);
+});
+
 test("the answers for every program of the corpus are those of a second calculation", async () => {
     let programs = 0;
     const wrong = [];
@@ -429,9 +444,9 @@ test("the answers for every program of the corpus are those of a second calculat
         }
         wrong.push(...differences(program, other).map(text => name + ": " + text));
     }
+    console.log(`Compared ${programs} accepted programs, ${wrong.length} differences`);
     assert.deepEqual(wrong.slice(0, 20), []);
     assert.ok(programs > 1000, String(programs));
-    console.log(`Compared ${programs} accepted programs`);
 });
 
 test("an external keeps the source position of its overload including unused declarations", () => {

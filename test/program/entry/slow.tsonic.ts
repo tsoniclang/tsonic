@@ -1,17 +1,18 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
-import { ClosureBuild, Widen } from "../../../src/core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
+import { ClosureBuild, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
+import { bodyOfTarget, BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
-import { Advance, Await, Loop, Yield } from "../../../src/core/operations/control.js";
+import { Advance, Await, Background, Loop, Produce, Yield } from "../../../src/core/operations/control.js";
 import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
+import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Inputs, resultOf } from "../../../src/core/bodies/inputs.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { type Cleanup, type InterfaceLayout, partType } from "../../../src/core/storage/layout.js";
 import type { Operation, OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import type { PlaceId, Taken } from "../../../src/core/storage/place.js";
-import { type LivePlace, type Release } from "../../../src/core/bodies/release.js";
+import { type Release } from "../../../src/core/bodies/release.js";
 import type { CallSignature } from "../../../src/core/storage/signature.js";
 import { isResult, type Slot, type SlotId } from "../../../src/core/storage/slot.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
@@ -20,7 +21,7 @@ import { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { TypeContents } from "../../../src/program/types/type-contents.js";
+import { releasedElement, TypeContents } from "../../../src/program/types/type-contents.js";
 import { kindAsyncSequence, kindCallable, kindInterface, kindMutex, kindSequence, kindTask } from "../../../src/types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 
@@ -159,7 +160,9 @@ class SlowSearch {
         const rows: borrow<BodyRows> = code.body.rows;
         for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
             const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
-            if (is<Await | Advance>(operation)) return true;
+            if (!code.reached(new Id<OperationRow>(position))) continue;
+            if (is<Await | Background>(operation)) return true;
+            if (is<Advance>(operation) && is<Produce>(operation.item)) return true;
             if (is<Yield>(operation)) {
                 const value = operation.value;
                 if (is<Id<Slot>>(value) && rows.slots.at(value).content.owned() && this.release(program, rows.slots.at(value).type)) return true;
@@ -209,8 +212,8 @@ class SlowSearch {
             return this.requirement(program, slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0))), target.position);
         }
         if (!is<BuiltInTarget>(target)) return true;
-        const elements = elementUse(target);
-        if (elements !== null && elements.operation.effect.elements.releases && this.release(program, elements.type)) return true;
+        const element = releasedElement(program.types, call);
+        if (element !== null && this.release(program, element)) return true;
         if (!target.operation.effect.calls) return false;
         for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
             const type = slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, position)));
@@ -329,14 +332,17 @@ function begins(rows: BodyRows, place: PlaceId, marks: Uint32Vector): boolean {
 }
 
 // One for each slot that the whole value of the slot can go to. With `lent` also the loans for change of them.
-function reachedSlots(rows: BodyRows, slot: SlotId, lent: boolean): Uint32Vector {
+function reachedSlots(code: Verified, slot: SlotId, lent: boolean): Uint32Vector {
+    const rows: borrow<BodyRows> = code.body.rows;
     let marks = zeros(rows.slots.count());
     marks.replace(slot.position, 1);
     let grows = true;
     while (grows) {
         grows = false;
         for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-            const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+            const id = new Id<OperationRow>(position);
+            if (!code.reached(id)) continue;
+            const operation = rows.operations.at(id).operation;
             let from: Id<Slot> | null = null;
             let to: Id<Slot> | null = null;
             if (is<Write>(operation)) {
@@ -390,19 +396,31 @@ function innermostLoop(rows: BodyRows, outline: Outline, operation: OperationId)
     return found;
 }
 
-function staysInside(rows: BodyRows, outline: Outline, id: OperationId): boolean {
-    const made = resultOf(rows.operations.at(id).operation);
+// The locality question in part 24 section 3 concerns storage for an
+// environment, an owned interface object or a producer frame.
+function staysInside(program: Program, code: Verified, outline: Outline, id: OperationId): boolean {
+    if (!code.reached(id)) return false;
+    const rows: borrow<BodyRows> = code.body.rows;
+    const operation = rows.operations.at(id).operation;
+    const made = resultOf(operation);
     if (made === null) return false;
-    const lent = reachedSlots(rows, made, true);
+    if (is<Call>(operation)) {
+        const kind = program.types.kind(rows.slots.at(made).type);
+        if (!kind.same(kindTask) && !kind.same(kindSequence) && !kind.same(kindAsyncSequence)) return false;
+    } else if (is<InterfaceBuild>(operation)) {
+        if (!operation.access.owned()) return false;
+    } else if (!is<ClosureBuild>(operation)) return false;
+    const lent = reachedSlots(code, made, true);
     for (let position: uint32 = 0; position < lent.count(); position += 1) {
         if (lent.at(position) !== 0 && isResult(rows.slots.at(new Id<Slot>(position)))) return false;
     }
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-        if (takesAway(rows, rows.operations.at(new Id<OperationRow>(position)).operation, lent)) return false;
+        const use = new Id<OperationRow>(position);
+        if (code.reached(use) && takesAway(rows, rows.operations.at(use).operation, lent)) return false;
     }
     const loop = innermostLoop(rows, outline, id);
     if (loop === null) return true;
-    const holders = reachedSlots(rows, made, false);
+    const holders = reachedSlots(code, made, false);
     for (let position: uint32 = 0; position < holders.count(); position += 1) {
         if (holders.at(position) === 0) continue;
         const block = outline.scope(rows.slots.at(new Id<Slot>(position)).scope);
@@ -419,7 +437,7 @@ export function slowStays(program: Program, body: uint32): Uint32Vector {
     const outline = new Outline(code.body);
     let marks = zeros(rows.operations.count());
     for (let position: uint32 = 0; position < marks.count(); position += 1) {
-        if (staysInside(rows, outline, new Id<OperationRow>(position))) marks.replace(position, 1);
+        if (staysInside(program, code, outline, new Id<OperationRow>(position))) marks.replace(position, 1);
     }
     return move(marks);
 }
@@ -440,16 +458,23 @@ export function slowCallee(program: Program, body: uint32, operation: uint32): u
     if (target === null) return null;
     const callee = is<Id<InstanceKey>>(target) ? bodies.instance(target) : bodies.closure(target);
     const form = bodies.form(program, callee);
-    if ((!form.waits && !form.yields) || !staysInside(rows, new Outline(code.body), id)) return null;
-    const holders = reachedSlots(rows, call.result, false);
+    if ((!form.waits && !form.yields) || !staysInside(program, code, new Outline(code.body), id)) return null;
+    const holders = reachedSlots(code, call.result, false);
     const fillers = new Fillers(rows);
     for (let position: uint32 = 0; position < holders.count(); position += 1) {
         if (holders.at(position) !== 0 && fillers.source(new Id<Slot>(position)) === null) return null;
     }
     if (form.yields) return callee;
-    for (let position: uint32 = 0; position < code.facts.live.count(); position += 1) {
-        const root = rows.places.at(code.facts.live.at(new Id<LivePlace>(position)).place).root;
-        if (is<Id<Slot>>(root) && holds(holders, root)) return null;
+    for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+        const at = new Id<OperationRow>(i);
+        if (!code.reached(at)) continue;
+        const op = rows.operations.at(at).operation;
+        const live = code.live(at);
+        for (let j: uint32 = 0; j < live.count; j += 1) {
+            const root = rows.places.at(code.livePlace(code.at(live, j)).place).root;
+            if (!is<Id<Slot>>(root) || !holds(holders, root)) continue;
+            if (!is<Await>(op) || !is<Id<Slot>>(op.task) || !root.same(op.task)) return null;
+        }
     }
     return callee;
 }
