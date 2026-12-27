@@ -305,6 +305,22 @@ last Fault. After the run transfer that error once if present. Otherwise
 continue the original departure. A run without per-failure writes can
 use the release calls’ existing Fault cell throughout.
 
+Write the end of a complete nonrecursive aggregate once per closed
+type. For `class Pair { a: File; b: File }` each whole RunEnd calls
+`M0.R7.End(ref pair)` for type 7. Use the element policy of that type
+for locals, payloads and fields too. Emit it on demand. Keep a lone
+hook or storage end inline. Recursive groups still use §9.
+
+The method runs the hook, the checked parts in order, then any
+remaining physical work of §10. A whole child uses its own end.
+Catch each possible Fault locally, finish the remaining parts and
+throw only the last Fault after clearing the consumed cell. The
+calling action collects it into its own releaseError and enters
+IfReleaseFailed as before. Guards, flag changes, the FailedEnd
+continuation, Install and Lose all belong to the caller. If only
+`pair.a` is initialized or `pair.b` moved, follow the supplied part
+steps. Never call the whole Pair end for a part.
+
 Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/program/checked-program.md#language-faults).
 Use the fixed text verbatim and the shared pattern reader for dynamic
 errors. `xs[i]` uses `throw Fault.At(site,Messages.Bounds);`.
