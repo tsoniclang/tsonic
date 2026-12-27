@@ -29,7 +29,7 @@ export function waysOf(course: Course, reports: mut<Reports>): Ways | null {
     const suppliers = new Suppliers(course.body.rows, fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, fillers);
-    let walk = new Forward<Subject, State>(course.body, conditions);
+    let walk = new Forward<Subject, State>(course.body, conditions, false);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     let ways = new Ways();

@@ -90,12 +90,12 @@ export class Continuations {
     private extents: PairIndex;
     here: uint32;
 
-    constructor(body: Body) {
+    constructor(body: Body, predecessors: boolean) {
         const blocks = new Blocks(body);
-        let points = new Points();
+        let points = new Points(predecessors);
         const source = points.point(0, enteringBody, 0);
         const root = blocks.entry(points, 0, 0, 0);
-        points.edge(source, root, completedRoute, null);
+        if (predecessors) points.edge(source, root, completedRoute, null);
         this.here = root;
         this.blocks = move(blocks);
         this.points = move(points);
@@ -119,7 +119,7 @@ export class Continuations {
     }
 
     link(this: mut<Continuations>, to: uint32, route: uint32): void {
-        this.points.edge(this.here, to, route, null);
+        if (this.points.predecessors) this.points.edge(this.here, to, route, null);
         this.here = to;
     }
 
@@ -224,7 +224,7 @@ export class Continuations {
         const key = this.callers.entry(entry, route);
         this.callers.call(key, source);
         this.sources.insert(frame, source, key);
-        this.points.edge(source, entry, route, source);
+        if (this.points.predecessors) this.points.edge(source, entry, route, source);
         this.here = entry;
     }
 
@@ -235,7 +235,7 @@ export class Continuations {
         const outer = this.points.frame(caller);
         const destination = this.points.point(caller, resuming, outer);
         this.callers.deliver(key, destination, route);
-        this.points.edge(this.here, destination, route, caller);
+        if (this.points.predecessors) this.points.edge(this.here, destination, route, caller);
         this.here = destination;
     }
 

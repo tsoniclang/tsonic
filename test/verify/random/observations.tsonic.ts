@@ -136,7 +136,7 @@ export function grants(reverse: boolean): boolean {
 }
 
 export function pointHistory(): boolean {
-    let points = new Points();
+    let points = new Points(true);
     const from = points.point(0, 0, 0);
     const to = points.point(0, 1, 0);
     const nested = points.point(0, 1, 1);
@@ -176,7 +176,7 @@ class Checked implements ComparisonAnswers {
 }
 
 export function evidenced(caller: boolean, settled: boolean, completeSet: boolean): boolean {
-    let points = new Points();
+    let points = new Points(true);
     const from = points.point(0, 0, 0);
     const to = points.point(1, 0, 0);
     points.edge(from, to, 0, 0);
@@ -345,7 +345,7 @@ function looping(): Body {
 
 export function emptyRoutes(jumping: boolean): boolean {
     const body = looping();
-    let graph = new Continuations(body);
+    let graph = new Continuations(body, true);
     const loop = new Id<OperationRow>(0);
     const first = graph.child(loop, 0, 0);
     const step = graph.child(loop, 1, 0);
@@ -372,7 +372,7 @@ export function closingJump(kind: uint32): boolean {
 }
 export function closeContexts(): boolean {
     const body = looping();
-    let graph = new Continuations(body);
+    let graph = new Continuations(body, true);
     const id = new Id<OperationRow>(0);
     const resume = graph.here;
     if (graph.points.hasFrames()) return false;
@@ -395,7 +395,7 @@ export function closeContexts(): boolean {
 
 export function closeInsideReturn(): boolean {
     const body = looping();
-    let graph = new Continuations(body);
+    let graph = new Continuations(body, true);
     const id = new Id<OperationRow>(0);
     const outer = graph.close(id, 0);
     const resume = graph.loop(id, after, outer);
@@ -432,7 +432,7 @@ import { completedRoute, resuming } from "../../../src/verify/state/recording.js
 
 export function localContinuation(): boolean {
     const body = looping();
-    let graph = new Continuations(body);
+    let graph = new Continuations(body, true);
     const id = new Id<OperationRow>(0);
     const first = graph.child(id, 0, 0);
     graph.here = first;
@@ -572,7 +572,7 @@ function runOwner(body: Body, building: boolean): uint32 {
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, course.fillers);
-    let walk = new Forward<Subject, State>(body, conditions);
+    let walk = new Forward<Subject, State>(body, conditions, true);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports) || reports.stopped()) return 96;
     return released(rule.records, building);

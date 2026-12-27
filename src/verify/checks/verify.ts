@@ -105,7 +105,7 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
 function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): boolean {
     if (!lends(course.body, course.evidence)) return true;
     let rule = new Loans(course, owners.records, handover, owners.fallible, suppliers);
-    let walk = new Forward<Region, Support>(course.body, owners.conditions);
+    let walk = new Forward<Region, Support>(course.body, owners.conditions, false);
     if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) return false;
     move(rule).finish();
     return true;
@@ -115,7 +115,7 @@ function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, han
 function checkSuspensions(course: Course, owners: Ownership, suppliers: Suppliers, reports: mut<Reports>): Survivors | null {
     if (!waits(course.body)) return new Survivors(course.body);
     let rule = new Suspension(course, owners.records, owners.fallible, suppliers);
-    let walk = new Forward<Slot, Mark>(course.body, owners.conditions);
+    let walk = new Forward<Slot, Mark>(course.body, owners.conditions, false);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     if (!clean(rule.journal, reports)) return null;
@@ -145,7 +145,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     const suppliers = new Suppliers(course.body.rows, fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, fillers);
-    let walk = new Forward<Subject, State>(course.body, conditions);
+    let walk = new Forward<Subject, State>(course.body, conditions, true);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     const empty = createList<Outcome>();

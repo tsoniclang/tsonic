@@ -44,7 +44,7 @@ export class Records {
         this.evidence = evidence;
         this.judges = judges;
         this.subjects = move(subjects);
-        this.points = new Points();
+        this.points = new Points(true);
         this.comparisons = new Comparisons();
         this.lists = new Lists();
         this.journal = new Journal();

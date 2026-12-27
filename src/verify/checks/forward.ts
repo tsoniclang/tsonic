@@ -78,7 +78,7 @@ export class Forward<K, V> {
     // How many keys of the facts have their end.
     private limited: uint32;
 
-    constructor(body: Body, conditions: Conditions) {
+    constructor(body: Body, conditions: Conditions, predecessors: boolean) {
         this.conditions = conditions;
         this.facts = new Facts<K, V>();
         this.outcomes = createList<Outcome>();
@@ -89,7 +89,7 @@ export class Forward<K, V> {
         this.visited = new Uint32Vector(0xffff_ffff);
         this.visits = 0;
         this.purpose = new Purpose(everything, 0);
-        this.graph = new Continuations(body);
+        this.graph = new Continuations(body, predecessors);
         this.waits = createList<Wait>();
         this.guards = 0;
         this.limited = 0;
@@ -101,7 +101,7 @@ export class Forward<K, V> {
     }
 
     takePoints(this: owned<Forward<K, V>>): Points {
-        const empty = new Points();
+        const empty = new Points(false);
         const points = move(this.graph.points);
         this.graph.points = move(empty);
         return move(points);

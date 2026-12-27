@@ -56,6 +56,27 @@ export class ControlFrame implements ImplicitlyCopyable {
     }
 }
 
+class Point implements ImplicitlyCopyable {
+    readonly site: uint32;
+    readonly phase: uint32;
+    readonly frame: uint32;
+
+    constructor(site: uint32, phase: uint32, frame: uint32) {
+        this.site = site;
+        this.phase = phase;
+        this.frame = frame;
+    }
+}
+
+// Operations have dense IDs. Zero denotes a phase that has not been visited.
+function visit(index: mut<Uint32Vector>, site: uint32, next: uint32): uint32 {
+    if (site >= index.count()) index.extend(site + 1);
+    const seen = index.at(site);
+    if (seen !== 0) return seen - 1;
+    index.replace(site, next + 1);
+    return next;
+}
+
 // Points name only the local frame. A matching caller belongs to an
 // incoming edge, never to the key of every point inside the subroutine.
 export class Points {
@@ -63,18 +84,26 @@ export class Points {
     private callers: PairIndex;
     private sites: PairIndex;
     private releases: PairIndex;
-    private points: PairIndex;
+    readonly predecessors: boolean;
+    private points: List<Point>;
+    private before: Uint32Vector;
+    private after: Uint32Vector;
+    private others: PairIndex;
     private incomingEdges: List<Uint32Vector>;
     private paths: PairIndex;
     private transfers: PairIndex;
     private edges: PairIndex;
 
-    constructor() {
+    constructor(predecessors: boolean) {
+        this.predecessors = predecessors;
         this.contexts = createList<ControlFrame>();
         this.callers = new PairIndex();
         this.sites = new PairIndex();
         this.releases = new PairIndex();
-        this.points = new PairIndex();
+        this.points = createList<Point>();
+        this.before = new Uint32Vector(0xffff_ffff);
+        this.after = new Uint32Vector(0xffff_ffff);
+        this.others = new PairIndex();
         this.incomingEdges = createList<Uint32Vector>();
         this.paths = new PairIndex();
         this.transfers = new PairIndex();
@@ -82,13 +111,22 @@ export class Points {
     }
 
     point(this: mut<Points>, site: uint32, phase: uint32, frame: uint32): uint32 {
-        const next = this.sites.count();
-        const label = this.sites.insert(site, phase, next) ?? next;
-        const position = this.points.count();
-        const prior = this.points.insert(label, frame, position);
-        if (prior !== null) return prior;
-        appendRow(this.incomingEdges, new Uint32Vector(0xffff_ffff));
-        return position;
+        const next = this.count();
+        if (frame === 0 && phase === beforeOperation) {
+            const seen = visit(this.before, site, next);
+            if (seen !== next) return seen;
+        } else if (frame === 0 && phase === afterOperation) {
+            const seen = visit(this.after, site, next);
+            if (seen !== next) return seen;
+        } else {
+            const position = this.sites.count();
+            const label = this.sites.insert(site, phase, position) ?? position;
+            const prior = this.others.insert(label, frame, next);
+            if (prior !== null) return prior;
+        }
+        appendRow(this.points, new Point(site, phase, frame));
+        if (this.predecessors) appendRow(this.incomingEdges, new Uint32Vector(0xffff_ffff));
+        return next;
     }
 
     failure(this: mut<Points>, source: uint32, scope: uint32, frame: uint32): uint32 {
@@ -121,12 +159,20 @@ export class Points {
         return rowAt(this.contexts, index - 1);
     }
 
-    count(): uint32 { return this.points.count(); }
-    site(point: uint32): uint32 { return this.sites.leftAt(this.points.leftAt(point)); }
-    phase(point: uint32): uint32 { return this.sites.rightAt(this.points.leftAt(point)); }
-    frame(point: uint32): uint32 { return this.points.rightAt(point); }
+    hasClosing(): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.contexts); i += 1) {
+            if (rowAt(this.contexts, i).closing !== null) return true;
+        }
+        return false;
+    }
+
+    count(): uint32 { return rowCount(this.points); }
+    site(point: uint32): uint32 { return rowAt(this.points, point).site; }
+    phase(point: uint32): uint32 { return rowAt(this.points, point).phase; }
+    frame(point: uint32): uint32 { return rowAt(this.points, point).frame; }
 
     edge(this: mut<Points>, from: uint32, to: uint32, route: uint32, mate: uint32 | null): uint32 {
+        if (!this.predecessors) throw new Error("Unrecorded predecessors");
         if (from >= this.count() || to >= this.count()) throw new Error("Edge has no structural endpoint");
         const path = this.paths.count();
         const link = this.paths.insert(from, to, path) ?? path;
@@ -139,7 +185,10 @@ export class Points {
         return position;
     }
 
-    incoming(point: uint32): uint32 { return rowAt(this.incomingEdges, point).count(); }
+    incoming(point: uint32): uint32 {
+        if (!this.predecessors) throw new Error("Unrecorded predecessors");
+        return rowAt(this.incomingEdges, point).count();
+    }
     predecessor(point: uint32, position: uint32): uint32 { return rowAt(this.incomingEdges, point).at(position); }
     from(edge: uint32): uint32 { return this.paths.leftAt(this.edges.leftAt(edge)); }
     to(edge: uint32): uint32 { return this.paths.rightAt(this.edges.leftAt(edge)); }

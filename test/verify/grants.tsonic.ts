@@ -39,7 +39,7 @@ export function depth(program: Program): uint32 {
 // finalizer whose other resume belongs to a different caller.
 export function lastReads(): boolean {
     let limits = new Limits();
-    let points = new Points();
+    let points = new Points(true);
     let facts = new Facts(neverFails);
     const grant = new Id<OperationRow>(0);
     const root = points.point(0, beforeOperation, 0);

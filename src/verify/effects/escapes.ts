@@ -52,7 +52,7 @@ export class Escapes {
     // closing the producer. Trace only failures that actually escaped.
     finish(points: Points): Escaped {
         let result = this.found;
-        if (result.closes() || this.exits.count() === 0 || !points.hasFrames()) return result;
+        if (result.closes() || this.exits.count() === 0 || !points.hasClosing()) return result;
         let work = new PairIndex();
         for (let i: uint32 = 0; i < this.exits.count(); i += 1) work.insert(this.exits.at(i), 0, 0);
         for (let i: uint32 = 0; i < work.count(); i += 1) {

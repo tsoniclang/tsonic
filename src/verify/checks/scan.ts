@@ -113,6 +113,15 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     }
 }
 
+// Only a suspension can make a close edge. Escapes can need its entire
+// predecessor chain, including the sites visited before the first pause.
+function canClose(body: Body): boolean {
+    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+        if (suspends(body.rows.operations.at(new Id<OperationRow>(i)).operation)) return true;
+    }
+    return false;
+}
+
 // The errors that leave the body, with the effects of the course. Every edge counts: that of an operation, and that of a release.
 // So a handler that only a release leads to is walked like any other one. Null if the work is refused.
 export function scan(course: Course, reports: mut<Reports>): Escaped | null {
@@ -125,7 +134,7 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
         let fallible = new Fallible(course, suppliers);
         if (changes || fallible.any) {
             let rule = new Ownership(course, fallible, conditions, fillers);
-            let walk = new Forward<Subject, State>(course.body, conditions);
+            let walk = new Forward<Subject, State>(course.body, conditions, canClose(course.body));
             rule.begin(walk.facts);
             if (!walk.run(course, rule, reports)) return null;
             const points = move(walk).takePoints();
@@ -133,7 +142,7 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
         }
     }
     let calls = new Calls(course);
-    let walk = new Forward<Slot, NoFact>(course.body, conditions);
+    let walk = new Forward<Slot, NoFact>(course.body, conditions, canClose(course.body));
     if (!walk.run(course, calls, reports)) return null;
     const points = move(walk).takePoints();
     return calls.escapes.finish(points);

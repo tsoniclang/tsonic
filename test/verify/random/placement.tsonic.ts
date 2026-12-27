@@ -115,7 +115,7 @@ import { compareParent, Comparisons } from "../../../src/verify/places/demands.j
 import { solveComparisons } from "../../../src/verify/places/overlap.js";
 import { Records } from "../../../src/verify/places/records.js";
 import { verifyComparisons } from "../../../src/verify/state/evidence.js";
-import { afterOperation, beforeOperation, completedRoute, enteringBody } from "../../../src/verify/state/recording.js";
+import { afterOperation, beforeOperation, completedRoute, enteringBody, Points } from "../../../src/verify/state/recording.js";
 import { addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
 
 function copiedInputs(size: uint32): Body {
@@ -212,4 +212,35 @@ export function comparisonCycle(sameEdge: boolean): boolean {
     if (!table.accounts(1, 1) || table.accounts(1, 3) === sameEdge) return false;
     table.require(c, 4, a);
     return table.solve() && table.paired(c, 4, 5) && table.paired(c, 9, 5) && !table.paired(a, 4, 5);
+}
+
+import { Continuations } from "../../../src/verify/checks/continuations.js";
+
+export function sameVisits(): boolean {
+    const body = copiedInputs(8);
+    let full = new Continuations(body, true);
+    let local = new Continuations(body, false);
+    for (let i: uint32 = 0; i < 8; i += 1) {
+        const op = new Id<OperationRow>(i);
+        full.before(op);
+        local.before(op);
+        if (full.here !== local.here || full.points.incoming(full.here) !== 1) return false;
+        full.finished(op);
+        local.finished(op);
+        if (full.here !== local.here || full.points.incoming(full.here) !== 1) return false;
+    }
+    if (full.points.count() !== 17 || local.points.count() !== 17) return false;
+    for (let i: uint32 = 0; i < 17; i += 1) {
+        if (full.points.phase(i) !== local.points.phase(i) || full.points.site(i) !== local.points.site(i)) return false;
+        if (full.points.frame(i) !== local.points.frame(i)) return false;
+    }
+    const nested = local.points.point(7, beforeOperation, 1);
+    return nested === 17 && local.points.point(7, beforeOperation, 0) === 15
+        && local.points.point(7, afterOperation, 0) === 16 && local.points.point(7, beforeOperation, 1) === nested;
+}
+
+export function unrecordedPredecessors(): uint32 {
+    let points = new Points(false);
+    const entry = points.point(0, enteringBody, 0);
+    return points.incoming(entry);
 }

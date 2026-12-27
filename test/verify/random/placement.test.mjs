@@ -95,8 +95,10 @@ test("only a supplying read of an unchanged destination can give storage at Repl
     assert.deepEqual(failures, []);
 });
 
-test("unchanged comparisons keep immediate obligations and reject ungrounded cycles", async () => {
+test("walks preserve point numbers and comparisons keep their immediate obligations", async () => {
     const api = await compileClient("test/verify/random/placement.tsonic.ts");
+    assert.equal(api.sameVisits(), true);
+    assert.throws(() => api.unrecordedPredecessors(), /Unrecorded predecessors/);
     for (const count of [1, 2, 20_000]) assert.equal(api.comparisonChain(count), true);
     for (const same of [true, false]) assert.equal(api.comparisonCycle(same), true);
 });
