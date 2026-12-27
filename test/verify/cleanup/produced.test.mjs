@@ -31,3 +31,17 @@ export async function run(ticket: owned<Ticket>): Task<void> {
     }
 }`), "ok");
 });
+
+test("the backing of a loan stored in a record remains in the waiting frame", () => {
+    assert.equal(source(`
+class View {
+    n: borrow<int32,x>;
+    constructor(x:int32) { this.n=x; }
+}
+async function pause(): Task<int32> { return 2; }
+export async function read(x:int32):Task<int32> {
+    const v = new View(x);
+    const n = await pause();
+    return v.n + n;
+}`), "ok");
+});

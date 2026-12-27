@@ -1,6 +1,8 @@
 import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { Body } from "../../core/bodies/body.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
 import { Action, type ActionId, type Always, always, ByFlag, Conditional, EndRemaining, FirstStore, Lose, ifReady, Install,
     LivePath, LivePlace, Occupied, Range, Release, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd,
@@ -13,9 +15,9 @@ import { type Answer, ClosingBody, Raising, Value, FailedEnd, Impossible, NoSuch
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Call, elementUse } from "../../core/operations/call.js";
-import { Write } from "../../core/operations/transfer.js";
+import { Pin, Write } from "../../core/operations/transfer.js";
 import { type ScopeId } from "../../core/storage/marks.js";
-import { FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
+import { ElementStep, EntryStep, FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { ownedPassing } from "../../types/rows/type-rows.js";
 import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
@@ -54,6 +56,13 @@ function path(records: Records, subject: SubjectId): List<Step> {
     return move(result);
 }
 
+function retainIndex(step: Step, seen: mut<PairIndex>, indices: mut<IdList<Slot>>): void {
+    let slot: SlotId | null = null;
+    if (is<ElementStep>(step) && is<Id<Slot>>(step.index)) slot = step.index;
+    if (is<EntryStep>(step)) slot = step.entry;
+    if (slot !== null && seen.insert(slot.position, 0, 1) === null) indices.append(slot);
+}
+
 export class Publication {
     private readonly records: borrow<Records, records>;
     private readonly work: WorkAt;
@@ -63,6 +72,7 @@ export class Publication {
     private fallible: mut<Fallible, fallible>;
     private changes: origins<Changes, records>;
     private placed: Uint32Vector;
+    private pins: PairIndex;
     private points: Uint32Vector;
     private intervals: Intervals;
     private cuts: List<Cut>;
@@ -75,6 +85,7 @@ export class Publication {
         this.graph = graph;
         this.outcomes = outcomes;
         this.work = new WorkAt(records);
+        this.pins = new PairIndex();
         this.facts = facts;
         this.fallible = fallible;
         this.changes = new Changes(records);
@@ -337,11 +348,51 @@ export class Publication {
         }
     }
 
+    // The supplying chain can name a local reachable only through a field
+    // of a live loan. Keep the actual backing and the saved projection.
+    private retain(evidence: UseRights, pending: mut<IdList<Slot>>, indices: mut<IdList<Slot>>): void {
+        const body: borrow<Body> = this.records.body;
+        let seen = new PairIndex();
+        for (let i: uint32 = 0; i < evidence.support.count; i += 1) {
+            let id = this.facts.pool.at(evidence.support, i);
+            const place = this.facts.supports.at(id).backing;
+            if (place.position >= body.placeCount()) {
+                pending.append(rowAt(this.places, place.position - body.placeCount()).slot);
+            } else {
+                const source = body.place(place);
+                const root = source.root;
+                if (is<Id<Slot>>(root)) pending.append(root);
+                for (let j: uint32 = 0; j < source.steps.count; j += 1) {
+                    const step = body.step(body.at(source.steps, j));
+                    retainIndex(step, seen, indices);
+                }
+            }
+            while (true) {
+                const support = this.facts.supports.at(id);
+                const path = support.through;
+                for (let k: uint32 = 0; k < path.count; k += 1) {
+                    const step = body.step(this.facts.pool.at(path, k));
+                    retainIndex(step, seen, indices);
+                }
+                const parent = support.parent;
+                if (parent === null) break;
+                id = parent;
+            }
+        }
+        for (let i: uint32 = 0; i < indices.count(); i += 1) pending.append(indices.at(i));
+    }
+
     private live(this: mut<Publication>, survivors: Survivors, rights: mut<UseEvidence>, id: OperationId): Run<LivePlace> {
         let rows = new IdList<LivePlace>();
         const op = this.records.body.row(id).operation;
-        for (let at = survivors.first(id.position); at !== 0; at = survivors.after(at)) {
-            const slot = survivors.slot(at);
+        const first = survivors.first(id.position);
+        if (first === 0) return this.facts.pool.run(rows);
+        let pending = new IdList<Slot>();
+        let seen = new PairIndex();
+        for (let at = first; at !== 0; at = survivors.after(at)) pending.append(survivors.slot(at));
+        for (let i: uint32 = 0; i < pending.count(); i += 1) {
+            const slot = pending.at(i);
+            if (seen.insert(slot.position, 0, 1) !== null) continue;
             if (is<Await>(op) && is<Id<Slot>>(op.task) && op.task.same(slot)) continue;
             if (is<Advance>(op) && op.source.same(slot)) continue;
             if (is<Yield>(op) && is<Id<Slot>>(op.value) && op.value.same(slot)) continue;
@@ -349,7 +400,10 @@ export class Publication {
             const place = this.place(subject);
             const owner = !this.records.subjects.duty(subject).same(dutyNothing);
             const evidence = rights.forLive(this.records, this.facts, this.places, id, slot);
-            const detail = new LivePath(evidence.support, new Run<Slot>(0, 0), evidence.until, false);
+            let indices = new IdList<Slot>();
+            this.retain(evidence, pending, indices);
+            const stable = this.pins.lookup(slot.position, 0) !== null;
+            const detail = new LivePath(evidence.support, this.facts.pool.run(indices), evidence.until, stable);
             rows.append(this.facts.live.add(new LivePlace(place, owner, null, detail)));
         }
         return this.facts.pool.run(rows);
@@ -424,7 +478,12 @@ export class Publication {
         this.routes();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
-            if (t.start !== null) rights.start(t.point, t.start);
+            if (t.start === null) continue;
+            rights.start(t.point, t.start);
+            const site = this.facts.starts.at(t.start).site;
+            if (!is<Edge>(site) || !site.way.same(wayCompleted)) continue;
+            const op = this.records.body.row(site.operation).operation;
+            if (is<Pin>(op)) this.pins.insert(op.result.position, 0, 1);
         }
         for (let i: uint32 = 0; i < this.records.body.operationCount(); i += 1) {
             const id = new Id<OperationRow>(i);
