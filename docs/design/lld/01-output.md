@@ -283,7 +283,6 @@ this list against the checkout in both directions.
       unicode.mjs
     test/
       architecture/
-        labels.tsonic.ts
         rules.ts
         structure.test.mjs
       cases/
@@ -357,12 +356,10 @@ supply required runtime files. Identical input gives identical output.
 The typed C# tree contains no checked operations. Slots and closed signatures
 give operand and result types. Operator kinds fix precedence. Arguments
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving
-and filling declarations. Use the printer's label collection to check
-jumps before rendering each body. Every emitted goto names one label in
-its own or an enclosing block. Compare its first and last use with that
-block's extent, including the separate arms of a handler. Reject a missing
-or duplicate label and any jump into a sibling or inner block as an internal
-error. A return in the local consumer of part 4 is not a goto.
+and filling declarations. Collect the targets of emitted jumps to print
+only used labels. A return in a local consumer is not a goto.
+The C# compiler checks label visibility, uniqueness and protected
+regions when building the generated units. Test every jump form there.
 
 ## 5. Printer
 
@@ -468,8 +465,8 @@ The project requests the runtime files for its selected forms. The [build output
    Reserve recursive layouts and signatures. Place definitions by module,
    including arrows in their defining home. Choose runtime files for these forms.
 5. Emit a typed tree of C# declarations, methods and statements for each
-   unit. Validate references, visibility, labels, exits and unsafe contexts,
-   then print. Collect the source paths for the manifest. No C# reader,
+   unit. Resolve references and exits and restrict unsafe contexts before
+   printing. Use §4 for the CLR checks. Collect the source paths for the manifest. No C# reader,
    optimizer on printed strings or second traversal of source syntax.
 
 For `export {f as g}` in api.ts expose `Api.g()`. Keep distinct origins
@@ -514,7 +511,7 @@ nullable annotations within sources that need them.
 ## 10. Tests
 
 The [structure checks](08-tests.md#5-structure) compare inventory, imports and names.
-In a tree fixture move a valid label inside a try, omit it or repeat it. All three must fail.
+Build the exit matrix in test/cases/exits.mjs, including break and continue through nested finalizers, with the SDK.
 
 ## Public CLR signatures for 0.3.0
 
