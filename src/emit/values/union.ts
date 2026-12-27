@@ -11,12 +11,12 @@ import { Evaluate } from "../../tree/statement.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
-import { inUnion, typedNumber, widenValue } from "./arm.js";
+import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, truth, typeValue } from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { give, stored } from "../slots/operand.js";
-import { placeSpot } from "./place.js";
+import { arm, lentSpot, placeSpot, Spot } from "./place.js";
 import type { Source } from "../frame/source.js";
 import { loanType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -114,6 +114,17 @@ export function widen(frame: mut<Frame>, source: Source, variables: Variables, o
     // What gave a `null` ran before, and the union only says that there is nothing.
     const empty = row.absent && row.possible.count === 1;
     const given = empty ? frame.link.tree.expressions.add(absent) : stored(frame, source, operation.value, row.from, row.access);
-    const value = row.access.owned() ? widenValue(frame.link, row.from, row.to, given) : widenLoan(frame.link, row.from, row.to, given);
+    const payload = row.payload;
+    let value = given;
+    if (!row.from.same(row.to)) {
+        if (payload !== null && payload.same(row.to)) {
+            // Substitution or a test left one non-null alternative in storage.
+            if (row.access.owned()) value = armOut(frame.link, row.from, payload, given);
+            else {
+                const part = arm(frame.link, new Spot(given, row.from, row.access), payload);
+                value = lentSpot(frame.link, part, row.access);
+            }
+        } else value = row.access.owned() ? widenValue(frame.link, row.from, row.to, given) : widenLoan(frame.link, row.from, row.to, given);
+    }
     give(frame, source, variables, operation.result, new Result(value, false));
 }

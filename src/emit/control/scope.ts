@@ -3,7 +3,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Block } from "../../tree/block.js";
 import { IdList } from "@base/identity/list";
 import { Edge, wayClosed, type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
-import { type ActionId, type Destination, Handler as Catch, Lose, type Release, RunEnd, Select, Caller, EndRemaining, Finalizer, Possible, Replace, Shorten,
+import { type ActionId, type Destination, Handler as Catch, Install, Lose, type Release, RunEnd, Select, Caller, EndRemaining, Finalizer, Possible, Replace, Shorten,
     type RouteId, type Start, type StartId, Suspend } from "@core/bodies/release";
 import type { SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
@@ -21,7 +21,7 @@ import { binary, type ExpressionId, integer, reference, take, truth } from "../f
 import { Finalizers, Guard, type Passage } from "./finalizer.js";
 import { Flags } from "../releases/flags.js";
 import type { Frame } from "../frame/frame.js";
-import { hoisted } from "../releases/handler.js";
+import { hoisted, infallible } from "../releases/handler.js";
 import type { Plan } from "../slots/plan.js";
 import { outstanding, release, throwsNative } from "../releases/release.js";
 import type { Source } from "../frame/source.js";
@@ -147,7 +147,7 @@ export class Scopes {
         const code: borrow<Verified> = this.source.code;
         const route = code.waiting(row.waiting).resume;
         const first = code.route(route).first;
-        this.actions(frame, first, null);
+        this.actions(frame, first, null, null);
         return this.defer(frame, route, row.edge);
     }
 
@@ -179,7 +179,7 @@ export class Scopes {
             rows.append(id);
         }
         if (rows.count() === 0) throw new Error("Missing frame at suspension");
-        return this.follow(frame, rows, wayClosed);
+        return this.follow(frame, rows, wayClosed, null);
     }
 
     // In a finalizer the saved waiting id identifies its parent and closing chain too.
@@ -264,7 +264,7 @@ export class Scopes {
         frame.enter();
         if (this.source.fails(operation)) {
             const rows = departures(this.source.code, operation, wayFailed);
-            this.follow(frame, rows, wayFailed);
+            this.follow(frame, rows, wayFailed, null);
         } else this.shortFailure(frame, operation);
         const error = reference(frame.link.tree, binding);
         const raised = take(frame.link.tree, error);
@@ -305,33 +305,22 @@ export class Scopes {
             this.flags.apply(frame, id);
             this.flags.apply(frame, action);
             const first = this.source.code.route(failure.route).first;
-            this.actions(frame, first, null);
+            this.actions(frame, first, null, null);
             this.defer(frame, failure.route, null);
             if (rows.count() > 1) rest = this.branch(frame, id, rest, i === rows.count());
         }
         if (rest !== null) include(frame, rest);
     }
 
-    throws(operation: OperationId): boolean {
+    replace(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId, store: Id<Statement> | null): void {
         const rows = departures(this.source.code, operation, null);
-        for (let i: uint32 = 0; i < rows.count(); i += 1) {
-            const first = this.source.code.route(this.route(rows.at(i))).first;
-            if (first !== null && this.plan.projection.fails(first)) return true;
-        }
-        return false;
-    }
-
-    previous(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): IdList<Statement> {
-        const rows = departures(this.source.code, operation, null);
-        frame.enter();
-        this.follow(frame, rows, null);
-        return frame.leave();
+        this.follow(frame, rows, null, store);
     }
 
     end(this: mut<Scopes>, frame: mut<Frame>, last: OperationId): boolean {
         this.close(frame);
         const rows = departures(this.source.code, last, wayCompleted);
-        this.follow(frame, rows, wayCompleted);
+        this.follow(frame, rows, wayCompleted, null);
         for (let i: uint32 = 0; i < rows.count(); i += 1) {
             if (is<Caller>(this.source.code.route(this.route(rows.at(i))).to)) return true;
         }
@@ -341,12 +330,12 @@ export class Scopes {
     leaving(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): Guard | null {
         this.close(frame);
         const rows = departures(this.source.code, operation, wayLeft);
-        return this.follow(frame, rows, wayLeft);
+        return this.follow(frame, rows, wayLeft, null);
     }
 
     // Each start runs only its own actions. The source exit determines the
     // enclosing native jump. The arrival determines the receiving activation.
-    private follow(this: mut<Scopes>, frame: mut<Frame>, rows: IdList<Start>, way: EdgeWay | null): Guard | null {
+    private follow(this: mut<Scopes>, frame: mut<Frame>, rows: IdList<Start>, way: EdgeWay | null, store: Id<Statement> | null): Guard | null {
         let guard: Guard | null = null;
         let rest: Block | null = null;
         const closing = way !== null && way.same(wayClosed);
@@ -361,7 +350,7 @@ export class Scopes {
             if (first !== null && (completed || (way !== null && way.same(wayLeft)))) frame.settled();
             if (rows.count() > 1) frame.enter();
             if (!completed) this.flags.apply(frame, id);
-            this.actions(frame, first, saved === null ? null : saved.outstanding);
+            this.actions(frame, first, saved === null ? null : saved.outstanding, store);
             if (way !== null && !completed && is<Edge>(site)) {
                 guard = this.defer(frame, route, way.same(wayFailed) ? null : site);
             }
@@ -371,7 +360,7 @@ export class Scopes {
         return guard;
     }
 
-    private actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null): void {
+    private actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null, store: Id<Statement> | null): void {
         let current = first;
         let pending = child;
         while (current !== null) {
@@ -382,19 +371,22 @@ export class Scopes {
             if (is<RunEnd>(work) && this.plan.projection.work(id)) {
                 const step = this.source.code.release(work.step);
                 if (outstanding(this.source, step, pending)) this.flags.apply(frame, id);
-                else this.run(frame, id, step);
+                else this.run(frame, id, step, store);
                 pending = null;
             } else if (is<Lose>(work) && this.plan.projection.work(id)) {
-                this.run(frame, id, work);
+                this.run(frame, id, work, store);
+            } else if (is<Install>(work)) {
+                if (store !== null) frame.include(store);
+                this.flags.apply(frame, id);
             } else if (is<Select>(work) && this.plan.projection.work(id)) {
                 const test = this.flags.value(work.flag);
                 frame.enter();
                 this.flags.apply(frame, id);
-                this.actions(frame, work.yes, pending);
+                this.actions(frame, work.yes, pending, store);
                 const yes = frame.leave();
                 frame.enter();
                 this.flags.apply(frame, id);
-                this.actions(frame, work.no, pending);
+                this.actions(frame, work.no, pending, store);
                 const no = frame.leave();
                 const firstBlock = frame.link.tree.block(yes);
                 const secondBlock = frame.link.tree.block(no);
@@ -404,10 +396,16 @@ export class Scopes {
     }
 
     // A failed end follows its own suffix. It may lose a pending result before the handler.
-    private run(this: mut<Scopes>, frame: mut<Frame>, id: ActionId, step: Release | Lose): void {
+    private run(this: mut<Scopes>, frame: mut<Frame>, id: ActionId, step: Release | Lose, store: Id<Statement> | null): void {
         const failure = this.source.code.action(id).failure;
         const route = is<Possible>(failure) ? this.source.code.route(failure.route) : null;
-        if (route === null || !throwsNative(this.source, step)) return release(frame, this.source, this.flags, id, step);
+        if (!throwsNative(this.source, step)) return release(frame, this.source, this.flags, id, step);
+        if (route === null) {
+            frame.enter();
+            release(frame, this.source, this.flags, id, step);
+            const inside = frame.leave();
+            return infallible(frame, inside);
+        }
         if (route.first === null && !is<Finalizer>(route.to) && this.escapes(route.to) === this.handlers.count()) {
             return release(frame, this.source, this.flags, id, step);
         }
@@ -416,7 +414,7 @@ export class Scopes {
         const body = frame.leave();
         const binding = frame.link.tree.bindings.add(new Binding("failure"));
         frame.enter();
-        this.actions(frame, route.first, null);
+        this.actions(frame, route.first, null, store);
         this.pass(frame, route.to);
         if (is<Possible>(failure)) this.defer(frame, failure.route, null);
         const error = reference(frame.link.tree, binding);

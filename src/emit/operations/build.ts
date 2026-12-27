@@ -11,7 +11,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAppendlist } from "../../runtime/catalog.js";
 import { operatorAdd, operatorEqual } from "../../tree/operator.js";
 import { beginSuffix } from "./list.js";
-import { armOut } from "./transfer.js";
+import { armOut } from "../values/arm.js";
 import { arm, placeSpot } from "../values/place.js";
 import { Assign, Evaluate, If } from "../../tree/statement.js";
 import { newObject, runtimeCall2 } from "../adapters/apply.js";

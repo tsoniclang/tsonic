@@ -1,18 +1,17 @@
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
 import { ArmStep } from "@core/storage/place";
 import { CaptureSlot, type Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, type Transfer, Write } from "@core/operations/transfer";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut } from "@platform/core";
 import { kindPosition, kindString } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { onlyArm, tagged } from "../../layout/union.js";
-import { runtimeFillplace, runtimeTakearm, runtimeTakeOption } from "../../runtime/catalog.js";
-import { Assign, Evaluate, Protect, type Statement } from "../../tree/statement.js";
-import { applied, requireLoanType, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { copiedArm, inUnion } from "../values/arm.js";
+import { tagged } from "../../layout/union.js";
+import { runtimeFillplace } from "../../runtime/catalog.js";
+import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
+import { requireLoanType, runtimeCall2 } from "../adapters/apply.js";
+import { armOut, copiedArm, inUnion } from "../values/arm.js";
 import { type ExpressionId, method0, method1 } from "../frame/expression.js";
 import { type Frame, heldAs, holding, literal, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -23,20 +22,8 @@ import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
 import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
-import { armType, contentType } from "../types/typing.js";
+import { contentType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
-
-// The value of an arm out of its union, which is gone afterwards.
-export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
-    let inside = value;
-    if (onlyArm(link.program, union) !== null) inside = runtimeCall(link, runtimeTakeOption, value);
-    else {
-        const parts = method0(link.tree, value, "open");
-        const type = armType(link, arm);
-        inside = applied(link, runtimeTakearm, type, parts);
-    }
-    return link.layout.boxes.has(arm) ? method0(link.tree, inside, "take") : inside;
-}
 
 // What a `Move` takes out of its place.
 function moved(frame: mut<Frame>, source: Source, operation: Move): ExpressionId {
@@ -162,17 +149,20 @@ function copy(frame: mut<Frame>, source: Source, variables: Variables, operation
 
 export function store(frame: mut<Frame>, source: Source, plan: Plan, scopes: mut<Scopes>, operation: Write): void {
     const id = frame.current;
-    const released = scopes.previous(frame, id);
     if (occupied(source.code, id) && plan.spaces.manual(source.code.body, operation.place, source.layout.releasing)) {
-        return replace(frame, source, operation, released, scopes.throws(id));
+        // A failing preparation uses its own edge. The old end has a different
+        // route, including Install before any remaining owner can be ended.
+        scopes.close(frame);
+        const store = prepared(frame, source, operation);
+        const statement = frame.link.tree.addStatement(store);
+        return scopes.replace(frame, id, statement);
     }
     transfer(frame, source, plan.variables, operation);
-    for (let i: uint32 = 0; i < released.count(); i += 1) frame.include(released.at(i));
+    scopes.replace(frame, id, null);
 }
 
-// Replaces an owner with a planned release: the new value, the release of the old one, the store. If the release can fail, the
-// store runs all the same.
-function replace(frame: mut<Frame>, source: Source, operation: Write, released: IdList<Statement>, throws: boolean): void {
+// Hold the input once. Both Install paths refer to this same binding.
+function prepared(frame: mut<Frame>, source: Source, operation: Write): Statement {
     const row = source.place(operation.place);
     const type = contentType(frame.link, row.type, ownedPassing);
     const given = taken(frame, source, operation.value);
@@ -188,13 +178,5 @@ function replace(frame: mut<Frame>, source: Source, operation: Write, released: 
         const known = row.steps.count === 0 || (is<Id<Slot>>(root) && source.object !== null && root.same(source.object));
         store = known && followed(frame.link.tree, target.value) ? new Assign(target.value, value) : new Evaluate(runtimeCall2(frame.link, runtimeFillplace, target.value, value), true);
     }
-    if (!throws) {
-        for (let position: uint32 = 0; position < released.count(); position += 1) frame.include(released.at(position));
-        return frame.statement(store);
-    }
-    let last = new IdList<Statement>();
-    last.append(frame.link.tree.addStatement(store));
-    const body = frame.link.tree.block(released);
-    const end = frame.link.tree.block(last);
-    frame.statement(new Protect(body, null, end));
+    return store;
 }

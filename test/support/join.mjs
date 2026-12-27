@@ -22,6 +22,7 @@ from std.memory import bitcast
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending
+from tsonic_runtime.place import Planned
 
 
 def later(mut loop: Loop) -> Pending[NoneType]:
@@ -119,6 +120,12 @@ def show[D: DType, n: Int, //](values: Array[Scalar[D], n]):
     print("list", len(values), flush=True)
     for value in values:
         show(value)
+
+
+# A successful result here would be outside the case format. The caller
+# still owns the result on that path, even for a call that always raises.
+def show[T: Planned](var value: T):
+    abort("an unsupported owned result was returned")
 
 
 # A failing call can have a result outside the case format. A variadic fallback loses to every exact printer.

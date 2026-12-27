@@ -9,18 +9,19 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeCharacterat, runtimeCharacterwidth, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
-    runtimeStepwaits, runtimeTakeitem, runtimeUnreached, runtimeWaits } from "../../runtime/catalog.js";
+    runtimeStepwaits, runtimeTakeitem, runtimeWaits } from "../../runtime/catalog.js";
 import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorEqual, operatorIs, operatorLess } from "../../tree/operator.js";
-import { Assign, Evaluate, Handler, If, Protect, Return, type Statement, Variable, While } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke0, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
 import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
+import { infallible } from "../releases/handler.js";
 import type { Source } from "../frame/source.js";
 import { contentType, frameType, typeOf1, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -267,13 +268,7 @@ function keepAnswer(frame: mut<Frame>, source: Source, found: ExpressionId): Exp
     const result = reference(frame.link.tree, name);
     let body = new IdList<Statement>();
     body.append(frame.link.tree.addStatement(new Assign(result, found)));
-    const abort = named(frame, runtimeUnreached);
-    const stop = invoke0(frame.link.tree, abort);
-    let impossible = new IdList<Statement>();
-    impossible.append(frame.link.tree.addStatement(new Evaluate(stop, true)));
-    const handler = new Handler(null, frame.link.tree.block(impossible));
-    const block = frame.link.tree.block(body);
-    frame.statement(new Protect(block, handler, null));
+    infallible(frame, body);
     return result;
 }
 
