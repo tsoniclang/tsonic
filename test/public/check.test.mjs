@@ -352,3 +352,24 @@ test("an omitted input type neither declares a name nor hides a library declarat
     assert.deepEqual(types([["Free", "Omitted_0_0"]]), ["IN10", "BIND02", "Free"]);
     assert.deepEqual(types([], "Omitted_0_0"), ["IN10", "BIND02", "hidden"]);
 });
+
+test("an owned argument containing a loan needs escapes only if the result depends on it", () => {
+    const take = (type, escapes) => {
+        const text = "class View { a: borrow<int32, x>; constructor(x: int32) { this.a = x; } } "
+            + "export declare function take(v: " + type + "): void; export function run():void {}";
+        return described(text, project => {
+            api.nameItems(project, "app", "entry.ts", text);
+            api.nameItem(project, "take", "take");
+            api.stateThread(project, "take", "program", 0);
+            api.stateRequires(project, "take", "whole", 0, "nothing", null);
+            api.stateFact(project, "take", "whole", 0, "fails", "no");
+            if (type === "owned<View>") api.stateFact(project, "take", "input", 0, "keeps", "no");
+            if (escapes) api.stateFact(project, "take", "input", 0, "escapes", escapes);
+        });
+    };
+    assert.ok(take("owned<View>").program);
+    assert.ok(take("owned<View>", "no").program);
+    assert.deepEqual(take("owned<View>", "result").diagnostics.map(d => d.code), ["EXTERNAL02"]);
+    assert.deepEqual(take("View").diagnostics.map(d => d.code), ["EXTERNAL02"]);
+    assert.ok(take("View", "no").program);
+});

@@ -123,7 +123,7 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 | Fact | Must be stated for | Values |
 | --- | --- | --- |
 | `category` | every class | `value`, `owner`, `handle` |
-| `escapes` | every input that is a loan or contains one | `no`, or `result` with the origin in the text. Any other way out leaves the declaration out. |
+| `escapes` | each input lent instead of copied and each origin of the result, including the receiver. For retention of an owned input containing loans see `keeps` | `no`, or `result` with the origin in the text. Any other way out leaves the declaration out. |
 | `release` | every `owner` | `platform`: the platform releases it where its life ends; `finish`: the platform cannot do that, so the program has to give it to an operation that takes it as `owned` |
 | `requires` | every operation | `nothing`, a condition that the compiler knows, or a text |
 | `thread` | every operation; the profile of the output can state it once for all | `any`; the thread of a named input; the thread on which the program runs |
