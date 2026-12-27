@@ -222,9 +222,10 @@ temporary. Keep projections, failure sites and unrelated cleanup in order.
 The omitted copy acquires no claim and needs no drop. The receiver, path
 length, kind of callee and result type do not decide whether a copy is spare.
 
-A native input that retains a value needs its own claim. A widening that
-constructs a different owned representation still needs storage for that
-representation. Keep explicit copies and all copies without the fact.
+A native input that retains a value needs its own claim. For a spare copy
+that widens before the call, form the loan representation of the final
+union from the original arm. A temporary owned union would acquire an
+unnecessary claim. Keep explicit copies and all copies without the fact.
 
 **Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. The emitter recognizes a copy of the held place, a text suffix,
 a join and a store to the same place. Format multiple suffix parts using the same rules as a normal join. A single string passes directly. Removed temporaries
