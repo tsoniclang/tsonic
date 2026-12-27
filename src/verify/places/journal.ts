@@ -3,7 +3,7 @@ import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { ListId } from "./lists.js";
@@ -94,14 +94,38 @@ export class Pause implements ImplicitlyCopyable {
 
 export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause;
 
-// What the walk finds out. A round of a loop cuts it back to its start, so each entry comes from the last round.
-export class Journal {
-    private entries: List<Entry>;
+// A diagnostic can be produced outside the walk. Each piece of evidence
+// belongs to one concrete point, including its matched finalizer frame.
+class Noted implements ImplicitlyCopyable {
+    readonly entry: Entry;
+    readonly point: uint32 | null;
 
-    constructor() { this.entries = createList<Entry>(); }
+    constructor(entry: Entry, point: uint32 | null) {
+        this.entry = entry;
+        this.point = point;
+    }
+}
+
+export class Journal {
+    private entries: List<Noted>;
+
+    constructor() { this.entries = createList<Noted>(); }
 
     count(): uint32 { return rowCount(this.entries); }
-    at(position: uint32): Entry { return rowAt(this.entries, position); }
-    add(this: mut<Journal>, entry: Entry): void { appendRow(this.entries, entry); }
-    rewind(this: mut<Journal>, count: uint32): void { while (rowCount(this.entries) > count) popRow(this.entries); }
+    at(position: uint32): Entry { return rowAt(this.entries, position).entry; }
+
+    pointAt(position: uint32): uint32 {
+        const point = rowAt(this.entries, position).point;
+        if (point === null) throw new Error("A finding has no flow point");
+        return point;
+    }
+
+    add(this: mut<Journal>, finding: Misuse): void { appendRow(this.entries, new Noted(finding, null)); }
+
+    note(this: mut<Journal>, point: uint32, entry: Entry): void { appendRow(this.entries, new Noted(entry, point)); }
+
+    rewind(this: mut<Journal>, count: uint32): void {
+        if (count > this.count()) throw new Error("Invalid journal mark");
+        while (this.count() > count) popRow(this.entries);
+    }
 }

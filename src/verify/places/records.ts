@@ -3,12 +3,13 @@ import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Facts } from "../../flow/facts.js";
-import { type borrow, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { Evidence } from "../state/evidence.js";
 import { type Entry, Journal, Misuse } from "./journal.js";
+import { Comparisons, type RequestId } from "./demands.js";
 import { Lists } from "./lists.js";
-import { everything, type Recording } from "../state/recording.js";
+import { everything, Points, type Recording } from "../state/recording.js";
 import { Returns } from "../state/returns.js";
 import { Scopes } from "../state/scopes.js";
 import type { State } from "../state/state.js";
@@ -24,6 +25,8 @@ export class Records {
     readonly scopes: Scopes;
     // Whether the findings count.
     readonly judges: boolean;
+    points: Points;
+    comparisons: Comparisons;
     lists: Lists;
     journal: Journal;
     // The last edge on which a hole was reported. One is enough for each edge.
@@ -41,6 +44,8 @@ export class Records {
         this.evidence = evidence;
         this.judges = judges;
         this.subjects = move(subjects);
+        this.points = new Points();
+        this.comparisons = new Comparisons();
         this.lists = new Lists();
         this.journal = new Journal();
         this.holed = null;
@@ -51,7 +56,23 @@ export class Records {
 
     // Something about a finding, and something that the facts need.
     blame(this: mut<Records>, entry: Misuse): void { if (this.recording.findings) this.journal.add(entry); }
-    note(this: mut<Records>, entry: Entry): void { if (this.recording.facts) this.journal.add(entry); }
+    note(this: mut<Records>, entry: Entry): void {
+        if (!this.recording.facts) return;
+        const point = this.recording.point;
+        if (point === null) throw new Error("Missing flow point for evidence");
+        this.journal.note(point, entry);
+    }
+
+    // Follow the actual predecessor. For a finalizer the edge identifies its
+    // matching caller, even if another caller asks for the same operands.
+    before(this: mut<Records>, id: RequestId, edge: uint32, left: uint32, right: uint32): RequestId {
+        const request = this.comparisons.at(id.position);
+        if (this.points.to(edge) !== request.point) throw new Error("Mismatched comparison predecessor");
+        const from = this.points.from(edge);
+        const premise = this.comparisons.ask(from, left, right, request.kind);
+        this.comparisons.require(id, edge, premise);
+        return premise;
+    }
 
     span(operation: OperationId): Span { return this.evidence.span(this.body.rows.operations.at(operation).origin); }
 
