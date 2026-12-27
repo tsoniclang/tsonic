@@ -64,7 +64,7 @@ export class Homes {
 
     // A variable can be needed in another entry group of this step without being
     // live at a suspension. Only its native declaration changes scope.
-    groups(this: mut<Homes>, levels: Levels, variables: Variables, points: Points): void {
+    groups(this: mut<Homes>, source: Source, levels: Levels, variables: Variables, points: Points): void {
         if (points.count === 0) return;
         this.locals = zeros(this.fields.count());
         const uses: borrow<Mentions> = variables.mentions;
@@ -74,7 +74,7 @@ export class Homes {
             const home = variables.home(slot);
             const at = uses.spot(index);
             const use = levels.project(at, home.block);
-            if (!points.separates(levels.at(home), use.position, at.block !== home.block || uses.behind(index))) continue;
+            if (!points.separates(source.code.body, levels, home, use.position, at.block !== home.block || uses.behind(index))) continue;
             this.locals.replace(slot.position, 1);
             this.stores.replace(slot.position, 2);
         }

@@ -3,12 +3,12 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Block } from "@core/storage/block";
 import type { Verified } from "@core/bodies/verified";
 import type { Body } from "@core/bodies/body";
-import { Scope } from "@core/operations/control";
+import { Choose, Loop, Protect, Scope } from "@core/operations/control";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import { pauses } from "./access.js";
-import type { Levels } from "./level.js";
+import type { Levels, Location } from "./level.js";
 
 // The points in a block or in an operation: the numbers of the first and of the last one. Both are zero if there is none.
 export class PointRange implements ImplicitlyCopyable {
@@ -73,9 +73,15 @@ export class Points {
     follows(id: OperationId): boolean { return this.followed.at(id.position) !== 0; }
     // Is the first use hidden by the entry test of a later group? The input of the
     // boundary operation still belongs to the preceding group.
-    separates(first: OperationId, position: uint32, after: boolean): boolean {
+    separates(body: Body, levels: Levels, home: Location, position: uint32, after: boolean): boolean {
+        const first = levels.at(home);
         const next = this.followed.at(first.position);
-        return next !== 0 && (next <= position || (after && next === position + 1));
+        if (next === 0) return false;
+        if (next <= position || (after && next === position + 1)) return true;
+        // Resume.behind wraps a composite in its own test when another
+        // point follows. A direct wait writes its answer outside that test.
+        if (position <= home.position || this.lasts.at(first.position) === 0) return false;
+        return is<Choose | Loop | Protect>(body.row(first).operation);
     }
 
     inside(body: Body, block: Block): PointRange {

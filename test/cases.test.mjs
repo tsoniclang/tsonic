@@ -269,3 +269,20 @@ test("a handler can move its error into a waiting call before suspension", async
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
 });
+
+test("consecutive short-circuit waits share each condition with its following branch", async () => {
+    const source = [
+        'import { later } from "./turn";',
+        "async function number(x: int32): Task<int32> { await later(); return x; }",
+        "export async function run(stop: boolean): Task<int32> {",
+        "    if (stop || (await number(1)) !== 1) return 1;",
+        "    if (stop || (await number(2)) !== 2) return 2;",
+        "    return 3;",
+        "}",
+    ];
+    const calls = [{ call: "run", with: [true], gives: 1 }, { call: "run", with: [false], gives: 3 }];
+    const row = { name: "two conditions", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
