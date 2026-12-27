@@ -166,6 +166,7 @@ class Mapping {
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine, tail: uint32): void {
     if (row.fallible) lines.add("        Fault? releaseError = null;");
+    if (row.savesFailure) lines.add("        Fault? lastRelease = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
     let targets = new Set<string>();

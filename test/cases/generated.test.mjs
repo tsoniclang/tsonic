@@ -74,3 +74,38 @@ for (const thread of [false,true]) {
         (await load("generated/combinations")).compareCombinations(tool, thread, { runAll: rows => runAll(rows, thread) }));
 }
 check("exits through finally", async () => (await runSet(tool, exitCases(), options)).counts);
+
+test("straight runs emit each owner once and deliver the last failing end", async context => {
+    for (const count of [10, 20, 40]) {
+        const owners = Array.from({length:count}, (_,i) => `const x${i} = new Item(${i});`);
+        const source = `import { record as note, notes, started } from "./boundary";
+function* start(n: owned<int32>): Sequence<int32> {
+    try { yield 1; } finally {
+        if (n === 1) throw new Error("last");
+        if (n > 1) throw new Error("other");
+    }
+}
+class Item {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Item>): void {
+        note(this.n);
+        const part = started(start(this.n));
+    }
+}
+export function run(): int32[] {
+    try { ${owners.join("\n")} }
+    catch (error) { if (error.message === "last") note(99); }
+    return notes();
+}`;
+        const gives = Array.from({length:count}, (_,i) => count - 1 - i).concat(99);
+        const example = {name:"owners " + count, source, boundary:true, calls:[{call:"run", gives}]};
+        await runSet(tool, [example], {runAll(rows) {
+            const text = rows[0].output.files.map(file => file.text).join("\n");
+            const calls = (text.match(/try \{ F\d+\(ref v\d+\); \} catch \(Fault failure\)/g) ?? []).length;
+            context.diagnostic(count + " owners, " + calls + " hook calls");
+            if (calls !== count) throw Error("Expected " + count + " calls, saw " + calls);
+            return runAll(rows);
+        }});
+    }
+});

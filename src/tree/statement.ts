@@ -167,7 +167,7 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     operation: uint32 | null;
@@ -261,9 +261,15 @@ export class Cleanup implements ImplicitlyCopyable {
     constructor(operation: uint32 | null) { this.operation = operation; }
 }
 
+export class RememberFailure implements ImplicitlyCopyable { constructor() {} }
+
 export class IfReleaseFailed implements ImplicitlyCopyable {
     readonly start: uint32;
-    constructor(start: uint32) { this.start = start; }
+    readonly saved: boolean;
+    constructor(start: uint32, saved: boolean) {
+        this.start = start;
+        this.saved = saved;
+    }
 }
 
 export class EndCondition implements ImplicitlyCopyable {
@@ -305,5 +311,5 @@ export function closesBlock(item: Statement): boolean {
 }
 
 export function opensBlock(item: Statement): boolean {
-    return is<Wait>(item) || is<IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item);
+    return is<Wait>(item) || is<RememberFailure | IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item);
 }

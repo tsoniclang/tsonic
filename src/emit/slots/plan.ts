@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { ClosureBuild } from "@core/operations/build";
-import { Release } from "@core/bodies/release";
+import { FailedEnd, Possible, Release, type Start, type StartId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { appendRow, createList } from "@platform/list";
 import { late, nesting, type Nesting } from "@program/reads/nesting";
@@ -31,6 +31,7 @@ export class Plan {
     readonly localEnvironments: Set<uint32>;
     readonly outline: Outline;
     readonly projection: Projection;
+    readonly failures: Map<uint32, StartId>;
 
     constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives, routine: mut<Routine>) {
         this.shapes = layout.shapes;
@@ -45,6 +46,7 @@ export class Plan {
         this.counts = new TextCounts(program, code, this.nesting, routine);
         this.localEnvironments = localEnvironments(program, code);
         this.outline = new Outline(code.body);
+        this.failures = failedStarts(code);
         let kept = createList<Retained>();
         for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
             const step = code.release(new Id<Release>(i));
@@ -52,6 +54,19 @@ export class Plan {
         }
         this.projection = project(program, layout.shapes.selected.bodies, routine.method, kept);
     }
+}
+
+function failedStarts(code: Verified): Map<uint32, StartId> {
+    let result = new Map<uint32, StartId>();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const at = new Id<Start>(i);
+        const site = code.start(at).site;
+        if (!is<FailedEnd>(site)) continue;
+        const outcome = code.action(site.action).failure;
+        const answer = code.answer(at);
+        if (is<Possible>(outcome) && is<Possible>(answer) && outcome.route.same(answer.route)) result.set(site.action.position, at);
+    }
+    return move(result);
 }
 
 function localEnvironments(program: Program, code: Verified): Set<uint32> {

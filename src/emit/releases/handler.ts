@@ -23,7 +23,7 @@ function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
     const waiting = start.waiting;
     if (waiting !== null) routine.statements.add(new When(binding(plan.code, waiting, start.closing)));
     on(plan, id, routine);
-    selectCases(plan, id, routine);
+    selectCases(plan, id, routine, null);
     const route = plan.code.route(answer.route);
     if (is<Replace | Shorten>(site)) release(plan, is<Replace>(site) ? id : null, route.first, null, routine);
     const leaving = is<Edge>(site) && site.way.same(wayLeft) && is<Returning | Breaking | Continuing>(route.reason);
@@ -139,6 +139,7 @@ export function handler(frame: Frame, scope: ScopeId, region: Region, routine: m
     routine.statements.add(new Cleanup(null));
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const item = rowAt(region.cases, i);
+        if (!routine.selectedCases.has(`${scope.position}/${item.number}`)) continue;
         const start = item.starts.at(0);
         const exits = frame.plan.code.exits(start);
         for (let j: uint32 = 0; j < exits.count; j += 1) {

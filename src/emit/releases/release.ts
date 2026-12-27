@@ -1,7 +1,8 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
-import { type ActionId, ByFlag, EndRemaining, FirstStore, IfReady, Install, Lose, Range, Release, RunEnd, Select, Whole, FailedEnd, Possible, type Start, type StartId } from "@core/bodies/release";
-import { Value } from "@core/bodies/ways";
+import { type ActionId, ByFlag, EndRemaining, FirstStore, IfReady, Install, Lose, Range, Release, RunEnd, Select, Whole, CallerError, Closer, type Destination, Finalizer, Handler, Possible, type RouteId, Stop, type Start, type StartId } from "@core/bodies/release";
+import { ClosingBody, Raising, Value } from "@core/bodies/ways";
 import type { ScopeId } from "@core/storage/marks";
 import { Call } from "@core/operations/call";
 import { call } from "../operations/call.js";
@@ -9,7 +10,7 @@ import { append, forwardResult } from "../slots/append.js";
 import { Write } from "@core/operations/transfer";
 import { Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { Else, End, IfFlag, IfReleaseFailed, Propagate } from "../../tree/statement.js";
+import { Else, End, IfFlag, IfReleaseFailed, Propagate, RememberFailure } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
 import { placeValue } from "../values/place.js";
 import { transfer } from "../operations/transfer.js";
@@ -75,33 +76,18 @@ function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<
     } else throw new Error("Select needs two action arms");
 }
 
-// The failed action is already consumed. Only its failure route can now run.
-function failedEnd(plan: Plan, handler: ScopeId | null, id: ActionId, routine: mut<Routine>): void {
-    const action = plan.code.action(id);
-    const points = plan.code.boundaries(action.scope);
-    // The closed edge enters a new close. Its incoming context can differ
-    // from the one already bound to this action's FailedEnd.
-    const outcome = action.failure;
-    if (!is<Possible>(outcome)) throw new Error("Impossible failure of an end");
-    for (let i: uint32 = 0; i < points.count; i += 1) {
-        const at = plan.code.at(points, i);
-        const start = plan.code.start(at);
-        const site = start.site;
-        if (!is<FailedEnd>(site) || !site.action.same(id)) continue;
-        const answer = plan.code.answer(at);
-        if (!is<Possible>(answer) || !answer.route.same(outcome.route)) continue;
-        routine.fallible = true;
-        routine.statements.add(new IfReleaseFailed(at.position));
-        on(plan, at, routine);
-        selectCases(plan, at, routine);
-        const route = plan.code.route(answer.route);
-        depart(plan.code, answer.route, false, routine);
-        release(plan, handler, route.first, protectedTail(plan, at, handler), routine);
-        routine.statements.add(new Propagate(at.position));
-        routine.statements.add(new End());
-        return;
-    }
-    throw new Error("Missing failure start for an active end");
+// The closed edge may have entered a new close before the failed end.
+// Use the start bound to this action's actual failure route.
+function failure(plan: Plan, id: ActionId): StartId {
+    const start = plan.failures.get(id.position);
+    if (start === null) throw new Error("Missing failure start for an active end");
+    return start;
+}
+
+function routeOf(plan: Plan, start: StartId): RouteId {
+    const answer = plan.code.answer(start);
+    if (!is<Possible>(answer)) throw new Error("Impossible failure of an end");
+    return answer.route;
 }
 
 // The current finally cannot run again. The next outer one will run
@@ -116,13 +102,104 @@ function protectedTail(plan: Plan, start: StartId, handler: ScopeId | null): Act
     return null;
 }
 
+function same<T>(a: Id<T> | null, b: Id<T> | null): boolean {
+    return a === null ? b === null : b !== null && a.same(b);
+}
+
+function destination(a: Destination, b: Destination): boolean {
+    if (is<Handler>(a)) return is<Handler>(b) && a.protect.same(b.protect) && a.error.same(b.error);
+    if (is<Finalizer>(a)) return is<Finalizer>(b) && a.waiting.same(b.waiting);
+    if (is<CallerError>(a)) return is<CallerError>(b) && a.error.same(b.error);
+    if (is<Closer>(a)) return is<Closer>(b) && same(a.error, b.error);
+    return is<Stop>(a) && is<Stop>(b);
+}
+
+function agrees(plan: Plan, first: StartId, next: StartId): boolean {
+    const a = plan.code.start(first);
+    const b = plan.code.start(next);
+    if (!same(a.waiting, b.waiting) || !same(a.closing, b.closing)) return false;
+    const left = routeOf(plan, first);
+    const right = routeOf(plan, next);
+    const x = plan.code.arrival(left);
+    const y = plan.code.arrival(right);
+    if (!same(x.waiting, y.waiting) || !same(x.closing, y.closing)) return false;
+    const l = plan.code.route(left);
+    const r = plan.code.route(right);
+    if (!destination(l.to, r.to)) return false;
+    const one = l.reason;
+    const two = r.reason;
+    if (is<Raising>(one)) return is<Raising>(two) && one.error.same(two.error);
+    return is<ClosingBody>(one) && is<ClosingBody>(two) && same(one.error, two.error);
+}
+
+class Suffix implements ImplicitlyCopyable {
+    readonly first: ActionId;
+    readonly failed: StartId;
+    readonly separate: boolean;
+    constructor(first: ActionId, failed: StartId, separate: boolean) {
+        this.first = first;
+        this.failed = failed;
+        this.separate = separate;
+    }
+}
+
+// A match must hold through the whole remaining interval. A different
+// successor or an intervening installation leaves only the later suffix.
+function common(plan: Plan, handler: ScopeId | null, first: ActionId | null, after: ActionId | null): Suffix | null {
+    let suffix: Suffix | null = null;
+    for (let id = first; id !== null && !same(id, after); id = plan.code.action(id).then) {
+        const action = plan.code.action(id);
+        if (!is<RunEnd | EndRemaining>(action.work)) {
+            suffix = null;
+            continue;
+        }
+        if (!plan.projection.fails(id)) continue;
+        const at = failure(plan, id);
+        if (!same(action.then, plan.code.route(routeOf(plan, at)).first) || !same(after, protectedTail(plan, at, handler))) {
+            suffix = null;
+            continue;
+        }
+        const changes = plan.projection.changes(at).count() !== 0;
+        const exits = plan.code.exits(at);
+        let separate = changes;
+        for (let i: uint32 = 0; i < exits.count; i += 1) {
+            const scope = plan.code.exit(plan.code.at(exits, i)).scope;
+            if (handler === null || !scope.same(handler)) separate = true;
+        }
+        if (suffix === null || !agrees(plan, suffix.failed, at)) suffix = new Suffix(id, at, separate);
+        else if (separate && !suffix.separate) suffix = new Suffix(suffix.first, suffix.failed, true);
+    }
+    return suffix;
+}
+
+function failedEnd(plan: Plan, handler: ScopeId | null, at: StartId, suffix: Suffix | null, routine: mut<Routine>): void {
+    routine.fallible = true;
+    if (suffix !== null) {
+        if (!suffix.separate) return;
+        routine.savesFailure = true;
+        routine.statements.add(new RememberFailure());
+    } else routine.statements.add(new IfReleaseFailed(at.position, false));
+    on(plan, at, routine);
+    selectCases(plan, at, routine, handler);
+    if (suffix === null) {
+        const route = routeOf(plan, at);
+        depart(plan.code, route, false, routine);
+        release(plan, handler, plan.code.route(route).first, protectedTail(plan, at, handler), routine);
+        routine.statements.add(new Propagate(at.position));
+    }
+    routine.statements.add(new End());
+}
+
 export function release(plan: Plan, site: ScopeId | StartId | null, first: ActionId | null, after: ActionId | null, routine: mut<Routine>): void {
     const replace = is<Id<Start>>(site) ? site : null;
     const handler = is<Id<Start>>(site) ? null : site;
+    const suffix = common(plan, handler, first, after);
+    let sharing = false;
     let current = first;
     while (current !== null) {
         const id = current;
-        if (after !== null && id.same(after)) return;
+        if (after !== null && id.same(after)) break;
+        if (suffix !== null && suffix.first.same(id)) sharing = true;
         const action = plan.code.action(id);
         current = action.then;
         const work = action.work;
@@ -145,8 +222,15 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
         if (needed || (is<EndRemaining>(work) && is<Range>(plan.code.remaining(work.parts).live))) {
             routine.collecting = plan.projection.fails(id);
             workAt(plan, id, replace, routine);
-            if (plan.projection.fails(id)) failedEnd(plan, handler, id, routine);
+            if (plan.projection.fails(id)) failedEnd(plan, handler, failure(plan, id), sharing ? suffix : null, routine);
         }
         if (is<ByFlag>(guard)) routine.statements.add(new End());
+    }
+    if (suffix !== null) {
+        const at = suffix.failed;
+        routine.statements.add(new IfReleaseFailed(at.position, suffix.separate));
+        depart(plan.code, routeOf(plan, at), false, routine);
+        routine.statements.add(new Propagate(at.position));
+        routine.statements.add(new End());
     }
 }
