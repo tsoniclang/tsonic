@@ -263,7 +263,8 @@ Bodies are written by hand, as for the backend, so the tests do not wait for low
 | `types.tsonic.ts` | types, classes and their cleanup |
 | `bodies.tsonic.ts` | `Draft`: one body, its slots and places |
 | `operations.tsonic.ts` | operations, their blocks, loops, suspension, computations, calls and builds |
-| `releases.tsonic.ts` | scopes and protected regions, and the facts of verify for a body that verify does not know yet |
+| `releases.tsonic.ts` | scopes and protected regions, hand-specified end actions, replacements and flag events |
+| `departures.tsonic.ts` | direct fixture starts, contexts, recipients and continuation routes for those hand-specified actions. Derive block occurrences from the written body. Keep different arrivals in a finalizer distinct and install on both outcomes of a replacement. The expected events are supplied by the tests independently. |
 | `functions.tsonic.ts` | functions, instances, closures and deliveries |
 | `constants.tsonic.ts` | constants |
 | `instances.tsonic.ts` | instances of functions in the test program |
