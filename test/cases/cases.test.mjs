@@ -149,6 +149,30 @@ test("a checked program reaches emission once and every call has one answer", as
     }
 });
 
+test("a smaller budget cannot replace the ordinary program or silently change its result", async () => {
+    const content = { library: true, source: "export function f(): void {}", accepted: ["f"], cuts: ["bytes"], calls: [{ call: "f" }] };
+    const ordinary = { accepted: ["f"] }, program = {}, tried = new Set();
+    let calls = 0;
+    const run = smallest => judge({
+        prepare: () => ({ program, outcome: ordinary }),
+        check({ limits }) {
+            tried.add(limits.bytes);
+            if (limits.bytes < 7) return { limited: { dimension: "bytes" } };
+            return limits.bytes === 7 ? smallest : ordinary;
+        },
+        call(project, inputs, checked) {
+            assert.equal(checked, program);
+            assert.equal(project.limits.bytes, limits.bytes);
+            calls++;
+            return { calls: [{}] };
+        },
+    }, content);
+    assert.equal((await run(ordinary)).result, "agrees");
+    assert.ok(tried.has(6) && tried.has(7));
+    assert.match((await run({ accepted: [] })).differences[0], /smallest bytes of 7/);
+    assert.equal(calls, 1);
+});
+
 test("the parse check waits for emission, selection and inspection of each callable entry", async () => {
     const content = { source: "function a(): void {} function b(): void {}", accepted: true };
     const inspected = [];

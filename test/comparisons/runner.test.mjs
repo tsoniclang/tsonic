@@ -11,6 +11,7 @@ import { chosen, read } from "./catalog.mjs";
 import { projectOfCommand } from "./command.mjs";
 import { entryFor } from "./intended.mjs";
 import { judge } from "./judge.mjs";
+import { observed } from "./observations.mjs";
 import { runAll } from "./execution/output.mjs";
 import { divided, owners } from "./execution/profile.mjs";
 import { counts, growthTable } from "./execution/report.mjs";
@@ -77,6 +78,36 @@ test("a result is one of five, and the first difference is named", () => {
     assert.deepEqual([judge(one, two, undefined, false).result, judge(made, two, undefined, false).result], ["agree", "differ"]);
     assert.match(judge(made, one, undefined).text, /^accepted was, refused with .*BODY02/);
     assert.equal(judge(one, { outcome: { refused: one.outcome.refused.map(row => ({ ...row, expected: "Int32" })) } }, undefined).result, "agree");
+});
+
+test("a changed limit, invalid field, output code or client outcome is a difference", () => {
+    const reason = (left, right) => {
+        const result = judge(left, right, undefined);
+        assert.equal(result.result, "differ");
+        return result.text;
+    };
+    const limited = dimension => ({ outcome: { limited: { dimension } } });
+    const invalid = field => ({ outcome: { invalid: { code: "IN01", field } } });
+    assert.match(reason(limited("bytes"), limited("nodes")), /^limit:/);
+    assert.match(reason(invalid("module"), invalid("path")), /^issue:/);
+    const refused = { outcome: made.outcome, refused: "A_LINK" };
+    assert.match(reason(made, refused), /^output:/);
+    assert.match(reason(refused, { ...refused, refused: "A_UNSUPPORTED" }), /^output:/);
+    for (const change of [{ status: 1 }, { error: "failed" }]) {
+        assert.match(reason(made, { ...made, runs: [{ ...made.runs[0], ...change }] }), /^run 1:/);
+    }
+});
+
+test("an independent observation checks calls and every additional client even when both compilers agree", () => {
+    const content = { source: "export function f(): int32 { return 1; }", library: true, accepted: true,
+        calls: [{ call: "f", gives: 1 }] };
+    const project = observed(content, { "another.mjs": "" });
+    const first = { status: 0, output: '{"gives":1}\n' }, last = { status: 0, output: "" };
+    const observe = runs => project.observe({ outcome: made.outcome, runs });
+    assert.equal(observe([first, last]), null);
+    assert.match(observe([first]), /did not run/);
+    assert.match(observe([first, { ...last, status: 1 }]), /client 2 failed/);
+    assert.match(observe([{ ...first, output: '{"gives":2}\n' }, last]), /call 1 f/);
 });
 
 test("the words of a command become a project, and a missing file is no project", () => {

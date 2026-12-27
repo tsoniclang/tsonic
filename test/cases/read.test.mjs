@@ -6,9 +6,10 @@ import { pathToFileURL } from "node:url";
 import { addedTo } from "./added.mjs";
 import { compare } from "./comparison/compare.mjs";
 import { formOf } from "./comparison/forms.mjs";
-import { projectOf, readFileOfCases } from "./read.mjs";
+import { projectOf, readCases, readFileOfCases } from "./read.mjs";
 import { comparableFields } from "./released.mjs";
 import { textOf } from "./text.mjs";
+import { called } from "./values.mjs";
 
 async function readRules(...groups) {
     await mkdir(".temp", { recursive: true });
@@ -25,6 +26,57 @@ test("a case name is unique across rules of one file", async () => {
     const rows = await readRules([first], [second]);
     assert.deepEqual(rows.map(row => row.name), ["probe:one", "probe:two"]);
     await assert.rejects(readRules([first], [first]), /probe:one: second case with this name/);
+});
+
+test("a single source defaults to an application with only its own root and the reference limits", () => {
+    const text = "export function main(): void {}";
+    const project = projectOf({ source: text });
+    assert.deepEqual(project, {
+        modules: [{ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts",
+            form: false, text, bytes: Buffer.from(text) }],
+        roots: [["app", "entry"]], library: false, maps: [], settings: [], ambients: [], statements: [], libraries: [],
+        limits: { modules: 4096, bytes: 67108864, nodes: 4000000, diagnostics: 10000, depth: 512,
+            work: 500000000, instances: 100000, evaluationSteps: 10000000, evaluationFrames: 256, evaluationBytes: 33554432 },
+    });
+    const changed = projectOf({ source: text, limits: { bytes: 1 } });
+    assert.deepEqual(changed.limits, { ...project.limits, bytes: 1 });
+});
+
+test("a group, a file and a case select whole path components, including the last one", async () => {
+    const file = "code/text-positions", name = file + ":two-wrappers-behind-astral-text";
+    const group = (await readCases(["code"])).map(row => row.name);
+    assert.ok(group.includes(name));
+    assert.ok(group.some(key => !key.startsWith(file + ":")));
+    assert.deepEqual((await readCases([file, name])).map(row => row.name), group.filter(key => key.startsWith(file + ":")));
+    assert.deepEqual((await readCases([name])).map(row => row.name), [name]);
+    await assert.rejects(readCases([name.slice(0, -1)]), /no such case/);
+});
+
+test("the comparison distinguishes order, exact requests and absent issue fields", () => {
+    const project = projectOf({ source: "" });
+    const accepted = { accepted: ["one", "two"] };
+    assert.deepEqual(compare(project, { accepted: true }, accepted), []);
+    assert.equal(compare(project, accepted, { accepted: ["two", "one"] }).length, 1);
+    const limited = { dimension: "bytes", used: 0, requested: "9007199254740993" };
+    const actual = { limited: { ...limited, requested: "9007199254740992" } };
+    assert.match(compare(project, { limited }, actual)[0], /limited requested/);
+    const invalid = { code: "IN01", field: "project" };
+    assert.deepEqual(compare(project, { invalid }, { invalid: { ...invalid, item: null } }), []);
+    assert.match(compare(project, { invalid }, { invalid: { ...invalid, item: 0 } })[0], /invalid item/);
+});
+
+test("calls convert nested arrays in both directions and wait for the result or failure", async () => {
+    const encoded = [1, 2.5, { integer: "9007199254740993" }, ...["NaN", "Infinity", "-Infinity", "-0"].map(float => ({ float }))];
+    const decoded = [1, 2.5, 9007199254740993n, NaN, Infinity, -Infinity, -0];
+    const outcome = async task => await task;
+    const reply = await called(async values => {
+        assert.deepEqual(values, [decoded]);
+        return values;
+    }, [[encoded]], outcome);
+    assert.deepEqual(reply, { gives: [encoded] });
+    assert.deepEqual(await called(async () => {}, [], outcome), {});
+    assert.deepEqual(await called(async () => { throw new Error("Division by zero"); }, [], outcome),
+        { throws: "Division by zero" });
 });
 
 test("the case reader rejects unknown fields and requires one input and one expectation", async () => {
