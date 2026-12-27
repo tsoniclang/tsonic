@@ -1,8 +1,8 @@
 # 25. Kernels
 
 A kernel is a function passed to an operation that prepares it for a device.
-The same source has the same checks on every target. A target without a device
-can build the host program. It cannot start the kernel.
+The same checks apply wherever the kernel input resolves. JavaScript can
+build the host program without starting a kernel. See [Target support](#target-support).
 
 ## Files
 
@@ -136,7 +136,7 @@ A local loan of device storage may be used within its verified lifetime.
 | Call of an external | Require the device fact and apply the stated role, otherwise KERNEL02. |
 | BuiltInTarget | Allow scalar and fixed storage operations. Allocation, host state and synchronization of host threads give KERNEL02. |
 | Scope, Choose, Loop, Leave with return, break or continue | Preserve order, branches and the verified destination. |
-| Advance with Element | Use the checked index and fixed extent on admitted device storage. On exhaustion take ended before addressing an element. Preserve the current position through the round. |
+| Advance with Element | Use the index and extent fixed at entry for an admitted array or slice. On exhaustion take the `end` block before addressing an element. Preserve the current position through the round. |
 | InterfaceBuild, SlotTarget, Find, Join, Protect, throw, Start, Background, Await, Yield, Advance with Entry, Scalar or Produce | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
 | An unresolved template form | Publication error. The device walk takes only a closed body. |
 
@@ -230,8 +230,11 @@ kernel through a capture, or choose between captured buffers there.
 Track which inputs of a device function can affect a result or a decision
 to synchronize. A primitive expression depends on its operands. A transfer
 from a place depends on its base and on every selected element index. A
-write under a varying choice can vary even when it writes a constant. A
-choice affects both arms. Control rejoins after the choice unless a path
+write under a varying choice can vary even when it writes a constant.
+For `Advance` with `Element`, exhaustion depends on the extent. An array's
+extent is fixed by its type even if its elements vary. A slice can vary in
+length. Its exhaustion can change how often the group reaches a barrier.
+A choice affects both arms. Control rejoins after the choice unless a path
 can leave it early. A return can exclude later operations of that invocation.
 A continue can exclude the rest of that loop body. A break or return can
 also change the number of visits to a barrier inside the loop.
