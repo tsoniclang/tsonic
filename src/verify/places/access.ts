@@ -414,6 +414,9 @@ export class Ledger {
                 this.unlocked.append(root);
                 return;
             }
+            // An item can carry an independent read through the loop
+            // without needing the source as a continuing parent.
+            if (viaFailedLoop(this, entry)) continue;
             conflicts.append(this.supports.entryId(support, position));
             this.makers.broken(cell, by, entry);
         }

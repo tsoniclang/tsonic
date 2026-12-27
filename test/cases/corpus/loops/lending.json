@@ -4,6 +4,23 @@
       "rule": "The source is lent until the loop is left",
       "cases": [
         {
+          "name": "loop-source-fails-once",
+          "source": "export function run(items: mut<int32[]>): int32 { for (const item of items) { items.clear(); return item; } return 0; }",
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "items", "start": 78, "end": 83, "related": [{"at": "items", "start": 69, "end": 74}]}
+          ]
+        },
+        {
+          "name": "loop-source-and-independent-reader",
+          "source": "export function run(items: mut<int32[]>): int32 { const a: borrow<int32> = items[0]; for (const item of items) { items.clear(); return item + a; } return 0; }",
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "items", "start": 113, "end": 118, "related": [{"at": "items", "start": 104, "end": 109}]},
+            {"code": "LOAN02", "at": "a", "start": 142, "end": 143, "related": [{"at": "const a: borrow<int32> = items[0];", "start": 50, "end": 84}]}
+          ]
+        },
+        {
           "name": "the-list-grows-inside",
           "source": "export function run(items: mut<int32[]>): void { for (const item of items) items.add(1); }",
           "library": true,
