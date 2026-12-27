@@ -206,11 +206,12 @@ Use `number_text` for Join and Parse under part 0, Results. Keep the original nu
 
 `Map<K, V>` is a list of entries in insertion order and a table of positions. A set has entries without a value. Preserve average constant lookup, insertion and removal. An update in place keeps its ordinal. For `m.remove(k); m.set(k,v)` remove the old slot, then append a new one. The Rust insertion path uses `entries.push(entry)` even if there was a gap before a surviving key. Rebuilds keep the relative order of all live entries.
 
-- Find performs one search. By its fails and misses fields use the entry for presence, fault on a required miss or give None on the optional loan miss. The successful projection reuses that position. A Rust single-probe map update is legal only when it implements every original operation and access in order. Never hold an exclusive entry borrow over an intervening effect.
+- Find performs one search. By its fails and misses fields use the entry for presence, fault on a required miss or give None on the optional loan miss. The successful projection reuses that position.
+- Emit each get and update in order. A successful get stores the index as a hint in a relaxed atomic. An exclusive update checks it after any compaction. Require range, occupancy and the actual key. Otherwise probe normally. A clone starts without a hint. No reference or authority survives a call.
 - A key that is removed leaves a gap. The gaps are closed when more than half of the entries are gaps, at the next change and never during iteration. When gaps alone would exhaust the 32-bit position space, compact before extending the storage. The sentinel is `u32::MAX`. The last index of a full collection is one less.
 - On a hit builtPut and builtReplace keep the key and end the duplicate first. For builtPut follow part 3, EndRemaining. For returns and set membership use part 0, Steps of built-in calls. Reserve live room allowing for gaps and table load.
 - For Entry expose a borrowing `map::entries` iterator over occupied slots with their indices. Detach on clear and keep capacity for reuse.
-- The hash function multiplies and folds words of 8 bytes and begins with a random number of the process, so that the starting state varies between processes. Linear probing stops at a free slot. Deletion shifts a following slot into the gap only if its probe sequence crosses that gap.
+- The hash function starts with a random number of the process and multiplies and folds 8-byte words. Fold a 32-bit integer directly as the same four bytes and tail length. Linear probing stops at a free slot. Deletion shifts a following slot into the gap only if its probe sequence crosses that gap.
 
 `HashMap` has no order. The crate `indexmap` has the same form as ours, but removing an entry either puts the last one in its place or moves all later ones: 376,000 ns with 200,000 entries (R14).
 

@@ -155,10 +155,10 @@ Execute each Bound per part 0, including test builds.
 
 Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. Keep correctness, conformance and readable source.
 
-The [shared time goal](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target) is **at most 1.1 times** the handwritten time for every
-pair. A limit above 1.1 and at most 1.5 requires a reason beside the
-individual limit in the test and this document. Anything above 1.5 is
-a defect. There are currently no exceptions.
+Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full and early iteration. The two recorded Rust exceptions are:
+
+- `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
+- `cuts` at 3.0. Each Position keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
 
 `test/cost` keeps the portable inputs and a Rust `hand.rs` together
 under `basics`, `growth`, `lists`, `operations` and `waits`. Compare the
