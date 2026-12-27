@@ -1,3 +1,5 @@
+import { OperationInputs } from "../../core/bodies/inputs.js";
+import type { Verified } from "../../core/bodies/verified.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -5,9 +7,9 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Body } from "../../core/bodies/body.js";
 import { Not, Test } from "../../core/operations/compute.js";
-import type { Constant } from "../../core/storage/constant.js";
+import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Choose, Leave, Scope } from "../../core/operations/control.js";
-import { type Fillers, wholeSlot } from "../../core/bodies/fillers.js";
+import { Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { ArmStep, FieldStep, type Operand, Place, type PlaceId, type Step, stepType, type Taken, TargetStep } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
@@ -20,7 +22,7 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { named } from "../state/arms.js";
 import type { Course } from "../effects/course.js";
-import { dutyFinish, dutyNothing, type Evidence } from "../state/evidence.js";
+import { dutyFinish, dutyNothing, type Duty, type Evidence } from "../state/evidence.js";
 import { outcomeOf } from "../effects/outcome.js";
 import { greater, idle, lesser, loose, type StateId } from "../state/state.js";
 
@@ -242,9 +244,30 @@ export class Conditions {
     }
 }
 
-class Search {
+// Only the facts used by the condition rule. A finished program supplies
+// them from its own rows, independently of verification.
+export interface ConditionFacts {
+    truth(constant: ConstantId): boolean | null;
+    duty(type: TypeId): Duty;
+    armCount(type: TypeId): uint32;
+    arm(type: TypeId, position: uint32): TypeId;
+    completes(id: OperationId): boolean;
+}
+
+class Checking implements ConditionFacts {
     private readonly course: borrow<Course, course>;
-    private readonly body: borrow<Body, course>;
+    constructor(course: Course) { this.course = course; }
+    truth(constant: ConstantId): boolean | null { return this.course.evidence.truth(constant); }
+    duty(type: TypeId): Duty { return this.course.evidence.duty(type); }
+    armCount(type: TypeId): uint32 { return this.course.evidence.armCount(type); }
+    arm(type: TypeId, position: uint32): TypeId { return this.course.evidence.arm(type, position); }
+    completes(id: OperationId): boolean { return outcomeOf(this.course, this.course.body.row(id).operation).completes; }
+}
+
+class Search {
+    private readonly body: borrow<Body, body>;
+    private readonly inputs: borrow<OperationInputs, inputs>;
+    private readonly evidence: borrow<ConditionFacts, evidence>;
     private readonly fillers: borrow<Fillers, fillers>;
     private begun: IdList<Place>;
     found: Conditions;
@@ -256,11 +279,11 @@ class Search {
     private loan: Borrow | null;
     // The projections that can have got another value, in this order.
     private changed: IdList<Place>;
-    private work: uint32;
+    work: uint32;
 
-    constructor(course: Course, fillers: Fillers) {
-        const body: borrow<Body> = course.body;
-        this.course = course;
+    constructor(body: Body, evidence: ConditionFacts, inputs: OperationInputs, fillers: Fillers) {
+        this.inputs = inputs;
+        this.evidence = evidence;
         this.body = body;
         this.fillers = fillers;
         this.begun = new IdList<Place>();
@@ -274,30 +297,20 @@ class Search {
         this.work = 0;
     }
 
-    // False if the work is refused.
-    run(this: mut<Search>, reports: mut<Reports>): boolean {
-        while (true) {
-            const id = this.reached ? this.at.current(this.body) : null;
-            if (id !== null) {
-                this.at = this.at.next();
-                this.work = 1;
-                this.visit(id);
-                if (!this.charge(id, reports)) return false;
-            } else {
-                if (rowCount(this.levels) === 0) return true;
-                this.work = 0;
-                const level = popRow(this.levels);
-                this.close(level);
-                if (!this.charge(null, reports)) return false;
-            }
-        }
-    }
+    more(): boolean { return rowCount(this.levels) !== 0 || (this.reached && this.at.current(this.body) !== null); }
 
-    private charge(id: OperationId | null, reports: mut<Reports>): boolean {
-        if (this.work === 0 || reports.spend(this.work)) return true;
-        const evidence: borrow<Evidence> = this.course.evidence;
-        const site = id === null ? evidence.routine() : evidence.span(this.body.rows.operations.at(id).origin);
-        return reports.admitWork(chargeFlow, this.work, site);
+    step(this: mut<Search>): OperationId | null {
+        const id = this.reached ? this.at.current(this.body) : null;
+        if (id !== null) {
+            this.at = this.at.next();
+            this.work = 1;
+            this.visit(id);
+        } else {
+            this.work = 0;
+            const level = popRow(this.levels);
+            this.close(level);
+        }
+        return id;
     }
 
     private visit(this: mut<Search>, id: OperationId): void {
@@ -324,7 +337,7 @@ class Search {
         const blocks = blocksOf(row);
         let count = rowCount(blocks);
         if (count === 0) {
-            this.reached = outcomeOf(this.course, row).completes;
+            this.reached = this.evidence.completes(id);
             return;
         }
         appendRow<Level>(this.levels, new Afresh(this.at));
@@ -334,7 +347,7 @@ class Search {
 
     // Notes the slots in which the operation, or somebody who gets a loan, can put another value somewhere.
     private changes(this: mut<Search>, id: OperationId, row: Operation): void {
-        this.fillers.begins(row, this.course.inputs.of(id), this.begun);
+        this.fillers.begins(row, this.inputs.of(id), this.begun);
         if (is<Move>(row)) this.begun.append(row.place);
         else if (is<Write>(row)) this.begun.append(row.place);
         for (let position: uint32 = 0; position < this.begun.count(); position += 1) {
@@ -358,14 +371,14 @@ class Search {
     }
 
     private waysOf(value: Operand | Taken): Ways {
-        if (is<Id<Constant>>(value)) return decided(this.course.evidence.truth(value));
+        if (is<Id<Constant>>(value)) return decided(this.evidence.truth(value));
         const slot = is<Id<Place>>(value) ? wholeSlot(this.body.rows, value) : value;
         const answer = this.answer;
         return slot !== null && answer !== null && answer.slot.same(slot) ? answer.ways : decided(null);
     }
 
     private asked(this: mut<Search>, test: Test, place: PlaceId): Ways {
-        const evidence: borrow<Evidence> = this.course.evidence;
+        const evidence: borrow<ConditionFacts> = this.evidence;
         const fields = depth(this.body, place);
         // Only the instance knows which arms have a shape.
         if (fields === null || test.shape !== null || rootOf(this.body, place) === null) return decided(null);
@@ -375,7 +388,7 @@ class Search {
 
     // Says nothing if somebody has to finish the value in one of the arms that are possible with this answer.
     private left(this: mut<Search>, test: Test, place: PlaceId, holds: boolean): Way {
-        const evidence: borrow<Evidence> = this.course.evidence;
+        const evidence: borrow<ConditionFacts> = this.evidence;
         const count = evidence.armCount(test.view);
         let state = idle();
         for (let next: uint32 = 0; next < count; next += 1) {
@@ -494,9 +507,27 @@ class Search {
 
 // Null if the work is refused. A walk that ends at the first branch asks for nothing.
 export function conditionsOf(course: Course, fillers: Fillers, reports: mut<Reports>): Conditions | null {
-    let search = new Search(course, fillers);
-    if (!course.before() && !search.run(reports)) return null;
+    const checking = new Checking(course);
+    let search = new Search(course.body, checking, course.inputs, fillers);
+    while (!course.before() && search.more()) {
+        const id = search.step();
+        if (search.work === 0 || reports.spend(search.work)) continue;
+        const evidence: borrow<Evidence> = course.evidence;
+        const site = id === null ? evidence.routine() : evidence.span(course.body.rows.operations.at(id).origin);
+        if (!reports.admitWork(chargeFlow, search.work, site)) return null;
+    }
     const none = new Conditions(course.body);
+    const found = move(search.found);
+    search.found = move(none);
+    return move(found);
+}
+
+export function checkedConditions(code: Verified, evidence: ConditionFacts): Conditions {
+    const inputs = new OperationInputs(code.body.rows);
+    const fillers = new Fillers(code.body);
+    let search = new Search(code.body, evidence, inputs, fillers);
+    while (search.more()) search.step();
+    const none = new Conditions(code.body);
     const found = move(search.found);
     search.found = move(none);
     return move(found);

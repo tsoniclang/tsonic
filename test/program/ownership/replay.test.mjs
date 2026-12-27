@@ -23,3 +23,24 @@ test("P6 a detached interval belongs to this call, receiver and descending order
         assert.equal(client.shortening(change), false, change);
     }
 });
+
+test("P2 only a live test on this owner and this arm excuses the omitted end", () => {
+    assert.equal(client.tested("valid"), true);
+    for (const change of ["old version", "other subject", "swapped arm"]) {
+        assert.equal(client.tested(change), false, change);
+    }
+});
+
+test("P2 a failing constructor ends exactly its initialized fields", () => {
+    assert.equal(client.partial("valid"), true);
+    for (const change of ["missing", "wrong field", "whole", "twice"]) {
+        assert.equal(client.partial(change), false, change);
+    }
+});
+
+test("P6 each selected field, including a failing end, advances one round", () => {
+    assert.equal(client.rounds("valid"), true);
+    for (const change of ["left out", "twice", "wrong clear", "wrong field", "short failure"]) {
+        assert.equal(client.rounds(change), false, change);
+    }
+});

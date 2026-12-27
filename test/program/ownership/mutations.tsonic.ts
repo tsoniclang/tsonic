@@ -410,7 +410,7 @@ export function ticketOwners(change: string): boolean {
     let duties = zeros(code.body.slotCount());
     duties.replace(0, 1);
     duties.replace(4, 1);
-    return replay(code, duties, ordinaryForm);
+    return replay(code, duties, ordinaryForm, null);
 }
 
 export function ticketMutation(change: string): boolean {

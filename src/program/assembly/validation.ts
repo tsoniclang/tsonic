@@ -1,13 +1,24 @@
+import type { OperationId } from "../../core/operations/operation.js";
+import { kindUnion } from "../../types/domains/domains.js";
+import { type ConditionFacts } from "../../verify/places/conditions.js";
+import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
+import { TypeContents } from "../types/type-contents.js";
+import { zeros } from "../../base/identity/uint32-vector.js";
+import { type BodyForm, terminalForm } from "../../core/bodies/function.js";
+import { CaptureSlot, InputSlot, type Slot } from "../../core/storage/slot.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import { retainedDuty, receiverDuty, localDuty, plainReceiver, marker } from "../../verify/checks/occupants.js";
+import { replay } from "../../verify/checks/occupancy.js";
 import { Id } from "../../base/identity/id.js";
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
-import { AggregateConstant, type Constant, FilledConstant } from "../../core/storage/constant.js";
+import { AggregateConstant, type Constant, type ConstantId, ScalarConstant, FilledConstant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { ClosureKey, DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
-import type { InterfaceLayout } from "../../core/storage/layout.js";
+import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { validateBody } from "../../verify/checks/coverage.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
@@ -83,9 +94,70 @@ function validDelivery(program: Program, delivery: Delivery): boolean {
     return true;
 }
 
+class ClosedConditions implements ConditionFacts {
+    readonly program: borrow<Program, program>;
+    readonly contents: borrow<TypeContents, contents>;
+    readonly code: borrow<Verified, code>;
+    constructor(program: Program, contents: TypeContents, code: Verified) {
+        this.program = program;
+        this.contents = contents;
+        this.code = code;
+    }
+    completes(id: OperationId): boolean { return this.code.completes(id); }
+    truth(id: ConstantId): boolean | null {
+        const row = this.program.value(id);
+        return is<ScalarConstant>(row) ? row.value.booleanValue() : null;
+    }
+    duty(type: TypeId): Duty {
+        if (this.contents.finish(type)) return dutyFinish;
+        return is<NoEnd>(this.program.cleanup(type)) ? dutyNothing : dutyRelease;
+    }
+    armCount(type: TypeId): uint32 {
+        return this.program.types.kind(type).same(kindUnion) ? this.program.types.alternativeCount(type) : 0;
+    }
+    arm(type: TypeId, position: uint32): TypeId { return this.program.types.alternative(type, position); }
+    narrows(type: TypeId): boolean {
+        const count = this.armCount(type);
+        for (let i: uint32 = 0; i < count; i += 1) if (this.duty(this.arm(type, i)).same(dutyNothing)) return true;
+        return false;
+    }
+}
+
+function validOwners(program: Program, code: Verified, form: BodyForm, contents: TypeContents): boolean {
+    if (!validateBody(code)) return false;
+    const receiver = form.receiver;
+    const fields = receiver === null ? null : program.fieldsOf(code.body.slot(receiver).type);
+    const base = code.body.slotCount();
+    let duties = zeros(fields === null ? base : base + fields.count);
+    if (fields !== null) {
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = program.field(program.at(fields, i));
+            const own = field.content.owned() && !is<NoEnd>(program.cleanup(field.type));
+            duties.replace(base + i, own ? localDuty : marker);
+        }
+    }
+    const closed = new ClosedConditions(program, contents, code);
+    let narrow = false;
+    let any = false;
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const slot = code.body.slot(new Id<Slot>(i));
+        if (!slot.content.same(ownedPassing) || is<NoEnd>(program.cleanup(slot.type))) continue;
+        const role = slot.role;
+        const terminal = form.same(terminalForm) && is<InputSlot>(role) && role.position === 0;
+        const kept = terminal || is<CaptureSlot>(role);
+        if (receiver !== null && receiver.position === i) {
+            duties.replace(i, is<Storage>(program.cleanup(slot.type)) ? plainReceiver : receiverDuty);
+        } else duties.replace(i, kept ? retainedDuty : localDuty);
+        if (!narrow && closed.narrows(slot.type)) narrow = true;
+        any = true;
+    }
+    return !any || replay(code, duties, form, narrow ? closed : null);
+}
+
 export function validateProgram(program: Program): boolean {
     const rows: borrow<ProgramRows> = program.rows;
     if (!validValueGraph(rows)) return false;
+    const contents = new TypeContents(program);
     for (let i: uint32 = 0; i < rows.deliveries.count(); i += 1) {
         if (!validDelivery(program, rows.deliveries.at(new Id<DeliveryKey>(i)))) return false;
     }
@@ -93,10 +165,11 @@ export function validateProgram(program: Program): boolean {
         const instance = rows.instances.at(new Id<InstanceKey>(i));
         const receiver = instance.form.receiver;
         if (receiver !== null && !instance.code.body.rows.slots.at(receiver).type.same(instance.signature.result)) return false;
-        if (!validateBody(instance.code)) return false;
+        if (!validOwners(program, instance.code, instance.form, contents)) return false;
     }
     for (let i: uint32 = 0; i < rows.closures.count(); i += 1) {
-        if (!validateBody(rows.closures.at(new Id<ClosureKey>(i)).code)) return false;
+        const closure = rows.closures.at(new Id<ClosureKey>(i));
+        if (!validOwners(program, closure.code, closure.form, contents)) return false;
     }
     return true;
 }

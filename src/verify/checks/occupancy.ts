@@ -1,13 +1,12 @@
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { Edge, wayClosed, wayCompleted } from "../../core/bodies/edge.js";
-import { Begin, Complete } from "../../core/operations/build.js";
+import { Edge, wayClosed, wayCompleted, wayNo, wayYes } from "../../core/bodies/edge.js";
+import { Begin, Complete, Widen } from "../../core/operations/build.js";
 import type { BodyForm } from "../../core/bodies/function.js";
-import { Call, elementUse } from "../../core/operations/call.js";
+import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
-import { wholeSlot } from "../../core/bodies/fillers.js";
-import { type ActionId, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
+import { Action, type ActionId, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
     Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start, Shorten,
     type StartId, Suspend, type Waiting } from "../../core/bodies/release.js";
 import { type Subject, usePut, useTake, type Verified } from "../../core/bodies/verified.js";
@@ -15,13 +14,15 @@ import { BlockWalk } from "../../core/bodies/walk.js";
 import { Value } from "../../core/bodies/ways.js";
 import { Choose, Leave, Loop, Protect, Scope, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
-import { Write } from "../../core/operations/transfer.js";
+import { Move, Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
-import { ArmStep, type Place } from "../../core/storage/place.js";
+import { ArmStep, type Place, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
-
-import { Occupants, receiverDuty } from "./occupants.js";
+import { type ConditionFacts, type Conditions, checkedConditions } from "../places/conditions.js";
+import { dutyNothing } from "../state/evidence.js";
+import { settled } from "../state/state.js";
+import { Occupants, positionOf, Rounds } from "./occupants.js";
 
 function same(code: Verified, id: StartId, context: Context): boolean {
     const start = code.start(id);
@@ -30,7 +31,6 @@ function same(code: Verified, id: StartId, context: Context): boolean {
     if (wait === null ? context.waiting !== null : context.waiting === null || !wait.same(context.waiting)) return false;
     return close === null ? context.closing === null : context.closing !== null && close.same(context.closing);
 }
-
 function shortens(op: Call): boolean {
     const target = elementUse(op.target);
     return target !== null && target.operation.effect.elements.releases;
@@ -51,6 +51,8 @@ function rootOf(code: Verified, subject: Subject): SlotId | null {
 // The queue holds starts with their pre-state, never checker flow points.
 // Only a matched context can resume a waiting route or enter a handler.
 class Replay {
+    private readonly facts: borrow<ConditionFacts | null, facts>;
+    private readonly conditions: borrow<Conditions | null, conditions>;
     private readonly waits: boolean;
     private readonly code: borrow<Verified, code>;
     private readonly duties: borrow<Uint32Vector, duties>;
@@ -70,7 +72,9 @@ class Replay {
     private state: uint32;
     private valid: boolean;
 
-    constructor(code: Verified, duties: Uint32Vector, form: BodyForm) {
+    constructor(code: Verified, duties: Uint32Vector, form: BodyForm, facts: ConditionFacts | null, conditions: Conditions | null) {
+        this.facts = facts;
+        this.conditions = conditions;
         this.waits = form.waits;
         this.code = code;
         this.duties = duties;
@@ -84,7 +88,7 @@ class Replay {
         this.caller = 0;
         this.memo = new PairIndex();
         this.routes = new PairIndex();
-        this.states = new Occupants(code);
+        this.states = new Occupants(code, duties.count(), form.receiver);
         this.queue = new Uint32Vector(0xffff_ffff);
         this.before = new Uint32Vector(0xffff_ffff);
         this.state = 0;
@@ -112,7 +116,6 @@ class Replay {
         }
         this.state = this.states.initial(this.code, this.duties);
     }
-
     private change(this: mut<Replay>, slot: SlotId | null, filled: boolean, cut: uint32 | null, conditional: boolean): void {
         if (slot === null || this.duties.at(slot.position) === 0) return;
         const before = this.state;
@@ -157,7 +160,6 @@ class Replay {
         }
         this.valid = false;
     }
-
     private dispatch(this: mut<Replay>, id: OperationId, completed: boolean, context: Context): void {
         const op = this.code.body.row(id).operation;
         if (!completed && is<Loop | Scope | Protect>(op)) {
@@ -177,12 +179,54 @@ class Replay {
         }
     }
 
+    private narrow(this: mut<Replay>, slot: SlotId | null): void {
+        if (slot === null || this.duties.at(slot.position) === 0) return;
+        const state = this.state;
+        this.state = this.states.narrow(state, slot.position);
+    }
+    private restrict(this: mut<Replay>, site: Edge): void {
+        const facts: borrow<Conditions | null> = this.conditions;
+        if (facts === null || (!site.way.same(wayYes) && !site.way.same(wayNo))) return;
+        let next = facts.way(site.operation, site.way.same(wayYes)).first;
+        while (next !== null) {
+            const row = facts.at(next);
+            const slot = rootOf(this.code, row.place);
+            if (settled(row.state) && slot !== null && this.duties.at(slot.position) !== 0) {
+                const state = this.state;
+                this.state = this.states.narrow(state, slot.position);
+            }
+            next = row.rest;
+        }
+    }
+    private quiet(value: Taken): boolean {
+        return !is<Id<Slot>>(value) || this.duties.at(value.position) === 0 || this.states.quiet(this.state, value.position);
+    }
+    private install(this: mut<Replay>, work: Install, cut: uint32): void {
+        const slot = positionOf(this.code, work.place, this.states.receiver);
+        const value = work.value;
+        const held = is<Id<Slot>>(value) && this.states.held(this.state, value.position);
+        const quiet = held || this.quiet(value);
+        if (held && is<Id<Slot>>(value)) {
+            const before = this.state;
+            this.state = this.states.hold(before, value.position, false);
+        }
+        this.change(slot, true, cut, false);
+        if (quiet) this.narrow(slot);
+    }
+
     private uses(this: mut<Replay>, start: StartId, id: OperationId, success: boolean, input: boolean): void {
         const op = this.code.body.row(id).operation;
         // A temporary begins with fields alone. Complete publishes the owner.
         // A constructor keeps its receiver through the final Leave instead.
-        if (is<Begin>(op) && this.duties.at(op.result.position) !== receiverDuty) return;
+        const receiver = this.states.receiver;
+        if (is<Begin>(op) && (receiver === null || op.result.position !== receiver)) return;
         if (is<Complete>(op) && success) this.change(op.object, true, start.position, false);
+        const source = is<Move>(op) ? rootOf(this.code, op.place) : null;
+        const target = is<Call>(op) ? op.target : null;
+        const view = is<BuiltInTarget>(target) ? target.view : null;
+        const facts: borrow<ConditionFacts | null> = this.facts;
+        const former = view !== null && facts !== null && facts.duty(view).same(dutyNothing);
+        const quiet = is<Widen>(op) ? this.quiet(op.value) : former || (source !== null && this.states.quiet(this.state, source.position));
         const back = success ? returnedTo(op) : null;
         const rows = this.code.uses(id);
         for (let i: uint32 = 0; i < rows.count; i += 1) {
@@ -190,10 +234,39 @@ class Replay {
             const slot = rootOf(this.code, use.subject);
             if (use.action.same(useTake) && input && !is<Leave>(op)) {
                 const returned = back !== null && slot !== null && back.same(slot);
+                const hold = is<Write>(op) && slot !== null && this.states.quiet(this.state, slot.position);
                 this.change(slot, false, returned ? null : start.position, false);
+                if (hold && slot !== null) {
+                    const state = this.state;
+                    this.state = this.states.hold(state, slot.position, true);
+                }
             }
-            if (use.action.same(usePut) && success && !is<Write>(op)) this.change(slot, true, start.position, false);
+            if (use.action.same(usePut) && success && !is<Write>(op)) {
+                this.change(slot, true, start.position, false);
+                if (quiet) this.narrow(slot);
+            }
         }
+    }
+
+    private rounds(this: mut<Replay>, first: ActionId): ActionId | null {
+        let plan = new Rounds();
+        if (!plan.check(this.code, this.states, first)) {
+            this.valid = false;
+            return null;
+        }
+        for (let i: uint32 = 0; i < plan.fields.count(); i += 1) {
+            this.change(new Id<Slot>(plan.fields.at(i)), false, null, true);
+        }
+        const caller = this.caller;
+        const state = this.state;
+        for (let i: uint32 = 0; i < plan.failures.count(); i += 1) {
+            const next = plan.tails.at(i + 1);
+            this.arrive(plan.failures.at(i), next === 0 ? null : new Id<Action>(next - 1));
+            this.state = state;
+            this.caller = caller;
+        }
+        const after = plan.tails.at(0);
+        return after === 0 ? null : new Id<Action>(after - 1);
     }
 
     private actions(this: mut<Replay>, first: ActionId | null): void {
@@ -212,13 +285,18 @@ class Replay {
             const action = this.code.action(id);
             const cut = this.code.startCount() + id.position;
             const work = action.work;
+            if (this.states.scan(this.code, work)) {
+                id = this.rounds(id);
+                continue;
+            }
             if (is<RunEnd>(work)) {
                 const step = this.code.release(work.step);
-                const slot = wholeSlot(this.code.body, step.place);
-                this.change(slot, false, cut, is<ByFlag>(step.when));
+                const slot = positionOf(this.code, step.place, this.states.receiver);
+                const then = action.then === null ? null : this.code.action(action.then).work;
+                const replacing = slot !== null && slot.position >= this.code.body.slotCount() && is<Install>(then);
+                this.change(slot, false, replacing ? null : cut, is<ByFlag>(step.when));
             } else if (is<Install>(work)) {
-                const slot = wholeSlot(this.code.body, work.place);
-                this.change(slot, true, cut, false);
+                this.install(work, cut);
             } else if (is<Lose>(work) && is<Value>(work.result)) this.change(work.result.slot, false, cut, false);
             else if (is<Select>(work)) {
                 const before = this.state;
@@ -233,7 +311,7 @@ class Replay {
                     this.state = no;
                     this.actions(work.no);
                     const other = this.state;
-                    if (yes !== null) this.state = this.states.join(after, other);
+                    if (yes !== null) this.state = this.states.combine(after, other, this.duties);
                 }
             }
             const failure = action.failure;
@@ -246,7 +324,6 @@ class Replay {
         }
         while (path.count() !== 0) this.memo.replaceAt(path.pop(), this.state + 1);
     }
-
     private key(this: mut<Replay>): uint32 {
         const fresh = this.bound.count();
         return this.bound.insert(this.caller, this.state, fresh) ?? fresh;
@@ -281,14 +358,14 @@ class Replay {
             return;
         }
         const saved = this.caller;
-        this.arrive(route);
+        const first = this.code.route(route).first;
+        this.arrive(route, first);
         this.caller = saved;
         this.routes.replaceAt(index, 1);
     }
-
-    private arrive(this: mut<Replay>, route: RouteId): void {
+    private arrive(this: mut<Replay>, route: RouteId, first: ActionId | null): void {
         const row = this.code.route(route);
-        this.actions(row.first);
+        this.actions(first);
         if (!this.valid) return;
         const to = row.to;
         const arrival = this.code.arrival(route);
@@ -319,7 +396,8 @@ class Replay {
             this.enter(child, context);
         } else if (!is<Paused>(to)) {
             if (is<Caller>(to) && is<Value>(to.result)) this.change(to.result.slot, false, null, false);
-            if (this.state !== this.states.retained) this.valid = false;
+            const state = this.state;
+            if (!this.states.finished(state, this.duties)) this.valid = false;
         }
     }
 
@@ -338,6 +416,7 @@ class Replay {
             if (is<Replace>(site)) this.uses(id, site.write, false, true);
             if (is<Shorten>(site)) this.uses(id, site.call, false, true);
             if (is<Edge>(site)) {
+                this.restrict(site);
                 const completed = site.way.same(wayCompleted);
                 const op = this.code.body.row(site.operation).operation;
                 const alreadyTaken = completed && (is<Write>(op) || (is<Call>(op) && shortens(op)));
@@ -352,7 +431,8 @@ class Replay {
     }
 }
 
-export function replay(code: Verified, duties: Uint32Vector, form: BodyForm): boolean {
-    let check = new Replay(code, duties, form);
+export function replay(code: Verified, duties: Uint32Vector, form: BodyForm, facts: ConditionFacts | null): boolean {
+    const conditions = facts === null ? null : checkedConditions(code, facts);
+    let check = new Replay(code, duties, form, facts, conditions);
     return check.run();
 }
