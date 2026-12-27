@@ -292,6 +292,7 @@ this list against the checkout in both directions.
         exits.mjs
       command/
         command.test.mjs
+        metadata.test.mjs
         installation.test.mjs
         projection.test.mjs
         providers.test.mjs
