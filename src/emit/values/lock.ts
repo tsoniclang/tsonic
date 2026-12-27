@@ -47,23 +47,28 @@ function atomicArray(shape: Shape): Intrinsic {
     throw new Error("Expected an integer or boolean atomic payload");
 }
 
+function atomicStorage(layout: Layout, type: TypeId): Intrinsic | null {
+    const array = atomicArray(layout.shapes.at(payloadOf(layout, type)));
+    return layout.threads.at(type).same(wayAcross) ? array : null;
+}
+
 // { value }, or createAtomic(Int32Array, value) with a byte for a boolean.
 export function createAtomic(link: mut<Link>, layout: Layout, type: TypeId, value: ExpressionId): ExpressionId {
-    if (!layout.threads.at(type).same(wayAcross)) {
+    const array = atomicStorage(layout, type);
+    if (array === null) {
         let fields = new IdList<FieldValue>();
         fields.append(link.tree.fields.add(new FieldValue("value", value)));
         return object(link.tree, fields);
     }
-    const shape = layout.shapes.at(payloadOf(layout, type));
     let inputs = new IdList<Expression>();
-    inputs.append(link.tree.expressions.add(atomicArray(shape)));
+    inputs.append(link.tree.expressions.add(array));
     inputs.append(value);
     return link.invoke(runtimeCreateAtomic, inputs);
 }
 
 // cell.value, or Atomics.load(cell, 0)
 export function loadAtomic(link: mut<Link>, layout: Layout, type: TypeId, cell: ExpressionId): ExpressionId {
-    if (!layout.threads.at(type).same(wayAcross)) return member(link.tree, cell, "value");
+    if (atomicStorage(layout, type) === null) return member(link.tree, cell, "value");
     let inputs = new IdList<Expression>();
     inputs.append(cell);
     inputs.append(integer(link.tree, 0));
@@ -76,7 +81,7 @@ export function loadAtomic(link: mut<Link>, layout: Layout, type: TypeId, cell: 
 
 // cell.value = value, or Atomics.store(cell, 0, value)
 export function storeAtomic(link: mut<Link>, layout: Layout, type: TypeId, cell: ExpressionId, value: ExpressionId): ExpressionId {
-    if (!layout.threads.at(type).same(wayAcross)) {
+    if (atomicStorage(layout, type) === null) {
         const place = member(link.tree, cell, "value");
         return link.tree.expressions.add(new Assign(place, value));
     }

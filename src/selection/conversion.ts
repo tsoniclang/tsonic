@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { IdList } from "@base/identity/list";
 import { libraryAsyncSequence, libraryError, librarySequence, libraryTask } from "@names/declarations/standard";
 import type { Program } from "@program/rows/program";
@@ -188,11 +189,8 @@ export class Conversions {
 
 // One choice for validation and for the adapter. A nullable union of more
 // than two members keeps its type. Its inner conversion skips the null arm.
-export function present(program: Program, shapes: Shapes, type: TypeId): TypeId {
-    const shape = shapes.at(type);
-    if (!is<UnionShape>(shape) || !shape.nullable || shape.count !== 2) return type;
-    const first = program.types.alternative(type, 0);
-    return shapes.form(first).same(formNull) ? program.types.alternative(type, 1) : first;
+export function present(program: Program, type: TypeId): TypeId {
+    return optionalPayload(program, type) ?? type;
 }
 
 function belongs(shape: Shape, kind: ConversionForm): boolean {
@@ -266,7 +264,7 @@ export class ConversionCheck {
         const shape = shapes.at(type);
         if (kind.same(convertNull) || kind.same(convertUndefined)) {
             if (!is<UnionShape>(shape) || !shape.nullable) return false;
-            this.add(present(program, shapes, type), part.at + 1);
+            this.add(present(program, type), part.at + 1);
             return true;
         }
         if (kind.same(convertUnion)) {

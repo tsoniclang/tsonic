@@ -41,14 +41,14 @@ function kindOf(link: Link, way: Passage): ConversionForm { return link.links.fu
 function inner(link: Link, types: Closed, way: Passage): Passage {
     const kind = kindOf(link, way);
     const shape = types.layout.shapes.at(way.type);
-    if (kind.same(convertNull) || kind.same(convertUndefined)) return new Passage(way.at + 1, present(types.program, types.layout.shapes, way.type), way.taking);
+    if (kind.same(convertNull) || kind.same(convertUndefined)) return new Passage(way.at + 1, present(types.program, way.type), way.taking);
     if (is<ListShape>(shape)) return new Passage(way.at + 1, shape.element, way.taking);
     if (is<SliceShape>(shape)) return new Passage(way.at + 1, shape.element, way.taking);
     return new Passage(way.at + 1, types.program.types.argument(way.type, 0), way.taking);
 }
 
 // Whether the type without absence is in a field of the value, because it can be empty itself: `Unknown | null`.
-function enclosed(types: Closed, union: TypeId): boolean { return types.layout.shapes.tagged(union) && !present(types.program, types.layout.shapes, union).same(union); }
+function enclosed(types: Closed, union: TypeId): boolean { return types.layout.shapes.tagged(union) && !present(types.program, union).same(union); }
 
 // Whether the value has the storage of bytes. For a library it is bytes, or a list of a type that is `uint8` here.
 function packed(shape: Shape): boolean {

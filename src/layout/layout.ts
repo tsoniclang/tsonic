@@ -56,7 +56,7 @@ export class Layout {
         const own = countedTypes(program, shapes);
         this.releasing = new Releasing(program, selection, own);
         this.memory = new SharedMemory(program, shapes);
-        this.threads = new Threads(program, shapes, this.memory, owners, worker);
+        this.threads = new Threads(selection.contents, shapes, this.memory, owners, worker);
         this.bodies = bodies;
         this.shapes = move(shapes);
     }

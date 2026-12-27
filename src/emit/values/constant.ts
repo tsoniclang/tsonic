@@ -1,3 +1,4 @@
+import { activeType } from "@program/types/type-contents";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant,
@@ -13,7 +14,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
-import { ArrayShape, ObjectShape, formString, ListShape, UnionShape, wide, width } from "../../layout/model/shape.js";
+import { ArrayShape, ObjectShape, ListShape, UnionShape, wide, width } from "../../layout/model/shape.js";
 import { runtimeChange } from "../../runtime/catalog.js";
 import { type Expression, FieldValue } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
@@ -100,6 +101,12 @@ function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId,
     if (is<StaticConstant | OpenNumber>(constant)) throw new Error("A body of an instance has a constant of a template");
     if (depth < deepest) {
         if (is<FilledConstant>(constant)) return filled(link, program, layout, constant, depth + 1);
+        if (is<UnionShape>(layout.shapes.at(constant.type))) {
+            const arm = activeType(program, constant.type, id);
+            if (arm === null) throw new Error("Expected a unique active constant arm");
+            const item = part(link, program, layout, program.at(constant.components, 0), depth + 1);
+            return inUnion(link.tree, layout, constant.type, arm, item);
+        }
         return aggregate(link, program, layout, constant, depth + 1);
     }
     link.refuse("Constant is nested too deep");
@@ -132,10 +139,6 @@ function aggregate(link: mut<Link>, program: Program, layout: Layout, constant: 
         parts.append(part(link, program, layout, program.at(constant.components, position), depth));
     }
     if (is<ArrayShape | ListShape>(shape)) return arrayOf(link, shape, parts);
-    if (is<UnionShape>(shape)) {
-        const arm = armOf(program, layout, constant);
-        return inUnion(link.tree, layout, constant.type, arm, parts.at(0));
-    }
     if (!is<ObjectShape>(shape)) throw new Error("Expected a constant with parts");
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
@@ -143,23 +146,6 @@ function aggregate(link: mut<Link>, program: Program, layout: Layout, constant: 
         fields.append(link.tree.fields.add(new FieldValue(name, parts.at(position))));
     }
     return object(link.tree, fields);
-}
-
-// The arm of a union that a constant holds. A text is the only constant that does not name its type.
-function armOf(program: Program, layout: Layout, union: AggregateConstant): TypeId {
-    const value = program.value(program.at(union.components, 0));
-    if (is<ScalarConstant>(value)) return value.type;
-    if (is<AbsentConstant>(value)) return value.type;
-    if (is<PatternConstant>(value)) return value.type;
-    if (is<AggregateConstant>(value)) return value.type;
-    if (is<FilledConstant>(value)) return value.type;
-    if (is<CallableConstant>(value)) return value.type;
-    if (is<StaticConstant | OpenNumber>(value)) throw new Error("A body of an instance has a constant of a template");
-    for (let position: uint32 = 0; position < program.types.alternativeCount(union.type); position += 1) {
-        const arm = program.types.alternative(union.type, position);
-        if (layout.shapes.form(arm).same(formString)) return arm;
-    }
-    throw new Error("The union has no text");
 }
 
 export function writeConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): void {

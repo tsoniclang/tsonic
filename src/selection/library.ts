@@ -315,7 +315,7 @@ export class FunctionLinks {
                 if (supplied.name !== field.name) continue;
                 if (matched || supplied.fixed !== null) return false;
                 matched = true;
-                const payload = supplied.optional ? present(program, shapes, field.type) : field.type;
+                const payload = supplied.optional ? present(program, field.type) : field.type;
                 check.add(payload, this.first(supplied.owner));
             }
             if (!matched) return false;

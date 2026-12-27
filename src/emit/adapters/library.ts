@@ -171,7 +171,7 @@ function fieldValue(link: mut<Link>, types: Closed, shape: ObjectShape, field: F
     if (fixed !== null) return link.tree.expressions.add(fixed);
     const own = member(link.tree, value, field.name);
     const type = typeOf(types, shape, field.name);
-    const payload = field.optional ? present(types.program, types.layout.shapes, type) : type;
+    const payload = field.optional ? present(types.program, type) : type;
     const way = new Passage(link.links.functions.first(field.owner), payload, false);
     return converted(link, types, way, own);
 }
