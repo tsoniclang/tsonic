@@ -9,7 +9,7 @@ from .fault import Failure
 from .loop import Loop, waitsbackground
 from .events import unhandled
 from .inbox import Token
-from .place import Around
+from .place import Around, Space
 from .task import Pending
 
 # Keep the caller's possible stack alias visible at call boundaries. Only stored links use Address.
@@ -144,6 +144,12 @@ trait Suspended(Deinitable, Movable):
 @always_inline
 def headat(at: Address) -> ref[Around[True]] Head:
     return placeat[Head](at)
+
+
+@always_inline
+def framecell[F: Movable](mut slot: Space[F]) -> Pointer[F, MutUnsafeAnyOrigin]:
+    """Storage granted by Frames.inside. End in place before the call site is reached again."""
+    return slot.value.unsafe_ptr().unsafe_origin_cast[MutUnsafeAnyOrigin]()
 
 
 @always_inline

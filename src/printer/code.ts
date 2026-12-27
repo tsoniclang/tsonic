@@ -162,6 +162,7 @@ export class Code {
         this.name(row.binding);
         this.text.out.text(": ");
         this.text.type(row.type);
+        if (row.defaultNone) this.text.out.text(" = None");
     }
 
     // Everything of a function after its name. A function of a struct has `self` first.

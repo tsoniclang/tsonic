@@ -18,8 +18,9 @@ import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
-import { Parameter, conventionChange, Outcome, Type } from "../../tree/type.js";
-import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
+import { intrinsicOptional } from "../../tree/intrinsic.js";
+import { Parameter, conventionChange, conventionRead, Outcome, Type } from "../../tree/type.js";
+import { applied, applied2, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
 import { captureCount, capturedInput, environmentPointer, settleCaptures } from "./environment.js";
 import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, member, method0, method1, named, reference,
@@ -33,7 +34,7 @@ import { Plan } from "../slots/plan.js";
 import { sourceRoutine, writeStatements } from "../routine.js";
 import { Source } from "../frame/source.js";
 import { innerType } from "../control/suspend.js";
-import { contentType, frameType, loansOf, loopParameter, storeType, typeOf1, valueType } from "./typing.js";
+import { contentType, frameType, pointerTo, loopParameter, storeType, typeOf1, valueType } from "./typing.js";
 
 function arrowOf(link: Link, body: uint32): Id<ClosureKey> | null {
     const first = link.layout.bodies.instances;
@@ -138,8 +139,7 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
         methods.append(link.tree.methods.add(drop));
     }
     const trait = link.runtime(source.looped ? runtimeSuspended : runtimeStepped);
-    const loans = loansOf(link, source.body);
-    const form = new StructForm(loans.reads, loans.changes, copyNever, null, trait);
+    const form = new StructForm(link.layout.frameReads(source.body), link.layout.frameChanges(source.body), copyNever, null, trait);
     const binding = link.frame(source.body);
     const all = link.tree.fields.run(rows);
     const steps = link.tree.methods.run(methods);
@@ -164,14 +164,21 @@ function emptyFrame(link: mut<Link>, fields: FrameFields, form: Id<Type>, inner:
 }
 
 // The frame gets its inputs in its block and runs up to its first wait. The result is the task or the sequence.
-function beginning(link: mut<Link>, source: Source, fields: FrameFields, incoming: Incoming): IdList<Statement> {
+function beginning(link: mut<Link>, source: Source, fields: FrameFields, incoming: mut<Incoming>): IdList<Statement> {
     const row: FrameName = link.names.frames.at(source.body);
     const inner = innerType(source);
     let statements = new IdList<Statement>();
     const form = frameType(link, source.body);
     const empty = emptyFrame(link, fields, form, inner);
     const number = integer(link.tree, link.names.frames.number(source.body, link.gpu.host));
-    const made = runtimeCall2(link, runtimeMakeframe, empty, number);
+    const pointerType = pointerTo(link, form, true);
+    const optional = typeOf1(link, intrinsicOptional, pointerType);
+    const home = link.tree.bindings.add(new Binding("home"));
+    let parameter = new Parameter(conventionRead, home, optional);
+    parameter.defaultNone = true;
+    incoming.parameters.append(link.tree.parameters.add(parameter));
+    const cell = reference(link.tree, home);
+    const made = runtimeCall3(link, runtimeMakeframe, empty, number, cell);
     const at = link.tree.bindings.add(new Binding("at"));
     const address = link.runtimeType(runtimeAddress);
     statements.append(link.tree.addStatement(new Variable(at, address, made)));
@@ -220,7 +227,7 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
         const pointer = frame.field("captured", type, given);
         if (pointer !== null) settleCaptures(frame, source, arrow, pointer);
     }
-    const incoming = new Incoming(frame.link, source, extra);
+    let incoming = new Incoming(frame.link, source, extra);
     slotFields(frame, source, plan);
     let inputs = new IdList<Parameter>();
     const form = frameType(frame.link, body);

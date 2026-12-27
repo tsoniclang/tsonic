@@ -235,3 +235,23 @@ export function main(): void {
         assert.equal(code, 0, errors);
     }
 });
+
+test("a call site keeps two consecutive results alive until the older one is taken", async () => {
+    const cases = [{
+        name: "a task remains ready into the next round",
+        source: `async function one(n: int32): Task<int32> { return n; }
+export async function run(count: int32): Task<int32> {
+    let older = one(1);
+    let total: int32 = 0;
+    for (let i: int32 = 0; i < count; i += 1) {
+        const next = one(i + 2);
+        total = total * 10 + await move(older);
+        older = move(next);
+    }
+    return total * 10 + await move(older);
+}`,
+        calls: [{ call: "run", with: [0], gives: 1 }, { call: "run", with: [4], gives: 12345 }],
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+});

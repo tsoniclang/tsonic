@@ -17,6 +17,7 @@ import { objectName, captureCount, nameOnly, captureName, captureSlot, environme
 import { type ExpressionId, invoke, invoke0, member, method0, method1, named, reference, truth, typeValue } from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
 import { finish, give, passed, stored, taken } from "../slots/operand.js";
+import { giveFrame } from "../frame/placement.js";
 import type { Source } from "../frame/source.js";
 import { fixedSlot } from "../types/fixed.js";
 import { storeType } from "../types/typing.js";
@@ -138,6 +139,7 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
         const access = source.program.types.parameterAccess(type, position);
         inputs.append(passed(frame, source, given, input, access));
     }
+    if (body !== null) giveFrame(frame, source, operation, inputs);
     const result = invoke(frame.link.tree, method, inputs);
     finish(frame, source, variables, id, result);
 }

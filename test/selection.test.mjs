@@ -534,3 +534,59 @@ test("a guard and its mutex share one gate even when only the guard is exposed",
         assert.match(source, external ? /Mutex\[Int32, True\]/ : /Mutex\[Int32, False\]/);
     }
 });
+
+test("a contained call reuses one frame slot only after the previous result is taken", () => {
+    const program = checked(`
+        async function one(i: int32): Task<int32> { return i + 1; }
+        export async function run(n: int32): Task<int32> {
+            let total: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 1) total += await one(i);
+            return total;
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(text.match(/var \w+: Space\[one_frame/g)?.length, 1);
+    assert.match(text, /one\([^\n]*framecell\(frame\./);
+});
+
+test("a frame that survives another wait or escapes a loop is independent", () => {
+    const program = checked(`
+        async function one(i: int32): Task<int32> { return i; }
+        export async function run(n: int32): Task<int32> {
+            let rows: Task<int32>[] = [];
+            for (let i: int32 = 0; i < n; i += 1) rows.add(one(i));
+            const earlier = one(n);
+            const later = await one(n);
+            return later + await move(earlier);
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(text.match(/one\([^\n]*framecell\(/g)?.length, 1);
+    assert.equal(text.match(/var \w+: Space\[one_frame/g)?.length, 1);
+});
+
+test("a recursive component cannot embed its own frame", () => {
+    const program = checked(`
+        export async function run(n: int32): Task<int32> {
+            if (n <= 0) return 1;
+            return await run(n - 1);
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.doesNotMatch(text, /Space\[run_frame/);
+});
+
+test("the frame cell of a synchronous caller lives through release and failure", () => {
+    const program = checked(`
+        async function one(n: int32): Task<int32> { return n; }
+        export function run(n: int32): int32 {
+            const work = one(n);
+            if (n < 0) throw new Error("negative");
+            return n;
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    const cell = text.match(/var (\w+): Space\[one_frame/);
+    assert.ok(cell);
+    assert.ok(text.includes("finally:\n        _ = " + cell[1] + "^"));
+});

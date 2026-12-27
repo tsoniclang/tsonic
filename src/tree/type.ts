@@ -72,11 +72,13 @@ export class Outcome implements ImplicitlyCopyable {
 }
 
 export class Parameter implements ImplicitlyCopyable {
+    defaultNone: boolean;
     readonly convention: Convention;
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
 
     constructor(convention: Convention, binding: Id<Binding>, type: Id<Type>) {
+        this.defaultNone = false;
         this.convention = convention;
         this.binding = binding;
         this.type = type;

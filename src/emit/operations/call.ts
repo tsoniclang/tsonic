@@ -12,6 +12,7 @@ import { runtimeCall, runtimeCall2, whichConstructor } from "../adapters/apply.j
 import { deviceCall } from "../adapters/device.js";
 import { valueCall } from "./closure.js";
 import { type ExpressionId, invoke, load, reference, typeValue } from "../frame/expression.js";
+import { giveFrame } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { libraryCall } from "../adapters/library.js";
 import type { Link } from "../frame/link.js";
@@ -88,7 +89,8 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
         inputs.append(passed(frame, source, value, row.type, row.content));
         changes.append(row.content.mutable() ? 1 : 0);
     }
-    const given = apart(frame, inputs, changes);
+    let given = apart(frame, inputs, changes);
+    giveFrame(frame, source, operation, given);
     return invoke(frame.link.tree, callee, given);
 }
 

@@ -1,8 +1,6 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Verified } from "@core/bodies/verified";
-import type { Slot } from "@core/storage/slot";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { type Kind, kindArray, kindAsyncSequence, kindAtomic, kindBoolean, kindCallable, kindGuard, kindInterface, kindList, kindMap, kindMutex,
     kindSequence, kindSet, kindShared, kindTask, kindVoid, kindWeak } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -267,22 +265,6 @@ export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): 
     return reference(link.tree, binding);
 }
 
-// Which loans the fields of a frame have. They are parameters of its struct.
-export class Loans {
-    reads: boolean;
-    changes: boolean;
-
-    constructor() {
-        this.reads = false;
-        this.changes = false;
-    }
-
-    add(this: mut<Loans>, link: Link, slot: Slot): void {
-        if (readsLoans(link, slot.type) || (!slot.content.owned() && !slot.content.mutable())) this.reads = true;
-        if (changesLoans(link, slot.type) || (!slot.content.owned() && slot.content.mutable())) this.changes = true;
-    }
-}
-
 // The type of the frame of a body as everything outside of it writes it: load_frame, or load_frame[ImmUnsafeAnyOrigin].
 export function frameType(link: mut<Link>, body: uint32): Id<Type> {
     const position = link.names.frames.number(body, link.gpu.host) - 1;
@@ -291,33 +273,16 @@ export function frameType(link: mut<Link>, body: uint32): Id<Type> {
 
 export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
     const binding = link.frameAt(position);
-    const form = link.names.frames.row(position);
+    const body = link.names.frames.row(position).body;
     let inputs = new IdList<Type>();
-    const loans = loansOf(link, form.body);
-    if (loans.reads) {
+    if (link.layout.frameReads(body)) {
         const reads = origin(link, false);
         inputs.append(reads);
     }
-    if (loans.changes) {
+    if (link.layout.frameChanges(body)) {
         const changes = origin(link, true);
         inputs.append(changes);
     }
     const run = link.tree.types.run(inputs);
     return link.tree.types.add(new Type(binding, run));
-}
-
-// A frame has the parameters for every loan of its body, also for one that is no field.
-export function loansOf(link: Link, body: uint32): Loans {
-    const code: borrow<Verified> = link.layout.bodies.code(link.program, body);
-    let loans = new Loans();
-    for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) loans.add(link, code.body.slot(new Id<Slot>(position)));
-    // Its first field is the result or an item.
-    const inner = link.program.types.argument(link.layout.result(link.program, body), 0);
-    loans.reads = loans.reads || readsLoans(link, inner);
-    loans.changes = loans.changes || changesLoans(link, inner);
-    if (code.body.captures.count !== 0) {
-        loans.reads = true;
-        loans.changes = true;
-    }
-    return move(loans);
 }

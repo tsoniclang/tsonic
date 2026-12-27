@@ -14,11 +14,11 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression, ListLiteral, Load, Member, Reference } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js";
-import { type Statement, Variable } from "../../tree/statement.js";
+import { Evaluate, Protect, type Statement, Variable } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
-import { type ExpressionId, load, member, method0, reference, temporaryName } from "./expression.js";
+import { type ExpressionId, load, member, method0, reference, take, temporaryName } from "./expression.js";
 import { FrameFields } from "../slots/field.js";
 import type { Link } from "./link.js";
 
@@ -134,6 +134,7 @@ export class Frame {
     // A text can be lent in several branches. Its String has one place in the enclosing body.
     private texts: PairIndex;
     private first: IdList<Statement>;
+    private cells: IdList<Statement>;
     // Where the statements and the open expressions of each open block begin.
     private starts: Uint32Vector;
     private bases: Uint32Vector;
@@ -162,6 +163,7 @@ export class Frame {
         this.statements = new IdList<Statement>();
         this.texts = new PairIndex();
         this.first = new IdList<Statement>();
+        this.cells = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
         this.bases = new Uint32Vector(0xffff_ffff);
         this.open = createList<Open>();
@@ -389,11 +391,26 @@ export class Frame {
         return this.cut(start);
     }
 
+    // The sequence or task keeps an erased address. Give the native
+    // storage shell a visible last use after every possible handle end.
+    retainCell(this: mut<Frame>, slot: ExpressionId): void {
+        this.requireEnclosing(slot);
+        if (this.suspends()) return;
+        const shell = take(this.link.tree, slot);
+        this.cells.append(this.link.tree.addStatement(new Evaluate(shell, false)));
+    }
+
     // The statements of a body that is complete.
     finish(this: mut<Frame>): Block {
         if (this.starts.count() !== 0 || rowCount(this.open) !== 0) throw new Error("The body is not complete");
         if (this.first.count() === 0) return this.link.tree.block(this.statements);
-        for (let i: uint32 = 0; i < this.statements.count(); i += 1) this.first.append(this.statements.at(i));
+        if (this.cells.count() !== 0) {
+            const body = this.link.tree.block(this.statements);
+            const cells = this.link.tree.block(this.cells);
+            this.first.append(this.link.tree.addStatement(new Protect(body, null, cells)));
+        } else {
+            for (let i: uint32 = 0; i < this.statements.count(); i += 1) this.first.append(this.statements.at(i));
+        }
         return this.link.tree.block(this.first);
     }
 }
