@@ -15,6 +15,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | layout/counts | local and shared-memory representations | thread rights |
 | emit/frame/closed | the program, and the answers about its closed types | |
 | emit/operations/build | objects, arrays, and which file builds the other values | |
+| emit/operations/growth | index P0 prefix links per body and consume the prepared suffix at Replace | permission to reuse |
 | emit/slots/literal | initial fields of an incomplete object | order of first stores |
 | emit/values/array | an array or a list from its elements, an array with the zero value of its type | |
 | emit/operations/list | the operations of a list ([section 6](#6-lists-and-slices)) | how a list is released |
@@ -143,9 +144,11 @@ Use a pre-removal length for presence. Never test a nullable payload. Shrink by 
 
 At each Write read P0 `prefix(write)` by `step`. Use `Direct` or the selected `Arm` store. Keep the chosen payload, marks, operand order, snapshots and claims through calls and waits. Do not search neighboring rows.
 
-For `s = s + (p ? part() : ".")` use an engine string. Save the suffix. With `canGive` emit `s += suffix` at Replace for a local, using the saved base and key for a place. A failing `part()` leaves the old string in the catch. Keep string storage and concatenation native.
+For `s = s + (p ? part() : ".")` use an engine string. Save the suffix. With `canGive` keep the native `s = s + suffix` at Replace for a local, using the saved base and key for a place. JS strings are immutable. A Copy already shares the prefix, and the engine can use its ordinary concatenation without a second spelling. A failing `part()` leaves the old string in the catch. Keep string storage and concatenation native.
 
-For `xs = [...xs, f()]` prepare the item before reuse. With `canGive`, grow the unique buffer at Replace. An owned private array can use `xs.push(item)`. For bytes write `xs.data[xs.count++] = item` after reserving room. Where storage is shared or uniqueness is unproved, copy once into private storage and retain that storage for subsequent growth. Preserve existing views. Never derive uniqueness from `canGive` alone.
+For `xs = [...xs, f()]` index the supplying append by operation id. When it can give, consume the full view at that step but omit copying its elements. The literal now holds only the prepared suffix. Later fills, other spreads and their ownership work stay in order. A mixed choice remembers whether its selected arm gave. Never repeat the test. At Replace transfer that suffix once to the original list and keep its occupied place, including any enclosing tag. Only the matching end and installation become this in-place update. Preserve flag changes. Use array push or the native bulk append and geometric byte growth.
+
+JS list owners have private outer storage. Construction creates it, a list copy duplicates it, moves transfer it, and native boundaries copy or transfer the storage. Element claims can still be shared. P0 rules out live views at Replace. If storage can be shared, take one private copy and retain that storage until shared again. Permission alone does not prove uniqueness.
 
 Respect P0 “Capacity and cost”. Use engine array growth and geometric byte capacity on reuse. For a fresh controlled literal beginning with its only spread, allocate exactly prefix count plus supplied extra. Keep any other copy, count check, claim and end at its specified step. Publish at `Install`.
 
