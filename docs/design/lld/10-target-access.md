@@ -32,6 +32,8 @@ Never execute an invalid unchecked address in a release comparison.
 Route AttributePlace by its subject. Function and Method name generated
 methods. Class and Record name layout types. Field names its member,
 Constructor the construction entry and Parameter the selected input.
+A structural alias has no distinct CLR declaration. Use the deprecation
+comment below or refuse a marker that requires one.
 Use member and parameter positions before layout sharing. Refuse an
 unrepresentable destination at the marker site.
 
@@ -67,7 +69,14 @@ source class represented by a struct.
 Use the marker identity and the supplied ordered arguments. Keep
 the argument sites and names of named constants. For
 `attr(deprecated("old"))` use `[Obsolete("old")]` on the selected
-declaration alone. No target overload search. The C# reader retains the assembly
+declaration alone. A managed caller sees an exported wrapper, a public
+record or handle, and projected properties. Preserve the same deprecation
+on each exposed counterpart by closed method or type and field position.
+A re-export keeps it. Equal spellings and equal structural layouts do not
+transfer it. A CLR client must see the message on the selected member and
+no warning on an unrelated one. Implementation hints and native symbols
+belong to the implementation and the ABI stub respectively.
+No target overload search. The C# reader retains the assembly
 and declaring type, constructor signature, attribute destinations, multiplicity,
 writable named arguments and their types. Resolve through provider references.
 Use the shared typed constant arguments and emit fully qualified C# metadata,
@@ -83,6 +92,9 @@ short name. Preserve demand through trimming for the explicitly exposed
 declaration. Check type and field attributes in assembly metadata, conflicting
 applications, repeated closed generic instantiations, foreign libraries,
 unrepresentable placements and absence of runtime attribute calls.
+Compile a client and read its method, type and property metadata.
+For a property-only marker check a scalar write and read, a mutable
+borrow and a conflict with a field-only marker in both orders.
 
 ## 3. CPU vectors
 
