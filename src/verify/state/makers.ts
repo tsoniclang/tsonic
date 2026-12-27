@@ -36,7 +36,10 @@ export class Makers {
 
     broken(this: mut<Makers>, cell: RegionId, operation: uint32, entry: Entry): void {
         const key = this.key(entry);
-        const maker = this.known.lookup(cell.position, key);
+        // A parent grant can break in its original temporary, before
+        // any transfer has copied a witness into this holder.
+        const grant = entry.status.grant;
+        const maker = this.known.lookup(cell.position, key) ?? (grant === null ? null : grant.position);
         if (maker !== null) this.cuts.record(cell.position, operation, maker);
     }
 

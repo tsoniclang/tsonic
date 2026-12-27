@@ -178,8 +178,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const inputCount = this.inputs.of(operation).count();
         for (let position: uint32 = 0; position < inputCount; position += 1) {
             const input = this.inputs.of(operation).at(position);
-            if (!input.taken || this.ledger.storage.bare(input.slot)) continue;
-            if (transfers && this.blame.recording.findings) {
+            if ((!input.taken && !is<Call>(op)) || this.ledger.storage.bare(input.slot)) continue;
+            if (input.taken && transfers && this.blame.recording.findings) {
                 const refusal = handoff(this.ledger, held, input.slot, operation);
                 if (refusal !== null) { this.blame.add(refusal); this.refused = true; }
             }
@@ -188,11 +188,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
         for (let position: uint32 = 0; position < inputCount; position += 1) {
             const input = this.inputs.of(operation).at(position);
-            if (input.taken && this.ledger.waits(input.slot)) this.start(held, position, operation);
+            if ((input.taken || is<Call>(op)) && this.ledger.waits(input.slot)) this.start(held, position, operation, is<Call>(op));
         }
     }
 
-    private start(this: mut<Loans>, held: mut<Lending>, first: uint32, operation: OperationId): void {
+    private start(this: mut<Loans>, held: mut<Lending>, first: uint32, operation: OperationId, call: boolean): void {
         const inputCount = this.inputs.of(operation).count();
         const slot = this.inputs.of(operation).at(first).slot;
         const by = this.scopes.filler(slot);
@@ -201,7 +201,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.blame.certain(this.ledger, issueLOAN02, by);
         for (let position: uint32 = 0; position < inputCount; position += 1) {
             const input = this.inputs.of(operation).at(position);
-            if (position === first || !input.taken || this.ledger.storage.bare(input.slot)) continue;
+            if (position === first || (!input.taken && !call) || this.ledger.storage.bare(input.slot)) continue;
             const cells = this.ledger.storage.ofSlot(input.slot);
             // One that was made before is broken by `by`.
             this.useAll(held, cells, operation);
