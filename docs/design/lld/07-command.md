@@ -191,8 +191,12 @@ targets. They select project frameworks and symbols without a build.
 Imported hooks may run. Skip package asset resolution. Never refresh input data. Local C# compiles alongside
 the generated sources. Never ask for a prior assembly for those sources.
 
-Before accepting package assets, compare the evaluated direct PackageReference
+Before accepting package assets, compare only project-declared PackageReference
 names and version requirements with the selected framework's restore record.
+Exclude SDK additions from this comparison in both hosts. For example,
+`PublishAot` restores Microsoft.DotNet.ILCompiler and Microsoft.NET.ILLink.Tasks
+with `autoReferenced: true` even in a project with no PackageReference.
+Keep the full graph for compile and runtime assets.
 Compare numeric components without leading zeroes and ignore build metadata after `+`.
 Reject additions, removals or changed requirements. For example, changing
 P from 1.0.0 to 2.0.0 invalidates the record even if P still has a DLL.
