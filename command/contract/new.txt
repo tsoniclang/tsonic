@@ -44,7 +44,19 @@ $ build
 > Start it with x.
 = 0
 
-== new makes a library
+== new rejects invalid names without writing and then makes a library
+$ new --library tsonic:demo
+! Names that begin with tsonic belong to no library.
+= 2
+- tsonic.json
+- tsconfig.json
+- src
+$ new --library ./bad
+! The name of a library cannot begin like a path.
+= 2
+- tsonic.json
+- tsconfig.json
+- src
 $ new --library node:
 > Wrote tsonic.json
 > Wrote src/index.ts

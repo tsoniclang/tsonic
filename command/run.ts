@@ -20,7 +20,7 @@ import { Sources, isFile, shown } from "./package/sources";
 import { Collecting } from "./project/collect";
 import { Plan } from "./project/plan";
 import { Fields } from "./settings/fields";
-import { Settings, noFields, readSettings, settingsName } from "./settings/package";
+import { Settings, libraryNameIssue, noFields, readSettings, settingsName } from "./settings/package";
 import { Span, TextValue, Wrong } from "./settings/value";
 import type { Target } from "./target";
 
@@ -83,9 +83,12 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
     const folder = cwd();
     if (!isFile(join(folder, settingsName))) {
         const library = request.library;
-        if (library !== null && !plainName(library)) {
-            complain("The name of a library has letters, digits and - _ . : / @.");
-            return misused;
+        if (library !== null) {
+            const reason = plainName(library) ? libraryNameIssue(library) : "The name of a library has letters, digits and - _ . : / @.";
+            if (reason !== null) {
+                complain(reason);
+                return misused;
+            }
         }
         const created = newPackage(folder, target.name(), library);
         if (created.written.count === 0) {
