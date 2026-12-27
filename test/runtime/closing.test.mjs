@@ -365,10 +365,11 @@ class Probe : AsyncIterator<int>
         var p = new Probe { failWait = wait, failEnd = end };
         var cursor = p.Start();
         var host = new Execution<int,PlainItems<int>>();
-        if (cursor.Take().Next(host, out var reply) != null || reply.Item != 11) throw new Exception("ready");
-        var rest = reply.Rest;
-        var pending = rest.Take().Next(host, out reply);
-        if (pending == null || pending.IsCompleted || reply.More) throw new Exception("pending");
+        var moves = cursor.Moves!;
+        if (!moves.Step(out var item, out bool waiting) || waiting || item != 11) throw new Exception("ready");
+        if (moves.Step(out item, out waiting) || !waiting) throw new Exception("pending");
+        var pending = new Advance<int>(host, cursor.Take(), moves, moves);
+        if (cursor.Live || pending.IsCompleted) throw new Exception("owner");
         var task = host.Attach(Read(pending));
         try { task.End(); if (wait || end) throw new Exception("lost close error"); }
         catch (Fault error) when (error.Message == (end ? "end" : "wait") && (wait || end)) {}

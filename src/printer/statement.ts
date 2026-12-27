@@ -87,6 +87,22 @@ function synchronous(value: RequestItem, iterator: boolean): string {
         `else more${id} = ${cursor}.MoveNext(out turn${id});`;
 }
 
+function asynchronous(value: RequestItem): string {
+    const id = value.result;
+    const cursor = `v${value.cursor}`;
+    const move = `pendingMove${id}`;
+    const reader = `moves${id}`;
+    return `Turn<${value.item}> turn${id} = default; Advance<${value.item}>? ${move} = null; ` +
+        `if (${cursor}.Moves is { } ${reader}) { bool live${id} = false; try { ` +
+        `bool more${id} = ${reader}.Step(out var item${id}, out var pending${id}); ` +
+        `live${id} = more${id} || pending${id}; ` +
+        `if (more${id}) turn${id} = new(${cursor}.Take(), item${id}); ` +
+        `if (pending${id}) ${move} = new(this, ${cursor}.Take(), ${reader}, ${reader}); ` +
+        `} finally { if (!live${id}) ${cursor}.Forget(); } } ` +
+        `else ${move} = ${cursor}.Take().Next(this, out turn${id}); ` +
+        `if (${move} != null) ${enterWait}turn${id} = await ${move};`;
+}
+
 function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem | Round): string {
     const target = value.result;
     const turn = `turn${target}`;
@@ -98,11 +114,7 @@ function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem | Roun
         return value.waits ? `if (!${turn}.More) {${done}` : `if (!more${target}) {${done}`;
     }
     const cursor = `v${value.cursor}`;
-    if (is<RequestItem>(value)) {
-        if (!value.waits) return synchronous(value, row.iterator && !row.asyncIterator);
-        return `Turn<${value.item}> ${turn}; var pendingMove${target} = ${cursor}.Take().Next(this, out ${turn}); ` +
-            `if (pendingMove${target} != null) ${enterWait}${turn} = await pendingMove${target};`;
-    }
+    if (is<RequestItem>(value)) return value.waits ? asynchronous(value) : synchronous(value, row.iterator && !row.asyncIterator);
     const item = value.waits ? turn + ".Item" : turn;
     const take = value.install ? `v${target}.Set(${item});` : `v${target} = ${item};`;
     if (value.walk) return "";

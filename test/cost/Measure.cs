@@ -30,6 +30,9 @@ internal static partial class Measure
         "caught" => (1.50, "The fault owns its message through each catch read and release."),
         "floatText" => (1.50, "Check the shortest digits for exponent conversion and return an owned text."),
         "items" => (1.40, "Restore the cursor only after Current succeeds and consume it on failure."),
+        "passed" or "stored" => (1.20, "Resolve the movable cursor's reader on each request and consume it on failure."),
+        "asyncWaiting" => (1.60, "Transfer the cursor to each pending move and close through the producer's actual wait."),
+        "bodyWaiting" => (1.60, "Restore the movable cursor after delivery and keep it separate from the body's outstanding wait."),
         "labelledBreak" => (2.95, "Copy and end one strong claim per row. Hand uses a CLR reference. See countedBreak for the same claim."),
         "cuts" => (3.00, "Two positions retain and release the source and the slice validates both positions. Hand uses integer offsets."),
         _ => (1.10, "")
@@ -39,7 +42,14 @@ internal static partial class Measure
         where T : IEquatable<T>
     {
         var (limit, reason) = Budget(name);
-        if (!(limit >= 1 && limit <= (name == "cuts" ? 3.00 : name == "labelledBreak" ? 2.95 : 1.50)) || (limit > 1.10 && string.IsNullOrWhiteSpace(reason)))
+        double ceiling = name switch
+        {
+            "cuts" => 3.00,
+            "labelledBreak" => 2.95,
+            "asyncWaiting" or "bodyWaiting" => 1.60,
+            _ => 1.50
+        };
+        if (!(limit >= 1 && limit <= ceiling) || (limit > 1.10 && string.IsNullOrWhiteSpace(reason)))
             throw new ArgumentException(name + " has an invalid budget");
         T expected = hand();
         if (!expected.Equals(generated())) throw new Exception(name + " disagrees with handwritten C#");

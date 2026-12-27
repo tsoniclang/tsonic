@@ -83,11 +83,36 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : unmanaged
     protected abstract IAsyncEnumerator<T> Produce();
     internal Cursor<T> Start() => new(this);
 
-    public void Request()
+    private ValueTask<bool> BeginMove()
     {
         if (reading) throw new InvalidOperationException("Overlapping advance");
         iterator ??= Produce();
-        move = iterator.MoveNextAsync();
+        return iterator.MoveNextAsync();
+    }
+
+    private bool Result(ValueTask<bool> next, out T item)
+    {
+        bool more = next.GetAwaiter().GetResult();
+        item = more ? iterator!.Current : default;
+        return more;
+    }
+
+    // A native request takes the answer now or leaves the one move
+    // with this producer for its pending gate or close.
+    internal bool Step(out T item, out bool pending)
+    {
+        var next = BeginMove();
+        pending = !next.IsCompleted;
+        if (!pending) return Result(next, out item);
+        move = next;
+        reading = true;
+        item = default;
+        return false;
+    }
+
+    public void Request()
+    {
+        move = BeginMove();
         reading = true;
     }
 
@@ -95,9 +120,7 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : unmanaged
     {
         if (!reading || !move.IsCompleted) throw new InvalidOperationException("No completed move");
         reading = false;
-        bool more = move.GetAwaiter().GetResult();
-        item = more ? iterator!.Current : default;
-        return more;
+        return Result(move, out item);
     }
 
     void Source<T>.Close() => Close();

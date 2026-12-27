@@ -468,6 +468,10 @@ async function* wait(n: owned<int32>): AsyncSequence<int32> {
     yield n;
     yield await tick();
 }
+async function* failing(): AsyncSequence<int32> {
+    yield await tick();
+    throw new Error("request");
+}
 async function* guarded(): AsyncSequence<int32> {
     try { yield 7; throw new Error("next"); }
     catch (e) { yield 8; }
@@ -479,6 +483,10 @@ export async function main(): Task<void> {
     for await (const n of wait(3)) sum = sum * 10 + n;
     for await (const n of guarded()) sum = sum * 10 + n;
     if (sum !== 123678) throw new Error("delivery");
+    try {
+        for await (const n of failing()) sum += n;
+        throw new Error("missing");
+    } catch (e) { if (e.message !== "request" || sum !== 123684) throw move(e); }
     for await (const s of ownedItems()) {
         if (s !== "a") throw new Error("owner");
         break;
@@ -490,6 +498,8 @@ export async function main(): Task<void> {
     assert.match(code, /IAsyncEnumerator<int> Produce\(/);
     assert.match(code, /: Producer<int,/);
     assert.match(code, /: Producer<Text,/);
+    assert.match(code, /\.Moves is \{ \} moves\d+/);
+    assert.match(code, /moves\d+\.Step\(out var item\d+, out var pending\d+\)/);
     assert.match(code, /\.Next\(this, out /);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });

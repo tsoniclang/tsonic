@@ -213,6 +213,8 @@ internal struct Cursor<T> where T : unmanaged
 
     internal Turn<T> Next() => MoveNext(out var item) ? new(Take(), item) : default;
 
+    internal readonly AsyncIterator<T>? Moves => Source as AsyncIterator<T>;
+
     internal Advance<T>? Next(Flow owner, out Turn<T> reply)
     {
         var source = Begin();
