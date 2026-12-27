@@ -1,6 +1,9 @@
 # Measurements
 
-These measurements answer three questions before the design is written: whether the backend can write C# source instead of IL, where the memory of owned values lies, and how an error leaves a function.
+Sections 1–15 record early experiments with C# source, storage and failure.
+The final two sections record later Linux trials on other builds. The
+numbers describe those trials only. Use the [current rules for measuring
+generated code](lld/08-tests.md#6-cost) to check a release.
 
 ## 1. How it was measured
 
@@ -17,7 +20,7 @@ The former design wrote IL, because C# refuses a reference to a value that holds
 
 | Form | In C# |
 | --- | --- |
-| a reference to a value that holds references | a pointer to the `ref struct`: `View*`. The warning CS8500 is switched off. A `ref struct` lies only on the stack, and the stack does not move, so the address stays right. Or a `ref byte` with `Unsafe.As`. |
+| a reference to a value that holds references | a pointer to the `ref struct`: `View*`. The warning CS8500 is switched off. The sample kept the value in a live stack frame for the complete access. Or a `ref byte` with `Unsafe.As`. |
 | an array in place of such values | a struct with one field for each element, and pointer arithmetic from the first |
 | a returned reference that C# cannot follow | `Unsafe.AsRef` takes a `scoped` reference and gives one without this limit. A `ref struct` or a `Span` is read through its own address: `*&v`. |
 
@@ -48,7 +51,10 @@ A program runs 300 rounds. Each round makes garbage of changing sizes and forces
 
 All results were right. The array moved in all 300 rounds. A plain address into it was wrong after the collection in all 300 rounds.
 
-So a plain address may point to the stack and to native memory. It must never point into an object of the collector that is not pinned.
+A raw address needs a live, stable location through its last use. The
+collector can move the referent of a stack-held reference. The experiment
+gives no permission to use that address after a move, after the frame
+ends or across a wait. Apply [part 3 §3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets).
 
 An async function has no fixed stack. After a wait its locals have another address, and references are lost. The [specification of runtime async](https://github.com/dotnet/runtime/blob/main/docs/design/specs/runtime-async.md) says this for by-reference variables. A value that is lent across a wait needs a cell outside the function.
 
@@ -336,7 +342,7 @@ A file of 96,007 lines with 3,000 functions, each with a list, a loop, checks, a
 - Comparison with IL. Every form of the trial can be written in C#, so there was nothing to compare.
 - Other platforms than Linux x64.
 
-## 14. Synchronous producer choice
+## 16. Synchronous producer choice
 
 One isolated .NET 11.0.0 JIT probe on Linux x64 used
 SDK 11.0.100, optimization on, `runtime-async=on`, tiered compilation off,
@@ -353,13 +359,17 @@ ticks with `Stopwatch` and allocated bytes on the calling thread.
 The first loop used a dynamic method with `call` to the generated iterator
 methods to exclude interface dispatch. The second loop used the backend's
 `Execution`, `Gate` and `Job` with a single current item. The cursor took
-11.54 times as long, above the 1.5 selection threshold. Use native iteration
-for synchronous producers wherever C# permits it. The probe isolates the
+11.54 times as long. The checked close and failure routes determine whether
+[part 5](lld/05-tasks-and-threads.md) allows native iteration. The probe isolates the
 resumption cost. It does not measure the shared cursor wrapper, generated
 clients, other processors or NativeAOT. Repeat the comparison in the
 scheduled cost round before drawing deployment conclusions.
 
 ## C# safety and native storage, Linux x64
+
+This section preserves the observations recorded through `726caf4`.
+“Current” in its table refers to the second sample. Neither its counts
+nor its self-build certify a later compiler.
 
 The .NET 11 JIT and NativeAOT both compile the simple forwarded store
 and the direct store to the same five bytes. An unsigned guard followed
@@ -374,8 +384,9 @@ A 64-int managed array and a 128-unit managed string each allocate 280
 managed bytes per trial. The three-int managed object allocates 32.
 A warmed pool allocated zero in this probe but retained the buffer after
 return. Keep native ownership and synchronous spans over bounded windows.
-The UTF-8 reader caps its window by the remaining input and four bytes.
-The writer reserves the sum of the encoded widths before writing.
+That reader capped its window at four bytes. The current reader
+uses bounded spans, retries an incomplete scalar at the next boundary
+and rejects malformed input. The writer reserves the encoded byte count.
 
 The comparison uses the archived Linux sample at a26fbfb for generated
 source counts. This is a shape comparison across selections, including
