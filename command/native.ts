@@ -140,6 +140,6 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         try { providers.dependencies(output); }
         catch (error) { output.refuse("CSHARP_LINK", error.message); return null; }
     }
-    checks.include(providers.compile, plan.output, output);
+    for (const scope of providers.parts) checks.include(scope.value, plan.output, output);
     return move(checks);
 }

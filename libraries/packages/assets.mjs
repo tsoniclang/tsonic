@@ -17,9 +17,9 @@ export function digest(bytes) {
 
 export function evaluated(project, framework) {
     const text = execFileSync("dotnet", ["msbuild", resolve(project), "-nologo", "-m:1",
-        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences",
+        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects",
         "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent",
-        "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants",
+        "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants",
         ...(framework ? ["-p:TargetFramework=" + framework] : [])], {
         cwd:dirname(project), timeout:30000, encoding:"utf8", maxBuffer:67108864,
         stdio:["ignore","pipe","pipe"], env:{...process.env, DOTNET_NOLOGO:"1"}
@@ -32,6 +32,19 @@ export function evaluated(project, framework) {
         p.AllowUnsafeBlocks, p.Features, join(dirname(resolve(project)), "node_modules"), text, ...Items.Compile.map(row => row.FullPath), "",
         ...Items._MSBuildProjectReferenceExistent.filter(row => row.ReferenceOutputAssembly?.toLowerCase() !== "false")
             .flatMap(row => [row.FullPath, row.NearestTargetFramework ?? ""])];
+}
+
+export function projectImage(evaluation) {
+    const {Properties:p, Items} = JSON.parse(evaluation);
+    const project = p.MSBuildProjectFullPath;
+    const image = statSync(p.TargetPath,{throwIfNoEntry:false});
+    const inputs = [project,...p.MSBuildAllProjects.split(";").filter(Boolean),
+        ...Items.Compile.map(row=>row.FullPath)];
+    if (!image?.isFile() || inputs.some(path => {
+        const source = statSync(resolve(dirname(project),path),{throwIfNoEntry:false});
+        return !source || source.mtimeMs > image.mtimeMs;
+    })) throw Error("Missing or stale " + p.TargetPath + ". Run dotnet build '" + project.replaceAll("'", "'\\''") + "' -c Release");
+    return p.TargetPath;
 }
 
 export function pack(root, version, target) {

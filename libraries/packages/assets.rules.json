@@ -4,6 +4,7 @@
     "image": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{},{}]},
     "digest": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{"escapes":"no"}]},
     "evaluated": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{},{}]},
+    "projectImage": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{}]},
     "pack": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{},{},{}]},
     "assets": {"fails":true,"reenters":false,"thread":"program","requires":"nothing","inputs":[{},{}]}
 }

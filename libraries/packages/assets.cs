@@ -35,9 +35,9 @@ public static class backend_libraries_packages_assets
             WorkingDirectory = Path.GetDirectoryName(project)!,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
-                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences",
+                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects",
                 "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent",
-                "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants" }
+                "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants" }
         };
         if (framework.Length != 0) start.ArgumentList.Add("-p:TargetFramework=" + framework);
         start.Environment["DOTNET_NOLOGO"] = "1";
@@ -71,6 +71,23 @@ public static class backend_libraries_packages_assets
                     !string.Equals(flag.GetString(), "false", StringComparison.OrdinalIgnoreCase))
                 .SelectMany(row => new[] { Name(row, "FullPath"),
                     row.TryGetProperty("NearestTargetFramework", out var nearest) ? nearest.GetString() ?? "" : "" })];
+    }
+
+    public static string projectImage(string evaluation)
+    {
+        using var doc = JsonDocument.Parse(evaluation);
+        var root = doc.RootElement;
+        var props = root.GetProperty("Properties");
+        string project = Name(props, "MSBuildProjectFullPath");
+        string path = Name(props, "TargetPath");
+        var inputs = Name(props, "MSBuildAllProjects").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Append(project).Concat(root.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(x => Name(x, "FullPath")));
+        var image = new FileInfo(path);
+        if (!image.Exists || inputs.Any(input => {
+            var source = new FileInfo(Path.GetFullPath(input, Path.GetDirectoryName(project)!));
+            return !source.Exists || source.LastWriteTimeUtc > image.LastWriteTimeUtc;
+        })) throw new IOException("Missing or stale " + path + ". Run dotnet build '" + project.Replace("'", "'\\''") + "' -c Release");
+        return path;
     }
 
     static string RunReader(string folder, IEnumerable<string> arguments, string? input)

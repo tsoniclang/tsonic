@@ -4,8 +4,9 @@ import { holds, within } from "@command/settings/paths";
 import { jsonOf } from "@command/package/metadata";
 import type { Output } from "@command/output/output";
 import { readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { content } from "../libraries/packages/digest";
+import { projectImage } from "../libraries/packages/assets";
 import { Inputs } from "../libraries/packages/record";
 import { Native } from "../libraries/native";
 import { listed, quoted } from "@command/output/json";
@@ -15,12 +16,12 @@ import { projectsAt } from "./setup";
 // resolve npm names a second time or guess the package from its directory.
 export class Providers {
     roots: string[];
-    compile: string[];
     evaluations: string[];
     private pending: ProjectReference[];
     private paths: Map<string, string>;
     private packages: Map<string, string>;
-    private projects: Set<string>;
+    parts: Map<string, string[]>;
+    private suppliers: Set<string>;
     sdk: Project | null;
     private restored: Inputs | null;
     sources: Native;
@@ -28,19 +29,19 @@ export class Providers {
 
     constructor() {
         this.roots = [];
-        this.compile = [];
         this.evaluations = [];
         this.pending = [];
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
-        this.projects = new Set<string>();
+        this.parts = new Map<string, string[]>();
+        this.suppliers = new Set<string>();
         this.sdk = null;
         this.restored = null;
         this.sources = new Native();
         this.identities = new Map<string, string>();
     }
 
-    private scope(this: mut<Providers>, project: string, result: Project, references: ProjectReference[], files: string[]): void {
+    private scope(this: mut<Providers>, project: string, result: Project, references: ProjectReference[], files: owned<string[]>): void {
         let edges: string[] = [];
         for (const edge of references) {
             const target = realpathSync(edge.path);
@@ -48,23 +49,46 @@ export class Providers {
             edges.add(quoted(edge.framework + ":" + target));
         }
         let inputs: string[] = [];
-        for (const path of files) inputs.add(quoted(realpathSync(path)));
+        for (const path of files) {
+            inputs.add(quoted(realpathSync(path)));
+        }
+        this.parts.set(project, move(files));
         this.evaluations.add(`{"path":${quoted(project)},"references":${listed(edges)},"files":${listed(inputs)},"sdk":${result.evaluation}}`);
     }
 
-    dependencies(this: mut<Providers>, output: mut<Output>): void {
+    private sourceProject(project: string): boolean {
+        const folder = dirname(project);
+        for (const root of this.roots) if (folder === root) return true;
+        return false;
+    }
+
+    private expand(this: mut<Providers>, metadata: boolean): string[] {
+        let images: string[] = [];
         for (let i: uint32 = 0; i < this.pending.count; i += 1) {
             const edge = this.pending[i];
             const project = edge.path;
             const key = edge.framework + ":" + project;
-            if (!this.projects.add(key)) continue;
-            let parts: string[] = [];
+            if (this.parts.has(key)) continue;
+            let files: string[] = [];
             let references: ProjectReference[] = [];
-            const provider = selectedPack(project, parts, references, edge.framework);
-            this.scope(key, provider, references, parts);
-            for (const part of parts) this.compile.add(part);
-            output.uses(project);
+            const selected = selectedPack(project, files, references, edge.framework);
+            if (metadata && !this.sourceProject(project)) images.add(projectImage(selected.evaluation));
+            this.scope(key, selected, references, move(files));
         }
+        return move(images);
+    }
+
+    imports(this: mut<Providers>, inputs: mut<Inputs>): void {
+        for (const edge of this.pending) {
+            if (!inputs.projects.has(edge.path)) throw new Error("Missing " + edge.path + " in " + inputs.manifest + ". Run dotnet restore");
+        }
+        const images = this.expand(true);
+        for (const path of images) inputs.files.add(path);
+    }
+
+    dependencies(this: mut<Providers>, output: mut<Output>): void {
+        this.expand(false);
+        for (const edge of this.pending) output.uses(edge.path);
     }
 
     select(this: mut<Providers>, project: string): string {
@@ -75,9 +99,7 @@ export class Providers {
         const selected = selectedPack(project, parts, references, null);
         if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
         const path = realpathSync(project);
-        this.projects.add(targetFramework + ":" + path);
-        this.scope(targetFramework + ":" + path, selected, references, parts);
-        for (const part of parts) this.compile.add(part);
+        this.scope(targetFramework + ":" + path, selected, references, move(parts));
         this.sdk = selected;
         return selected.root;
     }
@@ -131,29 +153,31 @@ export class Providers {
         const manifest = join(folder, "package.json");
         const packageInfo = jsonOf(readFileSync(manifest, "utf8"));
         const name = packageInfo.text("name") + "@" + packageInfo.text("version");
-        if (this.projects.add(targetFramework + ":" + project)) {
+        if (this.suppliers.add(project)) {
             this.check(app, project, output);
-            let parts: string[] = [];
-            let references: ProjectReference[] = [];
-            const provider = selectedPack(project, parts, references, null);
-            this.scope(targetFramework + ":" + project, provider, references, parts);
-            for (const part of parts) {
-                this.compile.add(part);
-                this.remember(name + "/" + within(folder, part), part);
+            const key = targetFramework + ":" + project;
+            if (!this.parts.has(key)) {
+                let files: string[] = [];
+                let references: ProjectReference[] = [];
+                const provider = selectedPack(project, files, references, null);
+                this.scope(key, provider, references, move(files));
+            }
+            for (const part of this.parts[key]) {
+                remember(this.identities, name + "/" + within(folder, part), part);
             }
             output.uses(manifest);
             output.uses(project);
-            this.remember(name + "/" + within(folder, project), project);
+            remember(this.identities, name + "/" + within(folder, project), project);
         }
-        this.remember(name + "/" + within(folder, file), file);
+        remember(this.identities, name + "/" + within(folder, file), file);
         const space = this.checkNamespace(file, packageInfo.text("name"));
         this.paths.set(file, space);
         return space;
     }
+}
 
-    private remember(this: mut<Providers>, key: string, file: string): void {
-        const hash = content(readFileSync(file));
-        if (this.identities.has(key) && this.identities[key] !== hash) throw new Error("Conflicting provider inputs for " + key);
-        this.identities.set(key, hash);
-    }
+function remember(identities: mut<Map<string, string>>, key: string, file: string): void {
+    const hash = content(readFileSync(file));
+    if (identities.has(key) && identities[key] !== hash) throw new Error("Conflicting provider inputs for " + key);
+    identities.set(key, hash);
 }

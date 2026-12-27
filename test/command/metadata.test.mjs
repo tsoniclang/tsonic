@@ -411,3 +411,33 @@ export function main(): void {
 }`, 1);
     assert.match(report, /main\.ts:4:.*CSHARP_LINK.*id.*expected/);
 });
+
+test("ordinary CLR references use the selected Release image and refuse missing or stale output", () => {
+    const cwd = project({main:"src/main.ts",targets:["csharp"]});
+    const lib = join(cwd,"node_modules","lib");
+    mkdirSync(lib,{recursive:true});
+    const provider = join(lib,"Lib.csproj");
+    writeFileSync(provider,`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+<TargetFrameworks>net10.0;net11.0</TargetFrameworks><AssemblyName>Support</AssemblyName>
+<Features>updated-memory-safety-rules</Features></PropertyGroup></Project>`);
+    const source = join(lib,"Api.cs");
+    writeFileSync(source,"namespace Lib; public static class Tools { public static int Next(int n) => n + 1; }");
+    const file = join(cwd,"Example.csproj");
+    writeFileSync(file,readFileSync(file,"utf8").replace("</ItemGroup>",
+        '<ProjectReference Include="node_modules/lib/Lib.csproj"/></ItemGroup>'));
+    const options = {cwd,timeout:60000};
+    execFileSync("dotnet",["restore",file,"--source",lib],options);
+    const client = `import { Tools } from "Lib";
+export function main(): void { if (Tools.Next(4) !== 5) throw new Error("project reference"); }`;
+    const refusal = () => {
+        const message = build(cwd,client,1);
+        assert.match(message,/CSHARP_PROJECT.*Release.*net11\.0.*Support\.dll/s);
+        assert.match(message,/dotnet build .*Lib\.csproj.*-c Release/);
+    };
+    refusal();
+    execFileSync("dotnet",["build",provider,"-c","Release","-f","net11.0","--no-restore"],options);
+    build(cwd,client);
+    execFileSync("dotnet",["run","--no-restore","--project",file,"-c","Release"],options);
+    writeFileSync(source,"namespace Lib; public static class Tools {}");
+    refusal();
+});
