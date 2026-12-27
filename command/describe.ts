@@ -16,12 +16,12 @@ export class References {
     assets: string;
     constructor() { this.providers = new Providers(); this.modules = []; this.assets = ""; }
 
-    describe(this: mut<References>, question: Question, answer: mut<Answer>): void {
+    describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
         for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
         if (question.uses.count === 0 && !question.library) return;
         let path = "";
         try {
-            path = projectPath(question.folder, question.library);
+            path = projectPath(question.folder, question.library || classLibrary);
             const sdk = this.providers.select(path);
             if (question.uses.count === 0) return;
             let inputs = new Inputs(sdk, path);

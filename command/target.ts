@@ -29,19 +29,23 @@ import { configure } from "./settings";
 
 export class CSharp implements Target {
     private references: References;
+    private classLibrary: boolean;
 
-    constructor() { this.references = new References(); }
+    constructor() { this.references = new References(); this.classLibrary = false; }
 
     name(): string { return "csharp"; }
     program(): string { return identity(); }
     ending(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
-    configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void { configure(own, plan); }
+    configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void {
+        configure(own, plan);
+        this.classLibrary = plan.entries.count !== 0;
+    }
     installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
-    describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { this.references.describe(question, answer); }
+    describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { this.references.describe(question, answer, this.classLibrary); }
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (!projectReady(plan.folder, plan.entries.count !== 0, this.references.providers, output)) return;
+        if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) return;
         if (!this.references.assets.isEmpty) output.uses(this.references.assets);
         for (const module of this.references.modules) {
             for (const file of module.files) output.uses(file);

@@ -519,4 +519,9 @@ test("a missing SDK project gives the same setup with and without a CLR import",
         const report = build(cwd,prefix + "export function main(): void {}",1);
         assert.match(report,/CSHARP_PROJECT.*dotnet new console.*AllowUnsafeBlocks.*dotnet restore/s);
     }
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({name:"geometry",targets:{csharp:{exports:{"src/main.ts":["area"]}}}}));
+    for (const prefix of ["", 'import { File } from "System.IO";']) {
+        const report = build(cwd,prefix + "export function area(): int32 { return 1; }",1);
+        assert.match(report,/CSHARP_PROJECT.*dotnet new classlib.*Class1\.cs/s);
+    }
 });
