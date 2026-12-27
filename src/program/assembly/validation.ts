@@ -3,12 +3,10 @@ import { kindUnion } from "../../types/domains/domains.js";
 import { type ConditionFacts } from "../../verify/places/conditions.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
 import { TypeContents } from "../types/type-contents.js";
-import { zeros } from "../../base/identity/uint32-vector.js";
-import { type BodyForm, terminalForm } from "../../core/bodies/function.js";
-import { CaptureSlot, InputSlot, type Slot } from "../../core/storage/slot.js";
+import type { BodyForm } from "../../core/bodies/function.js";
+import type { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { retainedDuty, receiverDuty, localDuty, plainReceiver, marker } from "../../verify/checks/occupants.js";
-import { replay } from "../../verify/checks/occupancy.js";
+import { ReplayDuties } from "../../verify/checks/occupancy.js";
 import { Id } from "../../base/identity/id.js";
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
@@ -127,31 +125,26 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
     if (!validateBody(code)) return false;
     const receiver = form.receiver;
     const fields = receiver === null ? null : program.fieldsOf(code.body.slot(receiver).type);
-    const base = code.body.slotCount();
-    let duties = zeros(fields === null ? base : base + fields.count);
+    let duties = new ReplayDuties(code, form, fields === null ? 0 : fields.count);
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
             const own = field.content.owned() && !is<NoEnd>(program.cleanup(field.type));
-            duties.replace(base + i, own ? localDuty : marker);
+            duties.field(i, own);
         }
     }
     const closed = new ClosedConditions(program, contents, code);
     let narrow = false;
-    let any = false;
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-        const slot = code.body.slot(new Id<Slot>(i));
-        if (!slot.content.same(ownedPassing) || is<NoEnd>(program.cleanup(slot.type))) continue;
-        const role = slot.role;
-        const terminal = form.same(terminalForm) && is<InputSlot>(role) && role.position === 0;
-        const kept = terminal || is<CaptureSlot>(role);
-        if (receiver !== null && receiver.position === i) {
-            duties.replace(i, is<Storage>(program.cleanup(slot.type)) ? plainReceiver : receiverDuty);
-        } else duties.replace(i, kept ? retainedDuty : localDuty);
+        const id = new Id<Slot>(i);
+        const slot = code.body.slot(id);
+        if (!slot.content.same(ownedPassing)) continue;
+        const cleanup = program.cleanup(slot.type);
+        if (is<NoEnd>(cleanup)) continue;
+        duties.owner(id, is<Storage>(cleanup));
         if (!narrow && closed.narrows(slot.type)) narrow = true;
-        any = true;
     }
-    return !any || replay(code, duties, form, narrow ? closed : null);
+    return duties.replay(narrow ? closed : null);
 }
 
 export function validateProgram(program: Program): boolean {

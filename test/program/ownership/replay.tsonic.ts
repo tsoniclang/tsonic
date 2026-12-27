@@ -1,5 +1,5 @@
 import { Begin } from "../../../src/core/operations/build.js";
-import { localDuty, Occupants, receiverDuty, Rounds } from "../../../src/verify/checks/occupants.js";
+import { Occupants, Rounds } from "../../../src/verify/checks/occupants.js";
 import { type ConditionFacts } from "../../../src/verify/places/conditions.js";
 import { type Duty, dutyNothing, dutyFinish } from "../../../src/verify/state/evidence.js";
 import type { ConstantId } from "../../../src/core/storage/constant.js";
@@ -30,7 +30,7 @@ import { InputSlot, Slot } from "../../../src/core/storage/slot.js";
 import { Error, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { replay } from "../../../src/verify/checks/occupancy.js";
+import { ReplayDuties } from "../../../src/verify/checks/occupancy.js";
 import { validShortening } from "../../../src/verify/checks/evidence.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
 import { builtClear } from "../../../src/types/builtins/operations.js";
@@ -92,9 +92,10 @@ export function joined(change: string): boolean {
     observe(f, exit);
     f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, f.changes.count())));
     if (change === "other flag") f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));
-    let duties = zeros(1);
-    duties.replace(0, 1);
-    return replay(new Verified(move(body), move(f)), duties, ordinaryForm, null);
+    const code = new Verified(move(body), move(f));
+    let duties = new ReplayDuties(code, ordinaryForm, 0);
+    duties.owner(input, false);
+    return duties.replay(null);
 }
 
 // Every end can fail. Its failure route begins at the SAME suffix as
@@ -102,7 +103,6 @@ export function joined(change: string): boolean {
 export function tails(change: string): boolean {
     let rows = new BodyRows();
     let f = new Facts(releaseFailureOnly);
-    let duties = zeros(40);
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     let inputs = new IdList<Slot>();
@@ -110,7 +110,6 @@ export function tails(change: string): boolean {
     for (let i: uint32 = 0; i < 40; i += 1) {
         const slot = rows.slots.add(new Slot(new InputSlot(i), type, ownedPassing, null, scope));
         inputs.append(slot);
-        duties.replace(i, 1);
         const place = rows.places.add(new Place(slot, new Run<Step>(0, 0), type));
         const release = f.releases.add(new Release(place, type, always, false));
         const rest = i === 18 && change === "leak" ? null : head;
@@ -125,7 +124,10 @@ export function tails(change: string): boolean {
     } else start(f, new EnterBody(), new Route(new Normal(), head, new Caller(new Void())));
     const args = rows.pool.run(inputs);
     const body = new Body(move(rows), args, new Run<Slot>(0, 0), null, new Block(0, 0));
-    return replay(new Verified(move(body), move(f)), duties, ordinaryForm, null);
+    const code = new Verified(move(body), move(f));
+    let duties = new ReplayDuties(code, ordinaryForm, 0);
+    for (let i: uint32 = 0; i < 40; i += 1) duties.owner(new Id<Slot>(i), false);
+    return duties.replay(null);
 }
 
 export function shortening(change: string): boolean {
@@ -204,9 +206,9 @@ export function tested(change: string): boolean {
     arms.append(start(f, new Edge(choice, wayNo), new Route(new Normal(), last, new Caller(new Void()))));
     observe(f, arms);
     const code = new Verified(move(body), move(f));
-    let duties = zeros(3);
-    duties.replace(0, 1);
-    return replay(code, duties, ordinaryForm, new Alternatives());
+    let duties = new ReplayDuties(code, ordinaryForm, 0);
+    duties.owner(x, false);
+    return duties.replay(new Alternatives());
 }
 
 function transfer(f: mut<Facts>, op: Id<OperationRow>, at: Id<Start>, slot: Id<Slot>, put: boolean): void {
@@ -251,12 +253,13 @@ export function partial(change: string): boolean {
     const store = f.actions.add(new Action(scope, new Install(write, x, a), end, no, cuts));
     const held = start(f, new Replace(write), new Route(new Raising(x), store, new CallerError(x)));
     transfer(f, write, held, x, false);
-    let duties = zeros(4);
-    duties.replace(0, localDuty);
-    duties.replace(1, receiverDuty);
-    duties.replace(2, localDuty);
-    duties.replace(3, localDuty);
-    return replay(new Verified(move(body), move(f)), duties, constructorForm(self), null);
+    const code = new Verified(move(body), move(f));
+    let duties = new ReplayDuties(code, constructorForm(self), 2);
+    duties.owner(x, false);
+    duties.owner(self, false);
+    duties.field(0, true);
+    duties.field(1, true);
+    return duties.replay(null);
 }
 
 // Arrival pairs a,b or b,c or c,a. In each ordered pair the second

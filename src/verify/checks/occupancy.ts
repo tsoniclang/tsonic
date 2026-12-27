@@ -3,7 +3,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Edge, wayClosed, wayCompleted, wayNo, wayYes } from "../../core/bodies/edge.js";
 import { Begin, Complete, Widen } from "../../core/operations/build.js";
-import type { BodyForm } from "../../core/bodies/function.js";
+import { type BodyForm, terminalForm } from "../../core/bodies/function.js";
 import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { Action, type ActionId, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
@@ -17,12 +17,12 @@ import { type OperationId, OperationRow } from "../../core/operations/operation.
 import { Move, Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
 import { ArmStep, type Place, type Taken } from "../../core/storage/place.js";
-import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { type ConditionFacts, type Conditions, checkedConditions } from "../places/conditions.js";
 import { dutyNothing } from "../state/evidence.js";
 import { settled } from "../state/state.js";
-import { Occupants, positionOf, Rounds } from "./occupants.js";
+import { localDuty, marker, Occupants, plainReceiver, positionOf, receiverDuty, retainedDuty, Rounds } from "./occupants.js";
 
 function same(code: Verified, id: StartId, context: Context): boolean {
     const start = code.start(id);
@@ -431,8 +431,41 @@ class Replay {
     }
 }
 
-export function replay(code: Verified, duties: Uint32Vector, form: BodyForm, facts: ConditionFacts | null): boolean {
-    const conditions = facts === null ? null : checkedConditions(code, facts);
-    let check = new Replay(code, duties, form, facts, conditions);
-    return check.run();
+// The closed program supplies cleanup and field ownership. How an owner
+// is held across calls and how fields are indexed belong to replay.
+export class ReplayDuties {
+    private readonly code: borrow<Verified, code>;
+    private readonly form: BodyForm;
+    private duties: Uint32Vector;
+    private any: boolean;
+
+    constructor(code: Verified, form: BodyForm, fields: uint32) {
+        this.code = code;
+        this.form = form;
+        this.duties = zeros(code.body.slotCount() + fields);
+        this.any = false;
+    }
+
+    field(this: mut<ReplayDuties>, position: uint32, owned: boolean): void {
+        this.duties.replace(this.code.body.slotCount() + position, owned ? localDuty : marker);
+    }
+
+    owner(this: mut<ReplayDuties>, id: SlotId, plain: boolean): void {
+        this.any = true;
+        const role = this.code.body.slot(id).role;
+        const receiver = this.form.receiver;
+        if (receiver !== null && receiver.same(id)) {
+            this.duties.replace(id.position, plain ? plainReceiver : receiverDuty);
+        } else {
+            const terminal = this.form.same(terminalForm) && is<InputSlot>(role) && role.position === 0;
+            this.duties.replace(id.position, terminal || is<CaptureSlot>(role) ? retainedDuty : localDuty);
+        }
+    }
+
+    replay(facts: ConditionFacts | null): boolean {
+        if (!this.any) return true;
+        const conditions = facts === null ? null : checkedConditions(this.code, facts);
+        let check = new Replay(this.code, this.duties, this.form, facts, conditions);
+        return check.run();
+    }
 }

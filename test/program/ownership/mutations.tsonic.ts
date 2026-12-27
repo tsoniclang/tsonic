@@ -1,7 +1,6 @@
 import { ordinaryForm } from "../../../src/core/bodies/function.js";
 import { Id } from "../../../src/base/identity/id.js";
-import { zeros } from "../../../src/base/identity/uint32-vector.js";
-import { replay } from "../../../src/verify/checks/occupancy.js";
+import { ReplayDuties } from "../../../src/verify/checks/occupancy.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Edge, wayLeft } from "../../../src/core/bodies/edge.js";
 import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, Flag, FlagChange, ifReady, Install, Release,
@@ -407,10 +406,10 @@ export function ticketOwners(change: string): boolean {
     let facts = ticketFacts();
     twistRoute(facts, change);
     const code = new Verified(ticketBody(), move(facts));
-    let duties = zeros(code.body.slotCount());
-    duties.replace(0, 1);
-    duties.replace(4, 1);
-    return replay(code, duties, ordinaryForm, null);
+    let duties = new ReplayDuties(code, ordinaryForm, 0);
+    duties.owner(new Id<Slot>(0), false);
+    duties.owner(new Id<Slot>(4), false);
+    return duties.replay(null);
 }
 
 export function ticketMutation(change: string): boolean {
