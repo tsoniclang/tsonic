@@ -7,7 +7,7 @@ import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace,
 import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, None, Outcome, Use, UseDetails, useRead, useTake, usePut, useEnd, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
 import { AfterLoop, type Answer, Breaking, Closer, Closing, ClosingBody, Finalizer, Handler, LoopBody, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
     type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
-import { Write } from "../../../src/core/operations/transfer.js";
+import { Borrow, Write } from "../../../src/core/operations/transfer.js";
 import { validEvidence } from "../../../src/verify/checks/evidence.js";
 import { Blocks, validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
 import { blockOccurrences } from "../../../src/core/bodies/walk.js";
@@ -22,7 +22,7 @@ import { CallSignature, Input } from "../../../src/core/storage/signature.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { LoopMark, ScopeMark, rootScope } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
+import { ArmStep, TargetStep, ElementStep, Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { Slot, localSlot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -30,7 +30,7 @@ import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
 import { matchesRequirement, validateProgram, validValueGraph } from "../../../src/program/assembly/validation.js";
 import type { ResultBinding } from "../../../src/types/rows/origins.js";
-import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { validateBody, validOperands, validTree } from "../../../src/verify/checks/coverage.js";
 
 import { ticketBody, ticketCandidate, ticketFacts } from "./ticket.tsonic.js";
@@ -560,4 +560,21 @@ export function guardedChanges(cycle: boolean): boolean {
     facts.flags.add(new Flag(rootScope(), false, facts.pool.single(right)));
     const code = new Verified(ticketBody(), move(facts));
     return validEvidence(code);
+}
+
+export function reborrow(source: boolean, writable: boolean): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const union = new Id<TypeRow>(0);
+    const arm = new Id<TypeRow>(1);
+    const slot = rows.slots.add(new Slot(localSlot, union, source ? mutablePassing : readPassing, null, scope));
+    const access = writable ? mutablePassing : readPassing;
+    const result = rows.slots.add(new Slot(temporarySlot, arm, access, null, scope));
+    let path = new IdList<Step>();
+    path.append(rows.steps.add(new TargetStep(union)));
+    path.append(rows.steps.add(new ArmStep(arm)));
+    const steps = rows.pool.run(path);
+    const place = rows.places.add(new Place(slot, steps, arm));
+    add(rows, new Borrow(result, place, access, arm));
+    return validOperands(rows);
 }

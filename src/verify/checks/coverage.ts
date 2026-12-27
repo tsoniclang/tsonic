@@ -1,6 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
+import { behind } from "../../core/bodies/fillers.js";
 import { Inputs, partSlots } from "../../core/bodies/inputs.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { blocksOf } from "../../core/bodies/walk.js";
@@ -8,6 +9,7 @@ import { BreakExit, ContinueExit, Leave, Loop, Scope } from "../../core/operatio
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
+import { Borrow } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
 import { rootScope } from "../../core/storage/marks.js";
 import { isTemporary, type SlotId } from "../../core/storage/slot.js";
@@ -91,6 +93,11 @@ export function validOperands(rows: BodyRows): boolean {
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const op = rows.operations.at(new Id<OperationRow>(i)).operation;
         if (is<Split>(op) && (!isTemporary(rows.slots.at(op.first)) || !isTemporary(rows.slots.at(op.second)))) return false;
+        if (is<Borrow>(op)) {
+            if (!op.access.same(rows.slots.at(op.result).content)) return false;
+            const loan = behind(rows, op.place);
+            if (loan !== null && op.access.mutable() && !rows.slots.at(loan).content.mutable()) return false;
+        }
         inputs.read(rows, op);
         for (let j: uint32 = 0; j < inputs.count(); j += 1) {
             const input = inputs.at(j);

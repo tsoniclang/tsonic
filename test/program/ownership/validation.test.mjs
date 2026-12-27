@@ -114,3 +114,10 @@ test("P6 a guard at one start may change only unconditionally at that start", ()
     assert.equal(client.guardedChanges(false), true);
     assert.equal(client.guardedChanges(true), false);
 });
+
+test("P2 a union projection cannot strengthen a read loan to mutable access", () => {
+    assert.equal(client.reborrow(false, false), true);
+    assert.equal(client.reborrow(true, true), true);
+    assert.equal(client.reborrow(true, false), true);
+    assert.equal(client.reborrow(false, true), false);
+});
