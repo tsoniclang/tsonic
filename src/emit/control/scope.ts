@@ -156,22 +156,32 @@ export class Scopes {
         return this.defer(frame, route, row.edge);
     }
 
+    // On a pending failure exactly one recorded arrival resumes. Independent
+    // ifs would let Mojo see multiple takes of the same owner.
     failed(this: mut<Scopes>, frame: mut<Frame>, guard: Guard): void {
         const way = guard.way;
-        for (let i: uint32 = 0; i < this.finalizers.count(); i += 1) {
-            const row = this.finalizers.row(i);
+        let rest: Block | null = null;
+        for (let i = this.finalizers.count(); i > 0; i -= 1) {
+            const row = this.finalizers.row(i - 1);
             if (!row.protect.same(guard.protect) || !row.fails) continue;
             if (guard.kinds === 1) { this.resume(frame, row); return; }
             if (way === null) throw new Error("Missing pending transfer");
             frame.enter();
             this.resume(frame, row);
             const inside = frame.leave();
-            if (inside.count() === 0) continue;
+            const block = frame.link.tree.block(inside);
+            if (rest === null) {
+                rest = block;
+                continue;
+            }
             const number = integer(frame.link.tree, row.number);
             const test = binary(frame.link.tree, operatorEqual, way, number);
-            const block = frame.link.tree.block(inside);
-            frame.statement(new If(test, block, null));
+            frame.enter();
+            frame.statement(new If(test, block, rest));
+            const statements = frame.leave();
+            rest = frame.link.tree.block(statements);
         }
+        if (rest !== null) include(frame, rest);
     }
 
     closed(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): Guard | null {
@@ -256,6 +266,8 @@ export class Scopes {
             return;
         }
     }
+
+    handling(): boolean { return this.failure !== null; }
 
     close(this: mut<Scopes>, frame: mut<Frame>): void {
         const operation = this.failure;

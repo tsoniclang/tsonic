@@ -70,7 +70,7 @@ export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): I
 // Whether the struct has a parameter for loans for reading, or for change.
 export function readsLoans(link: Link, type: TypeId): boolean { return link.layout.reads(type); }
 
-export function changesLoans(link: Link, type: TypeId): boolean { return link.layout.contents.changes(type); }
+export function changesLoans(link: Link, type: TypeId): boolean { return link.layout.changes(type); }
 
 function structType(link: mut<Link>, type: TypeId): Id<Type> {
     const binding = link.struct(type);

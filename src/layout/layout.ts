@@ -1,14 +1,15 @@
-import type { Graph } from "@base/order/graph";
+import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { type borrow, move, type origins, type uint32 } from "@platform/core";
+import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
 import { Callers, type Reached } from "@program/targets/callers";
 import type { Program } from "@program/rows/program";
-import type { TypeContents } from "@program/types/type-contents";
+import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
+import { kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
@@ -19,14 +20,33 @@ import { Steps } from "./step.js";
 import { Threads } from "./thread.js";
 import { Views } from "./view.js";
 
-function lending(program: Program, contents: TypeContents): Uint32Vector {
-    let marks = zeros(program.types.count());
-    for (let position: uint32 = 0; position < marks.count(); position += 1) {
-        const type = new Id<TypeRow>(position);
-        if (contents.reads(type) || contents.functions(type) || contents.interfaces(type)) marks.replace(position, 1);
+// Mojo must name origins in field types, even when an address carries no
+// loan itself. Task[T] and AsyncSequence[T] spell T. A synchronous sequence
+// is a generated nominal struct with only an address.
+class Parameters {
+    readonly reads: Uint32Vector;
+    readonly changes: Uint32Vector;
+
+    constructor(program: Program, contents: TypeContents) {
+        const count = program.types.count();
+        let reads = zeros(count);
+        let changes = zeros(count);
+        let fields = new Graph(count);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const type = new Id<TypeRow>(position);
+            if (contents.reads(type) || contents.functions(type) || contents.interfaces(type)) reads.replace(position, 1);
+            if (contents.changes(type)) changes.replace(position, 1);
+            for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
+                const edge = contents.edge(cursor);
+                const delivered = is<DeliveryPart>(edge.path) && !program.types.kind(type).same(kindSequence);
+                if (edge.owned || edge.support || delivered) fields.connect(edge.type.position, position);
+            }
+        }
+        fields.spread(reads);
+        fields.spread(changes);
+        this.reads = move(reads);
+        this.changes = move(changes);
     }
-    contents.named().spread(marks);
-    return move(marks);
 }
 
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
@@ -34,9 +54,7 @@ export class Layout {
     readonly demand: borrow<DemandIndex, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly contents: borrow<TypeContents, selection>;
-    // By type: one if its struct has a parameter for loans for reading. That holds also for a type with a loan of something that owns a
-    // function or an interface value.
-    private readonly read: Uint32Vector;
+    private readonly parameters: Parameters;
     readonly boxes: Boxes;
     readonly places: Graph;
     readonly environments: Environments;
@@ -56,7 +74,7 @@ export class Layout {
         const places = placesOf(program.types.count(), selection.contents);
         this.demand = selection.index;
         this.contents = selection.contents;
-        this.read = lending(program, this.contents);
+        this.parameters = new Parameters(program, this.contents);
         const boxes = new Boxes(places);
         const bits = new Bits(program, selection, places, boxes);
         this.boxes = move(boxes);
@@ -78,7 +96,8 @@ export class Layout {
         this.bodies = selection.bodies;
     }
 
-    reads(type: TypeId): boolean { return this.read.at(type.position) !== 0; }
+    reads(type: TypeId): boolean { return this.parameters.reads.at(type.position) !== 0; }
+    changes(type: TypeId): boolean { return this.parameters.changes.at(type.position) !== 0; }
 
     // Neither copying the words nor ending the union calls an operation for these values.
     bitsOnly(type: TypeId): boolean { return this.bits.whole(type) && !this.releasing.has(type); }

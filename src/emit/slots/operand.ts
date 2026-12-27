@@ -21,7 +21,7 @@ import { movedOut, onward, still } from "./moved.js";
 import { placeValue, slotValue } from "../values/place.js";
 import type { Source } from "../frame/source.js";
 import { fixedSlot } from "../types/fixed.js";
-import { contentType } from "../types/typing.js";
+import { contentType, pointerTo, valueType } from "../types/typing.js";
 import type { Variables } from "./variable.js";
 
 // What an operation reads.
@@ -158,14 +158,23 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId, value: 
 }
 
 // Bind a computed address once, before other operands can change its index.
-export function lendInput(frame: mut<Frame>, source: Source, variables: Variables, slot: SlotId, value: ExpressionId): void {
+export function lendInput(frame: mut<Frame>, source: Source, slot: SlotId, value: ExpressionId, checked: boolean): ExpressionId | null {
     const binding = frame.link.tree.bindings.add(new Binding(source.wanted(slot)));
-    frame.statement(new Inferred(binding, value, true));
+    // A native ref cannot leave the try that checked the address. Store
+    // the checked pointer there with a declaration hoisted by the handler.
+    if (checked) {
+        const item = valueType(frame.link, source.slot(slot).type);
+        const type = pointerTo(frame.link, item, false);
+        const address = holding(frame.link, value, heldRead);
+        frame.statement(new Variable(binding, type, address));
+    } else frame.statement(new Inferred(binding, value, true));
+    const held = checked ? heldRead : heldValue;
     if (source.nested(slot)) {
         const name = reference(frame.link.tree, binding);
-        return give(frame, source, variables, slot, new Result(name, true));
+        return behind(frame.link.tree, name, held);
     }
-    frame.bind(slot, binding, heldValue);
+    frame.bind(slot, binding, held);
+    return null;
 }
 
 // Puts the result of the current operation where its slot is.

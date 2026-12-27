@@ -199,7 +199,7 @@ export class Writer {
             const first = this.frame.written();
             if (!growing || marker !== null) store(this.frame, source, this.plan, this.scopes, operation);
             if (growing) grow(this.frame, source, operation, marker, first);
-        } else if (is<Transfer>(operation)) transfer(this.frame, source, variables, operation);
+        } else if (is<Transfer>(operation)) transfer(this.frame, source, variables, operation, this.scopes.handling());
         else if (is<Compute>(operation)) compute(this.frame, source, variables, id, operation);
         else if (is<Call>(operation)) call(this.frame, source, variables, id, operation);
         else if (is<Background>(operation)) background(this.frame, source, operation);

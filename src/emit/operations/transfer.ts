@@ -120,26 +120,27 @@ export function put(frame: mut<Frame>, target: Spot, value: ExpressionId): void 
     assign(frame, place, given, type, moves);
 }
 
-export function transfer(frame: mut<Frame>, source: Source, variables: Variables, operation: Transfer): void {
-    if (is<Write>(operation)) return write(frame, source, variables, operation);
+export function transfer(frame: mut<Frame>, source: Source, variables: Variables, operation: Transfer, protectedRead: boolean): void {
     if (is<Move>(operation)) {
         const value = moved(frame, source, operation);
         const late = frame.late;
         return give(frame, source, variables, operation.result, new Result(value, late));
     }
-    if (is<Copy>(operation)) return copy(frame, source, variables, operation);
+    if (is<Copy>(operation)) return copy(frame, source, variables, operation, protectedRead);
     if (!is<Borrow>(operation) || source.named(operation.result) !== null) return;
     const value = lend(frame, source, operation);
     const late = frame.late;
     give(frame, source, variables, operation.result, new Result(value, late));
 }
 
-function copy(frame: mut<Frame>, source: Source, variables: Variables, operation: Copy): void {
+function copy(frame: mut<Frame>, source: Source, variables: Variables, operation: Copy, protectedRead: boolean): void {
     if (source.named(operation.result) !== null) return;
     const spot = placeSpot(frame, source, operation.place);
     const spare = source.spare(frame.current, operation.result);
     if (spare && (!source.nested(operation.result) || !frame.late)) {
-        return lendInput(frame, source, variables, operation.result, spot.value);
+        const read = lendInput(frame, source, operation.result, spot.value, protectedRead);
+        if (read !== null) give(frame, source, variables, operation.result, new Result(read, true));
+        return;
     }
     const owned = source.slot(operation.result).content.owned();
     const value = spare || !owned ? spot.value : copyOf(frame.link, spot);
@@ -157,7 +158,7 @@ export function store(frame: mut<Frame>, source: Source, plan: Plan, scopes: mut
         const statement = frame.link.tree.addStatement(store);
         return scopes.replace(frame, id, statement);
     }
-    transfer(frame, source, plan.variables, operation);
+    write(frame, source, plan.variables, operation);
     scopes.replace(frame, id, null);
 }
 
