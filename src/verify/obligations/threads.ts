@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
@@ -49,23 +49,28 @@ class Need implements ImplicitlyCopyable {
 
 // A place gets one finding, although a type can rely on many methods.
 class Sites {
-    private rows: List<Span>;
+    private rows: List<Need>;
     private starts: PairIndex;
 
     constructor() {
-        this.rows = createList<Span>();
+        this.rows = createList<Need>();
         this.starts = new PairIndex();
     }
 
-    report(this: mut<Sites>, site: Span, reason: Span, reports: mut<Reports>): boolean {
+    offer(this: mut<Sites>, need: Need, rank: Uint32Vector): void {
         for (let copy: uint32 = 0; true; copy += 1) {
-            const known = this.starts.insert(site.start(), copy, rowCount(this.rows));
+            const known = this.starts.insert(need.site.start(), copy, rowCount(this.rows));
             if (known === null) break;
-            if (compareSpans(rowAt(this.rows, known), site) === 0) return true;
+            const previous: Need = rowAt(this.rows, known);
+            if (compareSpans(previous.site, need.site) !== 0) continue;
+            if (rank.at(need.runner.position) < rank.at(previous.runner.position)) exchangeRow(this.rows, known, need);
+            return;
         }
-        appendRow(this.rows, site);
-        return reports.report(Finding.plain(issueSEND01, site, reason));
+        appendRow(this.rows, need);
     }
+
+    count(): uint32 { return rowCount(this.rows); }
+    at(position: uint32): Need { return rowAt(this.rows, position); }
 }
 
 // Which bodies are tied to their thread, by themselves or through calls. Bodies add to it in any order.
@@ -160,11 +165,13 @@ export class Threads {
 
     // From these bodies to their callers, so each gets the reason with the fewest calls between, and of several the first one
     // in the source.
-    private spread(this: mut<Threads>): void {
+    private spread(this: mut<Threads>): Uint32Vector {
+        let rank = zeros(rowCount(this.reasons));
         const uses = new Callers<Runner>(rowCount(this.reasons), this.callees);
         let pending = this.tied();
         for (let next: uint32 = 0; next < pending.count(); next += 1) {
             const callee = pending.at(next);
+            rank.replace(callee.position, next);
             const reason: Span | null = rowAt(this.reasons, callee.position);
             for (let link = uses.of(callee); link !== 0; link = uses.after(link)) {
                 const caller = this.callers.at(link - 1);
@@ -173,17 +180,22 @@ export class Threads {
                 pending.append(caller);
             }
         }
+        return move(rank);
     }
 
     // After the last body. False if there is a finding or if the work is refused.
     solve(this: mut<Threads>, reports: mut<Reports>): boolean {
         const before = reports.findingCount();
         let sites = new Sites();
-        this.spread();
+        const rank = this.spread();
         for (let position: uint32 = 0; position < rowCount(this.needs); position += 1) {
             const need: Need = rowAt(this.needs, position);
-            const reason: Span | null = rowAt(this.reasons, need.runner.position);
-            if (reason !== null && !sites.report(need.site, reason, reports)) return false;
+            if (rowAt(this.reasons, need.runner.position) !== null) sites.offer(need, rank);
+        }
+        for (let position: uint32 = 0; position < sites.count(); position += 1) {
+            const need = sites.at(position);
+            const reason = this.known(need.runner.position);
+            if (!reports.report(Finding.plain(issueSEND01, need.site, reason))) return false;
         }
         return reports.findingCount() === before;
     }

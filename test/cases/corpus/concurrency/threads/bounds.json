@@ -509,6 +509,44 @@
           "refused": [{ "code": "SEND01", "at": "x", "start": 224, "end": 225, "related": [{ "at": "tied()", "start": 108, "end": 114 }] }]
         },
         {
+          "name": "nearest-of-two-required-methods",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": [
+                "export declare function tied(): void;",
+                "function send<T extends Sendable>(x: T): void {}",
+                "function a(): void { tied(); }",
+                "function b(): void { tied(); }",
+                "class A { go(): void { a(); } second(): void { tied(); } }",
+                "export function go(x: A): void { send(x); }",
+                "export function main(): void {}"
+              ],
+              "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }]
+            }
+          ],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 246, "end": 247, "related": [{ "at": "tied()", "start": 196, "end": 202 }] }]
+        },
+        {
+          "name": "earliest-of-two-required-methods",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": [
+                "export declare function tied(): void;",
+                "function send<T extends Sendable>(x: T): void {}",
+                "function a(): void { tied(); }",
+                "function b(): void { tied(); }",
+                "class A { go(): void { b(); } second(): void { a(); } }",
+                "export function go(x: A): void { send(x); }",
+                "export function main(): void {}"
+              ],
+              "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }]
+            }
+          ],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 243, "end": 244, "related": [{ "at": "tied()", "start": 108, "end": 114 }] }]
+        },
+        {
           "name": "release-of-an-input-that-is-declared-before-a-call",
           "source": [
             "function send<T extends Sendable>(t: T): void {}",
