@@ -24,7 +24,7 @@ import { same } from "../adapters/helper.js";
 import { finished, Literals } from "./literal.js";
 import type { Outline } from "@program/rows/outline";
 import { ActionReads } from "./actions.js";
-import { directNext } from "../control/next.js";
+import { directNext } from "../frame/next.js";
 import type { Source } from "../frame/source.js";
 
 // Where a slot is declared, and how.

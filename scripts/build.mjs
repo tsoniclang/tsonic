@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, portable } from "@tsonic/host/build";
 import { firstCommand, startText } from "./first-command.mjs";
-import { compilerIndex } from "./compiler/load-compiler.mjs";
+import { compilerIndex } from "./load-compiler.mjs";
 import { patternReader } from "./pattern-reader.mjs";
 import { runtimeFiles } from "./project.mjs";
 import { target } from "./target.mjs";

@@ -2,7 +2,7 @@ import { Await, Background } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
 import { Write } from "@core/operations/transfer";
 import { isResult, type Slot, type SlotId } from "@core/storage/slot";
-import { directNext } from "../control/next.js";
+import { directNext } from "../frame/next.js";
 import { kindTask } from "@types/domains/domains";
 import { runtimeFailure, runtimeObserved } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";

@@ -1,7 +1,7 @@
 // Rebuild through emitted entries alone. Never load a seed package here.
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { loadCompiler } from "./load-compiler.mjs";
+import { loadCompiler } from "../load-compiler.mjs";
 import { compile } from "./compiler-project.mjs";
 
 const combined = process.argv[4] === "--target";

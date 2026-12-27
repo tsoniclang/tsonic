@@ -14,7 +14,7 @@ import type { Slot } from "@core/storage/slot";
 import { project, type Retained } from "@program/targets/control/releases";
 import { Levels } from "../../src/emit/slots/levels.js";
 import { ActionReads } from "../../src/emit/slots/actions.js";
-import { directNext } from "../../src/emit/control/next.js";
+import { directNext } from "../../src/emit/frame/next.js";
 
 export function immediate(program: Program, operation: uint32): uint32 | null {
     const next = directNext(program.instance(new Id<InstanceKey>(0)).code, new Id<OperationRow>(operation));

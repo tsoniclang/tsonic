@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { compilerIndex, loadCompiler } from "../../scripts/compiler/load-compiler.mjs";
+import { compilerIndex, loadCompiler } from "../../scripts/load-compiler.mjs";
 import { commandPackage } from "../../scripts/command-package.mjs";
 import { startText } from "../../scripts/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";

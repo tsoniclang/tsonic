@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadCompiler } from "../../scripts/compiler/load-compiler.mjs";
+import { loadCompiler } from "../../scripts/load-compiler.mjs";
 import { write } from "../../scripts/project.mjs";
 
 const backend = fileURLToPath(new URL("../..", import.meta.url));
