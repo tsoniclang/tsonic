@@ -19,8 +19,8 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         answer.refuse("MOJO_VERSION", `${reason} Run pixi add mojo==${pinned}. See https://tsonic.org/handbook/mojo/build/`);
         return;
     }
-    const installation = new Installation(question.folder);
-    const problem = requirements(question.libraries, installation);
+    const installation = new Installation(question.folder, reader.inputs);
+    const problem = requirements(question.libraries, installation, reader.inputs);
     if (problem !== null) return answer.refuse("MOJO_DEPENDENCY", `Native requirements: https://tsonic.org/handbook/mojo/build/\n${problem}`);
     let specifiers: string[] = [];
     let names = new Map<string, string[]>();

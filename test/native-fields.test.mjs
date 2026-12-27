@@ -1,10 +1,10 @@
 // Link a class even when the application never selects the field.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { limited } from "./support/build.mjs";
 import test from "node:test";
-import { builtBy, placed, run } from "./support/command.mjs";
+import { builtBy, exporting, placed, run } from "./support/command.mjs";
 
 const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 
@@ -21,6 +21,47 @@ for (const [field, problem] of [
     if (problem !== null) {
         assert.match(errors, /src\/clock\.ts:8:5 MOJO_LINK /);
         assert.match(errors, problem);
+    }
+});
+
+test("two public roots retain their aliases of one defining function", () => {
+    const at = exporting("aliases", { "src/left.ts": ["first"], "src/right.ts": ["second"] });
+    writeFileSync(join(at, "src/left.ts"), 'export { twice as first } from "./twice";\n');
+    writeFileSync(join(at, "src/right.ts"), 'export { twice as second } from "./twice";\n');
+    const { code, errors } = run(at, "build");
+    assert.equal(code, 0, errors);
+    const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
+    assert.deepEqual(manifest.exports.map(row => [row.root, row.name]), [["left.ts", "first"], ["right.ts", "second"]]);
+    const [a, b] = manifest.exports;
+    assert.equal(a.module, b.module);
+    assert.equal(a.symbol, b.symbol);
+});
+
+for (const kind of ["record", "dependency", "package"]) test("check and build protect a linked Mojo " + kind, () => {
+    const packages = kind === "dependency" ? [greeter] : [];
+    const at = placed("input-" + kind, kind === "dependency" ? "test/command/natives" : "test/command/hello", packages);
+    const first = run(at, "build");
+    assert.equal(first.code, 0, first.errors);
+    const output = join(at, "out/mojo"), pixi = join(at, ".pixi/envs/default");
+    const original = readFileSync(join(output, "manifest.json"), "utf8");
+    if (kind === "record") {
+        const file = join(output, "acme.json");
+        writeFileSync(file, JSON.stringify({ name: "acme", version: "1.4.2" }));
+        symlinkSync(file, join(pixi, "conda-meta/acme.json"));
+    } else if (kind === "dependency") {
+        const file = join(output, "pixi.toml");
+        writeFileSync(file, "[dependencies]\n");
+        symlinkSync(file, join(at, "node_modules/greeter/pixi.toml"));
+    } else {
+        cpSync("test/libraries/acme", join(output, "acme"), { recursive: true });
+        symlinkSync(join(output, "acme"), join(pixi, "lib/mojo/acme"), "dir");
+        writeFileSync(join(at, "src/main.ts"), 'import { shout } from "acme.text";\nexport function main(): void { let text = "hi"; unsafe(() => shout(text)); }\n');
+    }
+    for (const word of ["check", "build"]) {
+        const { code, errors } = run(at, word);
+        assert.equal(code, 1, errors);
+        assert.match(errors, /FILE04 .* is in this folder, and the build uses it/);
+        assert.equal(readFileSync(join(output, "manifest.json"), "utf8"), original);
     }
 });
 

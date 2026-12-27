@@ -2,17 +2,30 @@ import type { TypeKind } from "@types/rows/type-names";
 import { createList, type List } from "@platform/list";
 import { type ImplicitlyCopyable, move, type owned } from "@platform/core";
 
+// The same implementation can be exported from more than one source module.
+export class ExportName implements ImplicitlyCopyable {
+    readonly root: string;
+    readonly name: string;
+
+    constructor(root: string, name: string) {
+        this.root = root;
+        this.name = name;
+    }
+}
+
 // A function that the caller of the output can use: its module as a path with points, its name there and in the source, and
 // whether it can fail and whether it returns a task.
 export class MojoExport implements ImplicitlyCopyable {
+    readonly root: string;
     readonly name: string;
     readonly module: string;
     readonly symbol: string;
     readonly fails: boolean;
     readonly waits: boolean;
 
-    constructor(name: string, module: string, symbol: string, fails: boolean, waits: boolean) {
-        this.name = name;
+    constructor(source: ExportName, module: string, symbol: string, fails: boolean, waits: boolean) {
+        this.root = source.root;
+        this.name = source.name;
         this.module = module;
         this.symbol = symbol;
         this.fails = fails;

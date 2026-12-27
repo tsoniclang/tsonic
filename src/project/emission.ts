@@ -23,7 +23,7 @@ import { OutputNames } from "../selection/names.js";
 import type { MojoOptions } from "../selection/options.js";
 import { publicTypes, typesModule } from "../selection/structs.js";
 import { MojoFile } from "./files.js";
-import { MojoExport, MojoManifest, MojoType } from "./manifest.js";
+import { ExportName, MojoExport, MojoManifest, MojoType } from "./manifest.js";
 import { Entrance, startModule } from "./start.js";
 
 export class MojoProject {
@@ -59,7 +59,8 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
         const body = layout.bodies.instance(entry.instance);
         const fails = !names.frames.has(body) && raises(instance.code);
         const waits = program.types.kind(instance.signature.result).same(kindTask);
-        appendRow(result, new MojoExport(entry.name, module, names.instance(entry.instance), fails, waits));
+        const selected = new ExportName(program.module(entry.root).name, entry.name);
+        appendRow(result, new MojoExport(selected, module, names.instance(entry.instance), fails, waits));
     }
     return move(result);
 }

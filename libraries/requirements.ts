@@ -101,11 +101,12 @@ function collect(file: string, needed: mut<Map<string, string>>): string | null 
     return null;
 }
 
-export function requirements(folders: string[], installed: Installation): string | null {
+export function requirements(folders: string[], installed: Installation, inputs: mut<string[]>): string | null {
     let needed = new Map<string, string>();
     for (const folder of folders) {
         const file = join(folder, "pixi.toml");
         if (!existsSync(file)) continue;
+        inputs.add(file);
         const problem = collect(file, needed);
         if (problem !== null) return problem;
     }

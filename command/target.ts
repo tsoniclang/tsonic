@@ -45,6 +45,7 @@ export class Mojo implements Target {
     describe(this: mut<Mojo>, question: Question, answer: mut<Answer>): void { describe(this.reader, question, answer); }
 
     emit(this: mut<Mojo>, program: Program, plan: Plan, output: mut<Output>): void {
+        for (const path of this.reader.inputs) output.uses(path);
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);

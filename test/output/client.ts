@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { move, type mut, type uint32 } from "tsonic/core";
 import { Error } from "tsonic/resources";
 import { MojoFile } from "../../src/project/files.js";
-import { MojoExport } from "../../src/project/manifest.js";
+import { ExportName, MojoExport } from "../../src/project/manifest.js";
 import { Entrance, startModule } from "../../src/project/start.js";
 import { printModule } from "../../src/printer/module.js";
 import { Binding } from "../../src/tree/binding.js";
@@ -213,7 +213,7 @@ class Start {
     readonly file: MojoFile;
 
     constructor(module: string, name: string, fails: boolean) {
-        const main = new MojoExport("main", module, name, fails, false);
+        const main = new MojoExport(new ExportName("main", "main"), module, name, fails, false);
         this.file = startModule(new Entrance(main, false, false, "main.ts:1:1"));
     }
 }

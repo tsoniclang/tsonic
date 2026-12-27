@@ -137,12 +137,15 @@ function condition(module: string, row: DocFunction, version: string): string {
 }
 
 export class Reader {
+    // Preserve each path as read. The shared writer owns the ordered set.
+    inputs: string[];
     // The links of everything that was described.
     links: NativeLink[];
     private libraries: Map<string, Library>;
     private described: Set<string>;
 
     constructor() {
+        this.inputs = [];
         this.links = [];
         this.libraries = new Map<string, Library>();
         this.described = new Set<string>();
@@ -161,6 +164,7 @@ export class Reader {
         const found = find(specifier, folders);
         if (found === null) return new NotFound(folders.count === 0 ? "There is no environment of pixi here." : `No package in ${folders.join(", ")} has this name.`);
         if (!this.libraries.has(found.path)) {
+            this.inputs.add(found.path);
             const own = found.name === "std" ? pinned : installation.version(found.name);
             try {
                 const identity = new PackageIdentity(found.name, own, contentOf(found.path));

@@ -35,13 +35,15 @@ export function find(specifier: string, folders: string[]): MojoPackage | null {
 export class Installation {
     private readonly versions: Map<string, string>;
 
-    constructor(folder: string) {
+    constructor(folder: string, inputs: mut<string[]>) {
         let versions = new Map<string, string>();
         const records = join(folder, own, "conda-meta");
         if (existsSync(records)) {
             for (const file of readdirSync(records)) {
                 if (!file.endsWith(".json")) continue;
-                const row = jsonOf(readFileSync(join(records, file), "utf8"));
+                const path = join(records, file);
+                inputs.add(path);
+                const row = jsonOf(readFileSync(path, "utf8"));
                 versions.set(row.text("name"), row.text("version"));
             }
         }

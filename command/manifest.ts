@@ -10,7 +10,8 @@ export function manifestText(manifest: MojoManifest, program: string, mojo: stri
     for (let position: uint32 = 0; position < rowCount(manifest.exports); position += 1) {
         const row: borrow<MojoExport> = rowAt(manifest.exports, position);
         const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}`;
-        entries.add(`{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, ${flags} }`);
+        const source = `"root": ${quoted(row.root)}, "name": ${quoted(row.name)}`;
+        entries.add(`{ ${source}, "module": ${quoted(row.module)}, "symbol": ${quoted(row.symbol)}, ${flags} }`);
     }
     let types: string[] = [];
     for (let position: uint32 = 0; position < rowCount(manifest.types); position += 1) {
