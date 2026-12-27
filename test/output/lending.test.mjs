@@ -507,3 +507,31 @@ test("a borrowed replacement saves the destination and input until Install", () 
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.match(body, /let (dest\d+) = [^;]*&raw mut[^;]*;\s*let (incoming\d+) = [^;]+;[\s\S]*\1\)\.read\(\)[\s\S]*\1[^;]*\.write\(\2\)/);
 });
+
+test("a proven impossible choice and a call without a return cannot fall through", () => {
+    const { project, diagnostic } = emit(`
+        function stop(): never { return stop(); }
+        export function run(x: int32 | null): int32 {
+            if (x === null ? true : x !== null) return x === null ? 1 : stop();
+            return 2;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /else \{\s*unreachable!\(\);/);
+    assert.match(body, /Infallible \{\s*crate::m0::f\d+\(\);\s*unreachable!\(\);/);
+});
+
+test("both arms enter a finalizer directly with the checked route", () => {
+    const { project, diagnostic } = emit(`
+        export function run(x: int32): int32 {
+            let n: int32 = 0;
+            try { n = 8 / x; } catch (e) { n = 1; } finally { n += 2; }
+            return n;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /break 'finish\d+ \(\d+u32, None\)/);
+    assert.doesNotMatch(body, /break 'done/);
+});

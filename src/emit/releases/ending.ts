@@ -178,11 +178,14 @@ export class Ending {
             const value = is<Value>(result) ? this.result(tree, result) : null;
             if (this.frame.waits || this.frame.yields) out.append(tree.addStatement(new Finish(value, false, false)));
             else out.append(tree.addStatement(new Return(value, !this.code.effect().same(neverFails), false)));
-        } else if (is<Stop>(to)) {
-            const args = tree.expressions.run(new IdList<Expression>());
-            const stop = tree.expressions.add(new Builtin("unreachable!", args, false));
-            out.append(tree.addStatement(new Evaluate(stop)));
-        } else throw new Error("Unknown destination");
+        } else if (is<Stop>(to)) this.stop(tree, out);
+        else throw new Error("Unknown destination");
+    }
+
+    stop(tree: mut<Tree>, out: mut<IdList<Statement>>): void {
+        const args = tree.expressions.run(new IdList<Expression>());
+        const stop = tree.expressions.add(new Builtin("unreachable!", args, false));
+        out.append(tree.addStatement(new Evaluate(stop)));
     }
 
     private result(tree: mut<Tree>, value: Value): Id<Expression> {

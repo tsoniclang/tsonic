@@ -137,8 +137,10 @@ export class Writer {
             return;
         }
         const output = tree.addStatement(action);
-        if (failed === null) out.append(output);
-        else {
+        if (failed === null) {
+            out.append(output);
+            if (is<Call>(op) && starts(code, id, wayCompleted).count() === 0) this.ending.stop(tree, out);
+        } else {
             const completes = starts(code, id, wayCompleted).count() !== 0;
             out.append(tree.addStatement(new Guarded(output, failed, completes)));
         }
@@ -165,8 +167,12 @@ export class Writer {
         let first = new IdList<Statement>();
         let second = new IdList<Statement>();
         if (is<Choose>(op)) {
-            this.ending.paths(tree, starts(code, id, wayYes), false, first);
-            this.ending.paths(tree, starts(code, id, wayNo), false, second);
+            const yes = starts(code, id, wayYes);
+            const no = starts(code, id, wayNo);
+            if (yes.count() === 0) this.ending.stop(tree, first);
+            else this.ending.paths(tree, yes, false, first);
+            if (no.count() === 0) this.ending.stop(tree, second);
+            else this.ending.paths(tree, no, false, second);
         }
         const number = this.outline.inside(id);
         const left = this.write(tree, program, is<Choose>(op) ? op.yes : op.body, number, first);
@@ -218,7 +224,7 @@ export class Writer {
             if (caught !== null) return caught;
             const body = tree.block(rows);
             const actions = tree.block(handlerRows);
-            const handled = new Handled(this.frame.name(handler.error), body, actions, code.completes(id));
+            const handled = new Handled(this.frame.name(handler.error), body, actions, finalizer === null && code.completes(id));
             if (finalizer === null) return handled;
             rows = new IdList<Statement>();
             rows.append(tree.addStatement(handled));
