@@ -43,7 +43,7 @@ export class Builder {
         return id;
     }
 
-    local(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName, scope: ScopeId, mutable: boolean): SlotId {
+    local(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName | null, scope: ScopeId, mutable: boolean): SlotId {
         return this.rows.slots.add(new Slot(mutable ? localSlot : constantSlot, type, content, name, scope));
     }
 

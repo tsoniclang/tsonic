@@ -2,6 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
+import { Protect } from "../../../src/core/operations/control.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { type Constant, TextConstant } from "../../../src/core/storage/constant.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
@@ -12,7 +13,7 @@ import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
 import type { LivePlace } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
-import type { Slot, SlotId } from "../../../src/core/storage/slot.js";
+import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
 import type { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
@@ -82,6 +83,22 @@ export function requirementReaches(program: Program, reached: Reached, type: uin
 export function frames(program: Program): Frames { return new Frames(program, new BodyList(program)); }
 export function frameInside(frames: Frames, body: uint32, call: uint32): boolean { return frames.inside(body, new Id<OperationRow>(call)); }
 export function frameCircle(frames: Frames, body: uint32): uint32 | null { return frames.circle(body); }
+
+export function savedError(program: Program, body: uint32): boolean {
+    const code: borrow<Body> = new BodyList(program).code(program, body).body;
+    const current = code.error;
+    if (current === null) return false;
+    for (let i: uint32 = 0; i < code.operationCount(); i += 1) {
+        const operation = code.row(new Id<OperationRow>(i)).operation;
+        if (!is<Protect>(operation) || operation.finalizer === null) continue;
+        const saved = operation.finalizer.pending;
+        const slot = code.slot(saved);
+        const role = slot.role;
+        return !current.same(saved) && is<SlotUse>(role) && role.same(localSlot)
+            && slot.content.owned() && slot.type.same(code.slot(current).type);
+    }
+    return false;
+}
 
 export function operationCount(program: Program, body: uint32): uint32 { return new BodyList(program).code(program, body).body.rows.operations.count(); }
 // `arrow`, `interface` or `call` for an operation that can make something with storage of its own, and null for the others.

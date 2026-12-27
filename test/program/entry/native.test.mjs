@@ -251,6 +251,13 @@ export function* more(): Sequence<int32> { yield* count(); }
     assert.deepEqual([framesIn(program, "sum"), framesIn(program, "more")], [[true, true], [true]]);
 });
 
+test("a finalizer saves the pending error in a separate owned local", () => {
+    const program = compile(`export function run(): void {
+        try { throw new Error("body"); } finally { throw new Error("end"); }
+    }`, { library: true });
+    assert.equal(api.savedError(program, bodiesOf(program).get("run")), true);
+});
+
 test("what the place of a loan needs lives as long as the loan in a temporary", () => {
     const program = compile(`
 class Point { x: int32; constructor() { this.x = 1; } }
