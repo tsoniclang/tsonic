@@ -32,13 +32,14 @@ export function delegateName(program: Program, id: TypeId): string | null {
     if (result === null || !program.types.resultBinding(id).access.value()) return null;
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
-        const input = program.types.input(id, i);
-        if (input.access.read() && optionalText(program, input.type) !== null) {
+        const parameterType = program.types.parameterType(id, i);
+        const parameterAccess = program.types.parameterAccess(id, i);
+        if (parameterAccess.read() && optionalText(program, parameterType) !== null) {
             args.add("string?");
             continue;
         }
-        const part = transport(program, input.type);
-        if (part === null || input.access.mutable() || part.keyword === "void") return null;
+        const part = transport(program, parameterType);
+        if (part === null || parameterAccess.mutable() || part.keyword === "void") return null;
         args.add(spelling(part));
     }
     return name(args, spelling(result));
@@ -155,20 +156,21 @@ class Results {
         let args: string[] = [];
         let inputs: Transport[] = [];
         for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
-            const input = program.types.input(id, i);
+            const parameterType = program.types.parameterType(id, i);
+            const parameterAccess = program.types.parameterAccess(id, i);
             const rule = rules.place(this.position);
             this.position += 1;
-            if (input.access.mutable()) return null;
-            const part = transport(program, input.type);
+            if (parameterAccess.mutable()) return null;
+            const part = transport(program, parameterType);
             if (part !== null) {
                 if (part.keyword === "void") return null;
                 let scalar = new Transport(part, part, 0, spelling(part));
-                if (input.access.read()) scalar.mode = "in ";
+                if (parameterAccess.read()) scalar.mode = "in ";
                 args.add(scalar.native);
                 inputs.add(scalar);
             } else {
                 if (!rule.stated || rule.refusal !== null) return null;
-                const slot = exported(program, input.type, input.access, rule.later);
+                const slot = exported(program, parameterType, parameterAccess, rule.later);
                 if (slot === null) return null;
                 args.add(slot.native);
                 inputs.add(slot);

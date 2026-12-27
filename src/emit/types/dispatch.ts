@@ -23,12 +23,13 @@ function signature(program: Program, layout: mut<Layout>, index: uint32): Dispat
     output = resultType(output, access.read(), access.value());
     let row = new Dispatch(index, output);
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
-        const input = program.types.input(type, i);
-        const field = layout.select(program, input.type);
+        const parameterType = program.types.parameterType(type, i);
+        const parameterAccess = program.types.parameterAccess(type, i);
+        const field = layout.select(program, parameterType);
         if (field === null) return null;
-        const tag = optionalText(program, input.type);
-        if (tag !== null && input.access.read()) row.optionalTexts.set(i, tag);
-        row.inputs.add(parameter(field, input.access, 0));
+        const tag = optionalText(program, parameterType);
+        if (tag !== null && parameterAccess.read()) row.optionalTexts.set(i, tag);
+        row.inputs.add(parameter(field, parameterAccess, 0));
     }
     return move(row);
 }

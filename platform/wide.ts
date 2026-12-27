@@ -1,5 +1,5 @@
 // Whole numbers of any size.
-import { NumericBits } from "./bits.js";
+import { NumericBits } from "@platform/bits";
 
 export declare class Wide {}
 

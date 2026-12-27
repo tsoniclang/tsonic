@@ -1,7 +1,7 @@
 // A text from bytes. `false` says that they are no UTF-8, and `true` that they are too many.
 import { Choice } from "./choice.js";
 import type { InputBytes } from "./input.js";
-import { SourceText } from "./text.js";
+import { SourceText } from "@platform/text";
 
 function refused(tooMany: boolean): Choice<SourceText, boolean> {
     let choice = new Choice<SourceText, boolean>();

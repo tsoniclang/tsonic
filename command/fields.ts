@@ -29,7 +29,7 @@ function spelling(program: Program, names: OutputNames, id: TypeId): string {
         const item = spelling(program, names, program.types.argument(id, 0));
         return item.isEmpty ? "" : item + "[]";
     }
-    const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null) return "";
     const owner = names.owners.get(program.site(row.origin).module.position);
     if (owner === null) return "";
@@ -134,7 +134,7 @@ export class FieldChecks {
             if (file.path === "generated/Types0.cs") this.declarations = file.text;
         }
         for (const adapter of project.adapters) {
-            const row = program.rows.externals.at(new Id<ExternalKey>(adapter.id));
+            const row = program.external(new Id<ExternalKey>(adapter.id));
             if (row.rules.described) continue;
             this.rows.add(contract(adapter, names));
             this.sites.add(siteOf(program, row.origin));
@@ -143,7 +143,7 @@ export class FieldChecks {
     }
 
     private add(this: mut<FieldChecks>, program: Program, names: OutputNames, id: TypeId): void {
-        const row: borrow<ClassLayout | null> = program.rows.classLayout(id);
+        const row: borrow<ClassLayout | null> = program.classLayout(id);
         if (row === null) return;
         const owner = spelling(program, names, id);
         if (owner.isEmpty) return;

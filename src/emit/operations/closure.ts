@@ -33,16 +33,17 @@ export function valueCall(shapes: Shapes, rows: Body, operation: Call, target: V
         invoke.callee = move(value);
     }
     for (let i: uint32 = 0; i < operation.inputs.count; i += 1) {
-        const input = program.types.input(type, i);
-        let value = argumentValue(shapes, rows.taken(rows.at(operation.inputs, i)), input.access.read());
+        const parameterType = program.types.parameterType(type, i);
+        const parameterAccess = program.types.parameterAccess(type, i);
+        let value = argumentValue(shapes, rows.taken(rows.at(operation.inputs, i)), parameterAccess.read());
         if (value === null) return null;
-        if (is<Reference>(value) && input.access.owned() && storage(shapes, input.type)) value.take = true;
-        const descriptor = loan(program, input.type, input.access.read());
+        if (is<Reference>(value) && parameterAccess.owned() && storage(shapes, parameterType)) value.take = true;
+        const descriptor = loan(program, parameterType, parameterAccess.read());
         if (descriptor) {
             if (!is<Reference>(value)) return null;
             value.lend = lend(rows, value);
         }
-        invoke.modes.add(!descriptor && is<Reference>(value) && !carried(program, input.type, input.access.read()) ? mode(input.access) : "");
+        invoke.modes.add(!descriptor && is<Reference>(value) && !carried(program, parameterType, parameterAccess.read()) ? mode(parameterAccess) : "");
         invoke.arguments.add(move(value));
     }
     const output = program.types.resultType(type);
