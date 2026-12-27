@@ -129,11 +129,11 @@ allow("command/package/npm", "installed");
 allow("command/package/sources", "isFile shown");
 allow("command/project/answer", "Answer OmittedInput OmittedType");
 allow("command/project/plan", "Entry Plan");
-allow("command/project/question", "Question");
+allow("command/project/question", "Question Use");
 allow("command/run", "run");
 allow("command/settings/exports", "readExports");
 allow("command/settings/fields", "Fields");
-allow("command/settings/paths", "holds within between");
+allow("command/settings/paths", "holds within between cleaned forward");
 allow("command/target", "Installed Target");
 allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
@@ -171,7 +171,7 @@ allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAc
 allow("program/rows/order", "written allOperations");
 allow("program/rows/outline", "Outline Spot");
 allow("program/rows/operands", "Operands");
-allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots");
+allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots base whole");
 allow("program/reads/read-rule", "Placement Original Moment");
 allow("program/reads/construction", "construction Construction Store");
 allow("program/reads/pattern", "pattern Pattern Interval");
@@ -197,7 +197,7 @@ allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing");
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners Outside LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
@@ -336,7 +336,9 @@ function owners(checker, expr) {
     for (const part of type.isUnionOrIntersection() ? type.types : [type]) {
         const symbol = part.getSymbol();
         const file = symbol?.declarations?.[0]?.getSourceFile().fileName;
-        const path = file && sharedPath(file);
+        // A command supplies its question to the writer. Only the answer belongs to the writer.
+        const input = file && commandPath(file);
+        const path = file && (sharedPath(file) ?? (input === "command/project/question" ? input : undefined));
         if (path) result.push({path, name: symbol.name, type: part});
     }
     return result;

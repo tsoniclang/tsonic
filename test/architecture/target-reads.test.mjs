@@ -77,12 +77,19 @@ test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after
 test("part 24 resolves shared command paths and distinguishes command inputs from construction", () => {
     check(`
         import { run } from "@command/run";
+        import { cleaned, forward } from "@command/settings/paths";
+        import type { Question, Use } from "@command/project/question";
+        function first(q: Question): Use { return q.uses[0]; }
+        function path(file: string) { return cleaned(forward(file)); }
         import type { Target } from "@command/target";
         import { quoted } from "@command/output/json";
         import { Answer } from "@command/project/answer";
         import { shift, opShiftLeft } from "@syntax/tokens/operators";
         function text(value: string) { return shift(opShiftLeft) && quoted(value); }
     `);
+    assert.throws(() => check('import { Use } from "@command/project/question"; new Use("a", "b", "c", []);'), /cannot construct Use/);
+    assert.throws(() => check('import type { Use } from "@command/project/question"; function edit(u: Use) { u.folder = ""; }'), /write to Use.folder/);
+    assert.throws(() => check('import { replaced } from "@command/settings/paths";'), /paths.replaced/);
     assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
 });
 
@@ -158,4 +165,19 @@ test("the target may initialize a fresh refusal but cannot overwrite shared inpu
         "let alias = other; alias.related = null;", "refusal.code = 'x';"]) {
         assert.throws(() => check(lead + line + "}"), /write to Refusal/);
     }
+});
+
+test("part 24 permits querying operand slots without constructing new uses", () => {
+    check(`
+        import type { Verified, Use } from "@core/bodies/verified";
+        import { base, whole } from "@program/reads/slot-access";
+        import { Outside } from "@program/types/outside";
+        import type { Selection } from "@program/targets/selection/selection";
+        import type { Program } from "@program/rows/program";
+        function boundary(p: Program, s: Selection) { return new Outside(p, s.bodies, s.contents, s.index); }
+        function input(code: Verified, use: Use) {
+            return whole(code.body, use.subject) ?? base(code.body, use.subject);
+        }
+    `);
+    assert.throws(() => check('import { Use } from "@core/bodies/verified"; new Use();'), /cannot construct Use/);
 });
