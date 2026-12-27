@@ -31,6 +31,16 @@ function owner(frame: mut<Frame>, source: Source, step: Release): ExpressionId {
     return runtimeCall(frame.link, runtimeTakefrom, spot.value);
 }
 
+// A native no-op or a proved closure end cannot be the body of a Mojo try.
+export function throwsNative(source: Source, step: Release | Lose): boolean {
+    if (is<Lose>(step)) {
+        const result = step.result;
+        return is<Value>(result) && result.mode.owned() && source.layout.releasing.throws(result.type)
+            && source.code.end(result.slot) === null;
+    }
+    return source.layout.releasing.throws(step.type) && source.code.end(step.place) === null;
+}
+
 export function release(frame: mut<Frame>, source: Source, flags: Flags, id: ActionId, step: Release | Lose): void {
     if (is<Lose>(step)) {
         flags.apply(frame, id);

@@ -18,7 +18,7 @@ import { Flags } from "../releases/flags.js";
 import type { Frame } from "../frame/frame.js";
 import { hoisted } from "../releases/handler.js";
 import type { Plan } from "../slots/plan.js";
-import { outstanding, release } from "../releases/release.js";
+import { outstanding, release, throwsNative } from "../releases/release.js";
 import type { Source } from "../frame/source.js";
 import { typeOf1 } from "../types/typing.js";
 
@@ -260,7 +260,7 @@ export class Scopes {
     private run(this: mut<Scopes>, frame: mut<Frame>, id: ActionId, step: Release | Lose): void {
         const failure = this.source.code.action(id).failure;
         const route = is<Possible>(failure) ? this.source.code.route(failure.route) : null;
-        if (route === null || (route.first === null && !is<Finalizer>(route.to))) {
+        if (route === null || (route.first === null && !is<Finalizer>(route.to)) || !throwsNative(this.source, step)) {
             return release(frame, this.source, this.flags, id, step);
         }
         frame.enter();

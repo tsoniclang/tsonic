@@ -326,7 +326,10 @@ export class Writer {
     }
 
     private group(this: mut<Writer>, id: OperationId, declared: Statement | null): void {
-        if (this.plan.points.within(id).any()) this.resume.group(this.frame, declared);
+        if (!this.plan.points.within(id).any()) return;
+        this.resume.group(this.frame, declared);
+        // Both the first visit and a resumed branch see declarations at the composite.
+        this.declarations.write(this.frame, this.source, this.plan.homes, id);
     }
 
     private protect(this: mut<Writer>, id: OperationId, protect: Protect): void {
