@@ -74,3 +74,13 @@ test("only an asynchronous offer can still own the item at close", () => {
     assert.equal(observed(item + "export async function* later(): AsyncSequence<Item> { yield new Item(); }"), "quiet");
     assert.equal(observed("export async function* plain(): AsyncSequence<int32> { let i = 1; yield i; }"), "no end");
 });
+
+test("suspension in a finalizer saves just its pending error or return value", () => {
+    const source = `
+async function later(): Task<void> {}
+export async function read(n: int32): Task<int32> {
+    try { if (n === 0) throw new Error("zero"); return n; }
+    finally { await later(); }
+}`;
+    assert.equal(observed(source, api.exactWaits), true);
+});

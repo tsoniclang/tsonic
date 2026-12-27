@@ -1,8 +1,9 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { type Action, Always, RunEnd } from "../../../src/core/bodies/release.js";
-import type { Verified } from "../../../src/core/bodies/verified.js";
-import { FailedEnd, Possible, type Start } from "../../../src/core/bodies/ways.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import type { Frame, Verified } from "../../../src/core/bodies/verified.js";
+import { FailedEnd, Possible, Raising, Returning, type Start, Value } from "../../../src/core/bodies/ways.js";
 import { type borrow, is, type uint32 } from "../../../src/platform/core.js";
 import type { Program } from "../../../src/program/rows/program.js";
 
@@ -51,4 +52,24 @@ export function uniqueEnds(program: Program): boolean {
         }
     }
     return ends.count() !== 0;
+}
+
+// At the same await two callers have different pending transfers. The
+// operation has both roots in its may set. Each frame must have just its own.
+export function exactWaits(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let error = false;
+    let value = false;
+    if (code.frameRowCount() !== 2) return false;
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const frame = code.frameRow(new Id<Frame>(i));
+        const wait = frame.waiting;
+        if (wait === null || code.live(frame.point).count !== 2 || frame.live.count !== 1) return false;
+        const root = code.body.place(code.livePlace(code.at(frame.live, 0)).place).root;
+        if (!is<Id<Slot>>(root)) return false;
+        const reason = code.waiting(wait).reason;
+        if (is<Raising>(reason)) error = root.same(reason.error);
+        if (is<Returning>(reason) && is<Value>(reason.result)) value = root.same(reason.result.slot);
+    }
+    return error && value;
 }

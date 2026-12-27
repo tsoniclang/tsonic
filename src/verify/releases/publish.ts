@@ -386,14 +386,18 @@ export class Publication {
         for (let i: uint32 = 0; i < indices.count(); i += 1) pending.append(indices.at(i));
     }
 
-    private live(this: mut<Publication>, survivors: Survivors, rights: mut<UseEvidence>, id: OperationId): Run<LivePlace> {
+    private live(this: mut<Publication>, survivors: Survivors, rights: mut<UseEvidence>, id: OperationId, before: uint32 | null): Run<LivePlace> {
         let rows = new IdList<LivePlace>();
         const op = this.records.body.row(id).operation;
-        const first = survivors.first(id.position);
+        const first = before === null ? survivors.first(id.position) : survivors.firstAt(before);
         if (first === 0) return this.facts.pool.run(rows);
         let pending = new IdList<Slot>();
         let seen = new PairIndex();
-        for (let at = first; at !== 0; at = survivors.after(at)) pending.append(survivors.slot(at));
+        if (before === null) {
+            for (let at = first; at !== 0; at = survivors.after(at)) pending.append(survivors.slot(at));
+        } else {
+            for (let at = first; at !== 0; at = survivors.afterAt(at)) pending.append(survivors.slotAt(at));
+        }
         for (let i: uint32 = 0; i < pending.count(); i += 1) {
             const slot = pending.at(i);
             if (seen.insert(slot.position, 0, 1) !== null) continue;
@@ -403,7 +407,8 @@ export class Publication {
             const subject = this.records.subjects.slot(slot);
             const place = this.place(subject);
             const owner = !this.records.subjects.duty(subject).same(dutyNothing);
-            const evidence = rights.forLive(this.records, this.facts, this.places, id, slot);
+            const evidence = before === null ? rights.forLive(this.records, this.facts, this.places, id, slot)
+                : rights.forLiveAt(this.records, this.facts, this.places, before, slot);
             let indices = new IdList<Slot>();
             this.retain(evidence, pending, indices);
             const stable = this.pins.lookup(slot.position, 0) !== null;
@@ -423,7 +428,7 @@ export class Publication {
         return new Id<Slot>(position);
     }
 
-    private frame(this: mut<Publication>, t: Transfer, pause: Paused): void {
+    private frame(this: mut<Publication>, t: Transfer, pause: Paused, live: Run<LivePlace>): void {
         const id = pause.point;
         const op = this.records.body.row(id).operation;
         const starts = this.graph.operations.at(id.position);
@@ -448,7 +453,6 @@ export class Publication {
         const outstanding = is<Await>(op) && is<Id<Slot>>(op.task) ? op.task : is<Advance>(op) ? op.source : null;
         const ready = is<Yield>(op) ? this.home(id, op.value) : null;
         const details = new FrameDetails(outstanding, ready, this.facts.pool.run(deliveries), close);
-        const live = this.facts.operations.at(id).live;
         const frame = this.facts.frames.add(new Frame(id, live, waiting, details));
         if (!frame.same(pause.frame)) throw new Error("Suspension out of order");
     }
@@ -493,7 +497,7 @@ export class Publication {
             const id = new Id<OperationRow>(i);
             const starts = this.facts.pool.run(this.graph.operations.at(i));
             const waiting = this.facts.pool.run(this.graph.continuations.at(i));
-            const live = this.live(survivors, rights, id);
+            const live = this.live(survivors, rights, id, null);
             const rows = orderedUses(this.records.body, id);
             const uses = this.uses(rights, id, rows);
             this.facts.operations.append(new OperationFacts(rowAt(this.outcomes, i), starts, live, waiting, uses));
@@ -503,7 +507,11 @@ export class Publication {
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
             const pause = t.to;
-            if (is<Paused>(pause)) this.frame(t, pause);
+            if (!is<Paused>(pause)) continue;
+            const points: borrow<Points> = this.records.points;
+            const before = points.from(points.predecessor(t.point, 0));
+            const live = this.live(survivors, rights, pause.point, before);
+            this.frame(t, pause, live);
         }
     }
 
