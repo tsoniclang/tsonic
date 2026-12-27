@@ -81,7 +81,7 @@ The access is the strongest one that the body needs:
 | --- | --- |
 | read, copy | read |
 | write, a loan for change, a call that changes a capture | change |
-| `move`, or an owned capture of a moving arrow inside | take |
+| `move`, or a capture of a moving arrow inside whose `Transfer` consumes the place | take |
 
 Typing already reports each change of a place to `context.flow` (`assign`, `invalidate`, `exclusive`), with the expression of the place. This is where it is recorded. `Explicit` records a move. There is no second walk over the syntax.
 
@@ -89,7 +89,7 @@ After the body, `typing/closures/captures` makes one expression in the outer bod
 
 **A plain arrow** borrows each place. A loan for change follows the rules of `mut` arguments in the outer body. Taking is ARROW02 at the `move`, with the declaration of the name.
 
-**`move(arrow)`** gives the arrow an owned capture for every place. A place whose type is copied implicitly (`supportsCopy`) is copied by a `Transfer` that does not move. This asks only that it can be read. If the arrow changes the capture, the place must not go through a loan (ARROW02 at the place, with the declaration of the name). Every other place is taken by a `Move`. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. If a field is taken, the object has a hole like after any move of a field.
+**`move(arrow)`** gives the arrow an owned capture for every place. A place whose type is copied implicitly (`supportsCopy`) is copied by a `Transfer` that does not move. This asks only that it can be read. If the arrow changes the capture, the declared place must not go through a loan (ARROW02 at the place, with the declaration of the name). A loan in a parameter or field counts. Borrowing by an enclosing arrow leaves the rights of the declaration unchanged. Every other place is taken by a `Move`. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. If a field is taken, the object has a hole like after any move of a field.
 
 **A value that has to be finished cannot be taken**, because a closure has no point where somebody finishes it. Only the instance knows this for every type, for example for `W<T>` with a field `T`. So it is a rule of `verify/obligations/unfinished` at the `ClosureBuild`: each owned capture whose type names a class that has to be finished is ARROW02 at the use that decided its access, with the declaration of the name. `Capture` has the origin of this use. If the place is itself a capture of the arrow around it, that arrow has the finding and this one has none.
 
