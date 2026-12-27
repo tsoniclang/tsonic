@@ -26,7 +26,6 @@ export class Recording implements ImplicitlyCopyable {
     at(point: uint32, failedEnd: boolean, closing: boolean): Recording {
         return new Recording(this.findings, this.facts, point, failedEnd, closing);
     }
-    withoutFacts(): Recording { return new Recording(this.findings, false, this.point, this.failedEnd, this.closing); }
     withoutFindings(): Recording { return new Recording(false, this.facts, this.point, this.failedEnd, this.closing); }
 }
 

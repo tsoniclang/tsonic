@@ -131,8 +131,6 @@ export class Status implements ImplicitlyCopyable {
         this.suspended = suspended;
     }
 
-    usable(): boolean { return this.cut === null && !this.suspended; }
-
     broken(by: OperationId): Status {
         return this.cut === null ? new Status(this.grant, by, false) : this;
     }

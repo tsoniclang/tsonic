@@ -186,16 +186,6 @@ export class Supports {
         return this.waiting(result, waits);
     }
 
-    brokenBy(this: mut<Supports>, id: SupportId, operation: OperationId): SupportId {
-        let result = noSupport();
-        for (let i: uint32 = 0; i < this.entryCount(id); i += 1) {
-            const row = this.entryAt(id, i);
-            result = this.withEntry(result, row.changed(row.status.broken(operation)));
-        }
-        const waits = this.at(id).waits;
-        return this.waiting(result, waits);
-    }
-
     // Ignore witnesses only to trace the cause of a diagnostic.
     whole(this: mut<Supports>, id: SupportId): SupportId {
         if (!this.at(id).broken()) return id;
