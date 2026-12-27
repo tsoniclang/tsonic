@@ -36,7 +36,7 @@ internal partial struct Text
             part.integer = true;
             part.negative = T.IsNegative(value);
             part.bits = ulong.CreateTruncating(value);
-            part.Size = Width(value);
+            part.Size = DecimalWidth(value);
             return part;
         }
 
@@ -71,7 +71,7 @@ internal partial struct Text
         }
     }
 
-    private static uint Width<T>(T value) where T : IBinaryInteger<T>
+    internal static uint DecimalWidth<T>(T value) where T : IBinaryInteger<T>
     {
         bool negative = T.IsNegative(value);
         ulong bits = ulong.CreateTruncating(value);
@@ -90,7 +90,7 @@ internal partial struct Text
     internal static Text Integer<T>(ReadOnlySpan<Text> before, T value, ReadOnlySpan<Text> after)
         where T : IBinaryInteger<T>
     {
-        uint digits = Width(value);
+        uint digits = DecimalWidth(value);
         ulong units = (uint)digits;
         foreach (ref readonly Text item in before) units += item.units;
         foreach (ref readonly Text item in after) units += item.units;

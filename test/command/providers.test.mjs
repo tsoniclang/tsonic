@@ -580,3 +580,16 @@ test("export refusals name the declaration, offending path and colliding arms", 
         assert.match(report,message);
     }
 });
+
+test("a text extension alone supplies the runtime for a prepared suffix", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "text extension "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), 'export function main():void { let s = "a"; s += "b"; if (s !== "ab") throw new Error("growth"); }');
+    invoke(cwd,"build",0);
+    const code = moduleSource(cwd);
+    assert.match(code,/Text\.Extend\(ref /);
+    assert.doesNotMatch(code,/Text\.(?:Single|Concat|Part)\b/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
+});

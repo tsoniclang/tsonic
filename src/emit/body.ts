@@ -6,9 +6,8 @@ import { begin, scan } from "./control/iteration.js";
 import { suspend, request } from "./control/suspend.js";
 import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
-import { DefaultValue } from "../tree/expression.js";
-import { joinText } from "./values/text.js";
-import { Copy, Pin, Unpin } from "@core/operations/transfer";
+import { countText, joinText } from "./values/text.js";
+import { Pin, Unpin } from "@core/operations/transfer";
 import { openStorage, closeStorage } from "./releases/ending.js";
 import { array } from "./values/array.js";
 import { bound, split } from "./operations/list.js";
@@ -37,7 +36,7 @@ import { Frame } from "./frame/frame.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { before, closeFailure, edge, handler, enter, openFailure, protects } from "./releases/handler.js";
-import { Assign, ReceiveItem } from "../tree/statement.js";
+import { ReceiveItem } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 import { operand } from "./slots/operand.js";
@@ -155,15 +154,11 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         unpack(program, rows, operation, routine);
         return null;
     }
-    if (frame.plan.prefixes.empty.has(id.position)) {
-        if (is<Copy>(operation)) {
-            let empty = new Assign(operation.result.position, new DefaultValue());
-            empty.install = true;
-            routine.statements.add(move(empty));
-        }
-        return null;
-    }
-    let result = is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation)
+    if (frame.plan.prefixes.supplyEmpty(id, operation, routine)) return null;
+    if (frame.plan.counts.skip.has(id.position)) return null;
+    const count = frame.plan.counts.results.get(id.position);
+    let result = count !== null ? countText(frame.plan.shapes, rows, operation, count)
+        : is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation)
         : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices)
         : is<Join>(operation) ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
         : transfer(frame.plan.shapes, frame.plan.code, id, operation);

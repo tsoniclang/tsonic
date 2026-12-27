@@ -13,9 +13,12 @@ import type { Shapes } from "../../layout/size.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Alternatives } from "../../layout/view.js";
 
+import type { Routine } from "../../tree/routine.js";
+import { TextCounts } from "../values/text.js";
 import { Prefixes } from "./prefixes.js";
 
 export class Plan {
+    readonly counts: TextCounts;
     readonly prefixes: Prefixes;
     readonly shapes: borrow<Shapes, layout>;
     readonly releasing: borrow<Releasing, layout>;
@@ -29,7 +32,7 @@ export class Plan {
     readonly outline: Outline;
     readonly projection: Projection;
 
-    constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives, method: uint32) {
+    constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives, routine: mut<Routine>) {
         this.shapes = layout.shapes;
         this.releasing = layout.releasing;
         this.sourceRoot = layout.sourceRoot;
@@ -39,6 +42,7 @@ export class Plan {
         this.program = program;
         this.code = code;
         this.prefixes = new Prefixes(code);
+        this.counts = new TextCounts(program, code, this.nesting, routine);
         this.localEnvironments = localEnvironments(program, code);
         this.outline = new Outline(code.body);
         let kept = createList<Retained>();
@@ -46,7 +50,7 @@ export class Plan {
             const step = code.release(new Id<Release>(i));
             if (step.plain && layout.releasing.has(step.type)) appendRow<Retained>(kept, step.type);
         }
-        this.projection = project(program, layout.shapes.selected.bodies, method, kept);
+        this.projection = project(program, layout.shapes.selected.bodies, routine.method, kept);
     }
 }
 

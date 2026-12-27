@@ -77,7 +77,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
 function instanceBody(program: Program, layout: Layout, instance: Instance | Closure, choices: Alternatives, routine: mut<Routine>): Refusal | null {
     const at = siteOf(program, instance.origin);
     const body: borrow<Body> = instance.code.body;
-    const plan = new Plan(program, instance.code, layout, choices, routine.method);
+    const plan = new Plan(program, instance.code, layout, choices, routine);
     lendReads(plan, routine);
     const missing = releaseIssue(plan);
     if (missing !== null) return internal(missing, at);

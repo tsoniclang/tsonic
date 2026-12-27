@@ -1,7 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { Arm, Direct, type Prefix, type Verified } from "@core/bodies/verified";
-import type { OperationId } from "@core/operations/operation";
+import type { Operation, OperationId } from "@core/operations/operation";
 import { Join } from "@core/operations/build";
 import { Copy, Write } from "@core/operations/transfer";
 import { Call } from "@core/operations/call";
@@ -11,8 +11,8 @@ import { kindString } from "@types/domains/domains";
 import { armTag, tagged } from "../../layout/union.js";
 import type { Shapes } from "../../layout/size.js";
 import type { Routine } from "../../tree/routine.js";
-import { Member, Reference } from "../../tree/expression.js";
-import { Extend, SetFlag } from "../../tree/statement.js";
+import { DefaultValue, Member, Reference } from "../../tree/expression.js";
+import { Assign, Extend, SetFlag } from "../../tree/statement.js";
 import { placeValue } from "../values/place.js";
 
 class Grant implements ImplicitlyCopyable {
@@ -116,6 +116,16 @@ export class Prefixes {
                 }
             }
         }
+    }
+
+    supplyEmpty(id: OperationId, operation: Operation, routine: mut<Routine>): boolean {
+        if (!this.empty.has(id.position)) return false;
+        if (is<Copy>(operation)) {
+            let empty = new Assign(operation.result.position, new DefaultValue());
+            empty.install = true;
+            routine.statements.add(move(empty));
+        }
+        return true;
     }
 
     prepare(shapes: Shapes, code: Verified, id: OperationId, routine: mut<Routine>): void {

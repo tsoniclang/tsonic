@@ -1,7 +1,7 @@
 import type { Transport } from "../tree/binding.js";
 import { Widening, Aggregate, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
-import { Raise, Catch, Park, Assign, Guard, Try } from "../tree/statement.js";
+import { Raise, Catch, Park, Assign, Guard, Try, Extend } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
@@ -186,7 +186,7 @@ export class Runtime {
             this.text = true;
             if (value.method === "Upper" || value.method === "Lower") this.letters = true;
             if (value.method.startsWith("Parse")) this.parse = true;
-            if (value.method === "Concat") this.format = true;
+            if (value.method === "Concat" || value.method === "DecimalWidth") this.format = true;
             if (value.method === "ToBytes" || value.method === "FromBytes") {
                 this.encoding = true;
                 this.collections = true;
@@ -245,6 +245,7 @@ export class Runtime {
                     const input: borrow<Operand | null> = item.item;
                     if (input !== null) this.operand(input);
                 }
+                if (is<Extend>(item) && item.text) this.format = true;
                 if (is<Assign>(item)) this.expression(item.value);
             }
         }

@@ -473,6 +473,41 @@ export function main(): void {
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
 });
 
+test("only a single loan to byteCount can consume a slice or decimal width directly", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "placed counts "));
+    application(cwd);
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), `function count(line: string, i: int32): uint32 {
+    const a = line.find("{");
+    const b = line.find("}");
+    if (a === null || b === null) return 0;
+    const kept = line.slice(a,b);
+    if (kept.byteCount === 0 || kept !== "{🌙") throw new Error("kept");
+    return line.slice(a,b).byteCount + \`\${i}\`.byteCount;
+}
+function digits(i: uint32): uint32 { return \`\${i}\`.byteCount; }
+function reversed(line: string): uint32 {
+    const a = line.find("{");
+    const b = line.find("}");
+    if (a !== null && b !== null) {
+        try { return line.slice(b,a).byteCount; } catch (e) { return 8; }
+    }
+    return 0;
+}
+export function main():void {
+    if (count("{🌙}",-123) !== 9) throw new Error("count");
+    if (digits(1000) !== 4) throw new Error("unsigned");
+    if (reversed("{}") !== 8) throw new Error("lost order check");
+}`);
+    invoke(cwd,"build",0);
+    const code = moduleSource(cwd);
+    assert.match(code, /Text\.Slice\(/);
+    assert.equal(code.match(/Text\.SliceByteCount\(/g)?.length, 2);
+    assert.match(code, /Text\.DecimalWidth\(/);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
+});
+
 test("a synchronous cursor steps in place and literal division keeps exceptional cases guarded", () => {
     const cwd = mkdtempSync(join(tmpdir(),"direct operators "));
     application(cwd);

@@ -3,8 +3,8 @@ import type { Routine } from "../../tree/routine.js";
 
 // Storage ends have no user hook. The same empty representation covers partial construction and a moved owner.
 export function openStorage(routine: mut<Routine>, scope: uint32): boolean {
-    for (const slot of routine.slots) {
-        if (slot.storage(scope)) {
+    for (let i: uint32 = 0; i < routine.slots.count; i += 1) {
+        if (!routine.omitted.has(i) && routine.slots[i].storage(scope)) {
             routine.statements.add(new Storage());
             return true;
         }
