@@ -95,3 +95,14 @@ export function run(): Task<void> {
 }`;
     assert.equal(observed(source, api.rootLoss), true);
 });
+
+test("a failed input end runs the completed receiver's drop exactly once", () => {
+    const source = `
+class C {
+    n: int32;
+    constructor(x: owned<Task<int32>>) { this.n = 1; }
+    @drop end(this: mut<C>): void { this.n = 0; }
+}
+export function f(x: owned<Task<int32>>): void { new C(move(x)); }`;
+    assert.equal(observed(source, api.receiverEnd), true);
+});

@@ -1,4 +1,5 @@
 import { Id } from "../../../src/base/identity/id.js";
+import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { type Action, Always, Lose, RunEnd, Select, type Frame, FailedEnd, Possible, type Start } from "../../../src/core/bodies/release.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
@@ -94,4 +95,27 @@ export function rootLoss(program: Program): boolean {
         }
     }
     return found;
+}
+
+export function receiverEnd(program: Program): boolean {
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        const instance = program.instance(new Id<InstanceKey>(i));
+        const receiver = instance.form.receiver;
+        if (receiver === null) continue;
+        const code: borrow<Verified> = instance.code;
+        for (let j: uint32 = 0; j < code.actionCount(); j += 1) {
+            const end = code.action(new Id<Action>(j));
+            const failure = end.failure;
+            if (!is<RunEnd>(end.work) || !is<Possible>(failure)) continue;
+            const first = code.route(failure.route).first;
+            if (first === null) return false;
+            const action = code.action(first);
+            const work = action.work;
+            if (!is<RunEnd>(work) || action.then !== null) return false;
+            const place = code.body.place(code.release(work.step).place);
+            const root = place.root;
+            return is<Id<Slot>>(root) && root.same(receiver) && place.steps.count === 0;
+        }
+    }
+    return false;
 }

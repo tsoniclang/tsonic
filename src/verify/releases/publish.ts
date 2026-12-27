@@ -286,7 +286,8 @@ export class Publication {
             const row = this.work.scope(at);
             const section = this.section(t, row.scope, row.scope.position + 1, rest);
             const tail = new Tail(rest.head, section.outside.head);
-            const exit = this.records.points.phase(t.point) === failedEnd ? returnOf(this.records.body, row.edge.operation) : null;
+            const loss = this.records.points.phase(t.point) === failedEnd && this.records.returns.loses(row.edge.operation);
+            const exit = loss ? returnOf(this.records.body, row.edge.operation) : null;
             let memo = new Suffixes(exit === null ? null : exit.value);
             const first = this.sequence(section, memo, row.releases, tail);
             rest = this.intervals.enter(row.scope, first, rest);
