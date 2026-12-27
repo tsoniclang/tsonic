@@ -17,6 +17,7 @@ import {
     mutexFile,
     loopFile,
     frameFile,
+    producerFile,
     unknownFile,
     patternFile,
     patternCreateFile,
@@ -284,6 +285,12 @@ export const runtimeArrived = new RuntimeName(frameFile, "arrived", false);
 export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);
 export const runtimeAsyncSequence = new RuntimeName(frameFile, "AsyncSequence", false);
+export const runtimeNextnative = new RuntimeName(producerFile, "nextnative", false);
+export const runtimeEndnative = new RuntimeName(producerFile, "endnative", false);
+export const runtimeEndhook = new RuntimeName(frameFile, "endhook", false);
+export const runtimeEndhooklooped = new RuntimeName(frameFile, "endhooklooped", false);
+export const runtimeEndplain = new RuntimeName(frameFile, "endplain", false);
+export const runtimeEndplainlooped = new RuntimeName(frameFile, "endplainlooped", false);
 export const runtimeNextitem = new RuntimeName(frameFile, "nextitem", false);
 export const runtimeNextitemlooped = new RuntimeName(frameFile, "nextitemlooped", false);
 export const runtimeEndsequence = new RuntimeName(frameFile, "endsequence", false);

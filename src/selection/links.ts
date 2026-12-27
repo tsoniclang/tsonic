@@ -11,7 +11,7 @@ import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Supply } from "@program/targets/supply";
-import { kindCallable } from "@types/domains/domains";
+import { kindAsyncSequence, kindCallable } from "@types/domains/domains";
 import type { External } from "@program/rows/boundary";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { onlyArm } from "../layout/union.js";
@@ -359,6 +359,9 @@ export function selectLinks(program: Program, used: IdList<ExternalKey>, origins
         const found = supply.at(position);
         if (found === null) return new Refusal("MOJO_LINK", concat("No link for ", rules), siteOf(program, rowAt(origins, position)));
         if (supply.repeated(position)) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, rowAt(origins, position)));
+        if (program.types.kind(program.external(id).signature.result).same(kindAsyncSequence)) {
+            return new Refusal("MOJO_LINK", "A native AsyncSequence result needs a pending item and a close protocol", siteOf(program, rowAt(origins, position)));
+        }
         result.add(id, rowAt(supplied.rows, found));
         if (!result.parameters(program, id, supplied)) {
             return new Refusal("MOJO_LINK", "Missing explicit native parameter", siteOf(program, rowAt(origins, position)));

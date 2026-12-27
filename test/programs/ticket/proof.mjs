@@ -18,6 +18,15 @@ const traces = [
     ["close", wait + "waiting 1\n" + end + "closed 0\n"],
 ];
 
+const hook = "record\nendTicket\nE\nend 7\n";
+const failed = hook + "failed E_error\n";
+const endings = [
+    ["empty", "more 0\n" + hook + "returned\n"],
+    ["end", "more 0\n" + failed],
+    ["check", call + failed],
+    ["close", wait + "waiting 1\n" + failed],
+];
+
 const hostRoots = ["test/program/ownership/ticket.tsonic.ts", "test/program/ownership/ending.tsonic.ts"];
 
 test("Ticket exposes its failure channel without inventing a catch for its finalizer", async () => {
@@ -31,15 +40,19 @@ async function writer() {
     return compileClient("src/index.ts", { hostRoots, contracts });
 }
 
-function ticket(api) {
+function ticket(api, failing) {
     assert.equal(api.ticketTrace(), true);
-    const program = api.ticketProgram();
+    const program = failing ? api.failingTicketProgram() : api.ticketProgram();
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "Ticket", "steps", "Ticket");
     for (const name of ["more", "check", "tick", "record"]) {
         api.linkFunction(options, name, "steps", "", name);
         api.linkNeeds(options, name === "check", name === "tick", name === "more" ? "Counter" : "");
+    }
+    if (failing) {
+        api.linkFunction(options, "endTicket", "steps", "", "endTicket");
+        api.linkNeeds(options, false, false, "");
     }
     const { project, diagnostic } = api.emitMojo(program, options);
     assert.equal(diagnostic, null, diagnostic?.message);
@@ -71,13 +84,20 @@ function client(at, project) {
 test("checked Ticket runs the finalizer before ending its owner on every exit", async () => {
     const at = scratch("ticket");
     const api = await writer();
-    const start = client(at, ticket(api));
+    const start = client(at, ticket(api, false));
+    const failing = scratch("ending");
+    const dropping = client(failing, ticket(api, true));
     for (const check of [{ flags: ["-O3"] }, memoryCheck()]) {
-        const app = buildMojo(start, ["-I", at, ...check.flags]);
-        for (const [mode, trace] of traces) {
-            const result = limited(app, [mode], {}, check);
-            assert.equal(result.code, 0, result.errors);
-            assert.equal(result.out, trace, mode);
-        }
+        verify(start, at, traces, check);
+        verify(dropping, failing, endings, check);
     }
 });
+
+function verify(start, at, cases, check) {
+    const app = buildMojo(start, ["-I", at, ...check.flags]);
+    for (const [mode, trace] of cases) {
+        const result = limited(app, [mode], {}, check);
+        assert.equal(result.code, 0, result.errors);
+        assert.equal(result.out, trace, mode);
+    }
+}

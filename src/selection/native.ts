@@ -5,7 +5,7 @@ import { type borrow, type ImplicitlyCopyable, is, move, type uint32 } from "@pl
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindCallable, kindError, kindList, kindSlice, kindTask, kindUnknown } from "@types/domains/domains";
+import { kindArray, kindCallable, kindError, kindList, kindSequence, kindSlice, kindTask, kindUnknown } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "../layout/release.js";
 import { nativeCount, typeName } from "../layout/shape.js";
@@ -244,9 +244,10 @@ function nativeType(program: Program, external: NativeOwner | null, type: TypeId
     if (externalName !== null) return nativeClass(program, external, type, externalName);
     const arm = onlyArm(program, type);
     if (arm !== null) return around("Optional", signatureType(program, external, arm));
-    if (!kind.same(kindList) && !kind.same(kindTask) && !kind.same(kindSlice) && !kind.same(kindArray)) return "";
+    if (!kind.same(kindList) && !kind.same(kindSequence) && !kind.same(kindTask) && !kind.same(kindSlice) && !kind.same(kindArray)) return "";
     const inside = signatureType(program, external, program.types.argument(type, 0));
     if (kind.same(kindList)) return around("List", inside);
+    if (kind.same(kindSequence)) return around("NativeSequence", inside);
     if (kind.same(kindTask)) return around("Pending", inside);
     if (kind.same(kindSlice)) return around("Span", inside);
     const size = program.types.size(program.types.extent(type));

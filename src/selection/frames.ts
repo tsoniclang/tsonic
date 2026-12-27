@@ -7,7 +7,7 @@ import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindTask } from "@types/domains/domains";
+import { kindSequence, kindTask } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
@@ -56,6 +56,7 @@ export class AnswerName implements ImplicitlyCopyable {
 export class FrameNames {
     readonly answers: List<AnswerName>;
     private rows: List<FrameName>;
+    private sources: Uint32Vector;
     // By body: its number, or zero.
     private positions: Uint32Vector;
     private hosts: Uint32Vector;
@@ -85,10 +86,12 @@ export class FrameNames {
                 this.hosts.replace(host, rowCount(this.rows));
             }
         }
+        this.sources = zeros(program.types.count());
         let answers = createList<AnswerName>();
         for (let position: uint32 = 0; position < order.externals.count(); position += 1) {
             const id = order.externals.at(position);
             const result = program.external(id).signature.result;
+            if (program.types.kind(result).same(kindSequence)) this.sources.replace(result.position, 1);
             if (!program.types.kind(result).same(kindTask)) continue;
             const number = rowCount(this.rows) + rowCount(answers) + 1;
             appendRow(answers, new AnswerName(id, result, number));
@@ -128,6 +131,8 @@ export class FrameNames {
         for (let position: uint32 = 0; position < this.count(); position += 1) if (layout.looped(this.row(position).body)) return true;
         return false;
     }
+
+    nativeSource(type: TypeId): boolean { return this.sources.at(type.position) !== 0; }
 
     // The generators of a type of a sequence.
     of(type: TypeId): List<uint32> {

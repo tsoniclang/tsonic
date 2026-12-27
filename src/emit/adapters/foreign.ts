@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { type mut, type uint32 } from "@platform/core";
-import { numeric } from "@types/domains/domains";
+import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAnswers, runtimeFromnative, runtimeState } from "../../runtime/catalog.js";
 import { convertInt, convertNothing, convertUInt, type FunctionLink } from "../../selection/links.js";
@@ -13,7 +13,7 @@ import { Handler, Protect, Raise, type Statement } from "../../tree/statement.js
 import { nativeCount } from "../../layout/shape.js";
 import { CountName, type Type } from "../../tree/type.js";
 import { runtimeCall2, runtimeCalls } from "./apply.js";
-import { type ExpressionId, integer, invoke, invoke1, invoke2, load, reference, take, typeValue } from "../frame/expression.js";
+import { type ExpressionId, integer, invoke, invoke1, invoke2, load, method0, reference, take, typeValue } from "../frame/expression.js";
 import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
@@ -122,6 +122,11 @@ export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: Exte
     }
     const row = link.names.functions.at(id);
     const signature = link.program.external(id).signature;
+    if (link.program.types.kind(signature.result).same(kindSequence)) {
+        const at = method0(link.tree, value, "leave");
+        const sequence = valueType(link, signature.result);
+        return ofType(link, sequence, at);
+    }
     if (link.names.functions.conversion(row, signature.inputs.count) === convertNothing) return value;
     const own = valueType(link, signature.result);
     return ofType(link, own, value);

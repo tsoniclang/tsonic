@@ -3,6 +3,7 @@ from std.sys import argv
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending
+from tsonic_runtime.producer import NativeSequence, Producer
 
 
 @fieldwise_init
@@ -17,7 +18,7 @@ struct Counter(Defaultable, Movable):
     var remaining: Int
 
     def __init__(out self):
-        self.remaining = 0 if argv()[1] == "empty" else 3
+        self.remaining = 0 if argv()[1] == "empty" or argv()[1] == "end" else 3
 
 
 def more(mut counter: Counter) -> Bool:
@@ -50,3 +51,25 @@ def tick(mut loop: Loop) -> Pending[NoneType]:
 
 def record():
     print("record")
+
+
+struct Ending(Producer):
+    comptime Item = Int32
+
+    def __init__(out self):
+        pass
+
+    def next(mut self) raises Failure -> Optional[Self.Item]:
+        raise Failure("unexpected next", "provider")
+
+    def close(deinit self, started: Bool) raises Failure:
+        if started:
+            raise Failure("unexpected request", "provider")
+        print("E")
+        if argv()[1] != "empty":
+            raise Failure("E_error", "provider")
+
+
+def endTicket() -> NativeSequence[Int32]:
+    print("endTicket")
+    return NativeSequence[Int32](Ending())

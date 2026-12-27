@@ -517,3 +517,26 @@ def settle(mut loop: Loop, var previous: Optional[Failure]) -> Optional[Failure]
                 except failure:
                     previous = failure^
     return previous^
+
+
+# A checked hook borrows the owned native value for its last use. Native destruction also runs on error.
+@always_inline
+def endhook[T: Movable & Deinitable](var value: T, hook: def(mut T) raises Failure thin -> None) raises Failure:
+    hook(value)
+
+
+@always_inline
+def endhooklooped[T: Movable & Deinitable](
+    var value: T, hook: def(mut Loop, mut T) raises Failure thin -> None, mut loop: Loop,
+) raises Failure:
+    hook(loop, value)
+
+
+@always_inline
+def endplain[T: Movable & Deinitable](var value: T, hook: def(mut T) thin -> None):
+    hook(value)
+
+
+@always_inline
+def endplainlooped[T: Movable & Deinitable](var value: T, hook: def(mut Loop, mut T) thin -> None, mut loop: Loop):
+    hook(loop, value)

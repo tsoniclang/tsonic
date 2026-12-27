@@ -14,6 +14,7 @@ export const objectFile = "tsonic_runtime.object";
 export const sharedFile = "tsonic_runtime.shared";
 export const mutexFile = "tsonic_runtime.mutex";
 export const loopFile = "tsonic_runtime.loop";
+export const producerFile = "tsonic_runtime.producer";
 export const frameFile = "tsonic_runtime.frame";
 export const unknownFile = "tsonic_runtime.unknown";
 export const patternFile = "tsonic_runtime.pattern";
