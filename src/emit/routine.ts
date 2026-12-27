@@ -1,3 +1,4 @@
+import { readPassing } from "@types/rows/type-rows";
 import { neverFails } from "@core/bodies/verified";
 import { internal } from "../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
@@ -89,13 +90,14 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const plan = new ConstructionPlan(body, program, layout.releasing, form.receiver);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
-    const uses = new Uses(fillers, instance.code);
+    const uses = new Uses(fillers, instance.code, layout.releasing);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
-        const reference = !waits && !yields && slot.content.read() && pointer(program, slot.type, slot.content, layout)
+        const mode = uses.original(i) ? readPassing : slot.content;
+        const reference = !waits && !yields && mode.read() && pointer(program, slot.type, mode, layout)
             && uses.reference(program, instance.code, instance.signature, i);
-        const type = contentType(tree, forms, slot.type, slot.content, reference);
+        const type = contentType(tree, forms, slot.type, mode, reference);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;

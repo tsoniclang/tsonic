@@ -215,7 +215,7 @@ test("text field claims agree with the spare copy decision", async () => {
     const rows = await readCases([group + "unchanged-fields", group + "changed-by-a-later-argument"]);
     assert.equal(rows.length, 2);
     for (const { name, content } of rows) {
-        const { project, diagnostic } = emit(content.source.join("\n"));
+        const { project, diagnostic } = emit(content.source);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         const stable = name === group + "unchanged-fields";
@@ -304,6 +304,19 @@ test("eight reading calls use owned and borrowed fields without a claim", () => 
     assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.field0\b/);
 });
 
+test("a local text lends through widening only for an implicit stable copy", () => {
+    for (const [argument, kept] of [["x", false], ["copy(x)", true]]) {
+        const { project, diagnostic } = emit(`
+function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; }
+export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
+        assert.equal(diagnostic, null);
+        const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+        assert.equal(/Clone::clone/.test(text), kept, text);
+        assert.match(text, /Some\(/);
+        assert.match(text, /NonNull::/);
+    }
+});
+
 test("a reading input widens the text address without claiming its owner", () => {
     const { project, diagnostic } = emit(`
 type Field = { text: string };
@@ -343,7 +356,7 @@ test("a narrowed absence widens to a reading input with a different payload", as
     const { shared } = await import("../support/adapter.mjs");
     const { readCases } = await shared("read.mjs");
     const [row] = await readCases(["loans/choices/null-loans:lend-the-absent-member-of-another-optional"]);
-    const { project, diagnostic } = emit(row.content.source.join("\n"));
+    const { project, diagnostic } = emit(row.content.source);
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), / = None;/);
 });

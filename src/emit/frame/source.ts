@@ -1,16 +1,18 @@
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { late, nesting, Site, type Nesting } from "@program/reads/nesting";
+import { late, nesting, Site, type Original, type Nesting } from "@program/reads/nesting";
 import type { OperationId, Operation } from "@core/operations/operation";
 import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compute";
 import { Advance, Choose, Produce } from "@core/operations/control";
-import { Write } from "@core/operations/transfer";
+import { Widen } from "@core/operations/build";
+import type { Releasing } from "@program/targets/releasing";
+import { Copy, Write } from "@core/operations/transfer";
 import { Call } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
 import { usePut, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, type Slot } from "@core/storage/slot";
-import { FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
+import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
@@ -22,7 +24,24 @@ function scalar(operation: Operation): boolean {
     return is<Arithmetic | Unary | Convert | Not | Compare>(operation);
 }
 
-function inputs(code: Verified, answers: Nesting, producers: mut<Uint32Vector>): Uint32Vector {
+// For a granted call input keep the original address in read slots all
+// the way through its conversions. Materialize any physical end instead.
+function lend(code: Verified, answers: Nesting, ends: Releasing, source: Original, slots: mut<Uint32Vector>): void {
+    const copy = code.body.row(source.copy).operation;
+    if (!is<Copy>(copy) || ends.has(code.body.slot(copy.result).type)) return;
+    for (let i: uint32 = 0; i < source.via.count; i += 1) {
+        const op = code.body.row(answers.via(source.via, i)).operation;
+        if (is<Widen>(op) && ends.has(op.to)) return;
+    }
+    const origin = source.place.position + 1;
+    slots.replace(copy.result.position, origin);
+    for (let i: uint32 = 0; i < source.via.count; i += 1) {
+        const op = code.body.row(answers.via(source.via, i)).operation;
+        if (is<Widen>(op)) slots.replace(op.result.position, origin);
+    }
+}
+
+function inputs(code: Verified, answers: Nesting, ends: Releasing, producers: mut<Uint32Vector>, loans: mut<Uint32Vector>): Uint32Vector {
     let sites = zeros(code.body.operationCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
@@ -32,6 +51,10 @@ function inputs(code: Verified, answers: Nesting, producers: mut<Uint32Vector>):
         for (let j = reads.count; j > 0; j -= 1) {
             const read = code.use(code.at(reads, j - 1));
             const at = answers.at(new Site(id, read.order));
+            if (is<Call>(operation) && at !== null) {
+                const original = at.original;
+                if (original !== null) lend(code, answers, ends, original, loans);
+            }
             if (read.action.same(usePut) || !suffix || at === null || !at.here) continue;
             const producer = at.producer;
             if (!scalar(code.body.row(producer).operation) || code.fails(producer)) {
@@ -51,11 +74,15 @@ export class Uses {
     private readonly consumers: Uint32Vector;
     private readonly producers: Uint32Vector;
 
-    constructor(fillers: Fillers, code: Verified) {
+    private readonly loans: Uint32Vector;
+
+    constructor(fillers: Fillers, code: Verified, ends: Releasing) {
         this.fillers = fillers;
         const placement = nesting(code, late);
         let producers = zeros(code.body.slotCount());
-        this.consumers = inputs(code, placement, producers);
+        let loans = zeros(code.body.slotCount());
+        this.consumers = inputs(code, placement, ends, producers, loans);
+        this.loans = move(loans);
         this.producers = move(producers);
         this.placement = move(placement);
     }
@@ -76,7 +103,11 @@ export class Uses {
         return false;
     }
 
-    loan(position: uint32): PlaceId | null {
+    original(position: uint32): boolean { return this.loans.at(position) !== 0; }
+
+    private loan(position: uint32): PlaceId | null {
+        const origin = this.loans.at(position);
+        if (origin !== 0) return new Id<Place>(origin - 1);
         const slot = new Id<Slot>(position);
         const loan = this.fillers.loan(slot);
         if (loan === null) return null;

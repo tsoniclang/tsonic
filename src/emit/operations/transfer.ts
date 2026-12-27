@@ -1,3 +1,4 @@
+import { readPassing } from "@types/rows/type-rows";
 import { FieldStep } from "@core/storage/place";
 import { detached } from "../slots/space.js";
 import type { Constant } from "@core/storage/constant";
@@ -25,7 +26,8 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
     const path = code.body.place(id);
     if (is<Borrow>(row) && write && absence(program, path.type)) return absentLoan(tree, frame, row);
-    const view = is<Borrow>(row) && row.access.read() && program.types.kind(path.type).same(kindInterface);
+    const loan = is<Borrow>(row) ? row.access : is<Copy>(row) && frame.uses.original(row.result.position) ? readPassing : null;
+    const view = loan !== null && loan.read() && program.types.kind(path.type).same(kindInterface);
     const variable = place(tree, frame, program, code, new Access(id, write, view));
     if (variable === null) return null;
     if (is<Write>(row)) {
@@ -34,13 +36,15 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return store(tree, frame, code, row, new Initialize(variable, value));
     }
     const result = frame.name(is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result);
-    if (is<Borrow>(row)) {
-        if (row.access.read() && program.types.kind(path.type).same(kindUnion)) {
+    if (loan !== null) {
+        const root = path.root;
+        if (is<Id<Slot>>(root) && frame.uses.original(root.position)) return new Assign(result, variable);
+        if (loan.read() && program.types.kind(path.type).same(kindUnion)) {
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
         }
-        if (!pointer(program, path.type, row.access, frame.layout)) return new Assign(result, variable);
+        if (!pointer(program, path.type, loan, frame.layout)) return new Assign(result, variable);
         const reference = tree.reference(result);
-        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), reference)));
+        return new Assign(result, tree.expressions.add(new Address(variable, loan.mutable(), reference)));
     }
     const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
