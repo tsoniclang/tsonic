@@ -85,9 +85,11 @@ export class Kept {
         let numbers = new Uint32Vector(ways.count());
         for (let i: uint32 = 0; i < ways.count(); i += 1) {
             const id = new Id<OperationRow>(i);
-            // A discarded row maps to the next retained position. The contents of a scope precede it.
-            numbers.append(into.count() + 1);
-            if (!this.has(id)) continue;
+            // Removing a scope's last operation moves normal departure back to its predecessor.
+            const kept = this.has(id);
+            const before = into.count();
+            numbers.append(kept || before === 0 ? before + 1 : before);
+            if (!kept) continue;
             if (!ways.reached(id)) {
                 into.skip();
                 continue;

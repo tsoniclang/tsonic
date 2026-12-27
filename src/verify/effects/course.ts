@@ -74,7 +74,8 @@ export class Course {
         }
         const body = bodyOfTarget(call.target);
         if (body === null || !this.effects.contained(body)) return true;
-        if (this.asking.same(askEffects) || this.always()) return true;
+        // A contained producer's inferred effects can grow when its types close.
+        if (this.asking.same(askEffects) || this.always() || this.opens()) return true;
         return close ? this.effects.closeMayFail(body) : this.effects.executionMayFail(body);
     }
 

@@ -67,6 +67,23 @@ test("what the error of a type parameter leads to is accepted like with the type
     const { count, accepted } = agree(shapes(...some(4)), alone, instances);
     assert.ok(count > 400 && accepted > 400, `${accepted} of ${count}`);
 });
+test("a generic discard and a sequence step retain the possible failure of ending T", () => {
+    const source = `
+        async function none(): Task<void> {}
+        async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }
+        class Loud { constructor() {} @drop end(this: mut<Loud>): void { const t = start(); } }
+        type Bad = Shared<Loud>;
+        export function test(): void { run<Bad>(new Shared<Loud>(new Loud())); }
+    `;
+    assert.equal(outcome(alone(source + `
+        function give<T extends Copyable>(a: owned<T>): origins<T, a> { return move(a); }
+        function run<T extends Copyable>(a: owned<T>): void { give<T>(move(a)); }
+    `)), "accepted");
+    assert.equal(outcome(alone(source + `
+        function* give<T extends Copyable>(a: owned<T>): Sequence<int32> { yield 1; }
+        function run<T extends Copyable>(a: owned<T>): void { for (const n of give<T>(move(a))) {} }
+    `)), "accepted");
+});
 test("a body can have several results that nobody gets", () => {
     const refused = [];
     for (const { name, text } of results(...some(61))) if (outcome(alone(text)) !== "accepted") refused.push(name);

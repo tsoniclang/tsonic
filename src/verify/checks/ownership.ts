@@ -59,6 +59,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // The places that somebody else can write from the current operation on.
     private begun: IdList<Place>;
     private readonly inputs: borrow<OperationInputs, course>;
+    private readonly openWays: boolean;
     // About the value that the current operation takes over.
     private known: Known;
     // The value of a slot that the current operation reads can be missing.
@@ -83,6 +84,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.escapes = new Escapes(course);
         this.spilling = false;
         this.inputs = course.inputs;
+        this.openWays = course.opens();
         this.known = new Known();
         this.lacking = false;
         this.refused = false;
@@ -143,7 +145,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             const stored = this.stored;
             if (stored !== null) this.writers.replace(operation.position, stored.position + 1);
         }
-        this.drain(held, operation);
+        // A non-task substitution removes Background. Its result then ends in this expression's scope.
+        if (!this.openWays || !is<Background>(row) || this.records.evidence.delayed(this.body.rows.slots.at(row.value).type)) {
+            this.drain(held, operation);
+        }
         if (is<Move>(row)) this.moveOut(held, row, operation);
         this.fillers.begins(row, this.inputs.of(operation), this.begun);
         for (let position: uint32 = 0; position < this.begun.count(); position += 1) rouse(this.records, held, this.begun.at(position));
