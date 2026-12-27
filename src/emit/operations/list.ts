@@ -11,7 +11,7 @@ import { type borrow, is, type uint32, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert,
     builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
-import { VerifiedAccess, Address, Load, Variable, Builtin, type Expression, TextValue } from "../../tree/expression.js";
+import { Method, VerifiedAccess, Address, Load, Variable, Builtin, type Expression, TextValue } from "../../tree/expression.js";
 import { Evaluate, Pair } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -92,6 +92,9 @@ export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 }
 
 export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, variable: Id<Expression>): Id<Expression> {
+    if (source.content.read() && program.types.kind(source.type).same(kindList) && tree.isReference(variable)) {
+        return tree.expressions.add(new Method(variable, "as_slice"));
+    }
     const whole = tree.expressions.add(new Load(variable, false));
     const address = tree.expressions.add(new Address(whole, source.content.mutable(), false));
     const kind = program.types.kind(source.type);

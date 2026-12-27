@@ -380,3 +380,14 @@ export function run(): Empty { return new Empty(); }`);
     assert.match(text, /empty: 0/);
     assert.doesNotMatch(text, /Space::|\.read\(\)/);
 });
+
+test("a shared reference widens through the safe optional conversion", () => {
+    const { project, diagnostic } = emit(`
+class Row { n: int32; constructor() { this.n = 1; } }
+function read(x: Row | null): int32 { return x === null ? 0 : x.n; }
+export function run(x: Row): int32 { return read(x); }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    assert.match(code, /NonNull::from\(/);
+    assert.doesNotMatch(code, /new_unchecked/);
+});

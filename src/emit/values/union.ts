@@ -44,9 +44,12 @@ export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Wi
     if (arm !== null && !row.from.same(arm)) return null;
     let loan = value;
     if (pointer(program, row.from, readPassing, frame.layout)) {
-        const raw = tree.expressions.add(new Method(value, "cast_mut"));
-        const address = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
-        loan = tree.expressions.add(new VerifiedAccess(address));
+        if (tree.isReference(value)) loan = invoke(tree, "core::ptr::NonNull::from", value);
+        else {
+            const raw = tree.expressions.add(new Method(value, "cast_mut"));
+            const address = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
+            loan = tree.expressions.add(new VerifiedAccess(address));
+        }
     }
     if (arm === null) loan = invoke(tree, loanArm(row.to, row.from), loan);
     if (nullable(program, row.to)) loan = tree.expressions.add(new Optional(loan));

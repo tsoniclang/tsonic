@@ -6,7 +6,7 @@ import type { IdList } from "@base/identity/list";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
-import { Variable, Load, VerifiedAccess } from "./expression.js";
+import { Address, Variable, Load, VerifiedAccess } from "./expression.js";
 import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
@@ -56,6 +56,12 @@ export class Tree {
     markReference(this: mut<Tree>, id: Id<Binding>): void {
         this.references.extend(id.position + 1);
         this.references.replace(id.position, 1);
+    }
+
+    isReference(value: Id<Expression>): boolean {
+        const row = this.expressions.at(value);
+        if (is<Address>(row)) return row.reference;
+        return is<Variable>(row) && this.reference(row.name);
     }
 
     reference(id: Id<Binding>): boolean {
