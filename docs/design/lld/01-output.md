@@ -1,52 +1,7 @@
 # 1. Output
 
-## 1. Inputs and selection
+## 1. Directory structure
 
-The command supplies the checked program, output request, native links,
-framework and package identities and source paths to `emitCSharp`.
-It returns one project or one [refusal](07-command.md). No file access here.
-Project files are relative names and text, plus requests for the command to
-supply required runtime files. Identical input gives identical output.
-
-Each generated C# source enables nullable annotations and disables nullable
-flow warnings locally. Keep annotations on exported signatures so C#
-callers see optional references. Tsonic verifies absence before emission.
-Reanalyzing generated decision graphs in the SDK 11.0.100 nullable walker
-can crash the compiler. Keep caller, provider and runtime files under their
-own nullable settings. Never change project-wide warnings for this.
-
-1. Call `select(program, choices)` once under [shared part 24, Selection](../../../../tsonic/spec/current/lld/24-native-targets.md#2-selection).
-   Pass no choices for an application. Keep library requests in order.
-   Report the first SelectionIssue with its supplied position or whole request.
-   Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,
-   Missing, Ambiguous and Repeated, including a repeated name across id and name requests.
-2. Schedule `selection.demand` in supplied order by subject, reason and
-   exporting home. Keep first sites and process every use. Emit a CLR
-   definition once. Respect separate construction, ownership and End demand,
-   including exported results. Read bodies, contents, loans, names, kernels
-   and selected attributes from this selection. Use `nextReached` for
-   dependencies and `reached` in written order even without completion.
-   Keep structural ids. Omit the language module only for empty packageInstance, name and displayPath together.
-3. Apply [device policy](09-kernels.md) before Supply. Use shared positions
-   in provider order for emitted domains. Part 6 checks each closed ABI.
-4. Reserve recursive layouts and signatures. Place definitions by module,
-   including arrows in their defining home. Choose runtime files for these forms.
-5. Emit a typed tree of C# declarations, methods and statements for each
-   unit. Validate references, visibility, labels, exits and unsafe contexts,
-   then print. Collect the source paths for the manifest. No C# reader,
-   optimizer on printed strings or second traversal of source syntax.
-
-For `export {f as g}` in api.ts expose `Api.g()`. Keep distinct origins
-through native sharing. Return no files on refusal.
-
-## 2. Files
-
-The import order is tree, runtime, printer, layout, selection, emit, project.
-Only the last four consume checked program facts. The command uses index.ts.
-Options describe target choices. Native adapters consume this one output plan.
-Layout and OutputNames describe closed representations and bindings.
-emitProject orders emitModule and startModule. emitTypes precedes instanceBody
-and writeStatements within each module. printModule renders a Tree.
 Directories appear with their first files. The architecture test checks
 this list against the checkout in both directions.
 
@@ -384,6 +339,25 @@ this list against the checkout in both directions.
         CaseProvider.cs
         build.mjs
 
+## 2. Imports
+
+The import order is tree, runtime, printer, layout, selection, emit, project.
+Only the last four consume checked program facts. The command uses index.ts.
+Options describe target choices. Native adapters consume this one output plan.
+Layout and OutputNames describe closed representations and bindings.
+emitProject orders emitModule and startModule. emitTypes precedes instanceBody
+and writeStatements within each module. printModule renders a Tree.
+
+## 3. What is read from Program
+
+The command supplies the checked program, output request, native links,
+framework and package identities and source paths to `emitCSharp`.
+It returns one project or one [refusal](07-command.md). No file access here.
+Project files are relative names and text, plus requests for the command to
+supply required runtime files. Identical input gives identical output.
+
+## 4. Tree
+
 The tree is a small C# vocabulary. No checked operation or token string asking the
 printer to choose a language action survives in it. Types distinguish named,
 constructed, array, pointer and byref forms. Arguments carry value, `in`,
@@ -392,12 +366,22 @@ local declarations, assignments, labels, branches, switches, checked or
 unsafe scopes, returns, throws, catches with filters, finalizers, awaits and
 iterator statements. Each expression knows its type and precedence.
 Reject unresolved names and jumps into a protected region during validation.
+
+## 5. Printer
+
 Print explicit parentheses at equal precedence where reassociation changes
 evaluation. Qualify framework names with `global::` and use assembly aliases
 for competing native names. Escape controls, quotes and nonprinting units
 independently for C#, XML and JSON. Fix UTF-8, LF and invariant numbers.
 
-## 3. Names and source locations
+Each generated C# source enables nullable annotations and disables nullable
+flow warnings locally. Keep annotations on exported signatures so C#
+callers see optional references. Tsonic verifies absence before emission.
+Reanalyzing generated decision graphs in the SDK 11.0.100 nullable walker
+can crash the compiler. Keep caller, provider and runtime files under their
+own nullable settings. Never change project-wide warnings for this.
+
+## 6. Names
 
 Keep installed aggregate layouts by TypeId for this emission. A recursive
 edge cannot expose an incomplete layout. Borrow field rows from the program
@@ -449,7 +433,45 @@ use the reported expansion site. Keep site ids and file/line for runtime
 faults that require them. Do not promise source lines in native stack
 traces. Capture the language message independently of debug symbols.
 
-## 4. Output
+Use `Tsonic.Exports.Package` followed by each package name scalar encoded
+as an underscore and decimal digits. For unnamed libraries use the fixed
+`Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
+Use the file stem with an initial capital for the module class. On a module
+collision or a method matching its class name use Module and the encoded
+source path. Escape keywords. Report incompatible fixed names with CSHARP_EXPORT.
+Include part 5’s Host in this namespace only where required.
+
+## 7. Runtime
+
+The project requests the runtime files for its selected forms. The [build output](#9-files-of-a-build) records those files.
+
+## 8. Selection
+
+1. Call `select(program, choices)` once under [shared part 24, Selection](../../../../tsonic/spec/current/lld/24-native-targets.md#2-selection).
+   Pass no choices for an application. Keep library requests in order.
+   Report the first SelectionIssue with its supplied position or whole request.
+   Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,
+   Missing, Ambiguous and Repeated, including a repeated name across id and name requests.
+2. Schedule `selection.demand` in supplied order by subject, reason and
+   exporting home. Keep first sites and process every use. Emit a CLR
+   definition once. Respect separate construction, ownership and End demand,
+   including exported results. Read bodies, contents, loans, names, kernels
+   and selected attributes from this selection. Use `nextReached` for
+   dependencies and `reached` in written order even without completion.
+   Keep structural ids. Omit the language module only for empty packageInstance, name and displayPath together.
+3. Apply [device policy](09-kernels.md) before Supply. Use shared positions
+   in provider order for emitted domains. Part 6 checks each closed ABI.
+4. Reserve recursive layouts and signatures. Place definitions by module,
+   including arrows in their defining home. Choose runtime files for these forms.
+5. Emit a typed tree of C# declarations, methods and statements for each
+   unit. Validate references, visibility, labels, exits and unsafe contexts,
+   then print. Collect the source paths for the manifest. No C# reader,
+   optimizer on printed strings or second traversal of source syntax.
+
+For `export {f as g}` in api.ts expose `Api.g()`. Keep distinct origins
+through native sharing. Return no files on refusal.
+
+## 9. Files of a build
 
 Under the selected output folder, normally `out/csharp/`, the design writes
 
@@ -481,15 +503,11 @@ sources alongside any local native files. Use one static Main independent
 of the project name. Use explicit namespace qualification and enable
 nullable annotations within sources that need them.
 
-Use `Tsonic.Exports.Package` followed by each package name scalar encoded
-as an underscore and decimal digits. For unnamed libraries use the fixed
-`Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
-Use the file stem with an initial capital for the module class. On a module
-collision or a method matching its class name use Module and the encoded
-source path. Escape keywords. Report incompatible fixed names with CSHARP_EXPORT.
-Include part 5’s Host in this namespace only where required.
+## 10. Tests
 
-## 5. Public CLR signatures for 0.3.0
+The [structure checks](08-tests.md#5-structure) compare the inventory, imports and generated names.
+
+## Public CLR signatures for 0.3.0
 
 P means the public form of a component. These rules govern the C# caller only. Reject the first incompatible child at its declaration with CSHARP_EXPORT. Part 06 covers the reverse direction at native calls.
 
@@ -563,7 +581,8 @@ Reject classes containing loans or requiring explicit finish. Keep the
 finish operation inside Tsonic. Reject nested owner handles in records,
 collections and unions. Offer a separate handle or a snapshot instead.
 
-## 6. User build
+## User build
+
 The user supplies the SDK project and links native npm projects by path.
 Part 7 checks restored inputs and requires the SDK to compare the manifest
 before compilation and publication. Regenerate after changes. Compile source providers and

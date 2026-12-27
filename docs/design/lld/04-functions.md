@@ -13,7 +13,71 @@ is needed only for a program that uses patterns.
 | --- | --- |
 | src/runtime/patterns/ | Pattern.cs holds immutable data. PatternCreate.cs builds instructions. PatternMatches.cs splits and replaces, PatternRewrite.cs calls a borrowed function and PatternIterator.cs advances lazy searches. PatternSearch.cs chooses starts, PatternSteps.cs handles captures, execution and repetition, PatternSets.cs indexes PatternData.cs. |
 
-## 2. Method boundary
+## 2. Operations
+
+| Operation | C# action |
+| --- | --- |
+| `Move`, `Copy`, `Borrow`, `Write` | Follow the transfer and changes of parts 2 and 3. Preserve the saved place of a compound update. `Pin` and `Unpin` delimit a hold. They emit no call by themselves. Physical pinning follows the address proof of part 3. |
+| `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert` | Use the exact domain, rule, policy and possible failure from the operation. Respect identity, text and position comparisons. |
+| `Bound`, `Find`, `Split` | Use part 10 for Below or Through, one search with its checked absence mode, or two views with the given access. Allow a split at the end. Keep the resulting entry or offsets. |
+| `Test`, `Widen` | Use the supplied test and conversion of part 2. Keep the evaluated subject. |
+| `Begin`, `Complete` | Begin the named incomplete slot. Complete names that object directly. Keep the supplied first stores and changes. For `{b:f(),a:g()}` write `v.b=F(); v.a=G();` even if a has offset zero. Keep arrival rank on replacement. Complete makes the whole usable. A constructor instead has a result receiver and completes on return after finalizers. Follow part 3 for its hook. |
+| `ArrayBuild`, `ArrayFill` | Place prepared elements in order, or construct the specified zero for each element. Raw zeroing needs a valid zero representation. |
+| `Unpack`, `UnpackList` | Section 10. |
+| `Join` | Take the prepared parts in order. Use the [text replacement rule](02-values.md#text-replacement-and-table-indexing) for a checked extension. Keep every source alive through its last use. |
+| `ClosureBuild`, `InterfaceBuild`, `Call` | Sections 5–7. |
+| `Start`, `Await`, `Yield`, `Advance`, `Background` | Use section 9 for Advance. Part 5 owns suspension, transfer and close when present. |
+| `Scope`, `Protect` | Emit the verified regions of part 3, including the handler input and pending error. |
+| `Choose` | Branch once on the saved operand. Run only the chosen block, including its writes to any common result. |
+| `Loop`, `Leave` | Use LoopBody, LoopStep and AfterLoop exactly as supplied. A continue in the body of `for(;;)` can emit `goto step;`. A continue from its step targets `goto body;`. Complete all intervening actions first. |
+
+## 3. Instances
+
+Write one ordinary static method per reached instance. Use explicit
+receiver first for a method, then the already ordered parameters. Use the
+same signature for all call sites of this instance. Include the capture
+environment for an arrow. Map the checked receiver access and each slot
+independently by [part 3](03-loans-and-releases.md). A by-value struct copy
+at machine level is a transfer when the source slot loses ownership. Clear
+the old storage. Only a source copy creates an additional owner. A returned
+loan denotes the original location through every call.
+
+Use distinct instance and closure keys. Place each closure with its
+owning instance, including nested closures. Use the indirect type's
+access and result contract. Generate a static dispatcher per called type
+from selected suppliers, including constants and host adapters.
+An impossible identity signals a compiler invariant failure. A known
+target still consumes the prepared inputs once.
+
+## 4. Order of reading
+
+Emit `reached` in checked order. Use part 24's placement view as in part 2.
+Keep temporaries without proof. Preserve addresses, claims, fault sites
+and transfers at the indicated points.
+For `use(a+b,fail())` guard `var t=Join(a,b);` through handoff. If one
+operand needs a name, also name earlier effectful operands in order.
+A pending return is different. `return f()` can emit `return F();` only
+if all intervening actions, loss and delivery are preserved. Leave itself
+keeps the prepared result until transfer or loss.
+Preserve even an unused result's effects, including bounds, conversions, cleanup
+and throws. Keep independent storage for a result needed by a finalizer.
+
+For example, in `rows[index()] += amount()`, save the receiver and index,
+check bounds at the operation, read the original value, evaluate `amount()`,
+perform the selected addition and only then write back. No second index
+call on success or failure. The allowed reads of a waiting loan still see
+the original value. Short circuiting, optional operations, default
+arguments and spread follow their lowered calls and constructions.
+For `switch(next()){case 1:return x;default:return y;}` use
+`var n=Next(); if(n==1)return x; return y;`. A native switch must
+preserve all comparisons, effects, order and exits. There is no shared
+case threshold. Do not reschedule expressions to put declarations first.
+
+For `read(copy(xs[i]))` preserve the checked owner and its end. Knowing
+the implementation reads one field gives no permission to remove a
+claim. For an authorized loan use `Read(in xs.At(i))` after the check.
+
+## 5. Calls and results
 
 Use Form from part 0, Declarations, values and entry points.
 Ordinary emits a synchronous method. Task emits a job delivering the
@@ -31,62 +95,138 @@ escaping loss owes the whole end including the hook. A closure cannot
 have Constructor form. An external constructor uses `constructs()` and
 its declared result.
 
-Keep the message and fault origin together across closures and catches.
-[Part 3](03-loans-and-releases.md) owns error transfers.
-
-A function value carries an instance, closure or external key. Keep the
-domain tag separate from its row position. Native constants have no environment. Known calls go directly
-to the selected adapter. A mixed call dispatches by the full key among
-reached bodies and adapters of the closed function type.
-
-Write one ordinary static method per reached instance. Use explicit
-receiver first for a method, then the already ordered parameters. Use the
-same signature for all call sites of this instance. Include the capture
-environment for an arrow. Map the checked receiver access and each slot
-independently by [part 3](03-loans-and-releases.md). A by-value struct copy
-at machine level is a transfer when the source slot loses ownership. Clear
-the old storage. Only a source copy creates an additional owner. A returned
-loan denotes the original location through every call.
-
 `void` needs no result. A function with no ordinary exit has no continuation
 at the call. Where C# requires a trailing statement even after an exhaustive
 switch or a call that never returns, put a compiler invariant failure there.
 Do not construct a default result. A throwing method uses [the same failure
-path](03-loans-and-releases.md#6-failure-and-control) even when reached
+path](03-loans-and-releases.md#8-releases-that-fail) even when reached
 through a value, foreign adapter or operator. Async and iterator methods
 use [part 5](05-tasks-and-threads.md).
 Use selected instances and published application and argument bits.
 Emit one layout and call set per instance. No target evaluator, dynamic
 binder or source specialization.
 
-## 3. Evaluation and control
+Use the prepared callee. A write in an argument cannot change it.
+Stage each supplied input once in input order,
+starting with the receiver when present. Each actual take consumes its
+temporary once. A hold of the callable is a read. A repeated observation cannot repeat a take. Preserve
+the ordered uses even in an inlined native operation. If an argument
+fails before entry, end earlier live temporaries on the caller's route.
+The callee owns transferred inputs on entry, including a constructor or a
+method that fails immediately. Native adapters own any values that need
+conversion until the exact foreign handoff of [part 6](06-libraries.md).
+End unused owned inputs and temporary rights on both exits, except
+for rights carried forward by a successful result. Preserve its backing.
+Keep a result private until the successful edge installs it.
+For `c.m(x)` pass the receiver first. When reading the result origins
+distinguish the receiver from ordinary input zero, which here is x.
+Bind ResultOrigin to the actual or its carried path. Respect inputDepth
+where given. For OriginExtent use Leaf for one location, Common for the common origin,
+Subtree for the designated subtree. Keep access and backing on each path.
+A direct error belongs to failed. A failure ending the detached parts of
+a completed change follows FailedEnd. A later result end is separate.
 
-Emit `reached` in checked order. Use part 24's placement view as in part 2.
-Keep temporaries without proof. Preserve addresses, claims, fault sites
-and transfers at the indicated points.
-For `use(a+b,fail())` guard `var t=Join(a,b);` through handoff. If one
-operand needs a name, also name earlier effectful operands in order.
-A pending return is different. `return f()` can emit `return F();` only
-if all intervening actions, loss and delivery are preserved. Leave itself
-keeps the prepared result until transfer or loss.
-Preserve even an unused result's effects, including bounds, conversions, cleanup
-and throws. Keep independent storage for a result needed by a finalizer.
-
-| Operation | C# action |
+| Target | Binding |
 | --- | --- |
-| `Move`, `Copy`, `Borrow`, `Write` | Follow the transfer and changes of parts 2 and 3. Preserve the saved place of a compound update. `Pin` and `Unpin` delimit a hold. They emit no call by themselves. Physical pinning follows the address proof of part 3. |
-| `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert` | Use the exact domain, rule, policy and possible failure from the operation. Respect identity, text and position comparisons. |
-| `Bound`, `Find`, `Split` | Use part 10 for Below or Through, one search with its checked absence mode, or two views with the given access. Allow a split at the end. Keep the resulting entry or offsets. |
-| `Test`, `Widen` | Use the supplied test and conversion of part 2. Keep the evaluated subject. |
-| `Begin`, `Complete` | Begin the named incomplete slot. Complete names that object directly. Keep the supplied first stores and changes. For `{b:f(),a:g()}` write `v.b=F(); v.a=G();` even if a has offset zero. Keep arrival rank on replacement. Complete makes the whole usable. A constructor instead has a result receiver and completes on return after finalizers. Follow part 3 for its hook. |
-| `ArrayBuild`, `ArrayFill` | Place prepared elements in order, or construct the specified zero for each element. Raw zeroing needs a valid zero representation. |
-| `Unpack`, `UnpackList` | Section 4. |
-| `Join` | Take the prepared parts in order. Use the [text replacement rule](02-values.md#text-replacement-and-table-indexing) for a checked extension. Keep every source alive through its last use. |
-| `ClosureBuild`, `InterfaceBuild`, `Call` | Sections 5 and 6. |
-| `Start`, `Await`, `Yield`, `Advance`, `Background` | Use section 4 for Advance. Part 5 owns suspension, transfer and close when present. |
-| `Scope`, `Protect` | Emit the verified regions of part 3, including the handler input and pending error. |
-| `Choose` | Branch once on the saved operand. Run only the chosen block, including its writes to any common result. |
-| `Loop`, `Leave` | Use LoopBody, LoopStep and AfterLoop exactly as supplied. A continue in the body of `for(;;)` can emit `goto step;`. A continue from its step targets `goto body;`. Complete all intervening actions first. |
+| `Id<Instance>` | Use the named Instance. Direct static method. |
+| `Id<External>` | One validated link, static type arguments, receiver and exact conversions. Never retry another overload after failure. |
+| `SlotTarget` | Use the slot index of the first input's delivery. Pass the concrete receiver or the explicit first argument according to that method. |
+| `ValueTarget` | Hold the saved function with the supplied access through invocation. Calling it never consumes its owner. End a computed callee at its checked end. KnownCallable selects the instance, closure with its environment or external adapter directly. Otherwise use the closed callable alternatives. |
+| `BuiltInTarget` | Dispatch by operation and closed type. For replace value use the declared type of the place. Parts 2 and 3 own collection, numeric, position, text, replacement, error and storage behavior. Section 13 owns patterns, part 5 shared primitives and part 6 the nonthrowing `unknown` operations. |
+
+### Native dispatch for built-ins
+
+Use part 0, Steps of built-in calls and Results for order, ownership,
+failure and result. Generate one case per constant. No fallback.
+
+| Constant | Native implementation |
+| --- | --- |
+| `builtShared`, `builtAtomic`, `builtMutex` | Strong, atomic and lock cells in part 5. |
+| `builtError`, `builtErrorText` | Error storage in part 3. |
+| `builtWeaken`, `builtUpgrade`, `builtLoad`, `builtStore`, `builtLock` | Counts, access and guard in part 5. |
+| `builtCount`, `builtAdd`, `builtInsert`, `builtAppend`, `builtAppendOwned`, `builtPop`, `builtRemove` | List access and growth in part 2. |
+| `builtExchange`, `builtClear`, `builtReserve`, `builtResize`, `builtPart`, `builtPartToChange` | List and range helpers in part 2. Part 3 handles shortening. |
+| `builtMap`, `builtSet`, `builtGet`, `builtPut`, `builtReplace`, `builtTake`, `builtInclude`, `builtExclude`, `builtFound` | Ordered tables and presence in part 2. |
+| `builtJoin`, `builtIsEmpty`, `builtByteCount`, `builtCharacterCount`, `builtCompare`, `builtContains`, `builtStartsWith`, `builtEndsWith` | Span and scalar helpers in part 2. |
+| `builtSplit`, `builtReplaceAll`, `builtTrim`, `builtUpper`, `builtLower`, `builtToBytes` | Text construction, tables and encoding in part 2. |
+| `builtStart`, `builtEnd`, `builtFind`, `builtFindLast`, `builtSlice`, `builtOffset16`, `builtAt16` | Position checks and search in part 2. |
+| `builtAfter`, `builtNext`, `builtPrevious`, `builtCode`, `builtParse`, `builtFromCode`, `builtFromBytes` | Scalar steps, conversion and decoding in part 2. |
+| `builtRegExp`, `builtTest`, `builtMatch`, `builtMatches` | Reader, matcher and cursor in section 13. |
+| `builtSwap`, `builtSwapAll`, `builtRewrite`, `builtRewriteAll`, `builtDivide` | Replacement and division in section 13. |
+| `builtMatchText`, `builtMatchStart`, `builtMatchEnd`, `builtGroup`, `builtGroupStart`, `builtGroupEnd`, `builtNamed`, `builtNamedStart`, `builtNamedEnd` | Ranges and captures in section 13. |
+| `builtUnknown`, `builtAsText`, `builtAsTruth`, `builtAsNumber`, `builtIsAbsent` | Tagged payload and projection in parts 2 and 6. |
+| `builtReplaceValue` | Exchange returning the old owner in part 2. |
+
+## 6. Function values
+
+A function value carries an instance, closure or external key. Keep the
+domain tag separate from its row position. Native constants have no environment. Known calls go directly
+to the selected adapter. A mixed call dispatches by the full key among
+reached bodies and adapters of the closed function type.
+
+For a function value store an implementation identity and, if present,
+the address of the environment. A captureless function needs no allocated
+environment. `ClosureBuild` takes the prepared slots once in capture order.
+The source paths identify origin. Never read them again. For `move(()=>use(a,b))`
+with these two captures end b before a even on failure. Store a borrowed location
+as a loan. A moved value belongs to the environment. Keep partial and
+whole ownership distinct during assembly. Repeated calls see the same
+mutable captures. A call requiring exclusion borrows the actual environment
+for change. Never copy it to a delegate target to obtain mutability.
+
+The unmanaged `Binding` descriptor holds the tagged body key, a
+payload pointer and a managed function pointer for release. A call borrows
+the descriptor. Each generated environment has one field per capture.
+Use the loan form of [part 3](03-loans-and-releases.md) or the owned slot form according to capture.
+A stored address requires that part's stability proof. For `()=>{n+=1}`
+emit `Increment(ref env.N)` on the original backing, never a boxed copy.
+Bind capture slots by reference on entry. Exclude them from the ordinary
+local storage finalizer. Only the descriptor's last owner ends the fields,
+in reverse order. Every erased payload carries its closed step operation.
+Push the stable environment onto the existing pending stack before visiting
+its owned fields. Free the heap block only when that frame has completed.
+Caller storage needs no corresponding free. The first eight frames use
+stack storage and growth transfers frames to a native block. No individual
+closure or box requires a separate work stack for recursive children.
+
+Use one stable caller cell for a closure or owned interface object only
+with `inside` from part 24 and stable placement for its lifetime. Otherwise
+use independent storage, including `for(const n of ns) last=()=>n`.
+Run the capture ends and their failure paths before freeing storage.
+Apply this to bound methods and external callbacks too.
+
+## 7. Interface values
+
+`InterfaceBuild` records the selected delivery and a location holding an
+owned value or its existing loan with the given access. Use a `Binding`
+with the delivery index and the address of the concrete receiver. Borrowed
+descriptors travel by value in inputs, results, fields and captures. They
+carry no release obligation. A read union made from an interface loan
+saves the delivery in the loan itself so that a temporary binding can expire.
+A union borrowed from an owner can still project its binding from the payload
+address. A slice delivery carries the base and length and reconstitutes the
+typed slice at dispatch. Owned payloads use the step operation for their concrete type.
+A consuming call takes the descriptor, extracts the concrete owner and
+Use `Outside.gives` for possible host suppliers and `crosses` for either direction.
+Use reached deliveries, closed requirements and the public ABI.
+For `x.read()` a unique closed supplier permits `Read(ref payload)` only
+if no other supplier, including a host, can arrive. Otherwise dispatch
+by actual identity with one typed call per implementation. Use a rooted
+handle and receiver conversion for a host delivery. With no possible
+receiver, preserve all preceding argument effects. Never invent a body.
+End only an owned payload. A loan never releases its supplier.
+Only a native boundary that needs a CLR delegate or interface builds an
+adapter. Every emitted alternative follows from closed reach and outside
+suppliers. An impossible tag is a compiler or memory invariant failure.
+
+Use `interfaceLayout(type).requirements` and the closed signature of the requirement
+for each interface slot. The signature includes the declared receiver mode
+and result origins, even if no concrete class is reached. Only deliveries
+supply target bodies. Consult each concrete signature for the receiver
+adaptation at its call. Do not infer a slot contract from delivery order.
+Use the same requirement for a single-method delegate conversion.
+
+## 8. Control flow
 
 For Leave, ReturnExit retains the prepared slot or Void. ThrowExit
 takes the Error once. BreakExit and ContinueExit retain the exact loop
@@ -95,30 +235,21 @@ syntactic loop. For `try{return make()}finally{work()}` apply part 3 once. Do no
 generate `return Make();` before resolving a possible lost result.
 A CLR finally cannot contain a jump to the caller's continuation.
 
-For example, in `rows[index()] += amount()`, save the receiver and index,
-check bounds at the operation, read the original value, evaluate `amount()`,
-perform the selected addition and only then write back. No second index
-call on success or failure. The allowed reads of a waiting loan still see
-the original value. Short circuiting, optional operations, default
-arguments and spread follow their lowered calls and constructions.
-For `switch(next()){case 1:return x;default:return y;}` use
-`var n=Next(); if(n==1)return x; return y;`. A native switch must
-preserve all comparisons, effects, order and exits. There is no shared
-case threshold. Do not reschedule expressions to put declarations first.
+### Generated control flow diagnostics
 
-## 4. Destructuring and loops
+Collect the jump targets of each routine before printing. Emit only
+referenced labels, keeping the interruption save and restore operations
+even when a label is absent. Omit a redundant unreachable sentinel after
+a terminal statement. C# can still prove an arm unreachable by constant
+folding or find an unused temporary after simplification. Limit CS0162
+and CS0219 suppression to the generated method file. Do not modify the
+application project or suppress diagnostics in a provider.
 
-`Unpack` consumes a completed value into slots in layout order. No hook
-runs for the container. End its empty storage after detaching all parts.
-A borrowing pattern uses the published projections.
-For UnpackList use part 24, State. Evaluate each supplied symbolic
-interval against the saved count once. Use its destination, including
-empty gaps and present empty tails. Use absence for missing named items.
-For `const [x]=move(xs)` of length two, `TakeAt(ref xs,0)` precedes
-`EndRange(ref xs,1,2)` on a residual suffix. A skipped destination owns
-its own end. Part 3 disposes of residual storage even on failure.
+A generated layout includes all declared fields even when this program
+only reads their zero values. Scope CS0649 suppression to generated type
+files. Keep diagnostics for user and supplier fields enabled.
 
-### Traversal
+## 9. Loops over values
 
 `emit/control/iteration.ts` writes the loop from the checked operation.
 `request(loop)` alone selects these templates. Null uses the ordinary
@@ -196,122 +327,28 @@ the prepared copy for the test and keep the original entry for the
 projection. Never search twice. An entry needed only for presence can
 use a boolean. A missing entry cannot license a borrow.
 
-## 5. Calls
+## 10. Taking values apart
 
-Use the prepared callee. A write in an argument cannot change it.
-Stage each supplied input once in input order,
-starting with the receiver when present. Each actual take consumes its
-temporary once. A hold of the callable is a read. A repeated observation cannot repeat a take. Preserve
-the ordered uses even in an inlined native operation. If an argument
-fails before entry, end earlier live temporaries on the caller's route.
-The callee owns transferred inputs on entry, including a constructor or a
-method that fails immediately. Native adapters own any values that need
-conversion until the exact foreign handoff of [part 6](06-libraries.md).
-End unused owned inputs and temporary rights on both exits, except
-for rights carried forward by a successful result. Preserve its backing.
-Keep a result private until the successful edge installs it.
-For `c.m(x)` pass the receiver first. When reading the result origins
-distinguish the receiver from ordinary input zero, which here is x.
-Bind ResultOrigin to the actual or its carried path. Respect inputDepth
-where given. For OriginExtent use Leaf for one location, Common for the common origin,
-Subtree for the designated subtree. Keep access and backing on each path.
-A direct error belongs to failed. A failure ending the detached parts of
-a completed change follows FailedEnd. A later result end is separate.
+`Unpack` consumes a completed value into slots in layout order. No hook
+runs for the container. End its empty storage after detaching all parts.
+A borrowing pattern uses the published projections.
+For UnpackList use part 24, State. Evaluate each supplied symbolic
+interval against the saved count once. Use its destination, including
+empty gaps and present empty tails. Use absence for missing named items.
+For `const [x]=move(xs)` of length two, `TakeAt(ref xs,0)` precedes
+`EndRange(ref xs,1,2)` on a residual suffix. A skipped destination owns
+its own end. Part 3 disposes of residual storage even on failure.
 
-| Target | Binding |
-| --- | --- |
-| `Id<Instance>` | Use the named Instance. Direct static method. |
-| `Id<External>` | One validated link, static type arguments, receiver and exact conversions. Never retry another overload after failure. |
-| `SlotTarget` | Use the slot index of the first input's delivery. Pass the concrete receiver or the explicit first argument according to that method. |
-| `ValueTarget` | Hold the saved function with the supplied access through invocation. Calling it never consumes its owner. End a computed callee at its checked end. KnownCallable selects the instance, closure with its environment or external adapter directly. Otherwise use the closed callable alternatives. |
-| `BuiltInTarget` | Dispatch by operation and closed type. For replace value use the declared type of the place. Parts 2 and 3 own collection, numeric, position, text, replacement, error and storage behavior. Section 7 owns patterns, part 5 shared primitives and part 6 the nonthrowing `unknown` operations. |
+## 11. Errors
 
-### Native dispatch for built-ins
+Keep the message and fault origin together across closures and catches.
+[Part 3](03-loans-and-releases.md) owns error transfers.
 
-Use part 0, Steps of built-in calls and Results for order, ownership,
-failure and result. Generate one case per constant. No fallback.
+## 12. Numbers
 
-| Constant | Native implementation |
-| --- | --- |
-| `builtShared`, `builtAtomic`, `builtMutex` | Strong, atomic and lock cells in part 5. |
-| `builtError`, `builtErrorText` | Error storage in part 3. |
-| `builtWeaken`, `builtUpgrade`, `builtLoad`, `builtStore`, `builtLock` | Counts, access and guard in part 5. |
-| `builtCount`, `builtAdd`, `builtInsert`, `builtAppend`, `builtAppendOwned`, `builtPop`, `builtRemove` | List access and growth in part 2. |
-| `builtExchange`, `builtClear`, `builtReserve`, `builtResize`, `builtPart`, `builtPartToChange` | List and range helpers in part 2. Part 3 handles shortening. |
-| `builtMap`, `builtSet`, `builtGet`, `builtPut`, `builtReplace`, `builtTake`, `builtInclude`, `builtExclude`, `builtFound` | Ordered tables and presence in part 2. |
-| `builtJoin`, `builtIsEmpty`, `builtByteCount`, `builtCharacterCount`, `builtCompare`, `builtContains`, `builtStartsWith`, `builtEndsWith` | Span and scalar helpers in part 2. |
-| `builtSplit`, `builtReplaceAll`, `builtTrim`, `builtUpper`, `builtLower`, `builtToBytes` | Text construction, tables and encoding in part 2. |
-| `builtStart`, `builtEnd`, `builtFind`, `builtFindLast`, `builtSlice`, `builtOffset16`, `builtAt16` | Position checks and search in part 2. |
-| `builtAfter`, `builtNext`, `builtPrevious`, `builtCode`, `builtParse`, `builtFromCode`, `builtFromBytes` | Scalar steps, conversion and decoding in part 2. |
-| `builtRegExp`, `builtTest`, `builtMatch`, `builtMatches` | Reader, matcher and cursor in section 7. |
-| `builtSwap`, `builtSwapAll`, `builtRewrite`, `builtRewriteAll`, `builtDivide` | Replacement and division in section 7. |
-| `builtMatchText`, `builtMatchStart`, `builtMatchEnd`, `builtGroup`, `builtGroupStart`, `builtGroupEnd`, `builtNamed`, `builtNamedStart`, `builtNamedEnd` | Ranges and captures in section 7. |
-| `builtUnknown`, `builtAsText`, `builtAsTruth`, `builtAsNumber`, `builtIsAbsent` | Tagged payload and projection in parts 2 and 6. |
-| `builtReplaceValue` | Exchange returning the old owner in part 2. |
+The [numeric forms and conversions](02-values.md#numbers-and-conversions) govern arithmetic and the number calls in section 5.
 
-## 6. Environments and interface deliveries
-
-Use distinct instance and closure keys. Place each closure with its
-owning instance, including nested closures. Use the indirect type's
-access and result contract. Generate a static dispatcher per called type
-from selected suppliers, including constants and host adapters.
-An impossible identity signals a compiler invariant failure. A known
-target still consumes the prepared inputs once.
-
-For a function value store an implementation identity and, if present,
-the address of the environment. A captureless function needs no allocated
-environment. `ClosureBuild` takes the prepared slots once in capture order.
-The source paths identify origin. Never read them again. For `move(()=>use(a,b))`
-with these two captures end b before a even on failure. Store a borrowed location
-as a loan. A moved value belongs to the environment. Keep partial and
-whole ownership distinct during assembly. Repeated calls see the same
-mutable captures. A call requiring exclusion borrows the actual environment
-for change. Never copy it to a delegate target to obtain mutability.
-
-The unmanaged `Binding` descriptor holds the tagged body key, a
-payload pointer and a managed function pointer for release. A call borrows
-the descriptor. Each generated environment has one field per capture.
-Use the loan form of [part 3](03-loans-and-releases.md) or the owned slot form according to capture.
-A stored address requires that part's stability proof. For `()=>{n+=1}`
-emit `Increment(ref env.N)` on the original backing, never a boxed copy.
-Bind capture slots by reference on entry. Exclude them from the ordinary
-local storage finalizer. Only the descriptor's last owner ends the fields,
-in reverse order. Every erased payload carries its closed step operation.
-Push the stable environment onto the existing pending stack before visiting
-its owned fields. Free the heap block only when that frame has completed.
-Caller storage needs no corresponding free. The first eight frames use
-stack storage and growth transfers frames to a native block. No individual
-closure or box requires a separate work stack for recursive children.
-
-Use one stable caller cell for a closure or owned interface object only
-with `inside` from part 24 and stable placement for its lifetime. Otherwise
-use independent storage, including `for(const n of ns) last=()=>n`.
-Run the capture ends and their failure paths before freeing storage.
-Apply this to bound methods and external callbacks too.
-
-`InterfaceBuild` records the selected delivery and a location holding an
-owned value or its existing loan with the given access. Use a `Binding`
-with the delivery index and the address of the concrete receiver. Borrowed
-descriptors travel by value in inputs, results, fields and captures. They
-carry no release obligation. A read union made from an interface loan
-saves the delivery in the loan itself so that a temporary binding can expire.
-A union borrowed from an owner can still project its binding from the payload
-address. A slice delivery carries the base and length and reconstitutes the
-typed slice at dispatch. Owned payloads use the step operation for their concrete type.
-A consuming call takes the descriptor, extracts the concrete owner and
-Use `Outside.gives` for possible host suppliers and `crosses` for either direction.
-Use reached deliveries, closed requirements and the public ABI.
-For `x.read()` a unique closed supplier permits `Read(ref payload)` only
-if no other supplier, including a host, can arrive. Otherwise dispatch
-by actual identity with one typed call per implementation. Use a rooted
-handle and receiver conversion for a host delivery. With no possible
-receiver, preserve all preceding argument effects. Never invent a body.
-End only an owned payload. A loan never releases its supplier.
-Only a native boundary that needs a CLR delegate or interface builds an
-adapter. Every emitted alternative follows from closed reach and outside
-suppliers. An impossible tag is a compiler or memory invariant failure.
-
-## 7. Patterns
+## 13. Regular expressions
 
 Use the shared reader in part 0, Language faults. Compile
 its runtime subset into the target runtime, with no dependency on a running
@@ -349,32 +386,9 @@ Use separate search and output indices for empty matches. For
 a callback, discard unfinished output on failure. Use Divide for split,
 including empty input, captures and terminal matches.
 
-### Generated control flow diagnostics
+## 14. Tests
 
-Collect the jump targets of each routine before printing. Emit only
-referenced labels, keeping the interruption save and restore operations
-even when a label is absent. Omit a redundant unreachable sentinel after
-a terminal statement. C# can still prove an arm unreachable by constant
-folding or find an unused temporary after simplification. Limit CS0162
-and CS0219 suppression to the generated method file. Do not modify the
-application project or suppress diagnostics in a provider.
-
-A generated layout includes all declared fields even when this program
-only reads their zero values. Scope CS0649 suppression to generated type
-files. Keep diagnostics for user and supplier fields enabled.
-
-## Closed interface slots
-
-Use `interfaceLayout(type).requirements` and the closed signature of the requirement
-for each interface slot. The signature includes the declared receiver mode
-and result origins, even if no concrete class is reached. Only deliveries
-supply target bodies. Consult each concrete signature for the receiver
-adaptation at its call. Do not infer a slot contract from delivery order.
-Use the same requirement for a single-method delegate conversion.
-
-For `read(copy(xs[i]))` preserve the checked owner and its end. Knowing
-the implementation reads one field gives no permission to remove a
-claim. For an authorized loan use `Read(in xs.At(i))` after the check.
+Use [part 8](08-tests.md#2-groups) for evaluation order, calls, control flow, iteration and pattern results.
 
 ## Generated code, runtime and providers
 

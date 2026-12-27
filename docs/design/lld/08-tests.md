@@ -1,9 +1,9 @@
 # 8. Tests
 
-## 1. Limits and files
-
 These are requirements for implementation. The [measurements](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md)
 are trials of individual choices.
+
+## 1. Files
 
 Keep each handwritten file at or below 600 lines. A folder holds at most
 20 direct units. Subfolders and one public entry file per library module do not count. Companions of the same module,
@@ -13,100 +13,7 @@ Generated program files are output. Splitting those follows part 1.
 
 See [part 1](01-output.md) for the inventory. Tests of storage and scheduling live under runtime and programs. The support folder holds the shared adapter, external caller and boundary fixtures.
 
-Compare the checkout with part 1, including private helpers. Keep tree
-independent of selection, printer limited to tree and formatting, runtime
-free of compiler imports. Only the command combines reader and emitter.
-Enforce shared part 24, Files by resolved symbol, including aliases,
-relative paths, re-exports, type imports, generated and transitive code.
-Exercise one allowed reader per group. Fail on a forbidden member or
-constructor, private table, checked write, manufactured proof, checker
-import, missing answer default, local verifier or library list. Reject
-a second route choice even through an allowed import. Review semantic
-duplication against shared traces. Any unsuccessful test exit fails.
-
-## 2. Common cases
-
-Use the common runner and current `TESTING.md`. Run syntax,
-values, generic instantiation, required evaluation, ownership, resources,
-contracts and publication through the shared runner. Keep a
-single input and expected result per portable case. The runner owns the
-names, comparisons, generated variants and allowed limits. A platform
-difference has its own case. No target-dependent rewriting of inputs or
-success criteria. For `run([])` exercise the selected `Api.run`. A
-synthetic wrapper cannot turn a refused public call into a passing one.
-
-Compare these traces with the corresponding checked answers.
-
-| Program | Native witness |
-|---|---|
-| `closure(n)` captures an editable input across allocation | Pass `ref obj.n` and `ref a[i]`. Force compacting collections during reentry, throw and cleanup. Check the original field, adjacent cells and call count. A tracked-only control must agree. |
-| `try{return make()}finally{fail()}` | Verify `End(ref r)` only on loss. Include a nested local catch and a failing end with a different waiting parent. |
-| `if(c)break;else continue` | Check `goto after` and `goto step` even with zero retained work. |
-| `await f()` and `for await(const n of xs)` | Compare ready and parked, failure, exhaustion, early disposal, stale wake and unread item. Record one terminal transition per request. |
-| `let b=copy(a); edit(b.n)` | Verify distinct `struct` storage with shared immutable subclaims. Move an owner and count one end. Include a managed struct containing a reference. |
-| `if(k)take(move(x)); if(j)take(move(y));` | Inspect separate guards. Fail `End(ref y)` with x both present and absent. Compare the same action under normal exit and a pending return. Consume its bit once. End the lost result once on its loss route only. |
-| `if(k)this.a=f(); this.b=g(); this.a=h(); check();` with d missing | Fail h and expect b then f on true, b alone on false. If ending f fails, install h once, then b and h. After a successful write, fail check and expect b then h on true, h then b on false. Fail the first remaining end and both ends. Trace the last error, each consumed claim and the whole hook only from the final field onward. |
-| `try{return make()}finally{try{}finally{await step()}}` | Check ready, parked, error and close. `End(ref r)` runs only on actual loss. Compare with an original error, local recovery, and a caller using the same inner site. Count one delivery and no new wait on close. |
-| `m.set(a,x); m.set(b,y); m.set(a,z)` | The first Entry request still gives a. Remove and reinsert a. Require b first. Repeat through growth and gap reclamation. Check order, released claims, average cost and space. |
-| `try { m.set(k,fresh()); } catch(e) { use(m[k]); }` | On a hit fail fresh and observe the old value. Fail the old end and observe the new one. Count one installation after disposal and no repeated key claim. Check a miss, a saved lookup and an unused `m.replace` separately. |
-| `xs[i]=fresh()` and `xs.resize(n,seed)` | Check the indexed store after a failed old end. On shrink trace the committed length before the first detached end and the descending cursor after two failures. |
-| `m.clear()` and destruction of `Map<string,Node>` with nested maps | Observe the empty table at the first clear action. Use gaps and a failing child. Trace each child before its key, the remaining entries, the last error and bounded native stack. |
-| `getFn()(a(),b())` | Evaluate each once. Fail b after a and verify the caller's ends. On success verify that invocation alone never takes the callee. Call a stored function twice. |
-| `take(move(xs))` | Verify `ExportExact(ref xs)` on spare and full storage. Check aliasing on repeated handles, a short mutable slice, retained input and failure during conversion. |
-
-Check publication against part 0, Well-formedness.
-A missing request or predecessor, an unsupported empty answer, stale
-evidence or an unmatched return must stop before body publication.
-These are compiler defects. No C# file may be produced for the bad body.
-The writer consumes the published result without a second validator.
-Test malformed steps, retained typing-only forms in unreachable blocks,
-impossible arrivals, missing Empty and a wrong FailedEnd suffix upstream.
-For `if(c)break;else continue` change only the consumer's destination.
-Keep both work lists empty. The control test must fail.
-
-For part 0, Execution
-compare both executions with a separately written expected trace.
-An evaluator limit supplies no program result. Use native traces for
-wait, close, task transfer, locks, callbacks and external code. The same
-applies to patterns, Unknown, shared handles, atomics and platform power.
-
-For `edit(p,q)` exercise swapped distinct roots after a loop and inside
-a finalizer entered by fallthrough and return. Observe `Edit(ref p,ref q)`
-editing both intended locations. The same-list conflict must fail checking.
-Use both independent moves and independent view changes at 5, 10, 20,
-40, 80 and 160 places. No unrelated pairs or combined state tables.
-Keep the existing comparison budget for `checkSource` alone. Keep its
-seven alternating fresh runs per side and compare medians on the same
-idle host and Node version. The limit per size and family is 1.25 times
-the reference median plus 20 ms. Count occupied facts and rights by place.
-Grow nested waiting transfers and incomplete constructions too. Report
-summary edges, flags and actions separately from emitted C# size.
-Record actual delivery, ends and storage as well as accepted programs.
-
-Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
-Supply a native `runAll(rows)`. Compile isolated modules in batches where
-identities allow. Compile the host and C# backend together with the same
-JavaScript command used to bootstrap applications. Read direct entries
-from its manifest. Group only identical runtime file sets with the same
-message dependency. Give each generated program a separate namespace.
-Keep diagnostics and answers in its batch directory. On compiler failure
-record the affected programs before building the uncompiled remainder.
-Call each entry with the declared types. Return one
-ordered answer per call, empty for void or with `gives` or `throws`. Keep
-integer precision, signed zero, Unicode and special number spellings in
-the test transport. A crash, missing answer or failed build fails that
-case. Never retry with a changed expected result. Exercise `everyOutput`
-with `emit(program, positions)`, `single` and `check` for all additional
-library roots. Compile against the real references.
-
-Fail pending cases, wrong outcomes and internal failures. Use shared
-fixtures, integrated witness, handbook, whole projects and generated cases.
-Record inputs, compiler, host and result. Compile the same CLR client
-for `export function f(){return {n:1}}` after adding an earlier unrelated
-export. Require unchanged names. Include aliases, module clashes,
-closed applications, anonymous types and manifest collision extensions.
-
-## 3. Executable evidence by subject
+## 2. Groups
 
 * Pass a managed field and an array element by `ref` through an exported synchronous call that stores the address in a local closure. Force compaction during the call and check the write on the original object. Also compare break and continue with no physical cleanup and a return displaced by a failing end.
 
@@ -168,63 +75,126 @@ closed applications, anonymous types and manifest collision extensions.
   local fixtures for network, service and process work. Change current
   directory, locale and timezone. Keep shared expectations unchanged.
 
-## 4. Private platform and self-build
+## 3. Shared cases
 
-The shared `src/platform/catalog.ts` owns exactly eleven declaration
-modules. Use its signatures, forwards, ownership, ids and digests. The
-following host files under `platform/` provide the native operations.
-A module with only forwards has no separate implementation. Where an
-operation is already a target runtime primitive, call it directly.
+Use the common runner and current `TESTING.md`. Run syntax,
+values, generic instantiation, required evaluation, ownership, resources,
+contracts and publication through the shared runner. Keep a
+single input and expected result per portable case. The runner owns the
+names, comparisons, generated variants and allowed limits. A platform
+difference has its own case. No target-dependent rewriting of inputs or
+success criteria. For `run([])` exercise the selected `Api.run`. A
+synthetic wrapper cannot turn a refused public call into a passing one.
 
-| File | Duty |
-| --- | --- |
-| `core.ts`, `choice.ts`, `list.ts` | Core values, discriminated choices and compiler storage. |
-| `names.ts`, `words.ts` | Compiler name tables, numbered words and their sanctioned operations. |
-| `input.ts`, `utf8.ts`, `strings.ts` | Input bytes, strict decoding under limits and UTF-16 offsets. |
-| `unicode.ts`, `ieee.cs`, `wide.cs` | Unicode and exact floating and wide operations in the catalog. |
+Compare these traces with the corresponding checked answers.
 
-Build compiler sources, emitter, command, platform and reader from one
-recorded set of inputs. The shared command also imports `node:fs`, `node:path` and `node:process`.
-Supply those from the real host providers before building a standalone
-command. These dependencies are distinct from the eleven private modules.
-Use the released bootstrap and a working host for
-generation 0. The first host needs equivalent implementations of the
-private services including filesystem, process and metadata access. Keep
-the metadata reader in Tsonic over bytes so the bootstrap can run it.
-Use that compiler to produce the first C# source set. Build each generation
-in a new process and directory with the same SDK and source identities.
-Use the previous generated command for the next generation. Generation 1
-must pass the catalog client and the common cases. Require the same file
-set and byte-for-byte generated sources and manifest for 1, 2 and 3.
-Compare actual diagnostics separately. Binary reproducibility of the
-external linker is a separate question. Minimize a self-build failure
-into a case. Do not change valid compiler sources to avoid it.
+| Program | Native witness |
+|---|---|
+| `closure(n)` captures an editable input across allocation | Pass `ref obj.n` and `ref a[i]`. Force compacting collections during reentry, throw and cleanup. Check the original field, adjacent cells and call count. A tracked-only control must agree. |
+| `try{return make()}finally{fail()}` | Verify `End(ref r)` only on loss. Include a nested local catch and a failing end with a different waiting parent. |
+| `if(c)break;else continue` | Check `goto after` and `goto step` even with zero retained work. |
+| `await f()` and `for await(const n of xs)` | Compare ready and parked, failure, exhaustion, early disposal, stale wake and unread item. Record one terminal transition per request. |
+| `let b=copy(a); edit(b.n)` | Verify distinct `struct` storage with shared immutable subclaims. Move an owner and count one end. Include a managed struct containing a reference. |
+| `if(k)take(move(x)); if(j)take(move(y));` | Inspect separate guards. Fail `End(ref y)` with x both present and absent. Compare the same action under normal exit and a pending return. Consume its bit once. End the lost result once on its loss route only. |
+| `if(k)this.a=f(); this.b=g(); this.a=h(); check();` with d missing | Fail h and expect b then f on true, b alone on false. If ending f fails, install h once, then b and h. After a successful write, fail check and expect b then h on true, h then b on false. Fail the first remaining end and both ends. Trace the last error, each consumed claim and the whole hook only from the final field onward. |
+| `try{return make()}finally{try{}finally{await step()}}` | Check ready, parked, error and close. `End(ref r)` runs only on actual loss. Compare with an original error, local recovery, and a caller using the same inner site. Count one delivery and no new wait on close. |
+| `m.set(a,x); m.set(b,y); m.set(a,z)` | The first Entry request still gives a. Remove and reinsert a. Require b first. Repeat through growth and gap reclamation. Check order, released claims, average cost and space. |
+| `try { m.set(k,fresh()); } catch(e) { use(m[k]); }` | On a hit fail fresh and observe the old value. Fail the old end and observe the new one. Count one installation after disposal and no repeated key claim. Check a miss, a saved lookup and an unused `m.replace` separately. |
+| `xs[i]=fresh()` and `xs.resize(n,seed)` | Check the indexed store after a failed old end. On shrink trace the committed length before the first detached end and the descending cursor after two failures. |
+| `m.clear()` and destruction of `Map<string,Node>` with nested maps | Observe the empty table at the first clear action. Use gaps and a failing child. Trace each child before its key, the remaining entries, the last error and bounded native stack. |
+| `getFn()(a(),b())` | Evaluate each once. Fail b after a and verify the caller's ends. On success verify that invocation alone never takes the callee. Call a stored function twice. |
+| `take(move(xs))` | Verify `ExportExact(ref xs)` on spare and full storage. Check aliasing on repeated handles, a short mutable slice, retained input and failure during conversion. |
 
-## 5. Release evidence
+Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
+Supply a native `runAll(rows)`. Compile isolated modules in batches where
+identities allow. Compile the host and C# backend together with the same
+JavaScript command used to bootstrap applications. Read direct entries
+from its manifest. Group only identical runtime file sets with the same
+message dependency. Give each generated program a separate namespace.
+Keep diagnostics and answers in its batch directory. On compiler failure
+record the affected programs before building the uncompiled remainder.
+Call each entry with the declared types. Return one
+ordered answer per call, empty for void or with `gives` or `throws`. Keep
+integer precision, signed zero, Unicode and special number spellings in
+the test transport. A crash, missing answer or failed build fails that
+case. Never retry with a changed expected result. Exercise `everyOutput`
+with `emit(program, positions)`, `single` and `check` for all additional
+library roots. Compile against the real references.
 
-Install the packed launcher, backend and exact host archive into a clean
-project on glibc Linux x64 and macOS arm64. Check permissions, CPU and
-libc selection, data lookup, a missing optional dependency, unsupported
-OS, version mismatch, a hoisted install and multiple selected targets.
-Give the installed compiler a PATH containing just the SDK's dotnet
-executable. Verify Node lookup fails in that environment. Check
-`new`, check, build, publish, start, managed library consumption and a
-source-only package. Verify the final application runs without the SDK,
-compiler folder or source tree. Check licenses, notices and dependency
-closure. Run the same gates before adding Linux arm64.
+Fail pending cases, wrong outcomes and internal failures. Use shared
+fixtures, integrated witness, handbook, whole projects and generated cases.
+Record inputs, compiler, host and result. Compile the same CLR client
+for `export function f(){return {n:1}}` after adding an earlier unrelated
+export. Require unchanged names. Include aliases, module clashes,
+closed applications, anonymous types and manifest collision extensions.
 
-Compare whole-project inputs and outputs once after the final product
-change. Reuse evidence only with equal emitted bytes, unchanged linked
-libraries, platform, SDK, run configuration, case and expectation. Run
-every change and every new test. Keep a record of what was reused and
-why. Measure clean and warm checks and builds, reader costs, compile and
-publish time, sizes, allocations, peak memory, pauses and final release.
-Use repeated trials on a recorded host. Compare equivalent ordinary C#,
-the alternatives in the trials and earlier generated code. Keep
-interoperation and setup costs visible. Never infer speed on an untested
-machine or approve a storage policy from one run.
+## 4. Native runs
 
-## Cost against handwritten C#
+`npm run check` assembles the command with the shared portable inputs and
+checks it on the current JS host. `npm run build` emits that command
+in an isolated folder and prints its entry path. Set `TSONIC_WORKSPACE`
+to the parent of the host, JavaScript and node-js checkouts to use an
+existing host installation. The initial native input adapter consists of
+`libraries/bytes.ts`, `bytes.rules.json` and `bytes.mjs`. Its byte list
+is already the representation of InputBytes on this host. This bootstrap
+does not establish a C# self-build.
+
+### Running the shared bridge
+
+The cases test compiles the checked frontend and target together with the
+pinned bootstrap in a fresh temporary directory. One SDK assembly can contain up to
+320 clients and 24 runtime profiles. Each profile has a distinct namespace.
+Clients share a runtime only for identical runtime file sets and message
+requirements. Each client gets a child namespace of its profile. Caller.cs reads only method names and inputs, resolves parameter
+types on the published class, runs under the public Host when present and
+writes answers separately from console output. The runner alone sees the
+expected answers. The pending list is empty. Missing fixture links and
+unimplemented cases fail this test. These tests require the full build budget.
+
+Run `node --test test/cases/generated.test.mjs` on the CLR and repeat with
+`TSONIC_CSHARP_AOT=1` for NativeAOT. Both use direct calls to the published
+entries so the native linker sees every method. Record each program’s
+answers separately. Report every mismatched observation in a group,
+including all four forms of each seed and their live counts. Run the other
+groups even when one fails.
+
+## 5. Structure
+
+Compare the checkout with part 1, including private helpers. Keep tree
+independent of selection, printer limited to tree and formatting, runtime
+free of compiler imports. Only the command combines reader and emitter.
+Enforce shared part 24, Files by resolved symbol, including aliases,
+relative paths, re-exports, type imports, generated and transitive code.
+Exercise one allowed reader per group. Fail on a forbidden member or
+constructor, private table, checked write, manufactured proof, checker
+import, missing answer default, local verifier or library list. Reject
+a second route choice even through an allowed import. Review semantic
+duplication against shared traces. Any unsuccessful test exit fails.
+
+Check publication against part 0, Well-formedness.
+A missing request or predecessor, an unsupported empty answer, stale
+evidence or an unmatched return must stop before body publication.
+These are compiler defects. No C# file may be produced for the bad body.
+The writer consumes the published result without a second validator.
+Test malformed steps, retained typing-only forms in unreachable blocks,
+impossible arrivals, missing Empty and a wrong FailedEnd suffix upstream.
+For `if(c)break;else continue` change only the consumer's destination.
+Keep both work lists empty. The control test must fail.
+
+## 6. Cost
+
+For `edit(p,q)` exercise swapped distinct roots after a loop and inside
+a finalizer entered by fallthrough and return. Observe `Edit(ref p,ref q)`
+editing both intended locations. The same-list conflict must fail checking.
+Use both independent moves and independent view changes at 5, 10, 20,
+40, 80 and 160 places. No unrelated pairs or combined state tables.
+Keep the existing comparison budget for `checkSource` alone. Keep its
+seven alternating fresh runs per side and compare medians on the same
+idle host and Node version. The limit per size and family is 1.25 times
+the reference median plus 20 ms. Count occupied facts and rights by place.
+Grow nested waiting transfers and incomplete constructions too. Report
+summary edges, flags and actions separately from emitted C# size.
+Record actual delivery, ends and storage as well as accepted programs.
 
 Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
@@ -290,35 +260,33 @@ before drawing conclusions about bandwidth. The fixture for ordinal
 comparison uses ASCII and float spelling uses an ordinary finite decimal.
 Do not count an uncompiled program or disagreement as a timing pass.
 
-## Bootstrap during construction
+## 7. Limits of a run
 
-`npm run check` assembles the command with the shared portable inputs and
-checks it on the current JS host. `npm run build` emits that command
-in an isolated folder and prints its entry path. Set `TSONIC_WORKSPACE`
-to the parent of the host, JavaScript and node-js checkouts to use an
-existing host installation. The initial native input adapter consists of
-`libraries/bytes.ts`, `bytes.rules.json` and `bytes.mjs`. Its byte list
-is already the representation of InputBytes on this host. This bootstrap
-does not establish a C# self-build.
+For part 0, Execution
+compare both executions with a separately written expected trace.
+An evaluator limit supplies no program result. Use native traces for
+wait, close, task transfer, locks, callbacks and external code. The same
+applies to patterns, Unknown, shared handles, atomics and platform power.
 
-### Running the shared bridge
+## 8. Clients of installed libraries
 
-The cases test compiles the checked frontend and target together with the
-pinned bootstrap in a fresh temporary directory. One SDK assembly can contain up to
-320 clients and 24 runtime profiles. Each profile has a distinct namespace.
-Clients share a runtime only for identical runtime file sets and message
-requirements. Each client gets a child namespace of its profile. Caller.cs reads only method names and inputs, resolves parameter
-types on the published class, runs under the public Host when present and
-writes answers separately from console output. The runner alone sees the
-expected answers. The pending list is empty. Missing fixture links and
-unimplemented cases fail this test. These tests require the full build budget.
+Install the packed launcher, backend and exact host archive into a clean
+project on glibc Linux x64 and macOS arm64. Check permissions, CPU and
+libc selection, data lookup, a missing optional dependency, unsupported
+OS, version mismatch, a hoisted install and multiple selected targets.
+Give the installed compiler a PATH containing just the SDK's dotnet
+executable. Verify Node lookup fails in that environment. Check
+`new`, check, build, publish, start, managed library consumption and a
+source-only package. Verify the final application runs without the SDK,
+compiler folder or source tree. Check licenses, notices and dependency
+closure. Run the same gates before adding Linux arm64.
 
-Run `node --test test/cases/generated.test.mjs` on the CLR and repeat with
-`TSONIC_CSHARP_AOT=1` for NativeAOT. Both use direct calls to the published
-entries so the native linker sees every method. Record each program’s
-answers separately. Report every mismatched observation in a group,
-including all four forms of each seed and their live counts. Run the other
-groups even when one fails.
+## 9. Handbook examples
+
+Run the shared `scripts/handbook.mjs --target=csharp` for handbook
+examples. It uses `scripts/handbook-native.mjs` with the C# command.
+
+## 10. Combinations and lifetimes
 
 For each sequence and task fixture run 8 form seeds, 12 release seeds,
 the short chain selection and 2 tree seeds. With `TSONIC_FULL=1` use 37
@@ -330,9 +298,49 @@ catch or propagation to the caller and successful or failing cleanup.
 Check the exact order of drop hooks and handlers, including the two
 failure sites of a discarded remove and a failing clear before yield.
 
-Run the shared `scripts/handbook.mjs --target=csharp` for handbook
-examples. It uses `scripts/handbook-native.mjs` with the C# command.
+## Evidence for a new native form
 
-## Acceptance
+Compare whole-project inputs and outputs once after the final product
+change. Reuse evidence only with equal emitted bytes, unchanged linked
+libraries, platform, SDK, run configuration, case and expectation. Run
+every change and every new test. Keep a record of what was reused and
+why. Measure clean and warm checks and builds, reader costs, compile and
+publish time, sizes, allocations, peak memory, pauses and final release.
+Use repeated trials on a recorded host. Compare equivalent ordinary C#,
+the alternatives in the trials and earlier generated code. Keep
+interoperation and setup costs visible. Never infer speed on an untested
+machine or approve a storage policy from one run.
 
 Count type modifiers, member modifiers, unsafe blocks, Unsafe calls and unchecked memory operations separately. Require before/after output and fault tests including source location, overflow boundaries, aliases, moves, cancellation, callbacks and drop order. Review optimized JIT and NativeAOT paths per supported architecture. Reject an alternative with added allocations, GC work, changed release or repeatable time cost. Record the reason at each retained operation. A test failure never selects a second lowering.
+
+## Private platform and self-build
+
+The shared `src/platform/catalog.ts` owns exactly eleven declaration
+modules. Use its signatures, forwards, ownership, ids and digests. The
+following host files under `platform/` provide the native operations.
+A module with only forwards has no separate implementation. Where an
+operation is already a target runtime primitive, call it directly.
+
+| File | Duty |
+| --- | --- |
+| `core.ts`, `choice.ts`, `list.ts` | Core values, discriminated choices and compiler storage. |
+| `names.ts`, `words.ts` | Compiler name tables, numbered words and their sanctioned operations. |
+| `input.ts`, `utf8.ts`, `strings.ts` | Input bytes, strict decoding under limits and UTF-16 offsets. |
+| `unicode.ts`, `ieee.cs`, `wide.cs` | Unicode and exact floating and wide operations in the catalog. |
+
+Build compiler sources, emitter, command, platform and reader from one
+recorded set of inputs. The shared command also imports `node:fs`, `node:path` and `node:process`.
+Supply those from the real host providers before building a standalone
+command. These dependencies are distinct from the eleven private modules.
+Use the released bootstrap and a working host for
+generation 0. The first host needs equivalent implementations of the
+private services including filesystem, process and metadata access. Keep
+the metadata reader in Tsonic over bytes so the bootstrap can run it.
+Use that compiler to produce the first C# source set. Build each generation
+in a new process and directory with the same SDK and source identities.
+Use the previous generated command for the next generation. Generation 1
+must pass the catalog client and the common cases. Require the same file
+set and byte-for-byte generated sources and manifest for 1, 2 and 3.
+Compare actual diagnostics separately. Binary reproducibility of the
+external linker is a separate question. Minimize a self-build failure
+into a case. Do not change valid compiler sources to avoid it.

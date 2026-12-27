@@ -26,7 +26,7 @@ Use published identities and borrowed rows for one emission. A C# plan
 is private to the output. The SDK project and provider metadata describe
 the platform. Neither adds operations, permissions or exits.
 
-[Part 1](lld/01-output.md#3-names-and-source-locations) groups generated
+[Part 1](lld/01-output.md#6-names) groups generated
 methods by source module and splits large files at member boundaries.
 The compiler project disables the trim, AOT and single-file analyzers,
 while NativeAOT publication retains the IL checks.
@@ -41,7 +41,7 @@ JavaScript program. The C# compiler is the only producer of managed code.
 There is no second IL generator. C# can express the loans measured in
 section 2 of the trials when the owner supplies a stable location.
 
-For a CLR caller, [public signatures](lld/01-output.md#5-public-clr-signatures-for-030)
+For a CLR caller, [public signatures](lld/01-output.md#public-clr-signatures-for-030)
 use export identities and public names from the selection.
 The target maps them to CLR values, scoped spans, disposable reference handles
 or single-reader cursors. Generated wrappers preserve the source transfer and

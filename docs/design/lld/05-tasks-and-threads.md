@@ -1,6 +1,6 @@
 # 5. Tasks, sequences and threads
 
-## 1. Files and choice
+## 1. Files
 
 Use .NET 11 runtime async, as in [the trial](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md#13-tasks).
 A thread needing dispatch has one dispatcher. Use an awaitable at a pending
@@ -19,54 +19,7 @@ before acquiring any ref for its result.
 | `src/runtime/async/` | `Loop.cs` owns the dispatch thread and ready work, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Host.cs` exposes the managed dispatcher scope, `Publication.cs` converts task results on the dispatcher, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
 | `src/runtime/sharing/` | `Shared.cs` manages strong and weak counts, `Atomic.cs` implements loads and stores, `Mutex.cs` owns lock and guard, `Entry.cs` starts and ends a worker, `Uncaught.cs` runs the thread's error hook. |
 
-Use the `Closed` signal only to reach the checked close in part 3. The release of an owner
-is a language event. Garbage collection and an eventual cancellation request
-cannot implement it.
-
-## 2. Starting, waiting and completing
-
-Use CLR async for a body that may wait. Use part 24, Tasks and sequences
-for any direct end requiring a unique maker and frame body. Without that
-proof dispatch through the job. A public task owns its outcome.
-
-* Evaluate the target and inputs before entry. An async body starts at the
-  call and runs on the calling thread up to an incomplete wait or completion.
-  Even an error before the first wait is a failed outcome. A synchronous
-  function returning a task can itself throw before producing one.
-* A language task has a single transferable owner. Keep its thread,
-  continuation at the current wait or owned child, and eventual outcome
-  together. Distinguish running, waiting, complete, closing and consumed.
-  No continuation runs twice. A move changes the owner without restarting
-  the operation. An unawaited failure stays with the value until consumed
-  or released. Do not report it as a detached failure merely because the
-  task finished early.
-* Use a native `Task<T>` or a once-consumed `ValueTask<T>` for the method's
-  managed completion. Use the latter only where there is a single observer,
-  including the close path. The owner arbitrates observation. Do not use
-  `Task.Run`, `Unwrap` or implicit parallel execution. A result that is a
-  task, or has a method named `then`, passes unchanged.
-* `Await` takes its operand. For a complete task consume the success or
-  failure immediately. Otherwise register the caller as the sole consumer
-  of its child. The caller resumes on its initiating thread. On success
-  transfer the value into the result slot once. On failure enter that
-  operation's error path. Forget the child's registration on either exit.
-  Never block the dispatcher on a task that needs the dispatcher.
-* An external waiter observes the native operation once. A foreign thread
-  may post a completion token and wake the loop. Only the owner thread
-  resumes Tsonic, adapts a thread-bound result or invokes a callback.
-  A native operation needs a contract that permits its completion and
-  disposal this way. A worker thread cannot hand back an arbitrary Tsonic
-  object by wrapping it in `Task<T>`.
-
-On the owner thread use the loop's own continuation registration for each
-wait that may suspend. A native continuation that can run anywhere only
-posts readiness. Record waiting before enabling notifications. Recheck a
-racing completion under the same transition. Give each registration a
-distinct identity or generation. Discard a stale wake without touching a
-new operation. Queue a chain of ready continuations locally to avoid a CLR
-stack proportional to a chain of tasks. No prescribed FIFO order between
-independent tasks. Never depend on an arbitrary caller's synchronization
-context to preserve affinity.
+## 2. The frame
 
 At Suspend use `frame(start)` on Paused. Use `live(operation)` only to
 size storage across contexts. Restore this frame's supports, indices,
@@ -89,6 +42,49 @@ unsafe method context crosses a suspension.
 | `for await(const n of xs)` | `await request.NextAsync()` | An item selects Value and completed. Exhaustion selects Exhausted and ended. An exception selects Error and failed. |
 | Owner closes a paused body | `Close(frame)` | Enter Frame.close **before** ending any outstanding work. |
 
+The generated method receives ordinary inputs. Its wrapper builds the
+closed `Execution<T, Policy>`, installs the slots and attaches the managed
+completion. A native `Job<T, Policy>` owns a single GCHandle to that
+execution. A take empties the source. Detaching converts the root to a
+managed reference and frees the handle before handing the execution to
+the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
+Place only slots requiring stable backing in the activation's native
+block. Use ordinary managed locals and CLR hoisting for other supported
+values. A pending exception stays on the execution object. Keep language
+error text through the last use. Free the block after the final cleanup.
+
+## 3. Tasks
+
+Use CLR async for a body that may wait. Use part 24, Tasks and sequences
+for any direct end requiring a unique maker and frame body. Without that
+proof dispatch through the job. A public task owns its outcome.
+
+* Evaluate the target and inputs before entry. An async body starts at the
+  call and runs on the calling thread up to an incomplete wait or completion.
+  Even an error before the first wait is a failed outcome. A synchronous
+  function returning a task can itself throw before producing one.
+* A language task has a single transferable owner. Keep its thread,
+  continuation at the current wait or owned child, and eventual outcome
+  together. Distinguish running, waiting, complete, closing and consumed.
+  No continuation runs twice. A move changes the owner without restarting
+  the operation. An unawaited failure stays with the value until consumed
+  or released. Do not report it as a detached failure merely because the
+  task finished early.
+* Use a native `Task<T>` or a once-consumed `ValueTask<T>` for the method's
+  managed completion. Use the latter only where there is a single observer,
+  including the close path. The owner arbitrates observation. Do not use
+  `Task.Run`, `Unwrap` or implicit parallel execution. A result that is a
+  task, or has a method named `then`, passes unchanged.
+
+## 4. Await
+
+* `Await` takes its operand. For a complete task consume the success or
+  failure immediately. Otherwise register the caller as the sole consumer
+  of its child. The caller resumes on its initiating thread. On success
+  transfer the value into the result slot once. On failure enter that
+  operation's error path. Forget the child's registration on either exit.
+  Never block the dispatcher on a task that needs the dispatcher.
+
 Use FrameDelivery for a parked operation. Consume exactly one registration and apply that start's changes once.
 Use the original edge directly if ready. Never run Suspend merely to
 read its delivery table. Only Produce with waits can suspend at Advance.
@@ -104,18 +100,69 @@ keep `state.p=MakeP(1);` and the child. Save the actual incoming path
 and parent rights through their last use on success, failure and close.
 Part 9 §5 proves support and exclusion. Never grant a crossing here.
 
-The generated method receives ordinary inputs. Its wrapper builds the
-closed `Execution<T, Policy>`, installs the slots and attaches the managed
-completion. A native `Job<T, Policy>` owns a single GCHandle to that
-execution. A take empties the source. Detaching converts the root to a
-managed reference and frees the handle before handing the execution to
-the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
-Place only slots requiring stable backing in the activation's native
-block. Use ordinary managed locals and CLR hoisting for other supported
-values. A pending exception stays on the execution object. Keep language
-error text through the last use. Free the block after the final cleanup.
+## 5. The loop of a thread
 
-## 3. Immediate close
+On the owner thread use the loop's own continuation registration for each
+wait that may suspend. A native continuation that can run anywhere only
+posts readiness. Record waiting before enabling notifications. Recheck a
+racing completion under the same transition. Give each registration a
+distinct identity or generation. Discard a stale wake without touching a
+new operation. Queue a chain of ready continuations locally to avoid a CLR
+stack proportional to a chain of tasks. No prescribed FIFO order between
+independent tasks. Never depend on an arbitrary caller's synchronization
+context to preserve affinity.
+
+Choose the dispatcher with part 24, Call dependencies. Use the union of
+`startsTask` and `uses(constants, externals)`. Mark links requesting the
+dispatcher, including `observe()` that posts work and returns void.
+Process-lifetime static constants require no dispatcher. Take the supplied
+answers by body, release, callable and requirement, including through
+indirect calls and outward ends. Use one answer for hidden arguments,
+wrappers and the Host requirement. Thread independence cannot select it.
+
+`Background` transfers the task. Register it before a ready callback can
+remove it. Keep the registration through disposal of its result. Use
+part 0, Results, Background and entry for either failure, including after
+main. A local task stays with its checked release or transfer.
+
+Implement part 0, Scheduling and lifetime on the owning thread. Invoke
+the entry once and await a task result even from synchronous main.
+Drain after success or an accepted failure. At the first unaccepted
+failure close a waiting entry and remaining work. End handlers and apply
+that same mode to any new work. Keep services live through the last end.
+For `main(){observe()}` provide the dispatcher even without a source wait.
+
+### CLR continuations and provider shutdown
+
+Each Loop is the SynchronizationContext of its program thread. Save the
+previous context on entry and restore it in a finally, including after
+failed cleanup. CreateCopy returns this dispatcher. Post queues work,
+including local posts. Send executes on the owning thread only. A foreign
+Send throws NotSupportedException instead of blocking either thread.
+
+OperationStarted and OperationCompleted count explicit host operations.
+A timer, listener or other source that can wake an awaiting entry only
+posts to the context. Never count the source as a background task.
+While the entry awaits a result, wait for a post even when no host
+operation is counted. At idle take the number of actions already posted
+under the queue lock. Deliver those actions, including queued failures.
+A repeating timer cannot extend that batch by reposting. Resume the normal
+pump when an action starts owned work. A synchronous post by the beforeExit
+hook opens another batch.
+Choose ready work, wait or end admission under the queue lock. Call
+application and provider code outside it. An unreferenced registration
+cannot keep the pump alive. Finish the part 0 drain, including handler
+ends, before sealing admission. Cancel the host end token, close remaining
+native registrations and consume internal disposal notifications. Ignore
+late posts without retaining them. Native duties stay with
+the provider until delivery or cancellation as specified in
+[part 6](06-libraries.md#6-facts).
+
+## 6. Closing
+
+Use the `Closed` signal only to reach the checked close in part 3. The release of an owner
+is a language event. Garbage collection and an eventual cancellation request
+cannot implement it.
 
 Use part 0, The complete way out and Where targets may differ.
 Serialize arrival, resumption, claim and close on the owning dispatcher.
@@ -161,21 +208,15 @@ On early iteration exit a close fault supersedes an escaping body fault
 on C#. A later failed end can replace it. Deliver the final optional
 error to the closer. No queued second request or awaited disposal.
 
-For an unfinished external operation detach its observer from the body
-before requesting cancellation, which is advisory. Leave a small, separate
-recipient for disposal. A result posted after detachment cannot refer to
-dead task storage. Dispose it once on the task's thread, or elsewhere only
-if transferable. An arrival and close compete for this duty under the same
-registration. Keep callbacks and native inputs alive until completion or
-a confirmed cancellation. If that would require a dead thread, access to
-a released loan, or a wait for close, omit the native form. A late failure has no waiting caller. Do not recreate one or change a
-completed close. Observe it without a second program delivery.
-After the event queue shuts down, a provider must still own a safe
-way to dispose of a late result. Disposal on the completing thread
-requires a transferable result. Otherwise preserve owner-thread delivery
-or refuse that provider at the external use with CSHARP_LINK.
+### Loop transfers during close
 
-## 4. Sequences
+Follow arrival on the actual transfer. For `while(true){try{yield 1}
+finally{break}} fail()` an exit to `after: Fail();` may resume ordinary
+handling. A break within the finalizer's own inner loop can retain the
+outer close. A failed end before that jump still has the original close.
+Do not infer a close bit by scanning loops or catching every exception.
+
+## 7. Sequences
 
 Before first request use the `Start.closed` route, including on failure.
 `it.Dispose()` ends pending inputs exactly once without starting the body.
@@ -207,7 +248,7 @@ The SDK iterator retains its parameters and live values. No separately
 allocated slot block or interruption flag is needed. An unopened
 iterator can be disposed without running its body.
 
-Emit consumption from the Advance row in [part 4](04-functions.md#traversal)
+Emit consumption from the Advance row in [part 4](04-functions.md#9-loops-over-values)
 for every producer. A synchronous CLR enumerator implements Request by
 MoveNext and reads Current only on success. For async producers one
 cursor registration pairs each request with a reply. Transfer a ready
@@ -221,6 +262,8 @@ Exhaustion, early disposal, conversion failure and host exit close once.
 A pending asynchronous read uses the producer’s existing listener and
 returns to the dispatcher. Cancellation from another thread only posts
 to that dispatcher. Close an unopened producer by its normal close edge.
+
+## 8. Async sequences
 
 For an async sequence use a native async method. Its first gate waits
 for a request. `Yield` hands over the current owned item and waits for the
@@ -236,35 +279,30 @@ first ends that wait, then follows the route for x and xs. Closing at
 the request instead finds xs vacant and ends the request alone before
 the suffix. A produced Task remains a value.
 
-## 5. Background and lifetime
+## 9. Results from outside
 
-Choose the dispatcher with part 24, Call dependencies. Use the union of
-`startsTask` and `uses(constants, externals)`. Mark links requesting the
-dispatcher, including `observe()` that posts work and returns void.
-Process-lifetime static constants require no dispatcher. Take the supplied
-answers by body, release, callable and requirement, including through
-indirect calls and outward ends. Use one answer for hidden arguments,
-wrappers and the Host requirement. Thread independence cannot select it.
+* An external waiter observes the native operation once. A foreign thread
+  may post a completion token and wake the loop. Only the owner thread
+  resumes Tsonic, adapts a thread-bound result or invokes a callback.
+  A native operation needs a contract that permits its completion and
+  disposal this way. A worker thread cannot hand back an arbitrary Tsonic
+  object by wrapping it in `Task<T>`.
 
-`Background` transfers the task. Register it before a ready callback can
-remove it. Keep the registration through disposal of its result. Use
-part 0, Results, Background and entry for either failure, including after
-main. A local task stays with its checked release or transfer.
+For an unfinished external operation detach its observer from the body
+before requesting cancellation, which is advisory. Leave a small, separate
+recipient for disposal. A result posted after detachment cannot refer to
+dead task storage. Dispose it once on the task's thread, or elsewhere only
+if transferable. An arrival and close compete for this duty under the same
+registration. Keep callbacks and native inputs alive until completion or
+a confirmed cancellation. If that would require a dead thread, access to
+a released loan, or a wait for close, omit the native form. A late failure has no waiting caller. Do not recreate one or change a
+completed close. Observe it without a second program delivery.
+After the event queue shuts down, a provider must still own a safe
+way to dispose of a late result. Disposal on the completing thread
+requires a transferable result. Otherwise preserve owner-thread delivery
+or refuse that provider at the external use with CSHARP_LINK.
 
-Implement part 0, Scheduling and lifetime on the owning thread. Invoke
-the entry once and await a task result even from synchronous main.
-Drain after success or an accepted failure. At the first unaccepted
-failure close a waiting entry and remaining work. End handlers and apply
-that same mode to any new work. Keep services live through the last end.
-For `main(){observe()}` provide the dispatcher even without a source wait.
-
-For selected exports needing it require a live owner dispatcher before
-entry. Provide `Host.Run(Func<Task>)` in the public namespace. Invoke once,
-pump on that thread under the same lifetime rules and release in finally.
-Propagate failure to the host. Reuse the scope for calls from the program.
-Reject nested pumps and exclude incompatible callbacks under LINK10.
-
-## 6. Threads, shared owners and locks
+## 10. Threads
 
 The language starts no thread directly. A described native operation can
 start a .NET `Thread` with a verified transferable input. Give each such
@@ -293,39 +331,13 @@ identity uses the live thread, independent of managed task ids. Never infer
   `CheckOwner(); Enter();` including callbacks. Mark held only on success,
   clear before unlocking. Use part 0, Results for synchronization.
 
-### Loop transfers during close
+## 11. An entry that waits
 
-Follow arrival on the actual transfer. For `while(true){try{yield 1}
-finally{break}} fail()` an exit to `after: Fail();` may resume ordinary
-handling. A break within the finalizer's own inner loop can retain the
-outer close. A failed end before that jump still has the original close.
-Do not infer a close bit by scanning loops or catching every exception.
-
-### CLR continuations and provider shutdown
-
-Each Loop is the SynchronizationContext of its program thread. Save the
-previous context on entry and restore it in a finally, including after
-failed cleanup. CreateCopy returns this dispatcher. Post queues work,
-including local posts. Send executes on the owning thread only. A foreign
-Send throws NotSupportedException instead of blocking either thread.
-
-OperationStarted and OperationCompleted count explicit host operations.
-A timer, listener or other source that can wake an awaiting entry only
-posts to the context. Never count the source as a background task.
-While the entry awaits a result, wait for a post even when no host
-operation is counted. At idle take the number of actions already posted
-under the queue lock. Deliver those actions, including queued failures.
-A repeating timer cannot extend that batch by reposting. Resume the normal
-pump when an action starts owned work. A synchronous post by the beforeExit
-hook opens another batch.
-Choose ready work, wait or end admission under the queue lock. Call
-application and provider code outside it. An unreferenced registration
-cannot keep the pump alive. Finish the part 0 drain, including handler
-ends, before sealing admission. Cancel the host end token, close remaining
-native registrations and consume internal disposal notifications. Ignore
-late posts without retaining them. Native duties stay with
-the provider until delivery or cancellation as specified in
-[part 6](06-libraries.md#5-facts-loans-and-callbacks).
+For selected exports needing it require a live owner dispatcher before
+entry. Provide `Host.Run(Func<Task>)` in the public namespace. Invoke once,
+pump on that thread under the same lifetime rules and release in finally.
+Propagate failure to the host. Reuse the scope for calls from the program.
+Reject nested pumps and exclude incompatible callbacks under LINK10.
 
 A hosted normal return uses Environment.ExitCode. Use part 0, Results
 for uncaught program errors. Worker providers own parent-channel termination.
@@ -339,3 +351,7 @@ Offer uncaught errors to the installed listener. Preserve the part 0
 report and status if unhandled, including a failing handler. A late
 failure after close has no waiting caller. Invoke exit once synchronously.
 Direct exit terminates immediately. Seal admission before shutdown.
+
+## 12. Tests
+
+[Part 8](08-tests.md#10-combinations-and-lifetimes) covers suspensions, early close and delivery.
