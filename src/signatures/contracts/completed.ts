@@ -18,6 +18,7 @@ import { GroupedType } from "../../syntax/nodes/type-syntax.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
+import { finishedSignature } from "../../types/relations/origin-projection.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../../types/relations/requirements.js";
 import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../../types/rows/type-rows.js";
@@ -180,6 +181,17 @@ export class Headers {
 
     loanAccess(node: NodeId): ResultMode { return this.formation.annotations.loans.access(node); }
     parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode { return this.formation.annotations.access(syntax, parameter); }
+
+    // A constructor returns its owner. An ordinary result may also name a field that has just become concrete.
+    resultContract(this: mut<Headers>, header: CallableHeader, constructed: TypeId | null, site: Span,
+        reports: mut<Reports>): CallableHeader | null {
+        const type = header.signature;
+        const result = constructed ?? this.table.resultType(type);
+        const signature = finishedSignature(this.table, type, result, site, reports);
+        if (signature === null) return null;
+        if (signature.same(type)) return header;
+        return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
+    }
 
     // An arrow with a written result. Its body is checked after the headers, so its signature forms here.
     arrow(this: mut<Headers>, bindings: Bindings, node: NodeId, parameters: ParameterList, result: TypeId,

@@ -8,7 +8,7 @@ import { Error, type borrow, type mut, type uint32 } from "../../platform/core.j
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import { Selected } from "../../typing/rows/targets.js";
-import { appliedHeader, resultContract } from "../projection/applications.js";
+import { appliedHeader } from "../projection/applications.js";
 import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
 import { requirements } from "../projection/deliveries.js";
 import type { ProgramRows } from "../rows/program.js";
@@ -41,7 +41,7 @@ export class InterfaceUse {
             if (applied === null) return false;
             layouts.signature(headers, applied.signature);
             if (!layouts.components(headers, site, published, reports)) return false;
-            const header = resultContract(headers, applied, null, site, reports);
+            const header = headers.resultContract(applied, null, site, reports);
             if (header === null) return false;
             const target = new Selected(member, type, noArguments, header, null);
             if (!promises.slot(this.bindings, headers, target, slot, reports)) return false;

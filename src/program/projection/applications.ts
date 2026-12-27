@@ -11,7 +11,6 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import { kindInterface } from "../../types/domains/domains.js";
-import { finishedSignature } from "../../types/relations/origin-projection.js";
 import { noArguments, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { slotOf, supplier } from "./deliveries.js";
@@ -51,17 +50,6 @@ export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, report
     return new Specialization(bound.enclosing, bound.callable, locals);
 }
 
-// A constructor returns its owner. An ordinary result may also name a field that has just become concrete.
-export function resultContract(headers: mut<Headers>, header: CallableHeader, constructed: TypeId | null, site: Span,
-    reports: mut<Reports>): CallableHeader | null {
-    const type = header.signature;
-    const result = constructed ?? headers.types().resultType(type);
-    const signature = finishedSignature(headers.editTypes(), type, result, site, reports);
-    if (signature === null) return null;
-    if (signature.same(type)) return header;
-    return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
-}
-
 // An interface slot needs the substituted types to complete their layouts before it can finish the result.
 export function appliedHeader(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
     const header = headers.at(key.declaration);
@@ -74,7 +62,7 @@ export function appliedHeader(bindings: Bindings, headers: mut<Headers>, key: In
 export function signature(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
     const selected = appliedHeader(bindings, headers, key, site, reports);
     if (selected === null) return null;
-    return resultContract(headers, selected, selected.receiver === null ? key.owner : null, site, reports);
+    return headers.resultContract(selected, selected.receiver === null ? key.owner : null, site, reports);
 }
 
 // The types in the arrows of a call, as they are in the instance. Null if the work is refused.
