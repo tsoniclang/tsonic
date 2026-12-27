@@ -156,7 +156,7 @@ An edge goes from a loan to what comes from it. It says three things.
 
 `same` says that the edge gives on the very same loan: what a program does through the loan at the end, it does to what the loan at the beginning refers to, as a whole. Without `same` a new loan begins at the edge, of the place or of a part. Then a write to the whole of the new loan is only a change of a part of the old one.
 
-`place` is the place that a `Borrow` or the plan of a release in a body lends: the body, the place, and `steps`, the number of the last steps of the place that belong to the edge. These are the steps after the last dereference, including a guard payload step and `TargetStep`, or all of them. Such an edge is never `same`, also if the place is a whole variable, because the loan begins there.
+`place` is the place that a `Borrow` or the plan of a release in a body lends: the body, the place, and `steps`, the number of the last steps of the place that belong to the edge. Count from the origin node of the loan. A `TargetStep` reaches the referent that the node already denotes, so count only the steps after it. A guard node denotes the loan of the mutex, so count the guard payload step itself and the steps after it. Use the last such starting point in the place. With neither, count all steps. Such an edge is never `same`, also if the place is a whole variable, because the loan begins there.
 
 An edge without a place comes from an operation that names no place. It is `same`, or it leads to a part:
 
