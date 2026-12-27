@@ -399,7 +399,7 @@ export function nestedArrows(program: Program): List<uint32> {
 
 // For every reached producer, verify that a proposed loop requests the
 // exact value made at the call, including a transfer through a named local.
-export function traversals(program: Program): List<boolean> {
+export function traversals(program: Program, running: boolean): List<boolean> {
     const bodies = new BodyList(program);
     const frames = new Frames(program, bodies);
     const body = bodies.instance(program.entry(0).instance);
@@ -411,10 +411,11 @@ export function traversals(program: Program): List<boolean> {
         if (!is<Call>(op)) continue;
         const callee = frameBody(program, bodies, op);
         if (callee === null || !bodies.form(program, callee).yields) continue;
-        const loop = frames.traversal(body, id);
+        const loop = frames.traversal(body, id, running);
         appendRow(found, loop !== null);
         if (loop === null) continue;
-        if (!frames.inside(body, id)) throw new Error("Producer escapes");
+        if (!running && !frames.inside(body, id)) throw new Error("Producer is not contained");
+        if (!frames.walk(body, loop, running)) throw new Error("Suspending traversal");
         const request = code.request(loop);
         if (request === null) throw new Error("Missing request");
         const advance = code.body.row(request).operation;

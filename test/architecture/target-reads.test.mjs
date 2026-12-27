@@ -228,7 +228,7 @@ test("a target reads the selected duty without recomputing it from shared seeds"
 
 test("a target can reuse the outline of the contained loop only for reading", () => {
     const imports = 'import type { Frames } from "@program/targets/control/frames"; import type { Stays } from "@program/targets/control/stays"; import type { OperationId } from "@core/operations/operation";';
-    check(imports + 'function read(f: Frames, call: OperationId) { return f.traversal(0, call); }');
+    check(imports + 'function read(f: Frames, call: OperationId) { return f.traversal(0, call, false); }');
     check(imports + 'function round(f: Frames, loop: OperationId) { return f.walk(0, loop, true) && f.relay(0, loop) !== null; }');
     check(imports + 'function under(s: Stays, loop: OperationId, id: OperationId) {return s.outline.contains(loop, id);}');
     assert.throws(() => check(imports + 'function f(s: Stays) {s.outline = s.outline;}'), /write/);

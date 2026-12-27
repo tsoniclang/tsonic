@@ -175,7 +175,7 @@ class Placements {
             }
             const maker = makerOf(code.body, fillers, advance.source);
             if (maker === null || this.inner.at(start + maker.position) === 0) continue;
-            const single = seen.at(maker.position) === 0 && demand === 0;
+            const single = seen.at(maker.position) === 0;
             this.loops.replace(start + maker.position, single ? id.position + 1 : 0);
             seen.replace(maker.position, 1);
         }
@@ -273,10 +273,13 @@ export class Frames {
         return round === null || round < 2 ? null : new Id<OperationRow>(round - 2);
     }
 
-    traversal(body: uint32, call: OperationId): OperationId | null {
-        if (!this.inside(body, call)) return null;
-        const loop = this.placements.loops.at(this.starts.at(body) + call.position);
-        return loop === 0 ? null : new Id<OperationRow>(loop - 1);
+    // A running producer can call itself without placing a frame in itself.
+    // Both forms need the same local maker and single request.
+    traversal(body: uint32, call: OperationId, running: boolean): OperationId | null {
+        const position = this.placements.loops.at(this.offset(body, call) + call.position);
+        if (position === 0 || (!running && !this.inside(body, call))) return null;
+        const loop = new Id<OperationRow>(position - 1);
+        return this.walk(body, loop, running) ? loop : null;
     }
 
     // The group of bodies whose frames would contain each other, or null.
