@@ -228,7 +228,11 @@ Mojo checks consumption of `not Deinitable` structs on every path (P1). A diagno
 - A failing action enters its FailedEnd with the current links and new error. It never returns to the success suffix.
 - For `try { x=f() } catch { read(x) }` leave x intact if f fails. Once the incoming owner exists, consume old x as required. Install once on success or the designated failed cleanup. When project leaves disposal to native assignment, use assignment even through a reference or a field so Mojo ends the previous storage. After an explicit end, fill the empty place with `fillplace(address,next^)` or reinitialize the moved variable. Enter the catch with the installed value after the latter.
 
+- The choice belongs to the projection of the old end, including any retention for native storage. A destructor on the field type alone cannot choose it. A retained old end uses the held input at Install. Never combine native assignment with a later take from that address.
+
 **Flags and storage.** Initialize projected flags in order on each scope entry, including restarts. Apply `changes` at Start and Action in projected order. Guards see their incoming values. Save retained bits across pauses. The guard of RunEnd controls its place. EndRemaining names the live parts. Read the actual tag of a union. Use Frame.live for saved supports and indices. A producer closes its held inputs at Start.closed or its current frame at the saved close start.
+
+A native catch can see both a failure before a transfer and a bypass after it. When Mojo cannot prove which occupants remain, reserve manual storage for those consumed by the bypass, including any displaced result. Only the checked guards authorize an end.
 
 Use a variable when Mojo proves initialization and consumption on every path. Use `Keep` for a whole value needing optional storage with safe automatic destruction. Empty it on a required take. Use `Space` for holes, manual destruction or a join that neither form can track. Move Space only empty. Its destructor cannot discharge a claim. Initialize only empty bytes, take only present parts, finish or transfer every part before forgetting storage. A plain Release is exactly Storage. Preserve its native work. A text without a language end uses a self-releasing local or Keep. Use such cells for fields until whole construction or consume them as part of their checked aggregate partition. Never invent an end for an implicit copy. No independent occupancy analysis.
 
@@ -262,6 +266,8 @@ finalizer can resume or replace the waiting jump. Never repeat an end.
 
 **EndKind.** NoEnd has no Release. Storage disposes native bytes, explicitly when hidden loans or manual storage require it. Cleanup calls the optional hook once with its sole Change receiver and void result and consumes the supplied parts in their given order even after error. FieldPart addresses its position. ArmPart tests the tag. ElementsPart invokes the collection cursor. PayloadPart follows the owned payload. Never reverse the ordered run. Use the specialized native end for a task, producer, guard or dispatch value. `end(slot)` and `end(place)` give a FunctionEnd when proved. With closure use its known nonthrowing environment end. Without closure there is no environment. A null supplier retains the full effect. Use the release loop answer of part 1 §3.
 
+A type used only for layout does not acquire a release routine. Require a consuming demand before emitting one. Where all retained work is native destruction, consume the whole at its checked point. When taking a record apart, passing a register-sized member by value does not consume its container. Discharge the remaining shell once without ending a transferred part.
+
 ## 8. Releases that fail
 
 **One run.** Generate each action once per execution. A fallible action whose continuation still has work needs a narrow native handler. Its failure successor may differ from its success suffix. Share code only where the checked continuations agree. A direct raise is valid only for an immediate escape with nothing left to do. For `throw e` followed by a fallible b and an infallible a on both routes, write
@@ -274,6 +280,8 @@ finalizer can resume or replace the waiting jump. Never repeat an end.
             pending = next^
         a^.release()                   # cannot fail
         raise pending^
+
+**Sharing a suffix.** For a straight run of ends, compare the first remaining action on each failed edge with the next action on success, including absence. Share only when these identities agree and all failures have the same destination, error home and waiting and closing contexts. Emit that suffix once. On a failure retain the latest error while the remaining ends run. Apply the common handler bypass and finalizer transfer once, only if an error remains. For a different continuation follow its own checked route. Never move Install or Lose past a failing end.
 
 Mojo generates the body of a native `finally` for both outcomes. No planned run nests its tail there. A single fixed action such as filling a place or freeing a block can still use `finally`. A source finalizer is emitted once with the waiting exits of [part 4](04-functions.md). Frame dispatch selects a single close function. The loop over release steps and the runtime loops over elements keep the last failure in the same way.
 

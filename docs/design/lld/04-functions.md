@@ -113,6 +113,8 @@ Mojo passes a variable by reference and reads it when the function or the operat
 
 **Order.** Ask shared `nesting(verified,Late)` once. At each ordered use nest only a consecutive suffix with `here` in operand order. Save preceding siblings first if one needs a name. Independently use the indicated original place only with `original`, preserving `via` conversions. Drop a silent result only with `spares`. Otherwise bind Copy, Borrow with saved indices, Move, constants and checks at their own operations. Preserve the return handoff.
 
+For a proved original read through one Borrow use the place at the indicated read, preserving its grant. A checked address can outlive the native try that obtained it. Keep the typed pointer in the enclosing block and bind it only on success. Never repeat the check.
+
 For `Pair(owner, fail())`, if Move precedes fail the temporary now owns the value. Use its failed route. Only Call transfers the prepared inputs to Pair. For `two(a,bump(a))` bind `var first = a` before calling bump. Declare each home in the least block covering uses and actions. Put partially filled values in Space where required by part 3.
 
 **A temporary that is lent out of a block.** In `(when ? name.split("/")[0] : name).split(".")` the list of the first arm is lent, and the loan is used behind the branch. The list belongs to the full expression, but Mojo ends a variable with its block. So if a loan leaves a block, the lent temporaries of the block are declared further out, at most in the scope that they have in core. Only one way fills them, so each is a `Keep`.
@@ -167,6 +169,8 @@ InstanceId calls the emitted routine. SlotTarget indexes the first input's deliv
 | `builtReplaceValue` | exchangeplace (part 3 §6) |
 
 ## 6. Function values
+
+An unread local whose unique supplier has no environment needs no native binding or physical end. Keep any effects of evaluation and projected flag changes. An unknown supplier keeps the full obligation.
 
 A closed example without outside suppliers uses a dispatch number and an environment pointer. The example number is private.
 
@@ -242,6 +246,8 @@ Each interface has the same number and pointer convention. Example with two loca
 Use a native flag only to cross an intervening loop. Reset it at the named round. First and Next enter the named block or statement. Completed uses the composite's completed edge. LoopBody and LoopStep enter those phases. AfterLoop reaches the loop's completed edge. Handler binds Raising. Finalizer saves a Waiting activation. ResumeWaiting continues its route. Paused saves a frame. Caller returns a value or void, CallerError raises or delivers failure, Closer returns the close outcome and Stop ends the root. Use `arrival` for each change of context.
 
 The saved reason tells which native home to use. Normal carries none. Returning keeps Void or the Value slot with its mode. Raising moves the current error. Breaking and Continuing carry a loop id. ClosingBody keeps the close link and any error. Use each EdgeWay directly. For completed take the ordinary continuation, for failed enter error handling and for closed use part 5 §6. Use left on Leave, yes and no at Choose and ended at exhaustion. A handler initializes its scope before taking the error. A finalizer binds the pending error or return. Follow the given loss boundary and ResumeWaiting once.
+
+Closing with an error is a failing transfer. At the end of a finalizer resume exactly one recorded arrival. Make alternatives mutually exclusive so each saved owner can be taken only once.
 
 ## 9. Loops over values
 

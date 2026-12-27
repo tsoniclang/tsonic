@@ -22,6 +22,8 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
 
 ## 2. The form of each type
 
+**Native origins.** A function or interface descriptor can hold a loan even when its current arm has no environment. Give its layout the required origin and never treat the descriptor as origin-free constant data. Propagate read and change origins through owned and supporting fields and payloads held for delivery. A synchronous sequence keeps only the frame address. An item reaching the caller carries its own origins.
+
 | Tsonic | Mojo | By hand |
 | --- | --- | --- |
 | Int8, Int16, Int32, Int64, UInt8, UInt16, UInt32, UInt64, Float16, BFloat16, Float32, Float64 | Mojo scalar of that exact name | the same |
@@ -209,7 +211,7 @@ Keep the low 32 bits of each hash. These cover the table index. A matching hash 
 When the columns of a map without gaps have to grow and its table is at least half full, grow the table with them. This keeps probes short while filling the map. A cached hash occupies four bytes per row. With power-of-two growth the saving covers the extra table slots. An explicit reservation keeps the three-quarter limit and need not round its columns to powers of two.
 
 - `Find` probes once and retains the entry position for projection. `builtGet` probes once and returns an independent native copy on hit or absence on miss. In `const v=m.get("k"); m.clear(); return v;` no loan survives the call.
-- Map and set insertion hash the key once. A probe skips removed slots and returns either a match or the first free slot. Install a new row at that slot unless the table needs rebuilding. When rebuilding, compact before appending so that a gap can supply storage for the new row. Grow the columns before the table to keep their peak allocations apart. A rebuild places all rows, including the new one, from their saved hashes.
+- Map and set insertion hash the key once. A probe skips removed slots. On a hit return the live row already read for comparison. Use that row directly without fetching it again from the table. On a miss return the free slot. Install a new row at that slot unless the table needs rebuilding. When rebuilding, compact before appending so that a gap can supply storage for the new row. Grow the columns before the table to keep their peak allocations apart. A rebuild places all rows, including the new one, from their saved hashes.
 - Removal leaves a gap. Adding a new key rebuilds the table when over half the entries are gaps or the next insertion would take occupancy above three quarters. A rebuild, including one for a larger reservation, closes all gaps in order.
 - For builtReplace and builtPut use shared part 0, Steps of built-in calls. On a hit keep the stored key and end the incoming duplicate. Transfer the old value on replacement. Set operations reuse the same probes. Reserve room in both columns and table.
 - The entry index preserves insertion order. In `m.set(a,x); m.set(b,y); m.set(a,z)` iterate a then b. Remove a and reinsert it to get b then a. `find` followed by an update at the found index keeps the row in place. Preserve average constant lookup, insertion and removal cost with the load and gap limits above. An ordered table alone gives no bound on accumulated gaps.

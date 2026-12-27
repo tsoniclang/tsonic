@@ -509,6 +509,9 @@ The package build collects the runtime sources by their module name across the s
 | `names`, `taken` | the name of each function and constant in its module | names inside a function |
 
 - Use shared part 24, Selection. Call `select(program,choices)` once. Pass empty choices for an application. For libraries pass ordered ById or ByName requests. Report the first SelectionIssue with its position, including Repeated across both forms. Follow demand in order, retaining first origin per reason and exporting home. Keep type, End, delivery, code, capability and device uses distinct. Supply covers emitted domains only.
+
+- An invalid or repeated request is an error of the caller. Give its zero-based position and reason, without a source site. Include the export name and root file when available. A valid request whose implementation is refused keeps its source site.
+- The public signature includes exactly the visible type paths from each selected entry. Follow labelled TypeContents edges. Stop at restricted fields, captures and implementing classes. Reach for layout or release does not grant visibility. Require links for demanded native types only.
 - **An application** exports only `main`. Everything about its start is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
 - **A library as output** has no launcher. For each selected export the manifest lists the public name, generated module and symbol, and whether the call can fail or returns a task. Import that symbol from that module. Parts [2](02-values.md) and [3](03-loans-and-releases.md#3-which-form-a-loan-gets) give the value and loan conventions.
 - Use the selected module key for output paths and the original source site for diagnostics. Omit the target suffix.

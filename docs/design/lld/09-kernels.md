@@ -86,6 +86,8 @@ the call. Keep all other bindings and checks of part 6.
 
 Use Supply in host then device order. Descriptor-only uses need no device link. Retain independent host sites.
 
+A demanded device arrow needs its capture layout for host submission. A capability or placement query alone needs no executable binding. For each selected device callback require the provider's native trait at its input position. Refuse a missing trait at the use before emission.
+
 Preserve host capture lifetime through submission. Bind emitted variants by supplied instance and position. Device uses add no host dispatch.
 
 Bind KernelInstance by body and fixed environment. Host frames follow part 5. Never infer a specialization.
