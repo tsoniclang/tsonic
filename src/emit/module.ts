@@ -18,6 +18,7 @@ import { Tree } from "../tree/tree.js";
 import { functionNote, typeNotes } from "./attributes.js";
 import { writeBody } from "./body.js";
 import { newConstant } from "./values/constant.js";
+import { atEntry } from "./control/suspend.js";
 import { tooDeep } from "./control/depth.js";
 import { Frame } from "./frame/frame.js";
 import { writeHelpers } from "./adapters/helper.js";
@@ -54,7 +55,8 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
     const written = writeBody(frame, source, plan);
     const binding = link.instance(program, id);
     functionNote(link.tree, program, id, binding);
-    link.item(new FunctionItem(binding, written.form, written.routine));
+    const routine = link.links.published(id) ? atEntry(link, source, written.routine) : written.routine;
+    link.item(new FunctionItem(binding, written.form, routine));
 }
 
 function writeGlobal(link: mut<Link>, program: Program, layout: Layout, id: ModuleConstantId): void {

@@ -1,11 +1,12 @@
 import type { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { IdList } from "@base/identity/list";
-import { runtimeBackground, runtimeGuardInputs } from "../../runtime/catalog.js";
+import { kindTask } from "@types/domains/domains";
+import { runtimeBackground, runtimeGuardInputs, runtimeObserved } from "../../runtime/catalog.js";
 import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { asyncSequenceForm, type BodyForm, sequenceForm, taskForm } from "@core/bodies/function";
-import { Error, type ImplicitlyCopyable, is, type mut } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -32,6 +33,31 @@ export class Written implements ImplicitlyCopyable {
         this.form = form;
         this.routine = routine;
     }
+}
+
+// Observe at the call, before a generator guard or the first suspension.
+// A location has a second parameter for its key but owns no promise.
+export function atEntry(link: mut<Link>, source: Source, routine: Routine): Routine {
+    let rows = new IdList<Statement>();
+    const inputs = source.code.body.inputs;
+    const params = routine.parameters;
+    let at: uint32 = 0;
+    for (let i: uint32 = 0; i < inputs.count && at < params.count; i += 1) {
+        const slot = source.code.body.at(inputs, i);
+        const input = source.slot(slot);
+        if (input.content.owned() && source.program.types.kind(input.type).same(kindTask)) {
+            const name = link.tree.bindings.item(params, at);
+            const value = reference(link.tree, name);
+            const observed = link.invoke1(runtimeObserved, value);
+            rows.append(link.tree.addStatement(new Evaluate(observed)));
+        }
+        at += 1;
+        if (source.addressed(slot)) at += 1;
+    }
+    if (rows.count() === 0) return routine;
+    const body = routine.body;
+    for (let i: uint32 = 0; i < body.count; i += 1) rows.append(link.tree.identity(body, i));
+    return new Routine(params, link.tree.block(rows));
 }
 
 // Whether a sequence that is closed before its first request has something to release. Then its body begins with a `yield`.

@@ -1,9 +1,10 @@
+import { kindTask } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { ArrayShape, formNull, HandleShape, ListShape, replaceable, ResourceShape, type Shape, SliceShape } from "../../layout/model/shape.js";
 import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeErrorFrom, runtimeItemsOf, runtimeKeepRelease,
-    runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
+    runtimeObserved, runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
 import { type ConversionForm, convertAsyncSequence, convertBytes, convertData, convertError, convertFunction, convertList, convertNull, convertPromise, convertRecord,
     convertRest, type Conversions, convertSame, convertSequence, convertSlice, convertSpread, convertTask, convertText, convertUndefined, convertUnion, convertUnknown,
     convertView, present } from "../../selection/conversion.js";
@@ -343,7 +344,10 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         const passage = new Passage(part, type, !way.taking);
         // The array of the rest is new already.
         const own = rest && position + 1 === count && !changes(link, types, inner(link, types, passage));
-        inputs.append(own ? input : converted(link, types, passage, input));
+        const argument = own ? input : converted(link, types, passage, input);
+        const task = passage.taking && types.program.types.kind(type).same(kindTask)
+            && types.program.types.parameterAccess(way.type, position).owned();
+        inputs.append(task ? link.invoke1(runtimeObserved, argument) : argument);
         part = link.links.functions.conversions.after(part);
     }
     const given = types.program.types.resultType(way.type);

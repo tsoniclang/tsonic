@@ -284,3 +284,37 @@ for (const asynchronous of [false, true]) {
         `);
     });
 }
+
+test("a JavaScript caller hands off a rejected task before a later await or first request", () => {
+    traced(`
+        export async function both(a: owned<Task<int32>>, b: owned<Task<int32>>): Task<int32> {
+            await move(b);
+            return await move(a);
+        }
+        export async function* stream(value: owned<Task<int32>>): AsyncSequence<int32> {
+            yield await move(value);
+        }
+    `, ["both", "stream"], `
+        const eventsSeen = [];
+        process.on("unhandledRejection", () => eventsSeen.push("unhandled"));
+        process.on("rejectionHandled", () => eventsSeen.push("late handler"));
+        const turn = () => new Promise(resolve => setImmediate(resolve));
+        for (const producer of [false, true]) {
+            const cause = new Error("early");
+            const first = Promise.reject(cause);
+            let resume;
+            const second = new Promise(resolve => { resume = resolve; });
+            const stream = producer ? api.stream(first) : null;
+            const result = producer ? null : api.both(first, second);
+            const caught = result?.catch(error => error);
+            await turn();
+            cause.message = "delivered";
+            resume(1);
+            const error = await (producer ? stream.next().catch(error => error) : caught);
+            assert.equal(error.message, "delivered");
+            await assert.rejects(first, reason => reason === cause);
+            await turn();
+            assert.deepEqual(eventsSeen, []);
+        }
+    `);
+});
