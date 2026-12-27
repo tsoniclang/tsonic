@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { build } from "../../cases/current.mjs";
+import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
@@ -88,4 +90,47 @@ class Holder {
 }
 export function run(x: Holder): int32 { return x.read(); }`);
     assert.deepEqual(api.selectedSubjects(program, "run"), ["Holder", "Holder.total", "Holder.read"]);
+});
+
+function described(markers, constructors) {
+    const source = `import { Tag as Mark } from "labels";
+attr(${markers});
+class Person { constructor() {} }
+export function run(): int32 { return 0; }`;
+    const items = constructors.map(([kind, markerRepeatable]) => ({
+        id: "labels.Tag." + kind, name: "Tag", text: `export declare function Tag(value: ${kind}): void;`,
+        facts: { markerSite: ["class"], markerRepeatable },
+    }));
+    const project = projectOf({ source, library: true, maps: [["app", "labels", ["reader", "labels"]]],
+        libraries: [{ instance: "reader", module: "labels", native: "Labels", content: "1", items }] });
+    return { source, ...api.checkSource(build(api, project)) };
+}
+
+test("the imported marker controls repetition through an alias and defaults to a single use", () => {
+    const first = 'Mark("people")', second = 'Mark("teams")', markers = first + ", " + second;
+    const repeated = described(markers, [["string", true]]);
+    assert.deepEqual(repeated.diagnostics, []);
+    assert.deepEqual(api.subjects(repeated.program), ["Person", "Person"]);
+    for (const repeat of [undefined, false]) {
+        const { source, program, diagnostics } = described(markers, [["string", repeat]]);
+        assert.equal(program, null);
+        assert.deepEqual(diagnostics.map(d => [d.code, d.site.start, d.related.map(site => site.start)]),
+            [["ATTR02", source.indexOf(second), [source.indexOf(first)]]]);
+    }
+});
+
+test("marker overloads prefer the default numeric domain independently of declaration order", () => {
+    // Only the int32 constructor is repeatable. Picking the other one would refuse the second use.
+    const small = ["int16", false], preferred = ["int32", true];
+    for (const items of [[small, preferred], [preferred, small]]) {
+        const { program, diagnostics } = described("Mark(1), Mark(2)", items);
+        assert.deepEqual(diagnostics, []);
+        assert.deepEqual(api.subjects(program), ["Person", "Person"]);
+    }
+    // Neither candidate is the default. Both can represent 1.
+    const { source, program, diagnostics } = described("Mark(1)", [small, ["uint16", false]]);
+    assert.equal(program, null);
+    assert.deepEqual(diagnostics.map(d => [d.code, d.site.start]), [["ATTR03", source.indexOf("Mark(1)")]]);
+    assert.match(diagnostics[0].reason, /Tag\(int16\)/);
+    assert.match(diagnostics[0].reason, /Tag\(uint16\)/);
 });
