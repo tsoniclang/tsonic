@@ -587,7 +587,13 @@ when changing the build platform.
 
 Compare each archive with its offline npm dry run, including file sizes,
 modes and unpacked size. Reject machine paths, development files and
-missing runtime dependencies. Check installation from these local archives
+missing runtime dependencies. Check the bytes of every file, including
+native executables and libraries, for paths from either build host.
+Reject paths rooted in a user's home (`/home/NAME/` or `/Users/NAME/`),
+temporary folders (`/tmp/` or `/var/folders/`, including their macOS
+`/private` forms), the snapshot or a worktree. A component of a web URL
+such as `https://example.org/en/home/tables/` is not a local path.
+Check installation from these local archives
 with scripts disabled in clean projects as part of the release trial.
 No step publishes or signs in.
 
