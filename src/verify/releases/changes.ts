@@ -1,6 +1,8 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
+import { wholeSlot } from "../../core/bodies/fillers.js";
+import { returnedTo } from "../../core/bodies/inputs.js";
 import { Edge, wayCompleted } from "../../core/bodies/edge.js";
 import { type ActionId, Flag, FlagChange, type FlagId, Install, Lose, RunEnd, type Work } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
@@ -99,23 +101,32 @@ export class Changes {
 
     atAction(this: mut<Changes>, facts: mut<Facts>, point: uint32, id: ActionId, work: Work): Run<FlagChange> {
         let ids = new IdList<FlagChange>();
-        if (is<RunEnd>(work) && this.records.points.phase(point) !== replacing) {
+        if (is<RunEnd>(work)) {
             const place = facts.releases.at(work.step).place;
             const subject = this.paths.lookup(place.position, 0);
-            if (subject !== null) this.clear(facts, ids, id, subject);
+            if (subject !== null && (this.records.points.phase(point) !== replacing
+                || !is<FieldSubject>(this.records.subjects.at(new Id<Subject>(subject))))) this.clear(facts, ids, id, subject);
         }
         if (is<Lose>(work) && is<Value>(work.result)) {
             const subject = this.records.subjects.slot(work.result.slot);
             this.clear(facts, ids, id, subject.position);
         }
         if (is<Install>(work)) {
+            let filled = false;
             const count = this.fills.at(work.write.position).count();
             for (let at: uint32 = 0; at < count; at += 1) {
                 const i = this.fills.at(work.write.position).at(at).position;
                 const row = this.records.journal.at(i);
                 if (!is<Fill>(row)) continue;
                 const after = this.records.journal.pointAt(i);
-                if (this.records.points.frame(after) === this.records.points.frame(point)) this.put(facts, ids, id, row);
+                if (this.records.points.frame(after) !== this.records.points.frame(point)) continue;
+                this.put(facts, ids, id, row);
+                filled = true;
+            }
+            const slot = wholeSlot(this.records.body, work.place);
+            if (!filled && slot !== null) {
+                const flag = this.flags.lookup(this.records.subjects.slot(slot).position, 0);
+                if (flag !== null) this.add(facts, ids, new FlagChange(id, null, new Id<Flag>(flag), true));
             }
         }
         return facts.pool.run(ids);
@@ -138,7 +149,11 @@ export class Changes {
                 const wanted = graph.context(point).waiting;
                 const active = start.waiting;
                 if (wanted === null ? active !== null : active === null || !wanted.same(active)) continue;
-                if (is<Drain>(row)) this.clear(facts, ids, id, row.subject.position);
+                if (is<Drain>(row)) {
+                    const back = returnedTo(this.records.body.row(op).operation);
+                    if (site.way.same(wayCompleted) && back !== null && this.records.subjects.slot(back).same(row.subject)) continue;
+                    this.clear(facts, ids, id, row.subject.position);
+                }
                 else if (site.way.same(wayCompleted)) this.put(facts, ids, id, row);
             }
         }

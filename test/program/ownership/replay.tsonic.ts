@@ -1,3 +1,4 @@
+import { ordinaryForm } from "../../../src/core/bodies/function.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -83,7 +84,7 @@ export function joined(change: string): boolean {
     if (change === "other flag") f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));
     let duties = zeros(1);
     duties.replace(0, 1);
-    return replay(new Verified(move(body), move(f)), duties);
+    return replay(new Verified(move(body), move(f)), duties, ordinaryForm);
 }
 
 // Every end can fail. Its failure route begins at the SAME suffix as
@@ -114,7 +115,7 @@ export function tails(change: string): boolean {
     } else start(f, new EnterBody(), new Route(new Normal(), head, new Caller(new Void())));
     const args = rows.pool.run(inputs);
     const body = new Body(move(rows), args, new Run<Slot>(0, 0), null, new Block(0, 0));
-    return replay(new Verified(move(body), move(f)), duties);
+    return replay(new Verified(move(body), move(f)), duties, ordinaryForm);
 }
 
 export function shortening(change: string): boolean {

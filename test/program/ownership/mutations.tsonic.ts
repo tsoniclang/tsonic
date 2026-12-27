@@ -1,3 +1,4 @@
+import { ordinaryForm } from "../../../src/core/bodies/function.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { replay } from "../../../src/verify/checks/occupancy.js";
@@ -405,7 +406,7 @@ export function ticketOwners(change: string): boolean {
     let duties = zeros(code.body.slotCount());
     duties.replace(0, 1);
     duties.replace(4, 1);
-    return replay(code, duties);
+    return replay(code, duties, ordinaryForm);
 }
 
 export function ticketMutation(change: string): boolean {
