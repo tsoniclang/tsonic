@@ -288,6 +288,8 @@ A task has one owner. Awaiting it takes its outcome once. Moving it hands the du
 | the result arrives | The task owns it. If the task is closed before it goes on, closing releases the result. |
 | the task is closed | The task goes on with its closing and does not wait. The program never sees a result that arrives later. It is released once, on the thread of the task, or on another one if its type can change its thread. |
 
+Closing a stored task that has completed successfully releases its unread value once. A task that has already failed has no value to release. Its execution error ends with it. An error from releasing an unread value or closing a pending frame still reaches the closer. A background task reports its error to the thread listener.
+
 In the C# design, runtime async starts on the owning thread. A private exception resumes the innermost wait on close. It bypasses source handlers and runs each required release. The last failure reaches the owner. Both the entry loop and worker loops drain background work on normal return.
 
 **Where a task can be started.**
