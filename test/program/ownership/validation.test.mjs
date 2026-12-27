@@ -56,3 +56,20 @@ test("P1 requires the strict check of this index even if the operation is acknow
         assert.equal(client.indexed(bad), false, bad);
     }
 });
+
+test("P6 covers entry and each empty occurrence exactly once, even without any work", () => {
+    assert.equal(client.emptyBody("valid"), true);
+    for (const bad of ["no entry", "no empty", "duplicate", "duplicate answer", "missing answer",
+        "invented proof", "absent proof", "foreign block", "cycle", "no arrival", "bad boundary", "omitted boundary",
+        "other scope", "foreign route", "missing spans", "missing replaced"]) {
+        assert.equal(client.emptyBody(bad), false, bad);
+    }
+});
+
+test("P2 and P6 follow the saved installation through a failing old end", () => {
+    for (const good of ["valid", "first store"]) assert.equal(client.replacePlan(good), true, good);
+    for (const bad of ["missing install", "failure loses value", "install twice", "repeated end", "wrong slot",
+        "foreign place", "wrong write", "install fails", "aliased success", "if ready", "wrong flag"]) {
+        assert.equal(client.replacePlan(bad), false, bad);
+    }
+});

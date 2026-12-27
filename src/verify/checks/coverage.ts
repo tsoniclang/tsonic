@@ -12,6 +12,8 @@ import { type NamedElement, type Parts, partsOf, Unpack } from "../../core/opera
 import { Split } from "../../core/operations/split.js";
 import { Copy, Move, Pin, type Transfer, Unpin, Write } from "../../core/operations/transfer.js";
 import type { Constant } from "../../core/storage/constant.js";
+import type { Facts, Verified } from "../../core/bodies/verified.js";
+import { validDepartures } from "./departures.js";
 import { blocksOf } from "../../core/bodies/walk.js";
 import { BreakExit, ContinueExit, Leave, Loop, Scope } from "../../core/operations/control.js";
 import type { Block } from "../../core/storage/block.js";
@@ -320,4 +322,14 @@ export function validOperands(rows: BodyRows, constants: uint32): boolean {
         }
     }
     return true;
+}
+
+export function validateBody(checked: Verified): boolean {
+    const body: borrow<Body> = checked.body;
+    const facts: borrow<Facts> = checked.facts;
+    const n = body.rows.operations.count();
+    if (facts.operations.count() !== n || facts.conversion.count() !== n || facts.prefix.count() !== n) return false;
+    if (facts.actionUses.count() !== facts.actions.count()) return false;
+    if (!validTree(body.rows, body.root) || !validLocals(body)) return false;
+    return validDepartures(checked);
 }

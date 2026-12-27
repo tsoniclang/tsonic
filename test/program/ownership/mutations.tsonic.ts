@@ -1,5 +1,11 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
+import { Action, type Always, always, ByFlag, type IfReady, type Flag, type FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
+import { Facts, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
+import { type Answer, Caller, CallerError, Completed, Context, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
+    type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
+import { Write } from "../../../src/core/operations/transfer.js";
+import { validInstall } from "../../../src/verify/checks/departures.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Join } from "../../../src/core/operations/build.js";
 import { below, Bound, Find, through } from "../../../src/core/operations/compute.js";
@@ -22,7 +28,7 @@ import { ProgramRows } from "../../../src/program/rows/program.js";
 import { matchesRequirement, validValueGraph } from "../../../src/program/assembly/validation.js";
 import type { ResultBinding } from "../../../src/types/rows/origins.js";
 import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { validLocals, validOperands, validTree } from "../../../src/verify/checks/coverage.js";
+import { validateBody, validLocals, validOperands, validTree } from "../../../src/verify/checks/coverage.js";
 
 function add(rows: mut<BodyRows>, op: Operation): OperationId {
     return rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), op));
@@ -210,4 +216,81 @@ export function indexed(change: string): boolean {
     rows.steps.add(new ElementStep(fixed ? change === "other constant" ? one : zero : index, type, change === "static" ? null : 0));
     const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
     return validLocals(body);
+}
+
+function boundary(facts: mut<Facts>, site: Site, answer: Answer, change: string): StartId {
+    const id = facts.starts.add(new Start(site, null, null));
+    if (change !== "missing answer") facts.answers.append(answer);
+    if (change !== "missing spans") facts.spans.append(new Run<ScopeExit>(0, 0));
+    if (change !== "missing replaced") facts.replaced.append(null);
+    return id;
+}
+
+// With no operations there are two transfers. The root is entered and then
+// its empty occurrence returns void. They have different destinations.
+export function emptyBody(change: string): boolean {
+    let rows = new BodyRows();
+    rows.scopes.add(new ScopeMark());
+    const root = new Block(0, 0);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    let facts = new Facts(neverFails);
+    const block = facts.blocks.add(root);
+    const enter = facts.routes.add(new Route(new Normal(), null, new First(block)));
+    const end = facts.routes.add(new Route(new Normal(), null, new Caller(new Void())));
+    facts.arrivals.append(new Context(null, null));
+    if (change !== "no arrival") facts.arrivals.append(new Context(null, null));
+    let ids = new IdList<Start>();
+    if (change !== "no entry") ids.append(boundary(facts, new EnterBody(), new Possible(enter), "valid"));
+    let answer: Answer = new Possible(end);
+    if (change === "invented proof") answer = new Impossible(facts.proofs.add(new Unreachable()));
+    if (change === "absent proof") answer = new Impossible(new Id<Proof>(0));
+    if (change === "foreign route") answer = new Possible(new Id<Route>(2));
+    if (change === "cycle") answer = new Possible(enter);
+    const empty = new Empty(change === "foreign block" ? new Id<Block>(1) : block);
+    if (change !== "no empty") {
+        const id = boundary(facts, empty, answer, change);
+        if (change !== "omitted boundary") ids.append(id);
+        if (change === "duplicate") ids.append(boundary(facts, empty, answer, "valid"));
+    }
+    if (change === "duplicate answer") facts.answers.append(answer);
+    if (change === "bad boundary") ids.append(new Id<Start>(17));
+    const list = facts.pool.run(ids);
+    if (change === "other scope") facts.boundaries.append(new Run<Start>(0, 0));
+    facts.boundaries.append(list);
+    const checked = new Verified(move(body), move(facts));
+    return validateBody(checked);
+}
+
+// One occupied store. The successful and failing disposal both retain
+// exactly the same pending installation. The failed route propagates error.
+export function replacePlan(change: string): boolean {
+    let rows = new BodyRows();
+    const scope = rows.scopes.add(new ScopeMark());
+    const type = new Id<TypeRow>(0);
+    const value = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    const old = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, scope));
+    const place = rows.places.add(new Place(old, new Run<Step>(0, 0), type));
+    const write = add(rows, new Write(place, value, null));
+    const root = one(rows, write);
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    let facts = new Facts(releaseFailureOnly);
+    const no = new Impossible(facts.proofs.add(new NoSuchOutcome()));
+    const changes = new Run<FlagChange>(0, 0);
+    const work = new Install(change === "wrong write" ? new Id<OperationRow>(1) : write, change === "wrong slot" ? old : value,
+        change === "foreign place" ? new Id<Place>(1) : place);
+    const next = change === "install twice" ? facts.actions.add(new Action(scope, work, null, no, changes)) : null;
+    const install = facts.actions.add(new Action(scope, work, next,
+        change === "install fails" ? new Possible(new Id<Route>(0)) : no, changes));
+    const bad = change === "repeated end" ? new Id<Action>(1) : change === "failure loses value" ? null : install;
+    const fail = facts.routes.add(new Route(new Raising(old), bad, new CallerError(old)));
+    let guard: Always | IfReady | ByFlag = always;
+    if (change === "if ready") guard = ifReady;
+    if (change === "wrong flag") guard = new ByFlag(new Id<Flag>(0));
+    const release = facts.releases.add(new Release(place, type, guard, false));
+    const first = facts.actions.add(new Action(scope, new RunEnd(release), change === "missing install" ? null : install,
+        new Possible(fail), changes));
+    const route = new Route(new Normal(), change === "first store" ? install : first,
+        change === "aliased success" ? new Caller(new Void()) : new Completed(write));
+    const checked = new Verified(move(body), move(facts));
+    return validInstall(checked, write, route);
 }

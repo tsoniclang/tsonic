@@ -1,0 +1,533 @@
+import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { fits } from "../../base/order/range.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, wayYes } from "../../core/bodies/edge.js";
+import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, RunEnd, Select } from "../../core/bodies/release.js";
+import type { Facts, Verified } from "../../core/bodies/verified.js";
+import { blocksOf, suspends } from "../../core/bodies/walk.js";
+import { AfterLoop, type Answer, Breaking, Closer, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Stop, Unreachable, Value, Caller, CallerError, ClosingBody, Completed, Empty, EnterBody, FailedEnd, Finalizer, First, Handler,
+    Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route,
+    Shorten, type Start, type StartId, Suspend, type Site, Void } from "../../core/bodies/ways.js";
+import { Call } from "../../core/operations/call.js";
+import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import { Write } from "../../core/operations/transfer.js";
+import type { Block } from "../../core/storage/block.js";
+import { rootScope, type ScopeId, type ScopeMark } from "../../core/storage/marks.js";
+import type { Taken } from "../../core/storage/place.js";
+import type { Run } from "../../core/storage/run.js";
+import type { Slot } from "../../core/storage/slot.js";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+
+function sameValue(left: Taken, right: Taken): boolean {
+    if (is<Id<Slot>>(left)) return is<Id<Slot>>(right) && left.same(right);
+    return !is<Id<Slot>>(right) && left.same(right);
+}
+
+function validAnswer(facts: Facts, answer: Answer): boolean {
+    if (is<Possible>(answer)) return answer.route.position < facts.routes.count();
+    return answer.proof.position < facts.proofs.count();
+}
+
+class Pending implements ImplicitlyCopyable {
+    readonly id: ActionId;
+    readonly complete: boolean;
+
+    constructor(id: ActionId, complete: boolean) {
+        this.id = id;
+        this.complete = complete;
+    }
+}
+
+function visit(stack: mut<List<Pending>>, id: ActionId | null): void {
+    if (id !== null) appendRow(stack, new Pending(id, false));
+}
+
+// Every successful arm must perform exactly the same number of stores before
+// rejoining its suffix. A failed action abandons that continuation entirely.
+function stores(counts: PairIndex, id: ActionId | null): uint32 {
+    if (id === null) return 0;
+    const count = counts.lookup(id.position, 0);
+    return count === null ? 2 : count;
+}
+
+function countStores(facts: Facts, action: Action, write: OperationId, counts: PairIndex): uint32 {
+    const work = action.work;
+    const rest = stores(counts, action.then);
+    if (is<Install>(work)) return work.write.same(write) && rest === 0 ? 1 : 2;
+    if (is<Select>(work)) {
+        const yes = stores(counts, work.yes);
+        if (yes !== stores(counts, work.no)) return 2;
+        return yes + rest;
+    }
+    const failure = action.failure;
+    if (is<Possible>(failure)) {
+        const route = facts.routes.at(failure.route);
+        if (!is<Raising>(route.reason) && !is<ClosingBody>(route.reason)) return 2;
+        if (is<Completed>(route.to) || stores(counts, route.first) !== 1) return 2;
+    }
+    return rest;
+}
+
+function validWork(checked: Verified, action: Action): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    if (!validAnswer(facts, action.failure) || action.scope.position >= checked.body.rows.scopes.count()) return false;
+    const work = action.work;
+    if (is<RunEnd>(work)) {
+        if (work.step.position >= facts.releases.count()) return false;
+        const step = facts.releases.at(work.step);
+        if (step.place.position >= checked.body.rows.places.count()) return false;
+        const guard = step.when;
+        return !is<ByFlag>(guard) || guard.flag.position < facts.flags.count();
+    }
+    if (is<EndRemaining>(work)) return work.parts.position < facts.parts.count();
+    if (is<Select>(work) || is<Install>(work)) {
+        const failure = action.failure;
+        if (!is<Impossible>(failure) || !is<NoSuchOutcome>(facts.proofs.at(failure.proof))) return false;
+    }
+    if (is<Select>(work)) return work.flag.position < facts.flags.count();
+    if (is<Install>(work)) {
+        if (work.write.position >= checked.body.rows.operations.count()) return false;
+        const op = checked.body.rows.operations.at(work.write).operation;
+        return is<Write>(op) && op.place.same(work.place) && sameValue(op.value, work.value);
+    }
+    return true;
+}
+
+export function validInstall(checked: Verified, write: OperationId, route: Route): boolean {
+    const to = route.to;
+    if (!is<Normal>(route.reason) || !is<Completed>(to) || !to.operation.same(write)) return false;
+    const facts: borrow<Facts> = checked.facts;
+    let stack = createList<Pending>();
+    visit(stack, route.first);
+    let seen = new PairIndex();
+    let counts = new PairIndex();
+    while (rowCount(stack) !== 0) {
+        const step = popRow(stack);
+        const id = step.id;
+        if (id.position >= facts.actions.count()) return false;
+        const action = facts.actions.at(id);
+        if (step.complete) {
+            const count = countStores(facts, action, write, counts);
+            if (count > 1) return false;
+            counts.insert(id.position, 0, count);
+        } else if (counts.lookup(id.position, 0) === null) {
+            if (seen.insert(id.position, 0, 1) !== null || !validWork(checked, action)) return false;
+            appendRow(stack, new Pending(id, true));
+            visit(stack, action.then);
+            const work = action.work;
+            if (is<Select>(work)) {
+                visit(stack, work.yes);
+                visit(stack, work.no);
+            }
+            if (is<RunEnd>(work) && is<IfReady>(facts.releases.at(work.step).when)) return false;
+            const failure = action.failure;
+            if (is<Possible>(failure)) visit(stack, facts.routes.at(failure.route).first);
+        }
+    }
+    return stores(counts, route.first) === 1;
+}
+
+function sameBlock(a: Block, b: Block): boolean { return a.first === b.first && a.count === b.count; }
+
+// Block occurrence identity is independent of the slice. In particular,
+// two empty children can have equal slices and different destinations.
+class Child implements ImplicitlyCopyable {
+    readonly parent: uint32;
+    readonly arm: uint32;
+    readonly block: Block;
+
+    constructor(parent: uint32, arm: uint32, block: Block) {
+        this.parent = parent;
+        this.arm = arm;
+        this.block = block;
+    }
+}
+
+class Blocks {
+    scope: Uint32Vector;
+    parent: Uint32Vector;
+    arm: Uint32Vector;
+    enclosing: Uint32Vector;
+    sibling: Uint32Vector;
+
+    constructor(blocks: uint32, operations: uint32) {
+        this.scope = zeros(blocks);
+        this.parent = zeros(blocks);
+        this.arm = zeros(blocks);
+        this.enclosing = zeros(operations);
+        this.sibling = zeros(operations);
+    }
+
+    check(this: mut<Blocks>, checked: Verified): boolean {
+        const facts: borrow<Facts> = checked.facts;
+        const rows: borrow<BodyRows> = checked.body.rows;
+        let stack = createList<Child>();
+        appendRow(stack, new Child(0, 0, checked.body.root));
+        let next: uint32 = 0;
+        while (rowCount(stack) !== 0) {
+            const child = popRow(stack);
+            const block = child.block;
+            if (next >= facts.blocks.count() || !sameBlock(block, facts.blocks.at(new Id<Block>(next)))) return false;
+            this.parent.replace(next, child.parent);
+            this.arm.replace(next, child.arm);
+            let scope = rootScope().position;
+            if (next !== 0) {
+                const parent = rows.operations.at(new Id<OperationRow>(child.parent)).operation;
+                scope = is<Scope>(parent) ? parent.mark.position : this.scope.at(this.enclosing.at(child.parent));
+            }
+            this.scope.replace(next, scope);
+            for (let j = block.count; j > 0; j -= 1) {
+                const id = rows.operation(block, j - 1);
+                this.enclosing.replace(id.position, next);
+                if (j < block.count) this.sibling.replace(id.position, rows.operation(block, j).position + 1);
+                const children = blocksOf(rows.operations.at(id).operation);
+                for (let k = rowCount(children); k > 0; k -= 1) {
+                    appendRow(stack, new Child(id.position, k - 1, rowAt(children, k - 1)));
+                }
+            }
+            next += 1;
+        }
+        return next === facts.blocks.count();
+    }
+}
+
+function edgeKind(way: EdgeWay): uint32 {
+    if (way.same(wayCompleted)) return 1;
+    if (way.same(wayFailed)) return 2;
+    if (way.same(wayClosed)) return 3;
+    if (way.same(wayLeft)) return 4;
+    if (way.same(wayYes)) return 5;
+    if (way.same(wayNo)) return 6;
+    return way.same(wayEnded) ? 7 : 0;
+}
+
+function operationOf(site: Site): OperationId | null {
+    if (is<Edge>(site)) return site.operation;
+    if (is<Replace>(site)) return site.write;
+    if (is<Shorten>(site)) return site.call;
+    if (is<Suspend>(site)) return site.operation;
+    return null;
+}
+
+function siteKind(site: Site): uint32 {
+    if (is<Edge>(site)) return edgeKind(site.way);
+    if (is<Replace>(site)) return 8;
+    if (is<Shorten>(site)) return 9;
+    if (is<Suspend>(site)) return 10;
+    if (is<EnterBody>(site)) return 11;
+    return is<Empty>(site) ? 12 : 13;
+}
+
+function siteIndex(site: Site): uint32 {
+    const operation = operationOf(site);
+    if (operation !== null) return operation.position;
+    if (is<Empty>(site)) return site.block.position;
+    if (is<FailedEnd>(site)) return site.action.position;
+    return 0;
+}
+
+function intern(keys: mut<PairIndex>, a: uint32, b: uint32): uint32 {
+    const next = keys.count();
+    const prior = keys.insert(a, b, next);
+    return prior === null ? next : prior;
+}
+
+// Do not identify departures by their release lists or operation alone.
+// The waiting and closing links are both part of the local site key.
+class Starts {
+    private sites: PairIndex;
+    private contexts: PairIndex;
+    private keys: PairIndex;
+    private listed: Uint32Vector;
+
+    constructor(count: uint32) {
+        this.sites = new PairIndex();
+        this.contexts = new PairIndex();
+        this.keys = new PairIndex();
+        this.listed = zeros(count);
+    }
+
+    insert(this: mut<Starts>, start: Start, index: uint32): boolean {
+        const site = start.site;
+        const waiting = start.waiting;
+        const closing = start.closing;
+        const key = intern(this.sites, siteKind(site), siteIndex(site));
+        const context = intern(this.contexts, waiting === null ? 0 : waiting.position + 1, closing === null ? 0 : closing.position + 1);
+        return this.keys.insert(key, context, index) === null;
+    }
+
+    has(kind: uint32, position: uint32): boolean { return this.sites.lookup(kind, position) !== null; }
+
+    list(this: mut<Starts>, facts: Facts, blocks: Blocks, run: Run<Start>, owner: OperationId | ScopeId): boolean {
+        if (!fits(run.first, run.count, facts.pool.count())) return false;
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            const id = facts.pool.at(run, i);
+            if (id.position >= this.listed.count() || this.listed.at(id.position) !== 0) return false;
+            this.listed.replace(id.position, 1);
+            const site = facts.starts.at(id).site;
+            const op = operationOf(site);
+            if (is<Id<OperationRow>>(owner)) {
+                if (op === null || !op.same(owner)) return false;
+            } else {
+                if (op !== null) return false;
+                if (is<EnterBody>(site) && !owner.same(rootScope())) return false;
+                if (is<Empty>(site) && blocks.scope.at(site.block.position) !== owner.position) return false;
+                if (is<FailedEnd>(site) && !facts.actions.at(site.action).scope.same(owner)) return false;
+            }
+        }
+        return true;
+    }
+
+    complete(): boolean {
+        for (let i: uint32 = 0; i < this.listed.count(); i += 1) if (this.listed.at(i) === 0) return false;
+        return this.has(11, 0);
+    }
+}
+
+function sameAnswer(answer: Answer, other: Answer): boolean {
+    if (is<Possible>(answer)) return is<Possible>(other) && answer.route.same(other.route);
+    return is<Impossible>(other) && answer.proof.same(other.proof);
+}
+
+function entry(checked: Verified, start: Start, answer: Answer): boolean {
+    if (start.waiting !== null || start.closing !== null || !is<Possible>(answer)) return false;
+    const route = checked.facts.routes.at(answer.route);
+    const to = route.to;
+    const context = checked.arrival(answer.route);
+    return is<Normal>(route.reason) && route.first === null && is<First>(to) && to.block.position === 0
+        && context.waiting === null && context.closing === null;
+}
+
+function endBlock(checked: Verified, blocks: Blocks, index: uint32, route: Route): boolean {
+    if (!is<Normal>(route.reason)) return false;
+    const to = route.to;
+    if (index === 0) return is<Stop>(to) || (is<Caller>(to) && is<Void>(to.result) && checked.body.result === null);
+    const id = new Id<OperationRow>(blocks.parent.at(index));
+    const op = checked.body.rows.operations.at(id).operation;
+    const arm = blocks.arm.at(index);
+    if (is<Loop>(op)) {
+        if (arm === 0) return is<LoopStep>(to) && to.loop.same(op.mark);
+        return is<LoopBody>(to) && to.loop.same(op.mark);
+    }
+    if (is<Protect>(op) && op.finalizer !== null) {
+        const last: uint32 = op.handler === null ? 1 : 2;
+        if (arm === last) return is<ResumeWaiting>(to);
+        return is<Finalizer>(to) && checked.facts.waiting.at(to.waiting).protect.same(id);
+    }
+    return is<Completed>(to) && to.operation.same(id);
+}
+
+function validEdge(checked: Verified, blocks: Blocks, edge: Edge, route: Route): boolean {
+    const id = edge.operation;
+    const op = checked.body.rows.operations.at(id).operation;
+    const way = edge.way;
+    const to = route.to;
+    if (way.same(wayCompleted)) {
+        if (!checked.completes(id) || is<Leave>(op)) return false;
+        const next = blocks.sibling.at(id.position);
+        if (next === 0) return endBlock(checked, blocks, blocks.enclosing.at(id.position), route);
+        return is<Normal>(route.reason) && is<Next>(to) && to.operation.position + 1 === next;
+    }
+    if (way.same(wayFailed)) return checked.fails(id) && is<Raising>(route.reason);
+    if (way.same(wayClosed)) return suspends(op) && is<ClosingBody>(route.reason);
+    if (way.same(wayLeft)) return is<Leave>(op) && validLeave(op, route);
+    if (!is<First>(to) || !is<Normal>(route.reason) || to.block.position === 0) return false;
+    if (blocks.parent.at(to.block.position) !== id.position) return false;
+    if (way.same(wayEnded)) return is<Advance>(op);
+    if (!is<Choose>(op)) return false;
+    const side: uint32 = way.same(wayYes) ? 0 : 1;
+    return blocks.arm.at(to.block.position) === side;
+}
+
+function validLeave(op: Leave, route: Route): boolean {
+    const exit = op.exit;
+    const reason = route.reason;
+    if (is<BreakExit>(exit)) return is<Breaking>(reason) && reason.loop.same(exit.loop);
+    if (is<ContinueExit>(exit)) return is<Continuing>(reason) && reason.loop.same(exit.loop);
+    if (is<ThrowExit>(exit)) return is<Raising>(reason);
+    if (!is<Returning>(reason)) return false;
+    const value = exit.value;
+    const result = reason.result;
+    if (value === null) return is<Void>(result);
+    return is<Value>(result) && result.slot.same(value);
+}
+
+function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const start = facts.starts.at(id);
+    const site = start.site;
+    const answer = checked.answer(id);
+    if (!validAnswer(facts, answer) || siteKind(site) === 0) return false;
+    const waiting = start.waiting;
+    const closing = start.closing;
+    if (waiting !== null && waiting.position >= facts.waiting.count()) return false;
+    if (closing !== null && closing.position >= facts.closings.count()) return false;
+    const replacement = facts.replaced.at(id);
+    if (replacement !== null && replacement.position >= facts.replacements.count()) return false;
+    if (is<Replace>(site) !== (replacement !== null)) return false;
+    if (is<EnterBody>(site)) return entry(checked, start, answer);
+    if (is<Empty>(site)) {
+        if (site.block.position >= facts.blocks.count() || facts.blocks.at(site.block).count !== 0) return false;
+        if (is<Impossible>(answer)) return site.block.position !== 0 && is<Unreachable>(facts.proofs.at(answer.proof));
+        return endBlock(checked, blocks, site.block.position, facts.routes.at(answer.route));
+    }
+    if (is<FailedEnd>(site)) {
+        if (site.action.position >= facts.actions.count()) return false;
+        return sameAnswer(facts.actions.at(site.action).failure, answer);
+    }
+    const opId = operationOf(site);
+    if (opId === null || opId.position >= checked.body.rows.operations.count()) return false;
+    const op = checked.body.rows.operations.at(opId).operation;
+    if (is<Replace>(site) && !is<Write>(op)) return false;
+    if (is<Shorten>(site) && !is<Call>(op)) return false;
+    if (is<Suspend>(site) && !suspends(op)) return false;
+    if (is<Impossible>(answer)) return validProof(checked, opId, site, facts.proofs.at(answer.proof));
+    if (!checked.reached(opId)) return false;
+    const route = facts.routes.at(answer.route);
+    if (is<Edge>(site)) return validEdge(checked, blocks, site, route);
+    if (is<Replace>(site)) return validInstall(checked, opId, route);
+    const to = route.to;
+    if (is<Suspend>(site)) return closing === null && is<Paused>(to) && to.point.same(opId);
+    return is<Completed>(to) && to.operation.same(opId);
+}
+
+function validProof(checked: Verified, id: OperationId, site: Site, proof: Proof): boolean {
+    if (is<Unreachable>(proof)) return !checked.reached(id);
+    if (!is<Edge>(site)) return false;
+    const op = checked.body.rows.operations.at(id).operation;
+    const way = site.way;
+    if (is<ExcludedArm>(proof)) return is<Choose>(op) && (way.same(wayYes) || way.same(wayNo));
+    if (is<ResolvedEffect>(proof)) return is<Call>(op) && way.same(wayFailed) && !checked.fails(id);
+    if (is<ProvedCheck>(proof)) return way.same(wayFailed) && !checked.fails(id) && !is<Call>(op);
+    if (way.same(wayFailed)) return !checked.fails(id);
+    if (way.same(wayCompleted)) return !checked.completes(id);
+    if (way.same(wayLeft)) return !is<Leave>(op);
+    if (way.same(wayEnded)) return !is<Advance>(op);
+    if (way.same(wayClosed)) return !suspends(op);
+    return !is<Choose>(op);
+}
+
+function validRoute(checked: Verified, route: Route): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const rows: borrow<BodyRows> = checked.body.rows;
+    const action = route.first;
+    if (action !== null && action.position >= facts.actions.count()) return false;
+    const reason = route.reason;
+    if (is<Breaking>(reason) && reason.loop.position >= rows.loops.count()) return false;
+    if (is<Continuing>(reason) && reason.loop.position >= rows.loops.count()) return false;
+    if (is<Raising>(reason) && reason.error.position >= rows.slots.count()) return false;
+    if (is<ClosingBody>(reason)) {
+        const error = reason.error;
+        if (error !== null && error.position >= rows.slots.count()) return false;
+    }
+    if (is<Returning>(reason)) {
+        const result = reason.result;
+        if (is<Value>(result) && result.slot.position >= rows.slots.count()) return false;
+    }
+    const to = route.to;
+    if (is<First>(to)) return to.block.position < facts.blocks.count();
+    if (is<Next>(to)) return to.operation.position < rows.operations.count();
+    if (is<Completed>(to)) return to.operation.position < rows.operations.count();
+    if (is<LoopBody>(to)) return to.loop.position < rows.loops.count();
+    if (is<LoopStep>(to)) return to.loop.position < rows.loops.count();
+    if (is<AfterLoop>(to)) return is<Breaking>(reason) && to.loop.same(reason.loop);
+    if (is<Handler>(to)) {
+        if (to.protect.position >= rows.operations.count()) return false;
+        const protect = rows.operations.at(to.protect).operation;
+        if (!is<Protect>(protect) || !is<Raising>(reason)) return false;
+        const handler = protect.handler;
+        return handler !== null && to.error.same(handler.error);
+    }
+    if (is<Finalizer>(to)) return to.waiting.position < facts.waiting.count();
+    if (is<ResumeWaiting>(to)) return to.waiting.position < facts.waiting.count();
+    if (is<Paused>(to)) return to.point.position < rows.operations.count() && to.frame.position < facts.frames.count();
+    if (is<CallerError>(to)) return is<Raising>(reason) && reason.error.same(to.error);
+    if (is<Caller>(to)) return delivers(checked, route, to);
+    if (is<Closer>(to)) return is<ClosingBody>(reason);
+    return is<Normal>(reason);
+}
+
+function delivers(checked: Verified, route: Route, to: Caller): boolean {
+    const reason = route.reason;
+    const result = to.result;
+    const declared = checked.body.result;
+    if (is<Void>(result)) return declared === null && (is<Normal>(reason) || (is<Returning>(reason) && is<Void>(reason.result)));
+    if (!is<Returning>(reason) || declared === null || !declared.type.same(result.type) || !declared.content.same(result.mode)) return false;
+    const value = reason.result;
+    return is<Value>(value) && value.type.same(result.type) && value.slot.same(result.slot) && value.mode.same(result.mode);
+}
+
+function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const rows: borrow<BodyRows> = checked.body.rows;
+    for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) {
+        const id = new Id<ScopeMark>(i);
+        if (!starts.list(facts, blocks, checked.boundaries(id), id)) return false;
+    }
+    for (let i: uint32 = 0; i < facts.blocks.count(); i += 1) {
+        if (facts.blocks.at(new Id<Block>(i)).count === 0 && !starts.has(12, i)) return false;
+    }
+    for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
+        const action = facts.actions.at(new Id<Action>(i));
+        if (!validWork(checked, action) || (is<Possible>(action.failure) && !starts.has(13, i))) return false;
+    }
+    for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (!starts.list(facts, blocks, checked.starts(id), id)) return false;
+        const op = rows.operations.at(id).operation;
+        if (checked.completes(id) && !starts.has(1, i)) return false;
+        if (checked.fails(id) && !starts.has(2, i)) return false;
+        if (is<Leave>(op) && !starts.has(4, i)) return false;
+        if (is<Choose>(op) && (!starts.has(5, i) || !starts.has(6, i))) return false;
+        if (is<Advance>(op) && !starts.has(7, i)) return false;
+        if (is<Write>(op) && !starts.has(8, i)) return false;
+        if (suspends(op) && (!starts.has(10, i) || !starts.has(3, i))) return false;
+    }
+    return starts.complete();
+}
+
+function validIntervals(checked: Verified, id: StartId): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const spans = checked.exits(id);
+    if (!fits(spans.first, spans.count, facts.pool.count())) return false;
+    for (let j: uint32 = 0; j < spans.count; j += 1) {
+        const exit = facts.pool.at(spans, j);
+        if (exit.position >= facts.exits.count()) return false;
+        const row = facts.exits.at(exit);
+        if (!row.start.same(id) || row.scope.position >= checked.body.rows.scopes.count()) return false;
+        const first = row.first;
+        const after = row.after;
+        if (first !== null && first.position >= facts.actions.count()) return false;
+        if (after !== null && after.position >= facts.actions.count()) return false;
+    }
+    return true;
+}
+
+export function validDepartures(checked: Verified): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const n = facts.starts.count();
+    if (facts.answers.count() !== n || facts.spans.count() !== n || facts.replaced.count() !== n) return false;
+    if (facts.arrivals.count() !== facts.routes.count() || facts.boundaries.count() !== checked.body.rows.scopes.count()) return false;
+    let blocks = new Blocks(facts.blocks.count(), checked.body.rows.operations.count());
+    if (!blocks.check(checked)) return false;
+    let starts = new Starts(n);
+    for (let i: uint32 = 0; i < facts.routes.count(); i += 1) {
+        const id = new Id<Route>(i);
+        if (!validRoute(checked, facts.routes.at(id))) return false;
+        const context = facts.arrivals.at(id);
+        const waiting = context.waiting;
+        const closing = context.closing;
+        if (waiting !== null && waiting.position >= facts.waiting.count()) return false;
+        if (closing !== null && closing.position >= facts.closings.count()) return false;
+    }
+    for (let i: uint32 = 0; i < n; i += 1) {
+        const id = new Id<Start>(i);
+        if (!validSite(checked, blocks, id) || !starts.insert(facts.starts.at(id), i)) return false;
+        if (!validIntervals(checked, id)) return false;
+    }
+    return listed(checked, starts, blocks);
+}

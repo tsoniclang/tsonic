@@ -196,7 +196,7 @@ const fields = new Map([
     ["Body", words("inputs captures result root rootScope error row operation")],
     ["Supply", words("at repeated")],
     ["Types", words(`at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
-        resultBinding resultBindingId name fixed length`)]
+        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]
 ]);
 
 function canonical(file) {

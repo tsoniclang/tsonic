@@ -104,7 +104,7 @@ export const portable = [
     "typing/calls/waiting.ts",
     "verify/places/access.ts", "verify/state/arms.ts", "verify/obligations/arrival.ts", "verify/obligations/blame.ts", "verify/effects/callers.ts",
     "verify/obligations/closing.ts", "verify/effects/course.ts", "verify/effects/crossings.ts", "verify/places/demands.ts", "verify/effects/effects.ts", "verify/state/entries.ts", "verify/effects/escapes.ts", "verify/state/evidence.ts", "verify/obligations/fallible.ts",
-    "verify/checks/coverage.ts", "verify/checks/forward.ts", "verify/effects/frames.ts", "verify/releases/handover.ts", "verify/obligations/holdings.ts", "verify/obligations/installing.ts", "verify/places/conditions.ts",
+    "verify/checks/coverage.ts", "verify/checks/departures.ts", "verify/checks/forward.ts", "verify/effects/frames.ts", "verify/releases/handover.ts", "verify/obligations/holdings.ts", "verify/obligations/installing.ts", "verify/places/conditions.ts",
     "verify/state/inside.ts", "verify/places/journal.ts", "verify/obligations/known.ts",
     "verify/places/lists.ts", "verify/checks/loans.ts", "verify/state/makers.ts", "verify/places/origins.ts", "verify/effects/outcome.ts", "verify/checks/ownership.ts", "verify/obligations/parts.ts", "verify/places/pins.ts",
     "verify/releases/publish.ts", "verify/obligations/quiet.ts", "verify/state/recording.ts", "verify/places/records.ts", "verify/releases/release.ts", "verify/state/remainder.ts",

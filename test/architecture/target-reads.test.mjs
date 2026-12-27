@@ -61,6 +61,9 @@ test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after
         import { Primitive, type Type } from "@types/rows/type-rows";
         import { opAdd, type NumericOperator } from "@syntax/tokens/operators";
         import { textOfType, textOfInstance } from "@program/types/type-text";
+        import type { Types } from "@types/formation/formation";
+        import type { TypeId } from "@types/rows/type-rows";
+        function arms(types: Types, id: TypeId) { return types.alternativeCount(id); }
         function read(type: borrow<Type>, op: NumericOperator) {
             if (matches<Primitive>(type) && op.same(opAdd)) return type.`;
     check(guard + "domain; }");
