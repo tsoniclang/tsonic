@@ -165,6 +165,8 @@ For a direct synchronous producer, part 24 Frames.traversal names the sole consu
 
 At each Yield give the item directly to the round. Continue enters the supplied completion. Break returns the consumer transfer outside the producer's handlers. A consumer error or return belongs to the consumer. End the round and the item before the producer. At the producer end run Yield.closed including any finalizer. Carry its result to the checked RunEnd, including its guard and FailedEnd. A producer failure takes Advance.failed. Exhaustion consumes the producer and takes Advance.ended. There is no item cell, polling or allocation on this path.
 
+When no route leaves the round, pass its callback directly to the producer with a unit break value. Only a departing route needs a wrapper to hold its transfer in the caller.
+
 When a route leaves the round, divide it at the RunEnd of the producer. Run the prefix inside the callback. Break carries the index of the remaining route and any current error. Keep a pending return in the caller until the original return or Lose takes it. Match the index outside the callback. Continue that same route at the end, including its changes, guard and error branch. Repeat at each enclosing producer. Neither the consumer error nor the pending return enters a producer handler.
 
 ### Choosing a traversal
