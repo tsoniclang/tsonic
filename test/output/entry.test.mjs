@@ -438,3 +438,44 @@ fn main() {
     assert!(value.is_none());
 }`);
 });
+
+test("a public change borrows a view without consuming its stored loan", () => {
+    const { project, diagnostic } = emit(`
+class View {
+    text: borrow<string, a>;
+    n: int32;
+    constructor(a: string) { this.text = a; this.n = 0; }
+}
+export function make(a: string): origins<View, a> { return new View(a); }
+export function inc(v: mut<View>): int32 { v.n += 1; return v.n; }`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+fn main() {
+    let text = tsonic_runtime::Text::literal("example");
+    let mut v = library::make(&text);
+    assert_eq!(library::inc(&mut v), 1);
+    assert_eq!(library::inc(&mut v), 2);
+}`);
+});
+
+test("changing a planned public view twice leaves its one end with the caller", () => {
+    const { project, diagnostic } = emit(`
+class View {
+    ends: mut<int32, ends>;
+    n: int32;
+    constructor(ends: mut<int32>) { this.ends = ends; this.n = 0; }
+    @drop close(this: mut<View>): void { this.ends += 1; }
+}
+export function make(ends: mut<int32>): origins<View, ends> { return new View(ends); }
+export function inc(v: mut<View>): int32 { v.n += 1; return v.n; }`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+fn main() {
+    let mut ends = 0;
+    let mut v = library::make(&mut ends);
+    assert_eq!(library::inc(&mut v), 1);
+    assert_eq!(library::inc(&mut v), 2);
+    v.release().unwrap();
+    assert_eq!(ends, 1);
+}`);
+});

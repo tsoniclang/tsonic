@@ -255,12 +255,13 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
         if (i !== 0) out.text(", ");
         const type = tree.types.at(tree.types.item(item.inputs, i));
         const inner = type.inner;
-        if ((type.name === "&" || type.name === "&'a") && inner !== null && tree.types.at(inner).name === "borrowed-local") {
+        const change = type.name === "&mut" || type.name === "&'a mut";
+        if ((change || type.name === "&" || type.name === "&'a") && inner !== null && tree.types.at(inner).name === "borrowed-local") {
             out.text("unsafe { a");
             out.text(decimal(i));
-            out.text(".project()");
+            out.text(change ? ".project_mut()" : ".project()");
             const itemType = tree.types.at(inner).inner;
-            if (itemType !== null && tree.types.at(itemType).name === "tsonic_runtime::Owned") out.text(".get()");
+            if (itemType !== null && tree.types.at(itemType).name === "tsonic_runtime::Owned") out.text(change ? ".get_mut()" : ".get()");
             out.text(" }");
             continue;
         }

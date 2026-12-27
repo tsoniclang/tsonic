@@ -28,16 +28,18 @@ function tied(type: Type): Type | null {
     return null;
 }
 
-// A public aggregate can be consumed or inspected without returning
-// any of its loans. Keep the lifetime wrapper in both signatures.
+// A public aggregate can be consumed, inspected or changed without returning
+// any of its loans. Keep the lifetime wrapper in each signature.
 function aggregate(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Type | null {
     const value = type.inner;
-    if (type.name === "&" && value === null) return null;
-    const inner = type.name === "&" && value !== null ? value : tree.types.add(type);
+    const byRef = type.name === "&" || type.name === "&mut";
+    if (byRef && value === null) return null;
+    const inner = byRef && value !== null ? value : tree.types.add(type);
     const owner = planned ? tree.types.add(new Type("tsonic_runtime::Owned", inner, null, null)) : inner;
-    if (type.name === "&") {
+    if (byRef) {
         const binding = tree.types.add(new Type("borrowed-local", owner, null, null));
-        return new Type(link === 0 ? "&" : "&'a", binding, null, null);
+        const ref = new Type(type.name, binding, null, null);
+        return link === 0 ? ref : tied(ref);
     }
     if (link === 1) return null;
     return new Type(link === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", owner, null, null);
@@ -102,7 +104,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         if (type === null) return internal("public input type", site);
         const releaseInput = forms.layout.releasing.has(input.type);
         const planned = input.content.owned() && releaseInput;
-        const stored = !input.content.mutable() && forms.layout.carriesLoan(input.type)
+        const stored = forms.layout.carriesLoan(input.type)
             && !forms.program.types.kind(input.type).same(kindSlice);
         const erased = input.content.read() && !optionalLoan(tree, type) && carriesAddress(forms, input.type);
         const exposed = erased ? new Type(linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", tree.types.add(type), null, null)

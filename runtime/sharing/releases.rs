@@ -152,6 +152,11 @@ impl<T> Owned<T> {
     pub fn get(&self) -> &T { self.value.as_ref().unwrap() }
 
     /// # Safety
+    /// The adapter must preserve all loans and leave the planned end
+    /// with this owner. It must not move out or replace the value.
+    pub unsafe fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
+
+    /// # Safety
     /// The caller assumes the complete planned release obligation.
     pub unsafe fn transfer(mut self) -> T { self.value.take().unwrap() }
 

@@ -73,6 +73,12 @@ impl<'a, T> Borrowed<'a, T> {
     pub unsafe fn project(&self) -> &T { &self.value }
 
     /// # Safety
+    /// The adapter must keep the value in its wrapper and preserve the
+    /// validity of its stored loans for the rest of the wrapper lifetime.
+    /// Any loan returned by the adapter must be bounded by this borrow.
+    pub unsafe fn project_mut(&mut self) -> &mut T { &mut self.value }
+
+    /// # Safety
     /// The receiving adapter must enforce the same origin contract.
     pub unsafe fn transfer(self) -> T { self.value }
 }
