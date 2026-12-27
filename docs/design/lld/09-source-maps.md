@@ -6,10 +6,10 @@ How an error and a debugger show the lines of the `.ts` files. The output has a 
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| tree/mark | `Mark { source, line, column }` for a real source site. Zero mark id means no source. | resolving origins |
+| tree/mark | `Mark { source, line, column }` for a real source path and its position. Zero mark id means no source. | resolving origins |
 | emit/frame/link, emit/body | the mark of the function, the constant or the operation that is being translated | where a mark is printed |
 | printer/mapping | the field `mappings`: segments from the text of the output to marks, in the form of the standard | positions in the output: `printer/writer` |
-| project/files | `JavaScriptFile { path, text, sources, mappings }`. Ordered source paths for this file. No map for start.mjs. | |
+| project/files | `JavaScriptFile { path, text, sources, mappings }`. Ordered list of source paths for a mapped module, possibly empty. Null for declarations, start.mjs and unmapped language files. | |
 | project/start | `startModule` writes `start.mjs` and enables source maps before the first import | |
 | command/maps | the text of `moduleN.mjs.map`, and the last line of the module that names it | |
 
@@ -17,7 +17,7 @@ How an error and a debugger show the lines of the `.ts` files. The output has a 
 
 Use the same position mapping for every OriginRole in P0 “Field vocabulary”. Acknowledged, Written, Transfer, ImplicitCopy, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted and Suspension describe attribution. None selects new JS work. In SlotName distinguish a missing declaration from a supplied origin without text. Neither needs a source spelling.
 
-Read P0 `Origin` and `site(origin)` through P24. Keep only used paths, home first when present. Equal ranges do not identify an instance. Preserve the origin even on an unnamed slot.
+Read P0 `Origin` and `site(origin)` through P24. At each reported mark use the path of its own module. A foreign mark never inherits the previous site. Keep only paths used by segments, home first when present, then the other paths in first segment order. Equal ranges do not identify an instance. Preserve the origin even on an unnamed slot.
 
 Keep the statement and expression mark on each row when built. Enter a child with its mark and restore the parent on exit, also after introducing a temporary or a block. For `return f(g(x),h());` the JS return statement, f, g and h retain their own sites. A check inserted for the second operand cannot reattribute the saved first call. A selector or shared end with no unique source ends the preceding mapped range.
 
@@ -37,7 +37,7 @@ A segment that has the mark of the one before it is left out only within one lin
 
 - **Columns** count UTF-16 units. Read original coordinates with `position(module, offset)`. Count printed units on each new generated line from zero. An escaped line separator stays on that line.
 - **Scanning** a name or a quoted text uses the units of the compiler host. Advance by `unitWidth` per scalar, including when skipping an escaped character. A UTF-8 host needs three bytes to skip U+2028 or U+2029. The test in `test/printer/source-maps.test.mjs` compares both encodings for the same source, its mappings and a diagnostic on that line.
-- **Shared text.** Cache only unmarked tails. Emit the unmapped boundary even on cache hits. A repetition with marks would require replaying their relative offsets. Print it normally instead. Encode the source-index delta along with original line and column deltas on mapped segments. An unmapped segment changes only the generated position.
+- **Shared text.** Cache only unmarked tails. Emit the unmapped boundary even on cache hits. A repetition with marks would require replaying their relative offsets. Print it normally instead. Encode the source-index delta along with original line and column deltas on mapped segments. If a foreign path comes first, reserve zero for home. Only the first source delta depends on whether home ever occurs. Finish that delta with the path list. An unmapped segment changes only the generated position.
 - **A name** is not in the map. A function keeps the name that it has in the source, if that is free.
 - **Lowered syntax.** Map native loop tests to Advance and nested calls to their own origins. Retain the origin of a deferred prefix read or store on its emitted work. A synthetic helper has no invented origin.
 
@@ -48,7 +48,7 @@ A segment that has the mark of the one before it is left out only within one lin
     { "version": 3, "sources": ["../../src/main.ts"], "names": [], "mappings": "…" }
 
 - `sources` lists paths relative to the output folder, including paths into node_modules. Keep indices in mark order as above. No embedded source text.
-- Always write the map. Count encoding, bytes, loading and stack translation as costs. A map adds no check at each call.
+- For every mapped module write the map even if no segment has a source. Count encoding, bytes, loading and stack translation as costs. A map adds no check at each call.
 - The manifest does not name the maps. The exchange of the output folder treats them like every other file.
 
 ## 4. Who switches them on
@@ -82,7 +82,7 @@ These ranges combine historical measurements across several Node releases, inclu
 
 `test/printer/source-maps.test.mjs`:
 
-1. Decode maps independently and with Node. Check every call including anonymous calls, every throw, flattened else-if, nested `f(g(x),h())` with and without a saved temporary, a foreign origin, a repeated tail and a generated unmapped range. Assert columns as well as lines.
+1. Decode maps independently and with Node. Check every call including anonymous calls, every throw, flattened else-if, nested `f(g(x),h())` with and without a saved temporary, foreign origins before and after home and without home, a repeated tail and a generated unmapped range. Assert columns as well as lines.
 2. An error of a check, one of a native file, and one that passes three functions and a closure show the lines of the source, on every supported Node line.
 3. A text with characters outside of the first plane before the place, a program with `code`, and a release that several exits share.
 4. A program that uses an installed library, and a library that a program in JavaScript calls with `--enable-source-maps`.
