@@ -1,7 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { Cleanup } from "../../core/storage/layout.js";
-import { type borrow, is, type uint32 } from "../../platform/core.js";
+import { type borrow, type uint32 } from "../../platform/core.js";
 import { type Call, elementUse } from "../../core/operations/call.js";
 import type { Types } from "../../types/formation/formation.js";
 import { insideAt } from "../../types/domains/domains.js";
@@ -30,7 +29,7 @@ export class Releasing {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             if (program.types.open(type)) continue;
-            if (own.at(i) !== 0 || this.contents.visible(type) || is<Cleanup>(program.cleanup(type))) {
+            if (own.at(i) !== 0 || this.contents.visible(type) || program.rows.cleanup(type) !== null) {
                 this.active.replace(i, 1);
             }
         }

@@ -14,7 +14,7 @@ test("the erased task policy permits failure while closing the imported tick can
     assert.equal(api.taskClose(), true);
 });
 
-test("a list of its owner shares its group and propagates storage back to the owner", () => {
+test("a recursive list propagates storage to its owner without querying an unused layout", () => {
     assert.equal(api.recursiveStorage(), true);
 });
 

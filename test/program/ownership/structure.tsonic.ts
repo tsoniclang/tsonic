@@ -19,7 +19,7 @@ import { ById, type Choice, select, type Selection, SelectionIssue } from "../..
 import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
 import { ExternalRules, InputRules, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { kindList, kindNominal, kindShared } from "../../../src/types/domains/domains.js";
+import { kindInt32, kindList, kindNominal, kindShared } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
@@ -69,6 +69,10 @@ function graph(expose: boolean, storage: boolean): boolean {
     args.append(node);
     const list = types.library(kindList, args);
     const shared = types.library(kindShared, args);
+    // This list was interned during checking. It has no storage in the program.
+    let extra = new IdList<TypeRow>();
+    extra.append(types.primitive(kindInt32));
+    const spare = types.library(kindList, extra);
     const source = new Origin(new Id<Node>(1), roleWritten);
     rows.addName(new Id<Declaration>(1), "Node", source);
     const children = rows.fields.add(new Field(null, "children", list, ownedPassing));
@@ -95,7 +99,7 @@ function graph(expose: boolean, storage: boolean): boolean {
         const end = new Releasing(program, selected, needs);
         const group = end.group(node);
         const listGroup = end.group(list);
-        return group !== null && listGroup !== null && listGroup === group && end.has(node) && needs.at(node.position) === 0;
+        return !end.has(spare) && group !== null && listGroup !== null && listGroup === group && end.has(node) && needs.at(node.position) === 0;
     }
     const owners = new SharedOwners(program, selected);
     if (owners.reached(shared) !== owners.reached(list) || owners.cross(node) !== owners.reached(shared)) {
