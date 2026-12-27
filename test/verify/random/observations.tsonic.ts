@@ -84,3 +84,69 @@ export function seeded(keep: boolean): boolean {
     seed(learned, facts, rule);
     return facts.get(x) === null;
 }
+
+import { noMembers } from "../../../src/base/identity/sets.js";
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import type { Region } from "../../../src/flow/regions.js";
+import { Access, by, Entry, granted } from "../../../src/verify/state/entries.js";
+import { noSupport, Supports } from "../../../src/verify/state/supports.js";
+import { Points } from "../../../src/verify/state/recording.js";
+import { empty, full, idle, includes, joined, loose, type StateId, unfinished, whole } from "../../../src/verify/state/state.js";
+
+function alternative(i: uint32): StateId {
+    if (i === 0) return empty();
+    if (i === 1) return idle();
+    if (i === 2) return loose();
+    return i === 3 ? full() : unfinished();
+}
+
+function visits(a: uint32, b: uint32, c: uint32): StateId {
+    return joined(joined(alternative(a), alternative(b)), alternative(c));
+}
+
+export function may(a: uint32, b: uint32, c: uint32, k: uint32): boolean {
+    return includes(visits(a, b, c), alternative(k));
+}
+
+export function mustRead(a: uint32, b: uint32, c: uint32): boolean { return whole(visits(a, b, c)); }
+
+export function grants(reverse: boolean): boolean {
+    let supports = new Supports();
+    const source = new Id<Region>(0);
+    const way = by(noMembers<Region>());
+    const access = new Access(true, false, false);
+    const first = new Entry(source, access, way, granted(new Id<OperationRow>(0)));
+    const second = new Entry(source, access, way, granted(new Id<OperationRow>(1)));
+    const a = supports.withEntry(noSupport(), reverse ? second : first);
+    const b = supports.withEntry(noSupport(), reverse ? first : second);
+    const both = supports.union(a, b);
+    if (supports.entryCount(both) !== 2 || !both.same(supports.union(b, a))) return false;
+    const one = supports.brokenAt(both, reverse ? 1 : 0, new Id<OperationRow>(2));
+    const found = supports.entryAt(one, 0);
+    const next = supports.entryAt(one, 1);
+    const broken = found.status.cut === null ? next : found;
+    const other = found.status.cut === null ? found : next;
+    const grant = broken.status.grant;
+    const remaining = other.status.grant;
+    if (grant === null || remaining === null || grant.position !== 0 || remaining.position !== 1) return false;
+    if (broken.status.cut === null || other.status.cut !== null) return false;
+    const restored = supports.whole(one);
+    const cases = supports.union(one, both);
+    return restored.same(both) && supports.entryCount(cases) === 3;
+}
+
+export function pointHistory(): boolean {
+    let points = new Points();
+    const from = points.point(0, 0, 0);
+    const to = points.point(0, 1, 0);
+    const nested = points.point(0, 1, 1);
+    if (to === from || nested === to) return false;
+    const a = points.edge(from, to, 0, 0);
+    const b = points.edge(from, to, 0, 1);
+    const c = points.edge(from, to, 0, null);
+    if (points.edge(from, to, 0, 0) !== a || points.incoming(to) !== 3 || points.incoming(nested) !== 0) return false;
+    const first = points.mate(a);
+    const second = points.mate(b);
+    if (points.mate(c) !== null || first === null || second === null || first !== 0 || second !== 1) return false;
+    return points.predecessor(to, 0) === a && points.predecessor(to, 1) === b && points.predecessor(to, 2) === c;
+}

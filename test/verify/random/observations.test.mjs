@@ -341,3 +341,27 @@ test("a changed loop premise invalidates a kill even for a different key", async
     assert.equal(api.seeded(true), true);
     assert.equal(api.seeded(false), false);
 });
+
+test("the same holder can have distinct grants for one backing", async () => {
+    const api = await client;
+    assert.equal(api.grants(false), true);
+    assert.equal(api.grants(true), true);
+});
+
+test("joins retain the actual occupancy cases and their duties on re-entry", async () => {
+    const api = await client;
+    for (let a = 0; a < 5; a++) {
+        for (let b = 0; b < 5; b++) {
+            for (let c = 0; c < 5; c++) {
+                const visits = [a, b, c];
+                for (let k = 0; k < 5; k++) assert.equal(api.may(a, b, c, k), visits.includes(k));
+                assert.equal(api.mustRead(a, b, c), !visits.includes(0) && !visits.includes(4));
+            }
+        }
+    }
+});
+
+test("a reachable empty point can have distinct matching caller edges", async () => {
+    const api = await client;
+    assert.equal(api.pointHistory(), true);
+});

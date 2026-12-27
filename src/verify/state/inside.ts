@@ -4,7 +4,7 @@ import type { Region, RegionId } from "../../flow/regions.js";
 import { move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { Access, by, Entry, Reached, Way } from "./entries.js";
+import { Access, by, Entry, Reached, supplied, Way } from "./entries.js";
 import type { Storage } from "./storage.js";
 import { type Lending, noSupport, type SupportId, type Supports } from "./supports.js";
 
@@ -99,7 +99,7 @@ export function usualIn(storage: mut<Storage>, supports: mut<Supports>, cell: Re
     if (!storage.given(storage.regions.at(cell).root) || storage.unsaid(cell)) return noSupport();
     const changes = storage.lends(cell);
     const target = storage.target(cell);
-    return supports.withEntry(noSupport(), new Entry(target, new Access(changes, false, false), by(noMembers<Region>())));
+    return supports.withEntry(noSupport(), new Entry(target, new Access(changes, false, false), by(noMembers<Region>()), supplied()));
 }
 
 export function supportIn(storage: mut<Storage>, supports: mut<Supports>, held: Lending, cell: RegionId): SupportId {
