@@ -65,12 +65,14 @@ export class OutputOrder {
                 bodies.append(selection.bodies.instance(key));
                 homes.append(program.instance(key).module);
             } else if (is<Id<ClosureKey>>(key)) {
-                if (!selection.index.body(selection.bodies.closure(key)) || closures.at(key.position) !== 0) continue;
+                // A device arrow still needs its capture environment at the host launch.
+                if ((row.reason !== "Code" && row.reason !== "DeviceCode") || closures.at(key.position) !== 0) continue;
                 closures.replace(key.position, 1);
                 bodies.append(selection.bodies.closure(key));
                 homes.append(program.instance(program.closure(key).owner).module);
             } else if (is<Id<ExternalKey>>(key)) {
-                if (!selection.index.external(key) || linked.at(key.position) !== 0) continue;
+                // Placement and capability questions alone use no executable symbol.
+                if ((row.reason !== "External" && row.reason !== "Device") || linked.at(key.position) !== 0) continue;
                 linked.replace(key.position, 1);
                 externals.append(key);
                 appendRow(origins, row.origin);

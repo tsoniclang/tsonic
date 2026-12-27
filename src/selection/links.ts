@@ -283,6 +283,17 @@ export class FunctionLinks {
         return true;
     }
 
+    missingDeviceCallback(program: Program, id: ExternalId): boolean {
+        const external = program.external(id);
+        if (external.rules.effects.device === null) return false;
+        const inputs = external.signature.inputs;
+        for (let i: uint32 = 0; i < inputs.count; i += 1) {
+            if (!program.types.kind(program.input(program.at(inputs, i)).type).same(kindCallable)) continue;
+            if (this.devices.lookup(id.position, i) === null) return true;
+        }
+        return false;
+    }
+
     deviceTrait(id: ExternalId, input: uint32): TypeLink {
         const position = this.devices.lookup(id.position, input);
         if (position === null) throw new Error("A native device callback without a linked trait");
@@ -375,6 +386,9 @@ export function selectLinks(program: Program, used: IdList<ExternalKey>, origins
             if (!result.bind(id, bound.input, edge)) {
                 return new Refusal("MOJO_LINK", "Duplicate native callback input", siteOf(program, rowAt(origins, position)));
             }
+        }
+        if (result.missingDeviceCallback(program, id)) {
+            return new Refusal("MOJO_LINK", "Missing device callback trait", siteOf(program, rowAt(origins, position)));
         }
     }
     return linkedTypes(program, move(result), supplied, types);

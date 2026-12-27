@@ -252,6 +252,23 @@ test("the class declaration locates an unsatisfied bound when no method is calle
     emit(program, options, /Holder requires Drawable for Int32/);
 });
 
+test("the device callback trait is required at the selected use", () => {
+    const program = checked('import { each, repeat } from "./edge"; export function run(): void { each(i => { repeat(() => {}); }); }',
+        input("edge", "export declare function each(f: (i: uint32) => void): void; export declare function repeat(f: owned<() => void>): void;", {
+            each: { ...facts({ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }), thread: "program" },
+            repeat: { ...facts({ escapes: "no", accepts: "native", keeps: true, calls: ["during"] }), device: true },
+        }));
+    const options = select(program);
+    link(options, "each");
+    link(options, "repeat");
+    const { diagnostic } = api.emitMojo(program, options);
+    assert.equal(diagnostic.code, "MOJO_LINK");
+    assert.match(diagnostic.message, /Missing device callback/);
+    assert.ok(diagnostic.site);
+    api.linkCallback(options, 0, "native", "Callback");
+    emit(program, options);
+});
+
 test("a native callback input may have only one wrapper", () => {
     const callback = { escapes: "no", calls: ["during"], accepts: "passes" };
     const program = checked('import { check } from "./edge"; export function run(): void { check((): int32 => 1); }',

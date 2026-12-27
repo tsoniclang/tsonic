@@ -19,12 +19,15 @@ export async function localCases() {
 // Links with invented names for the functions and classes without a body.
 function linkAll(options, program) {
     const used = linkBoundary(program, options), linked = new Set(used);
-    for (const { id, fails, declaringClass, constructs, name } of api.externals(program)) {
+    for (const { id, fails, declaringClass, constructs, name, inputs } of api.externals(program)) {
         if (linked.has(id)) continue;
         linked.add(id);
         if (id === turn) { linkTurn(options); continue; }
         api.linkFunction(options, id, "native", declaringClass ?? "", constructs ? "__init__" : name);
         api.linkNeeds(options, fails, false, "");
+        for (const [index, input] of inputs.entries()) {
+            if (input.type === "DeviceCallback") api.linkCallback(options, index, "native", "DeviceCallback");
+        }
     }
     for (const { id, name } of api.externalClasses(program)) if (!used.has(id)) api.linkClass(options, id, "native", name);
     return used;
