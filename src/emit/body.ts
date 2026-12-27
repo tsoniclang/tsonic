@@ -142,6 +142,8 @@ export class Writer {
             return this.goOn(id, operation.exit);
         }
         if (is<Advance>(operation)) return this.advance(id, operation);
+        // Yield.closed must not run inside the preceding operation's failure handler.
+        if (is<Yield>(operation)) this.scopes.close(this.frame);
         this.scopes.before(this.frame, id);
         if (this.plan.appends.skip(id)) return;
         // A read of never ends after the checks. Keep the effects of the inputs, without reading an impossible value.
@@ -342,6 +344,7 @@ export class Writer {
         const handler = this.source.handlers.enters(id) ? protect.handler : null;
         if (handler === null) return this.inside(protect.body);
         this.scopes.catching(id);
+        const beforeClose = this.scopes.closes;
         const inside = this.statements(protect.body);
         const bypass = this.scopes.caught();
         if (bypass !== null) {
@@ -359,9 +362,9 @@ export class Writer {
             storage(this.frame, this.source, this.plan.homes, handler.error);
         }
         this.frame.enter();
-        const closing = this.points(protect.body).any();
-        if (closing || bypass !== null) this.pass(binding, closing, bypass);
-        const used = closing || bypass !== null || needed;
+        const closing = this.scopes.closes === beforeClose ? null : this.frame.stop ?? headPart(this.frame, "closing");
+        if (closing !== null || bypass !== null) this.pass(binding, closing, bypass);
+        const used = closing !== null || bypass !== null || needed;
         caught(this.frame, this.source, this.plan.homes, handler.error, binding);
         const flag = this.frame.link.tree.bindings.add(new Binding("caught"));
         if (later.any()) {
@@ -387,12 +390,10 @@ export class Writer {
         // Mojo does not see that one of the two always leaves.
         if (!this.completes(protect.body) && !this.completes(handler.body)) unreached(this.frame);
     }
-    private pass(this: mut<Writer>, failure: Id<Binding>, closing: boolean, bypass: Id<Binding> | null): void {
-        let test = bypass === null ? headPart(this.frame, "closing") : reference(this.frame.link.tree, bypass);
-        if (closing && bypass !== null) {
-            const close = headPart(this.frame, "closing");
-            test = binary(this.frame.link.tree, operatorOr, close, test);
-        }
+    private pass(this: mut<Writer>, failure: Id<Binding>, closing: ExpressionId | null, bypass: Id<Binding> | null): void {
+        let test = bypass === null ? closing : reference(this.frame.link.tree, bypass);
+        if (test === null) return;
+        if (closing !== null && bypass !== null) test = binary(this.frame.link.tree, operatorOr, closing, test);
         const error = reference(this.frame.link.tree, failure);
         const raised = take(this.frame.link.tree, error);
         let inside = new IdList<Statement>();

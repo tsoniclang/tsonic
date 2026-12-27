@@ -12,7 +12,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeAddressof, runtimeHead, runtimeStoredcell, runtimeUnopened, runtimeAddress, runtimeBase, runtimeBeginsequence, runtimeFailure, runtimeMakeframe, runtimePlaceas, runtimePlaceat, runtimeRunframe,
-    runtimeStep, runtimeStepped, runtimeSuspended } from "../../runtime/catalog.js";
+    runtimeStep, runtimeStepped, runtimeSuspended, runtimeValueas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, FunctionItem, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
@@ -35,7 +35,7 @@ import { inputField, traversal } from "./traversal.js";
 import { sourceRoutine, writeStatements } from "../routine.js";
 import { Source } from "../frame/source.js";
 import { innerType } from "../control/suspend.js";
-import { contentType, frameType, inputsType, pointerTo, loopParameter, storeType, typeOf1, valueType } from "./typing.js";
+import { changesLoans, contentType, frameType, inputsType, pointerTo, loopParameter, readsLoans, storeType, typeOf1, valueType } from "./typing.js";
 
 function arrowOf(link: Link, body: uint32): Id<ClosureKey> | null {
     const first = link.layout.bodies.instances;
@@ -291,6 +291,11 @@ function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incomi
         else {
             const input = member(link.tree, self, inputField(position));
             value = slot.content.owned() ? movedOut(link, slot.type, input) : input;
+            // start consumes Self, but the request frame uses the fixed entry origins.
+            if (!slot.content.owned() || readsLoans(link, slot.type) || changesLoans(link, slot.type)) {
+                const formOfInput = contentType(link, slot.type, slot.content);
+                value = applied(link, runtimeValueas, formOfInput, value);
+            }
         }
         const name = reference(link.tree, at);
         const place = applied(link, runtimePlaceat, form, name);

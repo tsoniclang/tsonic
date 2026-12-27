@@ -58,6 +58,7 @@ export class Scopes {
     private readonly plan: borrow<Plan, plan>;
     flags: origins<Flags, source | plan>;
     finalizers: Finalizers;
+    closes: uint32;
     private handlers: IdList<OperationRow>;
     private bypass: Uint32Vector;
     private failure: OperationId | null;
@@ -72,6 +73,7 @@ export class Scopes {
         this.failure = null;
         this.first = 0;
         this.finalizers = new Finalizers();
+        this.closes = 0;
     }
 
     catching(this: mut<Scopes>, id: OperationId): void {
@@ -238,6 +240,8 @@ export class Scopes {
     }
 
     closed(this: mut<Scopes>, frame: mut<Frame>, rows: IdList<Start>): Guard | null {
+        // Only handlers enclosing a close site can be bypassed by that close.
+        this.closes += 1;
         return this.follow(frame, rows, wayClosed, null);
     }
 
