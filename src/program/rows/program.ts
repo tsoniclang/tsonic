@@ -8,7 +8,7 @@ import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
-import { type ClassLayout, type Cleanup, type CleanupPart, type Field, type InterfaceLayout, laidOut, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
+import { type ClassLayout, type Cleanup, type CleanupPart, type EndKind, type Field, type InterfaceLayout, laidOut, NoEnd, Storage, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Input } from "../../core/storage/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
@@ -55,7 +55,7 @@ export class ProgramRows {
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
     private cleanupOf: PairIndex;
-    // 1 for a type with a copy, 0 for one without.
+    // Copy permission from the closed layout. 0 is none, 1 explicit only, 2 implicit.
     private copyOf: PairIndex;
     // Explicit bounds of published native applications. Only a checked program can use them as proofs.
     private nativeBounds: PairIndex;
@@ -129,15 +129,22 @@ export class ProgramRows {
         return this.nativeBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
     }
 
-    addCopy(this: mut<ProgramRows>, type: TypeId, copies: boolean): void {
-        this.copyOf.insert(type.position, 0, copies ? 1 : 0);
+    addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {
+        if (implicit && !copies) throw new Error("Inconsistent copy permission");
+        const permission: uint32 = implicit ? 2 : copies ? 1 : 0;
+        if (this.copyOf.insert(type.position, 0, permission) !== null) throw new Error("Duplicate layout evidence");
     }
 
-    // Whether the type of a layout has a copy. Null for another type.
-    layoutCopies(type: TypeId): boolean | null {
+    hasEvidence(type: TypeId): boolean { return this.copyOf.lookup(type.position, 0) !== null; }
+
+    private permission(type: TypeId): uint32 {
         const answer = this.copyOf.lookup(type.position, 0);
-        return answer === null ? null : answer === 1;
+        if (answer === null) throw new Error("Missing layout evidence");
+        return answer;
     }
+
+    layoutCopies(type: TypeId): boolean { return this.permission(type) !== 0; }
+    implicit(type: TypeId): boolean { return this.permission(type) === 2; }
 
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
         if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) !== null) return;
@@ -202,6 +209,7 @@ export class ProgramRows {
         return this.pool.at(layout.requirements, position);
     }
 
+    // The work plan for evaluation and assembly. The complete end kind is Program.cleanup.
     cleanup(type: TypeId): borrow<Cleanup | null, this> {
         const position = this.cleanupOf.lookup(type.position, 0);
         if (position === null) return this.absent;
@@ -237,10 +245,17 @@ export class Program {
 
     // Whether `copy(x)` is allowed for a value of this closed type.
     copies(type: TypeId): boolean {
-        const answer = this.rows.layoutCopies(type);
-        if (answer !== null) return answer;
-        if (laidOut(this.types.kind(type))) throw new Error("The program does not use this type");
+        if (laidOut(this.types.kind(type))) return this.rows.layoutCopies(type);
         return offersCopy(this.types, type, explicitCopy);
+    }
+
+    // The work plan, if present, is authoritative. A plain owner only returns storage.
+    cleanup(type: TypeId): EndKind {
+        if (!laidOut(this.types.kind(type))) return new NoEnd();
+        const implicit = this.rows.implicit(type);
+        const plan: borrow<Cleanup | null> = this.rows.cleanup(type);
+        if (plan !== null) return plan;
+        return implicit ? new NoEnd() : new Storage();
     }
 
     site(origin: Origin): Site {

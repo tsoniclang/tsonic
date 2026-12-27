@@ -1,5 +1,7 @@
+import { Arena } from "../../base/identity/arena.js";
+import { Id } from "../../base/identity/id.js";
 import { is, type ImplicitlyCopyable, move, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List } from "../../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Block } from "../storage/block.js";
 import type { Body } from "./body.js";
 import type { Build } from "../operations/build.js";
@@ -81,6 +83,22 @@ export function blocksOf(operation: Operation): List<Block> {
         if (finalizer !== null) appendRow(result, finalizer.body);
     }
     return move(result);
+}
+
+// Root first, then children of each block in table order. Equal ranges still get distinct ids.
+// Use only after checking that the operations form a tree.
+export function blockOccurrences(body: Body): Arena<Block> {
+    let occurrences = new Arena<Block>();
+    occurrences.add(body.root);
+    for (let index: uint32 = 0; index < occurrences.count(); index += 1) {
+        const block: Block = occurrences.at(new Id<Block>(index));
+        for (let position: uint32 = 0; position < block.count; position += 1) {
+            const at = body.rows.operation(block, position);
+            const children = blocksOf(body.rows.operations.at(at).operation);
+            for (let i: uint32 = 0; i < rowCount(children); i += 1) occurrences.add(rowAt(children, i));
+        }
+    }
+    return move(occurrences);
 }
 
 class LoopPart implements ImplicitlyCopyable {

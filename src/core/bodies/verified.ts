@@ -1,4 +1,5 @@
 import { Arena } from "../../base/identity/arena.js";
+import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Table } from "../../base/identity/table.js";
@@ -304,6 +305,7 @@ export class FunctionEnds {
 // answer must be supplied before delivery, including an empty run or an exclusion.
 export class Facts {
     readonly effect: Effect;
+    readonly fails: boolean;
     pool: Pool;
     ends: FunctionEnds;
     blocks: Arena<Block>;
@@ -340,6 +342,7 @@ export class Facts {
 
     constructor(effect: Effect) {
         this.effect = effect;
+        this.fails = !effect.same(neverFails);
         this.pool = new Pool();
         this.ends = new FunctionEnds();
         this.blocks = new Arena<Block>();
@@ -380,12 +383,19 @@ export class Facts {
 export class Verified {
     readonly body: Body;
     readonly facts: Facts;
+    private readonly conditions: Run<Flag>;
 
     constructor(body: owned<Body>, facts: owned<Facts>) {
         this.body = move(body);
-        this.facts = move(facts);
+        let rows = move(facts);
+        let ids = new IdList<Flag>();
+        for (let i: uint32 = 0; i < rows.flags.count(); i += 1) ids.append(new Id<Flag>(i));
+        this.conditions = rows.pool.run(ids);
+        this.facts = move(rows);
     }
 
+    effect(): Effect { return this.facts.effect; }
+    flags(): Run<Flag> { return this.conditions; }
     reached(id: OperationId): boolean { return this.facts.operations.at(id).outcome.reached; }
     fails(id: OperationId): boolean { return this.facts.operations.at(id).outcome.fails; }
     completes(id: OperationId): boolean { return this.facts.operations.at(id).outcome.completes; }
@@ -444,8 +454,8 @@ export class Verified {
     }
 
     // A field, an element or a place behind a loan has no proof for the whole slot.
-    end(place: PlaceId): FunctionEnd | null {
-        const slot = wholeSlot(this.body.rows, place);
+    end(place: PlaceId | SlotId): FunctionEnd | null {
+        const slot = is<Id<Slot>>(place) ? place : wholeSlot(this.body.rows, place);
         return slot === null ? null : this.facts.ends.at(slot);
     }
 }

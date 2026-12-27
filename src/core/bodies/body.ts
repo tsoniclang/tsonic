@@ -3,13 +3,13 @@ import type { IdList } from "../../base/identity/list.js";
 import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Block } from "../storage/block.js";
 import type { Capture } from "../operations/build.js";
-import type { LoopMark, ScopeMark } from "../storage/marks.js";
+import { type LoopMark, rootScope, type ScopeId, type ScopeMark } from "../storage/marks.js";
 import type { OperationId, OperationRow } from "../operations/operation.js";
 import type { NamedElement } from "../operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run } from "../storage/run.js";
-import type { Slot } from "../storage/slot.js";
+import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
 // The rows that lowering writes. After that they belong to a `Body` and nothing can change them.
@@ -63,7 +63,9 @@ export class Result implements ImplicitlyCopyable {
 
 // The body of a function, of an arrow or of a constant that is evaluated by the compiler.
 export class Body {
-    // Only verify still adds rows: the places that its releases name.
+    // Verification records the body error slot and places needed by its releases.
+    error: SlotId | null;
+    readonly rootScope: ScopeId;
     rows: BodyRows;
     readonly inputs: Run<Slot>;
     readonly captures: Run<Slot>;
@@ -71,6 +73,8 @@ export class Body {
     readonly root: Block;
 
     constructor(rows: owned<BodyRows>, inputs: Run<Slot>, captures: Run<Slot>, result: Result | null, root: Block) {
+        this.rootScope = rootScope();
+        this.error = null;
         this.rows = move(rows);
         this.inputs = inputs;
         this.captures = captures;
