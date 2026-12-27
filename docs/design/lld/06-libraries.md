@@ -588,9 +588,9 @@ Use `External.declaringClass` for a static member even if that class has no clos
 
 ### Owner delivery and optional callback arguments
 
-A managed task carrying an owner keeps its disposal obligation until the
-dispatcher adopts the result. A detached recipient disposes a late result
-once. Adoption errors clean up the native value. A returned CLR array of
+Keep the disposal duty until adoption. A detached recipient disposes a late result once.
+After adoption Foreign.End detaches the handle before Dispose and captures its exception as Fault for the checked end.
+Adoption errors clean up the native value. A returned CLR array of
 owners transfers each element into the checked list policy. On failure
 release the imported prefix and dispose the unclaimed suffix. For `cb(s,t)`
 protect each claim until handoff, as in `try{t=Import(b);}catch{End(ref s);throw;}`.
