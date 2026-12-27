@@ -62,6 +62,18 @@ function scan(value: BeginScan | Scan): string {
     return `bool more${target} = v${slot}.${method}(ref scan${slot}, out var read${target}); if (more${target}) v${target} = read${target};`;
 }
 
+// Use the reader at this request only. Step succeeds after Current,
+// so failure in either CLR call consumes the cursor before unwinding.
+function synchronous(value: RequestItem): string {
+    const id = value.result;
+    const cursor = `v${value.cursor}`;
+    return `${value.item} turn${id}; bool more${id} = false; ` +
+        `if (${cursor}.Reader is { } reader${id}) { ` +
+        `try { more${id} = reader${id}.Step(out turn${id}); } ` +
+        `finally { if (!more${id}) ${cursor}.End(); } ` +
+        `} else more${id} = ${cursor}.MoveNext(out turn${id});`;
+}
+
 function advance(value: RequestItem | IfEnded | ReceiveItem): string {
     const target = value.result;
     const turn = `turn${target}`;
@@ -73,7 +85,7 @@ function advance(value: RequestItem | IfEnded | ReceiveItem): string {
     }
     const cursor = `v${value.cursor}`;
     if (is<RequestItem>(value)) {
-        if (!value.waits) return `bool more${target} = ${cursor}.MoveNext(out var ${turn});`;
+        if (!value.waits) return synchronous(value);
         return `Turn<${value.item}> ${turn}; ${enterWait}${turn} = await ${cursor}.Take().Next(this);`;
     }
     const item = value.waits ? turn + ".Item" : turn;

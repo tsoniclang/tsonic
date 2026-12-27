@@ -562,7 +562,9 @@ export function main(): void {
 }`);
     invoke(cwd,"build",0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/\.MoveNext\(out var turn/g)?.length, 3);
+    assert.equal(code.match(/\.MoveNext\(out turn/g)?.length, 3);
+    assert.equal(code.match(/\.Step\(out turn/g)?.length, 3);
+    assert.equal(code.match(/finally \{ if \(!more\d+\) v\d+\.End\(\); \}/g)?.length, 3);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.doesNotMatch(code,/\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length,1);
@@ -583,7 +585,7 @@ export function main(): void {
 }`);
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /Text\.Compare\([^,]+, v0\.f0\)/);
+    assert.match(code, /Text\.Equal\([^,]+, v0\.f0\)/);
     assert.doesNotMatch(code, /v0\.f0\.Copy\(\)/);
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
 });

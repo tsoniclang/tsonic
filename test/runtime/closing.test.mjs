@@ -269,3 +269,65 @@ class Probe
 }`;
 
 test("accepted main and background failures drain siblings, refusal closes them and a pending main", () => run(tasks, listeners));
+
+const synchronous = `using System;
+using System.Collections.Generic;
+namespace Tsonic.Generated;
+
+class Probe(string failure) : IEnumerator<int>
+{
+    private int requests;
+    private int reads;
+    private int ends;
+    public int Current {
+        get {
+            ++reads;
+            if (failure == "read") throw new Fault("read");
+            return 31;
+        }
+    }
+    object System.Collections.IEnumerator.Current => Current;
+    public bool MoveNext()
+    {
+        ++requests;
+        if (failure == "move") throw new Fault("move");
+        return requests == 1;
+    }
+    public void Reset() => throw new NotSupportedException();
+    public void Dispose()
+    {
+        ++ends;
+        if (failure == "end") throw new Fault("end");
+    }
+
+    static void Check(string failure)
+    {
+        var input = new Probe(failure);
+        var cursor = Cursor<int>.Import(input);
+        try
+        {
+            while (true)
+            {
+                int item;
+                bool more = false;
+                try { more = cursor.Reader!.Step(out item); }
+                finally { if (!more) cursor.End(); }
+                if (!more) break;
+                if (item != 31 || !cursor.Live) throw new Exception("delivery");
+                if (failure == "break") break;
+            }
+            if (failure is not ("" or "break")) throw new Exception("missing error");
+        }
+        catch (Fault error) when (error.Message == failure) {}
+        if (cursor.Live != (failure == "break")) throw new Exception("ownership");
+        cursor.End();
+        if (input.ends != 1 || input.reads != (failure == "move" ? 0 : 1) ||
+            input.requests != (failure is "" or "end" ? 2 : 1)) throw new Exception("step counts");
+    }
+    static void Main()
+    {
+        foreach (string failure in new[] { "", "move", "read", "end", "break" }) Check(failure);
+    }
+}`;
+
+test("a synchronous CLR request consumes its cursor exactly once on every way out", () => run(sequences, synchronous));

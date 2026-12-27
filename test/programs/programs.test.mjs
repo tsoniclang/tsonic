@@ -573,6 +573,7 @@ export function main(): void {
     throw new Error("missing cleanup failure");
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-    assert.match(moduleSource(cwd), /\.MoveNext\(out var turn/);
+    assert.match(moduleSource(cwd), /\.MoveNext\(out turn/);
+    assert.match(moduleSource(cwd), /\.Step\(out turn/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 65000 });
 });

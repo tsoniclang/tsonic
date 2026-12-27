@@ -136,23 +136,29 @@ internal struct Cursor<T> where T : unmanaged
         public void Dispose() => cursor.End();
     }
 
-    private sealed class Imported(IEnumerator<T> iterator) : Source<T>
+    // A synchronous Advance may use the CLR reader only for this request.
+    // The cursor retains its handle on success, including a null item.
+    internal readonly Imported? Reader => Source as Imported;
+
+    internal sealed class Imported(IEnumerator<T> iterator) : Source<T>
     {
         private bool closed;
         private bool more;
         private T current;
         public Flow? Worker => null;
         public void Request() => more = MoveNext(out current);
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal bool Step(out T item)
+        {
+            if (iterator.MoveNext()) { item = iterator.Current; return true; }
+            item = default;
+            return false;
+        }
         public bool MoveNext(out T item)
         {
-            try
-            {
-                if (iterator.MoveNext()) { item = iterator.Current; return true; }
-                item = default;
-                Close();
-                return false;
-            }
-            catch { Close(); throw; }
+            bool found = false;
+            try { return found = Step(out item); }
+            finally { if (!found) Close(); }
         }
         public bool Read(out T item)
         {
