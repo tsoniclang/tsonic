@@ -25,6 +25,8 @@ export const handbook = "https://tsonic.org/handbook/rust/build/";
 
 export function setup(): string {
     return `Use Rust 1.98.1 or newer. In a new application run cargo init --bin --name app.
+Use only trusted dependencies. Even during check, Rustdoc can run their
+build scripts and procedural macros with your permissions.
 Move the unused src/main.rs outside src. Keep edition = "2024" in [package].
 Add to Cargo.toml (adjust the output path if configured):
 [[bin]]
