@@ -13,7 +13,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Region } from "../../flow/regions.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { conditionsOf } from "../places/conditions.js";
 import { askRight, Course } from "../effects/course.js";
@@ -57,36 +57,48 @@ class Told {
         this.links = new Uint32Vector(0xffff_ffff);
     }
 
-    // False if the same was told before. All sites belong to one function.
-    add(this: mut<Told>, entry: Misuse): boolean {
+    // Findings keep their first position. A shared finalizer can be
+    // entered in a different order from the returns in the source.
+    add(this: mut<Told>, entry: Misuse): void {
         const count = rowCount(this.entries);
         const first = this.last.insert(entry.site.start(), entry.site.end(), count);
         let next: uint32 = first === null ? count : first;
         while (next < count) {
             const other: Misuse = rowAt(this.entries, next);
-            if (other.code.name === entry.code.name && sameSpan(other.related, entry.related)) return false;
+            const exit = entry.displaced;
+            if (exit !== null && other.displaced !== null && exit.same(other.displaced)) {
+                const before = other.related;
+                const at = entry.related;
+                if (at !== null && before !== null && at.start() < before.start()) exchangeRow(this.entries, next, entry);
+                return;
+            }
+            if (exit === null && other.displaced === null && other.code.name === entry.code.name
+                && sameSpan(other.related, entry.related)) return;
             const link = this.links.at(next);
             if (link === 0) this.links.replace(next, count + 1);
             next = link === 0 ? count : link - 1;
         }
         appendRow(this.entries, entry);
         this.links.append(0);
-        return true;
+    }
+
+    report(reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.entries); i += 1) {
+            const entry: Misuse = rowAt(this.entries, i);
+            if (!reports.report(Finding.hinted(entry.code, entry.site, entry.related, entry.advice))) return false;
+        }
+        return rowCount(this.entries) === 0;
     }
 }
 
 // True if there is nothing to report.
 function clean(journal: Journal, reports: mut<Reports>): boolean {
-    let result = true;
     let told = new Told();
     for (let position: uint32 = 0; position < journal.count(); position += 1) {
         const entry = journal.at(position);
-        if (!is<Misuse>(entry)) continue;
-        result = false;
-        if (!told.add(entry)) continue;
-        if (!reports.report(Finding.hinted(entry.code, entry.site, entry.related, entry.advice))) return false;
+        if (is<Misuse>(entry)) told.add(entry);
     }
-    return result;
+    return told.report(reports);
 }
 
 // All loan requests use the settled comparison answers from the owner walk.

@@ -276,7 +276,8 @@ export function abandoning(records: mut<Records>, held: Holdings, subject: Subje
     const site = records.span(edge.operation);
     const related = records.source(subject, site);
     const type = records.subjects.type(subject);
-    owed(records, type, new Loss(site, related));
+    const advice = records.evidence.obliged(type) === null ? anyClass : null;
+    records.blame(Misuse.lostResult(issueFINISH02, site, related, advice, edge));
     return noReleases();
 }
 

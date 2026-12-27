@@ -32,17 +32,25 @@ export class Misuse implements ImplicitlyCopyable {
     // What to write instead, if the code alone does not say it.
     readonly advice: string | null;
 
-    private constructor(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null) {
+    // Different saved returns can lose the one result on the same way out.
+    readonly displaced: Edge | null;
+
+    private constructor(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null, displaced: Edge | null) {
+        this.displaced = displaced;
         this.code = code;
         this.site = site;
         this.related = related;
         this.advice = advice;
     }
 
-    static plain(code: DiagnosticCode, site: Span, related: Span | null): Misuse { return new Misuse(code, site, related, null); }
+    static plain(code: DiagnosticCode, site: Span, related: Span | null): Misuse { return new Misuse(code, site, related, null, null); }
 
     static advised(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null): Misuse {
-        return new Misuse(code, site, related, advice);
+        return new Misuse(code, site, related, advice, null);
+    }
+
+    static lostResult(code: DiagnosticCode, site: Span, related: Span, advice: string | null, edge: Edge): Misuse {
+        return new Misuse(code, site, related, advice, edge);
     }
 }
 

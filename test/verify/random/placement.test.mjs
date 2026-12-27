@@ -102,3 +102,11 @@ test("straight copies settle only the requested pairs and their defining transfe
         assert.ok(count >= width && count <= 2 * width + 2, JSON.stringify({ width, count }));
     }
 });
+
+test("one failing edge still reports distinct owners that require finish", async () => {
+    const trace = await runner();
+    const text = "class K { @finish end(this: owned<K>): void {} } " +
+        'export function f(k: owned<K>, j: owned<K>): void { throw new Error("x"); }';
+    const at = text.indexOf("throw");
+    assert.throws(() => trace(text), {message: "FINISH02@" + at + ",FINISH02@" + at});
+});
