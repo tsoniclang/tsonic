@@ -312,7 +312,7 @@ When a body pauses, save progress with its live source and current indices with 
 | Operation | Output |
 | --- | --- |
 | `Unpack` | Take every field once in layout order into its part slot, including loans, String and unnamed fields. Use `takefrom` for manual storage. A String leaves no original bytes to destroy. Forget only the empty shell. |
-| `UnpackList` | Use the shared symbolic partition (part 24, State) at actual count. Transfer each present position once. Dispose of unclaimed positions including native strings before `spentlist` or `forget`. Retain separate ends of skipped owners. |
+| `UnpackList` | Use the shared symbolic partition (part 24, State) at actual count. Transfer each present position once. For each interval with no destination, end any native storage in reverse, clipped to the original count, before `spentlist` or `forget`. Test a long String in a fixed-array gap and a list tail under the memory checker. Retain separate ends of skipped owners. |
 | `Split` | `splitcheck` if failure is possible, then `firstpart` and `secondpart`. Preserve the backing and checked read or change grants on the two disjoint intervals. Never split a second time |
 | `SharedStep` | use the tag and MemberField position from part 3 §2 |
 | `Test` with several arms | [part 2](02-values.md#4-absence-and-unions) |
@@ -438,7 +438,7 @@ Use the reader, dialect and Unicode version of shared part 0, Language faults. T
 
 Implement Matches, Swap, Rewrite and Divide by shared part 0, Results. Keep the search cursor distinct from text still owed after an empty hit.
 
-**Limits.** Use native Int for text offsets, captures and saved positions. Reserve the negative sentinel for an unmatched group. Apply only the reader limits in shared part 0, Language faults.
+**Limits.** Apply the reader limits in shared part 0, Language faults. Saved byte positions and captures use Int32, reserving the negative sentinel for an unmatched group. Before searching a text longer than 2,147,483,647 bytes, stop with the explicit size error from `checklength`.
 
 ## 14. Tests
 
