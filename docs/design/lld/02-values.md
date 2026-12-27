@@ -476,9 +476,14 @@ overflow the CLR's limit. A representation threshold belongs to the closed
 type, never the call site. The inclusive limit for in-place **fixed
 arrays** is 4096 bytes of elements. A large inline aggregate can be referred
 to by address even when one field has a different storage policy.
-For records and value classes, budget 256 field and union-arm occurrences
-per closed shape, counting a repeated field independently. Stop at borrowed
-and reference edges. Exceeding the budget gives the product one native
+Budget 256 inline places per closed product. Sum its field occurrences
+and their inline contents. Count repeated fields independently. A union
+contributes one tag and the largest inline arm contents. Its alternatives
+share offset zero. For `{ item: A | B }` with 140 fields each, count
+1 + 1 + 140, while `{ a: A, b: B }` needs 2 + 140 + 140. Stop at loans,
+references and separately backed children. Compute once per closed shape
+from leaves upward, with an explicit stack. Cap sums above the budget.
+Exceeding the budget gives the product one native
 allocation with typed ref access at eight-byte rounded offsets from
 `sizeof`. This budget controls placement, not source acceptance. Unions
 store a separately backed arm by its handle. Construction reserves cleared
