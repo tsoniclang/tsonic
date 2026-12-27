@@ -21,10 +21,9 @@ impl<T> Clone for Pointer<T> {
 }
 
 impl<T> Pointer<T> {
-    /// # Safety
-    /// The displacement stays in the original allocation or one past it.
-    pub unsafe fn offset(&self, delta: i64) -> Self {
-        Self(unsafe { self.0.offset(delta as isize) })
+    /// Computing an address does not authorize a memory access.
+    pub fn offset(&self, delta: i64) -> Self {
+        Self(self.0.wrapping_offset(delta as isize))
     }
 
     /// # Safety
@@ -88,5 +87,5 @@ pub unsafe fn view<T>(first: &Pointer<T>, count: u32) -> &[T] {
 /// The owner grants exclusive access to the initialized range for the
 /// returned loan. start and count are in elements of this allocation.
 pub unsafe fn edit<T>(first: &mut Pointer<T>, start: u32, count: u32) -> &mut [T] {
-    unsafe { std::slice::from_raw_parts_mut(first.0.add(start as usize), count as usize) }
+    unsafe { std::slice::from_raw_parts_mut(first.0.wrapping_add(start as usize), count as usize) }
 }

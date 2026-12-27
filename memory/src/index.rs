@@ -2,7 +2,7 @@
 
 use std::{
     alloc::{Layout, alloc_zeroed},
-    mem::MaybeUninit,
+    ptr::NonNull,
 };
 use tsonic_runtime::{Failure, fault};
 
@@ -14,26 +14,22 @@ use tsonic_runtime::{Failure, fault};
 pub unsafe fn listMemory<T>(count: u32, _kind: u8) -> Result<Vec<T>, Failure> {
     let n = count as usize;
     let layout = Layout::array::<T>(n).map_err(|e| fault::from_native(e, "unfilled"))?;
-    if layout.size() == 0 {
-        let mut items = Vec::new();
-        // Empty or zero-sized elements require no storage. The binding
-        // guarantees that the zero-sized type is inhabited and Plain.
-        unsafe { items.set_len(n) }
-        return Ok(items);
-    }
-    // A nonempty array layout uses the same global allocator as Vec.
-    let data = unsafe { alloc_zeroed(layout) };
-    if data.is_null() {
-        return Err(Failure::new("Allocation failed".into(), "unfilled"));
-    }
-    // Every element is initialized by the zero-validity contract.
-    // Transfer ownership once with the exact allocation capacity.
-    Ok(unsafe { Vec::from_raw_parts(data.cast::<T>(), n, n) })
+    let data = if layout.size() == 0 {
+        NonNull::<T>::dangling().as_ptr()
+    } else {
+        // This nonempty layout uses the same global allocator as Vec.
+        let block = unsafe { alloc_zeroed(layout) };
+        if block.is_null() {
+            return Err(Failure::new("Allocation failed".into(), "unfilled"));
+        }
+        block.cast()
+    };
+    // Plain accepts zero bits. The extent matches the allocation or needs no bytes.
+    Ok(unsafe { Vec::from_raw_parts(data, n, n) })
 }
-
 /// # Safety
 /// As for listMemory. The binding instantiates N from the fixed result.
 pub unsafe fn arrayMemory<T, const N: usize>(count: u32, _kind: u8) -> [T; N] {
     assert_eq!(count as usize, N, "fixed array extent differs from binding");
-    unsafe { MaybeUninit::<[T; N]>::zeroed().assume_init() }
+    unsafe { std::mem::zeroed() }
 }

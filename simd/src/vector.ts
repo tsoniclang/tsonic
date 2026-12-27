@@ -32,7 +32,10 @@ function indices<N extends comptime<uint32>>(sliceLength: uint32, elementPositio
 }
 
 function activeRange(total: uint32, start: uint32, bits: Slice<uint8>): void {
-    if (start <= total && bits.count <= total - start) return;
+    if (start > total || bits.count > total - start) activeTail(total, start, bits);
+}
+
+function activeTail(total: uint32, start: uint32, bits: Slice<uint8>): void {
     for (let i: uint32 = 0; i < bits.count; i += 1) {
         if (bits[i] !== 0 && (start > total || i >= total - start)) throw new Error("The mask exceeds the slice");
     }

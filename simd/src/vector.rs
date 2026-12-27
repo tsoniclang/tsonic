@@ -75,16 +75,14 @@ macro_rules! float {
                 while N - i >= $width {
                     // This host guarantees the instruction set. Both loads
                     // and the store fit even at scalar-only alignment.
-                    unsafe {
-                        let x = $load(a.as_ptr().add(i));
-                        let y = $load(b.as_ptr().add(i));
-                        let z = match op {
-                            Operation::Add => $add(x, y),
-                            Operation::Sub => $sub(x, y),
-                            Operation::Mul => $mul(x, y),
-                        };
-                        $store(result.as_mut_ptr().add(i), z);
-                    }
+                    let x = unsafe { $load(a.as_ptr().wrapping_add(i)) };
+                    let y = unsafe { $load(b.as_ptr().wrapping_add(i)) };
+                    let z = match op {
+                        Operation::Add => unsafe { $add(x, y) },
+                        Operation::Sub => unsafe { $sub(x, y) },
+                        Operation::Mul => unsafe { $mul(x, y) },
+                    };
+                    unsafe { $store(result.as_mut_ptr().wrapping_add(i), z) };
                     i += $width;
                 }
                 while i < N {
@@ -144,31 +142,36 @@ mod portable {
 }
 
 impl<T: Lane, const N: usize> Packed<T, N> {
+    #[inline]
     pub fn new(values: &[T; N], _kind: u8) -> Self {
         Self(*values)
     }
-    /// # Safety
-    /// The shared get operation has established index < N.
-    pub unsafe fn lane(&self, index: u32) -> T {
-        unsafe { *self.0.get_unchecked(index as usize) }
+    #[inline]
+    pub fn lane(&self, index: u32) -> T {
+        self.0[index as usize]
     }
 
+    #[inline]
     pub fn lanes(&self) -> [T; N] {
         self.0
     }
     pub fn ordered(&self) -> T {
         self.0.iter().copied().fold(T::default(), T::accumulate)
     }
+    #[inline]
     pub fn plus(&self, other: &Self) -> [T; N] {
         T::binary(&self.0, &other.0, Operation::Add)
     }
+    #[inline]
     pub fn minus(&self, other: &Self) -> [T; N] {
         T::binary(&self.0, &other.0, Operation::Sub)
     }
+    #[inline]
     pub fn times(&self, other: &Self) -> [T; N] {
         T::binary(&self.0, &other.0, Operation::Mul)
     }
 
+    #[inline]
     pub fn multiplyAdd(&self, multiplier: &Self, addend: &Self) -> [T; N] {
         T::binary(&self.times(multiplier), &addend.0, Operation::Add)
     }
@@ -186,23 +189,24 @@ impl<T: Lane, const N: usize> Packed<T, N> {
     }
 
     /// # Safety
-    /// start..start+N is writable and in bounds, including for an empty store.
+    /// The checked range or caller proof covers N writable elements.
+    #[inline]
     pub unsafe fn store(&self, values: &mut [T], start: u32) {
         if N == 0 {
             return;
         }
-        unsafe {
-            values
-                .as_mut_ptr()
-                .add(start as usize)
-                .cast::<[T; N]>()
-                .write(self.0)
-        }
+        let dst = values
+            .as_mut_ptr()
+            .wrapping_add(start as usize)
+            .cast::<[T; N]>();
+        // The array has scalar alignment and lies within the proved range.
+        unsafe { dst.write(self.0) }
     }
 }
 
 /// # Safety
-/// The caller supplies N readable lanes starting at start within this slice.
+/// The checked range or caller proof covers N readable elements.
+#[inline]
 pub unsafe fn loaded<T: Lane, const N: usize>(
     values: &[T],
     start: u32,
@@ -213,9 +217,15 @@ pub unsafe fn loaded<T: Lane, const N: usize>(
     if N == 0 {
         return [T::default(); N];
     }
-    unsafe { values.as_ptr().add(start as usize).cast::<[T; N]>().read() }
+    let src = values
+        .as_ptr()
+        .wrapping_add(start as usize)
+        .cast::<[T; N]>();
+    // The initialized range is contiguous and aligned for the lane type.
+    unsafe { src.read() }
 }
 
+// Both callers require every position to name a readable lane.
 unsafe fn gather<T: Lane, const N: usize>(values: &[T], positions: &[u32; N]) -> [T; N] {
     positions.map(|index| unsafe { *values.get_unchecked(index as usize) })
 }
@@ -244,10 +254,12 @@ pub fn typedLane<T: Lane + 'static, U: Lane + 'static>(value: T, _destination: U
         .expect("converted lane type")
 }
 
+#[inline]
 pub fn within<const N: usize>(positions: &[u32; N], count: u32) -> bool {
     positions.iter().all(|&i| i < count)
 }
 
+#[inline]
 pub fn masked<T: Lane, const N: usize>(
     source: &[T],
     start: u32,

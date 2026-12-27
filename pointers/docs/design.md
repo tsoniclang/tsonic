@@ -108,3 +108,11 @@ and execute `.temp/probe/pointers`. The normal build includes only the provider.
 The probe checks results and prints provider and direct C# ticks for
 15 alternating pairs after warmup. Divide the two minima. The limit is 1.10.
 This measures the native entry, excluding compiler adapters.
+
+## Rust native boundaries
+
+Computing an address preserves provenance without granting access.
+The Tsonic displacement rule stays in force. Only raw reads, writes,
+allocation, release and converting a caller-proved range to a borrowed
+slice require unsafe Rust. A write first reads the value, because the
+source can be the element that it replaces.

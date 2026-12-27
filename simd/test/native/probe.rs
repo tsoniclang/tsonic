@@ -10,6 +10,7 @@ fn main() {
         [3.; 513]
     );
     let x = Packed::new(&[1.0f32; 5], 10);
+    assert_eq!(x.lane(4), 1.0);
     assert_eq!(x.multiplyAdd(&x, &x), [2.; 5]);
     assert_eq!(
         Packed::new(&[F16::from_bits(0x3c00); 2], 8)
@@ -32,16 +33,14 @@ fn main() {
     assert_eq!(limitedSum(&[126i8, -127], &[2, -2], 0), [127, -128]);
     assert_eq!(limitedSum(&[u64::MAX], &[1], 7), [u64::MAX]);
     // Checked indices into the three-element source and a complete destination range.
-    unsafe {
-        let data = [0i32, 10, 20, 30];
-        assert_eq!(gathered(&data[1..], &[2, 0, 2], 2), [30, 10, 30]);
-        let p = Packed::new(&loaded::<_, 3>(&data, 1, 3, 2), 2);
-        let mut dest = [0; 4];
-        p.store(&mut dest, 1);
-        assert_eq!(dest, data);
-        assert_eq!(reordered(&p.lanes(), &[1, 0, 1]), [20, 10, 20]);
-        let empty = Packed::new(&loaded::<i32, 0>(&[], 0, 0, 2), 2);
-        empty.store(&mut [], 0);
-        assert_eq!(empty.ordered(), 0);
-    }
+    let data = [0i32, 10, 20, 30];
+    assert_eq!(unsafe { gathered(&data[1..], &[2, 0, 2], 2) }, [30, 10, 30]);
+    let p = Packed::new(&unsafe { loaded::<_, 3>(&data, 1, 3, 2) }, 2);
+    let mut dest = [0; 4];
+    unsafe { p.store(&mut dest, 1) };
+    assert_eq!(dest, data);
+    assert_eq!(unsafe { reordered(&p.lanes(), &[1, 0, 1]) }, [20, 10, 20]);
+    let empty = Packed::new(&unsafe { loaded::<i32, 0>(&[], 0, 0, 2) }, 2);
+    unsafe { empty.store(&mut [], 0) };
+    assert_eq!(empty.ordered(), 0);
 }

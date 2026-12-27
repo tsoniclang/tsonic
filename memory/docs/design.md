@@ -99,3 +99,10 @@ and execute `.temp/probe/memory`. The normal build includes only the provider.
 The probe checks results and prints provider and direct C# ticks for
 15 alternating pairs after warmup. Divide the two minima. The limit is 1.10.
 This measures the native entry, excluding compiler adapters.
+
+## Rust native boundaries
+
+The allocator supplies zeroed bytes for closed Plain elements. For
+empty or zero-sized storage use a non-null aligned dangling pointer.
+Construct the vector once, with the exact length and capacity of the
+allocation. No intermediate reference may point at uninitialized values.

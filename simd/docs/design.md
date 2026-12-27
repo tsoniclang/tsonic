@@ -102,7 +102,7 @@ Before a masked load or store check only the active offsets. An inactive
 lane takes its fallback or leaves the destination unchanged. The At forms
 acknowledge the caller's obligation to prove all active positions in range
 and access each selected element with a single unsafe subscript, except for
-the native gather. As with `loadAt`, the native gather reads the supplied
+the native gather. The native gather reads the supplied
 positions without another check. For a single-vector shuffle, check positions
 in Tsonic and unroll small permutations on Mojo so that constant positions
 are visible when choosing the instruction. Repeated
@@ -247,3 +247,12 @@ identical results for these inputs. These are single-host observations.
 | v3 | f64 | 8 | 292.2 / 231.1 | 280.2 / 219.6 | 352.6 / 314.5 |
 | v3 | f64 | 16 | 275.8 / 1011.4 | 281.9 / 1126.9 | 348.9 / 1514.0 |
 | v3 | f64 | 64 | 273.8 / 230.6 | 214.4 / 211.1 | 281.1 / 305.8 |
+
+## Rust native boundaries
+
+The Rust provider borrows both operands and the fallback lanes. A
+complete load or store reads or writes one aligned array after the range
+proof. The adapter does not repeat the slice check. The checked mask wrapper
+handles the full-width case first. Only a tail needs to inspect the active
+bits for an error. Inactive lanes never load. Individual intrinsic loads and
+stores use the remaining width of the block as their extent proof.
