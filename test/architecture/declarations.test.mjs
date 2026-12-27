@@ -81,3 +81,36 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
         ["Box", true, false], ["Box", false, false], ["Box", false, true],
     ]);
 });
+
+test("the package describes exactly the accepted link rows and current target diagnostics", async () => {
+    const sources = await Promise.all(["compiler/target.d.ts", "src/selection/diagnostic.ts"].map(file => readFile(file, "utf8")));
+    const [declarations, diagnostics] = sources;
+    const names = type => [...new RegExp("export type " + type + " = ([^;]+);").exec(declarations)[1]
+        .matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
+    const codes = [...diagnostics.matchAll(/^export const code\w+ = "(JS_\w+)";/gm)].map(match => match[1]);
+    assert.deepEqual(names("TargetCode"), codes.sort());
+    const forms = ["native", "native new", "function", "new", "read", "write", "base", "make"];
+    const accesses = ["member", "named", "object"];
+    const parts = { same: 0, text: 0, error: 0, bytes: 0, data: 0, unknown: 0, null: 1, undefined: 1,
+        list: 1, task: 1, promise: 1, spread: 1, function: 1, rest: 2, union: 2 };
+    assert.deepEqual(names("LinkForm"), forms.sort());
+    assert.deepEqual(names("LinkAccess"), accesses.sort());
+    assert.deepEqual(names("LinkConversion"), Object.keys(parts).sort());
+    function linked(form, access) {
+        const options = api.createOptions(false);
+        api.linkFunction(options, "owner/f", form, "./file.mjs", access, "default");
+        return options;
+    }
+    for (const form of forms) linked(form, "named");
+    for (const access of accesses) linked("function", access);
+    assert.throws(() => linked("function", "default"), /Unknown access/);
+    for (const [name, count] of Object.entries(parts)) api.linkValue(linked("function", "named"), name, count);
+    for (const privateName of ["view", "record", "slice", "sequence", "async sequence"]) {
+        assert.throws(() => api.linkValue(linked("function", "named"), privateName, 1), /Unknown conversion/);
+    }
+    const options = api.createOptions(false);
+    const { diagnostic } = api.emitJavaScript(await requestForGo(), options);
+    assert.equal(diagnostic.code, "JS_PROVIDER");
+    assert.equal(diagnostic.related, null);
+    assert.match(declarations, /readonly related: Refusal\["site"\]/);
+});

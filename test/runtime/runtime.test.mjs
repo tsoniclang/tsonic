@@ -29,6 +29,17 @@ async function threads(...jobs) {
 
 test("the catalog lists every function and every import of the files", async () => {
     const catalog = await readFile(new URL("../../src/runtime/catalog.ts", import.meta.url), "utf8");
+    const emitter = new URL("../../src/emit/", import.meta.url);
+    const requested = new Set();
+    for (const file of await readdir(emitter, { recursive: true })) {
+        if (!file.endsWith(".ts")) continue;
+        const source = await readFile(new URL(file, emitter), "utf8");
+        for (const [, names] of source.matchAll(/import \{([^}]+)\} from "[^"]*\/runtime\/catalog\.js";/g)) {
+            for (const name of names.match(/\bruntime\w+/g) ?? []) requested.add(name);
+        }
+    }
+    const bindings = [...catalog.matchAll(/export const (\w+) = new RuntimeFunction\(/g)].map(match => match[1]);
+    assert.deepEqual([...requested].sort(), bindings.sort());
     const files = new Map(Array.from(catalog.matchAll(/const (\w+) = new RuntimeFile\("([^"]+)", (?:(\w+)\.name|null), (?:(\w+)\.name|null)\)/g),
         ([, constant, name, ...needs]) => [constant, { name, needs: needs.filter(Boolean), functions: [] }]));
     for (const [, constant, name] of catalog.matchAll(/new RuntimeFunction\((\w+), "(\w+)"\)/g)) files.get(constant).functions.push(name);

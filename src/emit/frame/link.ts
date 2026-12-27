@@ -15,7 +15,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { concat } from "../../platform/format.js";
 import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
-import { type RuntimeFiles, runtimeSpecifier } from "../../runtime/files.js";
+import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit } from "../../selection/diagnostic.js";
 import { accessNamed, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
@@ -211,7 +211,7 @@ export class Link {
         const binding = this.declare(needed.name);
         this.runtimeBindings.append(binding);
         appendRow(this.runtimeFiles, needed.file);
-        appendRow(this.imports, new Import(runtimeSpecifier(needed.file), needed.name, binding));
+        appendRow(this.imports, new Import(concat("./runtime/", needed.file.name), needed.name, binding));
         return binding;
     }
 

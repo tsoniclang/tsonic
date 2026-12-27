@@ -5,10 +5,10 @@ export type JavaScriptOptions = Handle<"JavaScriptOptions"> & { test: boolean };
 
 export type TargetProfile = "Node" | "NodeWorker";
 export type TargetPassing = "Direct" | "Location";
-export type TargetCode = "JS_ATTR" | "JS_ASYNC01" | "JS_ASYNC02" | "JS_ASYNC03" | "JS_EXPORT" | "JS_PROVIDER" | "JS_LIMIT" | "JS_INTERNAL";
+export type TargetCode = "JS_ATTR" | "JS_ASYNC01" | "JS_ASYNC02" | "JS_EXPORT" | "JS_PROVIDER" | "JS_LIMIT" | "JS_INTERNAL";
 export type LinkForm = "native" | "native new" | "function" | "new" | "read" | "write" | "base" | "make";
-export type LinkAccess = "named" | "member" | "default" | "object";
-export type LinkConversion = "same" | "text" | "error" | "bytes" | "data" | "null" | "undefined" | "list" | "task" | "promise" | "function" | "rest" | "union";
+export type LinkAccess = "named" | "member" | "object";
+export type LinkConversion = "same" | "text" | "error" | "bytes" | "data" | "null" | "undefined" | "list" | "task" | "promise" | "function" | "rest" | "spread" | "unknown" | "union";
 
 export interface ExternalSite {
     readonly id: string;
@@ -56,6 +56,7 @@ export interface Refusal {
     readonly code: TargetCode;
     readonly message: string;
     readonly site: { readonly instance: string; readonly source: string; readonly start: number } | null;
+    readonly related: Refusal["site"];
 }
 // A mistake in this repository. The diagnostic says what was written.
 export interface InternalError { readonly diagnostic: Refusal; readonly cause: Error }

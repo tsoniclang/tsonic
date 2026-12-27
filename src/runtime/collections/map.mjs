@@ -76,21 +76,3 @@ export function spreadMap(map, step, work) {
     for (const entry of map.values()) work.push(step, entry.value);
     map.clear();
 }
-
-// The place of a loop in a map or a set that does not change. `value` is an entry of a map, or a key of a set.
-class Cursor {
-    constructor(rest) {
-        this.rest = rest;
-        this.done = false;
-        this.value = undefined;
-    }
-}
-
-export function first(map) { return following(new Cursor(map.values())); }
-
-export function following(cursor) {
-    const { done, value } = cursor.rest.next();
-    cursor.done = done;
-    cursor.value = value;
-    return cursor;
-}

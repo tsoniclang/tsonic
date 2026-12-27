@@ -28,11 +28,13 @@ test("all JavaScript compiler inputs read the checked program only through part 
 
 // What the rows of a `Program` refer to.
 const program = ["@program/", "@core/", "@types/", "@names/declarations/standard", "@patterns/pattern", "@source/project", "@source/external", "@source/facts", "@syntax/tokens/operators"];
-const general = ["@base/", "@platform/", "@patterns/characters", "tsonic/", "platform/format.ts"];
+const general = ["@base/", "@platform/", "platform/format.ts"];
 const backend = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
-        const printing = /^(tree|runtime|printer)\//.test(source);
+        if (source.startsWith("runtime/")) return target.startsWith("@base/") || target === "@platform/core";
+        if (target === "@patterns/characters") return source.startsWith("printer/");
+        const printing = /^(tree|printer)\//.test(source);
         return (printing ? general : general.concat(program)).some(start => target.startsWith(start));
     },
     levels: [],
@@ -50,6 +52,14 @@ test("a folder imports only from earlier ones, and nothing is declared without a
         if (path.endsWith(".ts")) files.set(path.replaceAll("\\", "/"), await readFile("src/" + path, "utf8"));
     }
     checkStructure(backend, files);
+    for (const [file, code] of files) {
+        if (!file.startsWith("runtime/")) continue;
+        for (const [, all, names] of code.matchAll(/import (type )?\{([^}]+)\} from "@platform\/core"/g)) {
+            for (const name of names.split(",")) {
+                assert.match(name.trim(), all ? /^(ImplicitlyCopyable|mut|uint32)$/ : /^type (ImplicitlyCopyable|mut|uint32)$/, file);
+            }
+        }
+    }
     assert.deepEqual(unused(files), []);
 });
 
@@ -57,7 +67,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     const from = path => `import type { A } from "${path}";`;
     inspect(backend, "emit/a.ts", from("../selection/links.js") + from("@core/bodies/body"));
     for (const [file, path] of [["selection/a.ts", "../emit/body.js"], ["printer/a.ts", "../layout/layout.js"],
-        ["tree/a.ts", "@core/bodies/body"], ["emit/a.ts", "@typing/bodies/check"], ["emit/a.ts", "@names/resolution/scopes"]]) {
+        ["tree/a.ts", "@core/bodies/body"], ["tree/a.ts", "@patterns/characters"], ["runtime/a.ts", "@platform/list"], ["emit/a.ts", "@typing/bodies/check"], ["emit/a.ts", "@names/resolution/scopes"]]) {
         assert.throws(() => inspect(backend, file, from(path)), /imports/);
     }
 });

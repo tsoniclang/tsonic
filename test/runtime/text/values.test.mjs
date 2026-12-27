@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { run } from "../../program/source.mjs";
 import { Failure } from "../../../dist/runtime/fault.mjs";
 import * as list from "../../../dist/runtime/bytes.mjs";
 import * as library from "../../../dist/runtime/library.mjs";
@@ -87,10 +88,20 @@ test("a map is complete after a release that fails, and empty after a clearing t
     assert.deepEqual([seen, map.size], [[[2, 0], [4, 0], [3, 0], [2, 0]], 0]);
 });
 
-test("one cursor goes through a map or a set", () => {
-    const seen = [];
-    for (const all of [new Map(), new Set(), new Set(["x", "y"])]) for (let cursor = maps.first(all); !cursor.done; cursor = maps.following(cursor)) seen.push(cursor.value);
-    assert.deepEqual(seen, ["x", "y"]);
+test("a map and a set use native iteration, including when empty", async () => {
+    const { api, text } = await run(`
+        export function read(empty:boolean):string {
+            let m=new Map<string,string>(); let s=new Set<string>();
+            if(!empty){m.set("a","b");s.add("x");s.add("y");}
+            let seen="";
+            for(const e of m) seen+=e.key+e.value;
+            for(const key of s) seen+=key;
+            return seen;
+        }`);
+    assert.equal(api.read(true), "");
+    assert.equal(api.read(false), "abxy");
+    assert.doesNotMatch(text, /\b(?:first|following|Cursor)\b/);
+    assert.equal("first" in maps || "following" in maps, false);
 });
 
 const spans = (pattern, text) => Array.from(patterns.matches(pattern, text), match => [patterns.matchStart(match).at, patterns.matchEnd(match).at]);

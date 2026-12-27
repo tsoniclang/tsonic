@@ -1,9 +1,6 @@
 import { TextIndex } from "@base/text/text-index";
 import type { mut, uint32 } from "@platform/core";
-import { concat } from "../platform/format.js";
 import { needsOf, type RuntimeFile } from "./catalog.js";
-
-export function runtimeSpecifier(file: RuntimeFile): string { return concat("./runtime/", file.name); }
 
 // The runtime files that the output needs, each once, in the order of their first use.
 export class RuntimeFiles {
