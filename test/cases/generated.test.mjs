@@ -25,7 +25,7 @@ const { base, sequences, hash, compareReleases } = await shared("generated/relea
 const { chains, compareChains, compareTrees } = await shared("generated/chains.mjs");
 const { compareConstants } = await shared("generated/constants.mjs");
 const { compareUnions } = await shared("generated/unions.mjs");
-const { compareCombinations, compareImmediateClear } = await shared("generated/combinations.mjs");
+const { compareCombinations, compareImmediateClear, compareStoredTasks } = await shared("generated/combinations.mjs");
 const full = process.env.TSONIC_FULL === "1";
 
 const tasks = {
@@ -104,6 +104,10 @@ for (const thread of [false, true]) {
         context.diagnostic(JSON.stringify(await compareCombinations(engine(), thread, { runAll })));
     });
 }
+
+test("closing a stored task distinguishes execution, unread value and pending close errors", async context => {
+    context.diagnostic(JSON.stringify(await compareStoredTasks(engine(), { runAll })));
+});
 
 test("clear ends every immediate task before the handler observes the error", async context => {
     context.diagnostic(JSON.stringify(await compareImmediateClear(engine(), { runAll })));

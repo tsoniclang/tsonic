@@ -21,6 +21,15 @@ impl<T> From<Result<T, Failure>> for Delivery<T> {
 }
 
 impl<T> Delivery<T> {
+    // An unobserved execution error is not an error from closing the
+    // stored task. The background listener and pending close use end.
+    fn discard(self, release: fn(T) -> Result<(), Failure>) -> Result<(), Failure> {
+        match self {
+            Failed(_) => Ok(()),
+            other => other.end(release),
+        }
+    }
+
     fn end(self, release: fn(T) -> Result<(), Failure>) -> Result<(), Failure> {
         match self {
             Delivered(value) => release(value),
@@ -76,7 +85,7 @@ pub async fn local<'a, F: Future<Output = Delivery<T>>, T>(
 impl<F: Future<Output = Delivery<T>>, T> Local<'_, F, T> {
     fn finish(&mut self) -> Result<(), Failure> {
         match self.result.take() {
-            Some(answer) => answer.end(self.release),
+            Some(answer) => answer.discard(self.release),
             None => close_frame(self.frame.as_mut(), self.release),
         }
     }
@@ -112,6 +121,7 @@ struct Frame<F: Future, C, T> {
 
 trait Producer<T>: Runnable {
     fn take(&self) -> Option<Delivery<T>>;
+    fn close(&self) -> Result<(), Failure>;
     fn listen(&self, waiter: Waiter);
 }
 
@@ -123,6 +133,13 @@ where F: Future<Output = Delivery<U>>, C: Fn(U) -> Delivery<T> {
             Failed(error) => Failed(error),
             Closed(result) => Closed(result),
         })
+    }
+
+    fn close(&self) -> Result<(), Failure> {
+        match self.take() {
+            Some(answer) => answer.discard(self.release),
+            None => self.finish(),
+        }
     }
 
     fn listen(&self, waiter: Waiter) { self.waiter.replace(Some(waiter)); }
@@ -211,7 +228,7 @@ impl<T> Task<T> {
     fn finish(&mut self) -> Result<(), Failure> {
         let Some(frame) = self.frame.take() else { return Ok(()) };
         if let Some(turns) = self.turns.upgrade() { turns.forget(self.id); }
-        frame.finish()
+        frame.close()
     }
 
     pub fn close(mut self) -> Result<(), Failure> { self.finish() }
@@ -292,6 +309,21 @@ mod tests {
             assert!(frame.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
             let Poll::Ready(Closed(Err(e))) = frame.as_mut().poll(&mut close_context()) else { panic!() };
             assert_eq!(e.place(), "child");
+            Ok(())
+        }).unwrap();
+    }
+
+    #[test]
+    fn stored_failure_is_observed_only_by_a_wait() {
+        let fail = || async { Failed::<i32>(crate::fault::bounds("execution")) };
+        drive(async {
+            begin(fail(), |_| panic!(), "call")?.close()?;
+            let observed = begin(fail(), |_| panic!(), "call")?.wait().await;
+            assert!(matches!(observed, Failed(e) if e.place() == "execution"));
+            let mut slot = std::pin::pin!(None);
+            local(&mut slot, fail(), |_| panic!()).await.close()?;
+            let observed = local(&mut slot, fail(), |_| panic!()).await.wait().await;
+            assert!(matches!(observed, Failed(e) if e.place() == "execution"));
             Ok(())
         }).unwrap();
     }
