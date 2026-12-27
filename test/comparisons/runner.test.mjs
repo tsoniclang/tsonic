@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import * as host from "@tsonic/host";
 import { build, current } from "../cases/current.mjs";
+import { limits } from "../cases/read.mjs";
 import { caseProject, cases } from "./cases.mjs";
 import { closureText } from "./closures.mjs";
 import { chosen, read } from "./catalog.mjs";
@@ -101,10 +102,14 @@ test("every case and the example program are projects, and names choose groups a
 });
 
 test("the text in front of a source moves the places of the applications, and none in a text of code", async () => {
-    const projects = await variants(["variants"]);
+    const projects = await variants(["variants", "budgets"]);
     for (const name of ["code/text-positions:two-wrappers-behind-astral-text", "code/findings:a-related-place-in-the-text"]) {
         const project = projects.get("variants/" + name)();
+        assert.equal(project.limits.bytes, limits.bytes);
         assert.equal(project.observe({ outcome: current.check(project) }), null, name);
+        const short = projects.get("budgets/" + name)();
+        assert.equal(short.limits.bytes, project.modules[0].bytes.length - 1);
+        assert.equal(short.observe({ outcome: current.check(short) }), null, name);
     }
 });
 

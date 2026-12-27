@@ -15,8 +15,8 @@ function moved(row) {
     return { ...shift(row), related: (row.related ?? []).map(shift), ...applications };
 }
 
-function prepend(content, source, bytes) {
-    const changed = { ...content, source, limits: { bytes } };
+function prepend(content, source) {
+    const changed = { ...content, source };
     if (content.refused) {
         changed.refused = content.refused.map(moved);
     }
@@ -36,9 +36,10 @@ export async function variants(groups) {
         }
         const text = textOf(content.source);
         if (text.startsWith("\uFEFF") || text.startsWith("#!")) continue;
-        const source = prefix + text, bytes = Buffer.byteLength(source);
-        if (groups.includes("variants")) projects.set("variants/" + name, () => observed(prepend(content, source, bytes)));
+        const source = prefix + text;
+        if (groups.includes("variants")) projects.set("variants/" + name, () => observed(prepend(content, source)));
         if (groups.includes("budgets")) {
+            const bytes = Buffer.byteLength(source);
             projects.set("budgets/" + name, () => observed({
                 source, limits: { bytes: bytes - 1 }, limited: { dimension: "bytes", used: 0, requested: String(bytes) },
             }));
