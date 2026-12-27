@@ -18,8 +18,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     private Action? exit;
     private Func<Exception,bool>? uncaught;
     private Func<Exception,bool>? rejection;
-    private bool failed;
-    private Exception? offered;
+    private bool shuttingDown;
     private bool exiting;
     private bool notifying;
 
@@ -63,15 +62,14 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         try
         {
             if (rejected && rejection?.Invoke(error) == true) return true;
-            failed = true;
             if (uncaught?.Invoke(error) == true) return true;
-            offered = error;
+            shuttingDown = true;
             if (exit != null) Environment.ExitCode = 1;
             return false;
         }
         catch (Exception problem) when (problem is not OutOfMemoryException)
         {
-            offered = problem;
+            shuttingDown = true;
             throw;
         }
     }
@@ -89,7 +87,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
             try
             {
                 if (first) { first = false; entry(); }
-                if (failed) return;
+                if (shuttingDown) return;
                 bool required = Background.Count != 0 || Publications.Count != 0;
                 if (exiting && !required) return;
                 if (Events.Next(required))
@@ -107,7 +105,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
                 try { beforeExit(); }
                 finally { notifying = false; }
             }
-            catch (Exception e) when (e != offered && e is not OutOfMemoryException)
+            catch (Exception e) when (!shuttingDown && e is not OutOfMemoryException)
             {
                 if (!Offer(e, false)) throw;
             }
@@ -186,9 +184,20 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         catch (Exception error) when (error is not OutOfMemoryException) { Uncaught.Print(error); return 1; }
     }
 
+    // A callback can also fail while the entry is actively waiting. An
+    // accepted callback failure must not unwind the entry's own wait.
+    private void Pump()
+    {
+        try { Events.Next(); }
+        catch (Exception e) when (!shuttingDown && e is not OutOfMemoryException)
+        {
+            if (!Offer(e, false)) throw;
+        }
+    }
+
     internal void Join(Flow main)
     {
-        try { while (!main.Ready) Events.Next(); }
+        try { while (!main.Ready) Pump(); }
         catch
         {
             try { main.Close(); }
@@ -203,7 +212,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         if (!task.IsCompleted)
         {
             task.ConfigureAwait(false).GetAwaiter().UnsafeOnCompleted(() => Events.Post(static () => {}));
-            while (!task.IsCompleted) Events.Next();
+            while (!task.IsCompleted) Pump();
         }
         task.GetAwaiter().GetResult();
     }

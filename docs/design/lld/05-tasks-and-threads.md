@@ -253,9 +253,9 @@ main. A local task stays with its checked release or transfer.
 
 Implement part 0, Scheduling and lifetime on the owning thread. Invoke
 the entry once and await a task result even from synchronous main.
-Drain on success. Close on failure. End remaining handlers. Repeat with
-the same policy for work started by any end. Keep services until both
-tasks and handlers are gone. Timers alone never extend the drain.
+Drain after success or an accepted failure. At the first unaccepted
+failure close a waiting entry and remaining work. End handlers and apply
+that same mode to any new work. Keep services live through the last end.
 For `main(){observe()}` provide the dispatcher even without a source wait.
 
 For selected exports needing it require a live owner dispatcher before
@@ -334,7 +334,7 @@ for uncaught program errors. Worker providers own parent-channel termination.
 
 For explicit provider hooks allow one installation per loop. At normal
 idle invoke beforeExit, repeating after new admitted work. Include its
-handler in the drain above. Skip it after uncaught failure or direct exit.
+handler in the drain above. Skip it on shutdown or direct exit.
 Offer uncaught errors to the installed listener. Preserve the part 0
 report and status if unhandled, including a failing handler. A late
 failure after close has no waiting caller. Invoke exit once synchronously.

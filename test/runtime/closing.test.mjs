@@ -190,3 +190,68 @@ const sequences = [...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"];
 test("close claims each frame before its outstanding work and consumes only unread yields", () => run(sequences, flow));
 test("disposal gives the request exhaustion and the closer its error", () => run(sequences, requests));
 test("background failures, failing listeners and work from handler ends use the program result", () => run(tasks, shutdown));
+
+const listeners = `using System;
+using System.IO;
+using System.Threading.Tasks;
+using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
+namespace Tsonic.Generated;
+
+class Probe
+{
+    static string trace = "";
+
+    static async Task<int> Save(Flow self, Task<int> signal)
+    {
+        try
+        {
+            int n = await new Native<int>(self, signal, () => {}, _ => {});
+            trace += "save";
+            return n;
+        }
+        finally { trace += self.Interrupted ? "close" : "end"; }
+    }
+
+    static void Scenario(bool accept, bool main, bool join)
+    {
+        var saved = Console.Error;
+        var errors = new StringWriter();
+        trace = "";
+        try
+        {
+            Console.SetError(errors);
+            int status = Loop.MainProgram(() => {
+                var loop = Loop.Current;
+                if (accept)
+                {
+                    var install = (Register)loop.GetService(typeof(Register))!;
+                    install(() => {}, () => {}, error => { trace += error.Message; return true; }, _ => false);
+                }
+                var signal = new TaskCompletionSource<int>();
+                var frame = new Execution<int,PlainItems<int>>();
+                if (!main) new Execution<int,PlainItems<int>>().Attach(Task.FromException<int>(new Fault("fail"))).Background();
+                var save = frame.Attach(Save(frame, signal.Task));
+                loop.Post(_ => signal.SetResult(5), null);
+                if (join) { save.Join(); return; }
+                save.Background();
+                if (main) throw new Fault("fail");
+            });
+            if (accept && (status != 0 || trace != "failsaveend" || errors.ToString() != "")) throw new Exception(trace);
+            if (!accept && (status != 1 || trace != "close" || errors.ToString() != "Error: fail" + Environment.NewLine))
+                throw new Exception(trace + errors);
+        }
+        finally { Console.SetError(saved); Environment.ExitCode = 0; }
+    }
+
+    static void Main()
+    {
+        foreach (bool accept in new[]{true,false})
+        {
+            Scenario(accept, false, false);
+            Scenario(accept, true, false);
+            Scenario(accept, false, true);
+        }
+    }
+}`;
+
+test("accepted main and background failures drain siblings, refusal closes them and a pending main", () => run(tasks, listeners));
