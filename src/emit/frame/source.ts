@@ -2,6 +2,8 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
+import { Edge, wayFailed } from "@core/bodies/edge";
+import { Possible } from "@core/bodies/ways";
 import { Advance, Produce } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
@@ -22,6 +24,20 @@ import { FaultSite } from "./frame.js";
 import { inputSlot } from "../../layout/model/input.js";
 
 // The body that is translated, with the answers about it. Nothing here changes.
+// A for-await body starts too late to choose a cleanup on a rejected
+// request. Expand that request when it has work outside the iterator.
+function explicitRequest(code: Verified, operation: OperationId): boolean {
+    const starts = code.starts(operation);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const id = code.at(starts, i);
+        const site = code.start(id).site;
+        if (!is<Edge>(site) || !site.way.same(wayFailed)) continue;
+        const answer = code.answer(id);
+        if (is<Possible>(answer) && code.route(answer.route).first !== null) return true;
+    }
+    return false;
+}
+
 export class Source {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
@@ -58,7 +74,9 @@ export class Source {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             if (is<ClosureBuild>(operation)) this.captures(code.body, operation);
-            else if (is<Advance>(operation) && is<Produce>(operation.item) && operation.item.waits) this.iterators.replace(operation.source.position, 1);
+            else if (is<Advance>(operation) && is<Produce>(operation.item) && operation.item.waits) {
+                this.iterators.replace(operation.source.position, explicitRequest(code, id) ? 2 : 1);
+            }
             else if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
             const uses = code.uses(id);
             for (let j: uint32 = 0; j < uses.count; j += 1) {
@@ -71,11 +89,19 @@ export class Source {
         }
     }
 
+    implicit(slot: SlotId): boolean { return this.form.waits && this.iterators.at(slot.position) === 1; }
+
+    expanded(place: PlaceId): boolean {
+        if (!this.form.waits) return false;
+        const slot = wholeSlot(this.code.body, place);
+        return slot !== null && this.iterators.at(slot.position) === 2;
+    }
+
     // Only the dedicated loop slot is closed by JavaScript itself.
     iterator(place: PlaceId): boolean {
         if (!this.form.waits) return false;
         const slot = wholeSlot(this.code.body, place);
-        return slot !== null && this.iterators.at(slot.position) !== 0;
+        return slot !== null && this.implicit(slot);
     }
 
 

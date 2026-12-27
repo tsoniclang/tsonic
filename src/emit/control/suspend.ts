@@ -83,9 +83,10 @@ export function background(frame: mut<Frame>, source: Source, operation: Backgro
     frame.effect(delivery);
 }
 
-export function request(frame: mut<Frame>, sequence: ExpressionId): ExpressionId {
+export function request(frame: mut<Frame>, sequence: ExpressionId, waits: boolean): ExpressionId {
     const callee = member(frame.link.tree, sequence, "next");
-    return invoke(frame.link.tree, callee, new IdList<Expression>());
+    const result = invoke(frame.link.tree, callee, new IdList<Expression>());
+    return waits ? frame.link.tree.expressions.add(new Unary(operatorAwait, result)) : result;
 }
 
 function wait(frame: mut<Frame>, value: ExpressionId | null): void {

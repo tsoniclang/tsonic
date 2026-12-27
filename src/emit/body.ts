@@ -122,7 +122,7 @@ class Writer {
     }
 
     start(this: mut<Writer>): void {
-        this.scopes.flags.name(this.frame);
+        this.scopes.routes.flags.name(this.frame);
         this.closing.declare(this.frame);
     }
 
@@ -244,12 +244,12 @@ class Writer {
             give(this.frame, this.source, this.homes, item.at, new Stored(index, null));
             return;
         }
-        if (is<Produce>(item) && !item.waits) {
+        if (is<Produce>(item) && !this.source.implicit(operation.source)) {
             // A throwing return supersedes a body failure. Native IteratorClose
             // would keep the body failure, so let the producer action close it.
-            const call = request(this.frame, source);
+            const call = request(this.frame, source, item.waits);
             const next = this.frame.keep(call, "next");
-            this.scopes.flags.restore(this.frame);
+            this.scopes.routes.flags.restore(this.frame);
             const end = this.part(id, wayEnded, operation.end);
             const test = member(this.frame.link.tree, next, "done");
             const block = this.frame.link.tree.block(end.statements);
@@ -312,7 +312,7 @@ class Writer {
     }
 
     private scope(this: mut<Writer>, scope: ScopeId, block: Block): void {
-        this.scopes.flags.declare(this.frame, scope);
+        this.scopes.routes.flags.declare(this.frame, scope);
         const region: borrow<Region | null> = this.projection.region(scope);
         if (region === null) {
             this.block(block);
@@ -335,7 +335,7 @@ class Writer {
 
     private part(this: mut<Writer>, id: OperationId, way: EdgeWay, block: Block): Part {
         this.frame.enter();
-        this.scopes.flags.on(this.frame, id, way);
+        this.scopes.routes.flags.on(this.frame, id, way);
         this.block(block);
         return ended(this.frame);
     }
@@ -426,7 +426,7 @@ class Writer {
     }
 
     private protect(this: mut<Writer>, id: OperationId, protect: Protect): void {
-        if (protect.finalizer !== null) this.scopes.begin(this.frame, id);
+        if (protect.finalizer !== null) this.scopes.routes.begin(this.frame, id);
         const inside = this.statements(protect.body);
         const body = this.frame.link.tree.block(inside);
         const handler = protect.handler;
