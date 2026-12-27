@@ -50,7 +50,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | source/project | `ModuleKey(instance, module, number)`, with zero for the original module and positive numbers for its generated texts. `UnitSource(id, key, paths, text, role)` uses a described module with references, a common form pointing to its target module or null for an ordinary unit. Also owns the names reserved by the language | module lookup |
 | source/catalog | Modules in the order in which they came, found by their key; transferable units; the text of each module, also after its unit was taken, which modules are for one target only. `Extents`: the places of a pass as the caller sees them | parsing unreachable files |
 | source/span | Module key and half-open interval in units of the platform, comparison | line lookup |
-| source/cursor | Offsets in bytes of UTF-8 and in units of the platform, and line starts. Restore all three from a mark | token classification |
+| source/cursor | Line breaks, offsets in bytes of UTF-8 and in units of the platform, and line starts. Restore the positions and lines from a mark | token classification |
 | source/position | `Lines`, where the lines of a text begin; `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
 | source/limits | Source bounds, analysis bounds and evaluation bounds in the public record | spending a limit |
 | source/external | The contract of an external operation, with its conditions and reasons for refusal in `OperationSupport`, and the device facts of an external class in `DeviceClass` | who stated it |
@@ -167,6 +167,8 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 A node has no object of its own. `FileTree` keeps the start and end of its text, the width of its subtree, its first child and its number of children in five columns of `uint32`. All nodes of a file have the same module, so `span(index)` makes a `Span` from the module of the file and two columns. The tree lives until the program is complete, because every later finding needs its spans. With one object for each node and one for its span, it was the largest part of the front end's memory after the bodies.
 
 Closing a production consumes a suffix of roots. For a child ending at postorder position `end`, its relative preorder offset is `end + 1 - width - first + 1`, where `first` starts the parent's child forest. The grammar records optional slots as it consumes them. For a loop it records the initializer, test and update slots independently, including absence. For a call it records the type-argument slot before scanning ordinary arguments. A single-child body of `for (;;) work()` has no initializer. The last child is always the body. No earlier production gets renumbered when a preview is discarded.
+
+`source/cursor` recognizes LF, CR, U+2028 and U+2029 as line breaks. CR followed by LF counts once. The scanner uses the same test in trivia and patterns, and the escape reader uses it for continuations and [templates](18-text-and-maps.md). A physical line break in a template gives one LF. An escape such as `\u2028` gives the scalar it spells.
 
 A member modifier chosen by a same-line preview has a readable token after it. The same holds for the first token inside the parentheses of an arrow. A lexical error there prevents that choice in the first place. Preview makes no claim about later tokens, for example the token after the star of a generator method.
 
