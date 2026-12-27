@@ -4,7 +4,7 @@ import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Fillers, wholeSlot } from "@core/bodies/fillers";
 import type { Verified } from "@core/bodies/verified";
 import type { Call } from "@core/operations/call";
-import { Copy } from "@core/operations/transfer";
+import { Widen } from "@core/operations/build";
 import type { ExternalKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -31,17 +31,27 @@ function inputs(program: Program, code: Verified, fillers: Fillers, call: Call, 
         if (!is<Id<Slot>>(input)) continue;
         const loan = fillers.loan(input);
         if (loan === null) continue;
-        const slot = wholeSlot(rows, loan.place);
+        const slot = fillers.inputCopy(input);
         if (slot === null) continue;
         const source = fillers.source(slot);
         if (source === null || !code.facts.spare.at(source)) continue;
-        // A widened owner has different storage. Its initializer is not
-        // the representation of the value the call borrows.
-        if (!is<Copy>(rows.operations.at(source).operation)) continue;
         // A retaining native input needs its own claim after the call.
         if (is<Id<ExternalKey>>(target) && program.rows.externals.at(target).rules.input(i).retained) continue;
         const by = fillers.source(input);
         if (by === null) continue;
+        // inputCopy follows only unnamed widening steps. Form the final
+        // loan directly and leave just the cleanup edges of those steps.
+        let at = wholeSlot(rows, loan.place);
+        while (at !== null && !at.same(slot)) {
+            const id = fillers.source(at);
+            if (id === null) break;
+            const op = rows.operations.at(id).operation;
+            if (!is<Widen>(op)) break;
+            const value = op.value;
+            if (!is<Id<Slot>>(value)) break;
+            pairs.replace(id.position, source.position + 1);
+            at = value;
+        }
         pairs.replace(source.position, by.position + 1);
         pairs.replace(by.position, source.position + 1);
     }

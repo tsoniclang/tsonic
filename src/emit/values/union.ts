@@ -21,17 +21,22 @@ import { taken } from "../slots/operand.js";
 import { Access, place } from "./place.js";
 
 export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Widen): Assign | null {
-    const arm = onlyArm(program, row.to);
     const mode = code.body.rows.slots.at(row.result).content;
     if (!program.types.kind(row.to).same(kindUnion) || mode.mutable()) return null;
     const result = frame.name(row.result);
     if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
+    return widened(tree, frame, program, row, value, mode.read());
+}
+
+export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Widen, value: Id<Expression>, read: boolean): Assign | null {
+    const result = frame.name(row.result);
+    const arm = onlyArm(program, row.to);
     if (row.from.same(row.to)) return new Assign(result, value);
-    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, mode.read()));
+    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, read));
     if (arm !== null && !row.from.same(arm)) return null;
-    if (mode.read()) {
+    if (read) {
         let loan = value;
         if (pointer(program, row.from, readPassing, frame.layout)) {
             const raw = tree.expressions.add(new Method(value, "cast_mut"));

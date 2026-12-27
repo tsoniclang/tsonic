@@ -45,7 +45,7 @@ import { transfer } from "./operations/transfer.js";
 import { find } from "./operations/map.js";
 import { bound, split } from "./operations/list.js";
 import { array } from "./values/array.js";
-import { test, widen } from "./values/union.js";
+import { test, widen, widened } from "./values/union.js";
 import { join } from "./values/text.js";
 import { taken, operand } from "./slots/operand.js";
 
@@ -126,7 +126,7 @@ export class Writer {
         const op = code.body.rows.operations.at(id).operation;
         const pair = this.frame.uses.pair(id.position);
         if (pair !== 0) {
-            if (is<Borrow>(op)) {
+            if (is<Borrow | Widen>(op)) {
                 const issue = this.marker(tree, program, code, id, out);
                 return issue === null ? 1 : issue;
             }
@@ -134,7 +134,11 @@ export class Writer {
             if (!is<Copy>(op) || !is<Borrow>(loan)) return internal("input copy pair", siteOf(program, code.body.rows.operations.at(id).origin));
             // Evaluate the original place here. Only the temporary owner disappears.
             const direct = new Borrow(loan.result, op.place, loan.access, loan.view);
-            const action = transfer(tree, this.frame, program, code, direct);
+            const address = transfer(tree, this.frame, program, code, direct);
+            if (!is<Assign>(address)) return internal("reading address", siteOf(program, code.body.rows.operations.at(id).origin));
+            const from = code.body.rows.places.at(op.place).type;
+            const to = code.body.rows.slots.at(loan.result).type;
+            const action = from.same(to) ? address : widened(tree, this.frame, program, new Widen(loan.result, from, to, op.result), address.value, true);
             const end = action === null ? null : this.ending.write(tree, program, code, id, action);
             if (end === null) return internal("reading input", siteOf(program, code.body.rows.operations.at(id).origin));
             out.append(tree.addStatement(end));

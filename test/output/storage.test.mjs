@@ -506,55 +506,6 @@ test("the program rejects duplicate exported symbols across library roots", () =
     assert.deepEqual(new Set([issue.site.instance, issue.related[0].instance]), new Set(["one", "two"]));
 });
 
-test("a native reader uses the verified field through a second argument call", () => {
-    for (const [expression, result] of [
-        ["this.source, this.at", "uint32"], ["copy(this.source), this.at", "uint32"],
-        ["this.source, this.index()", "uint32"], ["this.source, this.at", "string"],
-        ["this.source, this.at", "borrow<string, text>"],
-    ]) {
-        const source = sourceProject(false);
-        const declaration = `export declare function unit(text: string, offset: uint32): ${result};`;
-        api.addModule(source, "project", "main.ts", Buffer.from(`import { unit } from "./units";
-class Reader {
-    source: string;
-    at: uint32;
-    constructor(s: string) { this.source = s; this.at = 0; }
-    index(): uint32 { return this.at; }
-    read(): uint32 { return unit(${expression})${result === "uint32" ? "" : ".byteCount"}; }
-}
-export function run(s: string): uint32 { const o = new Reader(s); return o.read(); }`));
-        api.addModule(source, "project", "units.ts", Buffer.from(declaration));
-        api.addRoot(source, "project", "main.ts");
-        api.nameItems(source, "project", "units.ts", declaration);
-        api.nameItem(source, "unit", "native#unit");
-        api.stateFact(source, "native#unit", "whole", 0, "fails", "no");
-        api.stateFact(source, "native#unit", "whole", 0, "reenters", "no");
-        api.stateRequires(source, "native#unit", "whole", 0, "nothing", null);
-        api.stateThread(source, "native#unit", "any", 0);
-        api.stateFact(source, "native#unit", "input", 0, "escapes", result.startsWith("borrow") ? "result" : "no");
-        const checked = api.checkSource(source);
-        assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-        const options = api.createOptions();
-        api.selectEntry(options, 0);
-        const missing = api.emitRust(checked.program, options);
-        assert.equal(missing.project, null);
-        assert.equal(missing.diagnostic.code, "RUST_LINK");
-        assert.equal(missing.diagnostic.site.source, "units.ts");
-        api.linkInstance(options, 0, "crate::unit");
-        for (let i = 0; i < 3; i++) api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null);
-        const { project, diagnostic } = api.emitRust(checked.program, options);
-        assert.equal(diagnostic, null);
-        const text = project.files.map(file => file.text).join("\n");
-        // For an escaping result the verifier already borrowed the field.
-        // Do not turn that loan into one of an intermediate owned copy.
-        if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
-        const direct = !expression.startsWith("copy(");
-        assert.equal(/&raw const .*\.field0;/.test(text), direct, expression);
-        assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
-    }
-});
-
 test("a small receiver gets an inline hint and the free entry stays unmarked", () => {
     const { project, diagnostic } = emit(`
 class Item { next(n: int32): int32 { return n + 1; } }
