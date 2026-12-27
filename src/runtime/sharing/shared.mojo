@@ -1,5 +1,5 @@
 # `Shared` and `Weak`: a block with the counts of `count` and the value. The step to zero comes first and closes `upgrade`, then the
-# value ends, and then the weak count of the strong owners. Whether the counts are atomic decides `layout/thread`.
+# value ends, and then the weak count of the strong owners. The shared crossing answer selects atomic counts.
 
 from .block import Address, Releases, addressof, freeblock, makeblock
 from .count import Counts, addowner, addunlessgone, leaveblock, leaveowner

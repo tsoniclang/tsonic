@@ -1,5 +1,6 @@
 # Linux x64. Sleep on a changed turn only after a short spin.
 from std.ffi import external_call
+from std.atomic import Atomic
 from .mutex import Lock, cell
 from .place import lendstate
 
@@ -12,15 +13,15 @@ comptime attempts = 64
 
 struct Futex(Lock):
     # The thread that has the lock, or 0.
-    var owner: UInt64
+    var owner: Atomic[UInt64]
     # Changes with each `leave` for which somebody waits.
-    var turn: Int32
-    var waiting: Int32
+    var turn: Atomic[Int32]
+    var waiting: Atomic[Int32]
 
     def __init__(out self):
-        self.owner = 0
-        self.turn = 0
-        self.waiting = 0
+        self.owner = Atomic[UInt64](0)
+        self.turn = Atomic[Int32](0)
+        self.waiting = Atomic[Int32](0)
 
     def held(self, thread: UInt64) -> Bool:
         return cell(self.owner).load() == thread

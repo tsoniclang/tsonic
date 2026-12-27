@@ -1,6 +1,7 @@
 # Loans, places that Mojo does not follow, and types whose release is planned.
 
 from std.memory import MaybeUninit
+from std.atomic import Atomic
 
 comptime Read = ImmUnsafeAnyOrigin
 comptime Change = MutUnsafeAnyOrigin
@@ -22,10 +23,29 @@ def lendmut[T: AnyType](ref place: T) -> Pointer[T, Change]:
     return Pointer(to=place).unsafe_mut_cast[True]()
 
 
+@fieldwise_init
+struct LocalAtomic[T: ImplicitlyCopyable & Deinitable](Movable):
+    """A scalar whose closed type is proved unexposed."""
+    var value: Self.T
+
+    @always_inline
+    def load(self) -> Self.T:
+        return self.value
+
+    @always_inline
+    def store(mut self, value: Self.T):
+        self.value = value
+
+
 @always_inline
-def lendstate[T: AnyType](ref place: T) -> Pointer[T, Change]:
-    """Access for change behind a loan for reading: to an `Atomic`, and to the parts of a `Mutex`. For nothing else."""
-    # Only atomic and mutex state permits interior mutation.
+def lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[T], Change]:
+    # The caller can only use the atomic operations of this cell.
+    return Pointer(to=place).unsafe_mut_cast[True]()
+
+
+@always_inline
+def lendstate[T: ImplicitlyCopyable & Deinitable](ref place: LocalAtomic[T]) -> Pointer[LocalAtomic[T], Change]:
+    # The shared type proof excludes concurrent access to a local cell.
     return Pointer(to=place).unsafe_mut_cast[True]()
 
 

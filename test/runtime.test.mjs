@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, readdirSync } from "node:fs";
+import { cpSync, readdirSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "./support/build.mjs";
 import { writePatterns } from "./support/patterns.mjs";
@@ -8,6 +8,17 @@ import { writePatterns } from "./support/patterns.mjs";
 const folder = scratch("runtime"), options = ["-I", folder];
 cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
 cpSync("test/runtime", folder, { recursive: true });
+
+test("an ordinary scalar cannot acquire interior write access", () => {
+    const path = join(folder, "plain.mojo");
+    writeFileSync(path, [
+        "from tsonic_runtime.place import lendstate",
+        "def main():",
+        "    var n: UInt32 = 42",
+        "    _ = lendstate(n)",
+    ].join("\n") + "\n");
+    assert.throws(() => buildMojo(path, options), /no matching function in call to 'lendstate'/);
+});
 
 if (process.platform === "darwin") test("the Darwin supervisor preserves a timeout when the command forks", () => {
     const guard = join(import.meta.dirname, "support/darwin.mjs");
@@ -38,6 +49,13 @@ for (const file of readdirSync("test/runtime").sort()) for (const check of build
     test(file + " " + check.name, context => {
         const program = buildMojo(join(folder, file), [...options, ...check.flags]);
         if (file === "events.mojo") return events(program, check);
+        if (check.name === "-O3" && file === "shared.mojo") {
+            for (const action of ["copy", "promote"]) for (const mode of [[], ["atomic"]]) {
+                const result = limited(program, [action, ...mode]);
+                assert.notEqual(result.code, 0);
+                assert.match(result.out, /ABORT: .*too many owners/);
+            }
+        }
         if (check.name === "-O3" && file === "pattern.mojo") {
             const beyond = limited(program, ["too-long"]);
             assert.notEqual(beyond.code, 0);

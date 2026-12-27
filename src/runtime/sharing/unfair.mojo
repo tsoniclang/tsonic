@@ -1,16 +1,17 @@
 # Darwin. An os_unfair_lock has one word and needs no separate storage.
 from std.ffi import external_call
+from std.atomic import Atomic
 from .mutex import Lock, cell
 from .place import lendstate
 
 
 struct Unfair(Lock):
-    var owner: UInt64
-    var lock: UInt32
+    var owner: Atomic[UInt64]
+    var lock: Atomic[UInt32]
 
     def __init__(out self):
-        self.owner = 0
-        self.lock = 0
+        self.owner = Atomic[UInt64](0)
+        self.lock = Atomic[UInt32](0)
 
     def held(self, thread: UInt64) -> Bool:
         return cell(self.owner).load() == thread
