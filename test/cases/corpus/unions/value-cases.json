@@ -1,6 +1,35 @@
 {
   "rules": [
     {
+      "rule": "A flat switch with 1,000 value cases selects the matching arm or the default.",
+      "cases": [
+        {
+          "name": "thousand-integer-cases", "library": true, "accepted": ["run"],
+          "source": { "parts": [
+            "export function run(key: int32): int32 {\n    switch (key) {\n",
+            { "repeat": "        case {i}: return {999-i};\n", "times": 1000 },
+            "        default: return -1;\n    }\n}\n"
+          ] },
+          "calls": [
+            { "call": "run", "with": [0], "gives": 999 }, { "call": "run", "with": [500], "gives": 499 },
+            { "call": "run", "with": [999], "gives": 0 }, { "call": "run", "with": [1000], "gives": -1 }
+          ]
+        },
+        {
+          "name": "thousand-text-cases", "library": true, "accepted": ["run"],
+          "source": { "parts": [
+            "export function run(key: string): int32 {\n    switch (key) {\n",
+            { "repeat": "        case \"key{i}\": return {999-i};\n", "times": 1000 },
+            "        default: return -1;\n    }\n}\n"
+          ] },
+          "calls": [
+            { "call": "run", "with": ["key0"], "gives": 999 }, { "call": "run", "with": ["key500"], "gives": 499 },
+            { "call": "run", "with": ["key999"], "gives": 0 }, { "call": "run", "with": ["key1000"], "gives": -1 }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "A case can have a value that the compiler knows. The operand is any expression and is evaluated once.",
       "cases": [
         {
