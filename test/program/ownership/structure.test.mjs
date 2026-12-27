@@ -22,6 +22,11 @@ test("a recursive list propagates storage to its owner without querying an unuse
     assert.equal(api.recursiveStorage(), true);
 });
 
+test("an uncomputed type cannot supply an empty loan count or an empty layout", () => {
+    assert.throws(() => api.uncomputedLoans(false), /loans of this type have not been computed/);
+    assert.throws(() => api.uncomputedLoans(true), /Type has no loan positions/);
+});
+
 test("only a selected external carrying Shared exposes the payload, including its fields", () => {
     assert.equal(api.crosses(false), false);
     assert.equal(api.crosses(true), true);

@@ -12,6 +12,7 @@ import { Definition } from "../../../src/core/storage/signature.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { Error, is, move, type owned } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
+import { Loans } from "../../../src/program/loans/positions.js";
 import { type Entry, External, Overload } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
@@ -147,3 +148,9 @@ function graph(expose: boolean, storage: boolean): boolean {
 
 export function recursiveStorage(): boolean { return graph(false, true); }
 export function crosses(expose: boolean): boolean { return graph(expose, false); }
+
+export function uncomputedLoans(readPositions: boolean): boolean {
+    const loans = new Loans();
+    const type = new Id<TypeRow>(0);
+    return readPositions ? loans.at(type).count() === 0 : loans.count(type) === 0;
+}

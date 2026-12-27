@@ -18,6 +18,17 @@
       ]
     },
     {
+      "rule": "A try block needs a catch or a finally.",
+      "cases": [
+        {
+          "name": "try-without-catch-or-finally",
+          "library": true,
+          "source": "function run(): void { try {} }",
+          "refused": [{"code": "SYN03", "at": "}", "start": 30, "end": 31, "expected": "CatchOrFinally"}]
+        }
+      ]
+    },
+    {
       "rule": "A using declaration needs an available binding name.",
       "cases": [
         {
