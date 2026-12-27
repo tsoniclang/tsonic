@@ -75,7 +75,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 - `forget`, at the normal end of a scope: its slots and their parts. An edge that leaves the scope does not touch them.
 - the order of arrival: see below.
 
-`Subjects` keeps the number of known parts below each subject, so a charge is made before the work and costs no walk itself.
+`Subjects` keeps the number of known parts below each subject, so a charge is made before the work and costs no walk itself. `Subjects` counts the known parts of a scope with the same additions, so `forget` can charge its slots and all their parts at once.
 
 A refused local declaration still binds the name. Locals records that declaration without a slot. A later read propagates the failed expression. A read before the declaration still gives LOCAL01.
 
