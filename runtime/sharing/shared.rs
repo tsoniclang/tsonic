@@ -157,6 +157,32 @@ mod tests {
     }
 
     #[test]
+    fn eight_workers_upgrade_and_update_one_locked_payload() {
+        let owner: Concurrent<_> = new(crate::mutex::new(0u8));
+        let weak = weaken(&owner);
+        let ready = &std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            for i in 0..8 {
+                let worker = weak.clone();
+                scope.spawn(move || {
+                    let held = upgrade(&worker).unwrap();
+                    ready.wait();
+                    // The upgraded claim keeps the mutex alive through unlock.
+                    let mut guard = crate::mutex::lock(unsafe { &*held.payload() }, "worker").unwrap();
+                    unsafe { *guard.payload_mut() |= 1 << i; }
+                    guard.release();
+                    held.release();
+                });
+            }
+        });
+        let guard = crate::mutex::lock(unsafe { &*owner.payload() }, "joined").unwrap();
+        assert_eq!(unsafe { *guard.payload() }, u8::MAX);
+        guard.release();
+        owner.release();
+        assert!(upgrade(&weak).is_none());
+    }
+
+    #[test]
     fn upgrade_races_with_last_release() {
         let owner: Concurrent<_> = new(42);
         let weak = weaken(&owner);
