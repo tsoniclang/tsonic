@@ -326,13 +326,11 @@ Use the fixed text verbatim and the shared pattern reader for dynamic
 errors. Each failing check records its checked body and operation,
 source path and one-based line and column. Keep these ids even for
 a hidden source line. Use the operation's own origin before placement.
-Direct throws such as checked overflow use `Fault.At(site,text)`.
-For a check inside a runtime method such as `Bounds.Below(i,n)`,
-mark its Fault as a check when creating it. Emit a CLR exception
-filter at the calling instruction. The filter fills that check's
-missing site once and returns false. It never handles the exception
-or changes the route. Build the site only on failure, before cleanup
-on that edge, without a thread variable or a stack trace. For
+Pass one constant site number last, as in `Bounds.Below(i,n,site)`.
+Every intermediate runtime call forwards it to its check. Direct
+throws and library checks use `Fault.At(site,text)`. Resolve the
+number to body, operation, path, line and column in the generated
+table only on failure. Use no filter or ambient state. For
 `try { xs[i] } finally { log() }` the fault still names the index
 check after log. Never stamp a supplied error from throw, an end,
 a callback, a later wait or a rethrow.
