@@ -25,7 +25,7 @@ function temporary(code: Verified, counts: Uint32Vector, slot: Id<Slot>): boolea
     return counts.at(slot.position) === 1 && isTemporary(code.body.rows.slots.at(slot));
 }
 
-function parameter(program: Program, code: Verified, copy: Copy): boolean {
+export function textParameter(program: Program, code: Verified, copy: Copy): boolean {
     const source: borrow<Place> = code.body.rows.places.at(copy.place);
     const input = source.root;
     if (copy.written || !is<Id<Slot>>(input) || source.steps.count !== 1) return false;
@@ -93,7 +93,7 @@ export function localViews(program: Program, code: Verified, counts: Uint32Vecto
             const item = code.body.rows.taken.at(code.body.rows.pool.at(op.inputs, 1));
             if (!is<Id<Slot>>(item) || !temporary(code, counts, item) || defs.at(item.position) === 0) continue;
             const copy: borrow<Operation> = code.body.rows.operations.at(new Id<OperationRow>(defs.at(item.position) - 1)).operation;
-            if (!is<Copy>(copy) || !parameter(program, code, copy)) continue;
+            if (!is<Copy>(copy) || !textParameter(program, code, copy)) continue;
             const empty = initial(code, counts, defs, list);
             if (empty === null) continue;
             result.replace(empty.position, 1);

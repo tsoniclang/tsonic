@@ -1,3 +1,4 @@
+import { textParameter } from "../frame/joined.js";
 import type { Operation } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -135,14 +136,25 @@ export function extension(tree: mut<Tree>, ending: Ending, program: Program, cod
     if (!is<Id<Slot>>(result) || !result.same(op.result)) return null;
     const left = code.body.rows.taken.at(code.body.rows.pool.at(op.parts, 0));
     if (!is<Id<Slot>>(left) || !left.same(first.result) || !clear(ending, code, block, i + 1)) return null;
-    const prefix = copies(tree, ending, program, code, new Block(block.first + 1, i - 1));
-    if (prefix === null) return null;
     const parts = new Run<Taken>(op.parts.first + 1, op.parts.count - 1);
     const right = code.body.rows.taken.at(code.body.rows.pool.at(parts, 0));
     const direct = parts.count === 1 && (is<Id<Slot>>(right)
         ? program.types.kind(code.body.rows.slots.at(right).type).same(kindString)
         : is<TextConstant>(program.rows.constants.at(right)));
-    const rest = direct ? taken(tree, ending.frame, program, right) : suffix(tree, ending, program, code, new Join(op.result, parts));
+    const second = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
+    // Join has no Call input. A reading parameter is stable throughout
+    // this invocation, even if the caller had to make a snapshot for it.
+    let borrowed: Id<Expression> | null = null;
+    if (direct && i === 2 && is<Copy>(second) && is<Id<Slot>>(right) && right.same(second.result) &&
+        once(ending, code, right) && textParameter(program, code, second)) {
+        const source = place(tree, ending.frame, program, code, new Access(second.place, false, false));
+        if (source === null) return null;
+        borrowed = tree.expressions.add(new Address(source, false, true));
+    }
+    const prefix = borrowed === null ? copies(tree, ending, program, code, new Block(block.first + 1, i - 1)) : new IdList<Statement>();
+    if (prefix === null) return null;
+    const rest = borrowed !== null ? borrowed : direct ? taken(tree, ending.frame, program, right)
+        : suffix(tree, ending, program, code, new Join(op.result, parts));
     if (rest === null) return null;
     const target = place(tree, ending.frame, program, code, new Access(write.place, true, false));
     if (target === null) return null;

@@ -314,3 +314,11 @@ export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.match(text, /\.field0\b/);
     assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.field0\b/);
 });
+
+test("a self append uses the old suffix even if the text must grow", () => {
+    const { project, diagnostic } = emit(`
+export function twice(s: string): string { let result = s; result += result; return result; }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /Clone::clone[^;]+;\s*tsonic_runtime::words::extend/);
+});

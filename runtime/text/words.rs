@@ -134,11 +134,17 @@ fn contextual_and_expanding_case() {
 }
 
 #[inline]
-pub fn extend(suffix: Text, target: &mut Text) { target.extend(suffix.as_str()); }
+pub fn extend(suffix: impl std::borrow::Borrow<Text>, target: &mut Text) {
+    target.extend(suffix.borrow().as_str());
+}
 
 #[test]
 fn suffix_can_share_the_old_allocation() {
     let mut value = Text::from("λ");
     extend(value.clone(), &mut value);
     assert_eq!(value.as_str(), "λλ");
+    let piece = Text::literal("δ");
+    extend(&piece, &mut value);
+    assert_eq!(value.as_str(), "λλδ");
+    assert_eq!(piece.as_str(), "δ");
 }

@@ -596,5 +596,5 @@ test("local and field appends reuse the prefix across completion edges", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/words::extend\(/g)?.length, 2);
-    assert.doesNotMatch(code, /tsonic_runtime::template/);
+    assert.doesNotMatch(code, /Clone::clone|tsonic_runtime::template/);
 });
