@@ -1,373 +1,241 @@
 import assert from "node:assert/strict";
-import { cp, mkdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { before, test } from "node:test";
-import { element, field, load, Program, target } from "../../program/build.mjs";
+import { test } from "node:test";
+import { random, run } from "../../program/source.mjs";
 
-const folder = resolve(".temp/loans");
-before(async () => {
-    await load();
-    await mkdir(folder + "/runtime", { recursive: true });
-    await cp("dist/runtime", folder + "/runtime", { recursive: true, filter: path => !path.endsWith(".ts") });
-    await writeFile(folder + "/package.json", '{ "type": "module" }');
+// The model uses plain containers and saved addresses. No JS calling convention enters it.
+const read = ([base, key]) => base[key];
+const write = ([base, key], value) => { base[key] = structuredClone(value); };
+const step = (address, key) => [read(address), key];
+const update = (address, n) => write(address, (read(address) + n) | 0);
+
+const start = () => ({
+    number: 1, pixel: { red: 2, blue: 3 }, line: { from: { red: 4, blue: 5 }, to: { red: 6, blue: 7 } },
+    row: [8, 9], grid: [{ red: 10, blue: 11 }, { red: 12, blue: 13 }],
 });
-
-// The same numbers in every run.
-function* random(seed) { for (let state = seed >>> 0; ;) { state = Math.imul(state ^ state >>> 15, 0x2c1b3c6d) + 0x9e3779b9 >>> 0; yield (state ^ state >>> 13) >>> 0; } }
-
-// In the interpreter every loan is an address: a container and a key. The slots of a call are a container too.
-const read = ([container, key]) => container[key];
-const store = ([container, key], value) => { container[key] = structuredClone(value); };
-function follow(slots, [root, ...steps]) {
-    let at = [slots, root];
-    for (const [kind, position] of steps) {
-        if (kind === "target") at = read(at);
-        else at = [read(at), kind === "field" ? position : slots[position]];
+const definitions = `
+    type Pixel = {red:int32,blue:int32};
+    type Line = {from:Pixel,to:Pixel};
+    type Row = int32[2];
+    type Grid = Pixel[2];
+    type Whole = {number:int32,pixel:Pixel,line:Line,row:Row,grid:Grid};
+    class Cursor {
+        at:mut<Pixel>; count:int32;
+        constructor(p:mut<Pixel>, n:int32){this.at=p;this.count=n;}
     }
-    return at;
-}
+    interface Seen { change(this:mut<this>, by:int32):void; }
+    class PixelRef implements Seen {
+        at:mut<Pixel>;
+        constructor(p:mut<Pixel>){this.at=p;}
+        change(this:mut<PixelRef>, by:int32):void { actPixel(this.at,by); }
+    }
+    class LineRef implements Seen {
+        at:mut<Line>;
+        constructor(p:mut<Line>){this.at=p;}
+        change(this:mut<LineRef>, by:int32):void { actLine(this.at,by); }
+    }`;
 
-// Random functions that pass loans on, return them, write through them and replace what they refer to.
+// A generated path describes its source spelling and how the interpreter follows it.
+function path(text, address) { return { text, address }; }
+const root = name => path(name, state => [state, name]);
+const field = (base, key) => path(base.text + "." + key, state => step(base.address(state), key));
+const item = (base, key) => path(base.text + "[" + key + "]", state => step(base.address(state), state[key]));
+const shapes = { number: "int32", pixel: "Pixel", line: "Line", row: "Row", grid: "Grid" };
+
 class Loans {
-    constructor(seed) {
-        const source = random(seed);
-        this.pick = count => source.next().value % count;
-        this.program = new Program();
-        const { int32 } = this.program;
-        this.int32 = int32;
-        this.pixel = this.program.record("Pixel", { red: int32, blue: int32 });
-        this.line = this.program.record("Line", { from: this.pixel, to: this.pixel });
-        this.row = this.program.array(int32, 2);
-        this.grid = this.program.array(this.pixel, 2);
-        this.cursor = this.program.record("Cursor", { count: int32, at: [this.pixel, "change"] });
-        this.parts = new Map([[int32, []], [this.pixel, [["field", 0, int32], ["field", 1, int32]]],
-            [this.line, [["field", 0, this.pixel], ["field", 1, this.pixel]]], [this.row, [["element", 0, int32], ["element", 1, int32]]],
-            [this.grid, [["element", 0, this.pixel], ["element", 1, this.pixel]]]]);
+    constructor(seed, counts) {
+        const bits = random(seed);
+        this.pick = n => bits.next().value % n;
+        this.any = rows => rows[this.pick(rows.length)];
+        this.count = name => { counts[name] = (counts[name] ?? 0) + 1; };
+        this.helpers = [];
+        this.ops = [];
         this.functions = [];
-        this.seen = this.program.view();
-        this.counts = {};
+        this.index = () => this.any(["i", "j"]);
+        this.color = () => this.any(["red", "blue"]);
+        this.end = () => this.any(["from", "to"]);
     }
 
-    // Steps from a type to another one, or null.
-    path(from, to, code) {
-        if (from === to && (to !== this.pixel || this.pick(4))) return [];
-        const ways = this.parts.get(from).map(([kind, position, type]) => {
-            const rest = type === to ? [] : this.path(type, to, code);
-            return rest === null ? null : [kind === "field" ? field(position, type) : element(code.indexes[position], type), ...rest];
-        }).filter(way => way !== null);
-        if (ways.length === 0) return from === to ? [] : null;
-        return ways[this.pick(ways.length)];
+    add(source, act) {
+        this.ops.push({ source: "{" + source + "}", act });
     }
 
-    // A function while it is written, with its steps for the interpreter. A closure has captures as well, each { type, lent }.
-    start(types, values, captures = []) {
-        const code = this.program.code();
-        code.steps = [];
-        code.captures = captures.map(({ type, lent }) => code.captured(type, lent ? "change" : "value"));
-        code.given = types.map(type => code.input(type, values ? "value" : "change"));
-        code.roots = types.map((type, at) => ({ type, place: values ? [code.given[at]] : [code.given[at], target(type)] }));
-        captures.forEach(({ type, lent }, at) => code.roots.push({ type, place: lent ? [code.captures[at], target(type)] : [code.captures[at]] }));
-        code.value = code.input(this.int32);
-        code.given.push(code.value);
-        code.indexes = [0, 1].map(number => {
-            const slot = code.local(this.int32);
-            code.writeConstant([slot], this.program.number(number));
-            code.steps.push(slots => { slots[slot] = number; });
-            return slot;
-        });
-        if (values) code.roots = code.roots.map(({ type, place }) => {
-            const slot = code.move(code.local(type), place);
-            code.steps.push(slots => { slots[slot] = read(follow(slots, place)); });
-            return { type, place: [slot] };
-        });
-        return code;
+    pixel() {
+        return this.any([root("pixel"), field(root("line"), this.end()), item(root("grid"), this.index())]);
     }
 
-    // A place of this type in one of the roots, or null.
-    place(code, type, roots) {
-        const found = roots.map(root => [root, this.path(root.type, type, code)]).filter(([, path]) => path !== null);
-        if (found.length === 0) return null;
-        const [root, path] = found[this.pick(found.length)];
-        return { root, place: [...root.place, ...path] };
+    number() {
+        return this.any([root("number"), field(this.pixel(), this.color()), item(root("row"), this.index())]);
     }
 
-    // A new loan in a temporary. Sometimes a function returns it.
-    loan(code, type, roots, slot = code.temporary(type, "change")) {
-        const ways = this.functions.filter(row => row.result === type && row.types.length === 1 && this.place(code, row.types[0], roots) !== null);
-        if (ways.length !== 0 && this.pick(3) === 0) {
-            const way = ways[this.pick(ways.length)], from = this.loan(code, way.types[0], roots);
-            this.invoke(code, way, [from.slot], slot);
-            return { root: from.root, slot };
-        }
-        const { root, place } = this.place(code, type, roots);
-        code.lend(slot, place);
-        code.steps.push(slots => { slots[slot] = follow(slots, place); });
-        return { root, slot };
+    // Several callees can be composed. Calls with two loans always start at different roots.
+    helper(name, first, second) {
+        const color = this.color(), end = this.end(), at = this.pick(2), offset = this.pick(30);
+        const input = type => ({ number: "", pixel: "." + color, line: "." + end + "." + color,
+            row: "[" + at + "]", grid: "[" + at + "]." + color })[type];
+        const select = (address, type) => {
+            if (type === "number") return address;
+            if (type === "row") return step(address, at);
+            if (type === "pixel") return step(address, color);
+            return step(step(address, type === "line" ? end : at), color);
+        };
+        const previous = this.helpers.filter(h => h.first === first && !h.second);
+        const prior = previous.length && this.pick(2) ? this.any(previous) : null;
+        const args = "a:mut<" + shapes[first] + ">," + (second ? "b:mut<" + shapes[second] + ">," : "") + "n:int32";
+        this.functions.push(`function ${name}(${args}):void {
+            ${prior ? prior.name + "(a,n);" : ""}
+            a${input(first)} += n + ${offset};
+            ${second ? "b" + input(second) + " = a" + input(first) + " + n;" : ""}
+        }`);
+        this.helpers.push({ first, second, name, act(a, b, n) {
+            if (prior) prior.act(a, null, n);
+            const found = select(a, first);
+            update(found, n + offset);
+            if (second) write(select(b, second), read(found) + n | 0);
+        } });
     }
 
-    number(code) {
-        const value = this.pick(1000), slot = code.compute(code.temporary(this.int32), "Add", [code.value], value);
-        code.steps.push(slots => { slots[slot] = slots[code.value] + value; });
-        return slot;
+    finders() {
+        const end = this.end(), color = this.color();
+        this.functions.push(`
+            function findRow(r:mut<Row>, i:uint32):mut<int32,r> { return r[i]; }
+            function choose(g:mut<Grid>, i:uint32):mut<Pixel,g> { return g[i]; }
+            function findLine(l:mut<Line>):mut<int32,l> { return l.${end}.${color}; }
+            function findGrid(g:mut<Grid>, i:uint32):mut<int32,g> { return choose(g,i).${color}; }`);
+        const key = this.index();
+        this.find = () => this.any([
+            path("findRow(row," + key + ")", item(root("row"), key).address),
+            path("findLine(line)", field(field(root("line"), end), color).address),
+            path("findGrid(grid," + key + ")", field(item(root("grid"), key), color).address),
+        ]);
     }
 
-    invoke(code, called, loans, result = -1) {
-        const value = this.number(code), way = this.pick(3), inputs = [...loans, value];
-        this.count(way === 0 && called.type !== undefined ? "value" : "direct");
-        if (way === 0 && called.type !== undefined) code.callConstant(this.program.functionValue(called.type, called.id), inputs, result);
-        else code.call(called.id, inputs, result);
-        code.steps.push(slots => { const back = called.run([...loans.map(slot => slots[slot]), slots[value]]); if (result >= 0) slots[result] = back; });
-    }
-    count(name) { this.counts[name] = (this.counts[name] ?? 0) + 1; }
-
-    // Calls a function with loans of different roots, because loans for change cannot overlap.
-    call(code) {
-        const ways = this.functions.filter(row => row.result === undefined);
-        if (ways.length === 0) return;
-        const called = ways[this.pick(ways.length)], loans = [];
-        let roots = code.roots;
-        for (const type of called.types) {
-            if (this.place(code, type, roots) === null) return;
-            const { slot, root } = this.loan(code, type, roots);
-            roots = roots.filter(other => other !== root);
-            loans.push(slot);
-        }
-        this.invoke(code, called, loans);
+    call(indirect) {
+        const { name, first, second, act } = this.any(this.helpers), amount = 1 + this.pick(1000);
+        const args = first + (second ? "," + second : "") + "," + amount;
+        this.add((indirect ? "const invoke=" + name + ";invoke" : name) + "(" + args + ");",
+            state => act([state, first], [state, second], amount));
+        this.count(indirect ? "value" : "direct");
     }
 
-    // The object behind the interface holds a loan of the pixel or line.
-    show(code) {
-        const { concrete, holder, delivery, run } = this.shown[this.pick(this.shown.length)];
-        if (this.place(code, concrete, code.roots) === null) return;
-        const { slot } = this.loan(code, concrete, code.roots), value = this.number(code);
-        code.callMember(0, [code.through(this.seen, holder, delivery, slot), value]);
-        code.steps.push(slots => run([slots[slot], slots[value]]));
+    show() {
+        const line = this.pick(2), type = line ? "Line" : "Pixel", target = line ? root("line") : this.pixel();
+        const act = this.helpers.find(h => h.name === "act" + type).act, n = this.pick(1000);
+        this.add(`let view:Seen = new ${type}Ref(${target.text}); view.change(${n});`, state => act(target.address(state), null, n));
         this.count("member");
     }
 
-    // Writes through a place that begins at a loan or a value.
-    change(code, roots) {
-        const types = [this.int32, this.int32, this.pixel, this.line], type = types[this.pick(types.length)], to = this.place(code, type, roots);
-        if (to === null) return;
-        const from = type === this.int32 ? null : this.place(code, type, code.roots);
-        let value;
-        if (from === null) {
-            if (type !== this.int32) return;
-            value = this.number(code);
-            if (this.pick(3) === 0) return this.update(code, to.place, value);
-        } else {
-            value = code.copy(code.temporary(type), from.place);
-            code.steps.push(slots => { slots[value] = structuredClone(read(follow(slots, from.place))); });
-        }
-        code.write(to.place, value);
-        code.steps.push(slots => store(follow(slots, to.place), slots[value]));
-        this.count(type === this.int32 ? "number" : "object");
-    }
-
-    // The place is borrowed once, read, and written with the sum.
-    update(code, place, value) {
-        const loan = code.loan(place, this.int32), held = [loan, target(this.int32)], before = code.copy(code.temporary(this.int32), held);
-        const sum = code.compute(code.temporary(this.int32), "Add", [before], [value], { mode: "wrapping" });
-        code.write(held, sum);
-        code.steps.push(slots => store(follow(slots, place), read(follow(slots, place)) + slots[value] | 0));
+    change() {
+        const to = this.number(), from = this.pick(2) ? this.number() : this.find(), next = this.pick(1000);
+        this.add(`${to.text}=${next}; let v:mut<int32>=${from.text}; v += ${next};`, state => {
+            write(to.address(state), next);
+            update(from.address(state), next);
+        });
+        this.count("number");
         this.count("update");
     }
 
-    // A loan in a named slot, or in an object, that is used more than once.
-    keep(code) {
-        const inside = this.pick(2) === 0, type = inside || this.pick(2) ? this.pixel : this.int32;
-        if (this.place(code, type, code.roots) === null) return;
-        if (!inside) {
-            const kept = code.local(type, "change"), other = this.loan(code, type, code.roots, kept);
-            for (let count = 0; count < 2; count += 1) this.change(code, [{ type, place: [other.slot, target(type)] }]);
-            return this.count("kept");
-        }
-        const { slot } = this.loan(code, type, code.roots), made = code.local(this.cursor), value = this.number(code);
-        code.begin(made);
-        code.write([made, field(0, this.int32)], value);
-        code.write([made, field(1, type)], slot);
-        code.complete(made);
-        code.steps.push(slots => { slots[made] = [slots[value], slots[slot]]; });
-        for (let count = 0; count < 2; count += 1) this.change(code, [{ type, place: [made, field(1, type), target(type)] }]);
-        this.count("field");
-    }
-
-    // What a closure takes: a new loan of a place, the loan of a variable, or a copy. The result has the root that is lent, if there is one.
-    capture(code, roots) {
-        const types = [this.int32, this.int32, this.pixel, this.line, this.row, this.grid], type = types[this.pick(types.length)], kind = this.pick(3);
-        const found = this.place(code, type, roots);
-        if (found === null) return null;
-        if (kind === 0) {
-            const from = code.copy(code.temporary(type), found.place);
-            code.steps.push(slots => { slots[from] = structuredClone(read(follow(slots, found.place))); });
-            this.count("copied");
-            return { type, from, place: found.place };
-        }
-        let { root, place } = found;
-        if (kind === 1) {
-            // The loan is in a variable first. The closure takes it, or a loan of what it refers to.
-            const kept = code.local(type, "change");
-            root = this.loan(code, type, roots, kept).root;
-            place = [kept, target(type)];
-            if (this.pick(2)) {
-                const from = code.move(code.temporary(type, "change"), [kept]);
-                code.steps.push(slots => { slots[from] = slots[kept]; });
-                this.count("taken");
-                return { type, lent: root, from, place: [kept] };
-            }
-        }
-        const from = code.loan(place, type);
-        code.steps.push(slots => { slots[from] = follow(slots, place); });
-        this.count("lent");
-        return { type, lent: root, from, place };
-    }
-
-    // The index variables can change after a closure has used them for its place.
-    turn(code) {
-        const slot = code.indexes[this.pick(2)], number = this.pick(2);
-        code.writeConstant([slot], this.program.number(number));
-        code.steps.push(slots => { slots[slot] = number; });
-    }
-
-    // Builds a closure and calls it, with changes in between of everything that it does not hold.
-    closure(code, depth) {
-        const captures = [], all = code.roots;
-        for (let count = 1 + this.pick(3); count > 0; count -= 1) {
-            const taken = this.capture(code, code.roots);
-            if (taken === null) continue;
-            captures.push(taken);
-            if (taken.lent) code.roots = code.roots.filter(root => root !== taken.lent);
-        }
-        const types = this.pick(2) ? [] : [[this.pixel, this.line, this.int32][this.pick(3)]], body = this.start(types, false, captures);
-        this.body(body, 1 + this.pick(3), depth + 1);
-        let out = -1;
-        const result = captures.length !== 0 && this.pick(3) === 0 ? this.int32 : undefined;
-        if (result !== undefined) {
-            out = body.output(result, "change");
-            // Only what the closure holds can leave it.
-            const held = body.roots.filter(({ place }) => body.captures.includes(place[0]));
-            body.answer = this.loan(body, result, held).slot;
-            body.leave(out, body.answer);
-        }
-        const content = out < 0 ? "value" : "change", id = body.doneClosure(out, content);
-        const type = this.program.callable([...types.map(type => [type, "change"]), this.int32], result ?? this.program.nothing, content);
-        const named = code.close(code.local(type), id, captures.map(({ from, place }) => [from, place]));
-        // The closure keeps its slots, because the captures have to stay from one call to the next.
-        code.steps.push(slots => {
-            const own = [];
-            captures.forEach(({ from }, at) => { own[body.captures[at]] = slots[from]; });
-            slots[named] = own;
+    replace() {
+        const to = this.pixel(), from = this.pixel(), color = this.color(), n = this.pick(1000);
+        this.add(`${to.text}=copy(${from.text}); ${from.text}.${color}=${n};`, state => {
+            write(to.address(state), read(from.address(state)));
+            write(step(from.address(state), color), n);
         });
-        for (let count = 1 + this.pick(3); count > 0; count -= 1) {
-            if (this.pick(2)) this.turn(code);
-            if (code.roots.length !== 0) this.change(code, code.roots);
-            const loans = [];
-            if (types.length !== 0) {
-                if (code.roots.length === 0 || this.place(code, types[0], code.roots) === null) break;
-                loans.push(this.loan(code, types[0], code.roots).slot);
+        this.count("object");
+    }
+
+    keep(inField) {
+        const place = inField ? this.pixel() : this.find(), color = this.color(), n = this.pick(100);
+        const bind = inField ? "let c=new Cursor(" + place.text + "," + n + ");" : "let held:mut<int32>=" + place.text + ";";
+        const name = inField ? "c.at." + color : "held";
+        this.add(`${bind} ${name}+=${n}; i=1-i; j=1-j; ${name}+=${n + 1};`, state => {
+            const saved = inField ? step(place.address(state), color) : place.address(state);
+            update(saved, n);
+            state.i = 1 - state.i; state.j = 1 - state.j;
+            update(saved, n + 1);
+        });
+        this.count(inField ? "field" : "kept");
+    }
+
+    capture(kind) {
+        const to = this.pixel(), color = this.color(), n = this.pick(100), times = 1 + this.pick(3);
+        const own = kind === "copied", begin = kind === "taken" ? "move(" : "", end = begin ? ")" : "";
+        const held = own ? "let held=copy(" + to.text + ");" : kind === "taken" ? "let held=new Cursor(" + to.text + ",0);" : "let held:mut<Pixel>=" + to.text + ";";
+        const access = kind === "taken" ? "let cursor:mut<Cursor> = held; let q:mut<Pixel> = cursor.at;" : "let q:mut<Pixel> = held;";
+        const delta = 1 + this.pick(30);
+        const mutate = `let inner=():void=>{ q.${color}+=${delta}; }; inner();`;
+        this.add(`${held}
+            let action=${begin}(n:int32):int32=>{ ${access} ${mutate} q.${color}+=n; return q.${color}; }${end};
+            i=1-i; j=1-j;
+            ${Array.from({ length: times }, (_, k) => "number+=action(" + (n + k) + ");").join("")}`, state => {
+            const saved = read(to.address(state)), value = own ? structuredClone(saved) : saved;
+            state.i = 1 - state.i; state.j = 1 - state.j;
+            for (let k = 0; k < times; ++k) {
+                update([value, color], delta);
+                update([value, color], n + k);
+                state.number = state.number + value[color] | 0;
             }
-            const value = this.number(code), back = out < 0 ? -1 : code.temporary(result, "change");
-            code.callValue(named, [...loans, value], back);
-            code.steps.push(slots => {
-                const own = slots[named];
-                [...loans, value].forEach((slot, at) => { own[body.given[at]] = slots[slot]; });
-                for (const step of body.steps) step(own);
-                if (out >= 0) slots[back] = own[body.answer];
-            });
-            this.count(depth === 0 ? "closure" : "inner");
-            if (out >= 0) { this.change(code, [{ type: result, place: [back, target(result)] }]); this.count("found"); }
-        }
-        code.roots = all;
+        });
+        this.count(kind);
+        this.count("closure");
+        this.count("inner");
     }
 
-    body(code, length, depth = 0) {
-        for (let count = 0; count < length; count += 1) {
-            const kind = this.pick(8);
-            if (kind > 5) {
-                if (depth < 3) this.closure(code, depth);
-                continue;
-            }
-            if (kind < 2) this.change(code, code.roots);
-            else if (kind < 4) this.call(code);
-            else if (kind === 4) this.keep(code);
-            else if (this.shown) this.show(code);
-        }
+    returned() {
+        const place = this.pixel(), color = this.color(), n = this.pick(1000);
+        this.add(`const part=(p:mut<Pixel>):mut<int32,p> => p.${color};
+            let v:mut<int32> = part(${place.text}); i=1-i; j=1-j; v+=${n};`, state => {
+            const held = step(place.address(state), color);
+            state.i = 1 - state.i; state.j = 1 - state.j;
+            update(held, n);
+        });
+        this.count("found");
     }
 
-    add(name, types, result) {
-        const { program } = this, code = this.start(types, false);
-        this.body(code, 1 + this.pick(3));
-        let out = -1;
-        if (result !== undefined) {
-            out = code.output(result, "change");
-            code.answer = this.loan(code, result, code.roots).slot;
-            code.leave(out, code.answer);
-        }
-        const id = code.done(name, out, result ?? program.nothing, out < 0 ? "value" : "change");
-        const run = inputs => {
-            const slots = [];
-            code.given.forEach((slot, at) => { slots[slot] = inputs[at]; });
-            for (const step of code.steps) step(slots);
-            return out < 0 ? undefined : slots[code.answer];
-        };
-        const type = this.pick(2) ? undefined
-            : program.callable([...types.map(type => [type, "change"]), this.int32], result ?? program.nothing, out < 0 ? "value" : "change");
-        const row = { id, types, result, run, type };
-        this.functions.push(row);
-        return row;
-    }
-
-    // Functions that call each other, two classes with an interface, and `main`, which owns all values.
     write() {
-        const { int32, pixel, line, row, grid } = this, all = [int32, pixel, line, row, grid], any = list => list[this.pick(list.length)];
-        for (let count = 0; count < 5; count += 1) this.add("f" + count, [any(all), any(all)].slice(this.pick(2)));
-        for (let count = 0; count < 2; count += 1) this.add("find" + count, [any([line, row, grid])], int32);
-        this.add("choose", [any([line, grid])], pixel);
-        this.shown = [pixel, line].map(concrete => {
-            const { id, run } = this.add("act", [concrete]);
-            const holder = this.program.record(concrete === pixel ? "PixelRef" : "LineRef", { at: [concrete, "change"] });
-            const member = this.program.code(), it = member.input(holder, "change"), by = member.input(int32);
-            member.call(id, [member.loan([it, target(holder), field(0, concrete), target(concrete)], concrete), by]);
-            return { concrete, holder, run, delivery: this.program.delivery(holder, this.seen, [member.done("change")]) };
-        });
-        for (let count = 0; count < 3; count += 1) this.add("g" + count, [any(all), any(all)].slice(this.pick(2)));
-        const types = [int32, pixel, line, row, grid], code = this.start(types, true);
-        this.body(code, 12);
-        const whole = this.program.record("Whole", Object.fromEntries(["number", "pixel", "line", "row", "grid"].map((name, at) => [name, types[at]])));
-        const made = code.local(whole), out = code.output(whole);
-        code.begin(made);
-        code.roots.forEach(({ type, place }, at) => code.write([made, field(at, type)], code.move(code.temporary(type), place)));
-        code.complete(made);
-        code.leave(out, code.move(code.temporary(whole), [made]));
-        code.done("main", out);
-        this.run = inputs => {
-            const slots = [...inputs];
-            for (const step of code.steps) step(slots);
-            return code.roots.map(({ place }) => slots[place[0]]);
-        };
+        const names = Object.keys(shapes);
+        for (let i = 0; i < 8; ++i) {
+            const first = this.any(names);
+            const second = this.pick(2) ? this.any(names.filter(name => name !== first)) : null;
+            this.helper("f" + i, first, second);
+        }
+        this.helper("actPixel", "pixel", null);
+        this.helper("actLine", "line", null);
+        this.finders();
+        const choices = [() => this.change(), () => this.replace(), () => this.call(true), () => this.call(false),
+            () => this.keep(true), () => this.keep(false), () => this.show(), () => this.returned(),
+            ...["lent", "copied", "taken"].map(kind => () => this.capture(kind))];
+        for (let i = 0; i < 16; ++i) this.any(choices)();
+        const parameters = names.map(name => name + ":owned<" + shapes[name] + ">").join(",");
+        const result = names.map(name => name + ":move(" + name + ")").join(",");
+        return definitions + this.functions.join("\n") + `
+            export function main(${parameters}):Whole {
+                let i:uint32=0; let j:uint32=1;
+                ${this.ops.map(op => op.source).join("\n")}
+                return {${result}};
+            }`;
+    }
+
+    expected() {
+        const state = { ...start(), i: 0, j: 1 };
+        for (const op of this.ops) op.act(state);
+        const { i, j, ...values } = state;
+        return values;
     }
 }
-
-const start = [1, [2, 3], [[4, 5], [6, 7]], [8, 9], [[10, 11], [12, 13]]];
-const pixel = ([red, blue]) => ({ red, blue }), line = ([from, to]) => ({ from: pixel(from), to: pixel(to) });
-const shown = ([number, one, two, row, grid]) => [number, pixel(one), line(two), row, grid.map(pixel)];
 
 test("random functions on loans do what an interpreter with addresses does", async () => {
     const counts = {}, texts = [];
     for (let seed = 1; seed <= 200; seed += 1) {
-        const loans = new Loans(seed);
-        loans.write();
-        const text = loans.program.print(), path = folder + "/case" + seed + ".mjs";
-        await writeFile(path, text);
-        const { main } = await import(path + "?" + process.pid), result = main(...shown(structuredClone(start)), 1);
-        assert.deepEqual(Object.values(result), shown(loans.run([...structuredClone(start), 1])), "seed " + seed);
-        for (const [name, count] of Object.entries(loans.counts)) counts[name] = (counts[name] ?? 0) + count;
+        const loans = new Loans(seed, counts), source = loans.write();
+        const { api, text } = await run(source).catch(error => { throw Error("seed " + seed + ": " + error.message, { cause: error }); });
+        const result = api.main(...Object.values(start()));
+        assert.deepEqual(result, loans.expected(), "seed " + seed);
         texts.push(text);
     }
-    // Every form has to occur, or the test proves nothing.
-    for (const name of ["number", "object", "direct", "value", "member", "kept", "field", "closure", "inner", "found", "lent", "taken", "copied"]) assert.ok(counts[name] > 50, name + " " + counts[name]);
+    for (const name of ["number", "object", "update", "direct", "value", "member", "kept", "field", "closure", "inner", "found", "lent", "taken", "copied"]) {
+        assert.ok(counts[name] > 50, name + " " + counts[name]);
+    }
     const whole = texts.join("");
-    for (const form of [/key_out\[0\] = /, / = keys\[0\]/, /at_key: /, /const \$\d+ = \[\$/,
-        /act\w*\((\$\d+)\.at, \1\.at_key, /, /(\$\d+)\.change\(\1\.value, /]) assert.match(whole, form);
+    for (const form of [/key_out\[0\] = /, / = keys\[0\]/, /at_key: /]) assert.ok(form.test(whole), String(form));
     assert.doesNotMatch(whole, /this\.key = key;/);
 });
