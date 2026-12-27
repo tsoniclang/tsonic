@@ -66,6 +66,27 @@
           "calls": [{ "call": "run", "with": [], "gives": 31 }]
         },
         {
+          "name": "a-rest-writes-to-a-field",
+          "source": [
+            "export function listRest(): int32 {",
+            "    let a: { xs: int32[] } = { xs: [] };",
+            "    [...a.xs] = [1, 2, 3];",
+            "    return a.xs[0];",
+            "}",
+            "export function recordRest(): int32 {",
+            "    let a = { n: 0, rest: { b: 0 } };",
+            "    ({ a: a.n, ...a.rest } = { a: 2, b: 3 });",
+            "    return a.n * 10 + a.rest.b;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["listRest", "recordRest"],
+          "calls": [
+            { "call": "listRest", "with": [], "gives": 1 },
+            { "call": "recordRest", "with": [], "gives": 23 }
+          ]
+        },
+        {
           "name": "a-rest-with-names-again",
           "source": [
             "function make(): { a: int32, b: int32, c: int32 } { return { a: 1, b: 2, c: 3 }; }",

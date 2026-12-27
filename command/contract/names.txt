@@ -353,3 +353,24 @@ export function one(): int32 { return 1; }
 $ check
 ! packages/words/tsonic.json:1:50 SET03 There is no file for the module secret.ts.
 = 1
+
+== omit an extra field before spreading an owned record
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {
+    const a = { x: 1, extra: 2 };
+    const b: { x: int32 } = { ...a };
+}
+$ check
+! src/main.ts:3:34 RECORD01 "extra" The record has a missing, extra or repeated field. To omit a field from an owned source, write const { extra, ...others } = move(a) and spread others.
+= 1
+-- src/main.ts
+export function main(): void {
+    const a = { x: 1, extra: 2 };
+    const { extra, ...others } = move(a);
+    const b: { x: int32 } = { ...others };
+}
+$ check
+> Checked 1 modules
+= 0
