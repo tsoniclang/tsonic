@@ -16,8 +16,8 @@ before acquiring any ref for its result.
 
 | Folder | Files |
 | --- | --- |
-| `src/runtime/async/` | `Loop.cs` owns the dispatch thread and ready work, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Host.cs` exposes the managed dispatcher scope, `Publication.cs` converts task results on the dispatcher, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
-| `src/runtime/sharing/` | `Shared.cs` manages strong and weak counts, `Atomic.cs` implements loads and stores, `Mutex.cs` owns lock and guard, `Entry.cs` starts and ends a worker, `Uncaught.cs` runs the thread's error hook. |
+| `src/runtime/async/` | `Loop.cs` owns the dispatch thread, ready work and error hooks, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Closed.cs` carries interruption, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Imports.cs` converts their answers, `Host.cs` exposes the managed dispatcher scope, `Publication.cs` converts task results on the dispatcher, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
+| `src/runtime/sharing/` | `Shared.cs` manages strong and weak handles, `Block.cs` owns their cell, `Count.cs` changes the counts, `Atomic.cs` implements loads and stores, `Mutex.cs` owns lock and guard, `Entry.cs` starts and ends a worker, `Uncaught.cs` prints an unhandled error. |
 
 ## 2. The frame
 
@@ -55,8 +55,9 @@ scalars, jobs and ErrorValue even in a body needing that block. Protect
 any root lent as an address, including a capture, a support or an origin
 of a live loan. A ref confined to one segment may stay a CLR ref.
 For `next + join(box, await tick())` keep the actual box and the loan
-stable. Leave next and the wait result to the CLR. Test both the storage
-and the sum. A pending exception stays on the execution object. Keep
+stable. Leave next and the wait result to the CLR. In `if (p) add(n,
+await move(t))` the same cell for n serves both paths. Test the storage
+and both results. A pending exception stays on the execution object. Keep
 language error text through the last use. Free the block after the final cleanup.
 
 ## 3. Tasks
@@ -235,8 +236,8 @@ Do not infer a close bit by scanning loops or catching every exception.
 
 Before first request use the `Start.closed` route, including on failure.
 `it.Dispose()` ends pending inputs exactly once without starting the body.
-Use part 24 `state` for progress and inputEnd. For Unknown read the
-actual cursor state. A request transfers the unopened parameters once.
+Use the actual cursor state for progress as in part 24 §3, State.
+A request transfers the unopened parameters once.
 
 A move transfers the cursor holding the actual registration. For
 `const s=produce(x)`, `s.Close();` ends a held input even before Request.
