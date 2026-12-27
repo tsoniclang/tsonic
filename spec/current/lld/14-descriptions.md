@@ -41,7 +41,7 @@ The shared request carries no reader budget.
 - A **subject** is the part of a declaration that a fact is about: the whole, the receiver, an input, a type parameter, the result. Two `mut` inputs have two rows.
 - A function or a class with a body is no description. It is IN10 with the field `declaration`.
 - The text of a module is the list of its declarations. The compiler puts it together and so knows the place of each id. It needs no second parser.
-- A row that is double, that names an unknown id, or that contradicts another row is IN10.
+- A row that is double, that names an unknown id, or that contradicts another row is IN10. For `whole` and `receiver`, check position zero before comparing statements. No second position can hide a contradiction.
 - A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler does not get it. `Program` has the id of the operation, and the backend finds the link by it ([interface](11-interface.md)).
 
 **Identity of a library** is the installed instance and not its name. If `a` uses `p` 1 and `b` uses `p` 2, these are two libraries with different types. The output has to load the right one for each. A target that cannot guarantee this for its output refuses the program.
@@ -337,7 +337,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 **Inside**
 
 1. *Collecting the answer.* `project/input-data` keeps the rows as they come. The first `describeModule` ends collecting: a later `wantedModules` or a new source is IN10. The answer is admitted once, by `checkSource`.
-2. *Items.* `source/items` has one row for each id: its name, native name, module and statements. An id that comes twice is IN10. The rows do not move. Later stages refer to them with `ItemId`.
+2. *Items.* `source/items` has one row for each id: its name, native name, module and statements. A second use of an id to declare or omit is IN10. The rows keep their positions. A declaration leads to its row through `Items.placed`.
 3. *Text.* `project/descriptions` makes one source for each described module:
 
         export declare function statSync(path: string): Stats;
@@ -345,7 +345,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
         export { Stats as FileStats } from "…";          // a passOn
 
     The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
-4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. An item with no declaration or with two is IN10. So is a declaration in a described module without an item.
+4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. In a description, match the form in [part 11](11-interface.md) too. A class or interface needs `declareType`, each member its own `declareMember`. An alias, constant or interface head takes no facts. An interface requirement allows only the whole text condition of section 4. A mismatch or missing pairing is IN10.
 5. *Contract.* When the signature of an operation is formed, `signatures/inputs/external` makes its contract from the statements, once. The contract is a row beside the header. No stage after this one sees a statement. When a signature with type parameters is applied, `signatures/headers/applied` closes the contract with it.
 6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id, the native name and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
 
