@@ -85,6 +85,8 @@ The names that are exported are in `compiler/target.d.ts` and in the declaration
 | `dist/start.mjs` | `startModule` in `project/start` enables source maps, imports `main` and calls it. `bin` in `package.json` names it. |
 | `dist/index.js`, `index.d.ts` | the functions of the interface under their names, from the modules that `manifest.json` names |
 
+The package index reads the manifest, re-exports Direct functions unchanged, passes its own argument slot and key for a Location builder in first position, and rejects a Location result or any other unsupported convention.
+
 The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
 `scripts/project.mjs` builds an in-memory project, handles compiler questions and function rules, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md)).
