@@ -43,7 +43,7 @@ arguments and two parameters, the element type and a comptime uint32
 extent. A storage access has at least one data argument. An atomic method
 uses the first element type of its receiver. An optional `deviceRole` identifies a test of a feature
 (`has`), a literal error (`fail`), synchronization of the group (`barrier`),
-a separate static allocation at each source site (`shared`), an atomic operation on the selected element type (`atomic`), or access through the first data argument (`read`, `write`, `cells`).
+a separate static allocation at each source site (`shared`), an atomic operation on the selected element type (`atomic` or `atomicBits`), or access through the first data argument (`read`, `write`, `cells`).
 `devicePlace` requests the site of an operation that checks its inputs.
 `deviceFeature` names a feature required by a native call or the use of a native type. A native type
 marked `device` has a device representation. With `encoded` its host
@@ -61,19 +61,24 @@ more than one call. Only demanded function inputs are static. For example in
 of f. The environment of f supplies values, never a function pointer. Two calls
 with the same function and different numbers share code and pass different
 values. A choice of function that depends on runtime data gives KERNEL03.
+A public entry has no caller-supplied static bindings. Check it with the
+empty environment even if a call inside the program supplies a known function.
 
 A device instance key consists of the closed body id (hence the instance key
 with all type, value and quotation arguments, or the closure of that instance),
-the ordered bindings of static functions and the answers to device tests in
-force. A device instance has its own identity in the device table. The CPU
+and the ordered bindings of static functions. The instance has its own
+identity in the device table. The answers to device tests in force select
+a variant at launch. They do not duplicate the checked body or its instance. The CPU
 instance of that same body never has the extra position input or device checks.
 Intern the key before visiting calls. A call edge names the operation and the
 selected instance. Keep the site of the caller when following an edge.
 
-A launch is keyed by the host body, operation and static bindings. It records
+A launch is keyed by the host instance (body and static bindings), operation
+and receiver-inclusive input position. It records
 the native input, the entry device instance, capture sources in order, their
-types and access, the reachable device instances, the sites that can report
-an error, and features for each selected branch. The body and operation rows
+types and access, the reachable device instances and features for each
+selected branch. An error site is the origin of the reached operation in
+its verified body. The body and operation rows
 are shared with verification. Host reach excludes a function used only by a
 launch. A separate ordinary use still contributes its host reach.
 
@@ -234,6 +239,8 @@ write under a varying choice can vary even when it writes a constant.
 For `Advance` with `Element`, exhaustion depends on the extent. An array's
 extent is fixed by its type even if its elements vary. A slice can vary in
 length. Its exhaustion can change how often the group reaches a barrier.
+A slice counts as varying as a whole when its data varies, even with
+constant endpoints. Iterate over the array itself in that case.
 A choice affects both arms. Control rejoins after the choice unless a path
 can leave it early. A return can exclude later operations of that invocation.
 A continue can exclude the rest of that loop body. A break or return can
