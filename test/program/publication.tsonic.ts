@@ -9,6 +9,7 @@ import { Definition } from "../../src/core/storage/signature.js";
 import { Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { move } from "../../src/platform/core.js";
 import { createList } from "../../src/platform/list.js";
+import type { Program } from "../../src/program/rows/program.js";
 import { validateProgram } from "../../src/program/assembly/validation.js";
 import { External, Overload } from "../../src/program/rows/boundary.js";
 import { ExternalRules, InputRules, type ParameterRule, type PlaceRule } from "../../src/source/external.js";
@@ -45,3 +46,5 @@ export function publishedOperand(quote: boolean): boolean {
     else rows.operations.add(new OperationRow(at, new Begin(result, type)));
     return validOperands(rows);
 }
+
+export function valid(program: Program): boolean { return validateProgram(program); }

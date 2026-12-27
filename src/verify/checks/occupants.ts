@@ -37,6 +37,10 @@ const heldIdle: uint32 = 4;
 // The flag still tells whether the slot is present. If present, its
 // current arm is known to have no cleanup duty.
 const guardedIdle: uint32 = 5;
+// These leaves have no end obligation. A differing predecessor loses
+// definite presence, without introducing a cleanup flag.
+const present: uint32 = 6;
+const constructing: uint32 = 7;
 
 // Intern the children of each changed node. Equal subtrees have one
 // identity, so a join descends only into the differing parts of the state.
@@ -141,9 +145,10 @@ export class Occupants {
         let root: uint32 = 0;
         const width = this.width;
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-            if (duties.at(i) === 0) continue;
             if (duties.at(i) === retainedDuty) retained = this.set(retained, width, i, occupied);
-            if (is<InputSlot | CaptureSlot>(code.body.slot(new Id<Slot>(i)).role)) root = this.set(root, width, i, occupied);
+            if (is<InputSlot | CaptureSlot>(code.body.slot(new Id<Slot>(i)).role)) {
+                root = this.set(root, width, i, duties.at(i) === 0 ? present : occupied);
+            }
         }
         this.retained = retained;
         return root;
@@ -165,6 +170,21 @@ export class Occupants {
             at = (slot & bit) === 0 ? this.left(at) : this.right(at);
         }
         return at;
+    }
+    ready(root: uint32, slot: uint32): boolean {
+        const value = this.get(root, slot);
+        return value === present || value === occupied || value === idle;
+    }
+    building(root: uint32, slot: uint32): boolean { return this.get(root, slot) === constructing; }
+    begin(this: mut<Occupants>, root: uint32, slot: uint32): uint32 {
+        const width = this.width;
+        const old = this.get(root, slot);
+        if (old !== vacant && old !== present) this.valid = false;
+        return this.set(root, width, slot, constructing);
+    }
+    plain(this: mut<Occupants>, root: uint32, slot: uint32, filled: boolean): uint32 {
+        const width = this.width;
+        return this.set(root, width, slot, filled ? present : vacant);
     }
     quiet(root: uint32, slot: uint32): boolean { return this.get(root, slot) === idle; }
     narrow(this: mut<Occupants>, root: uint32, slot: uint32): uint32 {
@@ -247,6 +267,7 @@ export class Occupants {
     private clean(root: uint32, retained: uint32, width: uint32, base: uint32, pause: Uint32Vector | null): boolean {
         if (root === retained) return true;
         if (width === 1) {
+            if (root === present || root === constructing) return retained === vacant;
             if (pause !== null && pause.at(base) === storageDuty) return true;
             if (root === guardedIdle) return retained === vacant;
             return root === idle && retained !== guarded;
@@ -280,6 +301,13 @@ export class Occupants {
     private merge(this: mut<Occupants>, a: uint32, b: uint32, first: uint32, width: uint32): uint32 {
         if (a === b) return a;
         if (width === 1) {
+            if (a === present || b === present) return vacant;
+            if (a === constructing || b === constructing) {
+                const other = a === constructing ? b : a;
+                if (other === vacant) return vacant;
+                if (this.flags.at(first) === 0) this.valid = false;
+                return guarded;
+            }
             if (a === heldIdle || b === heldIdle) this.valid = false;
             if (a === idle || b === idle) {
                 const other = a === idle ? b : a;

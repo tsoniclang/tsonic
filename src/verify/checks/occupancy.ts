@@ -8,15 +8,15 @@ import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { Action, type ActionId, Always, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
     Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start, Shorten,
-    type StartId, type Waiting } from "../../core/bodies/release.js";
-import { type Subject, usePut, useTake, type Verified } from "../../core/bodies/verified.js";
+    type StartId, Suspend, type Waiting } from "../../core/bodies/release.js";
+import { type Subject, usePut, useRead, useTake, type Verified } from "../../core/bodies/verified.js";
 import { BlockWalk } from "../../core/bodies/walk.js";
 import { Value } from "../../core/bodies/ways.js";
-import { Choose, Leave, Loop, Protect, Scope, Yield } from "../../core/operations/control.js";
+import { Choose, Leave, Loop, Protect, Scope, ThrowExit, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Move, Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
-import { ArmStep, type Place, type Taken } from "../../core/storage/place.js";
+import { ArmStep, FieldStep, Place, type Taken } from "../../core/storage/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { type ConditionFacts, type Conditions } from "../places/conditions.js";
@@ -117,9 +117,10 @@ class Replay {
         this.state = this.states.initial(this.code, this.duties);
     }
     private change(this: mut<Replay>, slot: SlotId | null, filled: boolean, cut: uint32 | null, conditional: boolean): void {
-        if (slot === null || this.duties.at(slot.position) === 0) return;
+        if (slot === null) return;
         const before = this.state;
-        this.state = this.states.change(before, slot.position, filled, cut, conditional);
+        if (this.duties.at(slot.position) === 0) this.state = this.states.plain(before, slot.position, filled);
+        else this.state = this.states.change(before, slot.position, filled, cut, conditional);
     }
 
     private enqueue(this: mut<Replay>, id: StartId): void {
@@ -216,13 +217,52 @@ class Replay {
         if (quiet) this.narrow(slot);
     }
 
+    // A projection observes the root even when only the projected value
+    // moves. Storing a first field needs the object, not a prior field value.
+    private ready(subject: Subject, put: boolean): boolean {
+        if (is<Id<Slot>>(subject)) return put || this.states.ready(this.state, subject.position);
+        if (!is<Id<Place>>(subject)) return true;
+        const place = this.code.body.place(subject);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) return true;
+        if (place.steps.count === 0) return put || this.states.ready(this.state, root.position);
+        const first = this.code.body.step(this.code.body.at(place.steps, 0));
+        if (is<FieldStep>(first)) {
+            const direct = put && place.steps.count === 1;
+            if (direct && this.states.building(this.state, root.position)) return true;
+            const receiver = this.states.receiver;
+            if (!direct && receiver !== null && root.position === receiver) {
+                const field = this.code.body.slotCount() + first.position;
+                if (field >= this.duties.count() || !this.states.ready(this.state, field)) return false;
+            }
+        }
+        return this.states.ready(this.state, root.position);
+    }
+
+    private inputs(site: OperationId | ActionId, readsOnly: boolean): boolean {
+        const rows = this.code.uses(site);
+        for (let i: uint32 = 0; i < rows.count; i += 1) {
+            const use = this.code.use(this.code.at(rows, i));
+            if (readsOnly && !use.action.same(useRead)) continue;
+            if (!this.ready(use.subject, use.action.same(usePut))) return false;
+        }
+        return true;
+    }
+
     private uses(this: mut<Replay>, start: StartId, id: OperationId, success: boolean, input: boolean): void {
         const op = this.code.body.row(id).operation;
         // A temporary begins with fields alone. Complete publishes the owner.
         // A constructor keeps its receiver through the final Leave instead.
         const receiver = this.states.receiver;
-        if (is<Begin>(op) && (receiver === null || op.result.position !== receiver)) return;
-        if (is<Complete>(op) && success) this.change(op.object, true, start.position, false);
+        if (is<Begin>(op) && (receiver === null || op.result.position !== receiver)) {
+            const before = this.state;
+            if (success) this.state = this.states.begin(before, op.result.position);
+            return;
+        }
+        if (is<Complete>(op) && success) {
+            if (!this.states.building(this.state, op.object.position)) this.valid = false;
+            this.change(op.object, true, start.position, false);
+        }
         const source = is<Move>(op) ? rootOf(this.code, op.place) : null;
         const target = is<Call>(op) ? op.target : null;
         const view = is<BuiltInTarget>(target) ? target.view : null;
@@ -233,8 +273,12 @@ class Replay {
         const rows = this.code.uses(id);
         for (let i: uint32 = 0; i < rows.count; i += 1) {
             const use = this.code.use(this.code.at(rows, i));
+            if (input && !this.ready(use.subject, use.action.same(usePut))) {
+                this.valid = false;
+                return;
+            }
             const slot = rootOf(this.code, use.subject);
-            if (use.action.same(useTake) && input && !is<Leave>(op)) {
+            if (use.action.same(useTake) && input && (!is<Leave>(op) || is<ThrowExit>(op.exit))) {
                 const returned = back !== null && slot !== null && back.same(slot);
                 const hold = is<Write>(op) && slot !== null && this.states.quiet(this.state, slot.position);
                 this.change(slot, false, returned ? null : start.position, false);
@@ -271,9 +315,11 @@ class Replay {
         return after === 0 ? null : new Id<Action>(after - 1);
     }
 
-    private end(this: mut<Replay>, work: RunEnd, next: ActionId | null, cut: uint32): void {
+    private end(this: mut<Replay>, id: ActionId, work: RunEnd, next: ActionId | null, cut: uint32): void {
         const step = this.code.release(work.step);
         const slot = positionOf(this.code, step.place, this.states.receiver);
+        // Only a projected end can depend on evaluated indices.
+        if (slot === null && !this.inputs(id, true)) this.valid = false;
         const after = next === null ? null : this.code.action(next).work;
         if (slot !== null && slot.position >= this.code.body.slotCount() && is<Install>(after)) {
             const field = positionOf(this.code, after.place, this.states.receiver);
@@ -308,7 +354,7 @@ class Replay {
                 continue;
             }
             if (is<RunEnd>(work)) {
-                this.end(work, action.then, cut);
+                this.end(id, work, action.then, cut);
             } else if (is<Install>(work)) {
                 this.install(work, cut);
             } else if (is<Lose>(work) && is<Value>(work.result)) this.change(work.result.slot, false, cut, false);
@@ -392,6 +438,12 @@ class Replay {
             this.follow(resume);
         }
         else if (is<Handler>(to)) {
+            const op = this.code.body.row(to.protect).operation;
+            if (!is<Protect>(op) || op.handler === null) {
+                this.valid = false;
+                return;
+            }
+            this.change(op.handler.error, true, null, false);
             const child = this.children.lookup(to.protect.position, 1);
             this.enter(child, context);
         }
@@ -430,6 +482,7 @@ class Replay {
             this.state = this.before.at(row) - 1;
             this.caller = this.seen.rightAt(row);
             const site = this.code.start(id).site;
+            if (is<Suspend>(site) && !this.inputs(site.operation, false)) return false;
             if (is<Replace>(site)) this.uses(id, site.write, false, true);
             if (is<Shorten>(site)) this.uses(id, site.call, false, true);
             if (is<Edge>(site)) {
@@ -454,13 +507,11 @@ export class ReplayDuties {
     private readonly code: borrow<Verified, code>;
     private readonly form: BodyForm;
     private duties: Uint32Vector;
-    private any: boolean;
 
     constructor(code: Verified, form: BodyForm, fields: uint32) {
         this.code = code;
         this.form = form;
         this.duties = zeros(code.body.slotCount() + fields);
-        this.any = false;
     }
 
     field(this: mut<ReplayDuties>, position: uint32, owned: boolean): void {
@@ -468,7 +519,6 @@ export class ReplayDuties {
     }
 
     owner(this: mut<ReplayDuties>, id: SlotId, plain: boolean): void {
-        this.any = true;
         const role = this.code.body.slot(id).role;
         const receiver = this.form.receiver;
         if (receiver !== null && receiver.same(id)) {
@@ -480,7 +530,6 @@ export class ReplayDuties {
     }
 
     replay(facts: ConditionFacts | null, conditions: Conditions | null): boolean {
-        if (!this.any) return true;
         let check = new Replay(this.code, this.duties, this.form, facts, conditions);
         return check.run();
     }
