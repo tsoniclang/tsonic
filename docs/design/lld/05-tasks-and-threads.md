@@ -11,7 +11,8 @@ Pin Rust futures before polling. Resume each wait with a typed outcome including
 | `emit/control/finalizer`, `emit/releases/ending` | bound closing context at handlers and finalizers | choosing the handler |
 | `emit/frame/source` | map frame rows to Rust storage | deciding what survives |
 | `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
-| `runtime/async/sequence` | `Sequence`, `AsyncSequence`, the cell for an item | |
+| `runtime/async/sequence` | individual requests, `AsyncSequence`, the cell for an item | |
+| `runtime/async/traversal` | `Sequence`, unopened inputs, running and forwarding a round | |
 | `runtime/async/turns` | the loop of a thread: ready tasks, background tasks, when it sleeps, its end | |
 | `runtime/async/inbox` | what arrives from other threads | |
 | `runtime/async/poller` | descriptors, the wait of the system, idle time | |
@@ -170,7 +171,7 @@ When a route leaves the round, divide it at the RunEnd of the producer. Run the 
 
 Read part 24 §7 once per loop form. `Frames.walk(body, loop, running)` permits a consuming round without a pause. The sequence may come from a field or argument. Set running only in the run entry of the enclosing synchronous producer. In the request entry the same Yield pauses. A false answer uses Advance requests. Do not infer consumption from a call or a type.
 
-A synchronous sequence passed as a value owns its inputs once. Its unopened form can offer two entries of one producer.
+Emit the consumer body once. One traversal operation on the sequence runs the unopened producer or uses requests for the remainder of a begun one. A synchronous sequence passed as a value owns its inputs once. Its unopened form can offer two entries of one producer.
 
 - `run(consumer)` takes the inputs and lends each round a callback for the duration of the traversal. Use a borrowed `dyn FnMut` at an erased boundary. Keep the consumer transfer in its caller. Only the choice to continue or break crosses the boundary. When closing without opening, run Start.closed without delivering an item.
 - `start()` moves the same inputs into the pinned frame for individual requests. A first next or a waiting round takes this entry. A sequence that has begun always continues at the current request position, even in a consuming loop. Never restart it. Keep a close result until its RunEnd, as above.

@@ -133,7 +133,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         inbox.rs              what arrives from other threads, and the lock
         poller.rs             waiting for descriptors
         pool.rs               the threads for blocking work
-        sequence.rs           sequences and async sequences
+        sequence.rs           suspended sequences and async sequences
+        traversal.rs          synchronous traversal and unopened inputs
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close
         times.rs              the times that are waited for
