@@ -31,6 +31,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "prepack": "node scripts/check-dist.mjs",
+    "test:self": "TSONIC_SELF=1 node --test test/self/self.test.mjs",
     "test": "npm run build && node --test --test-concurrency=2 \"test/**/*.test.mjs\""
   },
   "dependencies": {

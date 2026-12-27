@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, rename, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { compilerIndex, loadCompiler } from "../../scripts/load-compiler.mjs";
-import { commandPackage } from "../../scripts/command-package.mjs";
 import { startText } from "../../scripts/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
 import { command as program } from "../support/project.mjs";
@@ -63,39 +62,6 @@ test("the command package finds its native files through linked script and outpu
     assert.equal(result.code, 0, result.errors);
     const reader = await import(join(parent, "package/src/backend/command/reader.mjs"));
     assert.equal(reader.Reader, (await import("../../command/reader.mjs")).Reader);
-});
-
-test("the command builds itself, and the result builds the same", async () => {
-    const whole = join(folder, "whole"), made = join(whole, "out/js");
-    await commandPackage(whole);
-    const written = { code: 0, output: "Wrote out/js\n", errors: "" };
-    // One generation alone took a minute under load. Keep the usual limit for ordinary projects.
-    const build = (executable, ...prefix) => launch(executable, prefix, whole, ["build"], { timeout: 5 * 60_000 });
-    assert.deepEqual(await build(process.execPath, program), written);
-    if (native) {
-        const reference = await treeOf(made);
-        await rename(made, join(whole, "out/reference"));
-        assert.deepEqual(await build(native), written);
-        const generated = await treeOf(made);
-        assert.deepEqual(Object.keys(generated), Object.keys(reference));
-        assert.deepEqual(Object.keys(reference).filter(file => reference[file] !== generated[file]), []);
-    }
-    // The output has relative paths, so the first result moves to a folder at the same depth.
-    await rename(made, join(whole, "out/first"));
-    const { exports: entries } = JSON.parse(await readFile(join(whole, "out/first/manifest.json"), "utf8"));
-    await writeFile(join(whole, "out/start.mjs"), startText(entries, "./first"));
-    assert.deepEqual(await build(process.execPath, join(whole, "out/start.mjs")), written);
-    const first = await treeOf(join(whole, "out/first")), second = await treeOf(made);
-    assert.deepEqual(Object.keys(second), Object.keys(first));
-    assert.ok(Object.keys(first).length > 500);
-    assert.deepEqual(Object.keys(first).filter(path => first[path] !== second[path]), []);
-    // The package has the same modules. Its build writes no maps, and it names the native files and the sources of its library
-    // from another folder. With the names of these sources the numbers of a tag can change.
-    const plain = text => text.replace(/^\/\/# sourceMappingURL=.*\n/m, "").replace(/^(import .* from) "(?:\.\.\/.*|\.\/platform\.mjs)";$/gm, '$1 "native";')
-        .replace(/^const site = .*node-js.*$/m, "const site = library;").replace(/\btag(: | === )\d+/g, "tag$1n");
-    const modules = Object.keys(first).filter(path => /^module\d+\.mjs$/.test(path)), installed = await treeOf("dist/compiler");
-    assert.deepEqual(Object.keys(installed).filter(path => /^module\d+\.mjs$/.test(path)), modules);
-    assert.deepEqual(modules.filter(path => plain(installed[path]) !== plain(first[path])), []);
 });
 
 test("the file that starts the command is the one that a program gets", async () => {
