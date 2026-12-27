@@ -10,7 +10,12 @@ export function manifestText(project: JavaScriptProject, program: string): strin
         const row: borrow<JavaScriptExport> = rowAt(project.exports, position);
         const path = row.types;
         const types = path === null ? "" : `, "types": ${quoted(path)}`;
-        exports.add(`{ "module": ${quoted(row.module)}${types}, "name": ${quoted(row.name)}, "parameters": ${texts(row.parameters)}, "result": ${quoted(row.result)} }`);
+        let receivers: string[] = [];
+        for (let i: uint32 = 0; i < rowCount(row.takeBack); i += 1) {
+            const receiver = rowAt(row.takeBack, i);
+            receivers.add(`{ "entry": ${receiver.entry}, "parameter": ${receiver.parameter}, "path": ${texts(receiver.path)} }`);
+        }
+        exports.add(`{ "module": ${quoted(row.module)}${types}, "name": ${quoted(row.name)}, "parameters": ${texts(row.parameters)}, "result": ${quoted(row.result)}, "takeBack": ${listed(receivers)} }`);
     }
     let bindings: string[] = [];
     for (let position: uint32 = 0; position < rowCount(project.bindings); position += 1) {

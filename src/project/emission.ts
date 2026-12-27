@@ -11,7 +11,6 @@ import { printModule } from "../printer/module.js";
 import { RuntimeFiles } from "../runtime/files.js";
 import { InternalError } from "../selection/diagnostic.js";
 import { checkAsync } from "../selection/async.js";
-import { checkEntries } from "../selection/entries.js";
 import { checkExportNames } from "../selection/exports.js";
 import { selectLinks } from "../selection/library.js";
 import { Links } from "../selection/links.js";
@@ -106,8 +105,8 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
     if (waiting !== null) return refused(waiting);
     const modules = new OutputModules(program, request.selection);
     const links = new Links(program, request.selection.entries, request, move(modules), move(functions));
-    const entry = checkEntries(program, layout, request.selection.entries);
-    if (entry !== null) return refused(entry);
+    const exports = exportRows(program, layout, links, request.selection);
+    if (is<Refusal>(exports)) return refused(exports);
     let runtime = new RuntimeFiles();
     let files = translate(program, layout, links, runtime);
     if (is<Refusal>(files)) return refused(files);
@@ -115,7 +114,6 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         const diagnostic = files.diagnostic;
         return new JavaScriptEmission(null, diagnostic, move(files));
     }
-    const exports = exportRows(program, links, request.selection.entries);
     const application = program.main !== null;
     if (application) {
         const main = rowAt(request.selection.entries, 0);

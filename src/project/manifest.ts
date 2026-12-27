@@ -4,6 +4,10 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { type ImplicitlyCopyable, move, type owned, type uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/selection/selection";
+import type { Refusal } from "@program/targets/refusal";
+import type { Layout } from "../layout/layout.js";
+import { Receivers, type TakeBack } from "../selection/entries.js";
 import { returnsPlace, takesPlace } from "../layout/loans/forms.js";
 import type { FunctionLink } from "../selection/library.js";
 import type { Links } from "../selection/links.js";
@@ -17,6 +21,7 @@ export class JavaScriptExport {
     readonly name: string;
     readonly parameters: List<string>;
     readonly result: string;
+    takeBack: List<TakeBack>;
 
     constructor(module: string, types: string | null, name: string, parameters: owned<List<string>>, result: string) {
         this.module = module;
@@ -24,6 +29,7 @@ export class JavaScriptExport {
         this.name = name;
         this.parameters = move(parameters);
         this.result = result;
+        this.takeBack = createList<TakeBack>();
     }
 }
 
@@ -54,10 +60,15 @@ function describe(program: Program, links: Links, row: Entry): JavaScriptExport 
     return new JavaScriptExport(module.path, program.main === null ? module.types : null, row.name, move(parameters), result);
 }
 
-export function exportRows(program: Program, links: Links, publications: List<Entry>): List<JavaScriptExport> {
+export function exportRows(program: Program, layout: Layout, links: Links, selection: Selection): List<JavaScriptExport> | Refusal {
+    const receivers = new Receivers(program, selection);
     let rows = createList<JavaScriptExport>();
-    for (let position: uint32 = 0; position < rowCount(publications); position += 1) {
-        appendRow(rows, describe(program, links, rowAt(publications, position)));
+    for (let position: uint32 = 0; position < rowCount(selection.entries); position += 1) {
+        const entry = rowAt(selection.entries, position);
+        let row = describe(program, links, entry);
+        const rejected = receivers.check(layout, entry, row.takeBack);
+        if (rejected !== null) return rejected;
+        appendRow(rows, move(row));
     }
     return move(rows);
 }

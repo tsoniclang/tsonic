@@ -314,3 +314,49 @@ test("a caller returns a delivered owner through a selected entry with the exact
     run(output.cwd, [...args, "close.mts"]);
     exercise(output, "api.close(5, await api.open());");
 });
+
+test("an owned result names all its receivers in selection order at the path of the duty", () => {
+    const files = { "main.ts": `
+        class Ticket { @drop drop(this: mut<Ticket>): void {} }
+        export function group(): { tickets: Ticket[] } { return { tickets: [new Ticket()] }; }
+        export function hand(a: owned<Ticket>, b: owned<Ticket>): void {}
+        export function give(code: int32, b: owned<Ticket>): void {}
+        export function all(items: owned<Ticket[]>): void {}
+    ` };
+    const rows = names => compile(files, { names }).manifest.exports[0].takeBack;
+    const path = ["field:tickets", "element"];
+    assert.deepEqual(rows(["group", "give", "hand"]), [
+        { entry: 1, parameter: 1, path },
+        { entry: 2, parameter: 0, path },
+        { entry: 2, parameter: 1, path },
+    ]);
+    assert.deepEqual(rows(["group", "hand", "all"]), [{ entry: 2, parameter: 0, path: ["field:tickets"] }]);
+});
+
+test("an owner in a nullable result uses its member name unless the entire result is taken back", () => {
+    const files = { "main.ts": `
+        class Ticket { @drop drop(this: mut<Ticket>): void {} }
+        export function get(on: boolean): Ticket | null { if (on) return new Ticket(); return null; }
+        export function one(t: owned<Ticket>): void {}
+        export function maybe(t: owned<Ticket | null>): void {}
+    ` };
+    const rows = names => compile(files, { names }).manifest.exports[0].takeBack;
+    assert.deepEqual(rows(["get", "one"]), [{ entry: 1, parameter: 0, path: ["Ticket"] }]);
+    assert.deepEqual(rows(["get", "one", "maybe"]), [{ entry: 2, parameter: 0, path: [] }]);
+});
+
+test("a callable result has a duty only for a selected closure with a visible end", () => {
+    const files = { "main.ts": `
+        class Ticket { @drop drop(this: mut<Ticket>): void {} number(): int32 { return 2; } }
+        type Read = () => int32;
+        export function plain(): Read { return (): int32 => 1; }
+        function read(t: Ticket): int32 { return t.number(); }
+        export function held(): Read { const t = new Ticket(); return move((): int32 => read(t)); }
+        export function end(f: owned<Read>): void {}
+    ` };
+    exercise(compile(files, { names: ["plain"] }), "assert.equal(api.plain()(), 1);");
+    compile(files, { names: ["held"], reject: /JS_EXPORT No selected export takes back/ });
+    const result = compile(files, { names: ["held", "end"] });
+    assert.deepEqual(result.manifest.exports[0].takeBack, [{ entry: 1, parameter: 0, path: [] }]);
+    exercise(result, "const f = api.held(); assert.equal(f(), 2); api.end(f);");
+});

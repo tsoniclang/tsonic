@@ -33,8 +33,7 @@ export function checkExportNames(program: Program, entries: List<Entry>): Refusa
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const row = rowAt(entries, i);
         if (callable(row.name)) {
-            const origin = program.instance(row.instance).origin;
-            return new Refusal(codeExport, "Export then under a different name for safe dynamic import", siteOf(program, origin));
+            return new Refusal(codeExport, "Export then under a different name for safe dynamic import", siteOf(program, row.origin));
         }
     }
     return null;
