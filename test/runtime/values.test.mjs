@@ -156,3 +156,83 @@ static unsafe class Api {
 }
 ${client}`);
 });
+
+// Part 19. Compare execution separately from the shared grammar checks.
+function searches(seed) {
+    const pick = items => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return items[(seed >>> 8) % items.length];
+    };
+    const atoms = ["a", "b", "😀", ".", "[ab]", "[^K]", "\\d", "\\p{Letter}", "(a|b)", "(?:b|😀)"];
+    const suffix = ["", "?", "+", "*?", "{1,3}"];
+    const rows = [
+        ["^(a?){2}b$", "b", ""], ["(a(b)?)+", "aba", ""], ["^(?:|a)*$", "aa", ""],
+        ["(?<=(😀))a", "😀a", ""], ["(b)?a\\1", "a", ""], ["(?:)", "😀", ""],
+        ["(k)(σ)", "Kς", "i"], ["(𐐀)", "𐐨", "i"],
+    ];
+    for (let i = 0; i < 512; i++) {
+        const pattern = pick(["^", "", "(?<!z)"]) + "(" + pick(atoms) + pick(suffix) + ")" +
+            pick(["", "$", "(?=a)", pick(atoms) + pick(suffix)]);
+        const text = Array.from({length:pick([0,1,4,9,13])}, () => pick(["a","b","😀","K","ς","A","7","\n"])).join("");
+        rows.push([pattern, text, pick(["", "i", "m", "is"])]);
+    }
+    return rows.map(([pattern, text, flags]) => {
+        // Probe each scalar boundary. V8's unanchored search for /[^K]?$/u
+        // can skip a final supplementary character when choosing the start.
+        const probe = new RegExp(pattern, flags + "duy");
+        let found;
+        for (let index = 0; index <= text.length; index += text.codePointAt(index) > 0xffff ? 2 : 1) {
+            probe.lastIndex = index;
+            found = probe.exec(text);
+            if (found) break;
+        }
+        const groups = found?.indices.map((position, i) => position && [...position, found[i]]) ?? null;
+        return { pattern, text, flags, groups };
+    });
+}
+
+test("pattern captures and UTF-16 positions agree with Unicode 17 JavaScript", context => {
+    const seed = 0x413587ab;
+    const { node, v8, unicode } = process.versions;
+    if (unicode !== "17.0") throw new Error("Unicode 17.0 reference required, found " + unicode);
+    const rows = searches(seed);
+    context.diagnostic(JSON.stringify({ seed, node, v8, unicode, cases:rows.length }));
+    const data = Buffer.from(JSON.stringify(rows)).toString("base64");
+    run(["Fault.cs", "storage/Root.cs", "text/Position.cs", "text/Search.cs",
+        ...["", "Create", "Sets", "Steps", "Data", "Search"].map(suffix => "patterns/Pattern" + suffix + ".cs")],
+        `using System;
+using System.Text.Json;
+namespace Tsonic.Generated;
+static class Messages {
+    internal const string Group = "group", Order = "order", Foreign = "foreign", Separator = "separator";
+}
+class Probe {
+    static void Main() {
+        using var rows = JsonDocument.Parse(Convert.FromBase64String("${data}"));
+        foreach (var row in rows.RootElement.EnumerateArray()) {
+            string flags = row.GetProperty("flags").GetString()!;
+            var pattern = new PatternProgram(row.GetProperty("pattern").GetString()!,
+                flags.Contains('i'), flags.Contains('m'), flags.Contains('s'));
+            var text = Text.Import(row.GetProperty("text").GetString());
+            var result = pattern.Search(text, 0);
+            var expected = row.GetProperty("groups");
+            if (result == null ? expected.ValueKind != JsonValueKind.Null :
+                expected.ValueKind != JsonValueKind.Array || expected.GetArrayLength() != result.Positions.Length)
+                throw new Exception(row.ToString());
+            if (result != null) for (int i = 0; i < result.Positions.Length; ++i) {
+                var want = expected[i];
+                if (result.Positions[i] is not Extent range) {
+                    if (want.ValueKind != JsonValueKind.Null) throw new Exception(row.ToString());
+                    continue;
+                }
+                var group = Text.Section(text, range);
+                if (want.ValueKind != JsonValueKind.Array || range.First != want[0].GetUInt32() ||
+                    range.Last != want[1].GetUInt32() || Text.Export(group) != want[2].GetString())
+                    throw new Exception(row.ToString() + " group " + i);
+                group.End();
+            }
+            text.End();
+        }
+    }
+}`);
+});

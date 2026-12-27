@@ -27,6 +27,7 @@ export class Layout {
     boxes: Set<uint32>;
     containers: Set<uint32>;
     policies: Set<uint32>;
+    hosted: Set<uint32>;
     structs: TypeId[];
     widths: Set<uint32>;
 
@@ -51,6 +52,7 @@ export class Layout {
         this.boxes = new Set<uint32>();
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
+        this.hosted = new Set<uint32>();
         this.structs = [];
         this.widths = new Set<uint32>();
     }

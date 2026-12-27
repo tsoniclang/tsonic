@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import test from "node:test";
 import { adapter, engine } from "../support/adapter.mjs";
 import { joined } from "../support/build.mjs";
@@ -7,37 +6,21 @@ import { exitCases } from "./exits.mjs";
 const root = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));
 const load = name => import(new URL(name + ".mjs", root));
 const { compiler } = await load("current");
-const { compareCalls } = await load("comparison/compare");
 const { runSet } = await load("generated/run");
 const api = await engine();
 const tool = compiler(api, adapter(api).emit);
 const full = process.env.TSONIC_FULL === "1";
 
-// Check the entire batch before handing it back to the shared oracle.
-function runAll(rows) {
-    const errors = [], first = new Map();
-    const indexed = rows.map((row,id) => ({...row,id}));
+// The shared generator compares the returned observations. The native
+// runner sees only arguments and entry points.
+function runAll(rows, thread = false) {
+    const errors = [];
+    const indexed = rows.map((row,id) => ({...row,id,thread}));
     const results = joined(indexed, (row,result) => {
         if (result.error) errors.push(row.name + " " + result.error + " in " + result.cwd);
     }, true);
-    const answers = indexed.map(({id,name,calls}) => {
-        const {answers} = results.get(id);
-        if (!answers) return [];
-        try {
-            if (name.startsWith("forms ")) {
-                const seed = name.split(" ")[1];
-                assert.equal(answers.length, 1);
-                assert.match(answers[0].gives, / live 0$/);
-                if (!first.has(seed)) first.set(seed, answers);
-                assert.deepEqual(answers, first.get(seed));
-            } else {
-                errors.push(...compareCalls(calls, answers).map(problem => name + " " + problem));
-            }
-        } catch (error) { errors.push(name + " " + error.message); }
-        return answers;
-    });
     if (errors.length) throw Error(errors.join("\n"));
-    return answers;
+    return indexed.map(row => results.get(row.id).answers);
 }
 
 const options = {runAll};
@@ -84,6 +67,6 @@ check("constants", async () => (await load("generated/constants")).compareConsta
 check("unions", async () => (await load("generated/unions")).compareUnions(tool, options));
 for (const thread of [false,true]) {
     check(thread ? "thread combinations" : "local combinations", async () =>
-        (await load("generated/combinations")).compareCombinations(tool, thread, options));
+        (await load("generated/combinations")).compareCombinations(tool, thread, { runAll: rows => runAll(rows, thread) }));
 }
 check("exits through finally", async () => (await runSet(tool, exitCases(), options)).counts);

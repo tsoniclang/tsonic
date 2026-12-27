@@ -9,9 +9,11 @@ const { calledCases, everyOutput, runCalls } = await load("runner.mjs");
 const api = await engine();
 const { selected, emit } = adapter(api);
 
-test("the published C# entries answer every shared call", async () => {
+test("the published C# entries answer every shared call", async context => {
     const cases = await calledCases();
     const { ran, wrong } = await runCalls(compiler(api, emit), cases, { runAll });
+    const calls = cases.reduce((sum,row) => sum + row.content.calls.length, 0);
+    context.diagnostic(JSON.stringify({ programs: cases.length, ran, calls, wrong: wrong.length }));
     assert.deepEqual(wrong, []);
     assert.equal(ran, cases.length);
     assert.ok(ran > 0);
@@ -96,11 +98,21 @@ test("mutable lists with cleanup stay inside the original Tsonic call", async ()
     const { name, content } = (await calledCases()).find(row => row.name === "arrays/element-lifetimes:cleared-only-use");
     const { program, project, differences } = found(compiler(api, emit),content);
     assert.deepEqual(differences, []);
-    assert.equal(selected(program,[0],false).diagnostic.code,"CSHARP_EXPORT");
+    assert.deepEqual(api.programEntries(program).map(row => row.name), ["run"]);
     const output = await compiler(api,emit).emit(project,content.calls,program);
     assert.equal(output.failed, undefined);
+    assert.deepEqual(output.exports.map(row => row.name), ["run"]);
     const [answers] = runAll([{name, calls:content.calls, output}]);
     assert.deepEqual(compareCalls(content.calls,answers),[]);
+});
+
+test("the adapter preserves requested names and repetitions for shared selection", async () => {
+    const { projectOf } = await load("read.mjs");
+    const project = projectOf({ library: true, source: "export function run(): int32 { return 7; }" });
+    const { program } = compiler(api, emit).prepare(project);
+    const [{ root }] = api.programEntries(program);
+    assert.match(emit(program, root, ["run", "absent"]).failed, /CSHARP_EXPORT Missing at entry 1/);
+    assert.match(emit(program, root, ["run", "run"]).failed, /CSHARP_EXPORT Repeated at entry 1/);
 });
 
 test("a transient returned place takes the store directly", async () => {

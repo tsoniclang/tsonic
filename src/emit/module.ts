@@ -112,19 +112,13 @@ export function reserveModule(program: Program, selected: Selection, layout: mut
 function missingReceiver(choices: Alternatives, row: Adapter): boolean {
     for (const input of row.inputs) {
         const id = input.callback;
-        if (input.conversion === "Method" && id !== null && !choices.deliveries.has(id)) return true;
+        if (input.conversion === "Method" && id !== null && !choices.available(id)) return true;
     }
     return false;
 }
 
 export function emitModule(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     let choices = new Alternatives(program, selected);
-    // An exported interface may have a host receiver and no in-program class.
-    for (const host of tree.hosts) {
-        if (host.value.conversion === "Delegate" && !choices.deliveries.has(host.key)) {
-            choices.deliveries.set(host.key, new Set<uint32>());
-        }
-    }
     for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
         if (missingReceiver(choices, tree.adapters[i])) tree.adapters[i].impossible = true;
     }

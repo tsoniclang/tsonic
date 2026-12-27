@@ -411,11 +411,11 @@ export function main(): void {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const source = moduleSource(cwd);
-    const body = source.split("#line default").find(part => part.includes("Bounds.Check("));
+    const body = source.split("#line default").find(part => part.includes("Bounds.Below("));
     assert.ok(body);
-    assert.equal(body.match(/Bounds\.Check\(/g)?.length, 1);
+    assert.equal(body.match(/Bounds\.Below\(/g)?.length, 1);
     assert.equal(body.match(/\.Element\(/g)?.length, 1);
-    assert.ok(body.indexOf("Bounds.Check(") < body.indexOf(".Element("));
+    assert.ok(body.indexOf("Bounds.Below(") < body.indexOf(".Element("));
     assert.doesNotMatch(body, /\.At\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });

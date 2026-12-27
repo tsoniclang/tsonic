@@ -9,7 +9,6 @@ import { mode, parameter } from "../slots/variable.js";
 
 export function delivery(program: Program, layout: mut<Layout>, choices: Alternatives, type: uint32, slot: uint32): Dispatch | null {
     const signature = choices.requirement(program, type, slot);
-    if (signature === null) return null;
     let result = layout.select(program, signature.result);
     if (result === null) return null;
     result = resultType(result, signature.content.read(), signature.content.owned());
@@ -21,6 +20,7 @@ export function delivery(program: Program, layout: mut<Layout>, choices: Alterna
         if (field === null) return null;
         row.inputs.add(parameter(field, input.content, 0));
     }
+    if (!choices.deliveries.has(type)) return move(row);
     for (const index of choices.deliveries[type]) {
         const item = program.delivery(new Id<DeliveryKey>(index));
         const id = program.at(item.functions, slot);

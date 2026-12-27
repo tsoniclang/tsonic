@@ -128,7 +128,11 @@ export function places(code: Verified, row: mut<Routine>): void {
         if (!definitions.has(slot) || split.has(slot) || access.writes.at(id) !== 1) continue;
         const end = last.get(slot);
         if (end === null || end >= ends[ends.count - 1]) continue;
-        if (row.outcome === null && access.sole(id) && direct(row, index, slot, end)) continue;
+        // A write through a returned place keeps its address. It is not a read.
+        // Fuse only an adjacent literal store with no other emitted use.
+        const consumer: borrow<Statement> = row.statements[end];
+        const store = access.reads.at(id) === 0 && is<Assign>(consumer) && !consumer.bind;
+        if (row.outcome === null && (store || access.sole(id)) && direct(row, index, slot, end)) continue;
         row.atBinding.add(slot);
     }
 }

@@ -413,7 +413,10 @@ export function run(n:int32):int32 {
     return pair.first;
 }`);
     execFileSync("dotnet",["restore","Example.csproj"],{cwd,timeout:30000});
-    run(cwd,`class Probe { static void Main() => CallerHost.Run(() => { if(Api.run(17)!=3) throw new Exception(); return System.Threading.Tasks.Task.CompletedTask; }); }`);
+    run(cwd, manifest => {
+        assert.equal(manifest.host, null);
+        return `class Probe { static void Main() { if(Api.run(17)!=3) throw new Exception(); } }`;
+    });
 });
 
 test("private state stays inaccessible and owned fields release with their enclosing class", () => {

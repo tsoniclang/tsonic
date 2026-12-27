@@ -16,6 +16,7 @@ export class Supplier {
     instance: boolean;
     exclusive: boolean;
     serialCallbacks: boolean;
+    dispatcher: boolean;
     owner: string;
     omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
@@ -31,6 +32,7 @@ export class Supplier {
         this.instance = false;
         this.exclusive = false;
         this.serialCallbacks = false;
+        this.dispatcher = false;
         this.owner = "";
         this.omitted = 0;
     }

@@ -133,9 +133,9 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
     lines.add("    }");
 }
 
-export function library(namespaceName: string, rows: Publication[], hosted: boolean): string {
+export function library(namespaceName: string, rows: Publication[], hosted: Set<uint32>): string {
     let lines: string[] = ["using global::Tsonic.Generated;", `namespace ${namespaceName};`];
-    if (hosted) {
+    if (hosted.count !== 0) {
         lines.add("public static class Host {");
         lines.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Generated.Host.Run(entry);`);
         lines.add("}");
@@ -151,7 +151,7 @@ export function library(namespaceName: string, rows: Publication[], hosted: bool
         if (!owners.add(row.owner)) continue;
         lines.add(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
         lines.add("{");
-        for (const item of rows) if (item.owner === row.owner) method(lines, item, hosted);
+        for (const item of rows) if (item.owner === row.owner) method(lines, item, hosted.has(item.id));
         lines.add("}");
     }
     return lines.join("\n") + "\n";

@@ -66,6 +66,7 @@ function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>)
         const entry = rowAt(layout.shapes.selected.entries, i);
         const instance = program.instance(entry.instance);
         if (!instance.origin.node.same(row.subject.node)) continue;
+        if (layout.hosted.has(entry.instance.position)) return false;
         if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) return false;
         for (let n: uint32 = 0; n < tree.methods.count; n += 1) {
             if (tree.methods[n].method !== entry.instance.position) continue;

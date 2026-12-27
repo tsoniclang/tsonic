@@ -1,5 +1,3 @@
-import { rowAt, rowCount } from "@platform/list";
-import type { ExternalKey } from "@core/storage/key";
 import type { Tree } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
@@ -85,11 +83,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
-    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-        const row = rowAt(selected.demand, i);
-        const key = row.subject;
-        if (row.reason === "External" && is<Id<ExternalKey>>(key) && !program.external(key).rules.effects.independent) used.tasks = true;
-    }
+    if (layout.hosted.count !== 0) used.tasks = true;
     if (layout.widths.has(0)) used.collections = true;
     publicRuntime(selection, used);
     if (selection.main === null && used.text) used.boundary = true;
@@ -105,7 +99,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
-    if (main !== null) project.files.add(startModule(main, used.tasks, selection.waits));
+    if (main !== null) project.files.add(startModule(main, layout.hosted.has(main), selection.waits));
     const parts = printModule(tree);
     for (const part of parts) {
         if (part.lines.count === 0) continue;
@@ -120,16 +114,16 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.add(new CSharpFile("generated/" + name + ".cs", resolveOwners(part.text(), layout.nativeModules)));
     }
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", resolveOwners(printTypes(types, layout.widths), layout.nativeModules)));
-    if (main === null && !options.internalOnly) publish(project, options, selection, used.tasks);
+    if (main === null && !options.internalOnly) publish(project, options, selection, layout.hosted);
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
-function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: CSharpSelection, hosted: boolean): void {
+function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: CSharpSelection, hosted: Set<uint32>): void {
     const key = options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity);
     const space = "Tsonic.Exports." + key;
-    if (hosted) {
+    if (hosted.count !== 0) {
         project.host = space + ".Host";
         project.runtime.add("async/Host.cs");
         project.runtime.add("async/Publication.cs");

@@ -1,4 +1,6 @@
 import { Id } from "@base/identity/id";
+import { Callers } from "@program/targets/callers";
+import { zeros } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
@@ -28,6 +30,7 @@ export function selectLinks(program: Program, selected: Selection, layout: mut<L
     }
     const supply = new Supply(program, used, ids);
     let result: Adapter[] = [];
+    let requests = zeros(program.externals());
     for (let i: uint32 = 0; i < used.count(); i += 1) {
         const key = used.at(i);
         const external = program.external(key);
@@ -41,7 +44,16 @@ export function selectLinks(program: Program, selected: Selection, layout: mut<L
             const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
             return new Refusal("CSHARP_LINK", `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`, siteOf(program, external.origin));
         }
+        if (link.dispatcher) requests.replace(key.position, 1);
         result.add(move(adapter));
+    }
+    const callers = new Callers(program, selected);
+    const tasks = callers.startsTask();
+    const links = callers.uses(zeros(program.values()), requests);
+    for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
+        const id = rowAt(selected.entries, i).instance;
+        const body = selected.bodies.instance(id);
+        if (tasks.body(body) || links.body(body)) layout.hosted.add(id.position);
     }
     return move(result);
 }

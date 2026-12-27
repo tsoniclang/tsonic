@@ -97,7 +97,9 @@ function providers(program: Program, layout: mut<Layout>, choices: Alternatives,
         tree.dispatches.add(move(call));
     }
     for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
-        if (tree.hosts.has(tree.dispatches[i].id) || tree.dispatches[i].slot === null && imported.has(tree.dispatches[i].id)) tree.dispatches[i].managed = true;
+        const id = tree.dispatches[i].id;
+        if (!choices.outside.gives(new Id<TypeRow>(id))) continue;
+        if (tree.hosts.has(id) || tree.dispatches[i].slot === null && imported.has(id)) tree.dispatches[i].managed = true;
     }
     return null;
 }

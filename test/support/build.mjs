@@ -42,7 +42,7 @@ function stage(cwd,row,space) {
     });
     const request = {host:out.host===null?null:owner(out.host),inputs};
     writeFileSync(join(folder,"calls.json"),JSON.stringify(request));
-    return {id: row.id, ...request};
+    return {id: row.id, thread: row.thread, ...request};
 }
 
 function runtimeFiles(cwd,out,space) {

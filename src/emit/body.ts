@@ -121,7 +121,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         const receiver = rows.taken(rows.at(operation.inputs, 0));
         // All inputs have already been evaluated. The closed program has
         // no possible receiver and thus no callable signature to invent.
-        if (is<Id<Slot>>(receiver) && !frame.plan.choices.deliveries.has(rows.slot(receiver).type.position)) {
+        if (is<Id<Slot>>(receiver) && !frame.plan.choices.available(rows.slot(receiver).type.position)) {
             routine.statements.add(new Unreachable());
             return null;
         }

@@ -24,7 +24,7 @@ export async function engine() {
 }
 
 export function adapter(api) {
-    function selected(program, positions, internalOnly = true) {
+    function optionsFor(program, internalOnly) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
@@ -34,15 +34,17 @@ export function adapter(api) {
             const name = id.split("#")[1].split("(")[0].split(".").at(-1);
             api.supplySerialSource(program, options, id, "CaseProvider", name);
         }
+        return options;
+    }
+    function selected(program, positions, internalOnly = true) {
+        const options = optionsFor(program, internalOnly);
         for (const position of positions) api.selectEntry(options, position);
         return api.emitCSharp(program, options);
     }
     function emit(program, root, names) {
-        const positions = [];
-        api.programEntries(program).forEach((entry, i) => {
-            if (entry.root === root && names.includes(entry.name)) positions.push(i);
-        });
-        const { project, diagnostic } = selected(program, positions, false);
+        const options = optionsFor(program, false);
+        for (const name of names) api.selectNamed(options, root, name);
+        const { project, diagnostic } = api.emitCSharp(program, options);
         return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
     }
     return { selected, emit };

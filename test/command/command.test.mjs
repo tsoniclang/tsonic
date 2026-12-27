@@ -100,7 +100,7 @@ export function main(): void {
 }
 `);
     invoke(cwd, "build", 0);
-    const guards = () => moduleSource(cwd).split("Bounds.Check(").length - 1;
+    const guards = () => moduleSource(cwd).split("Bounds.Below(").length - 1;
     assert.equal(guards(), 1);
     const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", "--test"], { cwd, encoding: "utf8" });
     assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -215,6 +215,9 @@ export function omitted(): boolean { return false; }
     assert.equal(manifest.exports[1].waits, true);
     const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
     assert.ok(source.includes("namespace " + manifest.host.slice(0, -5) + ";"));
+    const body = name => source.split("@" + name + "(")[1].split("    }")[0];
+    assert.doesNotMatch(body("echo"), /Loop\.Current/);
+    assert.match(body("seven"), /Loop\.Current/);
     for (const row of manifest.exports) {
         assert.ok(source.includes("public static class @" + row.type.split(".").at(-1).replace(/^@/,"")));
         assert.ok(source.includes("@" + row.method + "("));

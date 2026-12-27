@@ -1,4 +1,5 @@
-import { ById, type Choice } from "@program/targets/selection/selection";
+import type { ModuleKey } from "@source/project";
+import { ById, ByName, type Choice } from "@program/targets/selection/selection";
 import { appendRow } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
 import { sourceMember, supply, qualified, identifier } from "./selection/names.js";
@@ -16,6 +17,11 @@ export function createOptions(): CSharpOptions { return new CSharpOptions(); }
 export function selectEntry(options: mut<CSharpOptions>, entry: uint32): void {
     if (!isUint32(entry)) invalidRange("Invalid position");
     appendRow<Choice>(options.entries, new ById(new Id<Entry>(entry)));
+}
+
+export function selectNamed(options: mut<CSharpOptions>, root: uint32, name: string): void {
+    if (!isUint32(root)) invalidRange("Invalid module");
+    appendRow<Choice>(options.entries, new ByName(new Id<ModuleKey>(root), name));
 }
 
 export function emitCSharp(program: Program, options: CSharpOptions): CSharpEmission {
@@ -47,6 +53,7 @@ export function supplySerialSource(program: Program, options: mut<CSharpOptions>
         const index = options.names.suppliers.count;
         supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));
         options.names.suppliers[index].serialCallbacks = true;
+        options.names.suppliers[index].dispatcher = true;
         return;
     }
     invalidRange("Unknown external ID");
