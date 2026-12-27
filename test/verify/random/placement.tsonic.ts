@@ -574,3 +574,19 @@ export function closesRequest(program: Program): boolean {
     const owner = wholeSlot(code.body.rows, release.place);
     return owner !== null && owner.same(task) && is<Always>(release.when) && !release.plain;
 }
+
+export function readsFirstField(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    const choices = nesting(code, late);
+    for (let i: uint32 = code.body.rows.operations.count(); i !== 0; i -= 1) {
+        const id = new Id<OperationRow>(i - 1);
+        if (!is<Call>(code.body.row(id).operation)) continue;
+        const answer = choices.at(new Site(id, 0));
+        if (answer === null || answer.original === null) return false;
+        const original = answer.original;
+        const copy = code.body.row(original.copy).operation;
+        return is<Copy>(copy) && original.place.same(copy.place) && original.via.count === 1
+            && is<Borrow>(code.body.row(choices.via(original.via, 0)).operation);
+    }
+    return false;
+}

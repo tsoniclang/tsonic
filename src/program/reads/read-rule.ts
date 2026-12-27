@@ -4,7 +4,7 @@ import { IdList } from "../../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
-import { type Use, type Verified, useChange, usePut, useTake } from "../../core/bodies/verified.js";
+import { type Use, type Verified, useChange, usePut, useRead, useTake } from "../../core/bodies/verified.js";
 import { Widen } from "../../core/operations/build.js";
 import { Call } from "../../core/operations/call.js";
 import { Compare, Test } from "../../core/operations/compute.js";
@@ -117,15 +117,38 @@ export class Sources {
         return true;
     }
 
-    // A read input protects its referent for the call. Ordinary field
-    // projections keep this protection. A further indirection needs its own.
-    private protectedRoot(slot: Slot, view: Place): boolean {
-        if (slot.content.owned()) return true;
-        if (!slot.content.read() || !is<InputSlot>(slot.role) || view.steps.count === 0) return false;
+    // The copy may read through the incoming right. It cannot keep a local
+    // reborrow alive, or carry a loan in the value produced by the copy.
+    private protectedRoot(from: OperationId, place: PlaceId, view: Place): boolean {
         const body: borrow<BodyRows> = this.code.body.rows;
+        const root = view.root;
+        const inputs = this.code.uses(from);
+        let supported = false;
+        let read = false;
+        for (let j: uint32 = 0; j < inputs.count; j += 1) {
+            const use = this.code.use(this.code.at(inputs, j));
+            if (use.until.count !== 0) return false;
+            if (use.support.count === 0) continue;
+            if (!is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) return false;
+            for (let k: uint32 = 0; k < use.support.count; k += 1) {
+                const right = this.code.support(this.code.at(use.support, k));
+                const baseSlot = wholeSlot(body, right.backing);
+                if (!right.at.same(place) || baseSlot === null || !baseSlot.same(root)) return false;
+                if (right.parent !== null || right.needsParent || right.through.count !== 0) return false;
+                supported = true;
+                if (right.access.read()) read = true;
+            }
+        }
+        if (!is<Id<Slot>>(root)) return true;
+        const slot = body.slots.at(root);
+        if (slot.content.owned()) return !supported;
+        if (!is<InputSlot>(slot.role) || view.steps.count === 0) return false;
+        if (!slot.content.read() && !supported) return false;
         for (let i: uint32 = 0; i < view.steps.count; i += 1) {
             const step = body.steps.at(body.pool.at(view.steps, i));
-            if (i === 0 ? !is<TargetStep>(step) : !is<FieldStep>(step)) return false;
+            if (i === 0) {
+                if (!is<TargetStep>(step)) return false;
+            } else if (!is<FieldStep>(step) && !(read && is<TargetStep>(step))) return false;
         }
         return true;
     }
@@ -134,12 +157,7 @@ export class Sources {
         const body: borrow<BodyRows> = this.code.body.rows;
         const view = body.places.at(place);
         const root = view.root;
-        if (is<Id<Slot>>(root) && !this.protectedRoot(body.slots.at(root), view)) return false;
-        const inputs = this.code.uses(from);
-        for (let j: uint32 = 0; j < inputs.count; j += 1) {
-            const use = this.code.use(this.code.at(inputs, j));
-            if (use.support.count !== 0 || use.until.count !== 0) return false;
-        }
+        if (!this.protectedRoot(from, place, view)) return false;
         const first = this.offsets.at(from.position);
         const end = this.offsets.at(to.position);
         const block = new Block(this.blocks.at(to.position), end + 1);

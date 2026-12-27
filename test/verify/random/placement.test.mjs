@@ -227,11 +227,11 @@ test("a moved producer retains its own delayed failure independently of the othe
     }
 });
 
-test("a read input supplies its own field through widening, but a writer or an explicit copy does not", async () => {
+test("an unchanged input supplies its field through widening while an explicit copy stays", async () => {
     const trace = await runner();
     const prefix = "type Field = { text: string }; " +
         "function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; } ";
-    for (const [type, field, expected] of [["Field", "field.text", true], ["mut<Field>", "field.text", false],
+    for (const [type, field, expected] of [["Field", "field.text", true], ["mut<Field>", "field.text", true],
         ["Field", "copy(field.text)", false]]) {
         const source = prefix + "export function run(field: " + type + "): uint32 { return measure(" + field + "); }";
         assert.equal(trace(source, (await client).widenedField), expected, source);
@@ -245,4 +245,25 @@ test("closing an await ends the outstanding request even when its result require
         export async function f(): Task<K> { return new K(); }
         export function main(): void {}`;
     assert.equal(trace(source, (await client).closesRequest), true);
+});
+
+test("reading a sibling preserves an incoming field, while a later change requires the snapshot", async () => {
+    const trace = await runner();
+    const observe = (await client).readsFirstField;
+    const measure = "function measure(s: string, n: uint32): uint32 { return s.byteCount + n; } ";
+    for (const field of ["source: string", "readonly source: borrow<string, source>"]) {
+        const receiver = `class View { ` + field + `; at: uint32;
+            constructor(source: string) { this.source = source; this.at = 0; } } `;
+        for (const type of ["View", "mut<View>"]) {
+            const source = measure + receiver + `export function run(x: ` + type + `): uint32 {
+                return measure(x.source, x.at);
+            }`;
+            assert.equal(trace(source, observe), true, source);
+            assert.equal(trace(source.replace("x.source,", "copy(x.source),"), observe), false, source);
+        }
+    }
+    const change = measure + `type View = { source: string, at: uint32 };
+        function grow(x: mut<View>): uint32 { x.source += "cd"; return x.source.byteCount; }
+        export function run(x: mut<View>): uint32 { return measure(x.source, grow(x)); }`;
+    assert.equal(trace(change, observe), false);
 });
