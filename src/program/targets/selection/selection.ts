@@ -78,6 +78,7 @@ export class Selection {
     readonly contents: TypeContents;
     readonly bodies: BodyList;
     readonly loans: LoanFlow;
+    readonly outside: Outside;
     readonly names: TypeNames;
     readonly kernels: SelectedKernels;
     readonly attributes: List<uint32>;
@@ -96,6 +97,7 @@ export class Selection {
         const outside = new Outside(program, bodies, contents, index);
         this.obligations = duties(program, bodies, contents, index, outside);
         this.loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
+        this.outside = move(outside);
         this.index = move(index);
         this.kernels = move(kernels);
         this.contents = move(contents);

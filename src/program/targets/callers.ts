@@ -87,8 +87,14 @@ export class Callers {
         this.graph = new Graph(nodes.count);
         this.unknown = zeros(nodes.count);
         this.starts = zeros(nodes.count);
-        if (is<BodyList>(scope)) this.build(program, scope, new TypeContents(program), null);
-        else this.build(program, scope.bodies, scope.contents, scope.index);
+        if (is<BodyList>(scope)) {
+            const parts = new TypeContents(program);
+            this.unknowns(program, new Outside(program, scope, parts, null));
+            this.build(program, scope, parts, null);
+        } else {
+            this.unknowns(program, scope.outside);
+            this.build(program, scope.bodies, scope.contents, scope.index);
+        }
     }
 
     private build(this: mut<Callers>, program: Program, bodies: BodyList, parts: TypeContents, selected: DemandIndex | null): void {
@@ -96,7 +102,6 @@ export class Callers {
         this.releases(program, bodies, selected);
         this.constants(program, selected);
         this.values(program, selected);
-        this.unknowns(program, new Outside(program, bodies, parts, selected));
         this.externals(program, contents, selected);
         let operands = new Operands();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {

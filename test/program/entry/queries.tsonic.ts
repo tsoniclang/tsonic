@@ -27,6 +27,7 @@ import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { ById, ByName, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { Callers } from "../../../src/program/targets/callers.js";
 import { frameBody, Frames, makerOf } from "../../../src/program/targets/control/frames.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
@@ -422,4 +423,14 @@ export function traversals(program: Program): List<boolean> {
         if (maker === null || !maker.same(id)) throw new Error("Different producer");
     }
     return move(found);
+}
+
+export function receivedFunction(program: Program, selection: Selection): boolean {
+    const type = program.instance(rowAt(selection.entries, 0).instance).signature.result;
+    if (!selection.outside.crosses(type)) throw new Error("Missing outward result");
+    const given = selection.outside.gives(type);
+    const callers = new Callers(program, selection);
+    const reached = callers.startsTask();
+    if (given !== reached.value(type) || given !== reached.release(type)) throw new Error("Different received functions");
+    return given;
 }

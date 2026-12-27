@@ -43,6 +43,17 @@ export function held(): Shown { return new File(); }`;
         checkDuties(source, ["held", "bare"], [true, true]);
     });
 
+    test("only the selected boundary determines which callable values can come from outside", () => {
+        const api = client();
+        const program = compile({ "entry.ts": closures + `
+export function received(f: owned<() => int32>): () => int32 { return move(f); }` });
+        const names = [...api.programEntries(program)].map(row => row.name);
+        const plain = names.indexOf("answer"), received = names.indexOf("received");
+        assert.equal(api.receivedFunction(program, api.reachOf(program, plain)), false);
+        assert.equal(api.receivedFunction(program, api.reachOf(program, received)), true);
+        assert.equal(api.receivedFunction(program, api.reachBoth(program, plain, received)), true);
+    });
+
     test("an owned field follows selected captures and a callable from outside counts as unknown", () => {
         const source = closures + `
 type Box = { callback: () => int32 };
