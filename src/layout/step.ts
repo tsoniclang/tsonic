@@ -35,7 +35,7 @@ export class Steps {
         let marks = zeros(program.types.count());
         for (let position: uint32 = 0; position < marks.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (!program.types.open(type) && releasing.has(type) && releasing.group(type) !== null) marks.replace(position, 1);
+            if (!program.types.at(type).open && releasing.has(type) && releasing.group(type) !== null) marks.replace(position, 1);
         }
         // Each of the two rules can give the other one something to do.
         while (around(program, releasing, new Needs(tasks, kept), marks) || beside(program, releasing, marks)) {}
@@ -73,7 +73,7 @@ function around(program: Program, releasing: Releasing, needs: Needs, marks: mut
     let found = false;
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (marks.at(position) !== 0 || program.types.open(type) || !releasing.has(type)) continue;
+        if (marks.at(position) !== 0 || program.types.at(type).open || !releasing.has(type)) continue;
         const inside = insideOf(program, type);
         if (inside === null || !releasing.has(inside)) continue;
         if (marks.at(inside.position) === 0 && !needs.has(inside) && called(program, releasing, inside)) continue;

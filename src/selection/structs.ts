@@ -1,15 +1,16 @@
-import { Graph } from "@base/order/graph";
+import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Origin } from "@core/storage/origin";
-import { type borrow, Error, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry, ExportedAlias } from "@program/rows/boundary";
+import { CapturePart, FieldPart, ImplementationPart, type TypeContents } from "@program/types/type-contents";
 import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindCallable, kindRecord, kindSequence, kindUnion } from "@types/domains/domains";
+import { kindCallable, kindRecord, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
@@ -42,53 +43,31 @@ export class StructName {
     }
 }
 
-// From each closed type to the types that its form in Mojo names.
-function partsOf(program: Program, visible: boolean): Graph {
-    let graph = new Graph(program.types.count());
-    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
-        const type = new Id<TypeRow>(position);
-        if (program.types.open(type)) continue;
-        const kind = program.types.kind(type);
-        if (kind.same(kindUnion) || kind.same(kindRecord)) {
-            for (let part: uint32 = 0; part < program.types.partCount(type); part += 1) graph.connect(position, program.types.part(type, part).position);
-        } else if (kind.same(kindCallable)) {
-            graph.connect(position, program.types.resultType(type).position);
-            for (let input: uint32 = 0; input < program.types.parameterCount(type); input += 1) {
-                graph.connect(position, program.types.parameterType(type, input).position);
-            }
-        } else if (program.types.applied(type)) {
-            for (let input: uint32 = 0; input < program.types.argumentCount(type); input += 1) graph.connect(position, program.types.argument(type, input).position);
-        }
-        const seen = program.interfaceLayout(type);
-        if (seen !== null) {
-            for (let i: uint32 = 0; i < seen.requirements.count; i += 1) {
-                const signature = program.requirement(program.requirementAt(type, i)).signature;
-                graph.connect(position, signature.result.position);
-                for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-                    graph.connect(position, program.input(program.at(signature.inputs, j)).type.position);
-                }
-            }
-        }
-        const fields = program.fieldsOf(type);
-        if (fields === null) continue;
-        for (let at: uint32 = 0; at < fields.count; at += 1) {
-            const field = program.field(program.at(fields, at));
-            if (!visible || !field.restricted) graph.connect(position, field.type.position);
-        }
-    }
-    return move(graph);
-}
-
-export function publicTypes(program: Program, entries: List<Entry>): Uint32Vector {
-    let visible = zeros(program.types.count());
+// Start with public signatures. Traversing the shared named graph without
+// its edge labels would also expose restricted fields and hidden captures.
+export function publicTypes(program: Program, contents: TypeContents, entries: List<Entry>): Uint32Vector {
+    let pending = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const signature = program.instance(rowAt(entries, i).instance).signature;
-        visible.replace(signature.result.position, 1);
+        pending.append(signature.result);
         for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-            visible.replace(program.input(program.at(signature.inputs, j)).type.position, 1);
+            pending.append(program.input(program.at(signature.inputs, j)).type);
         }
     }
-    partsOf(program, true).spread(visible);
+    let visible = zeros(program.types.count());
+    while (pending.count() !== 0) {
+        const type = pending.pop();
+        if (visible.at(type.position) !== 0) continue;
+        visible.replace(type.position, 1);
+        const fields = program.fieldsOf(type);
+        for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
+            const edge = contents.edge(at);
+            const path = edge.path;
+            if (is<CapturePart | ImplementationPart>(path)) continue;
+            if (is<FieldPart>(path) && fields !== null && program.field(program.at(fields, path.position)).restricted) continue;
+            pending.append(edge.type);
+        }
+    }
     return move(visible);
 }
 
@@ -150,7 +129,7 @@ export class OutputStructs {
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (!this.uses(type) || program.types.open(type)) continue;
+            if (!this.uses(type) || program.types.at(type).open) continue;
             const kind = program.types.kind(type);
             if (!kind.same(kindSequence) && !dispatched(kind) && !ownStruct(program, type)) continue;
             const origin = declared(program, type);

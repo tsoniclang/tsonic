@@ -1,3 +1,4 @@
+import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents, WeakPart } from "@program/types/type-contents";
 import { raises } from "../layout/raising.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -63,7 +64,7 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
     return move(result);
 }
 
-function parts(program: Program, type: TypeId, row: mut<MojoType>): void {
+function parts(program: Program, contents: TypeContents, type: TypeId, row: mut<MojoType>): void {
     const fields = program.fieldsOf(type);
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
@@ -81,9 +82,10 @@ function parts(program: Program, type: TypeId, row: mut<MojoType>): void {
         for (let i: uint32 = 0; i < program.types.alternativeCount(type); i += 1) {
             appendRow(row.parts, textOfType(program, program.types.alternative(type, i)));
         }
-    } else if (fields === null && program.types.applied(type)) {
-        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-            appendRow(row.parts, textOfType(program, program.types.argument(type, i)));
+    } else if (fields === null) {
+        for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
+            const edge = contents.edge(at);
+            if (is<ArgumentPart | DeliveryPart | WeakPart | FieldPart>(edge.path)) appendRow(row.parts, textOfType(program, edge.type));
         }
     }
     const seen = program.interfaceLayout(type);
@@ -99,10 +101,10 @@ function parts(program: Program, type: TypeId, row: mut<MojoType>): void {
     }
 }
 
-function definitions(program: Program, names: OutputNames, entries: List<Entry>): List<MojoType> {
+function definitions(program: Program, contents: TypeContents, names: OutputNames, entries: List<Entry>): List<MojoType> {
     let result = createList<MojoType>();
     if (program.main !== null) return move(result);
-    const visible = publicTypes(program, entries);
+    const visible = publicTypes(program, contents, entries);
     for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
         const source = names.structs.row(i);
         if (visible.at(source.type.position) === 0) continue;
@@ -112,7 +114,7 @@ function definitions(program: Program, names: OutputNames, entries: List<Entry>)
         const site = origin === null ? null : placeText(program, origin);
         let row = new MojoType(module, source.name, labelOf(program.types.kind(source.type)), site, source.extended);
         for (let j: uint32 = 0; j < rowCount(source.aliases); j += 1) appendRow(row.aliases, rowAt(source.aliases, j));
-        parts(program, source.type, row);
+        parts(program, contents, source.type, row);
         appendRow(result, move(row));
     }
     return move(result);
@@ -155,6 +157,6 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
     }
     let paths = createList<string>();
     for (let position: uint32 = 0; position < rowCount(files); position += 1) appendRow(paths, rowAt(files, position).path);
-    const manifest = new MojoManifest(program.main !== null, move(paths), move(exports), definitions(program, names, entries));
+    const manifest = new MojoManifest(program.main !== null, move(paths), move(exports), definitions(program, layout.contents, names, entries));
     return new MojoEmission(new MojoProject(move(files), move(manifest)), null);
 }

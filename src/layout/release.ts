@@ -25,7 +25,7 @@ function watched(program: Program): Uint32Vector {
     let result = zeros(program.types.count());
     for (let position: uint32 = 0; position < result.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (program.types.open(type) || !program.types.kind(type).same(kindShared)) continue;
+        if (program.types.at(type).open || !program.types.kind(type).same(kindShared)) continue;
         if (values.at(program.types.argument(type, 0).position) !== 0) result.replace(position, 1);
     }
     return move(result);
@@ -36,7 +36,7 @@ function countedTypes(program: Program, environments: Environments): Uint32Vecto
     let own = watched(program);
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (program.types.open(type)) continue;
+        if (program.types.at(type).open) continue;
         const kind = program.types.kind(type);
         if (kind.same(kindGuard) || kind.same(kindInterface) || produces(kind) || environments.owned(type)) own.replace(position, 1);
     }
