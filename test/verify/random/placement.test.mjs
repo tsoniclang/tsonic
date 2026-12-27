@@ -39,7 +39,8 @@ test("FirstStore is exact across branches, loop visits, moves and a failed old e
         ['export function f(b:boolean):void { let x:string; if (b) x = "a"; x = "b"; }', "FO"],
         ['export function f(b:boolean):void { let x:int32; while (b) x = 1; }', "O"],
         [owner + 'export function f():void { let x = new Box(); let prior = move(x); x = new Box(); }', "FF"],
-        [owner + 'export function f():void { let x = new Box(); try { x = new Box(); } catch { x = new Box(); } }', "FOO"],
+        [owner.replace("void {}", 'void { throw new Error("end"); }') +
+            'export function f():void { let x = new Box(); try { x = new Box(); } catch { x = new Box(); } }', "FOO"],
     ]) assert.equal(trace(text, stores), expected, text);
 });
 
@@ -53,7 +54,18 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ['export function f(v:string,b:boolean):string { let x = v; x = (b ? x : x) + "!"; return x; }',
             "[join:choose choose:yes:no write:copy write:copy copy+ copy+ ]"],
         ['export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }',
-            "[add:append append+:build:borrow build borrow:part part:borrow borrow ]"],
+            "[add:append append+:build:part build part:borrow borrow ]"],
+        ['function tail(): string { return "!"; } export function f(v:string):string { let x=v; x=x+tail(); return x; }',
+            "[join:copy copy+ ]"],
+        ['function change(p:mut<string>): string { p=""; return "!"; } export function f(v:string):string { let x=v; x=x+change(x); return x; }',
+            "[join:copy copy ]"],
+        ['export function f(x:mut<string>):void { x = x + "!"; }', "[join:copy copy+ ]"],
+        ['export function f(x:mut<{ a:string, b:string }>):void { x.a = x.b + "!"; }', "[join:copy copy ]"],
+        ['export function f(x:mut<{ a:string, b:string }>):void { x.a = x.a + "!"; }', "[join:copy copy+ ]"],
+        ['export function f(v:string,b:boolean):string { let x=v; while (b) { x=x+"!"; } return x; }',
+            "[join:copy copy+ ]"],
+        ['export function f():int32[] { let x:int32[] = []; let y:int32[] = []; x = [...y, 1]; return move(x); }',
+            "[add:append append:build:part build part:borrow borrow ]"],
     ];
     const failures = [];
     for (const [text, expected] of cases) {

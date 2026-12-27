@@ -4,18 +4,21 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { filled, wholeSlot } from "../../core/bodies/fillers.js";
 import { Inputs } from "../../core/bodies/inputs.js";
-import { Occupied } from "../../core/bodies/release.js";
-import { Arm, Direct, type Facts, Prefix, type PrefixSource } from "../../core/bodies/verified.js";
-import { last } from "../../core/bodies/walk.js";
-import { Possible, Replace } from "../../core/bodies/ways.js";
-import { Join, Widen } from "../../core/operations/build.js";
+import { type Action, Occupied, Select } from "../../core/bodies/release.js";
+import { Arm, Direct, type Facts, Prefix, type PrefixSource, type Subject, type Use, useRead, useLend, usePut } from "../../core/bodies/verified.js";
+import { BlockWalk, blocksOf, last } from "../../core/bodies/walk.js";
+import { Possible, Replace, Shorten } from "../../core/bodies/ways.js";
+import { ArrayBuild, Join, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { Choose, Leave, Scope } from "../../core/operations/control.js";
+import { Advance, Choose, Leave, Loop, Protect, Scope } from "../../core/operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
 import { roleImplicitCopy } from "../../core/storage/origin.js";
-import type { Taken } from "../../core/storage/place.js";
+import { Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge.js";
+import { appendRow, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, selector,
+    SharedStep, type Step, TargetStep, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
@@ -61,9 +64,172 @@ function occupied(facts: Facts, write: OperationId): boolean {
     return found;
 }
 
+function equalStep(a: Step, b: Step): boolean {
+    if (is<FieldStep>(a)) return is<FieldStep>(b) && a.position === b.position;
+    if (is<SharedStep>(a)) return is<SharedStep>(b) && a.name === b.name;
+    if (is<ArmStep>(a)) return is<ArmStep>(b) && a.type.same(b.type);
+    if (is<PayloadStep>(a)) return is<PayloadStep>(b);
+    if (is<TargetStep>(a)) return is<TargetStep>(b);
+    if (is<EntryStep>(a)) return is<EntryStep>(b) && a.entry.same(b.entry) && a.key === b.key;
+    if (!is<ElementStep>(b)) return false;
+    const left = a.index;
+    const right = b.index;
+    if (is<Id<Slot>>(left)) return is<Id<Slot>>(right) && left.same(right);
+    return !is<Id<Slot>>(right) && left.same(right);
+}
+
+// Widen can put the same active payload back under its existing tag.
+function sameStorage(body: Body, source: PlaceId, target: PlaceId): boolean {
+    if (source.same(target)) return true;
+    const from = body.place(source);
+    const to = body.place(target);
+    const root = from.root;
+    const other = to.root;
+    if (!is<Id<Slot>>(root) || !is<Id<Slot>>(other) || !root.same(other)) return false;
+    if (from.steps.count < to.steps.count) return false;
+    for (let i: uint32 = 0; i < from.steps.count; i += 1) {
+        const step = body.step(body.at(from.steps, i));
+        if (i < to.steps.count) {
+            if (!equalStep(step, body.step(body.at(to.steps, i)))) return false;
+        } else if (!is<ArmStep>(step)) return false;
+    }
+    return true;
+}
+
+// A saved index or entry is part of the address. An unrelated field
+// of the same root is not. A possible alias is enough to prevent reuse.
+function touches(body: Body, source: PlaceId, changed: Subject): boolean {
+    const from = body.place(source);
+    const root = from.root;
+    if (!is<Id<Slot>>(root)) return true;
+    const place = is<Id<Place>>(changed) ? body.place(changed) : null;
+    const slot = place === null ? (is<Id<Slot>>(changed) ? changed : null)
+        : (is<Id<Slot>>(place.root) ? place.root : null);
+    if (slot === null) return false;
+    if (root.same(slot)) {
+        if (place === null) return true;
+        for (let i: uint32 = 0; i < from.steps.count && i < place.steps.count; i += 1) {
+            const left = body.step(body.at(from.steps, i));
+            const right = body.step(body.at(place.steps, i));
+            if (equalStep(left, right)) continue;
+            return !is<FieldStep>(left) || !is<FieldStep>(right);
+        }
+        return true;
+    }
+    for (let i: uint32 = 0; i < from.steps.count; i += 1) {
+        const index = selector(body.step(body.at(from.steps, i)));
+        if (index !== null && index.same(slot)) return true;
+    }
+    return false;
+}
+
+function changes(body: Body, facts: Facts, source: PlaceId, uses: Run<Use>): boolean {
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = facts.uses.at(facts.pool.at(uses, i));
+        if (use.action.same(useRead) || use.action.same(useLend)) continue;
+        if (touches(body, source, use.subject)) return true;
+        // Consuming a read loan does not change its referent. A mutable
+        // receiver or a captured mutable grant can change its backing.
+        if (use.access.read() || use.action.same(usePut)) continue;
+        for (let j: uint32 = 0; j < use.support.count; j += 1) {
+            const support = facts.supports.at(facts.pool.at(use.support, j));
+            if (support.access.mutable() && touches(body, source, support.backing)) return true;
+        }
+    }
+    return false;
+}
+
+// Only actions on normal delivery can lie between an expression and
+// the Write receiving it. A failure or close abandons the construction.
+function cleanupChanges(body: Body, facts: Facts, source: PlaceId, id: OperationId): boolean {
+    const starts = facts.operations.at(id).starts;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = facts.pool.at(starts, i);
+        const site = facts.starts.at(start).site;
+        if (is<Edge>(site) && (site.way.same(wayFailed) || site.way.same(wayClosed) || site.way.same(wayLeft))) continue;
+        if (!is<Edge | Replace | Shorten>(site)) continue;
+        const answer = facts.answers.at(start);
+        if (!is<Possible>(answer)) continue;
+        const first = facts.routes.at(answer.route).first;
+        if (first === null) continue;
+        let todo = new IdList<Action>();
+        todo.append(first);
+        while (todo.count() !== 0) {
+            const action = todo.pop();
+            if (changes(body, facts, source, facts.actionUses.at(action))) return true;
+            const row = facts.actions.at(action);
+            const choice = row.work;
+            if (is<Select>(choice)) {
+                if (choice.yes !== null) todo.append(choice.yes);
+                if (choice.no !== null) todo.append(choice.no);
+            } else if (row.then !== null) todo.append(row.then);
+        }
+    }
+    return false;
+}
+
+// Parent blocks precede their children. A supplying read in one arm
+// continues after the choice. A choice reached later is checked in both
+// arms. Operation ids themselves do not give execution order.
+class Passage {
+    private after: Uint32Vector;
+
+    constructor(body: Body) {
+        this.after = zeros(body.rows.operations.count());
+        let walk = new BlockWalk(body);
+        while (walk.more()) {
+            const entry = walk.next(body);
+            let next: uint32 = entry.owner === 0 ? 0 : this.after.at(entry.owner - 1);
+            for (let j = entry.block.count; j !== 0; j -= 1) {
+                const op = body.operation(entry.block, j - 1);
+                this.after.replace(op.position, next);
+                next = op.position + 1;
+            }
+        }
+    }
+
+    private stable(body: Body, facts: Facts, place: PlaceId, id: OperationId): boolean {
+        const row = facts.operations.at(id);
+        if (!row.outcome.reached) return true;
+        return !changes(body, facts, place, row.uses) && !cleanupChanges(body, facts, place, id);
+    }
+
+    private nested(body: Body, facts: Facts, place: PlaceId, op: Operation): boolean {
+        let pending = blocksOf(op);
+        while (rowCount(pending) !== 0) {
+            const block = popRow(pending);
+            const end = last(body, block);
+            if (end === null || !facts.operations.at(end).outcome.completes) continue;
+            for (let i: uint32 = 0; i < block.count; i += 1) {
+                const next = body.operation(block, i);
+                if (!this.stable(body, facts, place, next)) return false;
+                const children = blocksOf(body.row(next).operation);
+                for (let j: uint32 = 0; j < rowCount(children); j += 1) appendRow(pending, rowAt(children, j));
+            }
+        }
+        return true;
+    }
+
+    unchanged(body: Body, facts: Facts, place: PlaceId, read: OperationId, write: OperationId): boolean {
+        if (!facts.operations.at(read).outcome.completes || cleanupChanges(body, facts, place, read)) return false;
+        let next = this.after.at(read.position);
+        while (next !== 0) {
+            const id = new Id<OperationRow>(next - 1);
+            if (id.same(write)) return true;
+            if (!this.stable(body, facts, place, id)) return false;
+            const op = body.row(id).operation;
+            if (is<Choose | Scope | Protect | Loop | Advance>(op) && !this.nested(body, facts, place, op)) return false;
+            next = this.after.at(id.position);
+        }
+        return false;
+    }
+}
+
 // Construction dependencies point backwards. A choice has one supplying store
 // per delivering arm. An append points at the preceding state of its own list.
 class Links {
+    private passage: Passage;
+    private fills: Uint32Vector;
     private makers: Uint32Vector;
     private uses: Uint32Vector;
     private previous: Uint32Vector;
@@ -72,6 +238,8 @@ class Links {
 
     constructor(body: Body) {
         const count = body.rows.slots.count();
+        this.passage = new Passage(body);
+        this.fills = zeros(count);
         this.makers = zeros(count);
         this.uses = zeros(count);
         this.previous = zeros(body.rows.operations.count());
@@ -132,6 +300,8 @@ class Links {
         const prior = this.source(list);
         if (prior === null) return;
         this.previous.replace(id.position, prior.position + 1);
+        const fills = this.fills.at(list.position);
+        this.fills.replace(list.position, fills + 1);
         this.makers.replace(list.position, id.position + 1);
     }
 
@@ -158,7 +328,7 @@ class Links {
             const prior = this.previous.at(id.position);
             if (prior !== 0) this.direct(facts, ids, new Id<OperationRow>(prior - 1));
             const target = op.target;
-            if (is<BuiltInTarget>(target) && (target.operation.same(builtAppend) || target.operation.same(builtPart))) {
+            if (is<BuiltInTarget>(target) && (this.spread(body, id, op) !== null || target.operation.same(builtPart))) {
                 const arg: uint32 = target.operation.same(builtPart) ? 0 : 2;
                 const source = this.source(input(body, op.inputs, arg));
                 this.direct(facts, ids, source);
@@ -171,20 +341,35 @@ class Links {
         return facts.pool.run(ids);
     }
 
+    // The first spread must cover the entire original list. A bounded
+    // slice, an owned append, or a spread after leading items cannot give.
+    private spread(body: Body, id: OperationId, call: Call): PlaceId | null {
+        const target = call.target;
+        if (!is<BuiltInTarget>(target) || !target.operation.same(builtAppend)) return null;
+        const before = this.previous.at(id.position);
+        if (before === 0) return null;
+        const build = body.row(new Id<OperationRow>(before - 1)).operation;
+        if (!is<ArrayBuild>(build) || build.elements.count !== 0) return null;
+        const view = this.source(input(body, call.inputs, 2));
+        if (view === null) return null;
+        const part = body.row(view).operation;
+        if (!is<Call>(part) || part.inputs.count !== 1) return null;
+        const method = part.target;
+        if (!is<BuiltInTarget>(method) || !method.operation.same(builtPart)) return null;
+        const loan = this.source(input(body, part.inputs, 0));
+        if (loan === null) return null;
+        const source = body.row(loan).operation;
+        return is<Borrow>(source) && source.access.read() ? source.place : null;
+    }
+
     private gives(body: Body, facts: Facts, id: OperationId, write: OperationId): boolean {
         const op = body.row(id).operation;
-        if (!is<Copy>(op) || !body.row(id).origin.role.same(roleImplicitCopy)) return false;
+        const place = is<Copy>(op) && body.row(id).origin.role.same(roleImplicitCopy) ? op.place
+            : is<Call>(op) ? this.spread(body, id, op) : null;
+        if (place === null) return false;
         const dest = body.row(write).operation;
-        if (!is<Write>(dest) || !occupied(facts, write)) return false;
-        const root = wholeSlot(body, op.place);
-        const end = wholeSlot(body, dest.place);
-        if (root === null || end === null || !root.same(end) || !body.slot(root).content.owned()) return false;
-        if (this.uses.at(op.result.position) !== 1 || id.position >= write.position) return false;
-        for (let i = id.position + 1; i < write.position; i += 1) {
-            const next = body.row(new Id<OperationRow>(i)).operation;
-            if (!is<Join | Widen>(next)) return false;
-        }
-        return true;
+        if (!is<Write>(dest) || !sameStorage(body, place, dest.place) || !occupied(facts, write)) return false;
+        return this.passage.unchanged(body, facts, place, id, write);
     }
 
     link(this: mut<Links>, body: Body, facts: mut<Facts>, write: OperationId, value: Taken): Run<Prefix> {
@@ -202,9 +387,11 @@ class Links {
             this.seen.replace(id.position, write.position + 1);
             const op = body.row(id).operation;
             if (is<Join>(op)) found = true;
-            if (is<Call>(op)) {
-                const target = op.target;
-                if (is<BuiltInTarget>(target) && target.operation.same(builtAppend)) found = true;
+            if (is<Call>(op) && this.spread(body, id, op) !== null) found = true;
+            const result = filled(body, op);
+            if (result !== null && this.uses.at(result.position) !== this.fills.at(result.position) + 1) {
+                found = false;
+                break;
             }
             const sources = this.expand(body, facts, id);
             const give = this.gives(body, facts, id, write);
