@@ -454,9 +454,10 @@ on a failed callback. There is no implicit change in result after a timeout.
 A compiled pattern is immutable. Each search has its own cursor. Keep
 the whole text and optional ranges for a match. Extract captures on demand.
 Use separate search and output indices for empty matches. For
-`"a".replaceAll(/a/,"$&")` use `CopyTo` on the replacement span. For
-a callback, discard unfinished output on failure. Use Divide for split,
-including empty input, captures and terminal matches.
+`"a".replaceAll(/a/,"$&")` keep the literal replacement as one piece.
+For a callback, discard unfinished output on failure. Use part 0, Divide
+for split. Take only the whole match range as the separator. Check that
+`"a,b".split(/(,)/)` gives just `["a","b"]`, with no captured comma.
 
 ## 14. Tests
 
