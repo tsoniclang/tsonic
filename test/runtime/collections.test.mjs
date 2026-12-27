@@ -327,3 +327,21 @@ static class Probe {
     }
 }`);
 });
+
+test("managed list export preserves repeated identities after the list ends", () => {
+    run([...files, "collections/ManagedArrays.cs", "storage/Managed.cs", "storage/Root.cs",
+        "numbers/SmallFloat.cs", "text/Message.cs"], header + `
+class Probe {
+    static void Main() {
+        var a = new object();
+        var b = new object();
+        var items = ManagedArrays.Import(new[] { a, b, a });
+        object[] results;
+        try { results = ManagedArrays.Export<object>(items); }
+        finally { items.End(); }
+        GC.Collect(2, GCCollectionMode.Forced, true, true);
+        if (results.Length != 3 || results[0] != a || results[1] != b || results[2] != a)
+            throw new Exception("lost identity");
+    }
+}`);
+});

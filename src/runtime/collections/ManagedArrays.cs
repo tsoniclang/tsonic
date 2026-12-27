@@ -24,7 +24,7 @@ internal static class ManagedArrays
     internal static T[] Export<T>(ListBlock<Managed, StoredItems<Managed>> source)
     {
         var result = new T[Allocation.Length(source.Count())];
-        for (uint i = 0; i < result.Length; ++i) result[i] = (T)source.At(i).Value!;
+        for (uint i = 0; i < result.Length; ++i) result[i] = (T)source.Element(i).Value!;
         return result;
     }
 }
