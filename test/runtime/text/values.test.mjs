@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import { run } from "../../program/source.mjs";
 import { Failure } from "../../../dist/runtime/fault.mjs";
 import * as list from "../../../dist/runtime/bytes.mjs";
@@ -41,6 +42,31 @@ test("a list of bytes does what an array of numbers does", () => {
     }
     assert.throws(() => list.resizeBytes(bytes, 2 ** 53, 0), RangeError);
     assert.deepEqual([bytes.count, [...bytes.data.subarray(0, bytes.count)]], [model.length, model]);
+});
+
+test("a full byte list terminates before add, insert or append can exceed uint32", () => {
+    const runtime = new URL("../../../dist/runtime/bytes.mjs", import.meta.url);
+    for (const [operation, last = operation] of [
+        ["addByte(list, 7)"], ["insertByte(list, list.count, 7)"], ["appendBytes(list, one, 0, 1)"],
+        ["appendBytes(list, one, 0, 0, 1)", "addByte(list, 7)"],
+    ]) {
+        const source = `
+            import { writeSync } from "node:fs";
+            import { addByte, insertByte, appendBytes } from "${runtime}";
+            const max = 0xffffffff, one = new Uint8Array([7]), data = new Uint8Array(max);
+            const list = { data, count: max - 1 };
+            ${last};
+            writeSync(1, list.count + " " + data[max - 1]);
+            try { ${operation}; }
+            catch { writeSync(1, " caught"); }
+            finally { writeSync(1, " finally"); }
+        `;
+        const result = spawnSync(process.execPath, ["--max-old-space-size=128", "--input-type=module", "-e", source],
+            { timeout: 15_000, encoding: "utf8" });
+        assert.equal(result.status, 1, operation + ": " + result.stderr);
+        assert.equal(result.stdout, "4294967295 7", operation);
+        assert.equal(result.stderr, "", operation);
+    }
 });
 
 test("bytes for a library are a copy in a plain Uint8Array", () => {
