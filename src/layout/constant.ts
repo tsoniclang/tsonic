@@ -16,7 +16,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
 import { fieldAt, ownStruct } from "./class.js";
 import { plainType } from "./shape.js";
-import { tagged } from "./union.js";
+import { dispatched, tagged } from "./union.js";
 
 // Where a constant is.
 class ConstantHome implements ImplicitlyCopyable {
@@ -127,6 +127,8 @@ function unionConstant(program: Program, id: ConstantId): boolean {
 // The graph accounts for the contents of an array, a union or a struct.
 function simple(program: Program, type: TypeId): boolean {
     const kind = program.types.kind(type);
+    // Dispatch values carry an origin even when the current arm is absent.
+    if (dispatched(kind)) return false;
     if (kind.same(kindUnion) || kind.same(kindArray) || plainType(program, type)) return true;
     if (!ownStruct(program, type)) return false;
     // A wider native alignment can put the arm in a block. It then needs a copy and an end.

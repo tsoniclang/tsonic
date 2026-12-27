@@ -289,7 +289,7 @@ function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: bo
         methods.append(link.tree.methods.add(lent));
     }
     const planned = link.layout.releasing.has(type);
-    if (!bits && link.layout.steps.at(type) === null) {
+    if (!bits && (!planned || link.layout.demand.release(type)) && link.layout.steps.at(type) === null) {
         const end = endingArm(link, type, planned);
         methods.append(link.tree.methods.add(end));
     }

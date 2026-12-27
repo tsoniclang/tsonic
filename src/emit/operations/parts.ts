@@ -43,7 +43,9 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     const form = valueType(frame.link, type);
     const value = taken(frame, source, operation.value);
     const object = frame.keep(value, form);
-    let empties = false;
+    // A register-passable callable is read by value. Its enclosing planned
+    // record still has to be consumed once its parts have been handed off.
+    let empties = frame.link.layout.releasing.has(type);
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
         const slot = source.code.body.at(operation.parts, position);
         const spot = field(frame.link, source, new Spot(object, type, ownedPassing), position);

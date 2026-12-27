@@ -146,7 +146,7 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         const method = filling(link, type, whole);
         methods.append(link.tree.methods.add(method));
     }
-    if (link.layout.releasing.has(type) && link.layout.steps.at(type) === null) {
+    if (layout.demand.release(type) && layout.releasing.has(type) && layout.steps.at(type) === null) {
         const method = releasing(link, type);
         methods.append(link.tree.methods.add(method));
     }

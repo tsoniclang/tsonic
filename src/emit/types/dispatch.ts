@@ -31,7 +31,7 @@ import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, 
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { inputForm, loopParameter, pointerTo, resultType, valueType } from "./typing.js";
+import { changesLoans, inputForm, loopParameter, pointerTo, resultType, valueType } from "./typing.js";
 
 
 export const codeName = "code";
@@ -368,7 +368,7 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge, action: StructFiel
     const binding = link.common(edge.name);
     const trait = link.library(edge.trait.module, edge.trait.name);
     const end = edge.owned ? new StructEnd(null, null) : null;
-    const form = new StructForm(true, false, copyNever, end, trait);
+    const form = new StructForm(true, changesLoans(link, type), copyNever, end, trait);
     let fields = new IdList<StructField>();
     link.inside = true;
     const value = valueType(link, type);

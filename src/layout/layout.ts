@@ -4,6 +4,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type borrow, move, type origins, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
+import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
 import { Callers, type Reached } from "@program/targets/callers";
 import type { Program } from "@program/rows/program";
@@ -30,6 +31,7 @@ function lending(program: Program, contents: TypeContents): Uint32Vector {
 
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
+    readonly demand: borrow<DemandIndex, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly contents: borrow<TypeContents, selection>;
     // By type: one if its struct has a parameter for loans for reading. That holds also for a type with a loan of something that owns a
@@ -52,6 +54,7 @@ export class Layout {
         const bodies: borrow<BodyList> = selection.bodies;
         let environments = new Environments(program, bodies);
         const places = placesOf(program.types.count(), selection.contents);
+        this.demand = selection.index;
         this.contents = selection.contents;
         this.read = lending(program, this.contents);
         const boxes = new Boxes(places);

@@ -9,15 +9,16 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeCharacterat, runtimeCharacterwidth, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
-    runtimeStepwaits, runtimeTakeitem, runtimeWaits } from "../../runtime/catalog.js";
+    runtimeStepwaits, runtimeTakeitem, runtimeUnreached, runtimeWaits } from "../../runtime/catalog.js";
 import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorEqual, operatorIs, operatorLess } from "../../tree/operator.js";
-import { Assign, Evaluate, If, Return, While } from "../../tree/statement.js";
+import { Assign, Evaluate, Handler, If, Protect, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke0, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
 import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
@@ -241,20 +242,39 @@ export function answer(frame: mut<Frame>, source: Source, operation: Advance, cu
 
 // The answer of a sequence: `rows^.next(loop)`, or `arrived(frame.base.head, loop)` behind a point.
 function produced(frame: mut<Frame>, source: Source, operation: Advance): ExpressionId {
-    const address = frame.link.runtimeType(runtimeAddress);
-    const type = typeOf1(frame.link, intrinsicOptional, address);
     const request = operation.item;
     if (!is<Produce>(request)) throw new Error("Expected a sequence request");
     if (request.waits) {
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
         const found = runtimeCall2(frame.link, runtimeArrived, head, loop);
-        return frame.keep(found, type);
+        return keepAnswer(frame, source, found);
     }
     const sequence = whole(frame, source, operation.source);
     const loop = loopOf(frame);
     const found = method1(frame.link.tree, sequence, "next", loop);
-    return frame.keep(found, type);
+    return keepAnswer(frame, source, found);
+}
+
+// The producer ABI can raise even at an Advance proved infallible.
+// Only the latter lacks a checked failure edge for the other live owners.
+function keepAnswer(frame: mut<Frame>, source: Source, found: ExpressionId): ExpressionId {
+    const address = frame.link.runtimeType(runtimeAddress);
+    const type = typeOf1(frame.link, intrinsicOptional, address);
+    if (source.fails(frame.current)) return frame.keep(found, type);
+    const name = frame.link.tree.bindings.add(new Binding(null));
+    frame.statement(new Variable(name, type, null));
+    const result = reference(frame.link.tree, name);
+    let body = new IdList<Statement>();
+    body.append(frame.link.tree.addStatement(new Assign(result, found)));
+    const abort = named(frame, runtimeUnreached);
+    const stop = invoke0(frame.link.tree, abort);
+    let impossible = new IdList<Statement>();
+    impossible.append(frame.link.tree.addStatement(new Evaluate(stop, true)));
+    const handler = new Handler(null, frame.link.tree.block(impossible));
+    const block = frame.link.tree.block(body);
+    frame.statement(new Protect(block, handler, null));
+    return result;
 }
 
 // The sequence and its item, if there is one.

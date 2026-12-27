@@ -90,13 +90,26 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
     return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(result, error), link.tree.block(statements), direct, null));
 }
 
-// The struct of `Sequence<T>`: the address of a frame.
+// Hand the frame to a waiting caller, consuming the sequence handle.
+function leave(link: mut<Link>, type: Id<Type>): Method {
+    const at = address(link);
+    let rows = new IdList<Statement>();
+    rows.append(link.tree.addStatement(new Return(at)));
+    const inputs = new IdList<Parameter>();
+    const parameters = link.tree.parameters.run(inputs);
+    const result = new Outcome(type, null);
+    return new Method("leave", conventionEnd, null, new Routine(parameters, result, link.tree.block(rows), true, null));
+}
+
+// The struct of a sequence holds only the address of its frame.
 export function writeSequence(link: mut<Link>, type: TypeId): void {
     const binding = link.struct(type);
     const at = link.runtimeType(runtimeAddress);
     let fields = new IdList<StructField>();
     fields.append(link.tree.fields.add(new StructField(addressName, at)));
     let methods = new IdList<Method>();
+    const handoff = leave(link, at);
+    methods.append(link.tree.methods.add(handoff));
     const again = typeOf1(link, intrinsicOptional, at);
     const next = branching(link, type, "next", again);
     methods.append(link.tree.methods.add(next));

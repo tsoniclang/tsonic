@@ -33,7 +33,8 @@ export function stepRelease(number: uint32): string { return concat("release_", 
 export function planned(link: Link, type: TypeId): boolean {
     if (!link.layout.releasing.has(type) || link.layout.releaseLooped(type) || link.layout.steps.at(type) !== null) return false;
     const kind = link.program.types.kind(type);
-    return ownStruct(link.program, type) || dispatched(kind) || kind.same(kindGuard);
+    if (ownStruct(link.program, type)) return link.layout.demand.release(type);
+    return dispatched(kind) || kind.same(kindGuard);
 }
 
 // Both callers have the element from insideOf. The fifth form is the optional.
