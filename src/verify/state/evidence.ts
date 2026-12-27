@@ -113,6 +113,7 @@ export interface Evidence {
     routine(): Span;
     // The closed Library(Error) used for an escaping failure.
     errorType(): TypeId;
+    constantType(id: ConstantId): TypeId;
     // Whether the body waits, and whether it gives a sequence.
     form(): BodyForm;
     isNever(type: TypeId): boolean;

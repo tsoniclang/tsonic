@@ -117,8 +117,10 @@ function checkSuspensions(course: Course, owners: Ownership, suppliers: Supplier
 class Published {
     readonly error: boolean;
     readonly places: List<NewPlace>;
+    readonly homes: List<Slot>;
 
-    constructor(error: boolean, places: owned<List<NewPlace>>) {
+    constructor(error: boolean, places: owned<List<NewPlace>>, homes: owned<List<Slot>>) {
+        this.homes = move(homes);
         this.error = error;
         this.places = move(places);
     }
@@ -152,9 +154,12 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     routes.build(facts, outcomes);
     let publisher = new Publication(rule.records, routes, outcomes, facts, rule.fallible);
     publisher.run(survivors, handover.uses);
+    const none = createList<Slot>();
+    const homes = move(publisher.homes);
+    publisher.homes = move(none);
     const places = move(publisher).finish();
     facts.ends = move(fallible).takeEnds();
-    return new Published(routes.needsError, move(places));
+    return new Published(routes.needsError, move(places), move(homes));
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
@@ -179,6 +184,7 @@ export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, 
     if (places === null) return null;
     addPlaces(body, places.places);
     if (places.error) body.error = body.rows.slots.add(new Slot(localSlot, evidence.errorType(), ownedPassing, null, rootScope()));
+    for (let i: uint32 = 0; i < rowCount(places.homes); i += 1) body.rows.slots.add(rowAt(places.homes, i));
     fillPrefixes(body, facts);
     return new Verified(move(body), move(facts));
 }

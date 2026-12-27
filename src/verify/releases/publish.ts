@@ -17,7 +17,8 @@ import { Write } from "../../core/operations/transfer.js";
 import { type ScopeId } from "../../core/storage/marks.js";
 import { FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
-import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { ownedPassing } from "../../types/rows/type-rows.js";
+import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Fallible } from "../obligations/fallible.js";
@@ -66,6 +67,7 @@ export class Publication {
     private cuts: List<Cut>;
     private failed: Groups<Start>;
     private places: List<NewPlace>;
+    homes: List<Slot>;
 
     constructor(records: Records, graph: Routes, outcomes: List<Outcome>, facts: mut<Facts>, fallible: mut<Fallible>) {
         this.records = records;
@@ -81,6 +83,7 @@ export class Publication {
         this.cuts = createList<Cut>();
         this.failed = new Groups<Start>(records.body.scopeCount());
         this.places = createList<NewPlace>();
+        this.homes = createList<Slot>();
     }
 
     private place(this: mut<Publication>, subject: SubjectId): PlaceId {
@@ -351,6 +354,16 @@ export class Publication {
         return this.facts.pool.run(rows);
     }
 
+    private home(this: mut<Publication>, id: OperationId, value: Taken): SlotId {
+        if (is<Id<Slot>>(value)) return value;
+        const reserved: uint32 = this.graph.needsError ? 1 : 0;
+        const position = this.records.body.slotCount() + reserved + rowCount(this.homes);
+        const type = this.records.evidence.constantType(value);
+        const scope = this.graph.scopeOf(id);
+        appendRow(this.homes, new Slot(temporarySlot, type, ownedPassing, null, scope));
+        return new Id<Slot>(position);
+    }
+
     private frame(this: mut<Publication>, t: Transfer, pause: Paused): void {
         const id = pause.point;
         const op = this.records.body.row(id).operation;
@@ -374,7 +387,7 @@ export class Publication {
         }
         if (close === null) throw new Error("No close at suspension");
         const outstanding = is<Await>(op) && is<Id<Slot>>(op.task) ? op.task : is<Advance>(op) ? op.source : null;
-        const ready = is<Yield>(op) && is<Id<Slot>>(op.value) ? op.value : null;
+        const ready = is<Yield>(op) ? this.home(id, op.value) : null;
         const details = new FrameDetails(outstanding, ready, this.facts.pool.run(deliveries), close);
         const live = this.facts.operations.at(id).live;
         const frame = this.facts.frames.add(new Frame(id, live, waiting, details));

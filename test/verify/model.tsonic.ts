@@ -208,6 +208,7 @@ export class Answers implements Evidence, SourceIndex {
     stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.effect.stores; }
     doubtful(_type: TypeId): boolean { return false; }
     errorType(): TypeId { return typeAt(0); }
+    constantType(id: ConstantId): TypeId { return typeAt(0); }
     delayed(type: TypeId): boolean { return this.shape(type).trait === "delayed"; }
     unreliable(type: TypeId): boolean { return this.delayed(type) || this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }

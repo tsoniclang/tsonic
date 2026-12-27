@@ -452,6 +452,10 @@ export class Routes {
         this.excluded(facts, outcomes);
     }
 
+    scopeOf(id: OperationId): ScopeId {
+        return new Id<ScopeMark>(this.tree.scope.at(this.tree.block.at(id.position)));
+    }
+
     atPoint(point: uint32): StartId | null {
         const number = this.byPoint.lookup(point, 0);
         return number === null ? null : this.at(number).start;

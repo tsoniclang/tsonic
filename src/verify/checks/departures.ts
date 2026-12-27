@@ -356,7 +356,7 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
     if (closing !== null && closing.position >= facts.closings.count()) return false;
     const replacement = facts.replaced.at(id);
     if (replacement !== null && replacement.position >= facts.replacements.count()) return false;
-    if (is<Replace>(site) !== (replacement !== null)) return false;
+    if ((is<Replace>(site) && is<Possible>(answer)) !== (replacement !== null)) return false;
     if (is<Possible>(answer) && !validContext(checked, blocks, start, answer)) return false;
     if (is<EnterBody>(site)) return entry(checked, start, answer);
     if (is<Empty>(site)) {

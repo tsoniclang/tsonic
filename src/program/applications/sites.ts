@@ -7,7 +7,7 @@ import type { Units } from "../../base/text/units.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { builtLock } from "../../types/builtins/operations.js";
 import { type Bound, through } from "../../core/operations/compute.js";
-import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../../core/storage/constant.js";
+import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type Field, laidOut } from "../../core/storage/layout.js";
@@ -35,7 +35,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { kindString, kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
 import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
@@ -311,6 +311,10 @@ export class BodyEvidence implements Evidence {
     singleUseRoot(): boolean {
         const self = this.self;
         return is<Id<InstanceKey>>(self) && this.demand.answers.operand(self) !== null;
+    }
+
+    constantType(id: ConstantId): TypeId {
+        return storedType(this.constants.at(id)) ?? this.headers.types().existingPrimitive(kindString);
     }
 
     truth(constant: ConstantId): boolean | null {
