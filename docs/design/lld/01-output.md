@@ -35,7 +35,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         step.ts               iterative release of structs and enums
         struct.ts             structs, traits and their impl blocks
         types.ts              types
-        words.ts              reserved words, identifiers with r#, quoting
+        words.ts              character and text literal escapes
         walk.ts               direct synchronous producer and consumer blocks
         writer.ts             the growing text with its indentation
       layout/                 how values and loans are represented
@@ -53,13 +53,13 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       selection/              what is emitted, into which file, under which name
         arguments.ts          native class arguments, release plans and bounds at the use
         diagnostic.ts         failed compiler invariants with their original sites
-        constructors.ts       native constructor names for the given receivers
+        constructors.ts       separate field locals or contiguous storage for a published receiver
         exports.ts            the functions that a caller of the output can use
-        identifiers.ts        Unicode XID ranges for Rust paths
+        identifiers.ts        Unicode identifier and normalization tables
         links.ts              external operations and what implements them
         modules.ts            which module becomes which file, and its name in the crate
-        names.ts              the name of each function and constant in its module or class
-        native.ts             native files and how the output names them
+        names.ts              private identity names and public identifier escaping
+        native.ts             Rust inputs, results and signatures for provider calls
         options.ts            what the caller selects
         structs.ts            which classes, records, unions and function types the output has, and in which file
       emit/                   from operations to the tree
@@ -322,12 +322,11 @@ A file is split by its subjects and not at a number of lines. `unicode.rs` is ge
 
 ## 2. Imports
 
-The folders have one order: tree, runtime, printer, layout, selection, emit, project. A folder imports only from earlier ones, and no file imports in a circle.
+The compiler layers in order are tree, printer, layout, selection, emit and project. Import within a layer or from earlier ones. Forbid cycles. The Rust runtime is a separate crate, outside this graph.
 
 | Folder | Reads of the shared compiler |
 | --- | --- |
 | `tree`, `printer` | `base`, `platform` |
-| `runtime` | `base` |
 | `layout`, `selection`, `emit`, `project` | [Part 0](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/program/checked-program.md) through [part 24, Files](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md#1-files) |
 | `libraries` | `base`, `platform` |
 | `command` | the shared command and its published inputs under part 24, the Rust API, selection and project, `libraries`, host files, paths and process |
@@ -461,7 +460,9 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `options` | native provider recipes and output settings | resolving roots |
 | `exports` | project resolved entries to Rust declarations and RUST_EXPORT | resolving requests, checking program reach |
 | `links` | check Rust recipes at Supply positions, report RUST_LINK | matching ids, calling suppliers |
-| `native` | the module of each native file in the output | its contents |
+| `native` | provider signatures for the selected Rust calls | reading native files |
+| `arguments`, `structs` | validate native bounds, storage and required fields | resolving names |
+| `constructors` | choose storage for the published receiver. A field local keeps each original operation and order. Grouping stores would require part 24 construction. | detecting a constructor or regrouping stores |
 | `modules` | the path of each output module, its name in the crate, and what is defined in it | names inside |
 | `names`, `identifiers` | private names by identity and stable Rust spelling of public names | names inside a function |
 
