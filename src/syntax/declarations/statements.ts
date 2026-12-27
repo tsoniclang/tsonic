@@ -224,6 +224,7 @@ class Body {
         }
         let loops: uint32 = 0;
         const named = !this.scanner.lineBefore() && word(this.scanner.kind()) && !reserved(this.scanner);
+        const end = named ? this.scanner.end() : mark.keywordEnd;
         if (named) {
             const passed = this.labels.passed(this.scanner.spelling());
             const site = this.scanner.span();
@@ -231,7 +232,6 @@ class Body {
             loops = passed;
             if (!this.next()) return false;
         }
-        const end = named ? this.scanner.end() : mark.keywordEnd;
         const exit = new LoopExit(breaking, loops, named);
         return this.terminated(exit, new Start(mark.first, mark.start, end), breaking ? "Break" : "Continue");
     }

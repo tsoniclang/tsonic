@@ -93,3 +93,28 @@ test("grows lookup tables for many functions", () => {
         assert.equal(id.position, tree.nameId(binding).position);
     }
 });
+
+test("a named loop jump ends at its label or written semicolon", () => {
+    for (const jump of ["break outer", "continue outer"]) {
+        for (const suffix of [" }", "\nreturn; }", "; }"]) {
+            const source = "function f(): void { outer: while (true) { " + jump + suffix + " }";
+            const unit = unitOf(source);
+            const reports = reportsFor(unit);
+            const file = parseModule(unit, reports);
+            if (file === null) assert.fail("module did not parse");
+            assert.equal(reports.errorCount(), 0);
+            const tree = syntaxFor(file);
+            const start = source.indexOf(jump);
+            const pending = [tree.file(0).root()];
+            const spans: string[] = [];
+            while (pending.length > 0) {
+                const node = pending.pop();
+                assert.ok(node);
+                const span = tree.span(node);
+                if (span.start() === start) spans.push(source.slice(start, span.end()));
+                for (let i = 0; i < tree.childCount(node); i++) pending.push(tree.child(node, i));
+            }
+            assert.deepEqual(spans, [suffix.startsWith(";") ? jump + ";" : jump]);
+        }
+    }
+});
