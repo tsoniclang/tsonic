@@ -28,15 +28,12 @@ For a fixed field of a data class the reader reports the form of the value as `t
 
 ## 2. Settings
 
-The command option `--test` sets `Plan.test` for the build. The target
-passes that value to the JavaScript emitter as `JavaScriptOptions.test`. Acknowledged array accesses
-keep their bounds checks in this mode, as described in
-[part 28](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md).
+Pass `--test` to the emitter. Apply P0 `Bound` in both modes. Keep its failure edge even when omitting an acknowledged check.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `worker` | `false` | values can be posted to other threads ([part 5](05-tasks-and-threads.md#10-threads)) |
-| `exports` | none | `readExports` from the shared `settings/exports` reads one or more source files, each with a nonempty list of function names. Only a package without `main` may select them. Use the logical path `src/greet.ts` also when `src/greet.js.ts` is in force. |
+| `exports` | none | `readExports` from the shared `settings/exports` reads one or more source files, each with a nonempty list of function names. Pass the choices to P24 for validation. Use the logical path `src/greet.ts` also when `src/greet.js.ts` is in force. |
 | `output` | see part 13 | |
 
     { "targets": { "js": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
@@ -53,7 +50,10 @@ or writes `package.json`.
 
 ## 4. Check and build
 
-- `check` finds everything that `build` finds, and writes nothing.
+
+Give part 1 empty application choices. For libraries pass ordered `ByName(root, name)` requests or all published `ById` entries when the filter is absent. Report P24’s first issue, including `Repeated`, at its zero-based position or whole request for null.
+
+- `check` finds everything that `build` finds and writes nothing.
 - The rounds in which sources are found, the comparison of a folder with what would be written, and the exchange of the output folder are in part 21 of the specification.
 - `target` asks the backend with `emitJavaScript`. When the emission has an internal error, the adapter calls `output.fail` with its message and cause, then returns so the command reports a compiler defect and exits with 3. A refusal of the program has a code of [section 5 of the high-level design](../HLD.md#5-limits-and-refusals) and is printed like one of the frontend. Nothing is written then.
 - `build` does not run the output. An application ends with `node out/js/start.mjs`, using the shared `output/line` formatter with the actual path of the launcher. A library has no next command.
@@ -77,6 +77,7 @@ The program consists of the frontend, `src`, `command` of `tsonic` and `command`
 | the package, a part of `npm run build` | the first compiler, with `scripts/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. | `dist/compiler` |
 | by the command itself, a test | `node scripts/command-package.mjs FOLDER` writes the same sources as one package, with the exports in `tsonic.json`, and `tsonic-js build` builds it | the same modules as in `dist/compiler`. The build of the package writes no source maps, because the archive has no sources, and it names the native files and the sources of `@tsonic/node-js` from another folder. |
 
+The first build and the self-build use the same checked external metadata, word validation and bindings. For `new Box(x)` use the declaration's constructor role to write `new Box(x)`. Never parse a provider id to tell a method from a constructor.
 The names that are exported are in `compiler/target.d.ts` and in the declarations of the frontend. Beside `dist/compiler` the build writes three files with a fixed form:
 
 | File | Contents |
@@ -86,7 +87,7 @@ The names that are exported are in `compiler/target.d.ts` and in the declaration
 
 The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
-`scripts/project.mjs` is what the scripts need to compile sources that they know: a project from files in memory, the rounds of questions, the rules of functions, and writing the output. A finding ends the script. It gets the functions of the compiler as an input, so it works with any generation of it. It imports nothing from npm, because the compiler has to be built where there are no packages ([rebuild.md](../../rebuild.md)).
+`scripts/project.mjs` builds an in-memory project, handles compiler questions and function rules, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md)).
 
 The installation test packs the checkout with `dist`, `libraries` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
 
@@ -118,7 +119,7 @@ The compiler as a project selects the functions of `index.ts` of the frontend an
 | scripts/project.mjs | a project of files that a script knows, its check, and writing an output |
 | scripts/compiler/compiler-project.mjs | the compiler as a project: the exported frontend, and this repository if it is wanted. All files are roots. |
 | scripts/compiler/generate.mjs | emitting the compiler with its platform |
-| scripts/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](../../rebuild.md): the first uses the installed package, the second an emitted compiler |
+| scripts/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md): the first uses the installed package, the second an emitted compiler |
 | scripts/compiler/load-compiler.mjs | the functions of an emitted compiler, by its manifest |
 | scripts/pattern-reader.mjs, join.mjs | `runtime/reader.mjs`: the reader of patterns of the frontend, compiled by the compiler that was just built, and several modules joined into one file ([part 4](04-functions.md#13-regular-expressions)) |
 | scripts/platform/files.mjs, scripts/platform/verify.mjs | comparing the platform files with `runtime/node.json`, and showing that loading them does nothing |
