@@ -284,8 +284,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       libraries/
         libraries.test.mjs
       command/
+        cli.mjs                 stage the command and run the same inputs on each host
         command.test.mjs
-        manifest.test.mjs       Cargo manifests, package paths and versions
+        manifest.test.mjs       package creation, Cargo manifests, paths and versions
       self/
         self.test.mjs           compiler parity, nesting and host independence
       cost/

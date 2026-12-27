@@ -27,7 +27,8 @@ for each mode. A passing default run alone cannot establish full coverage.
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
 | `support/build.mjs` | `cargo` and `rustc` with the limits of section 7, one target folder for each group | |
 | `libraries/libraries.test.mjs` | building and running a client of an installed library, section 8 | the clients |
-| `command/command.test.mjs` | the command, built once, and packages that it builds | |
+| `command/cli.mjs` | stage the bootstrap once per process or use the supplied one. Run matching commands with the native executable when supplied | programs and expected output |
+| `command/command.test.mjs`, `command/manifest.test.mjs` | commands, setup and packages from part 7 §7 | staging |
 | `support/emission.mjs` | every accepted case with its outputs, or why there is none | Rust |
 | Shared `scripts/handbook.mjs` | examples of the handbook on this target | the examples |
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |

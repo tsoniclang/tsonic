@@ -127,7 +127,7 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 ## 6. How the command is built
 
 - `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform, and in `platform`.
-- Node builds and runs the command for the tests, until the command builds itself.
+- Node hosts the bootstrap command. Exercise the same command inputs with the native executable when supplied.
 - Run `npm run build -- --runtime` in the backend before staging the bootstrap command. This builds the JavaScript API first and then its runtime. If `dist/compiler/platform.mjs` is missing, `command-package.mjs` names this command and stops before creating the destination.
 - **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME NODE_RUST` to stage that inventory, the Rust platform sources, native tool bindings and the two local dependencies. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
 - **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
@@ -147,8 +147,8 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 
 ### Distribution
 
-Install the shared launcher and the Rust backend in the project. The Rust package
-and its [native compiler build](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands) are planned.
+Install the shared launcher and the Rust backend in the project. The backend supplies
+the [native compiler build](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands) for that host.
 
 After the setup in section 3 run
 
@@ -173,6 +173,10 @@ The initial rows give `@tsonic/rust-linux-x64` (Linux x64, glibc) and
 `@tsonic/rust-darwin-arm64` (Apple silicon). macOS Intel is excluded.
 Linux ARM64 is planned. Add its package and tests when the shared row
 is enabled. Do not advertise it before then.
+Check each executable against the shared installation floor. The Linux
+x64 build requires glibc 2.39. The Apple silicon binary targets macOS
+11.0 and the launcher requires 13.5. Record the version needs and
+deployment target from the actual executables for each release.
 
 Use the same Rust toolchain and command project as the native build.
 Run `node scripts/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
@@ -223,8 +227,8 @@ the packed npm backend and native libraries into a clean client.
 | Proof | Group |
 | --- | --- |
 | packages that `check` and `build` accept and refuse; the files, the messages, the exit code; the printed line builds the program | command |
-| `new` in an empty folder, in one after `cargo init`, and for a library | command |
-| each check of versions, and none for `--version` | command |
+| `new` in an empty folder, in one after `cargo init`, and for a library. Keep Cargo files unchanged. Check the setup text and the single handbook link for both `new` and `help`. | command |
+| each check of versions. Run `--version` and help without platform tools or a Cargo project. | command |
 | no `Cargo.lock`, a crate that is not fetched, a crate that does not build | command |
 | every finding of `build` comes from `check` too, such as a function that is missing in a native file | command |
 | a second `check` reuses a current answer. A feature change triggers a fresh inspection. Check file changes are confined to the inspection cache. A program without Rust imports or native files runs without tools | command |
