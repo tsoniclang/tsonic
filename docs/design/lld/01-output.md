@@ -2,8 +2,8 @@
 
 ## 1. Inputs and selection
 
-`emitCSharp(program, options)` consumes the immutable checked program, selected
-entry ids, resolved links, framework and package identities and source paths.
+The command supplies the checked program, output request, native links,
+framework and package identities and source paths to `emitCSharp`.
 It returns one project or one [refusal](07-command.md). No file access here.
 Project files are relative names and text, plus requests for the command to
 supply required runtime files. Identical input gives identical output.
@@ -15,45 +15,35 @@ Reanalyzing generated decision graphs in the SDK 11.0.100 nullable walker
 can crash the compiler. Keep caller, provider and runtime files under their
 own nullable settings. Never change project-wide warnings for this.
 
-1. Select `program.main` for an application or the requested
-   `program.rows.entries` for a library. Validate externally visible types
-   against [part 6](06-libraries.md). A source library has no emission.
-2. Construct `BodyList` and shared `Reach` from the selected roots.
-   Use `instances`, `constants`, `bodies` and `homes`, the cross-module
-   flags and reached externals. Include closures and code needed by
-   releases, which contribute to these same reach results. Use
-   `Verified.nextReached` for inspection and `reached` in written order
-   during emission. Use `completes` for fallthrough. Emit a reached
-   operation even if it cannot complete. Omit dead successors.
-3. The command supplies native declaration and metadata links for the reached
-   ids as in [part 7](07-command.md). Share this selection with emission.
-   Match `Supply` against the used external declaration ids. One link covers
-   every application of a declaration. Validate its actual types, callback
-   and receiver for each application. Check missing and duplicate links
-   before building the first method. Use `Reach.origins` for a bad use.
-4. Assign layouts, names and files in stable source order with row ids as
-   tie breakers. Reserve recursive signatures and identities before writing
-   bodies. Select only runtime facilities implied by these forms and calls.
+1. Call `select(program, choices)` once under [shared part 24, Selection](../../../../tsonic/spec/current/lld/24-native-targets.md#2-selection).
+   Pass no choices for an application. Keep library requests in order.
+   Report the first SelectionIssue with its supplied position or whole request.
+   Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,
+   Missing, Ambiguous and Repeated, including a repeated name across id and name requests.
+2. Schedule `selection.demand` in supplied order by subject, reason and
+   exporting home. Keep first sites and process every use. Emit a CLR
+   definition once. Respect separate construction, ownership and End demand,
+   including exported results. Read bodies, contents, loans, names, kernels
+   and selected attributes from this selection. Use `nextReached` for
+   dependencies and `reached` in written order even without completion.
+   Keep structural ids. Omit the language module only for empty packageInstance, name and displayPath together.
+3. Apply [device policy](09-kernels.md) before Supply. Use shared positions
+   in provider order for emitted domains. Part 6 checks each closed ABI.
+4. Reserve recursive layouts and signatures. Place definitions by module,
+   including arrows in their defining home. Choose runtime files for these forms.
 5. Emit a typed tree of C# declarations, methods and statements for each
    unit. Validate references, visibility, labels, exits and unsafe contexts,
    then print. Collect the source paths for the manifest. No C# reader,
    optimizer on printed strings or second traversal of source syntax.
 
-Use a pure selection operation to compute the reach requested in step 2
-before the command supplies links. Pass that result into project assembly.
-Do not walk the bodies twice or make the command compute reach.
-
-The public compiler interface stays that of the shared compiler. Like the
-other backends, this target may import the internal program queries of
-[shared part 24](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md).
-A missing verified fact is a compiler defect. Questions about representation,
-CLR limits and exact SDK member binding belong here.
+For `export {f as g}` in api.ts expose `Api.g()`. Keep distinct origins
+through native sharing. Return no files on refusal.
 
 ## 2. Files
 
 The import order is tree, runtime, printer, layout, selection, emit, project.
 Only the last four consume checked program facts. The command uses index.ts.
-createOptions, selectEntry, selectExports and selectLinks prepare emission.
+Options describe target choices. Native adapters consume this one output plan.
 Layout and OutputNames describe closed representations and bindings.
 emitProject orders emitModule and startModule. emitTypes precedes instanceBody
 and writeStatements within each module. printModule renders a Tree.
@@ -227,6 +217,7 @@ this list against the checkout in both directions.
           Unicode.cs
       selection/
         diagnostic.ts
+        exports.ts
         delegate.ts
         publication.ts
         attributes.ts
@@ -236,7 +227,6 @@ this list against the checkout in both directions.
         generic.ts
         public-names.ts
         public-ownership.ts
-        exports.ts
         links.ts
         modules.ts
         names.ts
@@ -325,20 +315,6 @@ this list against the checkout in both directions.
       wide.rules.json
       wide.ts
       words.ts
-    providers/
-      memory/
-        memory.csproj
-        src/
-          index.cs
-      pointers/
-        pointers.csproj
-        src/
-          index.cs
-      simd/
-        simd.csproj
-        src/
-          vector.cs
-          whole.cs
     scripts/
       binaries.mjs
       build.mjs
@@ -402,7 +378,7 @@ this list against the checkout in both directions.
         CaseProvider.cs
         build.mjs
 
-The tree is a small C# vocabulary. No Core node or token string asking the
+The tree is a small C# vocabulary. No checked operation or token string asking the
 printer to choose a language action survives in it. Types distinguish named,
 constructed, array, pointer and byref forms. Arguments carry value, `in`,
 `ref` or `out`. Calls identify their already selected target. Blocks contain
@@ -423,10 +399,9 @@ during selection. The printer shares local spellings, default declarations
 and module constant references within one output, indexed by slot or
 constant id. No name table survives into the next project.
 
-Use a stable module ordinal, readable source stem and unique id within the
-unit. A type, constant, function, closure, local and label
-each have a distinct prefix. Use the closed row id for overloaded methods,
-constructors and generic bodies. A `static readonly` value belongs to its
+Give private types, constants, functions, closures, locals and labels
+distinct prefixes. Row numbers disambiguate private implementations only.
+A `static readonly` value belongs to its
 closed owner. Use declaration ids for references, including re-exports.
 A private name never depends on a public spelling being globally unique.
 
@@ -450,6 +425,11 @@ of closed generated code. Preserve the IL checks at NativeAOT publication
 and all ordinary compiler diagnostics. New project instructions explain
 these settings. Existing projects retain their analyzer choices.
 
+Read site and position from the supplied origin. Preserve every OriginRole.
+ImplicitCopy alone grants no substitution. A missing SlotName gets a
+synthetic local. For a present name without text retain its origin on
+that local. Otherwise escape the spelling and disambiguate by id.
+
 Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`.
 Skip pure moves, labels and declarations. For an invalid directive path
 (quote or line separator) or a line outside the CLR range, retain the
@@ -472,7 +452,7 @@ Under the selected output folder, normally `out/csharp/`, the design writes
     generated/
         Start.cs                 application only
         Exports.cs               library only
-        Messages.cs              shared numeric fault texts when needed
+        Messages.cs              fixed language faults when needed
         M0.cs                    single unit or shared declarations
         M_<digest>.cs            module methods, _1, _2 etc. for continuations
         Module<source>.cs        in-memory fallback without a digest
@@ -481,15 +461,13 @@ Under the selected output folder, normally `out/csharp/`, the design writes
     runtime/                     selected C# runtime sources in their subfolders
 
 
-The shared command owns `.tsonic` and replacement. The manifest names
-`target`, `program` with version, `profile` (net11.0), `framework` with evaluated `target`, `sdk` and `referencePack`,
-`host` (qualified host type or null),
-`start` (null for a library), generated
-`files`, `exports` with module, source
-name, CLR type, method, waiting and failure flags, `packages` with checked
-identities and content digests. Use stable
-relative paths. Do not include timestamps, scratch roots or installation
-prefixes. The SDK supplies `bin`, `obj` and the requested publish folder.
+The shared command owns `.tsonic` and replacement. The manifest contains
+`target`, `program` with version, `profile` (net11.0), evaluated framework,
+SDK and reference pack, qualified `host` or null, `start` (null for a library),
+`files`, `exports` in request order, `types`, `packages` and reference identities
+and content digests per part 7. Record each export’s root, exported spelling,
+CLR owner, method, signature, wait and failure flags. Use stable relative paths.
+Omit timestamps, installation prefixes and SDK products.
 
 This is the whole output. A project in memory represents these files.
 The user's [SDK project](07-command.md) includes generated and runtime
@@ -497,18 +475,13 @@ sources alongside any local native files. Use one static Main independent
 of the project name. Use explicit namespace qualification and enable
 nullable annotations within sources that need them.
 
-For exported entries the user selects a class library. Derive a namespace from the package identity with an injective identifier
-encoding. For an unnamed package use the canonical ordered module and public
-entry identities plus their content digest. Use `Tsonic.Exports.` followed by
-that key. Encode package identities as Package followed by each Unicode scalar
-as an underscore and decimal digits. For an unnamed library use Content
-followed by the encoded digest of the ordered module and entry names and
-rendered implementation files. A module class takes the leaf name without .ts.
-If two leaves collide or a method would bear the name of its class, use
-Module followed by the encoded module path. Preserve method spellings when
-representable, escaping keywords. Reject a public collision with CSHARP_EXPORT. Two different applications need no shared runtime singleton. For entries
-that need thread dispatch, include the public host type from part 5 in the
-same namespace and give its full name in the manifest.
+Use `Tsonic.Exports.Package` followed by each package name scalar encoded
+as an underscore and decimal digits. For unnamed libraries use the fixed
+`Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
+Use the file stem with an initial capital for the module class. On a module
+collision or a method matching its class name use Module and the encoded
+source path. Escape keywords. Report incompatible fixed names with CSHARP_EXPORT.
+Include part 5’s Host in this namespace only where required.
 
 ## 5. Public CLR signatures for 0.3.0
 
@@ -516,14 +489,14 @@ P means the public form of a component. These rules govern the C# caller only. R
 
 | Tsonic | CLR form and direction | Lifetime and cost |
 | --- | --- | --- |
-| Numbers, boolean, Index, unknown | CLR scalar or object, both ways | Copy bits or retain the object. Check the index bound. Constant time. |
+| Numbers, boolean, Index, unknown | CLR scalar or object, both ways | Check the index bound. Copy bits, retain objects or convert tagged text once by length under part 6. |
 | Text, optional values | string, nullable P | Copy text by length. Use null only for absence. |
 | Class requiring @finish, directly or through owned fields | Refused | Export a wrapper that finishes the resource before returning. |
 | Arrays, lists, data records and classes with public data only | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
 | Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
 | Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous layout-compatible data with no retention. Otherwise P[]. | Pin only for the call. Otherwise copy in order, keep storage through completion and write mutable elements back before release. |
 | Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
-| Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> for read or owned inputs. Mutable inputs use ref Dictionary<K,V>, ref HashSet<K>. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. CLR order is unspecified. Export an array when order matters. |
+| Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> for read or owned inputs. Mutable inputs use ref Dictionary<K,V>, ref HashSet<K>. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. Use the supplied enumeration order on import. Refuse a requested ordered round trip at the export if the CLR contract cannot retain it. |
 | Sequence, AsyncSequence | IEnumerable<P>, IAsyncEnumerable<P> out only | Each step copies the item. Dispose or DisposeAsync closes the cursor once. Accept arrays instead of input cursors. |
 | Value class owning a drop hook or private state, no loans or mandatory finish | Sealed IDisposable handle as direct input or owned result | One typed native slot per live handle. Constant-time access. Move the payload on transfer. Explicit disposal runs its release policy. |
 | Reference class | Sealed handle named for the source class, both ways | One handle per live identity. Borrow for a call or transfer the owner. IDisposable runs the same release as source scope exit. Constant time excluding cleanup. Use exported functions for operations. |
@@ -533,14 +506,14 @@ P means the public form of a component. These rules govern the C# caller only. R
 | Shared, Weak, Atomic, Mutex | No copied representation | Export operations on an owning handle. A copy loses synchronization or identity. |
 | Position, RegExp, Match, bare null | No standalone representation | Export offsets, pattern text or matched data. Use a nullable value for absence. |
 
-Keep function spelling on a static module class. Escape keywords with @. Qualify
-module collisions by path. Use the shared public names for classes and interfaces, qualifying
-collisions by module path. Use the first exported alias of a structural type
-in source order, else its kind and shared eight-character structural code.
-Report extended codes, public names, kinds, parts, aliases and origins in the manifest.
-For conflicting declarations append the encoded module path and shared code to
-each colliding name. The code distinguishes closed applications at one location.
-The function owner in the manifest gives the namespace for generated types.
+Follow [shared part 24, Public type names](../../../../tsonic/spec/current/lld/24-native-targets.md#15-public-type-names).
+Use `selection.names` for selected roots, first alias, structural codes and
+collision extensions. Keep declaration names for classes and interfaces,
+qualify module conflicts by path and distinguish closed applications by code.
+Use the selected alias or shared kind and code for structural definitions.
+Under `types` list each generated public type transitively with kind, parts,
+origin, aliases with roots, qualified CLR name and `collided`. Keep private
+implementation types out. CLR aliases share one public definition.
 
 ### Reference ownership
 
@@ -564,9 +537,8 @@ libraries exposing reference handles need the registry.
 
 ### Single-owner value handles
 
-For a direct value class with a drop hook or private field anywhere in
-its owned contents, keep one native slot of the
-closed storage type in a sealed class named by the public type rules.
+Read Finish from selection.contents. Propagate native hiding needs only
+over its owned edges. Keep one closed native slot in the sealed public class.
 The handle contains no public fields. It shares the lease protocol with
 reference handles. A read can coexist with reads. A mutable or consuming
 call excludes all other access, including callback reentry and other threads.
@@ -586,9 +558,8 @@ finish operation inside Tsonic. Reject nested owner handles in records,
 collections and unions. Offer a separate handle or a snapshot instead.
 
 ## 6. User build
-The user references native npm library projects from their project.
-Read restored assets for external library metadata. The user is responsible
-for rebuilding from the same inputs. Regenerate after changes to sources,
-references, framework or restore graph. No SDK hook runs at publish.
-The compiler cannot detect edits after generation. If unchanged valid
-inputs fail to compile because of generated code, the backend or its description is wrong.
+The user supplies the SDK project and links native npm projects by path.
+Part 7 checks restored inputs and requires the SDK to compare the manifest
+before compilation and publication. Regenerate after changes. Compile source providers and
+generated files together. A failure in generated code with unchanged
+valid inputs is a defect in this target or its descriptions.

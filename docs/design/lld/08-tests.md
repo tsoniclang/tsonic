@@ -2,7 +2,7 @@
 
 ## 1. Limits and files
 
-These are requirements for implementation. The [measurements](../measurements.md)
+These are requirements for implementation. The [measurements](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md)
 are trials of individual choices.
 
 Keep each handwritten file at or below 600 lines. A folder holds at most
@@ -13,26 +13,75 @@ Generated program files are output. Splitting those follows part 1.
 
 See [part 1](01-output.md) for the inventory. Tests of storage and scheduling live under runtime and programs. The support folder holds the shared adapter, external caller and boundary fixtures.
 
-The structure tests compare the file list in part 1 to
-the checkout. Count private helpers. Check the import graph, including
-re-exports. Keep `tree` independent of source selection. `printer` reads
-only its tree and formatting helpers. Selection and layout read checked
-queries. The emitter consumes these answers. Project assembly owns output
-ordering. The command alone combines the assembly reader and emitter.
-Runtime sources have no compiler dependency. Fail on a second verifier,
-a target copy of shared checks or a built-in list of library modules.
-Use source inspection at review for decisions that a dependency check
-cannot prove.
+Compare the checkout with part 1, including private helpers. Keep tree
+independent of selection, printer limited to tree and formatting, runtime
+free of compiler imports. Only the command combines reader and emitter.
+Enforce shared part 24, Files by resolved symbol, including aliases,
+relative paths, re-exports, type imports, generated and transitive code.
+Exercise one allowed reader per group. Fail on a forbidden member or
+constructor, private table, checked write, manufactured proof, checker
+import, missing answer default, local verifier or library list. Reject
+a second route choice even through an allowed import. Review semantic
+duplication against shared traces. Any unsuccessful test exit fails.
 
 ## 2. Common cases
 
-Use shared parts 10 and 12 and the current `TESTING.md`. Run syntax,
+Use the common runner and current `TESTING.md`. Run syntax,
 values, generic instantiation, required evaluation, ownership, resources,
 contracts and publication through the shared runner. Keep a
 single input and expected result per portable case. The runner owns the
 names, comparisons, generated variants and allowed limits. A platform
 difference has its own case. No target-dependent rewriting of inputs or
-success criteria.
+success criteria. For `run([])` exercise the selected `Api.run`. A
+synthetic wrapper cannot turn a refused public call into a passing one.
+
+Compare these traces with the corresponding checked answers.
+
+| Program | Native witness |
+|---|---|
+| `closure(n)` captures an editable input across allocation | Pass `ref obj.n` and `ref a[i]`. Force compacting collections during reentry, throw and cleanup. Check the original field, adjacent cells and call count. A tracked-only control must agree. |
+| `try{return make()}finally{fail()}` | Verify `End(ref r)` only on loss. Include a nested local catch and a failing end with a different waiting parent. |
+| `if(c)break;else continue` | Check `goto after` and `goto step` even with zero retained work. |
+| `await f()` and `for await(const n of xs)` | Compare ready and parked, failure, exhaustion, early disposal, stale wake and unread item. Record one terminal transition per request. |
+| `let b=copy(a); edit(b.n)` | Verify distinct `struct` storage with shared immutable subclaims. Move an owner and count one end. Include a managed struct containing a reference. |
+| `if(k)take(move(x)); if(j)take(move(y));` | Inspect separate guards. Fail `End(ref y)` with x both present and absent. Compare the same action under normal exit and a pending return. Consume its bit once. End the lost result once on its loss route only. |
+| `if(k)this.a=f(); this.b=g(); this.a=h(); check();` with d missing | Fail h and expect b then f on true, b alone on false. If ending f fails, install h once, then b and h. After a successful write, fail check and expect b then h on true, h then b on false. Fail the first remaining end and both ends. Trace the last error, each consumed claim and the whole hook only from the final field onward. |
+| `try{return make()}finally{try{}finally{await step()}}` | Check ready, parked, error and close. `End(ref r)` runs only on actual loss. Compare with an original error, local recovery, and a caller using the same inner site. Count one delivery and no new wait on close. |
+| `m.set(a,x); m.set(b,y); m.set(a,z)` | The first Entry request still gives a. Remove and reinsert a. Require b first. Repeat through growth and gap reclamation. Check order, released claims, average cost and space. |
+| `try { m.set(k,fresh()); } catch(e) { use(m[k]); }` | On a hit fail fresh and observe the old value. Fail the old end and observe the new one. Count one installation after disposal and no repeated key claim. Check a miss, a saved lookup and an unused `m.replace` separately. |
+| `xs[i]=fresh()` and `xs.resize(n,seed)` | Check the indexed store after a failed old end. On shrink trace the committed length before the first detached end and the descending cursor after two failures. |
+| `m.clear()` and destruction of `Map<string,Node>` with nested maps | Observe the empty table at the first clear action. Use gaps and a failing child. Trace each child before its key, the remaining entries, the last error and bounded native stack. |
+| `getFn()(a(),b())` | Evaluate each once. Fail b after a and verify the caller's ends. On success verify that invocation alone never takes the callee. Call a stored function twice. |
+| `take(move(xs))` | Verify `ExportExact(ref xs)` on spare and full storage. Check aliasing on repeated handles, a short mutable slice, retained input and failure during conversion. |
+
+Check publication against part 0, Well-formedness.
+A missing request or predecessor, an unsupported empty answer, stale
+evidence or an unmatched return must stop before body publication.
+These are compiler defects. No C# file may be produced for the bad body.
+The writer consumes the published result without a second validator.
+Test malformed steps, retained typing-only forms in unreachable blocks,
+impossible arrivals, missing Empty and a wrong FailedEnd suffix upstream.
+For `if(c)break;else continue` change only the consumer's destination.
+Keep both work lists empty. The control test must fail.
+
+For part 0, Execution
+compare both executions with a separately written expected trace.
+An evaluator limit supplies no program result. Use native traces for
+wait, close, task transfer, locks, callbacks and external code. The same
+applies to patterns, Unknown, shared handles, atomics and platform power.
+
+For `edit(p,q)` exercise swapped distinct roots after a loop and inside
+a finalizer entered by fallthrough and return. Observe `Edit(ref p,ref q)`
+editing both intended locations. The same-list conflict must fail checking.
+Use both independent moves and independent view changes at 5, 10, 20,
+40, 80 and 160 places. No unrelated pairs or combined state tables.
+Keep the existing comparison budget for `checkSource` alone. Keep its
+seven alternating fresh runs per side and compare medians on the same
+idle host and Node version. The limit per size and family is 1.25 times
+the reference median plus 20 ms. Count occupied facts and rights by place.
+Grow nested waiting transfers and incomplete constructions too. Report
+summary edges, flags and actions separately from emitted C# size.
+Record actual delivery, ends and storage as well as accepted programs.
 
 Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
 Supply a native `runAll(rows)`. Compile isolated modules in batches where
@@ -50,14 +99,16 @@ case. Never retry with a changed expected result. Exercise `everyOutput`
 with `emit(program, positions)`, `single` and `check` for all additional
 library roots. Compile against the real references.
 
-No shared case may be pending. An unexpected success, unexpected refusal
-or internal failure fails the gate.
-Use the common fixture declarations and ownership facts. Exported call
-tests need a C# caller too. Include the shared integrated witness, the
-handbook applications, whole projects and generated cases. Save the
-compiler id, host, exact inputs and per-case result.
+Fail pending cases, wrong outcomes and internal failures. Use shared
+fixtures, integrated witness, handbook, whole projects and generated cases.
+Record inputs, compiler, host and result. Compile the same CLR client
+for `export function f(){return {n:1}}` after adding an earlier unrelated
+export. Require unchanged names. Include aliases, module clashes,
+closed applications, anonymous types and manifest collision extensions.
 
 ## 3. Executable evidence by subject
+
+* Pass a managed field and an array element by `ref` through an exported synchronous call that stores the address in a local closure. Force compaction during the call and check the write on the original object. Also compare break and continue with no physical cleanup and a return displaced by a failing end.
 
 * Check the tree, names and manifest byte for byte after relocation to
   another root. Compile with line directives, keyword names, auxiliary
@@ -66,7 +117,7 @@ compiler id, host, exact inputs and per-case result.
   Release on the CLR and published NativeAOT for the same clients.
 * Check min/max across widths, integer overflow, shifts at width and beyond,
   negative zero, rounding ties, NaN, infinities, 16-bit storage and exact
-  conversions. Compare shortest interpolations to shared integer references.
+  conversions. Compare interpolation against exact shared examples, including integer limits.
   Exercise empty, supplementary and malformed text at each boundary,
   positions from another text, case expansions, map order after deletion,
   repeated growth and shrinking. Compare pattern results, all group ranges
@@ -101,14 +152,19 @@ compiler id, host, exact inputs and per-case result.
   a changed implementation with the same signature. Check a clean restore,
   missing restore, absent provider reference, missing unsafe property
   and a custom project. Check that the user build finds a native type
-  mismatch at its mapped source line. Assert zero tool invocations on
-  all command paths and no emitted SDK files. Include a provider with
-  duplicate source names under node_modules to test the exclusion.
+  mismatch at its mapped source line. Observe just the declared SDK
+  evaluation on check and build. No build target, implicit restore or
+  generated SDK file. Parsing existing metadata launches no process.
+  Include duplicate provider names under node_modules. In user SDK
+  builds change compile and runtime references separately, including
+  after build before publish, with the same name and different bytes.
+  Require a stop before publication, including on a reused build. Test
+  an omitted project check and a correct clean build as controls.
   Compare every refusal with its code,
   sentence, path and UTF-16 location through both commands. Verify the
   previous output survives failures.
 * Exercise real package clients, the full signature inventory, callback
-  teardown and the exclusions in [libraries](../../libraries.md). Use
+  teardown and the exclusions in [libraries](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md). Use
   local fixtures for network, service and process work. Change current
   directory, locale and timezone. Keep shared expectations unchanged.
 
@@ -179,9 +235,46 @@ Target a time ratio (generated / handwritten) of at most 1.10. A case may specif
 1.50 only with its reason beside the limit. A result above the applicable
 limit is a defect. Preserve correctness, specification conformance and
 readability. Account for temporary owners and inspect the emitted hot loop.
-A checked read requires one comparison and one read. Keep the Core `Bound`
+A checked read requires one comparison and one read. Keep the checked `Bound`
 at its original point. Access the proven element directly without another
 test, zero-filled temporary or pointer to such a temporary.
+
+Test both comparisons with 0, count and the largest uint as logical
+inputs without allocating that many elements. Through at count passes,
+Below fails. Cover proven, checked, acknowledged and test builds. Inspect
+one evaluation of each operand and failure before the insertion handoff.
+Test fresh `[...xs,1,2]` capacity, reuse and failure at a later fill.
+
+Use a nonzero slice origin, an empty loop, a map hole, a set reinsertion,
+a supplementary scalar and a null produced item. Count each request,
+including exhaustion. Compare both key and value with their saved entry.
+Suspend in nested rounds. Dispose with the current item used only in a
+finalizer. Check current versus next, pending versus restored producer,
+a failed request without another close, a failed item end and a later
+failed close. The last failure wins. Require separate observable Indexed
+calls. Reject wrong indices, early takes and either incorrect `canGive`.
+Cover a protected wait, a finished read, a rebind and a saved copy.
+On rebind keep the snapshot. With permission and shared storage require
+one private copy at Replace. Reject missing evidence even on dead rows.
+
+Race item claim against Yield.closed. Only IfReady may test occupancy.
+Inject an error into the first outstanding RunEnd and check FailedEnd
+with closing still active. Repeat before first request with input duties,
+and after arrival before take. Verify Exhausted for the open requester.
+Test Storage, NoEnd and Cleanup independently of explicit copy permission.
+Check an internal constructor catch and a loss after the last field.
+Compare messages to part 0, Language faults, including a dynamic pattern
+reason, and an isolated surrogate in a provider failure through rethrow.
+Use a separate case for each permitted difference in HLD section 4.
+Reject unexpected observable differences.
+
+Double iterations for `s=s+(p?part():".")` and `xs=[...xs,f()]` on
+locals, fields and indexed places. Cover formatting, independent calls,
+Widen and choices. Require linear copying only for `canGive`. Count bytes,
+elements, relocations and each owner's ends separately from operand work.
+Fail the suffix before Replace and a temporary end after Replace. Check
+old then installed value in catch, exact end order and one release per
+claim. Test `s=s+s` for both reads without a linear bound.
 
 The groups are basics, text growth, lists, operations and waits. Keep a
 matching `Hand.cs` next to each `main.ts`. Select the generated probe by

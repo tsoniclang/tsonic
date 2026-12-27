@@ -43,6 +43,8 @@ compilation. They apply to the whole new project, including handwritten
 files. Keep these analyzers enabled if you need their early diagnostics.
 The command never changes an existing SDK project or requires these settings.
 For native publication add `<PublishAot>true</PublishAot>` in PropertyGroup.
+Include the SDK reference check of section 3 for a project that consumes
+checked references. Use the standard project snippet described there.
 
 Then set up Tsonic and emit source.
 
@@ -91,7 +93,7 @@ The equivalent object form below gives the output explicitly.
 
 | Field in `targets.csharp` | Default | Rule |
 | --- | --- | --- |
-| `exports` | None | Only without `main`. A nonempty object from source paths to nonempty lists of public function names. Reject duplicates. Call `plan.entry` once per selection. |
+| `exports` | None | Only without `main`. A nonempty object maps source paths to nonempty public function lists. Give shared selection the requests once in order. It checks duplicates. |
 | `output` | Shared output, normally `out/csharp` | A folder inside the package. All output belongs to the shared command. |
 
     { "name": "geometry", "targets": { "csharp": {
@@ -117,7 +119,7 @@ Each provider project selects runtime assets by the program RID and copies them 
 | `main.ts` | Create one target per run. Hand words to shared `run`, return its status. |
 | `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, ending `.cs`. Route each phase and deliver emission to Output. |
 | `manifest.ts` | Supply C# manifest fields with the shared command JSON functions. |
-| `settings.ts` | Use shared export selection. No .NET options. |
+| `settings.ts` | Read requested public names. No .NET options. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
 | `links.ts` | Translate member and native file references into backend links by declaration id. |
 | `setup.ts` | Supply the XML block and https://tsonic.org/handbook/csharp/build/ for `new csharp`, `help csharp` and project findings. |
@@ -127,25 +129,26 @@ Only `command` joins the reader and emitter. `input` transfers the owned byte
 array to `InputBytes`. Shared `new` owns tsonic.json, tsconfig.json and
 the initial source. No platform files or tool invocations during initialization.
 Use one root SDK project. For a known missing requirement report
-CSHARP_PROJECT once with all missing XML lines together or the exact command from §1. Use the
+CSHARP_PROJECT once with all missing XML lines or the corrective command. Use the
 installed SDK to read the framework, AllowUnsafeBlocks, Features and Compile
 items in one evaluation. Accept inherited settings. Refuse a Compile item
 under the application’s node_modules with its full path and the removal
-line. Match each provider’s file-scoped namespace by SDK syntax, ignoring
-comments and whitespace. Do not run build
-targets or infer evaluated values from raw XML.
+line. Inspect reached native files only during emit. Match the provider's
+file-scoped namespace by SDK syntax, ignoring comments and whitespace.
+Never run build targets or infer evaluated values from raw XML.
 
-1. Resolve installed npm dependencies and check the user's references for
-   reached native providers. Never add or modify a reference.
+1. Resolve Tsonic sources before CLR namespaces. For a reached native
+   provider require its ProjectReference by path as in part 6.
+   Never add or modify it. For `import { f } from "p"` bind `P.F()`
+   only to the provider of the selected instance of p.
 2. Evaluate the SDK and target framework once per check or build, including
    projects without imports. The MSBuild property query needs no restore.
    For assembly imports `describe` reads the pack and assets and answers platform
    names from installed metadata. No compiler invocation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.
    Preserve asset-read failures with their originating project for this diagnosis.
-3. The shared compiler checks and closes the program. For an application
-   or selected entries, `emit` uses the reached declarations and native
-   paths, checks the links and constructs the [source set](01-output.md).
+3. Give [part 1](01-output.md) Program and the ordered choices. Use its
+   selection for links and files. For `export {f as g}` only g needs a CLR entry.
    Declare all private file dependencies with `output.uses`.
 4. `check` validates the same destination and drops the generated files.
    A source-only
@@ -157,21 +160,60 @@ targets or infer evaluated values from raw XML.
 5. Print `dotnet build -c Release` as text. The only SDK invocation is
    the MSBuild evaluation above. No project, targets or props file is written.
 
+### Existing inputs and the SDK reference check
+
+Evaluate project configuration only on trusted projects, imports and SDKs.
+Reading existing PE bytes is passive. Evaluating a project can execute
+imported logic. Producing metadata can run third-party code. An offline
+cache supplies no isolation. The command requests properties and items
+without a target. It never refreshes the data. Local C# compiles alongside
+the generated sources. Never ask for a prior assembly for those sources.
+
+For missing or stale restore data name the affected assets file and
+`dotnet restore <project>`. For a missing or stale imported project
+assembly name it and `dotnet build <provider.csproj> -c Release`.
+For a missing package asset restore the consuming project. Never bind a
+stale signature or substitute another assembly with the same simple name.
+
+Use part 1’s manifest, including `types`. Record checked reference origins,
+project or package, role, framework, runtime id, assembly identity and digest.
+Separate compile and runtime rows. Include forwards, packs and selected
+dependencies. Resolve assets within their owners. Local source remains an SDK input.
+
+The user's SDK project supplies one comparison of those rows with the
+SDK's resolved inputs. Provide the complete reusable XML with the
+Compile exclusions in setup. The owner installs it once. Use an MSBuild
+task in the project. Read the manifest as data without a compiler
+dependency. Compare identities and SHA-256 of actual input bytes
+before compilation and again before
+publish consumes the resolved inputs, including publish without a build.
+Use distinct target entries for the two phases. An MSBuild target may
+already have run during the build. Verify original inputs before any
+trimming or AOT transformation. For reused output require the matching
+prior compilation record. A missing check, manifest, reference, identity
+or content match blocks that operation. Name the input and require fresh
+generation and compilation. Do not rely on timestamps or method names.
+
+For `import { File } from "System.IO"` changing the checked assembly
+behind `File.ReadAllText(path)` blocks publication even with unchanged
+signatures. Validate the required project integration during settings
+inspection. This arrangement writes no SDK files and calls no Tsonic
+tool during the SDK build. Part 8 checks both phases.
+
 ## 4. Diagnostics
 
 Shared errors keep their codes. Examples are SET01–03 for settings and
 rule files, LINK07 for a missing provider or namespace, LINK08–09 for target
 forms, LINK10 for a name omitted with a reason, EXTERNAL01–02 for missing or
-inconsistent facts. A backend refusal has
-one code, an actionable sentence and where available the written site and one
-related offset in that source. Use `siteOf`, `output.refuseAt` and `output.relate` where needed, otherwise
-`output.refuse`. Use the actual target file and one-based UTF-16 columns.
-Report only the first target refusal in deterministic selection order.
+inconsistent facts. Report the first refusal in part 1 order with code,
+remedy and source site. Use `siteOf` and `output.refuseAt`, optionally
+`output.relate` once in that file. Only option errors use `output.refuse`
+without a site. Show the actual target file and one-based UTF-16 columns.
 
 | Code | Condition and remedy |
 | --- | --- |
 | CSHARP_VERSION | SDK, target framework, reference pack or host outside the validated combination. Print required and found versions and architecture. Select .NET 11 and a supported host. |
-| CSHARP_PROJECT | Missing project requirement, unresolved provider reference or missing restore assets. Show the exact line or user command from §1. |
+| CSHARP_PROJECT | Missing project requirement, unresolved provider reference or missing restore assets. Show the setting or command from section 1 or 3 for that input. |
 | CSHARP_METADATA | Malformed or unreadable metadata structure, unresolved type forward or incompatible assembly graph. Name the assembly and the offending reference or row. Restore or rebuild the provider. |
 | CSHARP_LINK | Missing native file, ambiguous supplier, incompatible closed boundary type or callback. Name the required signature, supplier and disagreement. Correct the native declaration or supply a bridge. |
 | CSHARP_EXPORT | Selected entry has no public C# form, requires an unrepresentable lifetime or collides with another public name. Name the selection, parameter or result, first offending path and its type. Name both arms when they use one CLR type. Export a function with a representable signature. |
@@ -180,8 +222,8 @@ Report only the first target refusal in deterministic selection order.
 | CSHARP_LAYOUT | Reserved until proven necessary. A closed value, extent or static block cannot fit the actual CLR or address-space limit even after allowed indirection. Print the computed size, limit and type. |
 
 An unsupported request in an otherwise readable namespace gives a reason
-through the reader. A changed reference detected during
-SDK compilation is an MSBuild error at that later step. Compiler defects
+through the reader. A reference mismatch in the SDK phase is an
+MSBuild error under section 3. Compiler defects
 use `output.fail`. The shared exit codes are 0 for success, 1 for findings,
 2 for wrong use and 3 for system failure or compiler defect. Installation
 errors are launcher errors before Tsonic checks source.

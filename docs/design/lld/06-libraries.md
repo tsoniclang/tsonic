@@ -2,9 +2,10 @@
 
 The reader runs before the shared check. It reads metadata as bytes without
 loading assemblies. The emitter consumes the checked external ids and the
-selected links. [Part 14 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md)
-owns the meaning and validation of facts. The reader cannot add a language
-rule. [Our packages](../../libraries.md) use this same interface, including the [worker transfer and TLS rules](../HLD.md#4-native-forms-and-necessary-differences).
+native links. Use part 0 for meaning and part 24 for selection, Supply,
+demand, projections and sites. Reader policies determine which contracts
+can be offered before checking. They do not run
+again on checked bodies. [Our packages](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md) use this interface.
 
 ## 1. Native files
 
@@ -32,7 +33,7 @@ Here `width` counts UTF-16 units in a non-null string. A borrowed input
 needs `"escapes": "no"` or a result origin.
 
 Compile the file with the generated sources in the [user project](07-command.md).
-Use `plan.native` for the physical path. The rules file shares the native
+Use the native project settings for the physical path. The rules file shares the native
 file's stem. A target-specific module `render.csharp.ts` has the same logical
 id as `render.ts`.
 
@@ -154,9 +155,9 @@ the declaration, facts and reason for each omitted item or input.
 | `object` | `Unknown`. Box only here when necessary. Keep the distinction between absence in the box and an absent box. |
 | Nullable value or nullable reference | Union with `null`. Without evidence allow null on output and require a present input. Preserve nullable context, attributes and nesting. Omit a form that collapses two states. |
 | Class or opaque reference | Handle with identity. Preserve reference identity and base conversions. A field-only options type with independent values can use category value when proven. An optional field absent at the call is omitted. |
-| Struct with hidden state, including decimal and wide native integers | Handle without identity. Keep value-copy semantics even if fields include references. A changing receiver is `mut`. An enum is a value with constants, exact width and `with` and `has` for flags. |
-| Interface | Include required members. Default implementations stay on the concrete class. Use a handle if any requirement cannot be described. Use `InterfaceLayout.requirements` and `Delivery.functions` by id for a program implementation that can cross safely. |
-| Tuple | Record with the names from metadata or `first`, `second` and successors. Flatten nested tuple storage without changing field order. |
+| Struct with hidden state, including decimal and wide native integers | Value in a managed cell. Keep value-copy semantics even if fields include references. A changing receiver is `mut`. An enum is a value with constants, exact width and `with` and `has` for flags. |
+| Interface | Include required members. Default implementations stay on the concrete class. Use a handle if any requirement cannot be described. Use `InterfaceLayout.requirements` and `Delivery.methods` by id for a program implementation that can cross safely. |
+| Tuple | Use metadata names or `first`, `second` and successors. Keep nested elements in field order. |
 | `in`, `ref readonly`, `ref` | Loan for reading or change as appropriate. Pass the actual place for change. A read-only result of number or text is copied. Other loan results require provable origins and a stable representation. |
 | `out` | No input. A single out with no return becomes the result. Otherwise make the record of named outputs and `returned` if present, on normal completion only. Omit a name collision or a field the record cannot own. |
 | `ReadOnlySpan<T>`, `Span<T>` | Read or mutable slice for binary-compatible elements. Borrow the exact storage for the synchronous scope. For a returned slice require a named, stable source, valid bounds and no stronger lifetime. |
@@ -176,18 +177,17 @@ a read method. Use closed generic substitutions and enforce every native
 constraint. Never conflate two native types because they have the same
 Tsonic spelling.
 
-**Arrays under the native storage model.** For `ReadOnlySpan<T>` and
-`Span<T>` borrow compatible storage directly. A CLR `T[]` has a distinct
-managed identity. A result is a handle. A changing array input requires
-that handle. `toArray()` creates one with exactly the live elements.
-`toList()` copies a handle's elements. Require permission to copy each
-element or a valid consuming conversion. Preserve repeated uses of the
-same handle. An operation accepting a by-value list copy can receive a
-fresh exact-length array. A consuming `move` also ends the native list,
-including unused capacity. Even a full native block must be converted.
-No spare capacity or pointer becomes visible. Shared part 17 §5 currently
-describes transfer of a full managed block. Use a copy for full native blocks too. Distinguish these array conversions
-from ordinary language operations. They are boundary links.
+**Native arrays.** Use the declared retention of each input. Borrow stable, compatible live ranges only for synchronous nonretaining span calls. Part 2 covers stored slices.
+Keep identity for mutation, retention and alias observations regardless of spare capacity. Require permission to copy or consume. Follow checked failure actions for partial imports and held claims.
+
+| Selected boundary | Tsonic | C# and observable result |
+|---|---|---|
+| ReadOnlySpan<int> | `read(xs.slice(i,j))` | `Host.Read(s.ReadOnlySpan())` borrows the exact slice without copying. |
+| Span<int> | `edit(xs.slice(i,j))` | `Host.Edit(s.Span())` borrows writable storage. The caller sees changes. |
+| int[] by value | `send(xs)` | `Host.Send(Arrays.Export(xs))` copies only live elements where all required observations agree. |
+| int[] by transfer | `take(move(xs))` | `Host.Take(ExportExact(ref xs))` copies even a full native block into a managed array and ends the old storage once. |
+| int[] with visible writes | `const h=xs.toArray(); Array.Reverse(h); h.get(0)` | `toArray()` copies the live elements once. `System.Array.Reverse((int[])h.Value!);` reverses that same array. For [1,2] h now starts with 2. Reversing another copy would leave 1. |
+| int[] result | `const h=fetch(); use(h); h.toList()` | `var h=Managed.Wrap(Host.Fetch()); Host.Use((int[])h.Value!);` preserves the retained array. Only `toList()` copies it back. |
 
 **Selection.** Keep the native signature for each exposed form and the
 evidence that an explicitly typed C# call selects it. Use the SDK compiler
@@ -212,38 +212,35 @@ or generated dynamic code in the executable.
 
 ## 5. Facts, loans and callbacks
 
-Use the conservative values in shared part 14. In particular assume failure,
-retention of owned arguments, reentry and possible replacement on both exits.
-Apply `DoesNotReturn`, readonly receivers, null and by-reference attributes
-where they prove stronger facts. No loan may be kept by a library or copied
-out through another input. An origin from the receiver counts. A missing
-proof for a mandatory fact omits the affected form. A text condition for
-`requires` is a precondition the caller can explicitly acknowledge. It cannot
-replace proof of lifetime, thread or callback facts.
+At publication the reader must substantiate any claim of synchronous
+use, nonretention, nonreplacement, infallibility or thread independence.
+Respect native memory restrictions including `RequiresUnsafe`. If a required
+fact is unknown, omit the unsupported description or supply a conservative
+contract. A caller acknowledgement cannot repair an unsafe lifetime.
 
-For a module following the .NET 11 version 2 memory rules use the module
-contract and `RequiresUnsafe` as specified in shared part 14. Otherwise only
-the checked framework policy of that part or an author's rules for a native
-file can state `nothing`. An ordinary hidden out parameter needs no acknowledgement.
-The CLR supplies the reference for the call and the caller reads the
-assigned value only on normal return. Exclude address-taking APIs, returned
-or retained references, stored spans, unchecked memory types and numeric
-addresses from the blanket framework claim. RequiresUnsafe still applies. Record the framework version, evidence and exclusions. Other modules
-receive the specific condition in `requires`. A call without the required
-acknowledgment is a shared finding. A one-line project setting cannot give
-a package a stronger contract.
+At output use ExternalRules and each ParameterRule directly. Bind id and closed application.
+Keep described as provenance. Never guess a contract from the CLR member.
+At an unsupported use report its reason and site. An explicit condition
+remains a provider precondition. No second test of source permissions.
 
-A handle alone proves no send or share capability. Use program-thread access
-unless evidence admits a different thread. Arbitrary .NET delegates might run
-later, repeatedly, concurrently or on a foreign thread. Omit a form with an
-unsupported callback path, even inside an object or collection. An accepted
-native call states each call mode, failure behavior and retention. Use
-`accepts: native` where .NET can catch the callback's exception. The shared
-checker enforces the contract on actual arguments. Use the shared `takes`
-policy at generic and nested positions, including the distinction between
-the boundary's `plain` and the language's `Plain`.
+| Rule | C# adapter |
+| --- | --- |
+| mayFail, executionMayFail, closeMayFail | Separate entry, delivery and disposal boundaries. Use the corresponding action or operation route. |
+| returns, independent, device | Preserve terminal calls. Respect thread requirements. Use part 5 for dispatcher demand and part 9 for device uses. |
+| receiver, inputs, places | Omit a missing receiver. Apply each parameter and numbered callback rule at its own position. |
+| WriteEffect for normalWrite, failureWrite | Select the actual exit. None leaves storage intact. Contents preserves the original owner. Replace permits a new value at the original address. |
+| retained, plain | Retain converted inputs for the promised lifetime. Use only the permitted plain ABI. Never extend a loan. |
+| Condition | Absent needs no condition. AboveMinimum and Residual carry checked preconditions. Neither grants a pointer, an omitted check or a callback right. |
+| allowedValues with AllowedValue | Preserve absent versus a supplied list. Pass Text, Number as decimal text and Truth as boolean to native binding without a new source conversion. |
+| CallRule | Use stated, later and overlapping for callback lifetime and synchronization. An unstated rule gives no extra guarantee. Locate refusal at that use. Kernel work goes to part 9. |
 
-A provider captures SynchronizationContext.Current on the program thread.
+For `readAsync()` a successful `var t=ReadAsync();` can still deliver an
+error at await or fail when ended. Neither is a failure creating t.
+Reject a boundary that cannot implement the selected rule at the call
+or declaration with CSHARP_LINK.
+
+Keep state hidden on its program thread and loop. For `on(cb)` keep
+`loop.Add(cb)` until detach. Capture SynchronizationContext.Current there.
 The context implements IServiceProvider. GetService(typeof(CancellationToken))
 returns the loop end token. Register a synchronous, idempotent detach and
 close action for shared connections, timers and retained callbacks. Dispose
@@ -288,15 +285,13 @@ through the call and on an exceptional return.
   early exit or owner release, marking the enumerator ended first. Apply
   shared release error priority. Omit an implicit step or disposal that
   needs an acknowledgment at a site with no source spelling. Foreign
-  `IAsyncEnumerable<T>` is omitted because `DisposeAsync` can suspend.
+  `IAsyncEnumerable<T>` without immediate close is refused at its use (CSHARP_LINK).
   Generated async sequences are covered by part 5.
-* `Unknown` contains an opaque managed value, including a present null.
-  `from` accepts only shared-checked inputs. `isAbsent`, `asString` and
-  `asBoolean` ask only the stated kind. `asNumber<N>` requires an exact
-  numeric fit, preserving negative zero and special floating values only
-  for floating results. Keep unsupported kinds opaque. Construct from one eligible scalar, null or
-  permitted native handle only. Never expose the contents by a type test.
-  These operations cannot fail. No parsing, reflection or equality on a box.
+* Keep the tagged value of part 2. For `Unknown.from(3).asNumber<float64>()`
+  apply part 0, Results directly to the stored bits and requested domain.
+  Convert text to a CLR string only at an actual object or string boundary.
+  Import a CLR object once according to its native kind. Keep foreign
+  references rooted. No reflection or parsing for language projections.
 * Take a snapshot of a foreign error's text at arrival. Translate declared
   failures and preserve caller ownership as in parts 3–5. A wrapper for
   input conversion cleans any constructed elements on a partial failure.
@@ -310,25 +305,21 @@ through the call and on an exceptional return.
   affinity. Return `Task` for a waiting entry with no result or `Task<T>` for a
   waiting entry giving `T`, under part 5. Only final
   success transfers an owned result to its caller. A program error crosses
-  as a managed exception with the captured message.
+  as an exception with the whole message under part 3.
 
 ## 7. Files
 
-Paths below `libraries/` have extension `.ts`. These modules are Tsonic and
-depend only on the shared public reader interface and platform services.
-
-| Folder | Files and responsibility |
-| --- | --- |
-| Root | `describe` answers one question, `identity` builds keys, `reasons` owns omissions, `links` records closed conversions, `native` maps native declarations, `guarantees` records versioned framework evidence. |
-| `packages/` | `sdk` selects packs, `assets` reads restored targets, `record` checks build inputs, `assemblies` resolves identities, `digest` computes content ids. |
-| `metadata/` | `bytes` bounds reads, `image` maps sections, `streams` indexes heaps, `tables` owns row widths, `signatures` decodes types, `attributes` decodes evidence, `forwards` follows aliases, `members` indexes visibility. |
-| Root | find and homes locate bindings, document indexes the assembly, forms translates type names, generics and nullability, signatures decodes callable shapes, overloads selects members, callbacks, interfaces and iteration describe their respective projections. |
+Part 1 owns the file inventory including `libraries/packages/` for
+assembly identity, images and tables. These modules depend only on
+the shared public reader interface and platform services.
+Package suppliers stay in their packages as in part 10.
 
 The command translates results into the shared replies for missing modules,
 described modules, items, referenced types, facts and omitted names. Link
 rows keep the declaration id, declaring assembly, declaring type, native
 member, signature and conversion of each input, result and hidden output,
-with the lifetime and disposal evidence. They contain no emitter nodes.
+with lifetime and disposal evidence. A link marks its dispatcher requirement
+for part 5, including callbacks posted by synchronous code. No emitter nodes.
 
 ### Physical reader boundary
 
@@ -337,13 +328,14 @@ through the host. Only the reader in Tsonic interprets PE, metadata,
 attributes and signatures. It accepts bounded file images, maps RVAs
 only within backed section data and refuses an invalid index or
 unsupported table layout. Compressed metadata uses ECMA-335 partition II
-table numbers and heap flags. No reflection, assembly resolution hook or
-SDK process runs. A bad image reports its path. Omit an unrepresentable
-member independently of the rest of its type.
+table numbers and heap flags. Parsing runs no SDK, reflection or assembly
+resolution hook. Report the path of a bad image. Omit an unrepresentable
+member independently. See part 7 for trust in project evaluation.
 
-Select public names before reading member signatures. The command passes
-the selected names and member spellings and applies the returned facts,
-references and omissions. Keep native links outside the shared answer.
+Describe the requested declaration inventory before emission. At emission
+use only selected link uses. Follow a closed source component by the
+supplied type path. For `xs:string[]` an adapter can require `string[]`.
+Keep CLR signature substitution and assembly identity in the provider.
 The [reader](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#2-the-interface)
 limits the graph for the whole project to 512 MiB of assembly images
 and 16,777,216 index and member work units. Coalesce all uses of one namespace before publication,
@@ -358,8 +350,8 @@ array. Keep the ordinary CLR array handle form. Retain hidden out slots
 in native position order. Preserve generic arity and the constraint list
 on the link. Omit a bound when no closed proof is available. Field reads
 and enum constants use zero-input methods under the external grammar.
-A CLR struct handle has no identity. A writable receiver requires
-exclusive access. A project path supplied by plan.native is required
+A CLR struct value has no identity. A writable receiver requires
+exclusive access. A project path from the native project settings is required
 before registering a native supplier.
 
 An assembly lookup indexes source spellings separately from metadata
@@ -377,17 +369,17 @@ attribute class. Require a public concrete System.Attribute descendant,
 an applicable AttributeUsage and supported constructors. Publish one
 function declaration per constructor with the same source name and its
 own typed parameter list. The shared checker selects the overload by
-the number and kinds of the constants, as specified in part 27. Read
+the number and kinds of the constants. Read
 writable public instance fields and properties. Record the selected
 constructor, typed positional and named arguments, destinations and
 multiplicity. Classify compiler-sensitive attributes separately. A
 marker never supplies proof about the program or its representation.
-Publish the facts of shared part 27. The target uses the id to retrieve
+The target uses Attribute.marker and its library binding to retrieve
 the native identity and emits no runtime call.
 
 ### Selection and callback evidence
 
-Compare overloads at the same generic arity and translated input types.
+Before publication compare overloads at the same generic arity and translated input types.
 Prefer an exact declaration, then omitted defaults, then params expansions.
 Within each rank a direct signature precedes a signature with hidden
 out parameters. The latter owes its inputs and result to the projection,
@@ -413,16 +405,15 @@ Constructors return void in metadata and deliver an object to the caller.
 Use a counted Managed root for reference identity, including ClrArray,
 and project the exact CLR type at each use. Keep an outer nullable tag
 separate. Close T parameters from the declaring type separately from M parameters
-of the selected method. Unbox a writable struct receiver into a private
-local and replace its root in finally on both exits. A copy retains the
-old box. For an omitted optional suffix compare just the selected prefix
+of the selected method. For `let b=copy(a); b.inc()` copy the struct to
+b's distinct cell. Pass its actual field by ref on success and failure.
+Respect both write effects. For an omitted suffix compare the selected prefix
 and let the C# call use the declared defaults. Keep the complete signature
 and omitted count in the supplier identity.
 
-A fixed array returned by a local declaration uses the same copy as a
-list. Check the declared extent before allocating or importing any
-elements. This preserves the indexing guarantee used for static results
-such as the four words of a file status. A synchronous never-returning
+Every native fixed result uses part 10, Fixed arrays in source providers,
+including nongeneric declarations. The public array conversion of part 1
+is a separate CLR client boundary. A synchronous never-returning
 provider uses a void CLR signature. Its no-return guarantee is part of
 the supplier contract.
 
@@ -448,11 +439,9 @@ typed representation, including pointers stored in copied records.
 
 ### Export identity and internal roots
 
-The manifest keeps the source name separately from the public method.
-Use a legal ASCII identifier directly unless it begins with `Encoded_`.
-For other names append each decimal scalar value
-with an underscore to `Encoded`. This reserves the escape prefix, including
-for a source name that looks like an encoded name. Do not normalize names.
+Part 1 owns public identity and `selection.names`. For the CLR spelling
+use a legal ASCII name unless it starts with `Encoded_`. Otherwise append
+each decimal scalar with an underscore to `Encoded`. Never normalize.
 
 An internal compile check selects roots for reachability alone. It emits
 the same internal bodies and runtime dependencies without a public wrapper.
@@ -460,12 +449,12 @@ The command and the callable runner select exports and require a supported
 public signature for each selected name. Private dependencies never need
 a public signature.
 
-Synchronous mutable parameters use CLR ref. Identical scalars pass
-directly. Converted values write back in a finally after all imports
-succeed and before any storage is released, including when the body
-throws. A ref may enter a task body only if no reachable operation can
-suspend. Perform the update synchronously before publishing its task.
-Otherwise give CSHARP_EXPORT at the parameter. Index<N> uses
+For synchronous `edit(n)` use CLR `ref` with part 3's stability proof.
+If a raw address can be kept, pin through the last use, even for a scalar.
+Write converted mutable inputs back on both exits after successful import,
+before release. A direct ref requires synchronous completion of all uses.
+Otherwise require a supported independent conversion or give CSHARP_EXPORT.
+Index<N> uses
 uint with an exclusive upper bound checked before entry. A bfloat16
 uses Single with rounding on import. A list of never accepts only an
 empty byte array. Report CSHARP_EXPORT with the module, function and
@@ -478,11 +467,11 @@ A projected record with a borrowed field is output only. Copy nested
 collections into jagged arrays. Release partial imports on failure.
 Use object and exact arm tests for distinct CLR types. Reject recursive
 copies, nested identity, custom record cleanup, separate storage and ambiguous arms.
-An immediate input borrows a delegate (up to 16 arguments). A
-consuming single-method interface takes a delegate and ends it after
-invocation or unused release. Both reuse provider dispatch. If no class
-or host can supply an interface, evaluate the call inputs but omit the
-impossible native invocation and callback implementation.
+Use Action or Func when it fits. Otherwise declare a delegate for the
+same admitted signature. Keep any required provider type. An immediate
+input borrows it. A consuming single-method interface ends it after
+invocation or unused release. Both use the dispatch proof in part 4.
+A missing local construction alone does not exclude an outside delivery.
 
 On the installed context IServiceProvider exposes the delegate
 `Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>`.
@@ -502,9 +491,9 @@ Accumulate monotonic ticks around Monitor.Wait alone and convert the
 total using the clock frequency. Queue processing and handler execution
 do not count as idle.
 
-The API exposes the program's distinct external IDs. Bind one by ID to
-a validated provider and member, even when a described declaration gives
-the operation a different local name. A file handle with no type arguments
+For the used applications in part 1 use part 24 `Supply` once. Report
+`repeated` or absent `at` as CSHARP_LINK at the first provider use. Use
+that one link per external id for all substitutions. A file handle without arguments
 uses a managed root. A noncopyable platform owner can have private
 representation fields. They are owned by its IDisposable provider.
 A borrowed text slice crosses as an independent array of strings.
@@ -541,14 +530,14 @@ with exactly one owner of disposal, including on early close.
 
 ## Native signatures across modules
 
-Bind providers from slots, signatures, arms and type arguments even without calls.
-Inspect Compile items except prior output. Parse linked files in every owning scope with its Using items (aliases and static imports), LangVersion and DefineConstants after AddImplicitDefineConstants.
-Bind ProjectReference dependencies first, respecting ReferenceOutputAssembly and DisableTransitiveProjectReferences. Use PrepareProjectReferences to select each dependency’s nearest framework. Key scopes by project and framework. Only the app and suppliers require the exact SDK and pack. Owner arrays require the declared element type.
-Fieldless copyable values require public unmanaged non-ref structs. Keep explicit widths and reject positive arrays of unknown stride.
-Bind signatures to SDK symbols with Types0.cs and runtime carriers in scope. Report unresolved types or differing modules at the declaration (CSHARP_LINK).
+Use part 1 for required providers, including layout references without calls.
+Inspect evaluated Compile items except prior output. Scope linked sources by project and framework with applicable Using items, language version and effective defines. Read resolved project edges and nearest frameworks from the restored graph. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
+Do not execute targets to manufacture missing facts. Use part 7 for stale inputs. Require the pinned SDK and pack for app and suppliers. Check owner array element types.
+Fieldless copyable values require public unmanaged non-ref structs. Reject positive arrays of unknown stride.
+Check native file, declaration and public field mismatches at the declaration. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. The SDK binds the implementation with generated types.
 
-Read named scalar constructor fields in declaration order. Prepare an independent struct for instance calls.
-Write back on all exits only for exclusive receivers. Free functions returning tuples keep positional mapping.
+Read named scalar constructor fields in order. Only a value copy gets independent storage.
+For each exclusive receiver follow the write effect of the selected exit. Free functions returning tuples keep positional mapping.
 
 For optional arrays distinguish absence from a present empty array in both
 directions. Convert a successful managed task carrying an array or a CLR
@@ -559,9 +548,9 @@ A native list of managed handles crosses the boundary as a CLR array.
 Each element receives a separate root when imported. On a failed import
 release all initialized roots. On export copy references into a new array
 without detaching them. This rule also applies after awaiting a native
-task. Only a generic operation with the native storage contract may
-transfer an address and count. A nongeneric method that returns a list
-uses the ordinary array conversion, including methods of native owners.
+task. Among lists only a generic operation with the native storage
+contract may transfer an address and count. Other list results use
+the ordinary array conversion, including methods of native owners.
 
 ## Synchronous span inputs
 
@@ -571,10 +560,10 @@ Only the visible elements are converted. The span requires no second copy.
 For a read loan of text or a byte list, allow a native source signature
 to choose `ReadOnlySpan<char>` or `ReadOnlySpan<byte>` when the operation
 is synchronous, the parameter has `escapes: "no"` and it is not retained.
-Use the shared result origins and retention rule. A result loan from that
+Use ResultBinding and the input retention rule. A result loan from that
 input excludes this conversion. Text spans count UTF-16 units and list spans
 cover only the live elements. Keep the owner alive for the call. Check the
-CLR length limit before constructing a span. No managed copy is made.
+CLR length before constructing a span. Excess exhausts resources as in part 2.
 An ordinary string or byte array parameter still receives an exact copy.
 The C# call resolves the conversion from a stack-only argument. An ambiguous
 overload requires a unique supplier method. Assembly descriptions still
@@ -590,9 +579,9 @@ A managed task carrying an owner keeps its disposal obligation until the
 dispatcher adopts the result. A detached recipient disposes a late result
 once. Adoption errors clean up the native value. A returned CLR array of
 owners transfers each element into the checked list policy. On failure
-release the imported prefix and dispose the unclaimed suffix. A nullable
-string callback argument uses a nullable CLR string. Keep its imported
-text alive through invocation and pass the checked tag or the absent loan.
+release the imported prefix and dispose the unclaimed suffix. For `cb(s,t)`
+protect each claim until handoff, as in `try{t=Import(b);}catch{End(ref s);throw;}`.
+Preserve the tag and lifetime of optional text through invocation.
 
 ## Native address lifetime
 
