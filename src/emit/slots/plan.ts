@@ -1,4 +1,5 @@
 import { Id } from "@base/identity/id";
+import { Protect } from "@core/operations/control";
 import { ClosureBuild } from "@core/operations/build";
 import { FailedEnd, Possible, Release, type Start, type StartId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
@@ -47,7 +48,7 @@ export class Plan {
         this.code = code;
         this.prefixes = new Prefixes(code, this.shapes, this.nesting, routine);
         this.counts = new TextCounts(program, code, this.nesting, routine);
-        this.localEnvironments = localEnvironments(program, code);
+        this.localEnvironments = localStorage(program, code, routine);
         this.outline = new Outline(code.body);
         this.failures = failedStarts(code);
         let kept = createList<Retained>();
@@ -72,11 +73,16 @@ function failedStarts(code: Verified): Map<uint32, StartId> {
     return move(result);
 }
 
-function localEnvironments(program: Program, code: Verified): Set<uint32> {
+// The CLR carries the current failure and each Protect carries its own
+// pending exception. Handler stores and explicit Error owners stay local.
+function localStorage(program: Program, code: Verified, routine: mut<Routine>): Set<uint32> {
+    const error = code.body.error;
+    if (error !== null) routine.omitted.add(error.position);
     let result = new Set<uint32>();
     let stays: Stays | null = null;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id).operation;
+        if (is<Protect>(row) && row.finalizer !== null) routine.omitted.add(row.finalizer.pending.position);
         if (!is<ClosureBuild>(row) || row.captures.count === 0) continue;
         if (stays === null) stays = new Stays(code);
         if (stays.inside(program, id)) result.add(id.position);

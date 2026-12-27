@@ -176,3 +176,23 @@ internal static class Probe {
         "<StartupObject>Tsonic.Generated.Probe</StartupObject><OutputType>"));
     execFileSync("dotnet", ["run", "--project", project, "-c", "Release"], { cwd, timeout: 60000 });
 });
+
+test("escaping and pending faults use the CLR exception while the handler binds its own value", () => {
+    const code = run(`function at(xs: int32[], i: uint32): int32 { return xs[i]; }
+function pending(xs: int32[], i: uint32): int32 {
+    try { return at(xs, i); }
+    finally { if (xs.count !== 1) throw new Error("size"); }
+}
+export function main(): void {
+    const xs: int32[] = [7];
+    if (pending(xs, 0) !== 7) throw new Error("read");
+    try { pending(xs, 1); }
+    catch (e) { if (e.message === "The index is out of range") return; throw move(e); }
+    throw new Error("missed error");
+}`);
+    const bodies = [...code.matchAll(/internal static int F\d+\([^)]*\)\s*\{([\s\S]*?)#line default/g)];
+    const at = bodies.find(match => match[1].includes("Bounds.Below("))[1];
+    assert.doesNotMatch(at, /ErrorValue|try \{|finally \{/);
+    assert.match(code, /Fault\? pending\d+ = null;/);
+    assert.match(code, /\.Set\(ErrorValue.Hold\(caught\d+\)\)/);
+});
