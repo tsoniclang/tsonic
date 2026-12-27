@@ -2,19 +2,18 @@
 
 ## 2. Format of a file
 
-A file is a list of rules. A rule is a sentence of the language and the cases that show it.
+A file is a list of rules. A rule is a sentence of the language and the cases that show it. This example is one case from `loans/access/permission.json`. The reader gets its program from `loans/access/permission/writable-grant-never-widens-storage-10.ts`.
 
 ```json
 {
   "rules": [
     {
-      "rule": "a writable grant does not widen storage",
+      "rule": "a writable grant never widens storage, silently creates a temporary or retries a losing overload",
       "cases": [
         {
-          "name": "narrow-field-into-nullable-parameter",
-          "source": "function clear(x:mut<int32|null>):void{x=null;}...",
+          "name": "writable-grant-never-widens-storage-10",
           "refused": [
-            { "code": "ACCESS02", "at": "x", "start": 98, "end": 99, "related": [{ "at": "x", "start": 84, "end": 85 }] }
+            { "code": "ACCESS02", "at": "x", "start": 95, "end": 96, "related": [{ "at": "x:mut<int32|null>", "start": 15, "end": 32 }] }
           ]
         }
       ]
@@ -30,7 +29,7 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | Field | Meaning | If absent |
 | --- | --- | --- |
 | `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts`. Written only for a text with repeated parts | `modules` is present, or the program is in its file |
-| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present |
+| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
 | `ambient` | names of ambient modules by package instance, as a list for each instance | none |
