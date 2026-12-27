@@ -136,10 +136,31 @@ export const run = [`export function run(c: boolean): int32 { const log = new ${
 const ofAny = new Set(["loan", "second move", "on one path", "in a loop", "in the handler", "at the end of a block", "filled on one path"]);
 const any = text => text.replace(/\blook\(/g, "lookAny(").replace(/(.*)\btake\(/s, "$1takeAny(");
 
+// A union admits fewer uses than the stride. Only some places have
+// enclosing objects. Keep the first witness of each pair the stride misses.
+function* sample(every) {
+    const seen = new Set(), missing = new Map();
+    for (const [a, place] of places.entries()) {
+        const applicable = place.whole === undefined ? uses : [...uses, ...around];
+        for (const [b, way] of ways.entries()) for (const [c, use] of applicable.entries()) {
+            if (place.any && !ofAny.has(use[0])) continue;
+            const row = { place, way, use, at: c >= uses.length ? place.whole : place.p };
+            const chosen = (a + 3 * b + 5 * c) % every === 0;
+            if (chosen) yield row;
+            if (every !== 8) continue;
+            for (const pair of [`p${a}w${b}`, `p${a}u${c}`, `w${b}u${c}`]) {
+                if (chosen) {
+                    seen.add(pair);
+                    missing.delete(pair);
+                } else if (!seen.has(pair) && !missing.has(pair)) missing.set(pair, row);
+            }
+        }
+    }
+    yield* new Set(missing.values());
+}
+
 export function* programs(every = 1, wait = false) {
-    for (const [a, place] of places.entries()) for (const [b, [way, give]] of ways.entries()) for (const [c, [use, write]] of [...uses, ...(place.whole === undefined ? [] : around)].entries()) {
-        if ((a + 3 * b + 5 * c) % every !== 0 || (place.any && !ofAny.has(use))) continue;
-        const at = c >= uses.length ? place.whole : place.p;
+    for (const { place, way: [way, give], use: [use, write], at } of sample(every)) {
         const lines = fill => {
             const middle = place.any ? write(at, "GIVE", fill) : write(at, give(place.p), fill);
             const body = place.write(place.any ? any(middle).replace("GIVE", give(place.p)) : middle);

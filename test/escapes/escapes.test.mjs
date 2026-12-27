@@ -30,7 +30,27 @@ test("no way into an object that stays lets a loan of a local in", () => { asser
 test("no container takes a loan of a local out of its function", () => { assert.equal(check(waysOut(), alone), 2295); });
 test("no container takes something to another thread that belongs to one", () => { assert.equal(check(threads(), withLibrary), 3812); });
 test("no method of an object for another thread does what is tied to one", () => { assert.equal(check(threadBodies(), withLibrary), 462); });
-test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1140); });
+test("the ordinary release sample covers every legal pair of place, transfer and use", () => {
+    function coverage(rows) {
+        const names = new Set(), pairs = [new Set(), new Set(), new Set()];
+        for (const { name } of rows) {
+            assert.ok(!names.has(name), name);
+            names.add(name);
+            const parts = name.split(" / ");
+            assert.equal(parts.length, 3);
+            for (const [i, set] of pairs.entries()) set.add(parts.toSpliced(i, 1).join(" / "));
+        }
+        return { names, pairs };
+    }
+    const all = coverage(givenAway());
+    assert.equal(all.names.size, 9135);
+    assert.deepEqual(all.pairs.map(set => set.size), [595, 261, 665]);
+    const ordinary = coverage(givenAway(8));
+    assert.ok(ordinary.names.isSubsetOf(all.names));
+    assert.deepEqual(ordinary.pairs, all.pairs);
+    assert.deepEqual(coverage(givenAway(8, true)).names, ordinary.names);
+});
+test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1204); });
 test("nothing is taken from a place that does not own it", () => { assert.equal(check(noOwner(), alone), 208); });
 test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
 test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1227]); });
