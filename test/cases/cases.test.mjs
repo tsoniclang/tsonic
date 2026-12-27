@@ -156,6 +156,27 @@ test("choices of constants survive another call and a wait", async context => {
     context.diagnostic(JSON.stringify(await compareConstants(compiler(), { runAll })));
 });
 
+test("two early returns sharing a producer end execute its visible tail once", async () => {
+    const source = [
+        'import { record, notes } from "./boundary";',
+        'class Owner { @drop end(this: mut<Owner>): void { record(3); } }',
+        'function* numbers(): Sequence<int32> { try { yield 1; } finally { record(2); } }',
+        'function read(first: boolean): void {',
+        '    const owner = new Owner();',
+        '    for (const n of numbers()) {',
+        '        if (first) { record(n); return; }',
+        '        record(4); return;',
+        '    }',
+        '}',
+        'export function run(): int32[] { read(true); read(false); return notes(); }',
+    ];
+    const calls = [{ call: "run", gives: [1, 2, 3, 4, 2, 3] }];
+    const row = { name: "shared producer end", content: { source, calls, boundary: true, library: true, accepted: true } };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
 test("awaiting a completed task continues in this turn", async () => {
     const source = [
         'import { record, notes } from "./boundary";',

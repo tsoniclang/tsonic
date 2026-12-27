@@ -1,11 +1,12 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
+import { PairIndex } from "@base/identity/pair-index";
 import { Advance, type Loop, Produce, type Yield } from "@core/operations/control";
 import type { LoopId } from "@core/storage/marks";
 import type { OperationId } from "@core/operations/operation";
 import type { SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { appendRow, createList, popRow, rowCount } from "@platform/list";
+import { appendRow, createList, editRow, type List, popRow, rowCount } from "@platform/list";
 import { raises } from "../../layout/raising.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
@@ -261,6 +262,23 @@ export function relay(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, ju
     return round.stopped;
 }
 
+// Only the checked action id identifies equal work. Each saved tail
+// runs once, even when several departures selected it.
+function tails(frame: mut<Frame>, first: uint32): List<Stop> {
+    let pending = createList<Stop>();
+    let seen = new PairIndex();
+    while (rowCount(frame.stops) > first) {
+        const stop = popRow(frame.stops);
+        const index = seen.insert(stop.action.position, 0, rowCount(pending));
+        if (index === null) appendRow(pending, stop);
+        else if (stop.failing) {
+            let shared = editRow(pending, index);
+            shared.failing = true;
+        }
+    }
+    return move(pending);
+}
+
 export class Round {
     readonly error: ExpressionId;
     readonly boundary: Boundary;
@@ -312,8 +330,7 @@ export class Round {
         scopes.before(frame, walk.id);
         invokeProducer(frame, source, walk, this.boundary, visit);
         scopes.close(frame);
-        let pending = createList<Stop>();
-        while (rowCount(frame.stops) > this.actions) appendRow(pending, popRow(frame.stops));
+        let pending = tails(frame, this.actions);
         let fails = false;
         while (rowCount(pending) !== 0) {
             const stop = popRow(pending);

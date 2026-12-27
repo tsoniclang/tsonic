@@ -240,8 +240,8 @@ export class Scopes {
     }
 
     closed(this: mut<Scopes>, frame: mut<Frame>, rows: IdList<Start>): Guard | null {
-        // Only handlers enclosing a close site can be bypassed by that close.
-        this.closes += 1;
+        // An infallible stop must not create a native rethrow past live owners.
+        if (!this.source.running || this.source.handlers.closeFails(frame.current)) this.closes += 1;
         return this.follow(frame, rows, wayClosed, null);
     }
 

@@ -66,7 +66,7 @@ export class Spaces {
             if (is<Move>(operation)) this.part(code.body, operation.place);
             this.absence(source, operation);
         }
-        this.handlers(code, outline);
+        this.exits(source, outline);
         if (endless) this.planned(source);
         if (code.body.loopCount() > 1) this.jumps(code, outline);
         // Mojo follows the fields of out self except when a release depends on a flag or an order of arrival.
@@ -79,20 +79,27 @@ export class Spaces {
     // A return can consume an outer owner inside a native try. If its end
     // fails the handler is bypassed. Mojo cannot connect the bypass flag
     // with the vacancy on this path into the native catch.
-    private handlers(this: mut<Spaces>, code: Verified, outline: Outline): void {
+    private exits(this: mut<Spaces>, source: Source, outline: Outline): void {
+        const code: borrow<Verified> = source.code;
         for (let i: uint32 = 0; i < code.exitCount(); i += 1) {
             const exit = code.exit(new Id<ScopeExit>(i));
             if (exit.first === null) continue;
             const site = code.start(exit.start).site;
-            if (!is<Edge>(site) || !site.way.same(wayLeft)) continue;
+            if (!is<Edge>(site) || (!site.way.same(wayLeft) && !source.visits)) continue;
             let block = outline.spot(site.operation).block;
             const scope = outline.scope(exit.scope);
             while (block !== 0 && block !== scope) {
                 const owner = new Id<OperationRow>(outline.owner(block) - 1);
                 const operation = code.body.row(owner).operation;
-                if (is<Protect>(operation) && operation.handler !== null && block === outline.inside(owner)) {
-                    this.bypassed(code, exit);
+                // In a visitor the route that empties the owner and the test
+                // that leaves the caller are separate native branches.
+                if (is<Loop>(operation) && source.layout.frames.walk(source.body, owner, source.running)) {
+                    this.interval(code, exit.first, exit.after);
                     break;
+                }
+                if (site.way.same(wayLeft) && is<Protect>(operation) && operation.handler !== null && block === outline.inside(owner)) {
+                    this.bypassed(code, exit);
+                    if (!source.visits) break;
                 }
                 block = outline.spot(owner).block;
             }

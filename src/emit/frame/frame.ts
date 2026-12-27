@@ -121,7 +121,7 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
 // An action tail can be shared by normal and failing routes.
 export class Stop implements ImplicitlyCopyable {
     readonly action: ActionId;
-    readonly failing: boolean;
+    failing: boolean;
 
     constructor(action: ActionId, failing: boolean) {
         this.action = action;
