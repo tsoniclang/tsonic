@@ -6,7 +6,7 @@ import { Reader } from "../../command/reader.mjs";
 import { answerSteps, linkSteps } from "../../command/steps.mjs";
 import { support, supported } from "../../command/support.mjs";
 import { describe, find } from "../../libraries/describe.mjs";
-import { reaches } from "../../libraries/find.mjs";
+import { loadsFrom } from "../../libraries/find.mjs";
 import { contentOf } from "../../libraries/homes.mjs";
 import { StandIn } from "../support/standin.mjs";
 
@@ -181,10 +181,9 @@ test("functions of files get no link, and a repeated link is left to the backend
 });
 
 test("a library in another state or in another copy is refused", () => {
-    const loads = folder => ({ module, types }) => reaches(module, folder, types);
     const at = installed("export declare function f(): string;"), modules = read(at, [["sample", ["f"]]]);
-    assert.deepEqual(linked(modules, undefined, loads(at)).findings, []);
-    assert.deepEqual(linked(modules, undefined, loads(installed())), { calls: [], findings: ["f of it is in a copy of sample that the output cannot load."] });
+    assert.deepEqual(linked(modules, undefined, loadsFrom(at)).findings, []);
+    assert.deepEqual(linked(modules, undefined, loadsFrom(installed())), { calls: [], findings: ["f of it is in a copy of sample that the output cannot load."] });
     writeFileSync(join(at, "node_modules/sample/index.d.ts"), "export declare function f(): number;");
     assert.deepEqual(linked(modules), { calls: [], findings: ["f of it is described from another state of the library."] });
 });
@@ -194,4 +193,46 @@ test("two packages of a program can ask for the same names", () => {
     const [{ items, libraries }] = read(at, [["sample", ["one"]], ["sample", ["one", "two"]]]);
     assert.deepEqual(items.map(item => item.name), ["one", "two"]);
     assert.equal(libraries.length, 2);
+});
+
+test("one hoisted declaration cannot authorize another executable or subpath", () => {
+    const root = mkdtempSync(resolve(".temp/hoisted-")), dependency = join(root, "node_modules/dependency");
+    const types = join(root, "node_modules/@types/p");
+    mkdirSync(types, { recursive: true });
+    writeFileSync(join(types, "package.json"), JSON.stringify({ name: "@types/p", version: "1.0.0",
+        exports: { ".": "./index.d.ts", "./feature": "./feature.d.ts", "./alias": "./alias.d.ts" } }));
+    for (const name of ["index", "feature"]) writeFileSync(join(types, name + ".d.ts"), "export declare function f(): string;");
+    for (const [folder, version] of [[root, "1.0.0"], [dependency, "2.0.0"]]) {
+        const pkg = join(folder, "node_modules/p");
+        mkdirSync(pkg, { recursive: true });
+        writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "p", version, type: "module",
+            exports: { ".": "./index.js", "./feature": "./feature.js", "./alias": "./alias.js" } }));
+        for (const name of ["index", "feature"]) writeFileSync(join(pkg, name + ".js"), 'throw new Error("must not run"); export function f() {}');
+        symlinkSync(join(root, "node_modules/p/feature.js"), join(pkg, "alias.js"));
+    }
+    writeFileSync(join(types, "alias.d.ts"), "export declare function f(): string;");
+    function links(specifier, folders, output) {
+        const reader = new Reader();
+        for (const folder of folders) {
+            reader.use("project", folder, specifier);
+            reader.name("f");
+        }
+        reader.read(root);
+        const [, id] = reader.steps().find(([word]) => word === "item");
+        const found = reader.steps().filter(([word]) => word === "found");
+        assert.equal(found.length, folders.length);
+        const [, , instance, module] = found[0];
+        assert.ok(found.every(([, , at, name]) => at === instance && name === module));
+        reader.site(id, instance, module, "f");
+        reader.link(output);
+        return reader.steps().map(([word]) => word);
+    }
+    for (const name of ["p", "p/feature"]) {
+        assert.deepEqual(links(name, [root], root), ["function", "value"]);
+        assert.deepEqual(links(name, [dependency], dependency), ["function", "value"]);
+        assert.deepEqual(links(name, [dependency], root), ["refuse"]);
+        assert.deepEqual(links(name, [root, dependency], root), ["refuse"]);
+        assert.deepEqual(links(name, [dependency, root], dependency), ["refuse"]);
+    }
+    assert.deepEqual(links("p/alias", [dependency, root], root), ["function", "value"]);
 });

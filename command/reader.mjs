@@ -1,9 +1,8 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { packageOf } from "../libraries/package.mjs";
+import { executable, lookedUp, packageOf, present, query } from "../libraries/package.mjs";
 import { answerSteps, linkSteps } from "./steps.mjs";
 import { support, supported } from "./support.mjs";
 
@@ -161,12 +160,6 @@ export function exported(path) {
 
 const urlOf = path => encodeURI(path.replaceAll("\\", "/")).replaceAll("?", "%3F").replaceAll("#", "%23");
 
-// The first folder upwards that is there. The output is not, before the first build.
-function present(folder) {
-    while (!existsSync(folder)) folder = dirname(folder);
-    return folder;
-}
-
 // The import of a path from a module in `folder`. Nothing has to be there yet, and links are not followed.
 export function planned(folder, path) {
     const url = urlOf(relative(folder, path));
@@ -178,10 +171,6 @@ export function pathTo(folder, path) {
     const there = present(folder);
     return planned(join(realpathSync(there), relative(there, folder)), realpathSync(path));
 }
-
-const lookup = `import { readFileSync } from "node:fs";
-const found = name => { try { return import.meta.resolve(name); } catch { return null; } };
-process.stdout.write(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).map(found)));`;
 
 // Only the built-in namespace can be inspected in this process. Never
 // import a path supplied by a package, and never invoke a class getter.
@@ -204,29 +193,6 @@ function builtin(url, folder) {
     return direct.size === 0 ? null : { direct, stars: [], namespace: { methods: [] } };
 }
 
-// The URL that Node finds for each name in a module of `folder`, or null. "import.meta.resolve" asks from its own module, and
-// a text that Node evaluates is a module of the current folder. The new process has none of the conditions and hooks that this
-// one was started with. No code of a package runs.
-function lookedUp(names, folder) {
-    return query(lookup, names, folder);
-}
-
-function query(script, input, folder) {
-    const env = { ...process.env };
-    delete env.NODE_OPTIONS;
-    const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script],
-        { cwd: present(folder), env, input: JSON.stringify(input), encoding: "utf8", maxBuffer: 2 ** 26 });
-    if (error !== undefined) throw error;
-    if (status !== 0) throw new Error("Node could not look up the native files.\n" + stderr);
-    return JSON.parse(stdout);
-}
-
-function isFile(url, path) {
-    if (!url?.startsWith("file:")) return false;
-    const found = fileURLToPath(url);
-    return existsSync(found) && realpathSync(found) === path;
-}
-
 // How a module in `folder` imports the native files of libraries: by the name of the package, because npm can put the library
 // elsewhere when the program is installed, or by the path if Node finds another file or none with this name.
 export function named(folder, paths) {
@@ -237,7 +203,7 @@ export function named(folder, paths) {
         return owner === null ? null : urlOf(join(owner.name, relative(owner.folder, file)));
     });
     const found = lookedUp(names.map(name => name ?? ""), folder);
-    return files.map((file, position) => isFile(found[position], file) ? names[position] : pathTo(folder, file));
+    return files.map((file, position) => executable(found[position]) === file ? names[position] : pathTo(folder, file));
 }
 
 export class Reader {
@@ -264,9 +230,8 @@ export class Reader {
 
     link(folder) {
         if (this.#modules.length === 0) return this.#start([]);
-        const { reaches } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs"), { isBuiltin } = load("node:module");
-        const loads = ({ module, types }) => isBuiltin(module) || reaches(module, folder, types);
-        this.#start(linkSteps(this.#sites, this.#modules, { loads, contentOf }));
+        const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
+        this.#start(linkSteps(this.#sites, this.#modules, { loads: loadsFrom(folder), contentOf }));
     }
 
     #start(steps) {

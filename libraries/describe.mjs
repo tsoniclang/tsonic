@@ -57,7 +57,7 @@ class Description {
     #module(home) {
         let row = this.#modules.get(home.key);
         if (row === undefined) {
-            row = { home, libraries: [], asked: new Set(), absent: [], items: [], passes: [], facts: [], omitted: [], links: [] };
+            row = { home, libraries: [], asked: new Map(), absent: [], items: [], passes: [], facts: [], omitted: [], links: [] };
             this.#modules.set(home.key, row);
         }
         return row;
@@ -78,11 +78,16 @@ class Description {
         const exported = this.program.exportsOf(library), row = this.#module(this.homes.ofLibrary(library));
         row.libraries.push(library);
         // Several packages of a program can ask for the same module.
-        for (const name of new Set(names).difference(row.asked)) {
+        for (const name of names) {
+            const files = row.asked.get(name);
+            if (files !== undefined) {
+                files.add(library.runtime);
+                continue;
+            }
+            row.asked.set(name, new Set([library.runtime]));
             if (exported === null) this.#omit(row, null, name, null, "the module has no types");
             else this.#export(row, library, exported, name);
         }
-        for (const name of names) row.asked.add(name);
     }
 
     // A function or a value. A reserved word can be exported, but no declaration can have it as its name.
@@ -103,7 +108,7 @@ class Description {
         const { symbol } = found, at = { home: row.home, name, depth: 0, generics: new Generics() };
         if (symbol === undefined) return leave("its default export is called " + found.elsewhere + " here");
         // A package that has only types has nothing to load.
-        const access = library.format === null ? null : { module: library.native, types: library.types, ...found.access };
+        const access = library.format === null ? null : { module: library.native, types: library.types, files: row.asked.get(name), ...found.access };
         if (symbol.flags & (S.Enum | S.EnumMember)) return leave("an enumeration");
         if (found.value !== undefined) return this.#joined(row, found, access, at, leave);
         if (symbol.flags & (S.Class | S.Interface | S.TypeAlias)) this.#type(row, symbol, { access, at, leave });
