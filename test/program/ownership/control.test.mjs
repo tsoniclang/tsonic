@@ -43,3 +43,17 @@ test("a foreign call cannot read the next body's first frame decision", () => {
 test("storage requests outside the body do not silently disappear", () => {
     for (const place of [false, true]) assert.throws(() => api.unknownRetention(place), /retained/i);
 });
+
+test("a typed read stays inside its own run and checks the full extent before adding offsets", () => {
+    for (const copy of [false, true]) {
+        assert.equal(api.runRead(0, 1, 0, copy), 13);
+        assert.equal(api.runRead(1, 1, 0, copy), 17);
+        assert.throws(() => api.runRead(0, 1, 1, copy), /run/i);
+        assert.throws(() => api.runRead(1, 2, 0, copy), /run/i);
+        assert.throws(() => api.runRead(1, 0xffff_ffff, 0, copy), /run/i);
+        assert.throws(() => api.runRead(0xffff_ffff, 2, 1, copy), /run/i);
+    }
+    assert.throws(() => api.runRead(0, 0, 0, false), /run/i);
+    assert.equal(api.runRead(2, 0, 0, true), 0);
+    assert.throws(() => api.runRead(3, 0, 0, true), /run/i);
+});

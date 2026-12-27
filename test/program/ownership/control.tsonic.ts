@@ -13,6 +13,7 @@ import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Place } from "../../../src/core/storage/place.js";
+import { Pool } from "../../../src/core/storage/pool.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
@@ -220,4 +221,15 @@ export function unknownRetention(place: boolean): boolean {
     if (place) appendRow<Retained>(keep, new Id<Place>(code.body.placeCount()));
     else appendRow<Retained>(keep, new Id<Action>(code.actionCount()));
     return project(program, bodies, 0, keep).work(new Id<Action>(0));
+}
+
+export function runRead(first: uint32, count: uint32, position: uint32, copy: boolean): uint32 {
+    let pool = new Pool();
+    pool.single(new Id<OperationRow>(13));
+    pool.single(new Id<OperationRow>(17));
+    const run = new Run<OperationRow>(first, count);
+    if (!copy) return pool.at(run, position).position;
+    let other = new Pool();
+    const copied = other.copyRun(pool, run);
+    return copied.count === 0 ? other.count() : other.at(copied, position).position;
 }
