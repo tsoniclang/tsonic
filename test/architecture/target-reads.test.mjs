@@ -181,3 +181,21 @@ test("part 24 permits querying operand slots without constructing new uses", () 
     `);
     assert.throws(() => check('import { Use } from "@core/bodies/verified"; new Use();'), /cannot construct Use/);
 });
+
+test("part 24 permits the selected kernel plan and loan nodes only for reading", () => {
+    const imports = 'import type { Selection, SelectedKernels } from "@program/targets/selection/selection";';
+    check(imports + `
+        function launch(k: SelectedKernels) { return [k.hosts, k.devices, k.launches]; }
+        function leaves(s: Selection, p, b, id) {
+            const nodes = s.loans.nodes;
+            return [s.kernels.hosts, nodes.count(), nodes.outside, nodes.slots.result(p, s.bodies, b),
+                nodes.field(id), nodes.constant(id)];
+        }`);
+    const reader = body => check(imports + "function change(s: Selection) { " + body + " }");
+    assert.throws(() => reader("s.kernels.hosts = s.kernels.devices;"), /write to SelectedKernels.hosts/);
+    assert.throws(() => reader("s.loans.nodes.outside = 1;"), /write to LoanNodes.outside/);
+    assert.throws(() => reader("s.loans.nodes.reserve(1);"), /LoanNodes.reserve/);
+    assert.throws(() => check(imports + "new SelectedKernels();"), /construct.*SelectedKernels/);
+    assert.throws(() => check('import { collectDemand } from "@program/targets/selection/demand";'), /selection\/demand/);
+    assert.throws(() => check('import { LoanNodes } from "@program/loans/nodes";'), /LoanNodes/);
+});

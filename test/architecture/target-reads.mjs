@@ -198,6 +198,13 @@ allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing");
 
 const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners Outside LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+// Part 24 also grants read-only field types. Use the declaring path here.
+// This gives no additional imports from the modules behind a selection.
+const fieldTypes = new Map([
+    ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
+    ["program/loans/nodes.LoanNodes", words("slots outside count slot constant field functionInput functionResult member view guard released")],
+]);
+
 const fields = new Map([
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
@@ -378,7 +385,8 @@ function checkMember(checker, node, expr, key, fail) {
         if (assignment(node) && !constructedHere(checker, expr, name, declared)) fail(node, "write to " + label);
         if (path.startsWith("base/") || path.startsWith("platform/")) continue;
         const permitted = fields.get(name);
-        if (!modules.get(path)?.has(name) || !key || (permitted && !permitted.has(key))) {
+        const readable = modules.get(path)?.has(name) ? !permitted || permitted.has(key) : fieldTypes.get(path + "." + name)?.has(key);
+        if (!key || !readable) {
             fail(node, "unlisted member " + label);
         } else if (declared && ts.getCombinedModifierFlags(declared) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) {
             fail(node, "private member " + label);
