@@ -16,7 +16,7 @@ test("runtime unit tests", () => {
     const manifest = model ? runtime + "/Cargo.toml" : "runtime/Cargo.toml";
     function run(filter, environment) {
         const result = spawnSync("cargo", [...command, "--offline", "--jobs", "1", "--manifest-path", manifest,
-            "--", "--test-threads=1", ...filter], { encoding: "utf8", env: environment });
+            "--", "--test-threads=1", ...filter], { encoding: "utf8", env: environment, timeout: model ? 1_800_000 : 120_000 });
         assert.ifError(result.error);
         assert.equal(result.status, 0, result.stdout + result.stderr);
         return result.stdout;
@@ -67,7 +67,7 @@ fn main() {
     const root = application({ manifest: { start: true }, files: [{ path: "main.rs", text }] });
     const executable = build(root, false);
     const input = Array.from(sample(), pair => pair.join(" ")).join("\n") + "\n";
-    const result = spawnSync(executable, [], { input, encoding: "utf8" });
+    const result = spawnSync(executable, [], { input, encoding: "utf8", timeout: 120_000 });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
 });

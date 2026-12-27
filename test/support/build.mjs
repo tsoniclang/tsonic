@@ -87,7 +87,7 @@ export function buildCalls(folder, release, checkOnly) {
     return { executable: join(target(folder), release ? "release" : "debug", "calls") };
 }
 
-export function runClient(project, client) {
+export function runClient(project, client, release = false) {
     const dir = mkdtempSync(join(tmpdir(), "rust-public-"));
     function write(name, text) {
         const file = join(dir, name);
@@ -114,6 +114,6 @@ library = { path = "library" }
 ${dependency}
 `);
     write("src/main.rs", client);
-    const result = execute(dir, build(dir, false, "public_client"), []);
+    const result = execute(dir, build(dir, release, "public_client"), []);
     assert.equal(result.status, 0, result.stderr);
 }

@@ -103,5 +103,5 @@ async function run(project, client, input) {
     const files = project.files.map(file => file.path === "lib.rs"
         ? { ...file, text: file.text + "\npub mod provider;\n" } : file);
     files.push({ path: "provider.rs", text: provider + input });
-    runClient({ ...project, files }, client);
+    runClient({ ...project, files }, client, process.env.TSONIC_RUST_CASE_RELEASE === "1");
 }

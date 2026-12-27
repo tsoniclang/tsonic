@@ -30,7 +30,7 @@ export function main(): void {
     if (!is<K>(b) || b.n !== 17) throw new Error("distinct");
     if (c !== null) throw new Error("absence");
 }`);
-    const result = execute(folder, build(folder, false), []);
+    const result = execute(folder, build(folder, process.env.TSONIC_RUST_CASE_RELEASE === "1"), []);
     assert.equal(result.status, 0, result.stderr);
 });
 
@@ -51,7 +51,7 @@ export function main(): void {
     assert.equal(diagnostic, null);
     function run(input) {
         const folder = application(input);
-        return execute(folder, build(folder, false), []);
+        return execute(folder, build(folder, process.env.TSONIC_RUST_CASE_RELEASE === "1"), []);
     }
     const good = run(project);
     assert.equal(good.status, 0, good.stderr);
