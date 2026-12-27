@@ -1,7 +1,6 @@
 import type { Source } from "../applications/translation.js";
 import { IdList } from "../../base/identity/list.js";
 import { InstanceKey } from "../../core/storage/key.js";
-import { chargeSpecialization } from "../../diagnostics/dimensions.js";
 import { MadeText } from "../../diagnostics/made.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ComputedText } from "../../evaluate/operations/computed.js";
@@ -69,7 +68,10 @@ export class Rounds {
             if (rowCount(waiting) === 0) return true;
             const first = rowAt(waiting, 0);
             if (first.text) {
-                if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().calleeSpan(first.place))) return false;
+                if (!reports.canNest(round)) {
+                    const calls = progress.applications(this.bindings, this.tasks.view(), first.application);
+                    return reports.textDepthLimit(round, this.bindings.syntax().calleeSpan(first.place), move(calls));
+                }
                 round += 1;
             }
             if (!this.round(waiting, progress, reports) || reports.hasErrors()) return false;

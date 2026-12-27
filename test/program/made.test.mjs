@@ -84,6 +84,19 @@ test("a library that always needs a further text ends at the limit for the depth
         export function run(): int32 { return grow<int32>([1]); }`;
     const { limit, program } = check(grow, 24);
     assert.deepEqual([program, limit.dimension, limit.ceiling], [null, "depth", 24]);
+    const source = row => grow.slice(row.start, row.end);
+    const [site, ...requests] = limit.trail;
+    assert.equal(source(site), "code");
+    assert.equal(site.text, null);
+    assert.equal(requests.length, 25);
+    const first = requests.pop();
+    assert.equal(source(first), "grow<int32>([1])");
+    assert.equal(first.text, null);
+    for (const request of requests) {
+        assert.equal(source(request), "code");
+        const { text, start, end } = request.text;
+        assert.equal(text.slice(start, end), "grow<T[]>(l)");
+    }
 });
 
 test("the program that a backend receives has no arrow of an ast parameter, neither of a template nor of an instance", () => {

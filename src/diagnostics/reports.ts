@@ -19,7 +19,7 @@ import { Diagnostic, Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
 import { LimitIssue, Usage } from "./refusal.js";
 import type { SourceIndex } from "./location.js";
-import { MadePlaces, type MadeText, MadeTexts } from "./made.js";
+import { type Application, MadePlaces, type MadeText, MadeTexts } from "./made.js";
 
 function compareFindings(first: Finding, second: Finding): int32 {
     const primary = compareSpans(first.site, second.site);
@@ -270,14 +270,28 @@ export class Reports {
         return this.refusal === null;
     }
 
+    canNest(active: uint32): boolean { return active < this.depth; }
+
+    private depthLimit(this: mut<Reports>, active: uint32, charge: owned<Charge>): boolean {
+        this.refusal = LimitIssue.budget(new Usage(budgetDepth, active, this.depth), 1, move(charge));
+        return false;
+    }
+
     checkDepth(this: mut<Reports>, operation: Activity, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        if (active >= this.depth) {
-            const site = Charge.at(span, operation);
-            this.refusal = LimitIssue.budget(new Usage(budgetDepth, active, this.depth), 1, move(site));
-            return false;
+        return this.canNest(active) || this.depthLimit(active, Charge.at(span, operation));
+    }
+
+    textDepthLimit(this: mut<Reports>, active: uint32, span: Span, calls: owned<List<Application>>): boolean {
+        if (this.stopped()) return false;
+        const count = rowCount(calls);
+        if (count !== 0) {
+            const last = rowAt(calls, count - 1).site;
+            this.made.follow(last, calls);
         }
-        return true;
+        let requests = createList<Span>();
+        for (let i = rowCount(calls); i > 0; i -= 1) appendRow(requests, rowAt(calls, i - 1).site);
+        return this.depthLimit(active, Charge.chain(chargeSpecialization.name, span, requests, rowCount(requests)));
     }
 
     enter(this: mut<Reports>, operation: Activity, active: uint32, span: Span): boolean {
