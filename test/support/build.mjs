@@ -65,9 +65,9 @@ export function build(folder, release, name = "application") {
 
 // Only a diagnostic belonging to a generated case can be isolated. A
 // failure of Cargo, the runtime or the driver must fail the whole build.
-export function buildCalls(folder, release) {
+export function buildCalls(folder, release, checkOnly) {
     const profile = release ? ["--release"] : [];
-    const built = execute(folder, "cargo", ["build", "--keep-going", "--quiet", "--offline", "--message-format=json", ...profile]);
+    const built = execute(folder, "cargo", [checkOnly ? "check" : "build", "--keep-going", "--quiet", "--offline", "--message-format=json", ...profile]);
     const rejected = new Map();
     const other = [];
     for (const line of built.stdout.split("\n")) {

@@ -20,6 +20,14 @@ const operations = new Map([
     ["callKept", "call_kept"], ["B.constructor", "make"], ["B.value", "value"],
 ]);
 
+// Library declarations in projects without a shared boundary module.
+const declared = new Map([
+    ["S.get", "get"], ["A.new", "left"], ["A.fun", "offset"], ["B.new", "right_from"],
+    ["read", "same"], ["local", "local"], ["join", "join"], ["under", "under"],
+    ["Log.new", "log"], ["Log.of", "from_parts"], ["Log.add", "log_add"],
+    ["get", "read_unknown"], ["put", "write_unknown"],
+]);
+
 function conversion(target, input) {
     if (target === "same" && input.type === "tsonic_runtime::Text") return "string";
     if (!input.callback || target === "twice" || target === "later_call") return "direct";
@@ -41,8 +49,7 @@ export function boundary(program, options) {
         if (site.id === "boundary#reset" && !used.has(site.id)) {
             source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.field0 += 1; }\n";
         }
-        if (!site.id.startsWith("boundary#")) continue;
-        let target = operations.get(site.id.slice("boundary#".length));
+        let target = site.id.startsWith("boundary#") ? operations.get(site.id.slice("boundary#".length)) : declared.get(site.id);
         if (target === undefined) continue;
         if (target === "cell" && !site.inputs.length) target = "blank";
         if (target === "consumer" && site.name === "get") target = "generic_consumer";
@@ -53,7 +60,7 @@ export function boundary(program, options) {
         api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null, null, "safe");
         used.add(site.id);
     }
-    const names = new Map([["boundary#B", "B"], ["S", "Cell"], ["boundary#Cell", "Cell"], ["Deque", "Deque"],
+    const names = new Map([["boundary#B", "B"], ["Log", "Log"], ["S", "Cell"], ["boundary#Cell", "Cell"], ["Deque", "Deque"],
         ["It", "It"], ["Conn", "Conn"], ["Port", "Port"], ["A", "Left"], ["B", "Right"],
         ["Stats", used.has("boundary#point") ? "Point" : "Stats"]]);
     const linked = new Set();

@@ -78,8 +78,8 @@ function client(folder, row) {
         assert.ok(path.startsWith(folder + sep) && path.endsWith(".rs"));
         mkdirSync(dirname(path), { recursive: true });
         let text = file.text;
-        if (file.path === "lib.rs") {
-            if (row.output.support) text += "\nmod boundary {\n" + row.output.support + "\n}\n";
+        if (file.path === "lib.rs" && row.output.support) text += "\nmod boundary {\n" + row.output.support + "\n}\n";
+        if (file.path === "lib.rs" && row.calls.length) {
             const warm = row.output.files.flatMap(file => file.statics)
                 .map(name => `    std::sync::LazyLock::force(&crate::${name});`);
             if (row.output.support) warm.push("    crate::boundary::prepare();");
@@ -93,6 +93,7 @@ function client(folder, row) {
 
 function batch(rows, release) {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-calls-"));
+    const checkOnly = rows.every(row => !row.calls.length);
     const dependencies = [];
     const lines = [];
     for (const [index, row] of rows.entries()) {
@@ -102,7 +103,13 @@ function batch(rows, release) {
         const manifest = `[package]\nname = "${name}"\nversion = "0.0.0"\nedition = "2024"\n[lib]\npath = "lib.rs"\n`;
         writeFileSync(join(path, "Cargo.toml"), manifest + `[dependencies]\ntsonic_runtime = { path = ${JSON.stringify(runtime)} }\n`);
         dependencies.push(`${name} = { path = "${name}" }`);
-        lines.push(name + "::ts0_client::client(heap::measure);");
+        if (row.calls.length) lines.push(name + "::ts0_client::client(heap::measure);");
+    }
+    if (checkOnly) {
+        const members = rows.map((_, index) => "case_" + index);
+        writeFileSync(join(folder, "Cargo.toml"), `[workspace]\nresolver = "3"\nmembers = ${JSON.stringify(members)}\n`);
+        const { rejected } = buildCalls(folder, release, true);
+        return rejected ? { rejected } : { answers: rows.map(() => []) };
     }
     writeFileSync(join(folder, "Cargo.toml"), `[package]
 name = "calls"
@@ -121,7 +128,7 @@ fn main() {
     ${lines.join("\n    ")}
 }
 `);
-    const built = buildCalls(folder, release);
+    const built = buildCalls(folder, release, false);
     if (built.rejected) return built;
     const model = process.env.TSONIC_RUST_CASE_MIRI;
     if (model) assert.ok(["stacked", "tree"].includes(model), model);

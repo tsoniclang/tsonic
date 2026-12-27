@@ -2,23 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { runClient } from "../support/build.mjs";
-import { engine, shared, sourceProject } from "../support/adapter.mjs";
+import { engine, selected, shared, sourceProject } from "../support/adapter.mjs";
 import { interpreterCases } from "../support/miri.mjs";
 import { groups, runAll } from "../support/join.mjs";
 
 const { requests } = await shared("comparison/judge.mjs");
-const { calledCases, runCalls } = await shared("runner.mjs");
+const { calledCases, everyOutput, runCalls } = await shared("runner.mjs");
 
 // Only observed temporary refusals belong here. Unrun cases remain required.
 const pending = [];
 
 test("shared calls agree with the case results and pending inventory", async context => {
-    const cases = [...interpreterCases(await calledCases(), context), ...returnedLoans()];
+    const called = await calledCases();
+    const cases = [...interpreterCases(called, context), ...returnedLoans()];
     const { ran, wrong } = await runCalls(engine(), cases, { runAll, pending });
     context.diagnostic(ran + " cases ran");
     assert.ok(ran > 0);
     assert.equal(wrong.length, 0, wrong.join("\n"));
     assert.equal(ran + pending.length, cases.length);
+    const { checkForms } = await shared("evidence/check.mjs");
+    context.diagnostic(checkForms(called));
 });
 
 // Each call must restore the live allocation count, including when the
@@ -196,4 +199,61 @@ fn main() {
     assert_eq!(library::run(4, true), -4);
     assert_eq!(library::run(4, false), 11);
 }`);
+});
+
+// Only an overload collision within one exporting root requires single selections.
+// Other refusals, including a refused single entry, fail the test.
+function additional(rows, name) {
+    return {
+        emit(program, positions) {
+            if (!positions.length) return null;
+            const options = api.createOptions();
+            for (const position of positions) api.selectEntry(options, position);
+            return { ...selected(program, options), multiple: positions.length > 1 };
+        },
+        single(output) {
+            return output === null || (output.multiple && output.diagnostic?.code === "RUST_EXPORT"
+                && output.diagnostic.message.startsWith("Repeated at choice "));
+        },
+        check({ project, diagnostic }) {
+            if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
+            rows.push({ name, output: project, calls: [] });
+            return null;
+        },
+    };
+}
+
+test("Cargo checks accepted original libraries without calls", async context => {
+    const { readCases } = await shared("read.mjs");
+    const { found } = await shared("comparison/judge.mjs");
+    const compiler = engine();
+    const rows = [];
+    for (const { name, content } of await readCases()) {
+        if (!content.accepted?.length || content.calls !== undefined) continue;
+        const { program, differences } = found(compiler, content);
+        assert.deepEqual(differences, [], name);
+        const check = additional(rows, name);
+        const positions = [...api.programEntries(program).keys()];
+        assert.ok(positions.length, name);
+        const output = check.emit(program, positions);
+        if (check.single(output)) {
+            for (const position of positions) assert.equal(check.check(check.emit(program, [position])), null, name);
+        } else assert.equal(check.check(output), null, name);
+    }
+    assert.ok(rows.length);
+    context.diagnostic(rows.length + " original libraries");
+    runAll(rows);
+});
+
+test("Cargo checks each additional entry exposed by shared inline cases", async context => {
+    const { readCases } = await shared("read.mjs");
+    const rows = [], failures = [];
+    for (const row of await readCases()) {
+        const { wrong } = await everyOutput(api, [row], additional(rows, row.name));
+        failures.push(...wrong);
+    }
+    assert.deepEqual(failures, []);
+    assert.ok(rows.length);
+    context.diagnostic(rows.length + " additional libraries");
+    runAll(rows);
 });

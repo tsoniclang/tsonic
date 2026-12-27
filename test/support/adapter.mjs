@@ -12,10 +12,14 @@ export function sourceProject(application) {
 export function emit(program, root, names) {
     const options = api.createOptions();
     for (const name of names) api.selectNamedEntry(options, root, name);
+    const { project, diagnostic } = selected(program, options);
+    return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
+}
+
+export function selected(program, options) {
     const support = boundary(program, options);
     const { project, diagnostic } = api.emitRust(program, options);
-    if (diagnostic !== null) return { failed: diagnostic.code + " " + diagnostic.message };
-    return support === null ? project : { ...project, support };
+    return { diagnostic, project: support && project ? { ...project, support } : project };
 }
 
 export function engine() { return compiler(api, emit); }

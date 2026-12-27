@@ -197,3 +197,21 @@ unsafe fn delayed(at: *mut ()) -> Result<Text, Failure> {
 pub fn later_call(action: Action) -> Later {
     unsafe { Function::owned(action, &Code { call: delayed, release: free::<Action> }) }
 }
+
+pub fn right_from(value: i32) -> Right { Right(value) }
+pub fn offset(left: &Left, value: i32) -> i32 { left.0.wrapping_add(value) }
+pub fn local() -> i32 { NOTES.with_borrow(|items| items.len() as i32) }
+pub fn under(root: &Text, paths: &[Text]) -> Text {
+    if paths.is_empty() { return root.clone(); }
+    Text::from(format!("{}/{}", root.as_str(), join(paths).as_str()).as_str())
+}
+
+#[derive(Clone)]
+pub struct Log(std::sync::Arc<std::sync::Mutex<Vec<Text>>>);
+pub fn from_parts(paths: &[Text]) -> Log {
+    Log(std::sync::Arc::new(std::sync::Mutex::new(paths.to_vec())))
+}
+pub fn log(name: &Text, tags: &[Text]) -> Log { from_parts(&[under(name, tags)]) }
+pub fn log_add(handle: &Log, level: i32, parts: &[Text]) {
+    handle.0.lock().unwrap().push(Text::from(format!("{} {}", level, join(parts).as_str()).as_str()));
+}
