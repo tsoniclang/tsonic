@@ -301,6 +301,8 @@ A native panic is outside source failure. Use the panic policy of part 6. No pan
 
 For each action retain the old waiting and closing context until the selected arrival. A false guard follows success without executing the end. On actual error, save the new error in place of the old and follow this action's failure answer. Never append the original suffix after the supplied failure route. Respect Install and Lose on either path. A missing required failure route stops emission.
 
+Write a common suffix once. Each failing action in the chain must name exactly its normal next action as the first action of its failure route. All such failures must have one Rust destination and surviving context. Keep the last error, applying each FailedEnd start's changes only on that failure. After the suffix take the supplied error destination if an error was saved. Otherwise take the original destination. Do not join across a Select arm boundary.
+
 For `m.clear()` detach all live entries before any end. Iterate detached storage, retaining the map's allocation. A reverse cursor over the detached entries can implement this loop.
 
     let mut error = None;
