@@ -115,7 +115,7 @@ Rows have stable identities within a published program. A copied identity names 
 
 ### Published vocabulary
 
-The productions below are closed. Every nested record, including one in an unreachable block, satisfies the same grammar. An origin identifies a source site for attribution only.
+The productions below are closed. Every nested record, including one in an unreachable block, satisfies the same grammar. The source site of an origin serves only for attribution. The role distinguishes, among other uses, an implicit copy from an explicit one for the prefix proof.
 
 ### Rows
 
@@ -128,8 +128,8 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
     Constant     = Scalar | Text | Pattern | Absence | Aggregate | FilledArray | Callable
     Callable     = (type: TypeId, target: Id<Instance> or Id<External>)
     Code         = ([Instance], [Closure], [Delivery], [External])
-    Instance     = (origin, module, name, application, form, signature, body: Verified)
-    Closure      = (origin, owner, form, signature, body: Verified)
+    Instance     = (origin, module, name, application, form, signature, code: Verified)
+    Closure      = (origin, owner, form, signature, code: Verified)
     Interface    = ([Entry], main: Id<Instance>?, [ExportedAlias], [Attribute], Kernels)
     Kernels      = (hosts: [KernelInstance], devices: [KernelInstance], inputs, exclusive,
                     [FixedFunction], [KernelBinding], [KernelLaunch])
@@ -149,7 +149,7 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
 **Typed reads.** In the compiler, `at(run, position)` on Program, Body or Verified gives the typed id from the run of that owner. `Body.operation(block, position)` gives an operation id. The logical `row(id)` query has one typed name per table, so a caller gets the indicated row without a cast.
 
 - Body uses `row`, `slot`, `place`, `step`, `taken`, `member`, `capture`, `element`. The first gives the operation row. Use `slotCount`, `operationCount`, `scopeCount`, `loopCount` and `placeCount` for their extents.
-- Verified uses `block`, `start`, `route`, `action`, `release`, `remaining`, `field`, `replacement`, `flag`, `change`, `exit`, `proof`, `closing`, `waiting`, `support`, `livePlace`, `frameRow`, `delivery`, `use`, `prefixRow`, `source`. Append `Count` to each of these names for the table size. For example, `startCount()` includes FailedEnd starts and `frameRowCount()` counts frames. The `frame(start)` and `prefix(write)` queries have their separate meanings in section 6.
+- Verified uses `block`, `start`, `route`, `action`, `release`, `remaining`, `replacement`, `flag`, `change`, `exit`, `proof`, `closing`, `waiting`, `support`, `livePlace`, `frameRow`, `delivery`, `use`, `prefixRow`, `source`. Append `Count` to each of these names for the table size. For example, `startCount()` includes FailedEnd starts and `frameRowCount()` counts frames. The `frame(start)` and `prefix(write)` queries have their separate meanings in section 6.
 - Program uses `instance`, `closure`, `external`, `delivery`, `module`, `constant`, `value`, `component`, `input`, `field`, `requirement`, `part`. `entry(position)` and `alias(position)` follow declaration order. Plural table queries in section 7 give counts for indexing. `name(id)` on Program gives a declaration name. A written slot name is part of the slot row.
 
 Use these productions by reference, without a second inventory of their fields.
@@ -294,12 +294,12 @@ Each operation row has an origin. A failure in the last column is direct unless 
 
     KnownCallable = Id<Instance> | Id<Closure> | Id<External>
     Exit = ReturnExit | ThrowExit | BreakExit | ContinueExit
-    Capture = (value: SlotId, source: PlaceId)
+    Capture = (value: SlotId, source: PlaceId, use: Origin)
     NamedElement = (position: uint32, slot: SlotId)
     OtherElements = (skipped: SlotId?, tail: SlotId?)
     SlotTarget = (position: uint32)
     ValueTarget = (callee: SlotId | ConstantId, known: KnownCallable?, exclusive: boolean)
-    BuiltInTarget = (operation: ExecutableBuiltin, type: TypeId)
+    BuiltInTarget = (operation: ExecutableBuiltin, type: TypeId, view: TypeId?)
     Handler = (error: SlotId, body: Block)
     Finalizer = (pending: SlotId, body: Block)
     ReturnExit = (value: SlotId?)
@@ -350,8 +350,8 @@ Patterns use ECMA-262, 15th edition (2024), section 22.2 in Unicode mode, withou
 | --- | --- | --- | --- |
 | `Move` | `result: SlotId, place: PlaceId` | Take place, empty the containing union too for an arm, give the taken value with its restrictions. | next |
 | `Copy` | `result: SlotId, place: PlaceId` | Read place. Give an independent copy, or acquire another claim to the same Shared payload. Preserve copied rights. | next |
-| `Borrow` | `result: SlotId, place: PlaceId, access: PassingMode` | Read the place identity and required active arm. Lend place at access with the checked supporting rights. Give that loan. | next |
-| `Write` | `place: PlaceId, value: Taken` | Resolve place. Take and hold the incoming value. At Replace use the previous duties supplied for this occurrence. Change place by Install after the required old ends, including on failure. Give up any right stored by the old value at its end. | next after success. After installation follow the failed disposal suffix if present. Failure while preparing the input precedes Write. |
+| `Borrow` | `result: SlotId, place: PlaceId, access: PassingMode, view: TypeId` | For verification `view` is the type known at the loan site, always the stored type for change. Read the place identity and required active arm. Lend place at access with the checked supporting rights. Give that loan. | next |
+| `Write` | `place: PlaceId, value: Taken, view: TypeId?` | For verification `view` describes the old value if more is known than the type of the place. Resolve place. Take and hold the incoming value. At Replace use the previous duties supplied for this occurrence. Change place by Install after the required old ends, including on failure. Give up any right stored by the old value at its end. | next after success. After installation follow the failed disposal suffix if present. Failure while preparing the input precedes Write. |
 | `Pin` | `result: SlotId, place: PlaceId` | Read the path dependencies of place. Put a Read temporary of the type of place in result. It holds stability until Unpin or departure from its scope, which relinquishes the hold without ending its referent. No native pin is implied. | next |
 | `Unpin` | `pin: SlotId` | Take pin and end that hold. | next |
 | `Arithmetic` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, left: Operand, right: Operand, fails: boolean` | Read left, read right, check operator in domain and policy if fails, give computed value. | next or failed at check |
@@ -369,7 +369,7 @@ Patterns use ECMA-262, 15th edition (2024), section 22.2 in Unicode mode, withou
 | `Unpack` | `value: SlotId, parts: Run<Slot>` | Take value. Parts are in layout order. Take each field and put it in its corresponding part slot. End empty storage. | next. A part without a source binding still has a destination for cleanup |
 | `UnpackList` | `value: SlotId, count: SlotId?, width: uint32, named: Run<NamedElement>, others: OtherElements` | Width counts pattern positions. The named run lists position and destination in increasing index order. There is no count destination for an array. Take value. Read and put count if requested. At each present index take once to its named slot, tail, skipped group or the unclaimed remainder, in that priority. Tail starts at width. Put null for absent named list elements. End the remainder in reverse position order and then the empty storage. If residual positions can own values that need an end, a hidden skipped slot takes those positions. Without that slot only the immediate disposal of storage remains. | next. A skipped owner carries any required end. Its possibly failing end belongs to that owner’s exit. |
 | `Split` | `first: SlotId, second: SlotId, source: SlotId, at: Operand, fails: boolean` | Take the source loan, read at and count, check at ≤ count if fails. Lend the two disjoint ranges, put first then second, retain the parent restriction while either requires it. | next or failed at check. On failure end the taken right and produce neither loan |
-| `ClosureBuild` | `result: SlotId, body: ClosureId, captures: Run<Capture>` | Each Capture names its prepared slot and original source. Take each capture value and put it into its environment field. Give the closure with those loans and duties. The source records provenance. Do not read the source again. | next. End fields in reverse capture order when the environment ends |
+| `ClosureBuild` | `result: SlotId, body: ClosureId, captures: Run<Capture>` | Each Capture names its prepared slot, original source and the origin of a use in the arrow. Take each capture value and put it into its environment field. Give the closure with those loans and duties. The source records provenance. Do not read the source again. | next. End fields in reverse capture order when the environment ends |
 | `InterfaceBuild` | `result: SlotId, delivery: DeliveryId, value: SlotId, access: PassingMode` | Take value and put it in the selected delivery, retaining its access and origin. Give that view or owner. | next |
 | `Widen` | `result: SlotId, from: TypeId, to: TypeId, value: Taken` | Take value, read its actual alternative, give it with the closed conversion below. Keep the original backing of a read loan. | next. No new owner for a view |
 | `Join` | `result: SlotId, parts: Run<Taken>` | Take each prepared text, number or boolean part, read the values in order, give the joined text and end consumed parts. | next. No conversion repeats the source expressions |
@@ -441,7 +441,7 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | `SlotTarget` | position in the interface of the first input |
 | `ValueTarget` | Read the prepared slot or constant without taking the callee. Hold the call access from callee evaluation through the inputs and invocation. Calling it leaves the function owner in place. `exclusive` records whether invocation can change captures. Preserve it through relocation. At a mixed choice a read of the selected function retains the changing arm’s exclusive support through invocation, as in [part 6](06-closures.md#7-calls-through-a-value). It grants no right to replace a function or borrow a read-only position for change. known names its instance, closure or external, or is null for a dynamic call. |
 | `ExternalId` | the external operation |
-| `BuiltInTarget` | operation from the following table and the closed type it operates on. For replace value use the declared type of the place. |
+| `BuiltInTarget` | operation from the following table and the closed type it operates on. For replace value use the declared type of the place. The optional `view` gives verification the known type of the value being replaced. |
 
 ### Steps of built-in calls
 
