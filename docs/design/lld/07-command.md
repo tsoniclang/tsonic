@@ -122,7 +122,7 @@ The compiler as a project selects the functions of `index.ts` of the frontend an
 | scripts/compiler/compiler-project.mjs | the compiler as a project: the exported frontend, and this repository if it is wanted. All files are roots. |
 | scripts/compiler/generate.mjs | emitting the compiler with its platform |
 | scripts/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md): the first uses the installed package, the second an emitted compiler |
-| scripts/compiler/load-compiler.mjs | the functions of an emitted compiler, by its manifest |
+| scripts/load-compiler.mjs | the functions of an emitted compiler, by its manifest |
 | scripts/pattern-reader.mjs, join.mjs | `runtime/reader.mjs`: the reader of patterns of the frontend, compiled by the compiler that was just built, and several modules joined into one file ([part 4](04-functions.md#13-regular-expressions)) |
 | scripts/platform/files.mjs, scripts/platform/verify.mjs | comparing the platform files with `runtime/node.json`, and showing that loading them does nothing |
 | scripts/platform/inputs.mjs | the files that the build reads, also those of the frontend and of `node-js` |
