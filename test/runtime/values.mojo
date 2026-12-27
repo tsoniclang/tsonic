@@ -5,7 +5,7 @@ from std.sys import argv, exit
 from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, putbits, takearm, unionarm, widearm
 from tsonic_runtime.block import Box, Releases, freeblock, makeblock
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.list import appendone, checkedcount, insertone, clearplanned, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
+from tsonic_runtime.list import appendone, appendlist, beginsuffix, checkedcount, insertone, clearplanned, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
 from tsonic_runtime.map import (OrderedMap, Present, clearmap, excludekey, getcopy, includekey, needentry, nothingleft, putentry, putplanned,
     releasemap)
 from tsonic_runtime.place import *
@@ -83,6 +83,15 @@ def places(mut r: Report):
     r.text(space.take(), "in a space that is filled later than its declaration.")
 
 def lists(mut r: Report) raises Failure:
+    var growing: List[Int32] = [1]
+    var suffix: List[Int32] = []
+    beginsuffix(suffix, 1, readview(viewlist(growing)))
+    r.same(len(suffix), 0)
+    appendone(suffix, 2)
+    appendlist(growing, suffix^)
+    r.same(len(growing), 2)
+    r.same(growing[0], 1)
+    r.same(growing[1], 2)
     var fixed: Array[Int32, 2] = [1, 2]
     checkedelement(viewarray(fixed), 1, "fixed:1") = 17
     r.same(readview(viewarray(fixed))[1], 17)

@@ -16,6 +16,8 @@ import { copiedArm, inUnion } from "../values/arm.js";
 import { type ExpressionId, method0, method1 } from "../frame/expression.js";
 import { type Frame, heldAs, holding, literal, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import type { Scopes } from "../control/scope.js";
+import type { Plan } from "../slots/plan.js";
 import { occupied } from "../slots/access.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
@@ -25,7 +27,7 @@ import { armType, contentType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
 // The value of an arm out of its union, which is gone afterwards.
-function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
     let inside = value;
     if (onlyArm(link.program, union) !== null) inside = runtimeCall(link, runtimeTakeOption, value);
     else {
@@ -158,9 +160,19 @@ function copy(frame: mut<Frame>, source: Source, variables: Variables, operation
     give(frame, source, variables, operation.result, new Result(value, late));
 }
 
+export function store(frame: mut<Frame>, source: Source, plan: Plan, scopes: mut<Scopes>, operation: Write): void {
+    const id = frame.current;
+    const released = scopes.previous(frame, id);
+    if (occupied(source.code, id) && plan.spaces.manual(source.code.body, operation.place, source.layout.releasing)) {
+        return replace(frame, source, operation, released, scopes.throws(id));
+    }
+    transfer(frame, source, plan.variables, operation);
+    for (let i: uint32 = 0; i < released.count(); i += 1) frame.include(released.at(i));
+}
+
 // Replaces an owner with a planned release: the new value, the release of the old one, the store. If the release can fail, the
 // store runs all the same.
-export function replace(frame: mut<Frame>, source: Source, operation: Write, released: IdList<Statement>, throws: boolean): void {
+function replace(frame: mut<Frame>, source: Source, operation: Write, released: IdList<Statement>, throws: boolean): void {
     const row = source.place(operation.place);
     const type = contentType(frame.link, row.type, ownedPassing);
     const given = taken(frame, source, operation.value);

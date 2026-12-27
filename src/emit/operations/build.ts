@@ -1,22 +1,28 @@
 import { IdList } from "@base/identity/list";
 import { ArrayBuild, ArrayFill, Begin, type Build, Complete, InterfaceBuild, Join, Widen } from "@core/operations/build";
-import type { Call } from "@core/operations/call";
-import type { Write } from "@core/operations/transfer";
+import { Call } from "@core/operations/call";
+import type { OperationId } from "@core/operations/operation";
+import { Copy, type Write } from "@core/operations/transfer";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { emptyField, fieldRun } from "../../layout/class.js";
 import type { Expression } from "../../tree/expression.js";
-import { Assign, Evaluate } from "../../tree/statement.js";
-import { newObject } from "../adapters/apply.js";
+import { kindString } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { runtimeAppendlist } from "../../runtime/catalog.js";
+import { operatorAdd, operatorEqual } from "../../tree/operator.js";
+import { beginSuffix } from "./list.js";
+import { armOut } from "./transfer.js";
+import { arm, placeSpot } from "../values/place.js";
+import { Assign, Evaluate, If } from "../../tree/statement.js";
+import { newObject, runtimeCall2 } from "../adapters/apply.js";
 import { elements, filled } from "../values/array.js";
-import { integer, member, named } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, member, named, text } from "../frame/expression.js";
 import { type Frame, heldValue, Open, Result } from "../frame/frame.js";
 import type { Literals } from "../slots/literal.js";
 import { onward, still } from "../slots/moved.js";
-import { give, stored } from "../slots/operand.js";
+import { give, inputType, seen, stored, taken } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
-import { append, join } from "../values/text.js";
-import { placeValue } from "../values/place.js";
-import { extendList } from "./list.js";
+import { join } from "../values/text.js";
 import { contentType } from "../types/typing.js";
 import { widen } from "../values/union.js";
 import type { Variables } from "../slots/variable.js";
@@ -78,10 +84,52 @@ export function build(frame: mut<Frame>, source: Source, variables: Variables, o
     give(frame, source, variables, operation.result, new Result(array, false));
 }
 
-// An extension consumes only the suffix. The destination was selected before it.
-export function extend(frame: mut<Frame>, source: Source, write: Write, operation: Join | Call): void {
-    if (is<Join>(operation)) return append(frame, source, write.place, operation);
-    const list = placeValue(frame, source, write.place);
-    const value = extendList(frame, source, operation, list);
-    frame.statement(new Evaluate(value, true));
+export function prepare(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId): void {
+    const op = source.code.body.row(id).operation;
+    if (is<Call>(op)) return beginSuffix(frame, source, op);
+    if (!is<Copy>(op)) throw new Error("Expected the first part of a prefix");
+    const empty = text(frame.link.tree, "");
+    give(frame, source, variables, op.result, new Result(empty, true));
+}
+
+function payload(source: Source, step: OperationId): TypeId {
+    const read = source.code.body.row(step).operation;
+    if (is<Copy>(read)) return source.slot(read.result).type;
+    if (is<Call>(read)) return inputType(source, read, 0);
+    throw new Error("Expected a prefix supply");
+}
+
+function extend(frame: mut<Frame>, source: Source, write: Write, type: TypeId): void {
+    const spot = placeSpot(frame, source, write.place);
+    const string = source.program.types.kind(type).same(kindString);
+    const given = string && spot.type.same(type) ? seen(frame, source, write.value) : taken(frame, source, write.value);
+    const target = spot.type.same(type) ? spot.value : arm(frame.link, spot, type).value;
+    const suffix = spot.type.same(type) ? given : armOut(frame.link, spot.type, type, given);
+    if (string) {
+        const value = binary(frame.link.tree, operatorAdd, target, suffix);
+        return frame.statement(new Assign(target, value));
+    }
+    const append = runtimeCall2(frame.link, runtimeAppendlist, target, suffix);
+    frame.statement(new Evaluate(append, true));
+}
+
+// The ordinary store already emitted since first is the non-giving arm.
+// No part of the operand expression is replayed here.
+export function grow(frame: mut<Frame>, source: Source, write: Write, marker: ExpressionId | null, first: uint32): void {
+    const prefix = source.code.prefix(frame.current);
+    for (let i: uint32 = 0; i < prefix.count; i += 1) {
+        const row = source.code.prefixRow(source.code.at(prefix, i));
+        if (!row.canGive) continue;
+        const type = payload(source, row.step);
+        if (marker === null) return extend(frame, source, write, type);
+        const no = frame.cut(first);
+        frame.enter();
+        extend(frame, source, write, type);
+        const yes = frame.leave();
+        const number = integer(frame.link.tree, row.step.position + 1);
+        const test = binary(frame.link.tree, operatorEqual, marker, number);
+        const some = frame.link.tree.block(yes);
+        const other = frame.link.tree.block(no);
+        frame.statement(new If(test, some, other));
+    }
 }

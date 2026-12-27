@@ -201,6 +201,7 @@ export const runtimeResizeplanned = new RuntimeName(listFile, "resizeplanned", f
 export const runtimeResizecut = new RuntimeName(listFile, "resizecut", false);
 export const runtimeAppendone = new RuntimeName(listFile, "appendone", false);
 export const runtimeInsertone = new RuntimeName(listFile, "insertone", false);
+export const runtimeBeginsuffix = new RuntimeName(listFile, "beginsuffix", false);
 export const runtimeAppendcopied = new RuntimeName(listFile, "appendcopied", false);
 export const runtimeAppendlist = new RuntimeName(listFile, "appendlist", false);
 export const runtimeAppendarray = new RuntimeName(listFile, "appendarray", false);

@@ -104,6 +104,20 @@ def appendcopied[T: Copyable](mut list: List[T], room: UInt32, view: Span[T, Rea
     list.extend(view)
 
 
+@always_inline
+def beginsuffix[T: Copyable](mut suffix: List[T], room: UInt32, prefix: Span[T, Read]):
+    # Check the original spread now. Only the later fills need private storage.
+    _ = checkedcount(len(prefix) + Int(room))
+    suffix.reserve(Int(room))
+
+
+def appendlist[T: Movable](mut list: List[T], var other: List[T]):
+    var size = checkedcount(len(list) + len(other))
+    if size > list.capacity():
+        list.reserve(max(size, min(Int(0xffffffff), 2 * list.capacity())))
+    list.extend(other^)
+
+
 def appendlist[T: Movable](mut list: List[T], room: UInt32, var other: List[T]):
     list.reserve(checkedcount(len(list) + len(other) + Int(room)))
     list.extend(other^)

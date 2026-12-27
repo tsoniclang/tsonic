@@ -1,6 +1,5 @@
 import type { IdList } from "@base/identity/list";
 import type { Origin } from "@core/storage/origin";
-import type { OutputOrder } from "./exports.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
@@ -344,9 +343,7 @@ export class FunctionLinks {
 }
 
 // Finds the link of each function in `used`. `origins` has the first use of each.
-export function selectLinks(program: Program, order: OutputOrder, supplied: SuppliedLinks): FunctionLinks | Refusal {
-    const used: borrow<IdList<ExternalKey>> = order.externals;
-    const origins: borrow<List<Origin>> = order.origins;
+export function selectLinks(program: Program, used: IdList<ExternalKey>, origins: List<Origin>, types: Uint32Vector, supplied: SuppliedLinks): FunctionLinks | Refusal {
     const supply = new Supply(program, used, supplied.ids);
     let result = new FunctionLinks(program, supplied);
     for (let position: uint32 = 0; position < used.count(); position += 1) {
@@ -380,12 +377,12 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
             }
         }
     }
-    return linkedTypes(program, move(result), supplied, order);
+    return linkedTypes(program, move(result), supplied, types);
 }
 
-function linkedTypes(program: Program, links: owned<FunctionLinks>, supplied: SuppliedLinks, order: OutputOrder): FunctionLinks | Refusal {
+function linkedTypes(program: Program, links: owned<FunctionLinks>, supplied: SuppliedLinks, types: Uint32Vector): FunctionLinks | Refusal {
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
-        if (order.types.at(position) === 0) continue;
+        if (types.at(position) === 0) continue;
         const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
         if (layout === null) continue;
         const id = layout.form.external;

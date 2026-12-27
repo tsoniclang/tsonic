@@ -123,7 +123,7 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
     if (is<Refusal>(selection)) return refused(selection);
     const entries: borrow<List<Entry>> = selection.entries;
     const order = new OutputOrder(program, selection);
-    const functions = selectLinks(program, order, options.links);
+    const functions = selectLinks(program, order.externals, order.origins, order.types, options.links);
     if (is<Refusal>(functions)) return refused(functions);
     const layout = new Layout(program, selection, functions.looped());
     const invalid = checkArguments(program, layout, order, options.links);

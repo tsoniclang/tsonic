@@ -62,6 +62,22 @@ test("a catch binds only the error it reads", () => {
     }
 });
 
+test("a conditional prefix keeps the old value until the selected suffix is ready", () => {
+    const source = [
+        "export function run(p: boolean, n: int32, x: string): string {",
+        '    let s = "a"; s = p ? s + x : "b";',
+        "    let xs: int32[] = []; xs = [...xs, n];",
+        '    if (xs[0] === n) return s; return "";',
+        "}",
+    ].join("\n");
+    const program = checked(source);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /s \+= /);
+    assert.match(text, /beginsuffix\(/);
+    assert.match(text, /appendlist\(xs, /);
+    assert.doesNotMatch(text, /appendcopied\(|piece\(s\), piece\(x\)/);
+});
+
 test("the resume number is reset only for a later test", () => {
     function resets(body) {
         const program = checked(`async function tick(): Task<void> {}

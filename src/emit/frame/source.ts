@@ -194,6 +194,8 @@ export class Source {
     }
 
     // A temporary that is a field of the frame is not written where it is used.
+    // A prepared suffix must have its own value even if the original copy could have been a loan.
+    materialize(this: mut<Source>, slot: SlotId): void { this.names.replace(slot.position, 0); }
     hold(this: mut<Source>, slot: SlotId): void { this.kept.replace(slot.position, 1); }
 
     // Whether the ways out of the body of this `try` go on behind it.

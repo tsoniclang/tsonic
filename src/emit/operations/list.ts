@@ -1,15 +1,15 @@
 import { selectElement } from "./element.js";
 import { IdList } from "@base/identity/list";
-import { BuiltInTarget, type Call } from "@core/operations/call";
+import type { Call } from "@core/operations/call";
 import { type Bound, through } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindMap, kindSet } from "@types/domains/domains";
 import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtExchange, type BuiltIn, builtInsert, builtPart,
     builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAppendarray, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist, runtimeCheckindex, runtimeSplitcheck, runtimeClearentries, runtimeClearmap,
+import { runtimeAppendarray, runtimeBeginsuffix, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist, runtimeCheckindex, runtimeSplitcheck, runtimeClearentries, runtimeClearmap,
     runtimeClearplanned, runtimeExchangeat, runtimeExchangeplace, type RuntimeName, runtimePartfrom, runtimePartof, runtimePoplast,
     runtimeRemoveat, runtimeResizecut, runtimeResizelist, runtimeResizeplanned } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
@@ -147,15 +147,14 @@ export function listCall(frame: mut<Frame>, source: Source, id: OperationId, ope
     return addItem(frame, source, operation, list);
 }
 
-// A full spread into the original list has no remaining single elements to reserve for.
-export function extendList(frame: mut<Frame>, source: Source, operation: Call, list: ExpressionId): ExpressionId {
-    const target = operation.target;
-    if (is<BuiltInTarget>(target) && target.operation.same(builtAppend)) {
-        const other = input(frame, source, operation, 2);
-        const view = viewed(frame.link, inputType(source, operation, 2), other);
-        return runtimeCall2(frame.link, runtimeAppendcopied, list, view);
-    }
-    return addItem(frame, source, operation, list);
+// Keep the checked length and view reads at the original copying append.
+export function beginSuffix(frame: mut<Frame>, source: Source, operation: Call): void {
+    const list = input(frame, source, operation, 0);
+    const room = input(frame, source, operation, 1);
+    const other = input(frame, source, operation, 2);
+    const view = viewed(frame.link, inputType(source, operation, 2), other);
+    const value = runtimeCall3(frame.link, runtimeBeginsuffix, list, room, view);
+    frame.statement(new Evaluate(value, true));
 }
 
 function addItem(frame: mut<Frame>, source: Source, operation: Call, list: ExpressionId): ExpressionId {

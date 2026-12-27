@@ -59,6 +59,7 @@ export class Plan {
         const retained = spaces.kept(source.code, source.layout.releasing);
         const projection = project(source.program, source.layout.bodies, source.body, retained);
         keepResults(source, projection);
+        this.appends = new Appends(source);
         const variables = new Variables(source, outline, levels, projection, literals);
         let homes = new Homes(source, outline, levels, variables);
         homes.groups(levels, variables, points);
@@ -67,7 +68,6 @@ export class Plan {
             const slot = new Id<Slot>(position);
             if (homes.field(slot)) source.hold(slot);
         }
-        this.appends = new Appends(source);
         this.literals = move(literals);
         this.variables = move(variables);
         this.points = move(points);
