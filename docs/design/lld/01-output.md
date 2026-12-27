@@ -17,40 +17,40 @@ A path identifies one module and the files directly in its folder. A layer is th
 
 | Module folder | Owns | May import within layer | Public files | Part | Tests |
 | --- | --- | --- | --- | --- | --- |
-| `src/tree` | JavaScript data, names, marks and precedence | — | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `literal.ts`, `mark.ts`, `module.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts` | 1 | `test/printer` |
+| `src/tree` | JavaScript data, names, marks and precedence | — | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `literal.ts`, `mark.ts`, `module.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts` | 1 | `test/output/printer` |
 | `src/runtime/collections` | storage and element access in collections | `src/runtime` | `array.mjs`, `bytes.mjs`, `map.mjs`, `slice.mjs` | 2 | `test/runtime/collections` |
 | `src/runtime/text` | text operations, positions and matching against a parsed pattern | `src/runtime`, `src/runtime/numbers` | `pattern-text.mjs`, `pattern.mjs`, `position.mjs`, `text.mjs` | 2 | `test/runtime/text` |
 | `src/runtime/sharing` | synchronization and atomic owner counts across threads | `src/runtime` | `atomic.mjs`, `mutex-worker.mjs`, `mutex.mjs`, `shared-worker.mjs`, `shared.mjs` | 5 | `test/runtime/sharing` |
 | `src/runtime/numbers` | target rounding and exponentiation | — | `power.mjs`, `round.mjs` | 2 | `test/runtime/numbers` |
 | `src/runtime/async` | library conversions, iteration and promise observation | `src/runtime` | `iterable.mjs`, `library.mjs` | 5 | `test/runtime/async` |
 | `src/runtime` | the runtime dependency closure and the common release and fault protocol | — | `catalog.ts`, `fault.mjs`, `files.ts`, `release.mjs` | 1 | `test/runtime` |
-| `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/printer` |
-| `src/layout/model` | shapes, places and memory offsets of values | — | `input.ts`, `memory.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/layout/model` |
-| `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `addresses.ts`, `forms.ts`, `place.ts` | 3 | `test/layout/loans` |
-| `src/layout` | closed storage, sharing of unchanged objects, shared owner counts and the combined layout | `src/layout/loans`, `src/layout/model` | `counts.ts`, `fixed.ts`, `layout.ts` | 2, 3 | `test/layout` |
+| `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/output/printer` |
+| `src/layout/model` | shapes, places and memory offsets of values | — | `input.ts`, `memory.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/output/layout/model` |
+| `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `addresses.ts`, `forms.ts`, `place.ts` | 3 | `test/output/layout/loans` |
+| `src/layout` | closed storage, sharing of unchanged objects, shared owner counts and the combined layout | `src/layout/loans`, `src/layout/model` | `counts.ts`, `fixed.ts`, `layout.ts` | 2, 3 | `test/output/layout` |
 | `src/selection` | native entry checks, published roots, module names and native links | — | `async.ts`, `conversion.ts`, `diagnostic.ts`, `entries.ts`, `exports.ts`, `library.ts`, `links.ts`, `modules.ts`, `native.ts`, `options.ts`, `owners.ts`, `request.ts` | 1 | `test/selection` |
-| `src/emit/frame` | tree construction state and bindings of referenced modules | — | `closed.ts`, `expression.ts`, `frame.ts`, `link.ts`, `next.ts`, `source.ts` | 4 | `test/emit/frame` |
-| `src/emit/values` | the expression for each concrete operand and access to its representation | `src/emit/frame` | `array.ts`, `constant.ts`, `lock.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `slice.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` | 2 | `test/emit/values` |
-| `src/emit/releases` | checked actions, flags, handlers and recursive unwinding | `src/emit/frame`, `src/emit/values` | `flags.ts`, `handler.ts`, `release.ts`, `routes.ts`, `tails.ts`, `unwind.ts` | 3 | `test/emit/releases` |
-| `src/emit/adapters` | generation of reusable functions for the boundary of a type | `src/emit/frame`, `src/emit/releases`, `src/emit/values` | `helper.ts` | 2, 4 | `test/emit/adapters` |
-| `src/emit/slots` | slot storage, declaration blocks and assignment destinations | `src/emit/adapters`, `src/emit/frame`, `src/emit/values` | `homes.ts`, `plan.ts`, `result.ts`, `variable.ts` | 3, 4 | `test/emit/slots` |
-| `src/emit/operations` | the statement sequence implementing a checked operation on values | `src/emit/adapters`, `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `growth.ts`, `parts.ts`, `transfer.ts` | 2, 4 | `test/emit/operations` |
-| `src/emit/control` | branching, completion and suspension of scopes | `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `closing.ts`, `control.ts`, `depth.ts`, `part.ts`, `scope.ts`, `suspend.ts` | 4, 5 | `test/emit/control` |
-| `src/emit` | ordering operations within a body and assembling one output module | `src/emit/adapters`, `src/emit/control`, `src/emit/frame`, `src/emit/operations`, `src/emit/slots`, `src/emit/values` | `module.ts` | 4 | `test/emit` |
-| `src/project` | execution order, files, manifest and startup | — | `emission.ts`, `manifest.ts` | 1 | `test/project` |
-| `src` | entry points available to a caller of the backend | — | `index.ts` | 1 | `test/project` |
+| `src/emit/frame` | tree construction state and bindings of referenced modules | — | `closed.ts`, `expression.ts`, `frame.ts`, `link.ts`, `next.ts`, `source.ts` | 4 | `test/output/emit/frame` |
+| `src/emit/values` | the expression for each concrete operand and access to its representation | `src/emit/frame` | `array.ts`, `constant.ts`, `lock.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `slice.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` | 2 | `test/output/emit/values` |
+| `src/emit/releases` | checked actions, flags, handlers and recursive unwinding | `src/emit/frame`, `src/emit/values` | `flags.ts`, `handler.ts`, `release.ts`, `routes.ts`, `tails.ts`, `unwind.ts` | 3 | `test/output/emit/releases` |
+| `src/emit/adapters` | generation of reusable functions for the boundary of a type | `src/emit/frame`, `src/emit/releases`, `src/emit/values` | `helper.ts` | 2, 4 | `test/output/emit/adapters` |
+| `src/emit/slots` | slot storage, declaration blocks and assignment destinations | `src/emit/adapters`, `src/emit/frame`, `src/emit/values` | `homes.ts`, `plan.ts`, `result.ts`, `variable.ts` | 3, 4 | `test/output/emit/slots` |
+| `src/emit/operations` | the statement sequence implementing a checked operation on values | `src/emit/adapters`, `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `growth.ts`, `parts.ts`, `transfer.ts` | 2, 4 | `test/output/emit/operations` |
+| `src/emit/control` | branching, completion and suspension of scopes | `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `closing.ts`, `control.ts`, `depth.ts`, `part.ts`, `scope.ts`, `suspend.ts` | 4, 5 | `test/output/emit/control` |
+| `src/emit` | ordering operations within a body and assembling one output module | `src/emit/adapters`, `src/emit/control`, `src/emit/frame`, `src/emit/operations`, `src/emit/slots`, `src/emit/values` | `module.ts` | 4 | `test/output/emit` |
+| `src/project` | execution order, files, manifest and startup | — | `emission.ts`, `manifest.ts` | 1 | `test/selection` |
+| `src` | entry points available to a caller of the backend | — | `index.ts` | 1 | `test/selection` |
 | `libraries` | discovery and descriptions of installed libraries | — | `describe.mjs`, `find.mjs`, `homes.mjs`, `package.mjs` | 6 | `test/libraries` |
 | `command` | target options, command execution and package reader bindings | — | `main.ts`, `reader.mjs`, `steps.mjs`, `support.mjs` | 7 | `test/command` |
-| `compiler` | JavaScript caller declarations for the compiler package | — | `target.d.ts` | 1 | `test/project` |
+| `compiler` | JavaScript caller declarations for the compiler package | — | `target.d.ts` | 1 | `test/selection` |
 | `runtime` | approved platform file identities for the self build | — | `node.json` | 1 | `test/architecture` |
 | `scripts/platform` | source discovery and checks on native platform inputs | — | `files.mjs`, `inputs.mjs`, `verify.mjs` | 1 | `test/architecture` |
 | `scripts` | bootstrap, compiler loading, command, reader and project writing | `scripts/platform` | `build.mjs`, `check-dist.mjs`, `load-compiler.mjs`, `project.mjs` | 1 | `test/architecture` |
 | `scripts/compiler` | self compilation and independent reproduction | `scripts`, `scripts/platform` | `build-frontend.mjs`, `check-frontend.mjs`, `generate.mjs` | 1 | `test/architecture` |
-| `examples/audio` | audio operations and re-exported entry points | — | `audio.ts`, `levels.ts`, `mix.ts`, `ramp.ts`, `selector.ts` | 8 | `test/examples` |
-| `examples/geometry` | geometric values and transformations | — | `geometry.ts`, `points.ts`, `transform.ts` | 8 | `test/examples` |
-| `examples/resources` | retained state, guards and ownership in application code | — | `account.ts`, `meter.ts`, `readings.ts`, `reservation.ts`, `session.ts` | 8 | `test/examples` |
-| `examples/application` | executable entry and update of a pixel | — | `main.ts`, `tick.ts` | 8 | `test/examples` |
-| `examples/measurements` | reading and transforming a series of measured values | — | `column.ts`, `measurement.ts`, `reader.ts`, `series.ts` | 8 | `test/examples` |
+| `examples/audio` | audio operations and re-exported entry points | — | `audio.ts`, `levels.ts`, `mix.ts`, `ramp.ts`, `selector.ts` | 8 | `test/programs/examples` |
+| `examples/geometry` | geometric values and transformations | — | `geometry.ts`, `points.ts`, `transform.ts` | 8 | `test/programs/examples` |
+| `examples/resources` | retained state, guards and ownership in application code | — | `account.ts`, `meter.ts`, `readings.ts`, `reservation.ts`, `session.ts` | 8 | `test/programs/examples` |
+| `examples/application` | executable entry and update of a pixel | — | `main.ts`, `tick.ts` | 8 | `test/programs/examples` |
+| `examples/measurements` | reading and transforming a series of measured values | — | `column.ts`, `measurement.ts`, `reader.ts`, `series.ts` | 8 | `test/programs/examples` |
 
 The build installs runtime files under their unique basename in one `runtime/` beside emitted code. The same lookup supplies self-builds and applications. A runtime JavaScript file imports by installed name, so runtime tests load the assembled files. A duplicate basename is an error. The pattern reader is generated at build time. Example projects retain their local module names when the tests supply their inputs.
 

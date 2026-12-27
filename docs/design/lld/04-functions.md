@@ -312,6 +312,6 @@ Implement P0 `Swap` and `Rewrite` families by appending original spans and liter
 1. Use published programs with one case per operation and built-in, including unreachable branches and an end-only handler.
 2. Check effect traces for calls, traversal, failed replacement, constructor loss and pending transfers.
 3. **Numbers.** Every operation, type and policy with limits and random bits, compared with exact arithmetic on `bigint`.
-4. **The interpreter of the frontend.** `test/evaluate/evaluate.test.mjs` writes random bodies with every operation that the compiler can compute, and with scopes, owners, loops, handlers and finalizers. Each runs in `@evaluate/*` and, emitted, in Node. Events, values and faults must be equal. The test prints its seeds. `test/program/writer.mjs` writes the control and the owners, also for the test of the releases.
+4. **The interpreter of the frontend.** `test/evaluate/evaluate.test.mjs` writes random bodies with every operation that the compiler can compute, and with scopes, owners, loops, handlers and finalizers. Each runs in `@evaluate/*` and, emitted, in Node. Events, values and faults must be equal. The test prints its seeds. `test/support/writer.mjs` writes the control and the owners, also for the test of the releases.
 5. **Interface values.** `interfaces/through-values` of the shared corpus: calls and changes through an interface, a generic class behind one, and the release of what is behind one.
 6. **Patterns.** `test/runtime/runtime.test.mjs` and the shared cases of `patterns`.

@@ -168,7 +168,7 @@ A closure of such a type has `release` as well, because a native file that keeps
 
 Use the supplied group for tasks and sequences. A later promise delivery has its own end. Bound nested synchronous generator returns by the platform call stack.
 
-**Long chains.** `test/emit/releases/chains.test.mjs` exercises chains up to one million nodes
+**Long chains.** `test/output/emit/releases/chains.test.mjs` exercises chains up to one million nodes
 with a hooked field at either end of the declaration order. The earlier measurements are recorded in
 [the measurement log](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/design/measurements.md#2-results).
 
@@ -181,6 +181,6 @@ The collector reclaims storage. For `const x = [1, 2]` with Storage alone, print
 1. **Releases.** Random bodies with owners, and a function that fails at a chosen call. For every way out, each owner is released once and in the order of the table. This runs with ordinary functions, synchronous sequences closed at each yield, and written `finally`. Return either of two owners and replace a third inside `finally`. Fail the old end. Check the selected result is lost, the new value installed and all owners ended once. Also close a suspended producer there.
    Releases that throw are part of it: the others still run, and the last error arrives. If the body fails with E and then the releases A and B fail, the error is that of B. A test has this case for an ordinary function, for one with releases inside of each other, and for a synchronous sequence that is closed.
 2. **Loans.** Section 5.
-3. **Long chains.** `test/emit/releases/chains.test.mjs`: 1,000,000 nodes of a class, 200,000 nodes through a union, a list, an array, a map, a `Shared`, a `Mutex`, a closure and an interface, each with a hooked field declared before or after the recursive field, and with two releases in the middle that fail: every hook runs once, in the order of the plan, and the last error arrives. Random values of a class with several such fields are compared with the order of the plan and its last error.
-4. `test/emit/releases/nested-releases.test.mjs`, `test/emit/control/pairs.test.mjs`, `test/emit/releases/given-away.test.mjs`, `test/emit/frame/bodies.test.mjs` and `test/emit/control/conditions.test.mjs` compare programs with releases with a model of the language ([part 8](08-tests.md#2-groups)).
-5. `test/emit/releases/chains.test.mjs` counts emitted end calls in one straight exit for 10, 20 and 40 fallible owners. The count grows linearly. Check the order and last error with no failure, one and several, including a pending return.
+3. **Long chains.** `test/output/emit/releases/chains.test.mjs`: 1,000,000 nodes of a class, 200,000 nodes through a union, a list, an array, a map, a `Shared`, a `Mutex`, a closure and an interface, each with a hooked field declared before or after the recursive field, and with two releases in the middle that fail: every hook runs once, in the order of the plan, and the last error arrives. Random values of a class with several such fields are compared with the order of the plan and its last error.
+4. `test/output/emit/releases/nested-releases.test.mjs`, `test/output/emit/control/pairs.test.mjs`, `test/output/emit/releases/given-away.test.mjs`, `test/output/emit/frame/bodies.test.mjs` and `test/output/emit/control/conditions.test.mjs` compare programs with releases with a model of the language ([part 8](08-tests.md#2-groups)).
+5. `test/output/emit/releases/chains.test.mjs` counts emitted end calls in one straight exit for 10, 20 and 40 fallible owners. The count grows linearly. Check the order and last error with no failure, one and several, including a pending return.
