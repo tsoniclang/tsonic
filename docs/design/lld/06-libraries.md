@@ -6,7 +6,7 @@
 
 Select a binding by rules id and validate the actual closed application. Use `mayFail` at entry, `executionMayFail` for later delivery and `closeMayFail` at disposal. Keep the declared return and thread behavior, including a nonreturning use. Never skip a needed observation because entry cannot throw.
 
-Use normalWrite or failureWrite on the corresponding exit. None needs no write back, Contents needs a live referent and Replace the writable location. Respect retained and plain passing. AboveMinimum and Residual name preconditions already checked. Text, Number and Truth allowed values add no JS dispatch. Read callback rules by receiver or argument and any numbered place. Keep a later callback alive. Validate overlapping use against the provider, respect a refusal and use the kernel rule below. An unstated rule grants nothing extra.
+Use the `normal` or `failure` write field on the corresponding exit. None needs no write back, Contents needs a live referent and Replace the writable location. Respect retained and plain passing. AboveMinimum and Residual name preconditions already checked. Text, Number and Truth allowed values add no JS dispatch. Read callback rules by receiver or argument and any numbered place. Keep a later callback alive. Validate overlapping use against the provider, respect a refusal and use the kernel rule below. An unstated rule grants nothing extra.
 
 The JS SIMD provider uses typed arrays and separate rounded operations. Memory adapters use Uint8Array for bytes, Float16Array for fixed halves and Array otherwise. Required native addresses have no JS representation. Reject such a provider use at its site.
 
@@ -35,7 +35,7 @@ The JS SIMD provider uses typed arrays and separate rounded operations. Memory a
 | emit/adapters/library | the function of a module for a function of a library: conversions, the call, the error ([section 7](#7-links-and-calls)) | which link a function has |
 | emit/adapters/convert | a value on its way into a library or out of it ([section 7](#7-links-and-calls)) | the call: `emit/adapters/library` |
 | emit/values/unknown | the operations of an `Unknown` ([section 7](#7-links-and-calls)) | |
-| runtime/library.mjs | a text and an error of a library, and the methods of `Unknown` | |
+| src/runtime/async/library.mjs | a text and an error of a library, and the methods of `Unknown` | |
 
 `libraries` imports nothing from `src`, and `src` nothing from it. `command/reader.mjs` is the only file of the command that uses the reader. It loads it when a program has a name for npm, because loading TypeScript takes about 0.2 seconds.
 
@@ -280,7 +280,7 @@ Pass [part 1](01-output.md#8-selection) requests to the reader in application or
 | another state | the files of the library are not those that were described | command |
 | cannot be loaded | the output is in a place from which the name of the import leads to another copy of the package | command |
 
-For the second one the reader gives the folder of each described package and the files that it has read, and `contentOf` computes the state again when the links are made. For Node itself this is the package `@types/node`. All findings of the command are printed, and nothing is written then. The code is `JS_PROVIDER` for all of them.
+For the second one the reader gives the folder of each described package and the files that it has read, and `contentOf` computes the state again when the links are made. For Node itself this is the package `@types/node`. The command reports native file validation errors at their declarations before emission. It can report several missing exports. For a failed reader link return one `refuse` step with its reason and provider id, in selected order. Use the first demanding application of that id and its generic instance, just as for an incompatible binding in the backend. Stop at that refusal. All these failures use `JS_PROVIDER` and write no output.
 
 Resolve the exact import, including its subpath, with the isolated Node lookup of section 8. Save the real executable file at description time. Use that file for the format. For each requested name keep the files of all its requesters, even where one declaration is shared. At link time resolve once per import from the output directory. Require the same real declaration and the same real executable for every requester of that name. A missing file or a different copy is a located JS_PROVIDER refusal. Built-ins keep their canonical Node identity. Do not load package code.
 
@@ -315,7 +315,7 @@ The conversion of a type argument follows from the type that the program has the
 
 ### Values
 
-- A handle is the object itself. A copy of it is the same object, two handles are compared with `===`, and it never goes to another thread. In `layout/model/shape` it has a form of its own and not that of a class, because the program sees no field in it.
+- A handle of a known object is the object itself. Give `identity: yes` with category `handle` for a TypeScript object or an intersection of object types. A copy names the same object. Compare two handles with `===`. Do not grant identity to plain data, a scalar brand or an uncertain type. A handle never goes to another thread. In `layout/model/shape` it has a form of its own because the program sees no field in it.
 - Options and other plain data are a class of the category `value`. In the program such a value is an object with all fields of the class, like any other class. For the library it is a new object with the fields that are not `null` and with the fixed ones. A result of this kind is a handle, and its fields are read when the program asks.
 - An array that a library returns is copied into a list, because the library may keep it. The other direction is copied too ([section 5](#5-forms)). For bytes, the visible part is copied into a new plain `Uint8Array`. The `slice` of a `Buffer` would share the memory, and that of `Uint8Array` would give a `Buffer` again, so the list would have two kinds of storage.
 - A task uses a native promise on both sides. An identity conversion adds no turn. For an input described as a value or promise use `Promise.resolve` at that boundary only. Keep the original rejection available for delivery. Apply part 5 to known thenable conflicts.
