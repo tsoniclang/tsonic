@@ -80,21 +80,19 @@ test("an unopened producer ends its transferred input synchronously, once even o
     assert.deepEqual(log, [null, null]);
 });
 
-test("unopened public return and throw report an end failure to the requester", async () => {
-    for (const method of ["return", "throw"]) for (const fail of [false, true]) {
+test("unopened public return reports a failing end and consumes it once", async () => {
+    for (const fail of [false, true]) {
         let ends = 0;
         const it = guardInputs(3, () => assert.fail("opened"), n => {
             ends += n;
             if (fail) throw new Error("end");
         });
         assert.equal(it[Symbol.asyncIterator](), it);
-        const error = new Error("injected");
-        const request = it[method](method === "return" ? Promise.resolve(6) : error);
+        const request = it.return(Promise.resolve(6));
         assert.equal(ends, 3);
         if (fail) await assert.rejects(request, /end/);
-        else if (method === "throw") await assert.rejects(request, reason => reason === error);
         else assert.deepEqual(await request, { done: true, value: 6 });
-        await assert.rejects(it.throw(error), reason => reason === error);
+        await it.return();
         assert.equal(ends, 3);
     }
 });
@@ -114,15 +112,31 @@ test("first next transfers exactly once and native return queues behind the pend
     assert.deepEqual(seen, [1, "end"]);
 });
 
-test("a converted sequence forwards injected errors and converts items returned by catch", async () => {
+test("unread converted foreign bytes forward optional return without opening the source", async () => {
+    const seen = [];
+    const sequence = {
+        [Symbol.asyncIterator]() { assert.fail("opened"); },
+        async return() { await null; seen.push("end"); throw new Error("close"); },
+    };
+    const convert = data => ({ data, count: data.length });
+    const it = asyncItems(sequence, convert);
+    await assert.rejects(returnIterator(it, true), /close/);
+    await it.return();
+    assert.deepEqual(seen, ["end"]);
+    returnIterator(asyncItems(sequence, convert));
+    await new Promise(setImmediate);
+    assert.deepEqual(seen, ["end", "end"]);
+});
+
+test("synchronous item conversion closes once with the last failure", () => {
+    const seen = [];
     function* rows() {
-        try { yield 1; } catch (n) { yield n; }
+        try { yield 1; } finally { seen.push("closed"); throw new Error("last"); }
     }
-    for (const it of [itemsOf(rows(), n => n * 2), asyncItems(rows(), n => n * 2)]) {
-        assert.deepEqual(await it.next(), { done: false, value: 2 });
-        assert.deepEqual(await it.throw(3), { done: false, value: 6 });
-        assert.deepEqual(await it.next(), { done: true, value: undefined });
-    }
+    const it = itemsOf(rows(), () => { throw new Error("conversion"); });
+    assert.throws(() => it.next(), /last/);
+    it.return();
+    assert.deepEqual(seen, ["closed"]);
 });
 
 test("conversion closes the actual iterator and preserves an async body failure", async () => {
@@ -172,7 +186,7 @@ test("the delivering await snapshots a foreign message after observation", async
         error.message = "after";
         assert.equal(delivered.message, "late");
         assert.equal(errorFrom(delivered), delivered);
-        assert.throws(() => { delivered.message = "changed"; }, TypeError);
+        assert.equal(delivered.cause, error);
     }
 });
 

@@ -60,7 +60,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | sequence | a generator object | the same |
 | async sequence | unprimed async generator, guarded when inputs require it, or native iterable (part 5) | async generator |
 | `Unknown` | tagged payload ([part 6](06-libraries.md#10-unknown)) | external value |
-| Error | Error with immutable message and separate origin | Error |
+| Error | Error with captured text and separate origin | Error |
 | Entry | map cell, set key with presence, or boolean for presence alone | search result |
 | Never, Void | no delivered value to store | no result |
 | StaticValue | type argument only, no runtime slot | — |

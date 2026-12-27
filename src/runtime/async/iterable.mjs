@@ -10,26 +10,25 @@ export function guardInputs(inputs, open, end) {
         return owned;
     }
     function close() {
-        if (pending) end(take());
+        if (pending) end(take(), false);
         else if (iterator) returnIterator(iterator);
     }
-    function finish(method, value) {
-        if (iterator) return iterator[method](value);
+    function finish(value) {
+        if (iterator) return iterator.return(value);
         try {
-            close();
+            const result = pending ? end(take(), true) : undefined;
+            if (result !== undefined) return Promise.resolve(result).then(() => value).then(done);
+            return Promise.resolve(value).then(done);
         } catch (error) {
             return Promise.reject(error);
         }
-        if (method === "throw") return Promise.reject(value);
-        return Promise.resolve(value).then(done);
     }
     return {
         next(value) {
             if (pending) iterator = open(take());
             return iterator ? iterator.next(value) : Promise.resolve(done(undefined));
         },
-        return: value => finish("return", value),
-        throw: error => finish("throw", error),
+        return: finish,
         [closeInputs]: close,
         [Symbol.asyncIterator]() { return this; },
     };
@@ -37,94 +36,38 @@ export function guardInputs(inputs, open, end) {
 
 function done(value) { return { value, done: true }; }
 
-// Converting an unopened producer must not open it or lose its synchronous input end.
+async function* converted(sequence, change) {
+    for await (const value of sequence) yield change(value);
+}
+
 export function asyncItems(sequence, change) {
-    let iterator, sync = false, ended = false;
-    function close() {
-        if (ended) return;
-        ended = true;
-        returnIterator(iterator ?? sequence);
-    }
-    async function request(method, input) {
-        if (ended) {
-            if (method === "throw") throw input;
-            return done(method === "return" ? await input : undefined);
-        }
-        let result;
-        try {
-            if (!iterator && method === "next") {
-                const start = sequence[Symbol.asyncIterator];
-                sync = start == null;
-                iterator = sync ? sequence[Symbol.iterator]() : start.call(sequence);
-            }
-            const source = iterator ?? sequence;
-            const send = source[method];
-            if (send == null && method !== "next") {
-                ended = true;
-                if (method === "throw") {
-                    await source.return?.();
-                    throw input;
-                }
-                return done(await input);
-            }
-            result = await send.call(source, input);
-            if (result.done) {
-                ended = true;
-                return result;
-            }
-            return { done: false, value: change(sync ? await result.value : result.value) };
-        } catch (error) {
-            ended = true;
-            if (result) {
-                // Only item conversion failed. The escaping body error wins over async close.
-                try { await iterator?.return?.(); } catch {}
-            }
-            throw error;
-        }
-    }
-    return {
-        next: value => request("next", value),
-        return: value => request("return", value),
-        throw: error => request("throw", error),
-        [closeInputs]: close,
-        [Symbol.asyncIterator]() { return this; },
-    };
+    const items = opened => converted(opened, change);
+    // A provider can own a return before opening. An unread native generator never enters its finally.
+    return "return" in sequence ? guardInputs(sequence, items, returnIterator) : items(sequence);
 }
 
 export function itemsOf(sequence, change) {
     let ended = false;
-    function request(method, input) {
-        if (ended) {
-            if (method === "throw") throw input;
-            return done(method === "return" ? input : undefined);
-        }
-        let result;
-        try {
-            const send = sequence[method];
-            if (send == null && method !== "next") {
-                ended = true;
-                if (method === "throw") {
-                    sequence.return?.();
-                    throw input;
-                }
-                return done(input);
-            }
-            result = send.call(sequence, input);
-            if (result.done) {
-                ended = true;
-                return result;
-            }
-            return { done: false, value: change(result.value) };
-        } catch (error) {
-            ended = true;
-            if (result) sequence.return?.();
-            throw error;
-        }
+    function finish(value) {
+        if (ended) return done(value);
+        ended = true;
+        return sequence.return?.(value) ?? done(value);
     }
     return {
-        next: value => request("next", value),
-        return: value => request("return", value),
-        throw: error => request("throw", error),
+        next() {
+            if (ended) return done(undefined);
+            ended = true;
+            const result = sequence.next();
+            if (result.done) return result;
+            ended = false;
+            try {
+                return { done: false, value: change(result.value) };
+            } catch (error) {
+                finish();
+                throw error;
+            }
+        },
+        return: finish,
         [Symbol.iterator]() { return this; },
     };
 }

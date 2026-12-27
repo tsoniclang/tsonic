@@ -143,6 +143,29 @@ test("an async sequence is an async iterable, and leaving the loop ends it", () 
     `);
 });
 
+test("unread converted bytes wait for the provider return and never open its iterator", () => {
+    const output = foreign(`
+        import { bytes } from "./foreign.js";
+        export async function run(): Task<int32> {
+            const all = bytes();
+            return 0;
+        }
+    `, ["run"], [{ declaration: "bytes(): AsyncSequence<uint8[]>", rules: fails }], { native: `
+        export const log = [];
+        export function bytes() {
+            return {
+                [Symbol.asyncIterator]() { throw new Error("opened"); },
+                async return() { await null; log.push(1); throw new Error("close"); }
+            };
+        }
+    ` });
+    exercise(output, `
+        import { log } from "./foreign.mjs";
+        await assert.rejects(api.run(), /close/);
+        assert.deepEqual(log, [1]);
+    `);
+});
+
 test("release of an unread async iterable awaits only a return method that exists", () => {
     const output = foreign(`
         import { counts } from "./foreign.js";

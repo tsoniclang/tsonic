@@ -9,7 +9,7 @@ const cases = await examples("arrays/element-lifetimes");
 
 test("an invalid insertion throws a native Error with the Bounds category", async () => {
     const api = await native(cases["list-part-copy-move"], ["inserted"]);
-    assert.throws(() => api.inserted(3), error => error.constructor === Error && error.category === "Bounds");
+    assert.throws(() => api.inserted(3), error => error instanceof Error && error.name === "Error" && error.category === "Bounds");
 });
 
 test("a list of bytes shows only what it contains, and a part of a part counts from its own start", () => {

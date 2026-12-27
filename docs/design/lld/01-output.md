@@ -22,7 +22,7 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `src/runtime/text` | text operations, positions and matching against a parsed pattern | `src/runtime`, `src/runtime/numbers` | `pattern-text.mjs`, `pattern.mjs`, `position.mjs`, `text.mjs` | 2 | `test/runtime/text` |
 | `src/runtime/sharing` | synchronization and atomic owner counts across threads | `src/runtime` | `atomic.mjs`, `mutex-worker.mjs`, `mutex.mjs`, `shared-worker.mjs`, `shared.mjs` | 5 | `test/runtime/sharing` |
 | `src/runtime/numbers` | target rounding and exponentiation | — | `power.mjs`, `round.mjs` | 2 | `test/runtime/numbers` |
-| `src/runtime/async` | library conversions, iteration and promise observation | — | `iterable.mjs`, `library.mjs` | 5 | `test/runtime/async` |
+| `src/runtime/async` | library conversions, iteration and promise observation | `src/runtime` | `iterable.mjs`, `library.mjs` | 5 | `test/runtime/async` |
 | `src/runtime` | the runtime dependency closure and the common release and fault protocol | — | `catalog.ts`, `fault.mjs`, `files.ts`, `release.mjs` | 1 | `test/runtime` |
 | `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/printer` |
 | `src/layout/model` | shapes, places and memory offsets of values | — | `memory.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/layout/model` |
@@ -264,7 +264,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 
 | File | Functions | Needs |
 | --- | --- | --- |
-| fault.mjs | `languageError` fixes the message. [Part 4](04-functions.md#11-errors) maps each failure to P0 language faults. Keep the originating operation and span separate from the message. Internal errors stay outside the language. | |
+| fault.mjs | `Failure` holds the captured message. [Part 4](04-functions.md#11-errors) maps each failure to P0 language faults. Keep the originating operation and span separate from the message. Internal errors stay outside the language. | |
 | round.mjs | `round32(value)` takes an exact `bigint` to `float32`. `roundBFloat(value)` takes an exact `bigint` or a number to `bfloat16`. `packBFloat(value)` and `expandBFloat(word)` move a `bfloat16` between a number and its two bytes. | |
 | power.mjs | `power`, `powerWide`, `exactPower`, `exactPowerWide` `(base, exponent)`: `**` of an integer up to 32 bits and of one with 64 bits, wrapping and exact | |
 | array.mjs | `change(array, positions, values)`: puts the values into the array and returns it, for a constant array that is mostly zero. `cutList(list, count, release)`: releases the elements from `count` on, the last one first, also after an error. `appendAll(list, data, start, count, copy)`: puts `count` elements of `data`, from `start` on, behind the last one. `resizeList(list, count, value, copy, release)`. `gaps(list, positions)`: a new array with the elements at these positions, as far as the list has them. `leaveOut(list, positions)`: closes the gaps of these elements in the list itself, in one pass, and returns it. | |
@@ -278,12 +278,12 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | slice.mjs | `checkPart(count, from, to, …)`, `exchange(data, start, count, first, second, …)`: two elements of a part change places, `elementsOf(part)`: an array with them, which is the array itself if the part has all of them, `joinPart(part, separator)`, `partOf(data)`: the part with all elements | fault |
 | map.mjs | `entry`, `get`, `put`, `replace`, `take`, `include`, `clearMap`, `spreadMap`. Native iteration needs no cursor. | fault |
 | pattern.mjs | `test(pattern, text)`, `search(pattern, text, from)`, `matches(pattern, text)`, `swap`, `swapAll`, `rewrite`, `rewriteAll` `(text, pattern, by)`, `divide(text, pattern)`, `matchStart(match)`, `matchEnd(match)`, `groupText`, `groupStart`, `groupEnd` `(match, number, …)`, `namedText`, `namedStart`, `namedEnd` `(match, name, …)` | position |
-| pattern-text.mjs | `createPattern(text, flags)` | reader |
+| pattern-text.mjs | `createPattern(text, flags)` | reader, fault |
 | reader.mjs | `readPattern(text)`, `readMistake(flags)`: the reader of the frontend. Each gives a mistake or null. It is made when this repository is built ([part 4](04-functions.md#13-regular-expressions)). | |
 | text.mjs | `compareText`, `countCharacters`, `countBytes`, `trimText`, `splitText`, `replaceText`, `encodeText`, `decodeText`, `textOfCode`, `showDouble`, `showSingle`, `showHalf`, `showBFloat`, `readInteger`, `readWide`, `readDouble`, `readSingle`, `readHalf`, `readBFloat` | fault, round |
 | position.mjs | `startOf`, `endOf`, `placeIn`, `placeAt`, `findText`, `findLast`, `afterText`, `codeAt`, `nextPlace`, `previousPlace`, `sliceText` | fault |
 | library.mjs | `textFrom`, `errorFrom`, `foundUnknown`, `readText`, `readTruth`, `readWhole`, `readWideWhole`, `readFloat`, `keepRelease`, `observed`, `abandon`, `returnIterator` and `background` per [part 5](05-tasks-and-threads.md) | fault |
-| iterable.mjs | `asyncItems` and `itemsOf` convert changed items. `guardInputs` carries the generated unopened end and the first transfer. | library |
+| iterable.mjs | `asyncItems` and `itemsOf` convert changed items. `guardInputs` carries the generated unopened end or provider return and the first transfer. | library |
 
 
 `…` stands for `operation, site, start, end`. `emit/values/unknown` uses the readers for [Unknown](06-libraries.md#10-unknown).

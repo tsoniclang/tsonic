@@ -1,25 +1,21 @@
-import { languageError } from "./fault.mjs";
+import { Failure } from "./fault.mjs";
 
 // Texts, errors and values without a known type, where they come in from a library.
 export function textFrom(value) {
-    if (!value.isWellFormed()) throw new Error("A text of a library contains half of a surrogate pair");
+    if (!value.isWellFormed()) throw new Failure("A text of a library contains half of a surrogate pair");
     return value;
 }
 
-// Capture foreign text at delivery. Language errors and previous deliveries already have immutable text.
+// Snapshot the provider's message once, at delivery.
 export function errorFrom(value) {
+    if (value instanceof Failure) return value;
     let text = "An error of a library without a text";
     try {
-        if (value instanceof Error) {
-            const field = Object.getOwnPropertyDescriptor(value, "message");
-            if (field && !field.writable && !field.configurable &&
-                typeof field.value === "string" && field.value.isWellFormed()) return value;
-            text = String(value.message).toWellFormed();
-        } else text = String(value).toWellFormed();
+        text = String(value instanceof Error ? value.message : value).toWellFormed();
     } catch {
         // The library failed while providing the text.
     }
-    return languageError(text, { cause: value });
+    return new Failure(text, { cause: value });
 }
 
 // An `Unknown` that can be missing, in the form of a union with a tag. It can be empty itself, and that is `null`.

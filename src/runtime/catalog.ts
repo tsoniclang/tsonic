@@ -45,7 +45,7 @@ const iterableFile = new RuntimeFile("iterable.mjs", libraryFile.name, null);
 const patternFile = new RuntimeFile("pattern.mjs", positionFile.name, null);
 // `scripts/pattern-reader.mjs` makes it from the frontend.
 const readerFile = new RuntimeFile("reader.mjs", null, null);
-const patternTextFile = new RuntimeFile("pattern-text.mjs", readerFile.name, null);
+const patternTextFile = new RuntimeFile("pattern-text.mjs", readerFile.name, faultFile.name);
 
 // What a file needs that another one needs.
 export function needsOf(name: string): string | null {
@@ -53,7 +53,7 @@ export function needsOf(name: string): string | null {
     return name === positionFile.name ? positionFile.needs : null;
 }
 
-export const runtimeLanguageError = new RuntimeFunction(faultFile, "languageError");
+export const runtimeFailure = new RuntimeFunction(faultFile, "Failure");
 export const runtimeDivisor = new RuntimeFunction(faultFile, "divisor");
 export const runtimeOverflow = new RuntimeFunction(faultFile, "overflow");
 export const runtimeShift = new RuntimeFunction(faultFile, "shift");

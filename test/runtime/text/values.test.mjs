@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Failure } from "../../../dist/runtime/fault.mjs";
 import * as list from "../../../dist/runtime/bytes.mjs";
 import * as library from "../../../dist/runtime/library.mjs";
 import * as maps from "../../../dist/runtime/map.mjs";
@@ -16,7 +17,7 @@ const { halves, shortestText } = await import(new URL("../test/cases/shortest.mj
 
 const site = { packageInstance: "project", source: "main.ts" }, at = ["Operation", site, 1, 2];
 const numbers = seed => { const source = random(seed); return count => source.below(count); };
-const fails = (category, call) => assert.throws(call, error => error.constructor === Error && error.category === category && error.operation === "Operation" && error.end === 2);
+const fails = (category, call) => assert.throws(call, error => error instanceof Failure && error.category === category && error.operation === "Operation" && error.end === 2);
 
 
 test("a list of bytes does what an array of numbers does", () => {
@@ -131,7 +132,7 @@ test("one pattern serves searches in turns, and one that a function stopped", ()
 
 test("a pattern from a text follows the reader of the language", () => {
     assert.deepEqual([createPattern("a.", "is"), createPattern("", null)].map(String), ["/a./dgisu", "/(?:)/dgu"]);
-    for (const [text, flags] of [["(", null], ["(?i:a)", null], ["(?<a>x)|(?<a>y)", null], ["a", "g"], ["a", "ii"]]) assert.throws(() => createPattern(text, flags), error => error.constructor === Error && !/Invalid/.test(error.message));
+    for (const [text, flags] of [["(", null], ["(?i:a)", null], ["(?<a>x)|(?<a>y)", null], ["a", "g"], ["a", "ii"]]) assert.throws(() => createPattern(text, flags), error => error instanceof Failure && !/Invalid/.test(error.message));
 });
 
 const characters = ["a", "Z", "0", " ", "é", "\u0085", "\ufeff", "\u2003", "\ud7ff", "\ue000", "\uffff", "\u{10000}", "\u{1f600}", "\u{10ffff}"];

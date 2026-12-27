@@ -4,7 +4,7 @@ import { Write } from "@core/operations/transfer";
 import { isResult, type Slot, type SlotId } from "@core/storage/slot";
 import type { Outline } from "@program/rows/outline";
 import { kindTask } from "@types/domains/domains";
-import { runtimeLanguageError, runtimeObserved } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeObserved } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "@core/operations/call";
@@ -19,7 +19,7 @@ import { rowCount } from "@platform/list";
 import type { Loans } from "../../layout/loans/addresses.js";
 import { MapShape, replaceable } from "../../layout/model/shape.js";
 import { type Expression, Sequence } from "../../tree/expression.js";
-import { type ExpressionId, invoke, member, nothing, reference } from "../frame/expression.js";
+import { create, type ExpressionId, invoke, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import { append, listCall, reusesList } from "./list.js";
@@ -179,7 +179,11 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     if (wanted.same(builtUpgrade)) return upgrade(frame.link, source.layout, target.type, first);
     if (wanted.same(builtAtomic)) return createAtomic(frame.link, source.layout, target.type, first);
     if (wanted.same(builtMutex)) return createMutex(frame.link, source.layout, target.type, first);
-    if (wanted.same(builtError)) return frame.link.invoke1(runtimeLanguageError, first);
+    if (wanted.same(builtError)) {
+        const binding = frame.link.runtime(runtimeFailure);
+        const error = reference(frame.link.tree, binding);
+        return create(frame.link.tree, error, inputs);
+    }
     if (wanted.same(builtErrorText)) return member(frame.link.tree, first, "message");
     if (wanted.same(builtWeaken)) return first;
     if (wanted.same(builtLoad)) return loadAtomic(frame.link, source.layout, target.type, first);

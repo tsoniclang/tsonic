@@ -11,7 +11,7 @@ test("each fault retains its category, operation and UTF-16 site, including afte
     exercise(output, `
         const source = ${JSON.stringify(source)};
         function fault(e, category, operation, text) {
-            assert.equal(e.constructor, Error);
+            assert.ok(e instanceof Error && e.name === 'Error');
             assert.equal(e.message, { ZeroDivisor: "Division by zero", Overflow: "The result does not fit the type", ShiftRange: "The shift count is out of range",
                 ConversionRange: "The value does not fit the type", Bounds: "The index is out of range" }[category]);
             assert.equal(e.category, category);

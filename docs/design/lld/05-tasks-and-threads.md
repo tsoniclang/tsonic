@@ -80,7 +80,7 @@ Attach a consuming fulfillment handler only to the abandoned owner. Release a la
 
 **Unstarted async producer.** Generate `guardInputs` only if `Start.closed` can owe input work. Otherwise keep the native generator byte for byte, with no added adapter, branch, helper or request. Keep guarded inputs outside the lazy body. Moves and calls transfer that same guard. Read `inputEnd` and `progress` at the action. `BeforeFirst` uses the unopened end, `Requested` the iterator and `Unknown` the actual producer state. `NotProducer` takes no producer path.
 
-On unread loss mark closed, detach each duty before its checked end and execute synchronously on the owner thread, even on throw. Follow `FailedEnd` to the last error. `returnIterator` invokes the guard’s private synchronous end so failure propagates directly. Public return resolves done and public throw rejects the supplied error unless cleanup fails, when both reject the last error. Later closes have no work. First next instead transfers inputs once before entering the body. Forward every request to that same native iterator and preserve its queue.
+On unread loss mark closed, detach each duty before its checked end and execute synchronously on the owner thread, even on throw. Follow `FailedEnd` to the last error. `returnIterator` invokes the guard’s private synchronous end so failure propagates directly. Public return resolves done or rejects the last end error. The guard needs no optional throw method. Later closes have no work. First next instead transfers inputs once before entering the body. Forward every request to that same native iterator and preserve its queue.
 
 ## 7. Sequences
 
@@ -96,7 +96,7 @@ For this native async iterator action only, if the body and close both fail, bin
 
 Otherwise use the [explicit loop](04-functions.md#9-loops-over-values). Await return on early exit from a waiting loop. A queued return may wait indefinitely. After opening, nonwaiting release calls `returnIterator` once and observes without waiting. Never force cancellation. On unread foreign iterables use optional return without opening.
 
-For item conversion forward the private unread end and public return or throw to the original producer. Open lazily. Forward opened requests with their receiver and failure. Honor live item claims and close on failed conversion.
+Convert items with an async generator and a native for-await loop. If the source has return, reuse the input guard for unread close. Public return waits and retains a rejection. The private end never waits. Opening transfers requests to the native generator. The loop closes on conversion failure.
 
 ## 9. Results from other threads
 
