@@ -12,7 +12,7 @@ import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType, Payl
 import type { Operation } from "../../core/operations/operation.js";
 import type { Parts, Unpack, UnpackList } from "../../core/operations/parts.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
-import { type Action, EndRemaining, Lose, RunEnd } from "../../core/bodies/release.js";
+import { type Action, EndRemaining, Lose, Range, RunEnd } from "../../core/bodies/release.js";
 import { Value } from "../../core/bodies/ways.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
@@ -238,7 +238,11 @@ function scanReleases(table: mut<LoanTable>, at: LoanBody): void {
             const released = at.nodes.released(step.type);
             if (released !== null) table.lend(at.places.start(step.place), released, at.number, step.place);
         } else if (is<EndRemaining>(work)) {
-            const source = at.code.remaining(work.parts).source;
+            const parts = at.code.remaining(work.parts);
+            // The shortening call already connects its receiver to the
+            // collection end. Only whole parts introduce a separate source.
+            if (is<Range>(parts.live)) continue;
+            const source = parts.source;
             const released = at.nodes.released(at.body.slot(source).type);
             if (released !== null) table.part(at.nodes.slot(at.number, source), released, false);
         } else if (is<Lose>(work)) {
