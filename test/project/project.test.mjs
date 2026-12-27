@@ -1,284 +1,332 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { before, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { load, Project, store, texts } from "./build.mjs";
+import * as api from "@tsonic/javascript";
+import { accepted, collect, emitted, position, prepared } from "../../scripts/project.mjs";
+import { quiet } from "../support/foreign.mjs";
+import { store, texts } from "./build.mjs";
 
-before(load);
-
-// A library with one module.
-function library() {
-    const project = new Project();
-    return { project, main: project.module("main.ts") };
-}
 const provider = 'export const calls = [];\nexport function run() { calls.push("run"); }\nexport function other() { calls.push("other"); }\n';
+const run = "export function run(): void {}";
 
-test("types of definitions that nothing reaches are not in the output", () => {
-    const make = left => {
-        const { project, main } = library();
-        if (left) project.leaveTypes();
-        project.publish(main, "run", project.function(main, "run", code => { code.call(project.taking(main, "take", project.holder(project.number))); }));
-        return project;
+async function project(files, { roots = ["main.ts"], application = false, rules } = {}) {
+    const read = module => {
+        const text = files[module];
+        const named = rules?.[module] ? { text, rules: rules[module] } : null;
+        return { instance: "app", module, bytes: Buffer.from(text), named };
     };
-    for (const worker of [false, true]) assert.deepEqual(texts(make(true).done(worker)), texts(make(false).done(worker)));
+    return accepted(api, await collect(api, application, roots.map(read), { source: (_, path) => read(path) }));
+}
+
+function choose(program, names) {
+    const choices = api.createChoices();
+    for (const item of names) {
+        if (typeof item === "number") api.selectEntry(choices, item);
+        else {
+            const [file, name] = Array.isArray(item) ? item : ["main.ts", item];
+            api.selectName(choices, typeof file === "number" ? file : position(api, program, "app", file), name);
+        }
+    }
+    return choices;
+}
+
+function refuse(program, names, reason, index) {
+    const { request, issue } = api.prepareJavaScript(program, choose(program, names));
+    assert.equal(request, null);
+    assert.deepEqual([issue.reason, issue.position], [reason, index]);
+}
+
+function output(program, names = ["run"], options = api.createOptions(false)) {
+    return emitted(api, prepared(api, program, choose(program, names)), options);
+}
+
+function diagnostic(program, names, options = api.createOptions(false)) {
+    const request = prepared(api, program, choose(program, names));
+    const { internal, project, diagnostic } = api.emitJavaScript(request, options);
+    assert.equal(internal, null);
+    assert.equal(project, null);
+    return diagnostic;
+}
+
+test("types of definitions that nothing reaches are not in the output", async () => {
+    const make = extra => project({ "main.ts": extra + `
+        class Box { value: int32; constructor() { this.value = 1; } }
+        function take(b: Box): int32 { return b.value; }
+        export function run(): int32 { return take(new Box()); }` });
+    const left = await make("class Unused { fields: Map<string, string>; constructor(){ this.fields = new Map<string, string>(); } }");
+    const right = await make("");
+    for (const worker of [false, true]) {
+        const files = p => texts(output(p, ["run"], api.createOptions(worker)));
+        assert.deepEqual(files(left), files(right));
+    }
 });
 
-test("the interface of the frontend lists the modules and the entries that a selection names", () => {
-    const make = () => {
-        const { project, main } = library(), other = project.module("other.ts");
-        project.entry(main, "run", project.function(main, "run"));
-        project.entry(other, "stop", project.function(other, "halt"));
-        return project;
-    };
-    const modules = make().modules();
-    assert.deepEqual(modules.map(row => row.module), ["main.ts", "other.ts"]);
+test("the interface of the frontend lists the modules and the entries that a selection names", async () => {
+    const files = { "main.ts": run, "other.ts": "function halt(): void {} export { halt as stop };" };
+    const program = await project(files, { roots: Object.keys(files) });
+    const modules = api.programModules(program);
+    assert.deepEqual(modules.map(row => row.module), Object.keys(files));
     for (const row of modules) assert.deepEqual(Object.keys(row), ["instance", "module", "path"]);
-    assert.deepEqual(make().entries(), [{ root: 0, name: "run" }, { root: 1, name: "stop" }]);
+    assert.deepEqual(api.programEntries(program).map(({ root, name }) => ({ root, name })), [{ root: 0, name: "run" }, { root: 1, name: "stop" }]);
 });
 
 // R458
-test("an application emits its main and selects nothing", () => {
-    const start = extra => {
-        const { project, main } = library(), run = project.function(main, "main");
-        project.main(run);
-        project.entry(main, "main", run);
-        extra?.(project, main);
-        return project;
-    };
-    const { launcher, exports, files } = start().done();
+test("an application emits its main and selects nothing", async () => {
+    const program = await project({ "main.ts": "export function main(): void {}" }, { application: true });
+    const { launcher, exports, files } = output(program, []);
     assert.equal(launcher, "start.mjs");
-    assert.deepEqual(exports, [{ module: "module0.mjs", types: null, name: "main", parameters: [], result: "Direct" }]);
+    assert.deepEqual(exports.map(row => ({ ...row })), [{ module: "module0.mjs", types: null, name: "main", parameters: [], result: "Direct", takeBack: [] }]);
     assert.deepEqual(files.map(file => file.path), ["module0.mjs", "start.mjs"]);
-    const refused = "JS_EXPORT Application emission uses the selected main entry";
-    assert.equal(start((project, main) => project.choose(main, "main")).refused(), refused);
-    assert.equal(start(project => project.chooseEntry(0)).refused(), refused);
+    for (const name of ["main", 0]) refuse(program, [name], "ApplicationChoices", null);
 });
 
-test("a library needs a selection that its roots export", () => {
-    const start = choose => {
-        const { project, main } = library(), other = project.module("other.ts");
-        project.entry(main, "run", project.function(main, "run"));
-        project.function(other, "inner");
-        choose?.(project, main, other);
-        return project.refused();
-    };
-    assert.equal(start(), "JS_EXPORT Select concrete exported library entries");
-    assert.equal(start((project, main) => project.choose(main, "absent")), "JS_EXPORT Missing concrete function export absent in main.ts");
-    assert.equal(start((project, main) => project.choose(main, "run", "absent")), "JS_EXPORT Missing concrete function export absent in main.ts");
-    assert.equal(start((project, main, other) => project.choose(other, "inner")), "JS_EXPORT Missing concrete function export inner in other.ts");
-    assert.equal(start(project => project.choose(2, "run")), "JS_EXPORT Selected module is not a library root");
-    assert.equal(start(project => project.chooseEntry(1)), "JS_EXPORT Entry belongs to another checked program");
+test("a library needs a selection that its roots export", async () => {
+    const files = { "main.ts": run, "other.ts": "function inner(): void {}" };
+    const program = await project(files, { roots: Object.keys(files) });
+    refuse(program, [], "NoLibraryEntry", null);
+    refuse(program, ["absent"], "Missing", 0);
+    refuse(program, ["run", "absent"], "Missing", 1);
+    refuse(program, [["other.ts", "inner"]], "Missing", 0);
+    refuse(program, [[2, "run"]], "InvalidRoot", 0);
+    refuse(program, [1], "InvalidId", 0);
 });
 
 // R459
-test("an exported name must select one function", () => {
-    const start = () => {
-        const { project, main } = library();
-        const [first, second] = [1, 2].map(() => project.entry(main, "size", project.function(main, "size")));
-        return { project, main, first, second };
-    };
-    const several = start();
-    several.project.choose(several.main, "size");
-    assert.equal(several.project.refused(), "JS_EXPORT Several concrete entries for export size");
-    const one = start();
-    one.project.chooseEntry(one.second);
-    assert.deepEqual(one.project.done().exports.map(row => row.name), ["size"]);
-    const both = start();
-    both.project.chooseEntry(both.first);
-    both.project.chooseEntry(both.second);
-    assert.equal(both.project.refused(), "JS_EXPORT Several selected entries export size at main.ts@200");
+test("an exported name must select one function", async () => {
+    const program = await project({ "main.ts": `
+        export function size(value: int32): int32 { return value; }
+        export function size(value: boolean): int32 { return 2; }` });
+    refuse(program, ["size"], "Ambiguous", 0);
+    assert.deepEqual(output(program, [1]).exports.map(row => row.name), ["size"]);
+    refuse(program, [0, 1], "Repeated", 1);
 });
 
-test("the same function under one name is one entry, but can be exported only once", () => {
-    const { project, main } = library(), run = project.function(main, "run");
-    project.entry(main, "run", run);
-    project.publish(main, "run", run);
-    assert.equal(project.done().exports.length, 1);
-    const twice = library(), again = twice.project.function(twice.main, "run");
-    twice.project.publish(twice.main, "run", again);
-    twice.project.choose(twice.main, "run");
-    assert.equal(twice.project.refused(), "JS_EXPORT Several selected entries export run at main.ts@100");
+test("the same function under one name is one entry, but can be exported only once", async () => {
+    const program = await project({ "main.ts": run });
+    assert.equal(output(program).exports.length, 1);
+    refuse(program, [0, "run"], "Repeated", 1);
+    refuse(program, ["run", "run"], "Repeated", 1);
 });
 
-test("nothing is exported to the caller as then", () => {
-    const refused = "JS_EXPORT Export then under a different name for safe dynamic import at ";
-    const own = library();
-    own.project.publish(own.main, "then", own.project.function(own.main, "then"));
-    assert.equal(own.project.refused(), refused + "main.ts@100");
-    const other = library(), leaf = other.project.module("leaf.ts");
-    other.project.publish(other.main, "then", other.project.function(leaf, "other"));
-    assert.equal(other.project.refused(), refused + "leaf.ts@100");
-    const main = library(), run = main.project.function(main.main, "then");
-    main.project.main(run);
-    assert.equal(main.project.refused(), refused + "main.ts@100");
+test("nothing is exported to the caller as then", async () => {
+    const message = "Export then under a different name for safe dynamic import";
+    for (const main of ["export function then(): void {}", 'export { run as then } from "./leaf";']) {
+        const program = await project({ "main.ts": main, "leaf.ts": run });
+        const { code, message: reason, site } = diagnostic(program, ["then"]);
+        assert.deepEqual([code, reason, site.source], ["JS_EXPORT", message, "main.ts"]);
+        assert.ok(site.start >= 0 && site.start <= main.indexOf("then"));
+    }
+    const application = await project({ "main.ts": "function then(): void {} export { then as main };" }, { application: true });
+    const denied = diagnostic(application, []);
+    assert.deepEqual([denied.code, denied.message, denied.site.source, denied.site.start], ["JS_EXPORT", message, "main.ts", 0]);
 });
 
-test("two roots can export the same name", () => {
-    const { project, main } = library(), other = project.module("other.ts");
-    project.publish(main, "run", project.function(main, "run"));
-    project.publish(other, "run", project.function(other, "run"));
-    assert.deepEqual(project.done().exports.map(({ module, name }) => module + " " + name), ["module0.mjs run", "module1.mjs run"]);
+test("two roots can export the same name", async () => {
+    const files = { "main.ts": run, "other.ts": run };
+    const program = await project(files, { roots: Object.keys(files) });
+    const out = output(program, ["run", ["other.ts", "run"]]);
+    assert.deepEqual(out.exports.map(({ module, name }) => module + " " + name), ["module0.mjs run", "module1.mjs run"]);
 });
 
-test("the manifest keeps the order of the selection", () => {
-    const { project, main } = library();
-    for (const name of ["a", "b", "c"]) project.entry(main, name, project.function(main, name));
-    project.chooseEntry(2);
-    project.choose(main, "a", "b");
-    assert.deepEqual(project.done().exports.map(row => row.name), ["c", "a", "b"]);
+test("the manifest keeps the order of the selection", async () => {
+    const program = await project({ "main.ts": ["a", "b", "c"].map(name => run.replace("run", name)).join("\n") });
+    assert.deepEqual(output(program, [2, "a", "b"]).exports.map(row => row.name), ["c", "a", "b"]);
 });
 
-test("only what the selection needs is emitted", () => {
-    const { project, main } = library(), unused = project.module("unused.ts"), leaf = project.module("leaf.ts");
-    const native = project.module("native.ts"), external = project.external(native, "print");
-    const inner = project.function(leaf, "inner");
-    project.publish(main, "run", project.function(main, "run", code => code.call(inner)));
-    project.entry(main, "show", project.function(main, "show", code => code.external(external)));
-    project.function(unused, "nobody");
-    const files = texts(project.done());
+test("only what the selection needs is emitted", async () => {
+    const program = await project({
+        "main.ts": `import { inner } from "./leaf";
+            import { print } from "./native";
+            import { nobody } from "./unused";
+            export function run(): int32 { return inner(); }
+            export function show(): void { nobody(); print(); }`,
+        "leaf.ts": "export function inner(): int32 { return 7; }",
+        "unused.ts": "export function nobody(): void {}",
+        "native.ts": "export declare function print(): void;",
+    }, { rules: { "native.ts": { print: quiet } } });
+    const out = output(program), files = texts(out);
     assert.deepEqual(Object.keys(files), ["module0.mjs", "module1.mjs"]);
+    assert.deepEqual(out.bindings, []);
     assert.doesNotMatch(files["module0.mjs"], /show/);
-    assert.match(files["module1.mjs"], /function inner/);
+    const at = await store(out);
+    assert.equal((await import(at(out.exports[0].module))).run(), 7);
 });
 
-// Each way in which a body can need the function `needed` of another module. `need` makes it with these inputs.
-const file = (project, need) => { const type = project.owner("File"); project.hook(type, need(type)); return type; };
+// The leaf's effect is observed in every case, even when the only use is a release.
+const owner = `export class File {
+    id: int32;
+    constructor() { this.id = 1; }
+    @drop close(this: mut<File>): void { note(); }
+}`;
 const ways = {
-    "a call": (project, code, need) => code.call(need()),
-    "a function value": (project, code, need) => code.call(project.taking(0, "take", project.arrow), project.functionValue(need())),
-    "a function inside a constant": (project, code, need) => {
-        const inner = project.holder(project.arrow), outer = project.holder(inner);
-        code.call(project.taking(0, "take", outer), project.aggregate(outer, project.aggregate(inner, project.functionValue(need()))));
-    },
-    "a function inside an array that is mostly empty": (project, code, need) => {
-        const type = project.optional(project.arrow), row = project.row(type, 9);
-        const inside = project.aggregate(type, project.functionValue(need()));
-        code.call(project.taking(0, "take", row), project.filled(row, 4, inside));
-    },
-    "a module constant": (project, code, need) => code.read(project.constant(0, "table", project.arrow, project.functionValue(need())), project.arrow),
-    "a closure": (project, code, need) => {
-        const needed = need();
-        code.close(project.closure(0, project.number, inner => inner.call(needed)), code.local(project.number));
-    },
-    "a release": (project, code, need) => { const type = file(project, need); code.release(code.local(type), type); },
-    "a captured owner": (project, code, need) => { const type = file(project, need); code.close(project.closure(0, type), code.local(type)); },
-    "an interface member": (project, code, need) => {
-        const type = project.owner("File"), seen = project.face();
-        code.show(project.shown(type, seen, need(type)), code.local(type), seen);
-    },
-    "the release of an interface value": (project, code, need) => {
-        const type = file(project, need), seen = project.face();
-        code.show(project.shown(type, seen, project.taking(0, "draw", type)), code.local(type), seen);
-    },
+    "a call": "needed();",
+    "a function value": "invoke(needed);",
+    "a function inside a constant": "const box: Table = { item: { call: needed } }; box.item.call();",
+    "a function inside an array that is mostly empty": `
+        const values: Maybe[9] = [null, null, null, null, needed, null, null, null, null];
+        const f: borrow<Maybe> = values[4]; if (f !== null) f();`,
+    "a module constant": "if (table[0] === 7) needed();",
+    "a closure": "invoke((): void => { needed(); });",
+    "a release": "const file = new File();",
+    "a captured owner": "const file = new File(); const saved = move((): void => { see(file); });",
+    "an interface member": "const value: Seen = new View(); value.draw();",
+    "the release of an interface value": "const value: Seen = new OwnedView();",
 };
-for (const [name, use] of Object.entries(ways)) test("a body needs a function through " + name, () => {
-    const { project, main } = library(), leaf = project.module("leaf.ts"), need = (...types) => project.taking(leaf, "needed", ...types);
-    project.publish(main, "run", project.function(main, "run", code => use(project, code, need)));
-    assert.match(texts(project.done())["module1.mjs"], /function needed\((\$1)?\) \{\s*\}\s*export \{ needed \};/);
+for (const [name, use] of Object.entries(ways)) test("a body needs a function through " + name, async () => {
+    const program = await project({
+        "main.ts": `
+            import { File, View, OwnedView, Seen, needed, table } from "./leaf";
+            type Action = () => void;
+            type Maybe = Action | null;
+            type Item = { call: Action };
+            type Table = { item: Item };
+            function invoke(f: Action): void { f(); }
+            function see(file: File): void {}
+            export function run(): void { ${use} }`,
+        "leaf.ts": `
+            declare function note(): void;
+            export const table: int32[2] = [7, 9];
+            export function needed(): void { note(); }
+            ${owner}
+            export interface Seen { draw(): void; }
+            export class View implements Seen { draw(): void { note(); } }
+            export class OwnedView implements Seen {
+                draw(): void {}
+                @drop close(this: mut<OwnedView>): void { note(); }
+            }`,
+    }, { rules: { "leaf.ts": { note: quiet } } });
+    const options = api.createOptions(false);
+    api.linkFunction(options, "app/leaf.ts#note", "native", "../provider.mjs", "named", "run");
+    const out = output(program, ["run"], options);
+    assert.deepEqual(out.files.map(file => file.path), ["module0.mjs", "module1.mjs"]);
+    const at = await store(out, { "provider.mjs": provider });
+    (await import(at(out.exports[0].module))).run();
+    assert.deepEqual((await import(at("../provider.mjs"))).calls, ["run"]);
 });
 
-test("a task or an exported owner needs the release hook, a plain local release does not", () => {
-    const start = write => {
-        const { project, main } = library(), leaf = project.module("leaf.ts"), type = project.owner("File");
-        project.hook(type, project.taking(leaf, "close", type));
-        write(project, main, type);
-        return project.done().files;
-    };
-    const publish = (project, main, write, task) => project.publish(main, "run", project.function(main, "run", write, task));
-    const task = start((project, main, type) => publish(project, main, code => code.output(type), true));
-    assert.equal(task.length, 2);
-    const owned = start((project, main, type) => publish(project, main, code => code.output(type), false));
-    assert.deepEqual(owned.map(file => file.path), ["module0.mjs", "module1.mjs"]);
-    assert.match(owned[1].text, /function close\(/);
-    const plain = start((project, main, type) => publish(project, main, code => code.release(code.local(type), type, true)));
-    assert.deepEqual(plain.map(file => file.path), ["module0.mjs"]);
+test("a task or an exported owner needs the release hook, a plain local release does not", async () => {
+    const program = await project({
+        "main.ts": `import { File } from "./leaf";
+            export async function task(): Task<File> { return new File(); }
+            export function make(): File { return new File(); }
+            export function close(input: owned<File>): void {}
+            export function plain(f: File): void { const other = f.id; }`,
+        "leaf.ts": "declare function note(): void; " + owner,
+    }, { rules: { "leaf.ts": { note: quiet } } });
+    for (const name of ["task", "make"]) {
+        const options = api.createOptions(false);
+        api.linkFunction(options, "app/leaf.ts#note", "native", "../provider.mjs", "named", "run");
+        const out = output(program, [name, "close"], options);
+        assert.deepEqual(out.files.map(file => file.path), ["module0.mjs", "module1.mjs"]);
+        assert.deepEqual(out.exports[0].takeBack.map(row => row.path), [name === "task" ? ["delivery"] : []]);
+        const at = await store(out, { "provider.mjs": provider });
+        const main = await import(at(out.exports[0].module));
+        main.close(await main[name]());
+        assert.deepEqual((await import(at("../provider.mjs"))).calls, ["run"]);
+    }
+    const plain = output(program, ["plain"]);
+    assert.deepEqual(plain.files.map(file => file.path), ["module0.mjs"]);
+    assert.deepEqual(plain.bindings, []);
 });
 
 test("functions that call each other in a circle are found once", async () => {
-    const { project, main } = library(), leaf = project.module("leaf.ts");
-    // The third function is written after the two that call it.
-    const second = project.function(leaf, "second", code => code.call(1));
-    const first = project.function(main, "first", code => code.call(second));
-    project.publish(main, "first", first);
-    const output = project.done(), at = await store(output);
-    assert.equal(output.files.length, 2);
-    assert.equal(typeof (await import(at("module0.mjs"))).first, "function");
+    const program = await project({
+        "main.ts": 'import { second } from "./leaf"; export function first(n: int32): int32 { return n === 0 ? 1 : second(n - 1); }',
+        "leaf.ts": 'import { first } from "./main"; export function second(n: int32): int32 { return n === 0 ? 2 : first(n - 1); }',
+    });
+    const out = output(program, ["first"]), at = await store(out);
+    assert.equal(out.files.length, 2);
+    const { first } = await import(at(out.exports[0].module));
+    assert.deepEqual([first(10), first(11)], [1, 2]);
 });
 
 test("link names keep the names for the caller and get a number if they are taken", async () => {
-    const { project, main } = library(), leaf = project.module("leaf.ts");
-    const run = project.external(project.module("native.ts"), "run");
-    const sizes = [1, 2, 3].map(() => project.function(leaf, "size", code => code.external(run)));
-    const then = project.function(leaf, "then", code => code.external(run));
-    const constant = project.constant(leaf, "size", project.arrow, project.functionValue(then));
-    // The caller gets the last one as `size`, and one with the name that a number would give.
-    project.publish(leaf, "size", sizes[2]);
-    project.publish(leaf, "size_1", project.function(leaf, "other"));
-    project.publish(main, "all", project.function(main, "all", code => {
-        for (const needed of [...sizes, then]) code.call(needed);
-        code.read(constant, project.arrow);
-    }));
-    project.link("run");
-    const output = project.done(), files = texts(output), exported = files["module1.mjs"].match(/(?<= as |\{ )[\w$]+(?= \};)/g);
-    assert.deepEqual(exported, ["size", "size_1", "size_2", "size_3", "then_1", "size_4"]);
-    assert.match(files["module0.mjs"], /import \{ size as size_2 \} from "\.\/module1\.mjs"/);
-    const at = await store(output, { "provider.mjs": provider });
-    (await import(at("module0.mjs"))).all();
-    assert.equal((await import(at("../provider.mjs"))).calls.length, 4);
-    assert.equal((await import(at("module1.mjs"))).then, undefined);
+    const files = {
+        "main.ts": `import { size, then, table } from "./leaf";
+            export function all(): int32 { return size(true) + size(1) + size("a") + then() + table[0]; }`,
+        "leaf.ts": `export function size(v: boolean): int32 { return 1; }
+            export function size(v: int32): int32 { return 2; }
+            export function size(v: string): int32 { return 4; }
+            export function then(): int32 { return 8; }
+            export function size_1(): int32 { return 16; }
+            export const table: int32[1] = [8];`,
+    };
+    const program = await project(files, { roots: Object.keys(files) });
+    const own = api.programEntries(program).findIndex(row => row.name === "size");
+    assert.notEqual(own, -1);
+    const out = output(program, [own, ["leaf.ts", "size_1"], "all"]);
+    const at = await store(out), leaf = await import(at(out.exports[0].module));
+    assert.equal((await import(at(out.exports[2].module))).all(), 23);
+    assert.equal(leaf.size(true), 1);
+    assert.equal(leaf.size_1(), 16);
+    assert.equal(leaf.then, undefined);
+    assert.deepEqual(Object.keys(leaf).filter(name => name.startsWith("size")), ["size", "size_1", "size_2", "size_3"]);
+    assert.equal(leaf.then_1(), 8);
 });
 
 test("a root exports a function of another module again", async () => {
-    const { project, main } = library(), leaf = project.module("leaf.ts");
-    const inner = project.function(leaf, "inner");
-    project.publish(main, "outer", inner);
-    project.publish(main, "twice", inner);
-    project.publish(leaf, "shown", inner);
-    const output = project.done(), files = texts(output), at = await store(output);
-    assert.equal(files["module0.mjs"], 'export { shown as outer } from "./module1.mjs";\nexport { shown as twice } from "./module1.mjs";\n');
-    const [outer, own] = [await import(at("module0.mjs")), await import(at("module1.mjs"))];
+    const files = {
+        "main.ts": 'export { shown as outer, shown as twice } from "./leaf";',
+        "leaf.ts": "function inner(): void {} export { inner as shown };",
+    };
+    const program = await project(files, { roots: Object.keys(files) });
+    const out = output(program, ["outer", "twice", ["leaf.ts", "shown"]]), at = await store(out);
+    const [outer, own] = [await import(at(out.exports[0].module)), await import(at(out.exports[2].module))];
     assert.deepEqual([Object.keys(outer), Object.keys(own)], [["outer", "twice"], ["shown"]]);
     assert.equal(outer.outer, own.shown);
+    assert.equal(outer.twice, own.shown);
 });
 
+function link(options, id, { form = "native", access = "named", name = "run", values = [] } = {}) {
+    api.linkFunction(options, "app/native.ts#" + id, form, "../provider.mjs", access, name);
+    for (const [conversion, parts] of values) api.linkValue(options, conversion, parts);
+}
+
+const imports = 'import { print, open, last } from "./native";\n';
+
+function linkedProgram(body, { change = false, leaf = null, application = false } = {}) {
+    const functions = ["print", "open", "last", "none"];
+    const rules = Object.fromEntries(functions.map(name => [name, quiet]));
+    if (change) rules.print = { ...quiet, inputs: [{ escapes: "no", writes: ["replace", "none"] }] };
+    const native = functions.map(name => {
+        const input = change && name === "print" ? "x: mut<int32>" : "";
+        return `export declare function ${name}(${input}): void;`;
+    }).join("\n");
+    const main = imports + body;
+    return project({ "main.ts": main, "native.ts": native, "leaf.ts": leaf }, { application, rules: { "native.ts": rules } });
+}
+
 test("a function without a body is imported from its native file, and its module has no file", async () => {
-    const { project, main } = library(), native = project.module("native.ts");
-    const [first, second] = ["print", "open", "none"].map((name, i) => project.external(native, name, { start: 10 * i, change: i === 1 }));
-    project.publish(main, "run", project.function(main, "run", code => {
-        code.external(second);
-        code.external(first);
-        code.external(second);
-    }));
-    // The output does not use these.
-    project.link("none", { form: "function" });
-    project.link("none");
-    project.link("another");
-    project.link("print");
-    project.link("open", { name: "other" });
-    const output = project.done(), at = await store(output, { "provider.mjs": provider });
-    assert.deepEqual(output.files.map(file => file.path), ["module0.mjs"]);
-    assert.equal(JSON.stringify(output.bindings), JSON.stringify(["open", "print"].map(name => ({ id: name, name, specifier: "../provider.mjs" }))));
-    (await import(at("module0.mjs"))).run();
+    const program = await linkedProgram("export function run(): void { open(); print(); open(); }");
+    const options = api.createOptions(false);
+    link(options, "none", { form: "function" });
+    link(options, "none");
+    link(options, "another");
+    link(options, "print");
+    link(options, "open", { name: "other" });
+    const out = output(program, ["run"], options), at = await store(out, { "provider.mjs": provider });
+    assert.deepEqual(out.files.map(file => file.path), ["module0.mjs"]);
+    assert.deepEqual(out.bindings.map(row => ({ ...row })), ["open", "print"].map(name => ({ id: "app/native.ts#" + name, name, specifier: "../provider.mjs" })));
+    (await import(at(out.exports[0].module))).run();
     assert.deepEqual((await import(at("../provider.mjs"))).calls, ["other", "run", "other"]);
 });
 
 test("a function of a library is written once in each module that uses it, and its module is imported once", async () => {
-    const { project, main } = library(), leaf = project.module("leaf.ts"), native = project.module("native.ts");
-    const [print, open, last] = ["print", "open", "last"].map((name, i) => project.external(native, name, { start: 10 * i }));
-    const inner = project.function(leaf, "inner", code => { code.external(print); code.external(print); });
-    project.publish(main, "run", project.function(main, "run", code => { code.call(inner); code.external(open); code.external(last); }));
-    const result = { form: "function", specifier: "../provider.mjs", values: [["same", 0]] };
-    project.link("print", result);
-    project.link("open", { ...result, access: "member", name: "other" });
-    project.link("last", { ...result, access: "named", name: "default" });
-    const output = project.done(), files = texts(output);
-    assert.equal(files["module0.mjs"].match(/^import .*provider/gm).length, 1);
-    assert.equal(files["module1.mjs"].match(/^function print/gm).length, 1);
-    const at = await store(output, { "provider.mjs": provider + "const all = () => { calls.push(\"all\"); };\nall.other = other;\nexport default all;\n" });
-    (await import(at("module0.mjs"))).run();
+    const program = await linkedProgram('import { inner } from "./leaf"; export function run(): void { inner(); open(); last(); }', {
+        leaf: 'import { print } from "./native"; export function inner(): void { print(); print(); }',
+    });
+    const options = api.createOptions(false), result = { form: "function", values: [["same", 0]] };
+    link(options, "print", result);
+    link(options, "open", { ...result, access: "member", name: "other" });
+    link(options, "last", { ...result, access: "named", name: "default" });
+    const out = output(program, ["run"], options), files = texts(out);
+    assert.equal(files[out.exports[0].module].match(/^import .*provider/gm).length, 1);
+    assert.equal(files["module0.mjs"].match(/^function print/gm).length, 1);
+    const at = await store(out, { "provider.mjs": provider + 'const all = () => { calls.push("all"); };\nall.other = other;\nexport default all;\n' });
+    (await import(at(out.exports[0].module))).run();
     assert.deepEqual((await import(at("../provider.mjs"))).calls, ["run", "run", "other", "all"]);
 });
-
 const several = [["same", 0], ["same", 0]];
 for (const [name, options, problem] of [
     ["is missing", null, "no link"],
@@ -290,102 +338,123 @@ for (const [name, options, problem] of [
     ["has a union of what cannot be told apart", { form: "function", values: [["union", 1], ["null", 1], ["same", 0]] }, "a link that does not fit its inputs"],
     ["writes a value and gets none", { form: "write", access: "member", values: several }, "a link that does not fit its inputs"],
     ["is for a library and lends a place", { form: "function", values: several, change: true }, "a link that does not fit its inputs"],
-]) test("a link is refused if it " + name, () => {
-    const { change = false, ...link } = options ?? {};
-    const { project, main } = library(), print = project.external(project.module("native.ts"), "print", { change });
-    project.publish(main, "run", project.function(main, "run", code => code.external(print)));
-    if (options) project.link("print", link);
-    assert.equal(project.refused(), "JS_PROVIDER print has " + problem + " at main.ts@101");
+]) test("a link is refused if it " + name, async () => {
+    const { change = false, ...descriptor } = options ?? {};
+    const body = change ? "let n: int32 = 0; print(n);" : "print();";
+    const source = "export function run(): void { " + body + " }";
+    const program = await linkedProgram(source, { change });
+    const supplied = api.createOptions(false);
+    if (options) link(supplied, "print", descriptor);
+    const { code, message, site } = diagnostic(program, ["run"], supplied);
+    assert.deepEqual([code, message, site.source], ["JS_PROVIDER", "print has " + problem, "main.ts"]);
+    assert.equal(site.start, imports.length + source.indexOf("print"));
 });
 
-test("two links are refused at the first use, also if it is a constant", () => {
-    const { project, main } = library(), print = project.external(project.module("native.ts"), "print");
-    // The use is a constant, and its place is the operation that reads it.
-    const take = project.taking(main, "take", project.arrow);
-    project.publish(main, "run", project.function(main, "run", code => code.call(take, project.externalValue(print))));
-    project.link("print");
-    project.link("print");
-    assert.equal(project.refused(), "JS_PROVIDER print has two links at main.ts@201");
+test("two links are refused at the first use, also if it is a constant", async () => {
+    const source = "function take(f: () => void): void { f(); } export function run(): void { take(print); }";
+    const program = await linkedProgram(source);
+    const options = api.createOptions(false);
+    link(options, "print");
+    link(options, "print");
+    const { code, message, site } = diagnostic(program, ["run"], options);
+    assert.deepEqual([code, message, site.source], ["JS_PROVIDER", "print has two links", "main.ts"]);
+    assert.equal(site.start, imports.length + source.lastIndexOf("take"));
 });
 
-const largest = 2 ** 29 - 1, own = ["mutex.mjs", "fault.mjs", "shared-worker.mjs"], across = ["mutex-worker.mjs", "fault.mjs"];
-for (const [name, type, runtime] of [
-    ["a text", project => project.words, own],
-    ["a function", project => project.arrow, own],
-    ["an interface", project => project.holder(project.face()), own],
-    ["a resource", project => project.shared(project.number), own],
-    ["a loan", project => project.holder(project.number, true), own],
-    ["a class that contains itself", project => project.endless(), own],
-    ["too many numbers", project => project.numbers(largest + 1), own],
-    ["too many bytes together", project => project.holder(project.holder(project.numbers(largest + 1))), own],
-    ["the largest array", project => project.numbers(largest), across],
-    ["a number", project => project.holder(project.number), across],
-]) test("a mutex with " + name + " is " + (runtime === own ? "an object of its thread" : "in shared memory") + " for a worker", () => {
-    const start = seen => {
-        const { project, main } = library(), payload = type(project), mutex = project.mutex(payload);
-        project.publish(main, "run", project.function(main, "run", code => { if (seen) code.input(mutex); code.lock(payload, true); code.lock(payload); }));
-        return project;
-    };
-    assert.deepEqual(start(true).done(true).runtime, runtime);
-    // No code outside can have it, or there is one thread.
-    assert.deepEqual(start(false).done(true).runtime, ["mutex.mjs", "fault.mjs"]);
-    assert.deepEqual(start(true).done(false).runtime, ["mutex.mjs", "fault.mjs"]);
+// A float64 occupies eight bytes. Do not allocate the arrays. Test the choice of storage.
+const largest = 2 ** 29 - 1;
+const number = size => `float64[${size}]`;
+const boxed = type => `class Cell { item: ${type}; constructor(item: owned<${type}>) { this.item = move(item); } }`;
+for (const [name, type, across, head = ""] of [
+    ["a text", "string", false],
+    ["a function", "Action", false, "type Action = () => void;"],
+    ["an interface", "Cell", false, "interface Face { draw(): void; } " + boxed("Face")],
+    ["a resource", "Shared<int32>", false],
+    ["a loan", "View", false, "class View { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }"],
+    ["a class that contains itself", "Cell", false, boxed("Cell[]")],
+    ["too many numbers", number(largest + 1), false],
+    ["too many bytes together", "Cell", false, boxed(number(largest + 1))],
+    ["the largest array", number(largest), true],
+    ["a number", "Cell", true, boxed("int32")],
+]) test("a mutex with " + name + " is " + (across ? "in shared memory" : "an object of its thread") + " for a worker", async () => {
+    if (head === boxed("Cell[]")) {
+        // An immediate recursive field has no finite value layout. Exercise both the refusal and a legal recursive payload.
+        await assert.rejects(project({ "main.ts": boxed("Cell") + run }), /SIG06/);
+    }
+    const program = await project({ "main.ts": `${head}
+        export function exposed(m: Mutex<${type}>, value: owned<${type}>): void {
+            using guard = m.lock(); const other = new Mutex<${type}>(move(value));
+        }
+        export function local(value: owned<${type}>): void {
+            const m = new Mutex<${type}>(move(value)); using guard = m.lock();
+        }` });
+    for (const [name, worker] of [["exposed", true], ["local", true], ["exposed", false]]) {
+        const { runtime, files } = output(program, [name], api.createOptions(worker));
+        const crossing = worker && name === "exposed" && across;
+        assert.deepEqual(runtime.filter(path => path.startsWith("mutex")), [crossing ? "mutex-worker.mjs" : "mutex.mjs"]);
+        assert.ok(runtime.includes("fault.mjs"));
+        // A Shared input itself needs a cross-thread count even when the mutex never leaves.
+        const pinned = worker && name === "exposed" && !across;
+        assert.equal(files.some(file => /\bkeepLocal\(/.test(file.text)), pinned);
+        assert.equal(runtime.includes("shared-worker.mjs"), pinned || worker && type === "Shared<int32>");
+    }
 });
 
-test("the manifest says which parameters are addresses", () => {
-    const { project, main } = library(), { number } = project, pixel = project.owner("Pixel");
-    project.publish(main, "raise", project.function(main, "raise", code => {
-        code.input(number);
-        const target = code.input(number, true);
-        code.input(pixel, true);
-        code.replace(target, number);
-    }));
-    assert.deepEqual(project.done().exports[0].parameters, ["Direct", "Location", "Direct"]);
+test("the manifest says which parameters are addresses", async () => {
+    const program = await project({ "main.ts": `
+        class Pixel { value: int32; constructor() { this.value = 0; } }
+        export function raise(n: int32, target: mut<int32>, pixel: mut<Pixel>): void {
+            target = n; pixel.value += n;
+        }` });
+    assert.deepEqual(output(program, ["raise"]).exports[0].parameters, ["Direct", "Location", "Location"]);
 });
 
-test("a value is direct if an external function has the same type", () => {
-    const { project, main } = library(), print = project.external(project.module("native.ts"), "print");
-    const count = project.function(main, "count", code => code.output(project.number)), take = project.taking(main, "take", project.arrow, project.arrow);
-    project.publish(main, "count", count);
-    project.publish(main, "run", project.function(main, "run", code => code.call(take, project.functionValue(count), project.externalValue(print))));
-    project.link("print");
-    assert.equal(project.done().exports[0].result, "Direct");
+test("a value is direct if an external function has the same type", async () => {
+    const program = await project({ "main.ts": `
+        declare function print(): int32;
+        function take(a: () => int32, b: () => int32): int32 { return a() + b(); }
+        export function count(): int32 { return 1; }
+        export function run(): int32 { return take(count, print); }` }, { rules: { "main.ts": { print: quiet } } });
+    const options = api.createOptions(false);
+    api.linkFunction(options, "app/main.ts#print", "native", "../provider.mjs", "named", "run");
+    assert.equal(output(program, ["count", "run"], options).exports[0].result, "Direct");
 });
 
-test("a diagnostic of emit ends the emission", () => {
-    const { project, main } = library(), first = project.owner("File");
-    project.hook(first, project.taking(main, "close", first));
-    // Every class releases the one inside it.
-    let type = first;
-    for (let depth = 0; depth < 300; depth += 1) type = project.owns(type);
-    // A closure needs the release of its capture. A task hands its result to the caller.
-    project.publish(main, "deep", project.function(main, "deep", code => {
-        code.close(project.closure(main, type), code.input(type));
-    }));
-    assert.equal(project.refused(), "JS_LIMIT Types are nested too deep at main.ts@200");
+test("a diagnostic of emit ends the emission", async () => {
+    let source = "class Item0 { @drop close(this: mut<Item0>): void {} }\n";
+    for (let i = 1; i <= 300; ++i) source += `class Item${i} {
+        part: Item${i - 1};
+        constructor(p: owned<Item${i - 1}>) { this.part = move(p); }
+    }\n`;
+    source += `function see(v: Item300): void {}
+        export function deep(v: owned<Item300>): void {
+            const use = move((): void => { see(v); });
+        }`;
+    const program = await project({ "main.ts": source });
+    const { code, message, site } = diagnostic(program, ["deep"]);
+    assert.deepEqual([code, message, site.source], ["JS_LIMIT", "Types are nested too deep", "main.ts"]);
+    assert.ok(site.start >= source.indexOf("export function deep"));
 });
 
 for (const worker of [false, true]) test("an application runs" + (worker ? " with worker" : "") + ", with the runtime files it uses", async () => {
-    const { project, main } = library(), print = project.external(project.module("native.ts"), "print");
-    const report = project.function(main, "report", code => { code.double(code.input(project.number)); code.external(print); });
-    project.main(project.function(main, "main", code => {
-        code.call(report, project.whole(4));
-        if (worker) code.lock(project.number, true);
-    }));
-    project.link("print");
-    const output = project.done(worker);
-    assert.deepEqual(output.runtime, ["fault.mjs", ...worker ? ["mutex.mjs"] : []]);
-    assert.deepEqual(output.files.map(file => file.path), ["module0.mjs", "start.mjs"]);
-    const at = await store(output, { "provider.mjs":
+    const program = await linkedProgram(`
+        function report(n: int32): void { const twice = checked(n + n); print(); }
+        export function main(): void { report(4); ${worker ? "const lock = new Mutex<int32>(1); using hold = lock.lock();" : ""} }
+    `, { application: true });
+    const options = api.createOptions(worker);
+    link(options, "print");
+    const out = output(program, [], options);
+    assert.deepEqual(out.runtime.toSorted(), ["fault.mjs", ...worker ? ["mutex.mjs"] : []]);
+    assert.deepEqual(out.files.map(file => file.path), ["module0.mjs", "start.mjs"]);
+    const at = await store(out, { "provider.mjs":
         'import { isMainThread } from "node:worker_threads";\nexport function run() { console.log(isMainThread ? "main" : "worker"); }\n' });
     assert.equal(execFileSync(process.execPath, [fileURLToPath(at("start.mjs"))], { encoding: "utf8", timeout: 15000 }), "main\n");
 });
 
-test("the output is the same for the same program", () => {
-    const make = () => {
-        const { project, main } = library(), leaf = project.module("leaf.ts"), inner = project.function(leaf, "inner");
-        project.publish(main, "run", project.function(main, "run", code => code.call(inner)));
-        return JSON.stringify(project.done());
+test("the output is the same for the same program", async () => {
+    const files = {
+        "main.ts": 'import { inner } from "./leaf"; export function run(): void { inner(); }',
+        "leaf.ts": "export function inner(): void {}",
     };
-    assert.equal(make(), make());
+    assert.deepEqual(output(await project(files)), output(await project(files)));
 });
