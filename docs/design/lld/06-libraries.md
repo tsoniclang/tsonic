@@ -467,7 +467,16 @@ For the used applications in part 1 use part 24 `Supply` once. Report
 the external id and ask for removal of duplicate suppliers or addition
 of a matching one. Use one link per id for all substitutions. A file handle without arguments
 uses a managed root. A noncopyable platform owner can have private
-representation fields. They are owned by its IDisposable provider.
+representation fields. They describe containment. Its IDisposable provider
+owns the actual layout. Dispose has no entry to a generated item policy.
+For each selected Type of a generic platform owner check the closed owned
+fields with Selection.hasDuty. If any has a duty, give CSHARP_LINK at that
+type demand before emission. Do not infer the absence of a hook from the
+size or storage of an item. A loan field transfers no end. For Deque<T>
+with private items: T[], accept the integer case and refuse a class with
+a drop hook or a sequence with a failing close. Test three numbered items
+with one popped, an unfilled owner of the same type, and the sequence.
+Reject the unsupported link even if the only operation is construction.
 A borrowed text slice crosses as an independent array of strings.
 
 For supported synchronous file callbacks, generate a delegate target
