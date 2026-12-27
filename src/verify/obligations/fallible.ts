@@ -206,12 +206,15 @@ export class Fallible {
         const index = this.places.count();
         const knownPlace = this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, index);
         this.points.insert(knownPlace === null ? index : knownPlace, point, 0);
-        if (scope === null) return;
+    }
+
+    // The template includes cleanup during failure even though that path already carries an error.
+    departure(this: mut<Fallible>, scope: ScopeId, operation: OperationId): void {
         const known = this.starts.at(scope.position);
         if (known === 0 || operation.position + 1 < known) this.starts.replace(scope.position, operation.position + 1);
     }
 
-    // One more than the first operation that was noted for the scope, or zero.
+    // One more than the first departure with a fallible end, or zero.
     first(scope: ScopeId): uint32 { return this.starts.at(scope.position); }
 
     // Whether that was noted.

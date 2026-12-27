@@ -11,6 +11,20 @@ async function check(source, expected, site = "") {
     assert.equal(result, expected, source);
 }
 
+test("a failing call can end a temporary list before the normal loop exit in a template", async () => {
+    await check(`
+class Entry<T> {
+    call: (value: T) => void;
+    constructor(f: owned<(value: T) => void>) { this.call = move(f); }
+}
+function make<T>(): Entry<T>[] { return []; }
+function loop<T>(v: T): void {
+    for (const entry of make<T>()) entry.call(v);
+}
+export function run(): void { loop<boolean>(true); }
+`, "ok");
+});
+
 const variants = `
 type A = { a: int32, v: int32 | null };
 type B = { b: int32, v: int32 | null };

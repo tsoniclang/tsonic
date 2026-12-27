@@ -451,8 +451,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // Notes that a release can fail while no error is on its way.
     private spill(this: mut<Ownership>, scope: ScopeId, edge: Edge, releases: ListId): void {
         this.spilling = false;
-        if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft) && !edge.way.same(wayClosed)) return;
         if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
+        this.fallible.departure(scope, edge.operation);
+        if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft) && !edge.way.same(wayClosed)) return;
         this.fallible.note(scope, edge.operation, this.records.recording.point);
         if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing);
         this.records.spilled = edge.way.same(wayCompleted)
