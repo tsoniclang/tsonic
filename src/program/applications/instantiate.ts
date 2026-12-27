@@ -357,6 +357,7 @@ export class Expansion {
         this.own = this.template.part(decisions, this.shared.constants, reports);
         if (reports.stopped() || reports.findingCount() !== before) return null;
         const start = demand.layouts.count();
+        demand.layouts.application(headers, key);
         const filling = new Filling(this.part(), this.shared, this.site);
         let map = filling.relocate(headers, key, context, demand, reports);
         return map !== null && demand.expand(headers, key.declaration, start, reports) ? move(map) : null;

@@ -324,12 +324,11 @@ export class Demand {
         const header = target.header;
         if (header.external === null) throw new Error("Missing contract of an external operation");
         const count = this.externals.count();
-        const id = this.externals.intern(selectedKey(target, null), header, headers.rules(header.external));
+        const key = selectedKey(target, null);
+        const id = this.externals.intern(key, header, headers.rules(header.external));
         if (this.externals.count() === count) return id;
         this.layouts.signature(headers, header.signature);
-        for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) {
-            this.layouts.include(headers, headers.types().argument(target.actuals, slot));
-        }
+        this.layouts.application(headers, key);
         if (!this.components(headers, asked.site, reports) || !this.promises.external(this.bindings, headers, target, reports)) return null;
         if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
         return reports.stopped() ? null : id;

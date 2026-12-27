@@ -1,6 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { InstanceId } from "../../core/storage/key.js";
+import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Run } from "../../core/storage/run.js";
@@ -248,6 +248,14 @@ export class Layouts {
         for (let slot: uint32 = 0; slot < count; slot += 1) this.include(headers, signature ? types.parameterType(type, slot) : types.argument(type, slot));
         if (signature) this.include(headers, types.resultType(type));
         return true;
+    }
+
+    // Owners and arguments belong to the application even when its signature and body omit them.
+    application(this: mut<Layouts>, headers: Headers, key: InstanceKey): void {
+        if (key.owner !== null) this.include(headers, key.owner);
+        for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) {
+            this.include(headers, headers.types().argument(key.actuals, slot));
+        }
     }
 
     // The same for a declared function, whose type no value has to have.
