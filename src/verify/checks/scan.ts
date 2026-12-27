@@ -37,7 +37,7 @@ import { waits } from "../releases/suspension.js";
 import type { Departing } from "../effects/waiting.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { compareAccess, compareGuard, compareLock, compareParent, compareTest, compareTransfer, Request } from "../places/demands.js";
+import { compareAccess, compareGuard, compareLock, compareParent, compareRetained, compareTest, compareTransfer, Request } from "../places/demands.js";
 import type { Records } from "../places/records.js";
 
 class NoFact implements ImplicitlyCopyable {
@@ -169,8 +169,12 @@ function carrier(evidence: Evidence, slot: Slot): boolean {
 
 function transferRequest(course: Course, point: uint32, id: SlotId, requests: mut<List<Request>>): void {
     const slot = course.body.slot(id);
-    if (slot.content.read() || course.evidence.loanCount(slot.type) <= 1) return;
-    appendRow(requests, new Request(point, id.position, id.position, compareTransfer));
+    if (slot.content.read()) return;
+    const count = course.evidence.loanCount(slot.type);
+    if (count === 0) return;
+    // A partial store can leave two grants together in one position.
+    appendRow(requests, new Request(point, id.position, id.position, compareRetained));
+    if (count > 1) appendRow(requests, new Request(point, id.position, id.position, compareTransfer));
 }
 
 // Derive demands from the reached operands, independently of the answers.
