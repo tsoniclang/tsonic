@@ -36,7 +36,7 @@ Iteration, asynchronous functions and generators share the rules below. See [tar
 
 ### How the frontend does it
 
-**Syntax.** `ForEach(item, source, body)`. The item is a `Parameter` with the role `LoopItem`, as the name in a `catch`. It must be `const` and has no type: the source gives it. After `for (const name` the word `of` decides. A name of the loop is visible in the whole loop, also in the source, where it has no value yet (LOCAL01).
+**Syntax.** `ForEach(item, source, body, waits)`. The item is a `Parameter` with the role `LoopItem`, as the name in a `catch`. It must be `const` and has no type: the source gives it. After `for (const name` the word `of` decides. A name of the loop is visible in the whole loop, also in the source, where it has no value yet (LOCAL01).
 
 **Typing.** `typing/statements/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). A type that the table above does not have is LOOP03 at the source. The typed statement is `Iteration { source, item, bound, body, holds }`. The item of a map is the name of the key, and `typing/rows/locals` knows the name of the value that belongs to it. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
 
@@ -53,7 +53,7 @@ A user implementation of Indexed still has ordinary calls. Save the count once a
 `Indexed` is the first name of the language with methods. The other names of the language have no declaration in Tsonic, and an interface without one would need a second way through claims, bounds, witnesses, slots and deliveries.
 
 1. **One source text inside of the compiler**, in `src/names/declarations/language.ts`, contains the interface and the functions of point 3. It is parsed and checked like every source and has a module key that no package can have. It cannot be imported. The list of names of the language points to its declaration, so the name keeps its low rank and there is still one list.
-2. **It belongs to a program only if a name of the program leads to `Indexed` of the language.** The resolved name decides, never the text: a class, an import, a type parameter or a local with this name does not bring it in. So the names of the program are resolved first, and the inner source comes after all other modules. Every other program has the same modules in the same order, the same identities and the same budgets as now, byte for byte. A test compares them.
+2. **The `Indexed` part belongs to a program when a name resolves to the language interface, or when point 6 includes it.** The resolved name decides, never the text: a class, an import, a type parameter or a local with this name does not bring it in. So the names of the program are resolved first, and the inner source comes after all other modules. Every other program has the same modules in the same order, the same identities and the same budgets as now, byte for byte. A test compares them.
 3. **Arrays, lists and slices** implement it with six small functions in that text, `count` and `at` for each of the three, for example
 
         function countOfList<T>(source: T[]): uint32 { return source.count; }
@@ -62,7 +62,7 @@ A user implementation of Indexed still has ordinary calls. Save the count once a
    The search for an implementation gives these for the three kinds of type, and a method for a class. A witness and a delivery are then an instance as always. A backend sees an ordinary module with an interface and functions.
 4. **A loop** over an array, a list or a slice never uses them: it keeps its own way without a check. A loop over a class, an interface value or a type parameter calls `count` once and `at` in each round, through the same targets as a written call.
 5. **Nobody sees the inner source.** The names of the six functions and the key of the module stand in no message and in nothing that a program or a caller of the compiler can ask for. A finding never points into this source. It points to the claim or to the call in the program.
-6. **The same source has a second part, with the classes of `ast` ([part 22](22-ast.md)).** A part is in the text only if one of its names stands in a file. If names of both do and only one leads there, both stay, and nothing of the program depends on it. There is no other part, no option, and no way for a target or a library to add one.
+6. **The same source has a second part, with the classes of `ast` ([part 22](22-ast.md)).** A word naming either part includes that part in the candidate text. The word `code` includes both because a generated text can be their first use ([part 23](23-code.md)). Keep the entire candidate if a name resolves to the inner source or the language operation `code`. Otherwise withdraw it. There is no other part, no option, and no way for a target or a library to add one.
 
 No program sees it ([part 13, section 6](13-modules.md)). The alternative is a kind `Indexed` without a declaration. It needs a second case in conformance, in the search for witnesses, in slots, in deliveries and in the text of a type, and each backend has to make the methods of the three kinds itself.
 
@@ -70,9 +70,9 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 
 **The source.** `names/declarations/language` has its text: the part for `ast` from `names/declarations/ast-source`, then the interface, and behind it two functions for each of the three kinds, in the order of the functions of the interface. The kind of a pair is the type of its first input. So the compiler knows no name of this part except `Indexed`.
 
-**The module.** Its key is `ModuleKey("", "")`. The input refuses an empty name, so no other module can have it, and `ModuleKey.compare` puts it behind all others. It is also behind the files for all targets that are not in force, and `Syntax.formEnd` is the end of these. In the program it is the last module. Therefore every file, node, name and declaration of a program has the same number with it and without it.
+**The module.** Its key is `ModuleKey("", "", 0)`. The input refuses an empty name, so no other module can have it, and `ModuleKey.compare` puts it behind all others. It is also behind the files for all targets that are not in force, and `Syntax.formEnd` is the end of these. In the program it is the last module. Therefore every file, node, name and declaration of a program has the same number with it and without it.
 
-1. `Discovery.close` parses it if `Indexed` or a name of `ast` stands in a file as a word. The word alone decides nothing. It only saves the work for programs that cannot use the name. The size of this source is fixed, so it is not charged to the limits for modules, bytes and nodes.
+1. `Discovery.close` parses it if `Indexed`, a name of `ast` or `code` stands in a file as a word. The word alone decides nothing. It only saves the work for programs that cannot use the name. The size of this source is fixed, so it is not charged to the limits for modules, bytes and nodes.
 2. `Heads.language(name)` gives the exported declaration for a name that the file neither declares nor imports. It is then an ordinary type or value, and nothing behind the names knows that it is special. What the compiler has by itself comes first, for types and for values separately. An ambient module cannot have one of these names either.
 3. The resolver notes the first place whose name leads there, and `Links` notes a list that passes it on. If there is none, `Syntax.withdraw` and `Declarations.withdraw` take the last file away again before anything else has read it. The program then has the same rows, the same work and the same result as without the word.
 
@@ -80,7 +80,7 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 
 **Delivery.** The function in the language module keeps its explicit first input and its own result binding. The interface keeps a receiver. At publication `program/assembly/validation` checks the same correspondence as the claim. Only a language implementation of a language requirement uses this mapping. Compare the mode and the concrete type at input zero, every subsequent input, and the full result. Use one comparison in `types/rows/origins` for both checks. The receiver maps to parameter zero and parameter i to i + 1. Compare every path, access, extent, carried status and input depth. An ordinary method must still declare its receiver.
 
-`ClaimSearch.matching` is the only search. For a class it looks into the group of the class. For an array, a list or a slice it takes the claim of that kind, and puts the arguments of the type, so also a constant length, in for the parameters of the function. All questions go through it: a bound, an interface value, and the implementation in an instance. `supplier` in `program/projection/deliveries` makes the key of the instance: a method belongs to the class, and a function of the source has the arguments of the type as its own. A target does not take part in this.
+`ClaimSearch.matching` is the only search for the implementation of a specified interface application. For a class it looks into the group of the class. For an array, a list or a slice it takes the claim of that kind, and puts the arguments of the type, so also a constant length, in for the parameters of the function. All questions go through it: a bound, an interface value, and the implementation in an instance. `supplier` in `program/projection/deliveries` makes the key of the instance: a method belongs to the class, and a function of the source has the arguments of the type as its own. A target does not take part in this.
 
 **A loop.** `typing/collections/indexed` finds the one `Indexed<T>` that a class, an interface value or a type parameter has, and selects `count` and `at` in the way of a written call. The two calls are rows like others, so everything that follows calls sees them. `Iteration.bound` holds them. The head of each round can fail, because `at` can. A direct loop over an array, a list or a slice does not ask for the interface and needs no declaration.
 
@@ -123,7 +123,7 @@ A program that waits for something begins with a `main` that gives a task:
 
 ### How the frontend does it
 
-**Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/nodes/production` reads it from any of them. Nothing else asks what kind of function a body is.
+**Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/nodes/production` reads it from any of them. The result type alone does not determine those marks.
 
 - The order in a class is `private`, `static`, `async`, `*`, the name. `async` is a modifier if a name or `*` follows in the same line. Otherwise it is the name of the member.
 - `async (x: int32): Task<int32> => …` and `async x => …` are arrows. `async` is one if `(` or a name follows in the same line and the arrow follows after it. `async(x)` stays a call of a function with this name.
@@ -228,14 +228,14 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 - Nothing becomes `Unknown` without `Unknown.from(x)`. An object of a class of the program cannot, because the library could keep and change it.
 - It contains no loan and no duty. It is never `Sendable` or `Shareable`, also inside other types. A handle can become an `Unknown` only if its class is `Shareable`, because the library could use it on another thread while the program holds it. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.
-- A program that uses no such library contains nothing of this.
+- A program that never uses `Unknown` needs no operations for it.
 
 **What the text above leaves open**, and how it is built:
 
 - `from` takes a value of exactly one type. A `string | null` or another union is UNKNOWN01: the program tests it first. So every call has one conversion that the backend knows, and no test of a member is hidden in it. An `Unknown`, an array, a list, a function, an error, a value of a type parameter and an object of a class of the program are UNKNOWN01 too.
 - Of the classes of a library only a handle goes in, not a class with the category `value`: the table names handles only.
 - A number that is written without a type has the type that it has alone: `Unknown.from(3)` is an `int32`, `Unknown.from(2.5)` a `float64`.
-- `asNumber` needs exactly one argument between the angle brackets (SIG03). Ask for a written type as in any call with a type parameter. A value there gives KIND03. The type has to be a number type (RESOURCE01), as in `Atomic<T>`. A type parameter is refused as there.
+- `asNumber` needs exactly one argument between the angle brackets (SIG03). Ask for a written type as in any call with a type parameter. A value there gives KIND03. The type has to be a number type (RESOURCE01), as in `Atomic<T>`. The ordinary check of a written type argument first rejects `void` with SIG01. A type parameter is refused as there.
 - `Unknown` has the low rank of every name of the language. `new Unknown()` is CALL05, any other member FIELD04.
 
 **What a backend does.** Every operation is a `Call` with a `BuiltInTarget` of the family `unknown`. None can fail. The `Unknown` in front of the member is lent for reading. See the [results in part 0](00-core-and-program.md#results) for the exact tests on the value.
@@ -268,7 +268,7 @@ Not supported: moving a field out of an owned object without putting something b
 
 | Area | Part |
 | --- | --- |
-| syntax | `of`, `for await`, `async` and `*` for methods and arrows, `yield*` |
+| syntax | `of`, `for await`, `async` for methods and arrows, `*` for methods, `yield*` |
 | core | the loop stays the one loop. A loop over an `Indexed` is lowered to an index. Three ways to go on are in the [high-level design](../HLD.md), section 5: a number, a cursor, and the step of a sequence, which is the one new operation. `for await` and `yield*` use the step too. |
 | typing | one file for the sources of a loop; one answer to what kind of function a body is |
 | verify | the ordinary rules, which look at the step too: inputs, results, failure, close, threads. For threads also the task that is waiting, the inner sequence and an item that is not taken yet. |
