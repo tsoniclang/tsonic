@@ -139,7 +139,7 @@ export class Layout {
         const tasks = callers.startsTask();
         const kept = callers.uses(bits.kept(), externals);
         this.bits = move(bits);
-        this.steps = new Steps(program, releasing, tasks, kept);
+        this.steps = new Steps(program, releasing, selection.index, tasks, kept);
         this.releasing = move(releasing);
         this.tasks = move(tasks);
         this.kept = move(kept);

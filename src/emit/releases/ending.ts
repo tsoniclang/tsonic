@@ -8,7 +8,7 @@ import { kindArray, kindGuard, kindList, kindMap, kindMutex, kindSequence, kindS
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
 import { foreignClassName } from "../../layout/release.js";
-import { insideOf } from "../../layout/step.js";
+import { insideOf, releaseMethod } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeEndhook, runtimeEndhooklooped, runtimeEndplain, runtimeEndplainlooped, runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
@@ -31,10 +31,8 @@ export function stepRelease(number: uint32): string { return concat("release_", 
 
 // Whether a value of the type has a function `release` without inputs, as the containers of the runtime call it.
 export function planned(link: Link, type: TypeId): boolean {
-    if (!link.layout.releasing.requiresPlan(type) || link.layout.releaseLooped(type) || link.layout.steps.at(type) !== null) return false;
-    const kind = link.program.types.kind(type);
-    if (ownStruct(link.program, type)) return link.layout.demand.release(type);
-    return dispatched(kind) || kind.same(kindGuard);
+    if (link.layout.releaseLooped(type) || link.layout.steps.at(type) !== null) return false;
+    return releaseMethod(link.program, link.layout.releasing, link.layout.demand, type);
 }
 
 // Both callers have the element from insideOf. The fifth form is the optional.

@@ -118,6 +118,32 @@ test("a native union arm keeps its provider alignment through a loan and a move"
     assert.equal(out, "end 42\n");
 });
 
+function writeToken(at) {
+    writeFileSync(join(at, "src/token.ts"), "export declare class Token implements ImplicitlyCopyable { constructor(); } export declare function valid(value: Token): boolean;\n");
+    writeFileSync(join(at, "src/__init__.mojo"), "");
+    const call = { fails: false, requires: "nothing", inputs: [], thread: "program" };
+    writeFileSync(join(at, "src/token.rules.json"), JSON.stringify({
+        Token: { category: "handle", identity: true, sendable: false, shareable: false },
+        "Token.constructor": call,
+        valid: { ...call, inputs: [{}] },
+    }));
+    writeFileSync(join(at, "src/token.mojo"), [
+        "struct Token(ImplicitlyCopyable, Identifiable):",
+        "    var n: Int",
+        "    def __init__(out self):",
+        "        self.n = 1",
+        "    def __init__(out self, *, copy: Self):",
+        "        self.n = copy.n",
+        '        print("copy")',
+        "    def __is__(self, other: Self) -> Bool:",
+        "        return self.n == other.n",
+        "    def __deinit__(deinit self):",
+        '        print("end")',
+        "def valid(value: Token) -> Bool:",
+        "    return value.n == 1",
+    ].join("\n") + "\n");
+}
+
 test("a copied native handle in a nullable union ends on each exit and replacement", () => {
     const at = placed("nullable handles", "test/command/hello", [], "src/main.ts", () => [
         'import { Token, valid } from "./token";',
@@ -146,29 +172,7 @@ test("a copied native handle in a nullable union ends on each exit and replaceme
         "    box.clear();",
         "}",
     ].join("\n"));
-    writeFileSync(join(at, "src/token.ts"), "export declare class Token implements ImplicitlyCopyable { constructor(); } export declare function valid(value: Token): boolean;\n");
-    writeFileSync(join(at, "src/__init__.mojo"), "");
-    const call = { fails: false, requires: "nothing", inputs: [], thread: "program" };
-    writeFileSync(join(at, "src/token.rules.json"), JSON.stringify({
-        Token: { category: "handle", identity: true, sendable: false, shareable: false },
-        "Token.constructor": call,
-        valid: { ...call, inputs: [{}] },
-    }));
-    writeFileSync(join(at, "src/token.mojo"), [
-        "struct Token(ImplicitlyCopyable, Identifiable):",
-        "    var n: Int",
-        "    def __init__(out self):",
-        "        self.n = 1",
-        "    def __init__(out self, *, copy: Self):",
-        "        self.n = copy.n",
-        '        print("copy")',
-        "    def __is__(self, other: Self) -> Bool:",
-        "        return self.n == other.n",
-        "    def __deinit__(deinit self):",
-        '        print("end")',
-        "def valid(value: Token) -> Bool:",
-        "    return value.n == 1",
-    ].join("\n") + "\n");
+    writeToken(at);
     const { code, out, errors } = builtBy(at);
     assert.equal(code, 0, errors);
     const copies = out.match(/^copy$/gm)?.length ?? 0;
@@ -237,4 +241,29 @@ export function main(): void {
 `.trimStart());
     const { code, errors } = builtBy(at);
     assert.equal(code, 0, errors);
+});
+
+test("a weak observer lets the last shared owner end both native handles", () => {
+    const at = placed("shared native fields", "test/command/hello", [], "src/main.ts", () => `import { Token } from "./token";
+class Port {
+    readonly handle: Token;
+    constructor(handle: owned<Token>) { this.handle = move(handle); }
+}
+class Channel {
+    readonly port1: Port;
+    readonly port2: Port;
+    constructor() {
+        this.port1 = new Port(new Token());
+        this.port2 = new Port(new Token());
+    }
+}
+export function main(): void {
+    const owner = new Shared<Channel>(new Channel());
+    const peer = owner.weak();
+}
+`);
+    writeToken(at);
+    const { code, out, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+    assert.equal(out.match(/^end$/gm)?.length, 2, out);
 });
