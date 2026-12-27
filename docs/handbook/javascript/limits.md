@@ -120,3 +120,11 @@ A program can pass the language checks and still have an interface that JavaScri
 | `JS_INTERNAL` | Report the compiler failure with the input and the command. |
 
 For errors in the program itself, see [compiler errors](../reference/errors.md). For the settings file or the output folder, see [command errors](../reference/limits.md#check-the-project-settings).
+
+`JS_EXPORT` can say "No selected export takes back an owned FileHandle". A package that offers JavaScript callers a function with an owned `FileHandle` as its result, such as `openSync`, must also offer a function that takes ownership:
+
+```ts
+export function close(file: owned<FileHandle>): void {}
+```
+
+Select both functions for the package. Passing the file to `close` runs its `@drop` method. A function that only borrows the file does not take ownership. A Tsonic program that calls `openSync` needs no extra export.
