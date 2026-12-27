@@ -2,9 +2,8 @@
 import { installed } from "@command/package/npm";
 import { Id } from "@base/identity/id";
 import type { InputBytes } from "@platform/input";
-import { appendRow, rowAt, rowCount } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import { ModuleKey } from "@source/project";
-import { ByName, Choice } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { Answer } from "@command/project/answer";
@@ -88,5 +87,5 @@ function select(program: Program, entry: Entry, options: mut<RustOptions>): void
         if (module.packageInstance === "project" && module.name === entry.module) break;
         position += 1;
     }
-    appendRow<Choice>(options.entries, new ByName(new Id<ModuleKey>(position), entry.name));
+    options.named(position, entry.name);
 }

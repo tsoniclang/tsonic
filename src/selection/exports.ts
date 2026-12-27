@@ -2,6 +2,7 @@ import { is, move, type owned } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import { concat, decimal } from "../platform/format.js";
 import { pendingKernel, Providers } from "./links.js";
 import type { RustOptions } from "./options.js";
 import { OutputStructs } from "./structs.js";
@@ -21,7 +22,11 @@ export class Selected {
 
 export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
     const result = select(program, options.entries);
-    if (is<SelectionIssue>(result)) return new Refusal("RUST_EXPORT", result.reason, null);
+    if (is<SelectionIssue>(result)) {
+        const at = result.position;
+        const message = at === null ? result.reason : concat(result.reason, concat(" at choice ", decimal(at)));
+        return new Refusal("RUST_EXPORT", message, null);
+    }
     const providers = new Providers(result);
     const kernel = pendingKernel(program, providers);
     if (kernel !== null) return kernel;

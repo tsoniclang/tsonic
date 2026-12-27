@@ -4,7 +4,8 @@ import { Bounds } from "./arguments.js";
 import { Markers } from "../layout/attributes.js";
 import { Links } from "./links.js";
 import { Id } from "@base/identity/id";
-import { ById, type Choice } from "@program/targets/selection/selection";
+import type { ModuleKey } from "@source/project";
+import { ById, ByName, type Choice } from "@program/targets/selection/selection";
 import type { mut, uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
 
@@ -28,6 +29,10 @@ export class RustOptions {
         this.classes = new Links();
         this.links = new Links();
         this.entries = createList<Choice>();
+    }
+
+    named(this: mut<RustOptions>, root: uint32, name: string): void {
+        appendRow<Choice>(this.entries, new ByName(new Id<ModuleKey>(root), name));
     }
 
     select(this: mut<RustOptions>, entry: uint32): void { appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry))); }

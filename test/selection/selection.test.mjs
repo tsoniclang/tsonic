@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
-import { shared, sourceProject } from "../support/adapter.mjs";
+import { emit, shared, sourceProject } from "../support/adapter.mjs";
 
 const { build } = await shared("current.mjs");
 const { limits } = await shared("read.mjs");
@@ -503,5 +503,21 @@ test("selection keeps dense marks distinct from their program positions", () => 
     assert.equal(text.match(/deprecated\(note = "only this one"\)/g)?.length, 1);
     assert.doesNotMatch(text, /export_name/);
     assert.equal(choose("skipped").diagnostic.code, "RUST_ATTRIBUTE");
-    assert.equal(choose("selected", "selected").diagnostic.message, "Repeated");
+    assert.equal(choose("selected", "selected").diagnostic.message, "Repeated at choice 1");
+});
+
+test("named requests preserve missing, repeated and invalid choices for shared selection", () => {
+    const entry = input("entry", "export function a(): int32 { return 3; } export function b(): int32 { return 2; }");
+    const checked = api.checkSource(build(api, { modules: [entry], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const call = (...names) => emit(checked.program, 0, names);
+    assert.deepEqual(call("b", "a").manifest.exports.map(row => row.name), ["b", "a"]);
+    assert.equal(call("a", "none", "a").failed, "RUST_EXPORT Missing at choice 1");
+    assert.equal(call("b", "a", "b").failed, "RUST_EXPORT Repeated at choice 2");
+    assert.equal(call().failed, "RUST_EXPORT NoLibraryEntry");
+    assert.equal(emit(checked.program, 1, ["a"]).failed, "RUST_EXPORT InvalidRoot at choice 0");
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.selectNamedEntry(options, 0, "a");
+    assert.equal(api.emitRust(checked.program, options).diagnostic.message, "Repeated at choice 1");
 });

@@ -11,10 +11,7 @@ export function sourceProject(application) {
 
 export function emit(program, root, names) {
     const options = api.createOptions();
-    const wanted = new Set(names);
-    api.programEntries(program).forEach(({ root: module, name }, index) => {
-        if (root === module && wanted.has(name)) api.selectEntry(options, index);
-    });
+    for (const name of names) api.selectNamedEntry(options, root, name);
     const support = boundary(program, options);
     const { project, diagnostic } = api.emitRust(program, options);
     if (diagnostic !== null) return { failed: diagnostic.code + " " + diagnostic.message };

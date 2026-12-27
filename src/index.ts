@@ -17,6 +17,12 @@ export function selectEntry(options: mut<RustOptions>, entry: uint32): void {
     if (!isUint32(entry)) invalidRange("Invalid position");
     options.select(entry);
 }
+
+export function selectNamedEntry(options: mut<RustOptions>, root: uint32, name: string): void {
+    if (!isUint32(root)) invalidRange("Invalid root");
+    options.named(root, name);
+}
+
 export function emitRust(program: Program, options: RustOptions): RustEmission { return emitProject(program, options); }
 
 export function externals(program: Program): List<ExternalSite> { return externalSites(program); }
