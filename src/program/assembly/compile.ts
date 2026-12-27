@@ -84,33 +84,33 @@ class Start {
     }
 }
 
-// Null after a finding.
-function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | null {
+// After a refusal, use the same body checks to find independent type errors.
+function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | Bodies {
     let bodies = new Bodies();
     let constants = new Constants(new Evaluations(reports.evaluation()));
-    if (!declarations(bindings, tasks, bodies, constants, reports)) return null;
+    if (!declarations(bindings, tasks, bodies, constants, reports)) return move(bodies);
     if (reports.hasErrors()) {
         const helpers = reachable(bindings, tasks, bodies, constants, reports);
-        if (helpers === null) return null;
+        if (helpers === null) return move(bodies);
         let headers = tasks.view();
         constants.independent(bindings, headers, bodies, new Remains(move(helpers), false), reports);
-        return null;
+        return move(bodies);
     }
-    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return null;
-    if (reports.hasErrors()) return null;
-    if (!constructors(bindings, tasks, reports)) return null;
+    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return move(bodies);
+    if (reports.hasErrors()) return move(bodies);
+    if (!constructors(bindings, tasks, reports)) return move(bodies);
     const helpers = reachable(bindings, tasks, bodies, constants, reports);
-    if (helpers === null) return null;
+    if (helpers === null) return move(bodies);
     let made = new Made();
     if (!reports.hasErrors() && (bindings.makes() || tasks.types().computes())) {
         const reader = bindings.syntax().file(roots.positions.at(0)).parsed.unit().key().instance;
         let rounds = new Rounds(bindings, tasks, bodies, constants, made);
-        if (!rounds.run(reader, reports) && !reports.hasErrors()) return null;
+        if (!rounds.run(reader, reports) && !reports.hasErrors()) return move(bodies);
     }
     if (reports.hasErrors()) {
         let partial = tasks.view();
         constants.independent(bindings, partial, bodies, new Remains(move(helpers), true), reports);
-        return null;
+        return move(bodies);
     }
     // No declaration comes after this.
     let headers = tasks.publish(reports);
@@ -119,27 +119,28 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     if (roots.application) {
         const file = bindings.syntax().file(roots.positions.at(0));
         const entry = application(bindings, headers, file, reports);
-        if (entry === null) return null;
+        if (entry === null) return move(bodies);
         main = demand.reserveDefinition(headers, entry, reports);
     } else {
         for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
             rows.addLibraryRoot(new Id<ModuleKey>(bindings.syntax().file(roots.positions.at(i)).position));
         }
         const entries = library(bindings, headers, roots, demand, reports);
-        if (entries === null) return null;
+        if (entries === null) return move(bodies);
         rows.entries = move(entries);
         rows.aliases = aliasesOf(bindings, headers, roots);
     }
-    if (reports.stopped() || reports.hasErrors()) return null;
-    if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
+    if (reports.stopped() || reports.hasErrors()) return move(bodies);
+    if (!constants.finish(demand, headers, bodies, rows, reports)) return move(bodies);
     const places = made.places();
     demand.answers.made = move(made);
-    if (!bodies.prove(bindings, headers, reports)) return null;
-    if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
-    if (!demand.contracts(headers, reports)) return null;
-    if (!bodies.finish(0, headers, demand, rows, reports)) return null;
-    if (!publishAliases(bindings, headers, rows, reports)) return null;
-    return reports.hasErrors() || reports.stopped() ? null : new Start(main, move(places));
+    if (!bodies.prove(bindings, headers, reports)) return move(bodies);
+    if (!bodies.collect(bindings, headers, demand, rows, reports)) return move(bodies);
+    if (!demand.contracts(headers, reports)) return move(bodies);
+    if (!bodies.finish(0, headers, demand, rows, reports)) return move(bodies);
+    if (!publishAliases(bindings, headers, rows, reports)) return move(bodies);
+    if (reports.hasErrors() || reports.stopped()) return move(bodies);
+    return new Start(main, move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
@@ -185,8 +186,8 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     preparePrimitives(tasks.editTypes());
     let rows = new ProgramRows();
     const start = build(bindings, tasks, roots, rows, reports);
-    if (start === null) {
-        if (!reports.stopped()) checkRefused(bindings, tasks, reports);
+    if (is<Bodies>(start)) {
+        if (!reports.stopped()) checkRefused(bindings, tasks, start.sources(), reports);
         return null;
     }
     if (!bindings.syntax().admitPass(chargePublication, reports)) return null;

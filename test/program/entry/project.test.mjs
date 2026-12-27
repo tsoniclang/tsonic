@@ -15,10 +15,10 @@ before(async () => {
     api = await compileClient("test/program/entry/project.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100, steps = 10000 } = {}) {
+function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100, steps = 10000, work = 100000000 } = {}) {
     const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, diagnostics);
-    api.limitAnalysis(project, 128, 100000000, instances);
+    api.limitAnalysis(project, 128, work, instances);
     api.limitEvaluation(project, steps, 128, 100000);
     for (const [path, text] of Object.entries(files)) api.addModule(project, "app", path, Buffer.from(text));
     for (const path of roots) api.addRoot(project, "app", path);

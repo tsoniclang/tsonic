@@ -85,6 +85,27 @@ function prerequisiteDependencyTests(check, accepted) {
 }
 
 function prerequisiteBudgetTests(check) {
+    test("an unrelated refusal does not spend the work of a completed body twice", () => {
+        const body = "let x: int32 = 0; " + "x = x + 1; ".repeat(64) + "return x;";
+        for (const source of [
+            "function helper(): int32 { " + body + " } const a: int32 = helper(); export function main(): int32 { return a; }",
+            "export function run(): int32 { " + body + " }",
+        ]) {
+            // Find the budget for the complete valid project, including verification and publication.
+            const run = (value, work) => check({ "entry.ts": source + " function wrong(): int32 { return " + value + "; }" }, { work });
+            let low = 0, high = 16384;
+            assert.ok(run("1", high).program);
+            while (low < high) {
+                const work = (low + high) >>> 1;
+                if (run("1", work).program) high = work;
+                else low = work + 1;
+            }
+            const refused = run("true", high);
+            assert.equal(refused.limit, null);
+            assert.deepEqual(refused.diagnostics.map(row => row.code), ["BODY02"]);
+        }
+    });
+
     test("the first step belongs to the first written request across a function and its arrows", () => {
         const arrow = "const f: () => int32 = () => comptime(g(1));";
         const later = "const a: int32 = comptime(g(2));";

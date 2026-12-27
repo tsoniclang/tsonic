@@ -26,6 +26,7 @@ import { contained, Groups } from "../templates/groups.js";
 import { ProgramRows } from "../rows/program.js";
 import { direct, Facts, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
+import type { Sources } from "../templates/sources.js";
 import { Templates } from "../templates/templates.js";
 
 // The function, then its arrows in the order of their numbers.
@@ -188,6 +189,7 @@ export class Bodies {
 
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
 
+    sources(): borrow<Sources, this> { return this.templates.sources; }
     has(id: DeclarationId): boolean { return this.templates.sources.has(id); }
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 
