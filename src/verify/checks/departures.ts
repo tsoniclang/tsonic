@@ -6,7 +6,7 @@ import type { BodyRows } from "../../core/bodies/body.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, wayYes } from "../../core/bodies/edge.js";
 import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, RunEnd, Select } from "../../core/bodies/release.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
-import { blocksOf, suspends } from "../../core/bodies/walk.js";
+import { BlockWalk, suspends } from "../../core/bodies/walk.js";
 import { AfterLoop, type Answer, Breaking, Closer, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Stop, Unreachable, Value, Caller, CallerError, ClosingBody, Completed, Empty, EnterBody, FailedEnd, Finalizer, First, Handler,
     Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Paused, Possible, Raising, Replace, ResumeWaiting, type Route,
     Shorten, type Start, type StartId, Suspend, type Site, Void } from "../../core/bodies/ways.js";
@@ -20,7 +20,7 @@ import type { Taken } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 
 function sameValue(left: Taken, right: Taken): boolean {
     if (is<Id<Slot>>(left)) return is<Id<Slot>>(right) && left.same(right);
@@ -135,18 +135,6 @@ function sameBlock(a: Block, b: Block): boolean { return a.first === b.first && 
 
 // Block occurrence identity is independent of the slice. In particular,
 // two empty children can have equal slices and different destinations.
-class Child implements ImplicitlyCopyable {
-    readonly parent: uint32;
-    readonly arm: uint32;
-    readonly block: Block;
-
-    constructor(parent: uint32, arm: uint32, block: Block) {
-        this.parent = parent;
-        this.arm = arm;
-        this.block = block;
-    }
-}
-
 class Blocks {
     scope: Uint32Vector;
     parent: Uint32Vector;
@@ -165,29 +153,26 @@ class Blocks {
     check(this: mut<Blocks>, checked: Verified): boolean {
         const facts: borrow<Facts> = checked.facts;
         const rows: borrow<BodyRows> = checked.body.rows;
-        let stack = createList<Child>();
-        appendRow(stack, new Child(0, 0, checked.body.root));
+        let walk = new BlockWalk(checked.body);
         let next: uint32 = 0;
-        while (rowCount(stack) !== 0) {
-            const child = popRow(stack);
+        while (walk.more()) {
+            const child = walk.next(checked.body);
             const block = child.block;
             if (next >= facts.blocks.count() || !sameBlock(block, facts.blocks.at(new Id<Block>(next)))) return false;
-            this.parent.replace(next, child.parent);
-            this.arm.replace(next, child.arm);
             let scope = rootScope().position;
-            if (next !== 0) {
-                const parent = rows.operations.at(new Id<OperationRow>(child.parent)).operation;
-                scope = is<Scope>(parent) ? parent.mark.position : this.scope.at(this.enclosing.at(child.parent));
+            if (child.owner !== 0) {
+                const owner = child.owner - 1;
+                const parent = rows.operations.at(new Id<OperationRow>(owner)).operation;
+                this.parent.replace(next, owner);
+                const side: uint32 = child.first ? 0 : is<Protect>(parent) && parent.handler !== null && child.last && parent.finalizer !== null ? 2 : 1;
+                this.arm.replace(next, side);
+                scope = is<Scope>(parent) ? parent.mark.position : this.scope.at(this.enclosing.at(owner));
             }
             this.scope.replace(next, scope);
-            for (let j = block.count; j > 0; j -= 1) {
-                const id = rows.operation(block, j - 1);
+            for (let j: uint32 = 0; j < block.count; j += 1) {
+                const id = rows.operation(block, j);
                 this.enclosing.replace(id.position, next);
-                if (j < block.count) this.sibling.replace(id.position, rows.operation(block, j).position + 1);
-                const children = blocksOf(rows.operations.at(id).operation);
-                for (let k = rowCount(children); k > 0; k -= 1) {
-                    appendRow(stack, new Child(id.position, k - 1, rowAt(children, k - 1)));
-                }
+                if (j + 1 < block.count) this.sibling.replace(id.position, rows.operation(block, j + 1).position + 1);
             }
             next += 1;
         }
