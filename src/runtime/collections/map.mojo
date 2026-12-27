@@ -22,6 +22,21 @@ struct _Spot(TrivialRegisterPassable):
     var found: Bool
 
 
+@fieldwise_init
+struct _Pending[V: Movable, r: MutOrigin](Movable, not Deinitable else "a pending entry must be installed"):
+    """The exclusive map loan keeps this cell stable through the end of the old value."""
+    var cell: Pointer[Self.V, Self.r]
+    var incoming: Self.V
+
+    @always_inline
+    def detach(mut self) -> Self.V:
+        return takefrom(self.cell[])
+
+    @always_inline
+    def install(deinit self):
+        fillplace(self.cell[], self.incoming^)
+
+
 struct OrderedMap[K: MapKey, V: AnyType](
     Movable where conforms_to(V, Movable),
     Copyable where conforms_to(V, Copyable),
@@ -163,8 +178,9 @@ struct OrderedMap[K: MapKey, V: AnyType](
             # The columns grew independently of the table. Its free slot is still valid.
             self.table.unsafe_get(at) = rows
 
-    def replace(mut self, var key: Self.K, var value: Self.V) -> Optional[Self.V] where conforms_to(Self.V, Movable):
-        """Stores the value, and gives the old one."""
+    @always_inline
+    def prepare(mut self, var key: Self.K, var value: Self.V) -> Optional[_Pending[Self.V, origin_of(self)]] where conforms_to(Self.V, Movable):
+        """A miss installs at once. A hit retains the incoming value until install."""
         var code = UInt32(hash(key))
         var slot = self.spot(key, code)
         if not slot.found:
@@ -172,8 +188,19 @@ struct OrderedMap[K: MapKey, V: AnyType](
             return None
         # The successful probe selects an initialized value for replacement.
         ref place = self.values.unsafe_get(self.table.unsafe_get(slot.at)).unsafe_value()
-        var old = takefrom(place)
-        fillplace(place, value^)
+        # The slot is inside this map. The pending update borrows the whole map.
+        var cell = Pointer(to=place).unsafe_origin_cast[origin_of(self)]()
+        return _Pending[Self.V, origin_of(self)](cell, value^)
+
+    def replace(mut self, var key: Self.K, var value: Self.V) -> Optional[Self.V] where conforms_to(Self.V, Movable):
+        """Stores the value, and gives the old one."""
+        var staged = self.prepare(key^, value^)
+        if staged is None:
+            nothingleft(staged^)
+            return None
+        var update = takeoption(staged^)
+        var old = update.detach()
+        update^.install()
         return old^
 
     def take(mut self, key: Self.K) -> Optional[Self.V] where conforms_to(Self.V, Movable):
@@ -233,11 +260,15 @@ def putentry[K: MapKey, V: Movable & Deinitable](mut map: OrderedMap[K, V], var 
 
 
 def putplanned[K: MapKey, V: Planned](mut map: OrderedMap[K, V], var key: K, var value: V) raises V.Error:
-    var old = map.replace(key^, value^)
-    if old is None:
-        nothingleft(old^)
+    var staged = map.prepare(key^, value^)
+    if staged is None:
+        nothingleft(staged^)
         return
-    takeoption(old^).release()
+    var update = takeoption(staged^)
+    try:
+        update.detach().release()
+    finally:
+        update^.install()
 
 
 def stepmap[K: MapKey, V: Movable](ref map: OrderedMap[K, V], mut releases: Releases, step: UInt32):

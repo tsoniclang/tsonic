@@ -1,9 +1,7 @@
 import { IdList } from "@base/identity/list";
-import { Edge, type EdgeWay, wayCompleted } from "@core/bodies/edge";
-import { type ActionId, type FlagChange, type FlagId, Possible, type StartId } from "@core/bodies/release";
+import { type ActionId, type FlagChange, type FlagId, type StartId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import type { ScopeId } from "@core/storage/marks";
-import type { OperationId } from "@core/operations/operation";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Projection } from "@program/targets/control/releases";
 import { Binding } from "../../tree/binding.js";
@@ -56,18 +54,6 @@ export class Flags {
     }
 
     value(flag: FlagId): ExpressionId { return this.names.at(flag.position); }
-
-    on(frame: mut<Frame>, operation: OperationId, way: EdgeWay): void {
-        const starts = this.code.starts(operation);
-        for (let i: uint32 = 0; i < starts.count; i += 1) {
-            const id = this.code.at(starts, i);
-            const site = this.code.start(id).site;
-            if (!is<Edge>(site) || !site.way.same(way) || !is<Possible>(this.code.answer(id))) continue;
-            return this.apply(frame, id);
-        }
-    }
-
-    completed(frame: mut<Frame>, operation: OperationId): void { this.on(frame, operation, wayCompleted); }
 
     apply(frame: mut<Frame>, at: StartId | ActionId): void {
         const changes = this.projection.changes(at);

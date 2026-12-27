@@ -69,12 +69,6 @@ export class Finalizers {
         throw new Error("Expected an active finalizer");
     }
 
-    // The innermost one around the operation.
-    around(): Guard | null {
-        const count = rowCount(this.guards);
-        return count === 0 ? null : rowAt(this.guards, count - 1);
-    }
-
     count(): uint32 { return rowCount(this.passages); }
     row(position: uint32): Passage { return rowAt(this.passages, position); }
 

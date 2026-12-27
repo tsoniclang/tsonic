@@ -158,6 +158,7 @@ def failedreleases(mut r: Report) raises Failure:
     var values = OrderedMap[Int32, Owner]()
     try:
         putplanned(values, 1, Owner(3, r))
+        r.ordered("")
         try:
             putplanned(values, 1, Owner(7, r))
             r.same(True, False)
