@@ -1,3 +1,4 @@
+import { activeType } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant, ScalarConstant,
@@ -197,7 +198,8 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
     if (kind.same(kindUnion)) {
         const part = program.at(constant.components, 0);
         const value = constantValue(link, program, part);
-        const arm = armOf(program, constant);
+        const arm = activeType(program, constant.type, part);
+        if (arm === null) throw new Error("Expected a checked union constant");
         return widenValue(link, arm, constant.type, value);
     }
     if (kind.same(kindArray) || kind.same(kindList)) {
@@ -215,22 +217,6 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
         fields.append(whole === null ? named(link.tree, field.name, value) : value);
     }
     return newObject(link, constant.type, move(fields));
-}
-
-// The arm of a union that a constant holds. A text is the only constant that does not name its type.
-function armOf(program: Program, union: AggregateConstant): TypeId {
-    const value = program.value(program.at(union.components, 0));
-    if (is<ScalarConstant>(value)) return value.type;
-    if (is<AbsentConstant>(value)) return value.type;
-    if (is<PatternConstant>(value)) return value.type;
-    if (is<AggregateConstant>(value)) return value.type;
-    if (is<FilledConstant>(value)) return value.type;
-    if (!is<TextConstant>(value)) throw new Error("A body of an instance has a constant of a template");
-    for (let position: uint32 = 0; position < program.types.memberCount(union.type); position += 1) {
-        const arm = program.types.member(union.type, position);
-        if (program.types.kind(arm).same(kindString)) return arm;
-    }
-    throw new Error("The union has no text");
 }
 
 // changed(Array[Int32, 5](), [1, 3], [7, 8])

@@ -7,6 +7,7 @@ import { Bound, Compute } from "@core/operations/compute";
 import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit,
     Yield } from "@core/operations/control";
 import { type EdgeWay, wayClosed, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
+import { FirstStore } from "@core/bodies/release";
 import { useTake } from "@core/bodies/verified";
 import { leavesClosing, readSlot } from "./slots/access.js";
 import { type LoopId, rootScope, type ScopeId } from "@core/storage/marks";
@@ -83,12 +84,9 @@ export class Writer {
         this.scopes.close(this.frame);
         this.depart(block);
     }
-
     private arrive(this: mut<Writer>, block: Block): void { if (this.points(block).any()) this.resume.enter(this.frame); }
     private depart(this: mut<Writer>, block: Block): void { if (this.points(block).any()) this.resume.leave(); }
-
     private points(block: Block): PointRange { return this.plan.points.inside(this.source.code.body, block); }
-
     private block(this: mut<Writer>, block: Block): void {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const id = this.source.code.body.operation(block, position);
@@ -106,9 +104,7 @@ export class Writer {
             }
         }
     }
-
     private ends(block: Block, position: uint32): boolean { return this.source.completes(this.source.code.body.operation(block, position)); }
-
     private completes(block: Block): boolean { return block.count === 0 || this.ends(block, block.count - 1); }
     private take(this: mut<Writer>, operation: Operation): void {
         const source: borrow<Source> = this.source;
@@ -186,7 +182,10 @@ export class Writer {
         if (this.plan.literals.has(id)) this.literal(operation);
         else if (is<Write>(operation) && start !== null) {
             const released = this.scopes.previous(this.frame, start);
-            replace(this.frame, source, operation, released, this.scopes.throws(start));
+            if (is<FirstStore>(source.code.replaced(start))) {
+                transfer(this.frame, source, variables, operation);
+                this.include(released);
+            } else replace(this.frame, source, operation, released, this.scopes.throws(start));
         } else if (is<Transfer>(operation)) transfer(this.frame, source, variables, operation);
         else if (is<Compute>(operation)) compute(this.frame, source, variables, id, operation);
         else if (is<Call>(operation)) call(this.frame, source, variables, id, operation);

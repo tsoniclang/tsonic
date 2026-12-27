@@ -28,8 +28,8 @@ function method(link: mut<Link>, source: Source, child: uint32, type: TypeId, ou
     for (let i: uint32 = 0; i < count; i += 1) inputs.append(member(link.tree, wrapper, captureName(i)));
     let signature = new IdList<Parameter>();
     for (let i: uint32 = 0; i < source.program.types.parameterCount(type); i += 1) {
-        const formal = source.program.types.input(type, i);
-        const form = valueType(link, formal.type);
+        const formal = source.program.types.parameterType(type, i);
+        const form = valueType(link, formal);
         const binding = link.tree.bindings.add(new Binding("value"));
         signature.append(link.tree.parameters.add(new Parameter(conventionRead, binding, form)));
         inputs.append(reference(link.tree, binding));

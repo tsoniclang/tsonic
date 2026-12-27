@@ -14,7 +14,7 @@ import { Supply } from "@program/targets/supply";
 import { kindAsyncSequence, kindCallable } from "@types/domains/domains";
 import type { External } from "@program/rows/boundary";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { onlyArm } from "../layout/union.js";
+import { bindingType } from "@program/types/type-contents";
 import { concat, decimal } from "../platform/format.js";
 
 // What a value becomes for a library. The types of both sides differ only for these.
@@ -123,15 +123,8 @@ export function argument(program: Program, site: External, bound: TypeBound): Ty
     const signature = site.signature;
     const inputs = signature.inputs;
     if (bound.position > inputs.count) return null;
-    let type = bound.position === inputs.count ? signature.result : program.input(program.at(inputs, bound.position)).type;
-    for (let i: uint32 = 0; i < rowCount(bound.path); i += 1) {
-        const index = rowAt(bound.path, i);
-        const arm = onlyArm(program, type);
-        if (arm !== null && index === 0) type = arm;
-        else if (program.types.applied(type) && index < program.types.argumentCount(type)) type = program.types.argument(type, index);
-        else return null;
-    }
-    return type;
+    const type = bound.position === inputs.count ? signature.result : program.input(program.at(inputs, bound.position)).type;
+    return bindingType(program, type, bound.path);
 }
 
 // The links that the caller gives, each with the id of its function or class.

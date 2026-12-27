@@ -192,8 +192,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.valueLooped(type)) dispatch.takesLoop();
     for (let position: uint32 = 0; position < inputs; position += 1) {
-        const input = dispatch.link.program.types.input(type, position);
-        dispatch.takes(input.type, input.access);
+        const input = dispatch.link.program.types.parameterType(type, position);
+        const access = dispatch.link.program.types.parameterAccess(type, position);
+        dispatch.takes(input, access);
     }
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
         const row = rowAt(rows, position);
@@ -324,8 +325,9 @@ function callbackMethod(link: mut<Link>, type: TypeId, field: StructField): Meth
     let dispatch = new Dispatch(link);
     dispatch.takesLoop();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const input = dispatch.link.program.types.input(type, i);
-        dispatch.takes(input.type, input.access);
+        const input = dispatch.link.program.types.parameterType(type, i);
+        const access = dispatch.link.program.types.parameterAccess(type, i);
+        dispatch.takes(input, access);
     }
     let inputs = new IdList<Expression>();
     const fn = dispatch.part("f");

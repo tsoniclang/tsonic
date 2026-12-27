@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type Kind, kindAbsence, kindBoolean, kindCallable, kindEntry, kindIndex, kindInterface, kindUnion } from "@types/domains/domains";
@@ -13,11 +14,7 @@ export function absence(program: Program, type: TypeId): boolean { return progra
 
 // The arm beside `null` if there is only one. Such a union is an `Optional` of Mojo, and every other one has a tag.
 export function onlyArm(program: Program, type: TypeId): TypeId | null {
-    if (!program.types.kind(type).same(kindUnion) || program.types.memberCount(type) !== 2) return null;
-    const first = program.types.member(type, 0);
-    const second = program.types.member(type, 1);
-    if (absence(program, first)) return second;
-    return absence(program, second) ? first : null;
+    return optionalPayload(program, type);
 }
 
 export function tagged(program: Program, type: TypeId): boolean {

@@ -134,8 +134,9 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
     } else method = knownFunction(frame, source, body, target, inputs);
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
-        const input = source.program.types.input(type, position);
-        inputs.append(passed(frame, source, given, input.type, input.access));
+        const input = source.program.types.parameterType(type, position);
+        const access = source.program.types.parameterAccess(type, position);
+        inputs.append(passed(frame, source, given, input, access));
     }
     const result = invoke(frame.link.tree, method, inputs);
     finish(frame, source, variables, id, result);

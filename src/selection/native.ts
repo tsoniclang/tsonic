@@ -173,7 +173,7 @@ function nativeCallback(program: Program, type: TypeId): boolean {
     const result = program.types.resultType(type);
     if (program.types.kind(result).same(kindTask) || signatureType(program, null, result) === "") return false;
     for (let position: uint32 = 0; position < program.types.parameterCount(type); position += 1) {
-        const input = program.types.input(type, position).type;
+        const input = program.types.parameterType(type, position);
         if (program.types.kind(input).same(kindTask) || signatureType(program, null, input) === "") return false;
     }
     return true;
