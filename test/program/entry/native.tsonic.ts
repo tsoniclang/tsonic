@@ -21,7 +21,7 @@ import { Callers, Nodes, type Reached } from "../../../src/program/targets/calle
 import { Frames, makerOf } from "../../../src/program/targets/frames.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
-import { Outside } from "../../../src/program/targets/outside.js";
+import { Outside } from "../../../src/program/types/outside.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { SharedOwners } from "../../../src/program/targets/shared-owners.js";

@@ -3,6 +3,7 @@ import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { neverFails } from "../../core/bodies/verified.js";
+import { type Call, elementUse } from "../../core/operations/call.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import type { DeliveryKey } from "../../core/storage/key.js";
 import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
@@ -11,7 +12,7 @@ import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
-    kindAbsence, kindSlice, kindString, fallibleEnd, grows, produces } from "../../types/domains/domains.js";
+    kindAbsence, kindSlice, kindString, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
@@ -314,4 +315,12 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
         }
     }
     return current;
+}
+
+// The call itself releases these values, even when it only borrows the collection.
+export function releasedElement(types: Types, call: Call): TypeId | null {
+    const target = elementUse(call.target);
+    if (target === null || !target.operation.effect.elements.releases) return null;
+    const at = insideAt(types.kind(target.type));
+    return at === null ? null : types.argument(target.type, at);
 }

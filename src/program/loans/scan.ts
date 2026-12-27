@@ -28,9 +28,9 @@ import type { BodyList } from "../rows/body-list.js";
 import { inputCount, type LoanNodes } from "./nodes.js";
 import { LoanPlaces } from "./place.js";
 import { LoanTable } from "./table.js";
-import { Outside } from "../targets/outside.js";
+import { Outside } from "../types/outside.js";
 import type { Program } from "../rows/program.js";
-import type { DemandIndex } from "../targets/selection/demand.js";
+import type { DemandIndex } from "../rows/demand.js";
 import type { TypeContents } from "../types/type-contents.js";
 
 // One body, while its operations are read.

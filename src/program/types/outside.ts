@@ -10,10 +10,10 @@ import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { kindCallable, kindMutex, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
-import type { DemandIndex } from "./selection/demand.js";
+import type { DemandIndex } from "../rows/demand.js";
 import type { BodyList } from "../rows/body-list.js";
 import type { Program } from "../rows/program.js";
-import type { TypeContents } from "../types/type-contents.js";
+import type { TypeContents } from "./type-contents.js";
 
 // Which types pass between the program and outside code. The first half goes out and the second comes in.
 export class Outside {

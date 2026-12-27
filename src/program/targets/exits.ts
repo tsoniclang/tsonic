@@ -11,7 +11,8 @@ import { is, type mut, type uint32 } from "../../platform/core.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Outline } from "../rows/outline.js";
 import type { Releases } from "./releases.js";
-import { releasedElement, type Releasing } from "./releasing.js";
+import type { Releasing } from "./releasing.js";
+import { releasedElement } from "../types/type-contents.js";
 
 export type ExitId = Id<ScopeExit>;
 

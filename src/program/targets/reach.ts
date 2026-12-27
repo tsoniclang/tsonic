@@ -21,7 +21,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "../../platform/co
 import { BodyList } from "../rows/body-list.js";
 import type { Entry } from "../rows/boundary.js";
 import { Operands } from "../rows/operands.js";
-import { releasedElement } from "./releasing.js";
+import { releasedElement } from "../types/type-contents.js";
 import { written } from "../rows/order.js";
 import type { Program } from "../rows/program.js";
 

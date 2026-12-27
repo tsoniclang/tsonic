@@ -7,11 +7,13 @@ import { BodyList } from "../../rows/body-list.js";
 import { Entry } from "../../rows/boundary.js";
 import type { Program } from "../../rows/program.js";
 import { TypeContents } from "../../types/type-contents.js";
-import { TypeNames } from "../type-names.js";
-import { collectDemand, type Demand, DemandIndex, SelectedKernels } from "./demand.js";
+import { TypeNames } from "../../types/type-names.js";
+import { type Demand, DemandIndex } from "../../rows/demand.js";
+import { collectDemand, SelectedKernels } from "./demand.js";
 
 export type { Entry } from "../../rows/boundary.js";
-export type { Demand, Subject, Source, SelectedKernels } from "./demand.js";
+export type { Demand, Subject, Source } from "../../rows/demand.js";
+export type { SelectedKernels } from "./demand.js";
 
 export class ById implements ImplicitlyCopyable {
     readonly entry: Id<Entry>;

@@ -18,13 +18,12 @@ import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, t
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Selection } from "./selection/selection.js";
-import type { DemandIndex } from "./selection/demand.js";
+import type { DemandIndex } from "../rows/demand.js";
 import { BodyList } from "../rows/body-list.js";
 import { Operands } from "../rows/operands.js";
-import { releasedElement } from "./releasing.js";
-import { Outside } from "./outside.js";
+import { Outside } from "../types/outside.js";
 import type { Program } from "../rows/program.js";
-import { TypeContents } from "../types/type-contents.js";
+import { releasedElement, TypeContents } from "../types/type-contents.js";
 
 // The numbers of the nodes: first the bodies, then for each type its release and the call of a function value, then the
 // constants, the external functions and the requirements of the interfaces.

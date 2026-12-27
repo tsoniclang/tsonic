@@ -1,21 +1,10 @@
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, type uint32 } from "../../platform/core.js";
-import { type Call, elementUse } from "../../core/operations/call.js";
-import type { Types } from "../../types/formation/formation.js";
-import { insideAt } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import type { TypeContents } from "../types/type-contents.js";
 import type { Selection } from "./selection/selection.js";
-
-// The call itself releases these values, even when it only borrows the collection.
-export function releasedElement(types: Types, call: Call): TypeId | null {
-    const target = elementUse(call.target);
-    if (target === null || !target.operation.effect.elements.releases) return null;
-    const at = insideAt(types.kind(target.type));
-    return at === null ? null : types.argument(target.type, at);
-}
 
 // The writer adds physical work. Only the published ownership edges
 // propagate that work. No writer mark can affect failure or recursion.

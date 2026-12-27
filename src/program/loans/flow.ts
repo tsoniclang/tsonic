@@ -2,7 +2,7 @@ import { Graph } from "../../base/order/graph.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
-import type { DemandIndex } from "../targets/selection/demand.js";
+import type { DemandIndex } from "../rows/demand.js";
 import { TypeContents } from "../types/type-contents.js";
 import { BodyList } from "../rows/body-list.js";
 import { LoanNodes } from "./nodes.js";

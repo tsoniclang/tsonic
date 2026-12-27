@@ -1,6 +1,5 @@
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
-import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { Application } from "../../../core/bodies/function.js";
@@ -9,12 +8,10 @@ import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
 import { Yield } from "../../../core/operations/control.js";
-import type { Operation, OperationId } from "../../../core/operations/operation.js";
+import type { Operation } from "../../../core/operations/operation.js";
 import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
-import type { ClosureId, ClosureKey, DeliveryId, DeliveryKey, ExternalId, ExternalKey,
-    InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
+import type { ClosureId, ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
 import { Cleanup, partType } from "../../../core/storage/layout.js";
-import type { Origin } from "../../../core/storage/origin.js";
 import type { Place } from "../../../core/storage/place.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { Slot } from "../../../core/storage/slot.js";
@@ -24,60 +21,12 @@ import type { ModuleId } from "../../../source/project.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
+import { Demand, Source, type Subject, UseSite } from "../../rows/demand.js";
 import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import { Operands } from "../../rows/operands.js";
 import { written } from "../../rows/order.js";
 import type { Program } from "../../rows/program.js";
-import type { TypeContents } from "../../types/type-contents.js";
-import { releasedElement } from "../releasing.js";
-
-export type Subject = TypeId | InstanceId | ClosureId | ExternalId | DeliveryId | ModuleConstantId | ConstantId | Id<ExportedAlias>;
-
-export class Source implements ImplicitlyCopyable {
-    readonly origin: Origin;
-    readonly position: uint32;
-
-    constructor(origin: Origin, position: uint32) {
-        this.origin = origin;
-        this.position = position;
-    }
-}
-
-export class UseSite implements ImplicitlyCopyable {
-    readonly origin: Origin;
-    readonly home: ModuleId;
-    readonly source: Source | null;
-    readonly body: uint32 | null;
-    readonly operation: OperationId | null;
-
-    constructor(origin: Origin, home: ModuleId, source: Source | null, body: uint32 | null, operation: OperationId | null) {
-        this.origin = origin;
-        this.home = home;
-        this.source = source;
-        this.body = body;
-        this.operation = operation;
-    }
-}
-
-export class Demand implements ImplicitlyCopyable {
-    readonly subject: Subject;
-    readonly reason: string;
-    readonly origin: Origin;
-    readonly home: ModuleId;
-    readonly source: Source | null;
-    readonly body: uint32 | null;
-    readonly operation: OperationId | null;
-
-    constructor(subject: Subject, reason: string, at: UseSite) {
-        this.subject = subject;
-        this.reason = reason;
-        this.origin = at.origin;
-        this.home = at.home;
-        this.source = at.source;
-        this.body = at.body;
-        this.operation = at.operation;
-    }
-}
+import { releasedElement, type TypeContents } from "../../types/type-contents.js";
 
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
@@ -460,41 +409,4 @@ export function collectDemand(program: Program, entries: List<Entry>, bodies: Bo
     discovery.roots(context, entries);
     discovery.kernels(context, kernels);
     return move(rows);
-}
-
-// A dense index of selected rows. Keep body numbers and provider ids in the original program.
-export class DemandIndex {
-    private code: Uint32Vector;
-    private exposed: Uint32Vector;
-    private providers: Uint32Vector;
-    private constants: Uint32Vector;
-    private deliveries: Uint32Vector;
-    private releases: Uint32Vector;
-
-    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>) {
-        this.code = zeros(bodies.count);
-        this.exposed = zeros(bodies.instances);
-        this.providers = zeros(program.externals());
-        this.constants = zeros(program.values());
-        this.deliveries = zeros(program.deliveries());
-        this.releases = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(entries); i += 1) this.exposed.replace(rowAt(entries, i).instance.position, 1);
-        for (let i: uint32 = 0; i < rowCount(demand); i += 1) {
-            const row = rowAt(demand, i);
-            const id = row.subject;
-            if (is<Id<InstanceKey>>(id) && row.reason === "Code") this.code.replace(bodies.instance(id), 1);
-            else if (is<Id<ClosureKey>>(id) && row.reason === "Code") this.code.replace(bodies.closure(id), 1);
-            else if (is<Id<ExternalKey>>(id) && row.reason === "External") this.providers.replace(id.position, 1);
-            else if (is<Id<Constant>>(id)) this.constants.replace(id.position, 1);
-            else if (is<Id<DeliveryKey>>(id)) this.deliveries.replace(id.position, 1);
-            else if (is<Id<TypeRow>>(id) && row.reason === "End") this.releases.replace(id.position, 1);
-        }
-    }
-
-    body(number: uint32): boolean { return this.code.at(number) !== 0; }
-    entry(id: InstanceId): boolean { return this.exposed.at(id.position) !== 0; }
-    external(id: ExternalId): boolean { return this.providers.at(id.position) !== 0; }
-    constant(id: ConstantId): boolean { return this.constants.at(id.position) !== 0; }
-    delivery(id: DeliveryId): boolean { return this.deliveries.at(id.position) !== 0; }
-    release(type: TypeId): boolean { return this.releases.at(type.position) !== 0; }
 }
