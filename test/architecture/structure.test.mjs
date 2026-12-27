@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { listing, rules } from "./rules.ts";
+import { checkAccess } from "./access.mjs";
 
 // The rules are those of the frontend. The installed `@tsonic/host` is a link to its checkout.
 const shared = name => import(new URL("../test/architecture/" + name, import.meta.resolve("@tsonic/host/build")));
@@ -30,7 +31,37 @@ test("a folder imports only from earlier ones, and nothing is declared without a
     const files = new Map();
     for (const path of await filesOf("src")) if (path.endsWith(".ts")) files.set(path.slice(4), await readFile(path, "utf8"));
     checkStructure(rules, files);
+    checkAccess(files, rules.choices);
     assert.deepEqual(unused(files), []);
+});
+
+test("the access rules distinguish safe arguments, raw projections and numeric casts", () => {
+    const check = (file, source) => checkAccess(new Map([["emit/" + file + ".ts", source]]), new Map());
+    const alias = 'import { Address as At } from "../../tree/expression.js";';
+    check("adapters/conversion", alias + "new At(at, false, true)");
+    check("values/place", alias + "new At(at, write, false)");
+    check("values/number", 'new Cast(at, signed ? "i64" : "u64")');
+    for (const [file, source, reason] of [
+        ["adapters/conversion", alias + "new At(at, false, false)", /raw Address/],
+        ["adapters/conversion", alias + "new At(at, false, flag)", /raw Address/],
+        ["values/place", "new Address(at, false, true)", /reference Address/],
+        ["values/number", 'new Cast(at, "*mut u8")', /numeric/],
+        ["values/number", 'new Cast(at, signed ? "i64" : "*const u8")', /numeric/],
+        ["values/number", 'new Method(at, "cast_mut")', /pointer method/],
+        ["types/struct", "tree.markReference(at)", /markReference/],
+        ["operations/map", "tree.bindElement(at)", /bindElement/],
+        ["operations/call", "new Routine(a, b, c, d, new Convention(false, false, true))", /Convention/],
+        ["values/arm", 'new expr.VerifiedAccess(at)', /VerifiedAccess/],
+        ["values/place", 'out.text("unsafe { &raw mut x }")', /pointer spelling/],
+    ]) assert.throws(() => check(file, source), reason);
+});
+
+test("a registered label owner must actually declare the choice", () => {
+    const files = new Map([["tree/a.ts", "export class A {}"]]);
+    checkAccess(files, new Map([["A", "tree/a.ts"]]));
+    for (const row of [["B", "tree/a.ts"], ["A", "tree/absent.ts"]]) {
+        assert.throws(() => checkAccess(files, new Map([row])), /must declare/);
+    }
 });
 
 test("the Rust writer and its public declarations use only the published program", async () => {
