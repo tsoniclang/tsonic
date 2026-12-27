@@ -725,6 +725,8 @@ In a function that acquires `n` owners and can leave after each one, the list of
     const b = open(2);      // a
     const c = open(3);      // b, then the list of the line above
 
+Build the list from its end. Within one body, publish one ActionId for the same release step in the same scope with the same successor, even on different departures. Use the checked step (place, type, guard and plain status), flag changes, waiting and closing context, and operand evidence. If the step can fail, also require the same failure transfer, remaining actions and scope intervals at that cut. A different loan trace or failure transfer is a different fact. Compare these identities before allocating the action or its FailedEnd. Keep the start, interval and destination of each departure. A point supplies the facts above. Its position alone does not distinguish releases. Writers use the published ids.
+
 An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `closed` edge of an operation can leave scopes that its `failed` edge does not leave. A target with `finally` and a target with jumps read the same table.
 
 **Any length.** A chain of any length can be released: the release of a type that can contain itself uses no native stack that grows with the depth. Order, exactly once and errors are those of nested releases. Closing a task or a sequence is a call, so a chain of tasks in which each one waits for the next is as long as the stack allows.
