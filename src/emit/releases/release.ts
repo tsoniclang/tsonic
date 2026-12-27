@@ -6,7 +6,8 @@ import { BuiltInTarget, Call } from "@core/operations/call";
 import type { OperationRow } from "@core/operations/operation";
 import { is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { releasedElement, type Releasing } from "@program/targets/releasing";
+import type { Releasing } from "@program/targets/releasing";
+import { releasedElement } from "@program/types/type-contents";
 
 // A mutation can own the previous element even though it borrows the receiver.
 export function releasedInputs(program: Program, code: Verified, releasing: Releasing): Uint32Vector {

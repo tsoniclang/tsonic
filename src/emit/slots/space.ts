@@ -1,3 +1,4 @@
+import { ByFlag, type Release, type Waiting } from "@core/bodies/release";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import type { PlaceId } from "@core/storage/place";
@@ -7,8 +8,7 @@ import { Begin } from "@core/operations/build";
 import { FieldStep } from "@core/storage/place";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { ByFlag, type Release } from "@core/bodies/release";
-import { Returning, Value, type Waiting } from "@core/bodies/ways";
+import { Returning, Value } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { Slot } from "@core/storage/slot";
 import { is, move, type mut, type uint32 } from "@platform/core";

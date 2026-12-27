@@ -1,7 +1,6 @@
+import { type ActionId, type FlagId, type StartId } from "@core/bodies/release";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ActionId, FlagId } from "@core/bodies/release";
-import type { StartId } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { ScopeId } from "@core/storage/marks";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";

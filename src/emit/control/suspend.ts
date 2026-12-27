@@ -1,9 +1,9 @@
+import { frameError, frameValue, frameRequest, frameExhausted, Possible, type Start as Departure } from "@core/bodies/release";
 import { wayCompleted, wayEnded, wayFailed } from "@core/bodies/edge";
 import type { Block } from "../../tree/block.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type Verified, frameError, frameValue, frameRequest, frameExhausted } from "@core/bodies/verified";
-import { Possible, type Start as Departure } from "@core/bodies/ways";
+import { type Verified } from "@core/bodies/verified";
 import { type OperationId } from "@core/operations/operation";
 import { Call } from "@core/operations/call";
 import { Advance, Await, Background, Produce, Start, Yield } from "@core/operations/control";

@@ -1,5 +1,6 @@
+import { type Start, type WaitingId } from "@core/bodies/release";
 import { IdList } from "@base/identity/list";
-import { ClosingBody, Raising, type Start, type WaitingId } from "@core/bodies/ways";
+import { ClosingBody, Raising } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { Cases, Pause, Resume, type Statement } from "../../tree/statement.js";

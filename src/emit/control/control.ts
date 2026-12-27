@@ -1,3 +1,4 @@
+import { type ActionId, type Context, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Start, Suspend } from "@core/bodies/release";
 import { Advance, Element, Entry, Produce, Scalar } from "@core/operations/control";
 import type { Program } from "@program/rows/program";
 import { pointer } from "../../layout/loan.js";
@@ -5,9 +6,7 @@ import { Address, Builtin, type Expression, Method } from "../../tree/expression
 import { Traversal } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
-import type { ActionId } from "@core/bodies/release";
 import { Edge, type EdgeWay, wayClosed } from "@core/bodies/edge";
-import { type Context, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Start, Suspend } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";

@@ -1,11 +1,11 @@
+import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select, AfterLoop, Caller, CallerError,
+    Closer, Completed, type Context, Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace,
+    ResumeWaiting, type RouteId, Shorten, Start, type StartId, Stop } from "@core/bodies/release";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
-import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select } from "@core/bodies/release";
 import { type Verified, neverFails } from "@core/bodies/verified";
-import { AfterLoop, Caller, CallerError, Closer, Completed, type Context, Finalizer, First, Handler,
-    LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Shorten, Start,
-    type StartId, Stop, Value } from "@core/bodies/ways";
+import { Value } from "@core/bodies/ways";
 import { Yield } from "@core/operations/control";
 import { Edge } from "@core/bodies/edge";
 import type { OperationId } from "@core/operations/operation";

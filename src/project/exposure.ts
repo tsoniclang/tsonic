@@ -4,7 +4,7 @@ import { TextIndex } from "@base/text/text-index";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { TypeNames } from "@program/targets/type-names";
+import type { TypeNames } from "@program/types/public-names";
 import type { TypeId } from "@types/rows/type-rows";
 import { Forms, valueType } from "../emit/types/typing.js";
 import { kindSequence, kindAsyncSequence, kindCallable, kindMap, labelOf } from "@types/domains/domains";
