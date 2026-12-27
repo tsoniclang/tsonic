@@ -261,7 +261,7 @@ A truth value in an `Atomic` is a `UInt8`, because Mojo changes only numbers in 
 
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
-| number, truth value, `null` | written in place | the value |
+| number, truth value, `null` | written in place | the value. If the original supplies a later read, bind the scalar by value. A module constant such as `afterOperation` has no native origin for a `ref` |
 | text | native literal for an immediate value | stable loop storage for a lent constant |
 | array, class, record, union that has only numbers inside | a `comptime` value of the module, in static memory through `global_constant` | a pointer to there (P28) |
 | every other one: a pattern, a list, or one with a text or a list inside | in a block that the loop of the thread keeps | a pointer to there (P28) |
