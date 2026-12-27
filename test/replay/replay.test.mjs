@@ -58,11 +58,35 @@ test("a script finds the module of the first entry, and the names of the modules
         const entries = [entry("module2.mjs", "answer"), entry("module0.mjs", "other"), entry("module2.mjs", "again")];
         writeFileSync("out/manifest.json", JSON.stringify({ target: "js", program: "example", profile: "Node", start: null, exports: entries, bindings: [] }));
         writeFileSync("out/module2.mjs", "export const answer = 42;");
+        writeFileSync("out/module0.mjs", "export const other = 0;");
     `;
     const found = await outcome({ arguments: ["--out", "out", "main.mjs"], files: { "main.mjs": source, "run.mjs": script },
         runs: [{ arguments: ["run.mjs"], environment: {} }] }, command, join(folder, "case" + (count += 1)));
     assert.deepEqual(found.manifest.exports.map(entry => entry.module), ["module0.mjs", "module1.mjs", "module0.mjs"]);
     assert.deepEqual(found.runs, [{ status: 0, output: "42\n", error: null }]);
+});
+
+test("every file in a manifest must exist even without a client", async () => {
+    const manifest = {
+        target: "js", program: "example", profile: "Node", start: "start.mjs",
+        exports: [{ module: "original.mjs", name: "run", types: "original.d.ts" }],
+        bindings: [{ specifier: "../a%20file.mjs" }, { specifier: "node:fs" }, { specifier: "pkg" }],
+    };
+    const files = ["out/start.mjs", "out/original.mjs", "out/original.d.ts", "a file.mjs"];
+    for (const omitted of [null, ...files]) {
+        const source = `
+            import { mkdirSync, writeFileSync } from "node:fs";
+            mkdirSync("out");
+            writeFileSync("out/manifest.json", ${JSON.stringify(JSON.stringify(manifest))});
+            for (const file of ${JSON.stringify(files.filter(file => file !== omitted))}) writeFileSync(file, "");
+        `;
+        const found = await result(source);
+        if (omitted === null) assert.equal(found.result, "accepted");
+        else {
+            const name = omitted.startsWith("out/") ? omitted.slice(4) : "../a%20file.mjs";
+            assert.deepEqual(found, { result: "failed", error: "missing file " + name });
+        }
+    }
 });
 
 test("a refused program has its codes and places in order", async () => {
@@ -74,9 +98,21 @@ test("a refused program has its codes and places in order", async () => {
     });
 });
 
-test("a limit of the frontend has its dimension only", async () => {
-    assert.deepEqual(await result(refusing("The budget for evaluationFrames is exceeded during constant used 256 requested 1 limit 256",
-        "  at main.ts@40")), { result: "limited", dimension: "evaluationFrames" });
+const limit = "The budget for evaluationFrames is exceeded during constant: 256 used, 1 requested, 256 allowed.";
+test("only a complete limit with its own trail is compared by dimension", async () => {
+    const excerpt = ["    in the text of this `code`, at 4:", "    | word", "    |   ^^"];
+    assert.deepEqual(await result(refusing(limit, "  at main.ts:1:41, 255 times", ...excerpt, "  at main.ts:2:51")),
+        { result: "limited", dimension: "evaluationFrames" });
+    const diagnostic = "main.ts:2:5 JS_ASYNC02 explained";
+    assert.deepEqual(await result(refusing(diagnostic, "  related main.ts:1:1", ...excerpt, "  run · main.ts:3:4")),
+        { result: "refused", diagnostics: [{ code: "JS_ASYNC02", place: "main.ts:2:5" }] });
+    for (const extra of ["TypeError: internal", "warning: unexpected", "  warning: unexpected", "    at main", "", excerpt[0]]) {
+        for (const first of [limit, diagnostic]) assert.equal((await result(refusing(first, extra))).result, "failed");
+    }
+    for (const text of [[limit.slice(0, -1)], [limit, diagnostic], [diagnostic, limit], [limit, "  at main.ts:1:41", ...excerpt.slice(0, 2)]]) {
+        assert.equal((await result(refusing(...text))).result, "failed");
+    }
+    assert.equal((await result(accepting + 'console.error("warning");')).result, "failed");
 });
 
 test("a compiler that ends in another way has failed", async () => {

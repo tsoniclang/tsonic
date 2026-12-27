@@ -15,22 +15,41 @@ export function node(folder, words, environment = {}, limit = 15_000) {
     });
 }
 
-// A diagnostic begins with its place and its code. A path alone is no place. The lines that belong to it are indented.
-const line = /^(?:(?<place>\S+:\d+:\d+|\S+@\d+) |\S+\.\w+ | )?(?<code>[A-Z]+(?:_[A-Z]+|\d+))(?: |$)/;
+// Match the lines of command/output/report.ts. Only the final line terminator is optional.
+const lines = text => text.replace(/\n$/, "").split("\n");
+const heading = /^(?:(?<place>\S+:\d+:\d+|\S+@\d+) |\S+\.\w+ |The project | )?(?<code>[A-Z]+(?:_[A-Z]+\d*|\d+)) .+$/;
+const budget = /^The (?:budget|capacity) for (\w+) is exceeded during [^:\n]+: \d+ used, \d+ requested, \d+ allowed\.$/;
 
-// The diagnostics in an error output, or null if it contains anything else.
+// An excerpt follows one specific site. Leave incomplete excerpts unconsumed so the caller rejects them.
+function excerpt(parts, at, indent) {
+    if (!/^in the text of this `code`, at \d+:$/.test(parts[at]?.slice(indent.length)) || !parts[at].startsWith(indent)) return at;
+    const prefix = indent + "| ";
+    if (!parts[at + 1]?.startsWith(prefix) || !parts[at + 2]?.startsWith(prefix)) return at;
+    return /^ *\^+$/.test(parts[at + 2].slice(prefix.length)) ? at + 3 : at;
+}
+
 export function diagnostics(text) {
-    const rows = [];
-    for (const part of text.trimEnd().split("\n")) {
-        const found = part.match(line)?.groups;
-        if (found) rows.push({ code: found.code, place: found.place ?? null });
-        else if (rows.length === 0 || !part.startsWith("  ")) return null;
+    const parts = lines(text), rows = [];
+    for (let i = 0; i < parts.length;) {
+        const found = parts[i++].match(heading)?.groups;
+        if (!found) return null;
+        rows.push({ code: found.code, place: found.place ?? null });
+        i = excerpt(parts, i, "  ");
+        while (/^  related \S+$/.test(parts[i])) i = excerpt(parts, i + 1, "    ");
+        while (/^  (?:… and \d+ more|\S.* · \S+)$/.test(parts[i])) i += 1;
     }
     return rows;
 }
 
-// The dimension of the limit that an error output reports, or null.
-export function dimension(text) { return text.match(/^The \S+ for (\S+) /)?.[1] ?? null; }
+export function dimension(text) {
+    const parts = lines(text), found = parts[0].match(budget);
+    if (!found) return null;
+    for (let i = 1; i < parts.length;) {
+        if (!/^  at \S+(?:, \d+ times)?$/.test(parts[i])) return null;
+        i = excerpt(parts, i + 1, "    ");
+    }
+    return found[1];
+}
 
 // The line of an error output that names an error. The others have paths and positions in the output.
 export function named(text) { return text.match(/^\S*Error\b.*$/m)?.[0] ?? null; }

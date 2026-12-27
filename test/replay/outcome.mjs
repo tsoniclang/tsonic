@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { diagnostics, dimension, named, node } from "./command.mjs";
 
 const failed = error => ({ result: "failed", error });
@@ -10,6 +11,25 @@ async function manifest(folder) {
     } catch {
         return null;
     }
+}
+
+// Check original names before renumbering. Native imports are URL specifiers relative to the output.
+async function missing(folder, written) {
+    const out = join(folder, "out"), base = pathToFileURL(join(out, "manifest.json"));
+    const files = new Map();
+    if (written.start !== null) files.set(written.start, join(out, written.start));
+    for (const { module, types } of written.exports) {
+        files.set(module, join(out, module));
+        if (types != null) files.set(types, join(out, types));
+    }
+    for (const { specifier } of written.bindings) {
+        if (specifier.startsWith("./") || specifier.startsWith("../")) files.set(specifier, new URL(specifier, base));
+    }
+    for (const [name, path] of files) {
+        const entry = await stat(path).catch(() => null);
+        if (!entry?.isFile()) return name;
+    }
+    return null;
 }
 
 // The names of the output modules are free. They are numbered here in the order in which the entries name them.
@@ -43,13 +63,17 @@ export async function outcome({ arguments: words, files, runs }, command, folder
     await store(folder, files);
     const { status, error } = await node(folder, [command, ...words], {}, 60_000);
     if (status === 1) {
-        const limit = dimension(error), rows = diagnostics(error);
+        const limit = dimension(error);
         if (limit !== null) return { result: "limited", dimension: limit };
+        const rows = diagnostics(error);
         return rows === null ? failed(named(error) ?? error.trim()) : { result: "refused", diagnostics: rows };
     }
     if (status !== 0) return failed(status === null ? "ended by a signal or the time limit" : "status " + status);
+    if (error !== "") return failed(error.trim());
     const written = await manifest(folder);
     if (written === null) return failed("no manifest");
+    const absent = await missing(folder, written);
+    if (absent !== null) return failed("missing file " + absent);
     await store(folder, resolved(files, written.exports));
     const rows = [];
     for (const { arguments: script, environment } of runs) {
