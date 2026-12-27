@@ -6,9 +6,9 @@ import { Arm } from "../../../src/core/bodies/verified.js";
 import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Id } from "../../../src/base/identity/id.js";
-import type { OperationRow } from "../../../src/core/operations/operation.js";
+import { OperationRow } from "../../../src/core/operations/operation.js";
 import { Facts, neverFails, type Verified } from "../../../src/core/bodies/verified.js";
-import { is, type borrow, type uint32 } from "../../../src/platform/core.js";
+import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import { nesting, ordered, late, Site } from "../../../src/program/reads/nesting.js";
 import { fillPrefixes } from "../../../src/verify/places/prefixes.js";
 import { ticketProgram } from "../../program/ownership/ticket.tsonic.js";
@@ -75,7 +75,7 @@ export function constructionTrace(program: Program): string {
     return finishText(result);
 }
 
-import type { Slot } from "../../../src/core/storage/slot.js";
+import { InputSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { Possible, Replace } from "../../../src/core/bodies/ways.js";
 import { FirstStore, Occupied } from "../../../src/core/bodies/release.js";
 
@@ -101,4 +101,65 @@ export function stores(program: Program): string {
         }
     }
     return finishText(result);
+}
+
+import { IdList } from "../../../src/base/identity/list.js";
+import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
+import { Place, type Step } from "../../../src/core/storage/place.js";
+import { Run } from "../../../src/core/storage/run.js";
+import { ownedPassing } from "../../../src/types/rows/type-rows.js";
+import { askRight, Course } from "../../../src/verify/effects/course.js";
+import { Effects } from "../../../src/verify/effects/effects.js";
+import { compareParent } from "../../../src/verify/places/demands.js";
+import { solveComparisons } from "../../../src/verify/places/overlap.js";
+import { Records } from "../../../src/verify/places/records.js";
+import { verifyComparisons } from "../../../src/verify/state/evidence.js";
+import { afterOperation, beforeOperation, completedRoute, enteringBody } from "../../../src/verify/state/recording.js";
+import { addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
+
+function copiedInputs(size: uint32): Body {
+    let rows = new BodyRows();
+    rows.scopes.add(new ScopeMark());
+    let slots = new IdList<Slot>();
+    let ids = new IdList<OperationRow>();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const slot = rows.slots.add(new Slot(new InputSlot(i), typeAt(0), ownedPassing, null, rootScope()));
+        slots.append(slot);
+        rows.places.add(new Place(slot, new Run<Step>(0, 0), typeAt(0)));
+    }
+    for (let i: uint32 = 0; i < size; i += 1) {
+        const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, rootScope()));
+        ids.append(rows.operations.add(new OperationRow(at(i), new Copy(result, new Id<Place>(i % 2)))));
+    }
+    const block = rows.block(ids);
+    const inputs = rows.pool.run(slots);
+    return new Body(move(rows), inputs, new Run<Slot>(0, 0), null, block);
+}
+
+// At the last point each even copy came from input zero, each odd copy
+// from one. No other copy in the intervening suffix can change the pair.
+export function copyComparisons(size: uint32): uint32 {
+    const body = copiedInputs(size);
+    let types = new Types();
+    addType(types, "nothing", false, "");
+    const evidence = new Answers("", types, "");
+    const effects = new Effects(0);
+    const course = new Course(body, effects, evidence, askRight);
+    let records = new Records(body, evidence, true);
+    let point = records.points.point(0, enteringBody, 0);
+    for (let i: uint32 = 0; i < size; i += 1) {
+        const before = records.points.point(i, beforeOperation, 0);
+        records.points.edge(point, before, completedRoute, null);
+        point = records.points.point(i, afterOperation, 0);
+        records.points.edge(before, point, completedRoute, null);
+    }
+    for (let i: uint32 = 0; i < size; i += 1) records.comparisons.ask(point, i + 2, 1, compareParent);
+    solveComparisons(course, records);
+    verifyComparisons(records.points, records.comparisons);
+    for (let i: uint32 = 0; i < size; i += 1) {
+        const id = records.comparisons.request(point, i + 2, 1, compareParent);
+        if (!records.comparisons.paired(id, i % 2, 1) || records.comparisons.paired(id, 1 - i % 2, 1)) return 0;
+    }
+    return records.comparisons.count();
 }

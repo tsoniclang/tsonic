@@ -1,12 +1,12 @@
 import { Id } from "../../base/identity/id.js";
-import { zeros, type Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { zeros, Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { IdList } from "../../base/identity/list.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { type OperationInputs, partSlots, resultOf } from "../../core/bodies/inputs.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { Call } from "../../core/operations/call.js";
 import { FieldStep, PayloadStep, type Place, type Step } from "../../core/storage/place.js";
-import { rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { inputOf } from "../effects/course.js";
 import type { Ledger } from "./access.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
@@ -207,71 +207,6 @@ function incoming(rows: BodyRows, by: OperationId, op: Operation, slot: uint32):
     return fresh;
 }
 
-// One actual pair of operands. If a side is new, the other side alone
-// is required before the operation. Never combine two solved may sets.
-function transfer(records: mut<Records>, id: RequestId, edge: uint32, left: Source, right: Source): void {
-    if (left.fixed === null && right.fixed === null) {
-        records.before(id, edge, left.slot, right.slot);
-        return;
-    }
-    if (left.fixed !== null && right.fixed !== null) {
-        records.comparisons.seed(id, edge);
-        records.comparisons.offer(id, left.fixed, right.fixed);
-        return;
-    }
-    const slot = left.fixed === null ? left.slot : right.slot;
-    const from = records.points.from(edge);
-    const kind = records.comparisons.at(id.position).kind;
-    const source = kind.number === compareTransfer.number ? compareParent : kind;
-    const premise = records.comparisons.ask(from, slot, slot, source);
-    records.comparisons.rename(id, edge, premise, left.fixed, right.fixed);
-}
-
-// A field installation preserves other positions. A transfer of a carrier
-// can therefore compare the new field to a previous field on the same edge.
-function install(records: mut<Records>, id: RequestId, edge: uint32, op: Write, by: OperationId): void {
-    const rows: borrow<BodyRows> = records.body.rows;
-    const request = records.comparisons.at(id.position);
-    const left = incoming(rows, by, op, request.left);
-    const right = incoming(rows, by, op, request.right);
-    const place = rows.places.at(op.place);
-    const root = place.root;
-    const partial = place.steps.count !== 0 && is<Id<Slot>>(root);
-    transfer(records, id, edge, left, right);
-    if (!partial || !is<Id<Slot>>(root)) return;
-    const original = new Source(root.position, null);
-    if (request.left === root.position) transfer(records, id, edge, original, right);
-    if (request.right === root.position) transfer(records, id, edge, left, original);
-    if (request.left === root.position && request.right === root.position) transfer(records, id, edge, original, original);
-}
-
-// Each constituent of a construction comes from this particular input
-// list. A closure takes all its captures together, in written order.
-function build(records: mut<Records>, inputs: OperationInputs, id: RequestId, edge: uint32, by: OperationId): void {
-    const request = records.comparisons.at(id.position);
-    const op = records.body.rows.operations.at(by).operation;
-    const result = resultOf(op);
-    if (result === null) throw new Error("Construction without a result");
-    const run = inputs.of(by);
-    if (run.count() === 0) {
-        const left = incoming(records.body.rows, by, op, request.left);
-        const right = incoming(records.body.rows, by, op, request.right);
-        transfer(records, id, edge, left, right);
-        return;
-    }
-    const first = request.left === result.position;
-    const second = request.right === result.position;
-    const width: uint32 = first ? run.count() : 1;
-    const height: uint32 = second ? run.count() : 1;
-    for (let i: uint32 = 0; i < width; i += 1) {
-        const left = first ? run.at(i).slot.position : request.left;
-        for (let j: uint32 = 0; j < height; j += 1) {
-            const right = second ? run.at(j).slot.position : request.right;
-            records.before(id, edge, left, right);
-        }
-    }
-}
-
 function definition(points: Points, edge: uint32): OperationId | null {
     const from = points.from(edge);
     const destination = points.phase(points.to(edge));
@@ -282,45 +217,175 @@ function definition(points: Points, edge: uint32): OperationId | null {
     return new Id<OperationRow>(points.site(from));
 }
 
-function predecessor(records: mut<Records>, inputs: OperationInputs, id: RequestId, edge: uint32): void {
-    const request = records.comparisons.at(id.position);
-    if (records.points.phase(records.points.from(edge)) === enteringBody) {
-        records.comparisons.seed(id, edge);
-        records.comparisons.offer(id, request.left, request.right);
-        return;
+// Index the straight intervals of the reached graph, not the order of
+// operation allocation. An interval has one predecessor at each step.
+// A gap in point numbers is always a boundary, even on a straight path.
+class Transfers {
+    private readonly starts: Uint32Vector;
+    private readonly definitions: List<Uint32Vector>;
+
+    constructor(rows: BodyRows, points: Points) {
+        let starts = zeros(points.count());
+        let definitions = createList<Uint32Vector>();
+        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) appendRow(definitions, new Uint32Vector(0xffff_ffff));
+        for (let i: uint32 = 0; i < points.count(); i += 1) {
+            starts.replace(i, i);
+            if (i === 0 || points.incoming(i) !== 1) continue;
+            const edge = points.predecessor(i, 0);
+            const from = points.from(edge);
+            if (from !== i - 1 || points.frame(i) !== points.frame(from) || points.mate(edge) !== null) continue;
+            if (points.phase(from) === enteringBody || points.route(edge) !== completedRoute) continue;
+            const start = starts.at(from);
+            starts.replace(i, start);
+            const by = definition(points, edge);
+            if (by === null) continue;
+            const op = rows.operations.at(by).operation;
+            if (is<Parts>(op)) {
+                const slots = partSlots(rows, op);
+                for (let j: uint32 = 0; j < slots.count(); j += 1) editRow(definitions, slots.at(j).position).append(i);
+            } else if (is<Write>(op)) {
+                const root = rows.places.at(op.place).root;
+                if (is<Id<Slot>>(root)) editRow(definitions, root.position).append(i);
+            } else {
+                const slot = resultOf(op);
+                if (slot !== null) editRow(definitions, slot.position).append(i);
+            }
+        }
+        this.starts = move(starts);
+        this.definitions = move(definitions);
     }
-    const by = definition(records.points, edge);
-    if (by === null) {
-        records.before(id, edge, request.left, request.right);
-        return;
+
+    private last(slot: uint32, point: uint32): uint32 {
+        const list: borrow<Uint32Vector> = rowAt(this.definitions, slot);
+        if (list.count() === 0 || list.at(0) > point) return 0;
+        return list.at(list.last(point));
     }
-    const op = records.body.rows.operations.at(by).operation;
-    // Both positions arise on this one execution. Its checked return
-    // proves compatibility before the signature merges their origins.
-    if (request.kind.number === compareTransfer.number && is<Call>(op) && is<Id<InstanceKey>>(op.target)) {
-        const result = op.result;
-        if (result !== null && request.left === result.position && request.right === result.position) {
-            records.comparisons.exclude(id, edge, by.position);
+
+    private prior(point: uint32, left: uint32, right: uint32): uint32 {
+        const first = this.starts.at(point);
+        if (first === point) return point;
+        const a = this.last(left, point);
+        const b = left === right ? a : this.last(right, point);
+        const latest = a > b ? a : b;
+        return latest > first ? latest : first;
+    }
+
+    private before(records: mut<Records>, id: RequestId, edge: uint32, left: uint32, right: uint32): void {
+        const request = records.comparisons.at(id.position);
+        if (records.points.to(edge) !== request.point) throw new Error("Mismatched comparison predecessor");
+        const from = this.prior(records.points.from(edge), left, right);
+        // A split cannot inherit an intact return, even if both inputs
+        // later trace to the same call in a loop.
+        const split = request.kind.number === compareTransfer.number && left !== right;
+        const premise = records.comparisons.ask(from, left, right, split ? compareParent : request.kind);
+        records.comparisons.require(id, edge, premise);
+    }
+
+    // One actual pair of operands. If a side is new, the other side alone
+    // is required before the operation. Never combine two solved may sets.
+    private transfer(records: mut<Records>, id: RequestId, edge: uint32, left: Source, right: Source): void {
+        if (left.fixed === null && right.fixed === null) {
+            this.before(records, id, edge, left.slot, right.slot);
             return;
         }
-    }
-    // A carrier borrowed for a call offers its fields. Compare the two
-    // carried positions in the source, not two copies of the outer grant.
-    if (is<Borrow>(op) && request.kind.number === compareTransfer.number) {
-        const root = records.body.rows.places.at(op.place).root;
-        if (is<Id<Slot>>(root)) {
-            const left = request.left === op.result.position ? root.position : request.left;
-            const right = request.right === op.result.position ? root.position : request.right;
-            records.before(id, edge, left, right);
+        if (left.fixed !== null && right.fixed !== null) {
+            records.comparisons.seed(id, edge);
+            records.comparisons.offer(id, left.fixed, right.fixed);
             return;
         }
+        const slot = left.fixed === null ? left.slot : right.slot;
+        const from = this.prior(records.points.from(edge), slot, slot);
+        const kind = records.comparisons.at(id.position).kind;
+        const source = kind.number === compareTransfer.number ? compareParent : kind;
+        const premise = records.comparisons.ask(from, slot, slot, source);
+        records.comparisons.rename(id, edge, premise, left.fixed, right.fixed);
     }
-    if (is<Write>(op)) install(records, id, edge, op, by);
-    else if (is<ArrayBuild | ClosureBuild>(op)) build(records, inputs, id, edge, by);
-    else {
-        const left = incoming(records.body.rows, by, op, request.left);
-        const right = incoming(records.body.rows, by, op, request.right);
-        transfer(records, id, edge, left, right);
+
+    // A field installation preserves other positions. A transfer of a carrier
+    // can therefore compare the new field to a previous field on the same edge.
+    private install(records: mut<Records>, id: RequestId, edge: uint32, op: Write, by: OperationId): void {
+        const rows: borrow<BodyRows> = records.body.rows;
+        const request = records.comparisons.at(id.position);
+        const left = incoming(rows, by, op, request.left);
+        const right = incoming(rows, by, op, request.right);
+        const place = rows.places.at(op.place);
+        const root = place.root;
+        const partial = place.steps.count !== 0 && is<Id<Slot>>(root);
+        this.transfer(records, id, edge, left, right);
+        if (!partial || !is<Id<Slot>>(root)) return;
+        const original = new Source(root.position, null);
+        if (request.left === root.position) this.transfer(records, id, edge, original, right);
+        if (request.right === root.position) this.transfer(records, id, edge, left, original);
+        if (request.left === root.position && request.right === root.position) this.transfer(records, id, edge, original, original);
+    }
+
+    // Each constituent of a construction comes from this particular input
+    // list. A closure takes all its captures together, in written order.
+    private build(records: mut<Records>, inputs: OperationInputs, id: RequestId, edge: uint32, by: OperationId): void {
+        const request = records.comparisons.at(id.position);
+        const op = records.body.rows.operations.at(by).operation;
+        const result = resultOf(op);
+        if (result === null) throw new Error("Construction without a result");
+        const run = inputs.of(by);
+        if (run.count() === 0) {
+            const left = incoming(records.body.rows, by, op, request.left);
+            const right = incoming(records.body.rows, by, op, request.right);
+            this.transfer(records, id, edge, left, right);
+            return;
+        }
+        const first = request.left === result.position;
+        const second = request.right === result.position;
+        const width: uint32 = first ? run.count() : 1;
+        const height: uint32 = second ? run.count() : 1;
+        for (let i: uint32 = 0; i < width; i += 1) {
+            const left = first ? run.at(i).slot.position : request.left;
+            for (let j: uint32 = 0; j < height; j += 1) {
+                const right = second ? run.at(j).slot.position : request.right;
+                this.before(records, id, edge, left, right);
+            }
+        }
+    }
+
+    predecessor(records: mut<Records>, inputs: OperationInputs, id: RequestId, edge: uint32): void {
+        const request = records.comparisons.at(id.position);
+        if (records.points.phase(records.points.from(edge)) === enteringBody) {
+            records.comparisons.seed(id, edge);
+            records.comparisons.offer(id, request.left, request.right);
+            return;
+        }
+        const by = definition(records.points, edge);
+        if (by === null) {
+            this.before(records, id, edge, request.left, request.right);
+            return;
+        }
+        const op = records.body.rows.operations.at(by).operation;
+        // Both positions arise on this one execution. Its checked return
+        // proves compatibility before the signature merges their origins.
+        if (request.kind.number === compareTransfer.number && is<Call>(op) && is<Id<InstanceKey>>(op.target)) {
+            const result = op.result;
+            if (result !== null && request.left === result.position && request.right === result.position) {
+                records.comparisons.exclude(id, edge, by.position);
+                return;
+            }
+        }
+        // A carrier borrowed for a call offers its fields. Compare the two
+        // carried positions in the source, not two copies of the outer grant.
+        if (is<Borrow>(op) && request.kind.number === compareTransfer.number) {
+            const root = records.body.rows.places.at(op.place).root;
+            if (is<Id<Slot>>(root)) {
+                const left = request.left === op.result.position ? root.position : request.left;
+                const right = request.right === op.result.position ? root.position : request.right;
+                this.before(records, id, edge, left, right);
+                return;
+            }
+        }
+        if (is<Write>(op)) this.install(records, id, edge, op, by);
+        else if (is<ArrayBuild | ClosureBuild>(op)) this.build(records, inputs, id, edge, by);
+        else {
+            const left = incoming(records.body.rows, by, op, request.left);
+            const right = incoming(records.body.rows, by, op, request.right);
+            this.transfer(records, id, edge, left, right);
+        }
     }
 }
 
@@ -376,6 +441,7 @@ class Reservations {
 export function solveComparisons(course: Course, records: mut<Records>): void {
     const count = records.comparisons.count();
     if (count === 0) return;
+    const transfers = new Transfers(records.body.rows, records.points);
     const reservations = new Reservations(records.body.rows, records.points);
     for (let i: uint32 = 0; i < count; i += 1) {
         const request = records.comparisons.at(i);
@@ -385,7 +451,7 @@ export function solveComparisons(course: Course, records: mut<Records>): void {
         const point = records.comparisons.pointAt(i);
         for (let j: uint32 = 0; j < records.points.incoming(point); j += 1) {
             const edge = records.points.predecessor(point, j);
-            predecessor(records, course.inputs, new Id<Request>(i), edge);
+            transfers.predecessor(records, course.inputs, new Id<Request>(i), edge);
         }
     }
     if (!records.comparisons.solve()) throw new Error("No grounded comparison answer");

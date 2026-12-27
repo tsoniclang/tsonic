@@ -94,3 +94,11 @@ test("only a supplying read of an unchanged destination can give storage at Repl
     }
     assert.deepEqual(failures, []);
 });
+
+test("straight copies settle only the requested pairs and their defining transfers", async () => {
+    const api = await compileClient("test/verify/random/placement.tsonic.ts");
+    for (const width of [16, 32, 64]) {
+        const count = api.copyComparisons(width);
+        assert.ok(count >= width && count <= 2 * width + 2, JSON.stringify({ width, count }));
+    }
+});
