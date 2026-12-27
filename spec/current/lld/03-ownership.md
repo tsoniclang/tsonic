@@ -37,12 +37,13 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/state/inside | The places that a loan from a call can refer to, and the cells in them | Which types fit |
 | verify/state/entries | One thing that a loan depends on: a region, the access and the way to it. The set of places reached by these ways and how to add a distinct end | How they are stored |
 | verify/state/supports | Cells, entries and supports, each stored once | What an operation does |
-| verify/places/access | The regions that a place reaches, and the loans that an access breaks | Findings |
+| verify/places/access | The ledger of loans, reverse dependencies and the regions a place reaches | Deciding conflicts or making findings |
+| verify/places/conflicts | Invalidate grants for an access, a scope end or a suspension. Charge matching input crossings when a holder is needed | Path construction and findings |
 | verify/places/pins | What a pin ends, and how it holds its place | Accesses, findings |
 | verify/state/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
-| verify/places/uses | Whether a loan can be used, and which loan is the cause | Findings |
+| verify/places/uses | Trace the grants used by an operand, whether a loan can be used, and which loan is the cause | Findings |
 | verify/places/limits | Inclusive last uses of a reaching grant on each matched path, in terms of published starts | Deciding whether a loan is usable |
-| verify/places/chains | Materialize the supplying supports, projections and required parents of an observed use | Changing loan state |
+| verify/places/chains | Store observed uses and materialize their supplying supports, projections and required parents | Changing loan state |
 | verify/places/prefixes | Construction links and proof of an unchanged exclusive destination up to Replace (part 0) | native storage uniqueness |
 | verify/obligations/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
 | verify/obligations/installing | Puts the loans of a value into the cells of the place that gets it | What an operation does |
