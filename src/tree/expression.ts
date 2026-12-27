@@ -267,7 +267,6 @@ export class TextCall {
 }
 
 export class MemberCall {
-    lookup: uint32 | null;
     readonly receiver: Reference;
     tags: uint32[];
     readonly method: string;
@@ -275,7 +274,6 @@ export class MemberCall {
     optional: Type | null;
     constructor(receiver: owned<Reference>, method: string) {
         this.receiver = move(receiver);
-        this.lookup = null;
         this.tags = [];
         this.method = method;
         this.arguments = [];

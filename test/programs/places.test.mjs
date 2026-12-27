@@ -101,7 +101,7 @@ test("map updates preserve order and removed keys reenter at the end", () => {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const code = moduleSource(cwd);
-    assert.match(code, /uint (link\d+) = 0;[\s\S]*?\.Get\([^,]+, out \1\)[\s\S]*?\.Put\([^;]+, \1\);/);
+    assert.doesNotMatch(code, /uint link\d+|\.Get\([^;]+, out /);
     assert.match(code, /\.TryNextLive\(ref scan/);
     assert.match(code, /\.TryNextScalar\(ref scan/);
     assert.match(code, /uint extent\d+ = v\d+\.Count\(\)/);

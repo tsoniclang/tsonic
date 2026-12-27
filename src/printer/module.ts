@@ -128,7 +128,6 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.fallible) lines.add("        Fault? releaseError = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
-    for (const type of row.lookups) lines.add(`        uint link${type} = 0;`);
     let targets = new Set<string>();
     for (const item of row.statements) {
         if (is<Goto>(item)) targets.add(label(item.target));

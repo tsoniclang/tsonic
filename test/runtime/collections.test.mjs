@@ -19,6 +19,7 @@ struct Key : KeyPolicy<int>
 struct Value : Items<int>
 {
     public static bool Releases => true;
+    public static int Copy(int value) => value;
     public static void End(ref int value)
     {
         int id = value;
@@ -66,10 +67,10 @@ class Probe
         inspect = () => {
             if (table.ValueAt(id) != 0 || table.KeyAt(id) != 1) throw new Exception("installed early");
         };
+        if (table.Get(known ? 1 : 9) != (known ? 3 : (int?)null)) throw new Exception("wrong entry");
         lookups = 0;
         try {
-            if (known) table.Put(11, 5, id);
-            else table.Put(11, 5);
+            table.Put(11, 5);
             throw new Exception("missed failure");
         }
         catch (Fault e) when (e.Message == "3") {}
@@ -267,4 +268,37 @@ test("unpacking a text list frees the unnamed remainder once before returning th
     run(formatted, header + unpack, {
         "storage/TextBlock.cs": ["Allocation.Free(block);", "{ ++Probe.Frees; Allocation.Free(block); }"],
     });
+});
+
+test("readers of one table keep independent entry numbers", () => {
+    run(files, header + `
+class Probe
+{
+    static MapBlock<int,int,Counted,PlainItems<int>> map;
+    struct Counted : KeyPolicy<int>
+    {
+        [ThreadStatic] public static int calls;
+        public static uint Hash(int key) { ++calls; return (uint)key; }
+        public static bool Equal(int a, int b) => a == b;
+        public static void End(ref int key) {}
+    }
+
+    static void Main()
+    {
+        for (int i = 0; i < 64; i++) map.Put(i, i + 1);
+        if (map.Get(1) != 2) throw new Exception();
+        var reader = new System.Threading.Thread(() => {
+            for (int i = 0; i < 40000; i++)
+                if (map.Get(i % 64) != i % 64 + 1) throw new Exception();
+        });
+        reader.Start();
+        for (int i = 0; i < 40000; i++)
+            if (map.Get(1) != 2) throw new Exception();
+        reader.Join();
+        Counted.calls = 0;
+        map.Put(1, 8);
+        if (Counted.calls != 0 || map.Get(1) != 8) throw new Exception();
+        map.End();
+    }
+}`);
 });

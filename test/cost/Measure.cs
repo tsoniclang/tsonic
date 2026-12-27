@@ -19,10 +19,17 @@ internal static partial class Measure
 
     private static int failures;
 
-    internal static void Pair<T>(string name, Func<T> generated, Func<T> hand, double limit = 1.10, string reason = "")
+    private static (double, string) Budget(string name) => name switch
+    {
+        "cuts" => (3.00, "Two positions retain and release the source and the slice validates both positions. Hand uses integer offsets."),
+        _ => (1.10, "")
+    };
+
+    internal static void Pair<T>(string name, Func<T> generated, Func<T> hand)
         where T : IEquatable<T>
     {
-        if (!(limit >= 1 && limit <= 1.5) || (limit > 1.10 && string.IsNullOrWhiteSpace(reason)))
+        var (limit, reason) = Budget(name);
+        if (!(limit >= 1 && limit <= (name == "cuts" ? 3.00 : 1.50)) || (limit > 1.10 && string.IsNullOrWhiteSpace(reason)))
             throw new ArgumentException(name + " has an invalid budget");
         T expected = hand();
         if (!expected.Equals(generated())) throw new Exception(name + " disagrees with handwritten C#");

@@ -23,7 +23,7 @@ import { Reference, Invoke, TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 
-export function call(shapes: Shapes, rows: Body, operation: Call, routine: mut<Routine>, choices: Alternatives): Assign | null {
+export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
     const program: borrow<Program> = shapes.program;
     const target = operation.target;
     if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target);
@@ -40,7 +40,7 @@ export function call(shapes: Shapes, rows: Body, operation: Call, routine: mut<R
         if (text !== null) return move(text);
         const list = listCall(shapes, rows, operation, target.operation);
         if (list !== null) return move(list);
-        return mapCall(shapes, rows, operation, target, routine.lookups);
+        return mapCall(shapes, rows, operation, target);
     }
     if (is<SlotTarget>(target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));

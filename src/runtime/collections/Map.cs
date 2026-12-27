@@ -1,7 +1,15 @@
 #nullable enable
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
+
+// One advisory number per thread. Readers never write the table.
+// The number can come from a different map, including a different key type.
+internal static class MapRead
+{
+    [ThreadStatic] internal static uint Last;
+}
 
 // One-based links leave zero for a miss, including at the largest uint count.
 // Entry storage is in insertion order.
@@ -111,6 +119,7 @@ internal struct MapBlock<K, V, Policy, Values>
     // Scale the full 32-bit hash to the bucket range, including non-power-of-two reserves.
     private readonly uint Bucket(uint hash) => (uint)(((ulong)hash * capacity) >> 32);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private readonly uint Search(K key, uint hash)
     {
         if (count == 0) return 0;
@@ -138,12 +147,8 @@ internal struct MapBlock<K, V, Policy, Values>
 
     internal readonly V? Get(K key)
     {
-        return Get(key, out _);
-    }
-
-    internal readonly V? Get(K key, out uint link)
-    {
-        link = Find(key);
+        uint link = Find(key);
+        MapRead.Last = link;
         return link == 0 ? null : Values.Copy(ValueAt(link));
     }
 
@@ -243,25 +248,17 @@ internal struct MapBlock<K, V, Policy, Values>
         finally { slot = value; }
     }
 
-    // A link is only a hint. Compaction, removal, or another table can make
-    // it unrelated to the requested key. Validate it before using the slot.
-    internal void Put(K key, V value, uint link)
-    {
-        unsafe
-        {
-            if (link == 0 || link > used || !entries[link - 1].Live || !Policy.Equal(KeyAt(link), key))
-            {
-                Put(key, value);
-                return;
-            }
-        }
-        Policy.End(ref key);
-        Install(link, value);
-    }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Put(K key, V value)
     {
-        uint link = FindOrInsert(key, value);
+        uint link = MapRead.Last;
+        unsafe
+        {
+            if (link != 0 && link <= used && entries[link - 1].Live && Policy.Equal(KeyAt(link), key))
+                Policy.End(ref key);
+            else
+                link = FindOrInsert(key, value);
+        }
         if (link != 0) Install(link, value);
     }
 
