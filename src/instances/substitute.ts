@@ -1,4 +1,5 @@
 import { Id } from "../base/identity/id.js";
+import type { Ways } from "../core/bodies/ways.js";
 import { Body, BodyRows, Result } from "../core/bodies/body.js";
 import { wholeSlot } from "../core/bodies/fillers.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
@@ -108,7 +109,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
 }
 
 // Keep local ids through substitution. Tidy numbers the remaining rows before verification.
-export function substitute(fields: SharedFields, body: Body, map: Relocation): Body {
+export function substitute(fields: SharedFields, body: Body, map: Relocation, ways: Ways, selected: mut<Ways>): Body {
     const rows: borrow<BodyRows> = body.rows;
     let result = new BodyRows();
     result.pool = rows.pool.copy();
@@ -145,5 +146,6 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
     const given = body.result;
     const type = given === null ? null : map.type(given.type);
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
+    kept.project(ways, selected);
     return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept);
 }

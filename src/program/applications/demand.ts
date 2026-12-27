@@ -153,7 +153,9 @@ export class Demand {
     selected(position: uint32): Selected {
         const key = this.key(position);
         const header = this.signatures.at(new Id<InstanceKey>(position));
-        return new Selected(key.declaration, key.owner, key.actuals, header, null);
+        // A request uses the enclosing application to substitute its expression, but its private body is a free function.
+        const owner = this.results.lookup(position, 0) === null ? key.owner : null;
+        return new Selected(key.declaration, owner, key.actuals, header, null);
     }
 
     close(this: mut<Demand>): uint32 {

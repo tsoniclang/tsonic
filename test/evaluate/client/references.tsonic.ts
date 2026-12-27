@@ -1,6 +1,7 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Block } from "../../../src/core/storage/block.js";
+import { Ways } from "../../../src/core/bodies/ways.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
@@ -132,7 +133,10 @@ export function closedTypes(name: string): uint32 {
     map.matches.insert(0, 0, sample.type(count + 1).position);
     const types: borrow<Types> = sample.builder.types;
     const shapes = new Everything();
-    const instance = substitute(new SharedFields(types, shapes), body, map);
+    let ways = new Ways();
+    for (let i: uint32 = 0; i < body.operationCount(); i += 1) ways.add(false, true, 0);
+    let selected = new Ways();
+    const instance = substitute(new SharedFields(types, shapes), body, map, ways, selected);
     return digits(sample, instance.rows, instance.rows.operations.at(new Id<OperationRow>(0)).operation);
 }
 

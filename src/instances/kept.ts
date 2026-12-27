@@ -1,10 +1,12 @@
 import { IdList } from "../base/identity/list.js";
-import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
+import { Id } from "../base/identity/id.js";
+import type { Ways } from "../core/bodies/ways.js";
+import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Block } from "../core/storage/block.js";
 import type { Body } from "../core/bodies/body.js";
 import type { OperationId, OperationRow } from "../core/operations/operation.js";
 import { blocksOf } from "../core/bodies/walk.js";
-import { move, type mut, type uint32 } from "../platform/core.js";
+import { Error, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 
 // The operations of a body that are left, and what each block then contains.
@@ -75,6 +77,24 @@ export class Kept {
         this.drop(id);
         editRow(this.lists, list).pop();
         for (let i: uint32 = 0; i < inside.count(); i += 1) editRow(this.lists, list).append(inside.at(i));
+    }
+
+    // Both branch selection and substitution can discard operations. Use the same mask for the body and its proof.
+    project(ways: Ways, into: mut<Ways>): void {
+        if (ways.count() !== this.marks.count() || into.count() !== 0) throw new Error("Wrong operation domain for template ways");
+        let numbers = new Uint32Vector(ways.count());
+        for (let i: uint32 = 0; i < ways.count(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            // A discarded row maps to the next retained position. The contents of a scope precede it.
+            numbers.append(into.count() + 1);
+            if (!this.has(id)) continue;
+            if (!ways.reached(id)) {
+                into.skip();
+                continue;
+            }
+            const exit = ways.exit(id);
+            into.add(ways.fails(id), ways.completes(id), exit === 0 ? 0 : numbers.at(exit - 1));
+        }
     }
 
     list(id: OperationId, part: uint32): uint32 { return this.firsts.at(id.position) - 1 + part; }

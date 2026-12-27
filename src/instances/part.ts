@@ -209,22 +209,6 @@ class Trimmed {
     }
 }
 
-// The ways of the operations that are left, with their new numbers.
-function remaining(ways: Ways, kept: Kept): Ways {
-    let result = new Ways();
-    // One more than the new number that each operation has, or that the next one has which is left.
-    let numbers = new Uint32Vector(ways.count());
-    for (let i: uint32 = 0; i < ways.count(); i += 1) {
-        const id = new Id<OperationRow>(i);
-        numbers.append(result.count() + 1);
-        if (!kept.has(id)) continue;
-        // The operations in a scope come before it.
-        const exit = ways.exit(id);
-        result.add(ways.fails(id), ways.completes(id), exit === 0 ? 0 : numbers.at(exit - 1));
-    }
-    return move(result);
-}
-
 // What is left of each body, or null for an arrow that nothing builds any more.
 export class Selection {
     private bodies: List<Trimmed | null>;
@@ -247,7 +231,8 @@ export class Selection {
             if (row === null) continue;
             const body = tidy(codes.body(i), row.kept, row.uses);
             references.collect(body);
-            const ways = remaining(codes.ways(i), row.kept);
+            let ways = new Ways();
+            row.kept.project(codes.ways(i), ways);
             for (let j: uint32 = 0; j < row.uses.constants.count(); j += 1) {
                 marks.replace(row.uses.constants.at(j).position - range.first, 1);
             }

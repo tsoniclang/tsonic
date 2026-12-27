@@ -1,5 +1,4 @@
 import { Ways } from "../../core/bodies/ways.js";
-import type { OperationRow } from "../../core/operations/operation.js";
 import { Projected } from "./pending.js";
 import { answerKey } from "../projection/answers.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -293,10 +292,11 @@ class Filling {
     }
 
     // Null after a finding or if the work is refused.
-    bodies(headers: mut<Headers>, demand: Demand, map: mut<Relocation>, reports: mut<Reports>): List<Body> | null {
+    bodies(headers: mut<Headers>, demand: Demand, map: mut<Relocation>, reports: mut<Reports>): Projected | null {
         const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
+        let ways = createList<Ways>();
         let valid = true;
         for (let i: uint32 = 0; i < this.part.count(); i += 1) {
             const body = this.part.body(i);
@@ -305,11 +305,14 @@ class Filling {
             this.read(headers, body.rows, map);
             if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
                 const shapes = new ClosedShapes(demand.bindings, headers);
-                appendRow(bodies, substitute(new SharedFields(headers.types(), shapes), body, map));
+                let selected = new Ways();
+                const fields = new SharedFields(headers.types(), shapes);
+                appendRow(bodies, substitute(fields, body, map, this.part.ways(i), selected));
+                appendRow(ways, move(selected));
             } else valid = false;
             if (reports.stopped()) return null;
         }
-        return valid ? move(bodies) : null;
+        return valid ? new Projected(move(bodies), move(ways)) : null;
     }
 }
 
@@ -321,24 +324,6 @@ class Application implements ImplicitlyCopyable {
         this.key = key;
         this.conversions = conversions;
     }
-}
-
-// The function and its arrows for one application.
-// The selected part may borrow the shared template or be a projection
-// owned by this expansion. Keep only its small Ways rows until verification.
-function selectedWays(part: Part): List<Ways> {
-    let result = createList<Ways>();
-    for (let i: uint32 = 0; i < part.count(); i += 1) {
-        const from = part.ways(i);
-        let ways = new Ways();
-        for (let j: uint32 = 0; j < from.count(); j += 1) {
-            const id = new Id<OperationRow>(j);
-            if (from.reached(id)) ways.add(from.fails(id), from.completes(id), from.exit(id));
-            else ways.skip();
-        }
-        appendRow(result, move(ways));
-    }
-    return move(result);
 }
 
 export class Expansion {
@@ -389,7 +374,6 @@ export class Expansion {
         }
         if (reports.stopped()) return null;
         filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
-        const bodies = filling.bodies(headers, demand, map, reports);
-        return bodies === null ? null : new Projected(move(bodies), selectedWays(this.part()));
+        return filling.bodies(headers, demand, map, reports);
     }
 }
