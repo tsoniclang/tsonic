@@ -2,6 +2,7 @@ import { internal } from "../selection/diagnostic.js";
 import { bindRead } from "./slots/lending.js";
 import { Produce } from "@core/operations/control";
 import { Start, Yield, Advance, Await, Background } from "@core/operations/control";
+import { begin, scan } from "./control/iteration.js";
 import { suspend, request } from "./control/suspend.js";
 import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
@@ -69,6 +70,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
     }
     if (is<Advance>(operation)) return advance(frame, id, operation, routine, guarded);
     if (is<Loop>(operation)) {
+        begin(frame.plan.code, id, routine);
         const next = operation.step;
         const loop = operation.mark.position;
         routine.statements.add(new Label(loop, loopTest));
@@ -96,12 +98,13 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
 
 function advance(frame: Frame, id: OperationId, operation: Advance, routine: mut<Routine>, guarded: boolean): Refusal | null {
     const item = operation.item;
-    if (!is<Produce>(item)) return internal("collection advance", siteOf(frame.plan.program, frame.plan.code.body.row(id).origin));
-    request(frame, id, operation, routine, guarded);
+    if (is<Produce>(item)) request(frame, id, operation, routine, guarded);
+    else scan(operation.source.position, item, routine);
     edge(frame, id, wayEnded, routine);
     const refused = writeStatements(frame, operation.end, frame.plan.outline.inside(id), routine);
     if (refused !== null) return refused;
     routine.statements.add(new End());
+    if (!is<Produce>(item)) return null;
     const result = item.value.position;
     routine.statements.add(new ReceiveItem(operation.source.position, result, routine.slots[result].type.storage(), item.waits));
     return null;

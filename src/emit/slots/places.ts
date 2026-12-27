@@ -1,10 +1,10 @@
 import { Literal, Aggregate, ArmTest, Binary, Cast, CollectionCall, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
-import { Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
+import { BeginScan, Scan, RequestItem, Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 
 // A verified single definition dominates its reads. The C# block containing
 // it must also contain all of them, including uses inserted for cleanup.
-export function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression): void {
+function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression): void {
     if (is<Reference>(value)) {
         if (!value.constant) last.set(value.slot, index);
     } else if (is<Aggregate>(value)) {
@@ -25,7 +25,7 @@ export function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expre
     }
 }
 
-export function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
+function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
     if (is<Assign>(item)) {
         // Count the binding itself. Even without a later read its producer
         // can call, mutate or throw. Only a slot absent from the tree is dead.
@@ -36,6 +36,8 @@ export function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statem
     else if (is<Park>(item) && item.item !== null) read(last, index, item.item);
     else if (is<Return>(item) && item.slot !== null) last.set(item.slot, index);
     else if (is<Raise>(item)) last.set(item.slot, index);
+    else if (is<BeginScan | Scan>(item)) last.set(item.source, index);
+    else if (is<RequestItem>(item)) last.set(item.cursor, index);
 }
 
 function local(row: Routine, slot: uint32): boolean {

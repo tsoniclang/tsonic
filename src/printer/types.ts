@@ -37,11 +37,6 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         const variable: borrow<Variable> = row.slots[slot];
         if (row.omitted.has(slot) || row.atBinding.has(slot) || variable.captured || inputs.has(slot)) continue;
-        const cursor = row.localLoops.get(slot);
-        if (cursor !== null) {
-            if (cursor === slot) lines.add(`        global::System.Collections.Generic.IEnumerator<${variable.type.item}>? v${slot} = null;`);
-            continue;
-        }
         const type = typeName(variable.type);
         if (variable.mode !== "") {
             const mode = variable.mode === "in " ? "ref readonly" : "ref";

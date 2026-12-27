@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/selection/selection";
 import { FieldChecks } from "./fields";
 import { Id } from "@base/identity/id";
 import type { ClassLayout } from "@core/storage/layout";
@@ -82,12 +83,12 @@ function bindFile(plan: Plan, providers: mut<Providers>, module: Module, member:
 
 export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): FieldChecks | null {
     let checks = new FieldChecks();
-    const demand = files.selection.selected.demand;
+    const selected: borrow<Selection> = files.selection.selected;
     const plan: borrow<Plan> = files.plan;
     let known = new Set<string>();
     let hasExternal = false;
-    for (let i: uint32 = 0; i < rowCount(demand); i += 1) {
-        const need = rowAt(demand, i);
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const need = rowAt(selected.demand, i);
         const key = need.subject;
         if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
         hasExternal = true;
@@ -108,8 +109,8 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         }
     }
     // Selection includes signature types, their contents, and types used only by a body.
-    for (let i: uint32 = 0; i < rowCount(demand); i += 1) {
-        const need = rowAt(demand, i);
+    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+        const need = rowAt(selected.demand, i);
         const type = need.subject;
         if (need.reason !== "Type" || !is<Id<TypeRow>>(type)) continue;
         const row: borrow<ClassLayout | null> = program.classLayout(type);

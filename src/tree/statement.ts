@@ -100,6 +100,24 @@ export class EndPark implements ImplicitlyCopyable {
     constructor(start: boolean) { this.start = start; }
 }
 
+// These are local C# counters. The current item belongs to a different slot.
+export class BeginScan implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly bounded: boolean;
+    constructor(source: uint32, bounded: boolean) { this.source = source; this.bounded = bounded; }
+}
+
+export class Scan implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly result: uint32;
+    readonly method: string | null;
+    constructor(source: uint32, result: uint32, method: string | null) {
+        this.source = source;
+        this.result = result;
+        this.method = method;
+    }
+}
+
 export class RequestItem implements ImplicitlyCopyable {
     readonly cursor: uint32;
     readonly result: uint32;
@@ -132,7 +150,7 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     operation: uint32 | null;

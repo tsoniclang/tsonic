@@ -157,7 +157,7 @@ export class FieldChecks {
         const tuple = category !== null && category.called("value") && !this.named.has(id.position)
             && row.fields.count >= 2 && row.fields.count <= 7;
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-            const field: borrow<Field> = fieldAt(program, id, i);
+            const field: Field = fieldAt(program, id, i);
             if (field.restricted) continue;
             const expected = spelling(program, names, field.type);
             if (expected.isEmpty) continue;

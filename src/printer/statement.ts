@@ -1,17 +1,13 @@
 import type { Routine } from "../tree/routine.js";
 import { type Symbols, typeName } from "./types.js";
-import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
-import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
+import { Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
+import { BeginScan, Scan, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
-import { invocation, expression, operand, projection } from "./code.js";
+import { expression, operand, projection } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
-function dispose(slot: uint32): string {
-    return `using (var closing = v${slot}) { v${slot} = null; }`;
-}
-
-function release(symbols: Symbols, row: Routine, value: ReleaseValue): string {
+function release(symbols: Symbols, value: ReleaseValue): string {
     const place = operand(symbols, value.place);
     const group = value.group;
     const hook = value.hook;
@@ -21,8 +17,7 @@ function release(symbols: Symbols, row: Routine, value: ReleaseValue): string {
         if (value.push) return `Work<${action}>.Push(ref pending, ref ${place});`;
         call = `Work<${action}>.Run(ref ${place});`;
     }
-    if (!value.place.constant && row.localLoops.has(value.place.slot)) call = dispose(value.place.slot);
-    else if (value.free) call += place + ".End();";
+    if (value.free) call += place + ".End();";
     if (value.collect) return `try { ${call} } catch (Fault failure) { releaseError = failure; }`;
     return call;
 }
@@ -52,7 +47,19 @@ function producer(symbols: Symbols, value: Park | EndPark, iterator: boolean): s
     return enterWait + `await Offer(${operand(symbols, item)}); ` + leaveWait;
 }
 
-function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem): string {
+function scan(value: BeginScan | Scan): string {
+    const slot = value.source;
+    if (is<BeginScan>(value)) {
+        const extent = value.bounded ? ` uint extent${slot} = v${slot}.Count();` : "";
+        return `uint scan${slot} = 0;` + extent;
+    }
+    const target = value.result;
+    const method = value.method;
+    if (method === null) return `bool more${target} = scan${slot} < extent${slot}; if (more${target}) v${target} = scan${slot}++;`;
+    return `bool more${target} = v${slot}.${method}(ref scan${slot}, out var read${target}); if (more${target}) v${target} = read${target};`;
+}
+
+function advance(value: RequestItem | IfEnded | ReceiveItem): string {
     const target = value.result;
     const turn = `turn${target}`;
     if (is<IfEnded>(value)) {
@@ -62,13 +69,11 @@ function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem): stri
         return value.waits ? `if (!${turn}.More) {${done}` : `if (!more${target}) {${done}`;
     }
     const cursor = `v${value.cursor}`;
-    const local = row.localLoops.has(value.cursor);
     if (is<RequestItem>(value)) {
-        if (local) return `bool more${target} = ${cursor}!.MoveNext();`;
         if (!value.waits) return `bool more${target} = ${cursor}.MoveNext(out var ${turn});`;
         return `Turn<${value.item}> ${turn}; ${enterWait}${turn} = await ${cursor}.Take().Next(this);`;
     }
-    const item = local ? cursor + "!.Current" : value.waits ? turn + ".Item" : turn;
+    const item = value.waits ? turn + ".Item" : turn;
     const take = value.install ? `v${target}.Set(${item});` : `v${target} = ${item};`;
     return value.waits ? `${cursor} = ${turn}.Rest; ${take}` : take;
 }
@@ -105,12 +110,13 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
         return item === null ? "" : `yield return ${operand(symbols, item)};`;
     }
     if (is<Park | EndPark>(value)) return producer(symbols, value, iterator);
-    if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(row, value);
+    if (is<BeginScan | Scan>(value)) return scan(value);
+    if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
     if (is<BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
-    if (is<ReleaseValue>(value)) return release(symbols, row, value);
+    if (is<ReleaseValue>(value)) return release(symbols, value);
     if (is<Storage>(value)) return "try {";
-    if (is<StorageEnd>(value)) return endStorage(row, value);
+    if (is<StorageEnd>(value)) return endStorage(value);
     if (is<Try>(value)) {
         const id = value.operation;
         const reset = value.reset;
@@ -182,13 +188,6 @@ function place(symbols: Symbols, row: Routine, slot: uint32): string {
 
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
-    if (target !== null && !target.constant) {
-        const cursor = row.localLoops.get(target.slot);
-        if (cursor !== null) {
-            if (!is<Invoke>(value.value)) return "";
-            return `v${cursor} = ${invocation(symbols, value.value, "Items")};`;
-        }
-    }
     if (waits && target !== null && value.bind) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value)});`;
     if (target !== null && target.address) return `${operand(symbols, target)} = Address.Of(in ${expression(symbols, value.value)});`;
     if (value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value)});`;
@@ -209,12 +208,8 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     return assign;
 }
 
-function endStorage(row: Routine, value: StorageEnd): string {
+function endStorage(value: StorageEnd): string {
     let result = "} finally {";
-    for (const slot of value.slots) {
-        const cursor = row.localLoops.get(slot);
-        if (cursor === null) result += ` v${slot}.End();`;
-        else if (cursor === slot) result += " " + dispose(slot);
-    }
+    for (const slot of value.slots) result += ` v${slot}.End();`;
     return result;
 }

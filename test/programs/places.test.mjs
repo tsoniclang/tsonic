@@ -1,4 +1,5 @@
-import { application } from "../support/project.mjs";
+import assert from "node:assert/strict";
+import { application, moduleSource } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,4 +61,40 @@ export function main(): void {
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
+});
+
+test("map updates preserve order and removed keys reenter at the end", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp map "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    let table = new Map<string, int32>();
+    table.set("one", 1);
+    table.set("two", 2);
+    const first = table.replace("one", 3);
+    const second = table.remove("one");
+    table.set("one", 1);
+    let order: int32 = 0;
+    for (const entry of table) order = order * 10 + entry.value;
+    let rows: int32[] = [3,4];
+    let total: int32 = 0;
+    for (const x of rows) {
+        for (const entry of table) {
+            if (x === 3) continue;
+            total = total + x + entry.value;
+        }
+    }
+    let last: uint32 = 0;
+    for (const c of "a😀") last = c;
+    if (total !== 11 || last !== 128512) throw new Error("traversal");
+    while (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const code = moduleSource(cwd);
+    assert.match(code, /\.TryNextLive\(ref scan/);
+    assert.match(code, /\.TryNextScalar\(ref scan/);
+    assert.match(code, /uint extent\d+ = v\d+\.Count\(\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
