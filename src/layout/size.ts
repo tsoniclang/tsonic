@@ -1,4 +1,5 @@
 import type { Selection } from "@program/targets/selection/selection";
+import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -10,10 +11,66 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindUnion } from "@types/domains/domains";
 import { identity, fieldAt, ownStruct } from "./class.js";
 
-// Conservative placement budget. Count each occurrence, including both
-// paths through a diamond. Stop before expanding an oversized product.
-// Unions contribute their tag and arms. A borrowed field ends its path.
+// Coexisting fields add. All payloads of a tagged union start at offset
+// zero, so only the largest arm and the tag occupy distinct places.
 const inlinePlaces: uint32 = 256;
+
+class Measure implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly union: boolean;
+    readonly count: uint32;
+    next: uint32;
+    places: uint32;
+
+    constructor(program: Program, type: TypeId) {
+        this.type = type;
+        this.union = program.types.kind(type).same(kindUnion);
+        const fields = program.fieldsOf(type);
+        this.count = this.union ? program.types.memberCount(type) : fields === null ? 0 : fields.count;
+        this.next = 0;
+        this.places = this.union ? 1 : this.count;
+    }
+
+    child(program: Program): TypeId | null {
+        if (this.union) return program.types.member(this.type, this.next);
+        const field: Field = fieldAt(program, this.type, this.next);
+        return field.content.owned() ? field.type : null;
+    }
+}
+
+// A missing count has not been visited. One marks an unfinished shape.
+// Completed counts start at two to distinguish an empty product.
+function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes: mut<Uint32Vector>, stack: mut<Measure[]>): void {
+    if (sizes.at(root.position) !== 0) return;
+    sizes.replace(root.position, 1);
+    stack.add(new Measure(program, root));
+    while (stack.count !== 0) {
+        const top = stack.count - 1;
+        const current = stack[top];
+        const index = current.type.position;
+        if (current.next === current.count || current.places > inlinePlaces) {
+            if (current.places > inlinePlaces && !current.union) flags.replace(index, 2);
+            const size: uint32 = flags.at(index) !== 0 ? 0 : current.places;
+            sizes.replace(index, size + 2);
+            stack.pop();
+            continue;
+        }
+        const child = current.child(program);
+        if (child !== null && !identity(program, child)) {
+            const saved = sizes.at(child.position);
+            if (saved === 0) {
+                sizes.replace(child.position, 1);
+                stack.add(new Measure(program, child));
+                continue;
+            }
+            if (saved === 1) throw new Error("Recursive inline C# layout");
+            const contents = saved - 2;
+            if (!current.union) stack[top].places += contents;
+            else if (contents + 1 > current.places) stack[top].places = contents + 1;
+        }
+        stack[top].next += 1;
+    }
+}
 
 // A selection owns exactly one table for its checked program. The
 // physical payload of an identity object can itself need backing even
@@ -25,14 +82,17 @@ export class ShapeTable {
 
     constructor(program: Program) {
         let flags = zeros(program.types.count());
-        let pending: TypeId[] = [];
+        let pending: Measure[] = [];
+        let sizes = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            const large = ownStruct(program, type) && oversized(program, type, pending);
             const source: borrow<ClassLayout | null> = program.classLayout(type);
             const marker = source === null ? null : program.attributes.find(source.origin, attrAlign);
-            const aligned = marker !== null && program.attributes.alignment(marker) > 8;
-            if (large || aligned) flags.replace(i, large ? 2 : 1);
+            if (marker !== null && program.attributes.alignment(marker) > 8) flags.replace(i, 1);
+        }
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (ownStruct(program, type)) measure(program, type, flags, sizes, pending);
         }
         this.placement = move(flags);
         this.indices = zeros(0);
@@ -59,30 +119,4 @@ export function separate(shapes: Shapes, root: TypeId): boolean {
 
 export function largePayload(shapes: Shapes, root: TypeId): boolean {
     return shapes.table.placement.at(root.position) === 2;
-}
-
-function oversized(program: Program, root: TypeId, pending: mut<TypeId[]>): boolean {
-    pending.clear();
-    pending.add(root);
-    let left = inlinePlaces;
-    for (let i: uint32 = 0; i < pending.count; i += 1) {
-        const type = pending[i];
-        if (i !== 0 && identity(program, type)) continue;
-        if (program.types.kind(type).same(kindUnion)) {
-            const count = program.types.memberCount(type);
-            if (count > left) return true;
-            left -= count;
-            for (let n: uint32 = 0; n < count; n += 1) pending.add(program.types.member(type, n));
-        } else {
-            const fields = program.fieldsOf(type);
-            if (fields === null) continue;
-            if (fields.count > left) return true;
-            left -= fields.count;
-            for (let n: uint32 = 0; n < fields.count; n += 1) {
-                const field: Field = fieldAt(program, type, n);
-                if (field.content.owned()) pending.add(field.type);
-            }
-        }
-    }
-    return false;
 }

@@ -196,3 +196,27 @@ export function main(): void {
     assert.match(code, /Fault\? pending\d+ = null;/);
     assert.match(code, /\.Set\(ErrorValue.Hold\(caught\d+\)\)/);
 });
+
+test("600 overlaid alternatives stay inline while two simultaneous wide fields need backing", () => {
+    const names = Array.from({ length: 600 }, (_, i) => "Alt" + i);
+    const classes = names.map(name => "class " + name + " { constructor() {} }").join("\n");
+    const fields = Array.from({ length: 140 }, (_, i) => "n" + i);
+    const values = fields.map((key, i) => key + ": " + i).join(", ");
+    const code = run(`${classes}
+type Choice = { value: ${names.join(" | ")} };
+type Wide = { ${fields.map(n => n + ": int32").join("; ")} };
+type Both = { first: Wide; second: Wide };
+export function main(): void {
+    const a: Choice = { value: new Alt599() };
+    const next = move(a);
+    if (!is<Alt599>(next.value)) throw new Error("tag");
+    const w: Wide = { ${values} };
+    const pair: Both = { first: copy(w), second: copy(w) };
+    let other = copy(pair);
+    other.second.n139 = 4;
+    if (pair.second.n139 !== 139 || other.first.n139 !== 139 || other.second.n139 !== 4) throw new Error("copy");
+}`);
+    assert.equal(code.match(/FieldOffset\(0\)\] internal T\d+ a\d+;/g)?.length, 600);
+    assert.equal(code.match(/data = Allocation\.Create<byte>\(O\d+\)/g)?.length, 1);
+    assert.match(code, /internal readonly ref (T\d+) f0 [^\n]+\n[^\n]+\n    internal readonly ref \1 f1 /);
+});
