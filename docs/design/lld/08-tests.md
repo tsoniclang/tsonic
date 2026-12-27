@@ -30,7 +30,7 @@ for each mode. A passing default run alone cannot establish full coverage.
 | `libraries/libraries.test.mjs` | building and running a client of an installed library, section 8 | the clients |
 | `command/cli.mjs` | stage the bootstrap once per process or use the supplied one. Run matching commands with the native executable when supplied | programs and expected output |
 | `command/command.test.mjs`, `command/manifest.test.mjs` | commands, setup and packages from part 7 §7 | staging |
-| `support/emission.mjs` | every accepted case with its outputs, or why there is none | Rust |
+| `support/emission.mjs` | client arguments, invocation and result observation for called cases | accepted entry selection |
 | Shared `scripts/handbook.mjs` | examples of the handbook on this target | the examples |
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
@@ -61,7 +61,7 @@ for each mode. A passing default run alone cannot establish full coverage.
 
 Run the same generator with a throwing inner finalizer and an enclosing catch twice. Exhaustion enters the catch. Early break reports the failure to the closer. Add a local handler inside the finalizer as a control. Compare an owning first argument followed by failure with failure after entry to the callee.
 
-- **Every accepted case with an entry has an output**, also without a call. The outputs without a call are built. A case that exports two functions under one name is compiled once for each of them.
+- **Every accepted inline case with an entry has an output.** In addition to called cases, use shared part 12's `everyOutput` on all cases. Select all its closed entry positions. Only a repeated name in a group asks for individual selections. An empty selection supplies no library. Report other refusals, including any singleton failure. Build the emitted libraries in the usual batches with native support and without invented calls. Check Cargo warnings and errors as for called cases.
 - **Each kind of type in each place of a signature** comes from the shared generator. Each has to be accepted, emitted and built.
 - Compare calls under dev, release and both Miri models as applicable (section 4).
 - Batch cases in a crate with separate modules for types and functions. Print one line per call.
