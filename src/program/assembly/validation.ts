@@ -1,10 +1,11 @@
 import type { OperationId } from "../../core/operations/operation.js";
-import { kindUnion } from "../../types/domains/domains.js";
+import { kindAsyncSequence, kindError, kindNever, kindSequence, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { type ConditionFacts } from "../../verify/places/conditions.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
 import { TypeContents } from "../types/type-contents.js";
 import type { BodyForm } from "../../core/bodies/function.js";
-import type { Slot } from "../../core/storage/slot.js";
+import type { Body } from "../../core/bodies/body.js";
+import { CaptureSlot, InputSlot, localSlot, resultSlot, type Slot, type SlotId, SlotUse } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { ReplayDuties } from "../../verify/checks/occupancy.js";
 import { Id } from "../../base/identity/id.js";
@@ -121,7 +122,50 @@ class ClosedConditions implements ConditionFacts {
     }
 }
 
-function validOwners(program: Program, code: Verified, form: BodyForm, contents: TypeContents): boolean {
+function validResult(program: Program, body: Body, form: BodyForm, signature: CallSignature): boolean {
+    const receiver = form.receiver;
+    if (receiver !== null) {
+        const slot = body.slot(receiver);
+        const role = slot.role;
+        if (!is<SlotUse>(role) || !role.same(resultSlot) || !slot.content.owned() || !slot.scope.same(body.rootScope)) return false;
+        if (!slot.type.same(signature.result) || signature.receiver) return false;
+    }
+    const result = body.result;
+    const kind = program.types.kind(signature.result);
+    if (form.yields) return kind.same(form.waits ? kindAsyncSequence : kindSequence) && result === null;
+    if (form.waits && !kind.same(kindTask)) return false;
+    const given = form.waits ? program.types.argument(signature.result, 0) : signature.result;
+    const inner = program.types.kind(given);
+    if (inner.same(kindVoid) || inner.same(kindNever)) return result === null;
+    return result !== null && result.type.same(given) && result.content.same(signature.content);
+}
+
+function validSlot(program: Program, body: Body, signature: CallSignature, id: SlotId): boolean {
+    const slot = body.slot(id);
+    const role = slot.role;
+    const name = slot.name;
+    if (name !== null) program.site(name.origin);
+    body.rows.scopes.at(slot.scope);
+    if (is<InputSlot>(role)) {
+        if (!slot.scope.same(body.rootScope) || !body.at(body.inputs, role.position).same(id)) return false;
+        const input = program.input(program.at(signature.inputs, role.position));
+        return slot.type.same(input.type) && slot.content.same(input.content);
+    }
+    if (is<CaptureSlot>(role)) return slot.scope.same(body.rootScope) && body.at(body.captures, role.position).same(id);
+    return true;
+}
+
+function validOwners(program: Program, code: Verified, form: BodyForm, contents: TypeContents, signature: CallSignature): boolean {
+    const body: borrow<Body> = code.body;
+    if (body.inputs.count !== signature.inputs.count || (signature.receiver && body.inputs.count === 0)) return false;
+    if (!validResult(program, body, form, signature)) return false;
+    const error = body.error;
+    if (error !== null) {
+        const home = body.slot(error);
+        const role = home.role;
+        if (!is<SlotUse>(role) || !role.same(localSlot) || !home.scope.same(body.rootScope)) return false;
+        if (!home.content.owned() || !program.types.kind(home.type).same(kindError)) return false;
+    }
     if (!validateBody(code)) return false;
     const receiver = form.receiver;
     const fields = receiver === null ? null : program.fieldsOf(code.body.slot(receiver).type);
@@ -135,21 +179,40 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
     }
     const closed = new ClosedConditions(program, contents, code);
     let narrow = false;
+    let inputs: uint32 = 0;
+    let captures: uint32 = 0;
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const id = new Id<Slot>(i);
         const slot = code.body.slot(id);
+        if (!validSlot(program, body, signature, id)) return false;
+        if (is<InputSlot>(slot.role)) inputs += 1;
+        if (is<CaptureSlot>(slot.role)) captures += 1;
         if (!slot.content.same(ownedPassing)) continue;
         const cleanup = program.cleanup(slot.type);
         if (is<NoEnd>(cleanup)) continue;
         duties.owner(id, is<Storage>(cleanup));
         if (!narrow && closed.narrows(slot.type)) narrow = true;
     }
+    if (inputs !== body.inputs.count || captures !== body.captures.count) return false;
     return duties.replay(narrow ? closed : null);
 }
 
 export function validateProgram(program: Program): boolean {
     const rows: borrow<ProgramRows> = program.rows;
     if (!validValueGraph(rows)) return false;
+    const main = program.main;
+    if (main !== null) program.instance(main);
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        const entry = program.entry(i);
+        program.module(entry.root);
+        program.instance(entry.instance);
+    }
+    for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+        const alias = program.alias(i);
+        program.module(alias.root);
+        program.site(alias.origin);
+        program.types.kind(alias.type);
+    }
     // The language declares ast for evaluation only. A user external can have the same spelling.
     for (let i: uint32 = 0; i < rows.externals.count(); i += 1) {
         if (program.module(rows.externals.at(new Id<ExternalKey>(i)).module).language()) return false;
@@ -160,13 +223,16 @@ export function validateProgram(program: Program): boolean {
     }
     for (let i: uint32 = 0; i < rows.instances.count(); i += 1) {
         const instance = rows.instances.at(new Id<InstanceKey>(i));
-        const receiver = instance.form.receiver;
-        if (receiver !== null && !instance.code.body.rows.slots.at(receiver).type.same(instance.signature.result)) return false;
-        if (!validOwners(program, instance.code, instance.form, contents)) return false;
+        program.site(instance.origin);
+        program.module(instance.module);
+        if (instance.code.body.captures.count !== 0) return false;
+        if (!validOwners(program, instance.code, instance.form, contents, instance.signature)) return false;
     }
     for (let i: uint32 = 0; i < rows.closures.count(); i += 1) {
         const closure = rows.closures.at(new Id<ClosureKey>(i));
-        if (!validOwners(program, closure.code, closure.form, contents)) return false;
+        program.site(closure.origin);
+        program.instance(closure.owner);
+        if (!validOwners(program, closure.code, closure.form, contents, closure.signature)) return false;
     }
     return true;
 }

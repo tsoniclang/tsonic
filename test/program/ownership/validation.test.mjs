@@ -79,7 +79,10 @@ test("P2 and P6 replay the outstanding task and the root ticket exactly once", (
 });
 
 test("Ticket crosses the production publication boundary including its failed and closed waits", () => {
-    assert.equal(client.ticketValid(), true);
+    assert.equal(client.ticketValid(""), true);
+    for (const bad of ["entry", "module", "input", "offset", "result", "error", "origin", "capture"]) {
+        refused(() => client.ticketValid(bad), bad);
+    }
     for (const bad of ["false exclusion", "exchange jump", "cut cleanup", "wrong use", "swapped uses",
         "lost close", "ready and outstanding", "duplicate delivery", "wrong point", "wrong owner", "no deliveries",
         "lost index", "lost backing", "missing action use", "missing error", "wrong interval", "duplicate scope", "stale reply"]) {

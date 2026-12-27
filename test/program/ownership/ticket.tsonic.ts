@@ -1,11 +1,10 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Await, BreakExit, Choose, Finalizer, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
+import { Advance, Element, Entry, Produce, Scalar, Await, BreakExit, Choose, Finalizer, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { blockOccurrences, suspends } from "../../../src/core/bodies/walk.js";
 import { below, through } from "../../../src/core/operations/compute.js";
-import { Advance, Element, Entry, Produce, Scalar } from "../../../src/core/operations/control.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { InputSlot, localSlot, Slot, SlotName, temporarySlot } from "../../../src/core/storage/slot.js";
 import { Action, always, type FlagChange, LivePath, LivePlace, Release, RunEnd, ScopeExit, Frame, FrameDelivery, FrameDetails,
@@ -14,8 +13,7 @@ import { Action, always, type FlagChange, LivePath, LivePlace, Release, RunEnd, 
     type RouteId, type WaitingId, ResumeWaiting, Route, Start, Suspend, Waiting } from "../../../src/core/bodies/release.js";
 import { Facts, None, OperationFacts, Outcome, type Prefix, releaseFailureOnly, type Subject, Use, type UseAction, UseDetails,
     useEnd, usePut, useRead, useTake, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
-import { Breaking, ClosingBody, Normal, Raising, type Reason, ResolvedEffect, Returning,
-    Void } from "../../../src/core/bodies/ways.js";
+import { Breaking, ClosingBody, Normal, Raising, type Reason, ResolvedEffect, Returning, Void } from "../../../src/core/bodies/ways.js";
 import { LoopMark, rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
@@ -259,11 +257,11 @@ function statements(rows: mut<BodyRows>): void {
     statement(rows, invoke(3, null));
 }
 
-function makeBody(t: TicketTypes): Body {
+function makeBody(t: TicketTypes, change: string): Body {
     let rows = new BodyRows();
     for (let i: uint32 = 0; i < 6; i += 1) rows.scopes.add(new ScopeMark());
-    const name = new SlotName("ticket", originAt(0));
-    rows.slots.add(new Slot(new InputSlot(0), t.ticket, ownedPassing, name, scope(0)));
+    const name = new SlotName("ticket", originAt(change === "origin" ? 900 : 0));
+    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : 0), t.ticket, ownedPassing, name, scope(0)));
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, scope(0)));
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, scope(0)));
     rows.slots.add(new Slot(temporarySlot, t.test, ownedPassing, null, scope(2)));
@@ -275,8 +273,8 @@ function makeBody(t: TicketTypes): Body {
     statements(rows);
     const root = part(rows, 0, null);
     const input = rows.pool.single(slot(0));
-    let body = new Body(move(rows), input, new Run<Slot>(0, 0), null, root);
-    body.error = slot(1);
+    let body = new Body(move(rows), input, change === "capture" ? input : new Run<Slot>(0, 0), null, root);
+    body.error = slot(change === "error" ? 3 : 1);
     return move(body);
 }
 
@@ -518,47 +516,46 @@ function makeFacts(body: Body, t: TicketTypes): Facts {
 
 function sourceLine(i: uint32): uint32 {
     if (i < 6) return 0;
-    if (i < 8) return 3;
-    if (i < 14) return 4;
-    if (i === 14) return 5;
-    if (i < 18) return 6;
+    if (i < 14) return i < 8 ? 3 : 4;
+    if (i < 18) return i === 14 ? 5 : 6;
     return i === 18 ? 8 : 9;
 }
 
 // Mutate these independent, unpublished inputs before calling the same body validator.
 export function ticketBody(): Body {
     let types = new Types();
-    return makeBody(new TicketTypes(types));
+    return makeBody(new TicketTypes(types), "");
 }
 
 export function ticketFacts(): Facts {
     let types = new Types();
     const t = new TicketTypes(types);
-    const body = makeBody(t);
-    return makeFacts(body, t);
+    return makeFacts(makeBody(t, ""), t);
 }
 
 // Unpublished. The publication check must run before handing this candidate to a consumer.
-export function ticketCandidate(): Program {
+export function ticketCandidate(change: string): Program {
     let types = new Types();
     const t = new TicketTypes(types);
     let rows = ticketRows(types, t, null);
-    const body = makeBody(t);
+    const body = makeBody(t, change);
     const facts = makeFacts(body, t);
-    const code = new Verified(move(body), move(facts));
-    addRun(types, t, rows, move(code));
+    offer(types, t, rows, new Verified(move(body), move(facts)), change);
     return ticketSites(move(types), move(rows));
 }
 
 export function addRun(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned<Verified>): void {
+    offer(types, t, rows, move(code), "");
+}
+function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned<Verified>, change: string): void {
     const module = new Id<ModuleKey>(0);
     const definition = new Definition(originAt(0), module, "run");
     const application = new Application(null, new Run<TypeRow>(0, 0));
-    const input = rows.inputs.add(new Input(t.ticket, ownedPassing));
-    const signature = new CallSignature(rows.pool.single(input), false, t.task, ownedPassing, types.ownedBinding());
+    const input = rows.inputs.add(new Input(change === "input" ? t.test : t.ticket, ownedPassing));
+    const signature = new CallSignature(rows.pool.single(input), false, change === "result" ? t.test : t.task, ownedPassing, types.ownedBinding());
     rows.instances.append(new Instance(definition, application, taskForm, signature, move(code)));
     rows.addLibraryRoot(module);
-    rows.entries.add(new PublicEntry(module, "run", new Id<InstanceKey>(0)));
+    rows.entries.add(new PublicEntry(change === "module" ? new Id<ModuleKey>(70) : module, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0)));
 }
 
 export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Program {
@@ -577,7 +574,7 @@ export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Prog
 }
 
 export function ticketProgram(): Program {
-    const candidate = ticketCandidate();
+    const candidate = ticketCandidate("");
     if (!validateProgram(candidate)) throw new Error("Invalid Ticket program");
     return move(candidate);
 }

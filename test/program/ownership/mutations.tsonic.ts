@@ -307,7 +307,7 @@ export function occurrences(kind: string): boolean {
         && blocks.at(new Id<Block>(4)).count === 0;
 }
 
-export function ticketValid(): boolean { return validateProgram(ticketCandidate()); }
+export function ticketValid(change: string): boolean { return validateProgram(ticketCandidate(change)); }
 
 function twistFrame(facts: mut<Facts>, change: string): void {
     const frame = facts.frames.pop();
