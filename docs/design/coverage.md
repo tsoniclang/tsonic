@@ -15,13 +15,13 @@ released. `BOUNDARIES` and the shared HLD identify the layer that may
 decide each question. `TESTING` gives the required witnesses. An existing
 source refusal stays with the shared compiler. A CLR constraint on a
 valid program needs an evidenced target refusal at a use. Missing support
-for a required operation is a compiler defect. C# has no pending cases.
+for a required operation is a compiler defect. A pending case fails the run.
 
 ## Low-level design
 
 | Shared part | What is already known | Where C# acts and what to demonstrate |
 | --- | --- | --- |
-| 00 Core and Program | Operation, place, reach, effects, live slots, exits and program roots | [1](lld/01-output.md), [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md). Visit each reached operation in order. Honor `completes`, `spare`, `spares`, per-place checks and `Background`. |
+| 00 Core and Program | Operation, place, reach, effects, live slots, exits and program roots | [1](lld/01-output.md), [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md). Visit each reached operation in order. Honor `completes`, `spares`, per-place checks and `Background`. |
 | 01 Source to signatures | Valid names, headers, private members, signatures, origins, capabilities and limits | [1](lld/01-output.md), [6](lld/06-libraries.md), [7](lld/07-command.md). Hand descriptions to the common check. Escape names in C#. Preserve origins and visibility. |
 | 02 Functions | Place actions, parameters, receiver, selected overloads, operators, returns and loop destinations | [2](lld/02-values.md), [4](lld/04-functions.md). Test default, rest, mutable and owned arguments, labeled jumps, arithmetic shifts, power and constructors. |
 | 03 Ownership | Legal use, persistent storage, transfer, incomplete construction and release facts | [3](lld/03-loans-and-releases.md). Use stable projections and exact end lists. Test partially moved values, updates, failure of cleanup and visible identity. |
@@ -45,8 +45,8 @@ for a required operation is a compiler defect. C# has no pending cases.
 | 21 Command | Shared words, fields, report, file ownership and replacement | [7](lld/07-command.md). Check both commands, installed prerequisites, assembly freshness, source-only projects and the printed SDK step. |
 | 22 AST | Quotations, typed inspection, splice and required execution | [4](lld/04-functions.md). Check expanded origins and constants. A published `Quoted` is a compiler defect. |
 | 23 Code | Checked construction, generated function and origin, bound names | [4](lld/04-functions.md). Use reached closed bodies. Exercise generated JSON readers. No runtime compiler. |
-| 24 Native targets | Shared reach, outside suppliers, calls, lifetime, release, ownership, Unicode and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
-| 25 Kernels | GPU import refused at compile time (LINK07) | [9](lld/09-kernels.md). Package selection excludes C#. |
+| 24 Native targets | Selection, demand, calls, outside suppliers, placement, lifetime, release, ownership, public names and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
+| 25 Kernels | GPU package import refused during resolution | [9](lld/09-kernels.md). Refuse reached device execution in a published program at the first selected use. |
 | [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
 | [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
 | [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
@@ -54,9 +54,10 @@ for a required operation is a compiler defect. C# has no pending cases.
 
 ## Shared decisions
 
-* Shared part 17 requires copying a native list to an exact CLR array
-  even when full. Retain explicit conversion, visible alias and mutation
-  behavior.
+* Shared part 17 §5 requires the right length, identity, retention and
+  visible mutations. For a by-value conversion to a CLR array copy the
+  live elements even when the native list is full. Use a handle for a
+  retained foreign identity and a span for a synchronous borrow.
 * Growth beyond a `uint32` count exhausts storage and ends the program.
   Exempt one public entry file per library module from the 20-unit count.
 * Part 13 puts local C# files in the same SDK project as the generated sources. The command reads
@@ -65,8 +66,8 @@ for a required operation is a compiler defect. C# has no pending cases.
   reader without the SDK compiler in the checking process needs an exact
   supported subset and separate validation against the SDK. Do not guess
   at a binding the metadata cannot establish.
-* Shared part 15 specifies immediate close on C#, Mojo and Rust. The [decision record](../decisions.md)
-  distinguishes project choices still awaiting review.
+* Shared part 15 specifies immediate close on C#, Mojo and Rust. See the
+  [decision record](../decisions.md) for project rules and release checks.
 
 ## Calling a Tsonic library from C#
 

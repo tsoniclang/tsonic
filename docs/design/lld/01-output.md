@@ -569,8 +569,9 @@ libraries exposing reference handles need the registry.
 
 ### Single-owner value handles
 
-Read Finish from selection.contents. Propagate native hiding needs only
-over its owned edges. Keep one closed native slot in the sealed public class.
+Read `selection.contents.finish` before choosing a public form and
+`selection.contents.containsLoan` before giving out a handle. Propagate
+only hiding needs over shared owned edges. Keep one native slot per handle.
 The handle contains no public fields. It shares the lease protocol with
 reference handles. A read can coexist with reads. A mutable or consuming
 call excludes all other access, including callback reentry and other threads.
