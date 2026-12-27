@@ -75,6 +75,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/command/js` | `test/command/js/new.txt`, `test/command/js/output.txt`, `test/command/js/packages.txt` |
 | `test/cost` | `test/cost/README.md`, `test/cost/cases.mjs`, `test/cost/compiler.mjs`, `test/cost/control.mjs`, `test/cost/cost.test.mjs`, `test/cost/loops.ts`, `test/cost/maps.ts`, `test/cost/pairs.mjs`, `test/cost/pairs.test.mjs`, `test/cost/shared.ts`, `test/cost/worker.ts` |
 | `test/cost/basics` | `test/cost/basics/hand.js` |
+| `test/cost/construction` | `test/cost/construction/hand.js`, `test/cost/construction/input.ts` |
 | `test/cost/depth` | `test/cost/depth/hand.js`, `test/cost/depth/input.ts` |
 | `test/cost/growth` | `test/cost/growth/hand.js` |
 | `test/cost/lists` | `test/cost/lists/hand.js` |
@@ -250,8 +251,9 @@ Enforce the [module map and limits](01-output.md#modules) both ways. Check subje
 
 ## 6. Cost
 
-Use the same runner for the 29 shared comparisons and two JavaScript comparisons of recursive async calls.
-The latter use `test/cost/depth/input.ts` and `test/cost/depth/hand.js`, with 60,000 calls at depth 2
+Use the same runner for the 29 shared comparisons, a JavaScript constructor and two recursive async calls.
+In `test/cost/construction` build a four-field class in a loop and read all fields. Compare with handwritten `new C(a, b, c, d)` under the ordinary 1.10 limit. Check the same allocation count in the emitted function, key order and partial release on failure in the object tests.
+The recursive calls use `test/cost/depth/input.ts` and `test/cost/depth/hand.js`, with 60,000 calls at depth 2
 and 12,000 calls at depth 12. The controls check that the output uses native async functions.
 
 Compare Tsumo and the self build with the previous build under the same conditions. Neither may regress. Verify self-built output byte for byte.

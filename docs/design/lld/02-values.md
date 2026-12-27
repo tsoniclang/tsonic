@@ -71,7 +71,9 @@ Use `void 0` for an empty field only when the representation distinguishes vacan
 
 ## 3. Classes and records
 
-At `Begin` reserve all keys in `fieldsOf` order. For example `{ a: void 0, b: void 0 }` has the same shape whether b or a arrives first. Use computed keys for `__proto__`. At `Write` assign the selected field. Keep arrival order separately where a partial end needs it (part 3). `Complete` needs no new object. Constructor delivery uses [part 4](04-functions.md#3-instances). No store scan is needed. Record keys stay in layout order even if the producers run in a different order.
+Use one object literal for a P24 `construction` group when all values are available at its `Complete`, no protected range intervenes and no end needs the partial object. Preserve evaluation order even if keys must be reordered. Do not look for a group in the stores.
+
+Otherwise, including a constructor without `Complete`, reserve all keys at `Begin` in `fieldsOf` order. For example `{ a: void 0, b: void 0 }` has the same shape whether b or a arrives first. Use computed keys for `__proto__`. At `Write` assign the selected field. Keep arrival order separately where a partial end needs it (part 3). `Complete` needs no new object. Constructor delivery uses [part 4](04-functions.md#3-instances). No store scan is needed. Record keys stay in layout order even if the producers run in a different order.
 
 ## 4. Absence and unions
 
