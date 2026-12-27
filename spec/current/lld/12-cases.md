@@ -531,7 +531,7 @@ Print counts by group and the time for checking and emission with the size of th
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 
-`current(folder)` of `current.mjs` loads the package of a backend. `adapted(api, publish)` makes the same object from the functions of a compiler that was loaded in another way. The backend uses it to measure a compiler that wrote itself.
+`current(folder)` of `current.mjs` loads the package of a backend. `adapted(api, publish, project, links)` makes the same object from a compiler loaded another way, using the backend’s `prepared`, `providers` and `emitted` from `project` and, for a case that needs native test files, the backend’s `links`. The backend uses it to measure a compiler that wrote itself.
 
 **time.** Compiles the ten largest accepted projects, or the named ones, and prints the time by stage. It uses the profiler of Node: a sample belongs to the first folder of a stage on its stack, seen from the running function. So the time that `base` or `types` needs for `verify` counts to `verify`. Garbage collection is a row of its own. An output module does not name its source. It belongs to the source file that declares all functions and classes in it; `profile.mjs` looks for it, and an ambiguous one goes to the file with the fewest other names. A name that was taken has a number at its end, for example `same_1`. So the table is right for a compiler that wrote itself too. The result is a measurement, and nothing decides anything with it.
 
