@@ -316,6 +316,16 @@ test("hold sites on both ends cover the destination or subscript", () => {
     }
 });
 
+test("hold sites for a choice identify each receiver and resume at the subscript", () => {
+    const subscript = "(flag() ? x : y)[i()]";
+    const text = "function i(): uint32 { return 0; } function flag(): boolean { return true; } " +
+        "export function main(): void { let x: int32[1] = [1]; let y: int32[1] = [2]; const n = " + subscript + "; }";
+    const start = text.indexOf(subscript);
+    const x = start + subscript.indexOf("x"), y = start + subscript.indexOf("y");
+    const end = start + subscript.length;
+    assert.deepEqual([...api.holdSites(accepted(application(text)))], [x, x + 1, start, end, y, y + 1, start, end]);
+});
+
 checkCollections(check, accepted);
 
 checkTemplates(() => api, check, accepted);
