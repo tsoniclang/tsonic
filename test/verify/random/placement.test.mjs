@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { programs, types } from "../../cases/generated/inputs.mjs";
 import { compileClient } from "../../../bootstrap/client.mjs";
 
 test("Ticket places the test at Choose and keeps the request in its own frame", async () => {
@@ -322,4 +323,16 @@ test("borrowing the receiver for a second argument leaves a read of its field in
     assert.equal(trace(source, observe), true);
     assert.equal(trace(source.replace("x.source,", "copy(x.source),"), observe), false);
     assert.equal(trace(source.replace("x: Reader", "x: mut<Reader>").replace("x.index()", "x.reset()"), observe), false);
+});
+
+test("a call checks the simultaneous change loans at the read in this round", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    for (const [name, order, expected] of [
+        ["loop", 0, true], ["earlier", 1, true], ["later", 0, false], ["other", 0, false],
+        ["receiver", 1, false], ["replaced", 0, false], ["moved", 0, false],
+    ]) {
+        const source = types + "export function run(): int32 { " + programs[name][0] + " }";
+        assert.equal(trace(source, program => readsOriginalArgument(program, order)), expected, name);
+    }
 });

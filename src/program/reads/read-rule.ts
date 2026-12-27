@@ -4,6 +4,7 @@ import { IdList } from "../../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
+import type { SupportId } from "../../core/bodies/release.js";
 import { type Use, type Verified, useChange, usePut, useRead, useTake } from "../../core/bodies/verified.js";
 import { Widen } from "../../core/operations/build.js";
 import { Call } from "../../core/operations/call.js";
@@ -100,21 +101,30 @@ export class Sources {
     private unchanged(slot: SlotId, id: OperationId): boolean {
         const op = this.code.body.row(id).operation;
         if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) return false;
-        const held = this.lent.at(slot.position) !== 0;
-        if (held && is<Call | Write>(op)) return false;
+        if (is<Write>(op) && this.lent.at(slot.position) !== 0) return false;
         const uses = this.code.uses(id);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = this.code.use(this.code.at(uses, i));
             const transfer = use.action.same(useTake) || use.action.same(usePut);
-            if (!transfer && !use.action.same(useChange) && !use.access.mutable()) continue;
-            const changed = base(this.code.body, use.subject);
-            if (changed !== null && changed.same(slot)) return false;
+            const changes = use.action.same(useChange) || use.access.mutable();
+            if (changes || transfer) {
+                const changed = base(this.code.body, use.subject);
+                if (changed !== null && changed.same(slot)) return false;
+            }
             // A read loan can enter or leave its slot without changing its backing.
-            if (transfer && use.access.read() && is<Id<Slot>>(use.subject)) continue;
+            const indirect = changes || (transfer && !(use.access.read() && is<Id<Slot>>(use.subject)));
+            if (!indirect && !is<Call>(op)) continue;
             for (let j: uint32 = 0; j < use.support.count; j += 1) {
-                const right = this.code.support(this.code.at(use.support, j));
-                const backing = base(this.code.body, right.backing);
-                if (backing !== null && backing.same(slot)) return false;
+                const first = this.code.at(use.support, j);
+                // A call may receive a change loan inside another input.
+                if (!indirect && !this.code.support(first).access.mutable()) continue;
+                let next: SupportId | null = first;
+                while (next !== null) {
+                    const right = this.code.support(next);
+                    const backing = base(this.code.body, right.backing);
+                    if (backing !== null && backing.same(slot)) return false;
+                    next = right.parent;
+                }
             }
         }
         return true;
