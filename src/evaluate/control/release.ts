@@ -78,14 +78,17 @@ function begin(machine: mut<Machine>, source: Source, account: mut<Account>,
     return null;
 }
 
-function part(machine: mut<Machine>, discarding: Discarding, row: CleanupPart): void {
+function part(machine: mut<Machine>, account: mut<Account>, discarding: Discarding, row: CleanupPart): void {
     const cell = cellOf(machine, discarding);
     if (is<ArmPart>(row)) {
         const arm = cell.arm;
         // An arm before this one may have been the active one, and then the cell is empty.
-        if (arm !== null && arm.same(row.type)) machine.push(new Discarding(discarding.location, row.type, 0));
+        if (arm !== null && arm.same(row.type) && account.takeSteps(1)) {
+            machine.push(new Discarding(discarding.location, row.type, 0));
+        }
         return;
     }
+    if (!account.takeSteps(1)) return;
     const object = cell.value;
     if (!is<Id<ObjectMark>>(object)) throw new Error("Expected an object");
     if (is<FieldPart>(row)) machine.push(new Discarding(new CellPlace(object, row.position), row.type, 0));
@@ -105,9 +108,8 @@ export function discard(machine: mut<Machine>, source: Source, account: mut<Acco
         finish(machine, discarding);
         return null;
     }
-    if (!account.takeSteps(1)) return null;
     next(machine, discarding);
-    part(machine, discarding, source.part(cleanup.parts, discarding.position - 1));
+    part(machine, account, discarding, source.part(cleanup.parts, discarding.position - 1));
     return null;
 }
 
@@ -129,8 +131,9 @@ export function capture(machine: mut<Machine>, source: Source, account: mut<Acco
     while (left !== 0) {
         left -= 1;
         const type = ownedCapture(source.closure(captures.closure).code.body, left);
-        if (type === null || source.cleanup(type) === null) continue;
+        if (type === null) continue;
         if (!account.takeSteps(1)) return;
+        if (source.cleanup(type) === null) continue;
         machine.replace(new Captures(captures.environment, captures.closure, left));
         machine.push(new Discarding(new CellPlace(captures.environment, left), type, 0));
         return;

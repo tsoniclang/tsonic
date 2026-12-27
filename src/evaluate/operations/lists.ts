@@ -248,9 +248,9 @@ export class ListCall {
 export function shrink(machine: mut<Machine>, account: mut<Account>, shrinking: Shrinking): boolean {
     const count = machine.memory.count(shrinking.list);
     if (count <= shrinking.left) return false;
-    if (!account.takeSteps(1)) return true;
     const last = count - 1;
-    if (machine.memory.read(shrinking.list, last).value === null) machine.memory.remove(shrinking.list, last);
-    else machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));
+    // An empty position is a gap or the cell of an element already charged.
+    if (machine.memory.gap(shrinking.list, last)) machine.memory.remove(shrinking.list, last);
+    else if (account.takeSteps(1)) machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));
     return true;
 }

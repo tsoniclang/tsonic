@@ -131,6 +131,46 @@ function flowActionCases() {
     };
 }
 
+function exactSteps(total, write) {
+    for (const steps of [total - 1, total]) {
+        const program = new Program(), code = program.code();
+        write(code, program);
+        const evaluation = program.evaluate(code.done("start"), { steps });
+        assert.equal(evaluation.run(), steps < total ? "refused: steps" : "produced");
+        assert.deepEqual(evaluation.used().slice(0, 2), [steps, 0]);
+    }
+}
+
+test("clear charges each removed element once even though disposal empties its cell first", () => {
+    // ArrayBuild, Write, Borrow, Call, EndRemaining, two elements, Leave.
+    exactSteps(8, (code, program) => {
+        const type = program.list(program.int32), list = code.local(type);
+        code.write([list], code.items(code.temporary(type), [1, 2].map(n => ({ constant: program.number(n) }))));
+        code.builtIn("clear", type, [code.loan([list], type)]);
+        code.facts({});
+    });
+});
+
+test("an owned capture with no cleanup still costs one step at release", () => {
+    // Write, Copy, ClosureBuild, Leave, RunEnd, capture.
+    exactSteps(6, (code, program) => {
+        const type = program.callable([]), body = program.code(), item = code.local(program.int32);
+        program.cleanup(type);
+        body.captured(program.int32);
+        code.writeConstant([item], program.number(1));
+        code.close(code.temporary(type), body.doneClosure(), [[code.copy(code.temporary(program.int32), [item]), [item]]]);
+    });
+});
+
+test("only an active union cleanup arm costs a step", () => {
+    // Widen, Leave, RunEnd. The owner adds three construction operations, its arm, hook and hook return.
+    for (const active of [false, true]) exactSteps(active ? 9 : 3, (code, program) => {
+        const owner = closing(program), type = program.union(owner, program.int32);
+        program.cleanup(type, [["arm", owner]]);
+        code.widen(code.temporary(type), active ? owner : program.int32, active ? closed(code, owner) : { constant: program.number(2) });
+    });
+});
+
 // An owner of a class without a hook has a plain release at the end. This is one step.
 test("each action has its cost", () => {
     const cases = { ...valueActionCases(), ...flowActionCases() };
