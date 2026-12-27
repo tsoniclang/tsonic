@@ -26,13 +26,13 @@ pub fn end(text: &Text) -> Position { position(text, text.len()) }
 
 #[inline]
 pub fn find(text: &Text, needle: impl Needle) -> Option<Position> {
-    needle.first_in(text).map(|byte| position(text, byte))
+    Needle::first_in(text, needle).map(|byte| position(text, byte))
 }
 
 #[inline]
 pub fn find_from(text: &Text, needle: impl Needle, from: &Position, site: &'static str) -> Result<Option<Position>, Failure> {
     let base = checked(text, from, site)?;
-    Ok(needle.first_in(&text[base..]).map(|n| position(text, base + n)))
+    Ok(Needle::first_in(&text[base..], needle).map(|n| position(text, base + n)))
 }
 
 #[inline]
@@ -178,7 +178,7 @@ fn measured_slice_validates_both_positions() {
 // Generated only for nonescaping searches on the same immutable text.
 #[inline]
 pub fn find_offset(text: &Text, needle: impl Needle) -> Option<usize> {
-    needle.first_in(text)
+    Needle::first_in(text, needle)
 }
 
 #[inline]

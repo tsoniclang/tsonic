@@ -7,7 +7,7 @@ pub trait Needle: Copy {
     fn occurs_in(self, text: &str) -> bool;
     fn prefix_of(self, text: &str) -> bool;
     fn suffix_of(self, text: &str) -> bool;
-    fn first_in(self, text: &str) -> Option<usize>;
+    fn first_in(text: &str, needle: Self) -> Option<usize>;
     fn last_in(self, text: &str) -> Option<usize>;
     fn parts(self, text: &str) -> impl Iterator<Item = &str>;
     fn occurrences(self, text: &str) -> impl Iterator<Item = (usize, &str)>;
@@ -23,7 +23,7 @@ impl Needle for char {
     #[inline]
     fn suffix_of(self, text: &str) -> bool { text.ends_with(self) }
     #[inline]
-    fn first_in(self, text: &str) -> Option<usize> { text.find(self) }
+    fn first_in(text: &str, needle: Self) -> Option<usize> { text.find(needle) }
     #[inline]
     fn last_in(self, text: &str) -> Option<usize> { text.rfind(self) }
     #[inline]
@@ -42,9 +42,9 @@ impl Needle for &Text {
     #[inline]
     fn suffix_of(self, text: &str) -> bool { text.ends_with(self.as_str()) }
     #[inline]
-    fn first_in(self, text: &str) -> Option<usize> {
-        if let [byte] = self.as_bytes() { text.find(char::from(*byte)) }
-        else { text.find(self.as_str()) }
+    fn first_in(text: &str, needle: Self) -> Option<usize> {
+        if let [byte] = needle.as_bytes() { text.find(char::from(*byte)) }
+        else { text.find(needle.as_str()) }
     }
     #[inline]
     fn last_in(self, text: &str) -> Option<usize> {

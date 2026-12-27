@@ -220,7 +220,9 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 includes scalars outside the basic multilingual plane. Only a constant
 operand of the call provides this evidence. A loan of a named text keeps
 its text form. Pass every other needle as a text, including empty strings.
-The runtime selects the native `str` operation by argument type. For a text needle, forward and
+The runtime selects the native `str` operation by argument type. Keep the
+source first through the forward search so an out-of-line call uses the
+same argument order as the public operation. For a text needle, forward and
 reverse search retain the one-byte length check and use the byte as an
 ASCII character when it is the entire needle. A constant scalar needs
 no such check. The same position checks precede each search. Offsets and the
