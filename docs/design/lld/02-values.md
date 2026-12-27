@@ -204,8 +204,12 @@ For `float16` and `bfloat16`, `number_text` compares decimal digits against the 
 
 `OrderedMap[K, V]` keeps parallel lists of keys, values and hashes in insertion order. A table maps hash probes to entry positions. A set uses `Present` as its value.
 
+Keep the low 32 bits of each hash. These cover the table index. A matching hash always needs a key comparison. The number of rows, including gaps, is the number of occupied table slots because a probe skips removed slots.
+
+When the columns of a map without gaps have to grow and its table is at least half full, grow the table with them. This keeps probes short while filling the map. A cached hash occupies four bytes per row. With power-of-two growth the saving covers the extra table slots. An explicit reservation keeps the three-quarter limit and need not round its columns to powers of two.
+
 - `Find` is one search and gives the position of the entry or none. The step to the value uses the position, so there is no second search.
-- Map and set insertion hash the key once. A probe skips removed slots and returns either a match or the first free slot. Use that slot immediately unless the table is empty or rebuilt. After a rebuild probe the new table for a free slot with the saved hash.
+- Map and set insertion hash the key once. A probe skips removed slots and returns either a match or the first free slot. Install a new row at that slot unless the table needs rebuilding. When rebuilding, compact before appending so that a gap can supply storage for the new row. Grow the columns before the table to keep their peak allocations apart. A rebuild places all rows, including the new one, from their saved hashes.
 - Removal leaves a gap. Adding a new key rebuilds the table when over half the entries are gaps or the next insertion would take occupancy above three quarters. A rebuild, including one for a larger reservation, closes all gaps in order.
 - `replace`, and `remove` of a map, give the old value by a move, or `None`. `add` and `remove` of a set say whether the key is new or was there. `reserve` asks for room in the list and in the table.
 - An entry is an `Int32`, less than zero if there is none. `has` tests the result of `Find` with `builtFound`. A borrowed `get` uses `Find` and a choice between a loan of the entry and a loan of `null`. A copying `get` uses `getcopy`. The common compiler rules out `get`, `remove` and `replace` when the value type itself admits `null`.

@@ -185,9 +185,14 @@ def collisions(mut r: Report):
     var map = OrderedMap[Collision, Int]()
     var keys = OrderedMap[Collision, Present]()
     r.same(hash(Collision(0)), hash(Collision(1)))
+    # Six reserved rows fit in eight slots. The unreserved set doubles
+    # its table with its columns on insertion of the fifth row.
+    map.reserve(6)
     for i in range(6):
         r.same(map.replace(Collision(i), i) is None, True)
         r.same(includekey(keys, Collision(i)), True)
+        if i == 3: r.same(len(keys.table), 8)
+        if i == 4: r.same(len(keys.table), 16)
     r.same(len(map.table), 8)
     r.same(map.replace(Collision(6), 6) is None, True)
     r.same(includekey(keys, Collision(6)), True)
@@ -205,6 +210,8 @@ def collisions(mut r: Report):
     r.same(map.replace(Collision(7), 17) is None, True)
     r.same(includekey(keys, Collision(7)), True)
     r.same(map.gaps, 0)
+    r.same(len(map.table), 16)
+    r.same(len(keys.table), 16)
     var expected: List[Int] = [0, 6, 1, 7]
     var entry = map.first()
     for id in expected:
@@ -214,6 +221,27 @@ def collisions(mut r: Report):
         r.same(map.valueat(entry), 0 if id == 0 else id + 10)
         entry = map.following(entry)
     r.same(entry, -1)
+
+
+def refill(mut r: Report):
+    var map = OrderedMap[Int32, Quiet]()
+    for i in range(1, 9):
+        putplanned(map, Int32(i), Quiet(Int32(i), r))
+    var capacity = map.values.capacity()
+    for i in range(1, 7):
+        takeoption(map.take(Int32(i))).release()
+    r.ordered("1 2 3 4 5 6 ")
+    # Reclaim the six gaps before appending to the full columns.
+    putplanned(map, 9, Quiet(9, r))
+    r.same(map.values.capacity(), capacity)
+    r.same(map.gaps, 0)
+    r.number(map.count(), 3)
+    for i in range(10, 16):
+        putplanned(map, Int32(i), Quiet(Int32(i), r))
+    putplanned(map, 9, Quiet(90, r))
+    r.ordered("9 ")
+    releasemap(map^)
+    r.ordered("15 14 13 12 11 10 90 8 7 ")
 
 
 def maps(mut r: Report) raises Failure:
@@ -351,7 +379,7 @@ def blocks(mut r: Report):
 def main():
     var r = Report()
     try:
-        places(r); lists(r); failedreleases(r); maps(r); collisions(r); positions(r); texts(r); unknowns(r); blocks(r)
+        places(r); lists(r); failedreleases(r); maps(r); collisions(r); refill(r); positions(r); texts(r); unknowns(r); blocks(r)
     except failure:
         print("failed", failure.text, failure.place)
         r.wrong += 1

@@ -30,12 +30,10 @@ struct OrderedMap[K: MapKey, V: AnyType](
 
     var keys: List[Optional[Self.K]]
     var values: List[Optional[Self.V]]
-    var hashes: List[UInt64]
+    var hashes: List[UInt32]
     # Its length is a power of two, and at least a quarter of it is free.
     var table: List[Int32]
     var gaps: Int
-    # How many places of the table are not free.
-    var used: Int
 
     def __init__(out self) where conforms_to(Self.V, Movable):
         self.keys = []
@@ -43,18 +41,17 @@ struct OrderedMap[K: MapKey, V: AnyType](
         self.hashes = []
         self.table = []
         self.gaps = 0
-        self.used = 0
 
     @always_inline
     def count(self) -> UInt32:
         return UInt32(len(self.keys) - self.gaps)
 
-    def spot(self, key: Self.K, code: UInt64) -> _Spot:
+    def spot(self, key: Self.K, code: UInt32) -> _Spot:
         """The matching slot or the first free slot past any tombstones."""
         if len(self.table) == 0:
             return _Spot(0, False)
         var mask = len(self.table) - 1
-        var at = Int(code & UInt64(mask))
+        var at = Int(code & UInt32(mask))
         while True:
             # The mask bounds the probe and only live entries have nonnegative indices.
             var entry = self.table.unsafe_get(at)
@@ -67,7 +64,7 @@ struct OrderedMap[K: MapKey, V: AnyType](
 
     def find(self, key: Self.K) -> Int32:
         """The number of the entry, or -1."""
-        var slot = self.spot(key, hash(key))
+        var slot = self.spot(key, UInt32(hash(key)))
         # A successful probe names a slot in the current table.
         return self.table.unsafe_get(slot.at) if slot.found else -1
 
@@ -105,22 +102,21 @@ struct OrderedMap[K: MapKey, V: AnyType](
         while size * 3 < Int(count) * 4:
             size *= 2
         if size > len(self.table):
+            if self.gaps != 0:
+                self.close()
             self.rebuild(size)
 
     def rebuild(mut self, size: Int) where conforms_to(Self.V, Movable):
-        """Closes the gaps and fills a new table."""
-        if self.gaps != 0:
-            self.close()
+        """Fills a new table from consecutive rows."""
         self.table = List[Int32](length=size, fill=free)
-        self.used = len(self.keys)
         for entry in range(len(self.keys)):
             # The hash column has one row per key and the new table has space.
             var at = self._vacant(self.hashes.unsafe_get(entry))
             self.table.unsafe_get(at) = Int32(entry)
 
-    def _vacant(self, code: UInt64) -> Int:
+    def _vacant(self, code: UInt32) -> Int:
         var mask = len(self.table) - 1
-        var at = Int(code & UInt64(mask))
+        var at = Int(code & UInt32(mask))
         # A rebuilt table has a free slot and the mask bounds every probe.
         while self.table.unsafe_get(at) != free:
             at = (at + 1) & mask
@@ -144,25 +140,30 @@ struct OrderedMap[K: MapKey, V: AnyType](
             _ = self.hashes.pop()
         self.gaps = 0
 
-    def _add(mut self, var at: Int, var key: Self.K, code: UInt64, var value: Self.V) where conforms_to(Self.V, Movable):
+    def _add(mut self, at: Int, var key: Self.K, code: UInt32, var value: Self.V) where conforms_to(Self.V, Movable):
         """A key that is not in the map."""
-        if (self.used + 1) * 4 > len(self.table) * 3 or self.gaps * 2 > len(self.keys):
-            var size = max(len(self.table), 8)
-            while (len(self.keys) - self.gaps + 1) * 2 > size:
-                size *= 2
-            self.rebuild(size)
-            # Rebuilding invalidates the slot, including the empty table's placeholder.
-            at = self._vacant(code)
-        # The probe found a free slot and no intervening operation changed the table.
-        self.table.unsafe_get(at) = Int32(len(self.keys))
-        self.used += 1
+        # A removed row still occupies a slot until rebuild closes the gaps.
+        var rows = len(self.keys)
+        var slots = len(self.table)
+        var growing = self.gaps == 0 and rows == self.hashes.capacity() and rows * 2 >= slots
+        var rebuild = growing or (rows + 1) * 4 > slots * 3 or self.gaps * 2 > rows
+        if rebuild and self.gaps != 0:
+            self.close()
         self.keys.append(key^)
         self.values.append(value^)
         self.hashes.append(code)
+        if rebuild:
+            var size = max(slots, 8)
+            while len(self.keys) * 2 > size:
+                size *= 2
+            self.rebuild(size)
+        else:
+            # The columns grew independently of the table. Its free slot is still valid.
+            self.table.unsafe_get(at) = Int32(rows)
 
     def replace(mut self, var key: Self.K, var value: Self.V) -> Optional[Self.V] where conforms_to(Self.V, Movable):
         """Stores the value, and gives the old one."""
-        var code = hash(key)
+        var code = UInt32(hash(key))
         var slot = self.spot(key, code)
         if not slot.found:
             self._add(slot.at, key^, code, value^)
@@ -175,7 +176,7 @@ struct OrderedMap[K: MapKey, V: AnyType](
 
     def take(mut self, key: Self.K) -> Optional[Self.V] where conforms_to(Self.V, Movable):
         """Removes the key, and gives its value."""
-        var slot = self.spot(key, hash(key))
+        var slot = self.spot(key, UInt32(hash(key)))
         if not slot.found:
             return None
         # The live row is removed from the index before its payload moves.
@@ -201,7 +202,6 @@ struct OrderedMap[K: MapKey, V: AnyType](
         for at in range(len(self.table)):
             self.table[at] = free
         self.gaps = 0
-        self.used = 0
 
     def leave(deinit self) where conforms_to(Self.V, Movable):
         """The end of a map whose values were released in their places."""
@@ -298,7 +298,7 @@ struct Present(ImplicitlyCopyable, TrivialRegisterPassable):
 
 def includekey[K: MapKey](mut set: OrderedMap[K, Present], var key: K) -> Bool:
     """Whether the key is new."""
-    var code = hash(key)
+    var code = UInt32(hash(key))
     var slot = set.spot(key, code)
     if slot.found:
         return False
