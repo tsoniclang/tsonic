@@ -27,8 +27,7 @@ test("every program of the corpus has a text for each instance and answers about
             }
             for (const type of range(api.typeCount(program))) assert.notEqual(api.typeText(program, type), "");
         } catch (error) {
-            error.message = name + ": " + error.message;
-            throw error;
+            throw new Error(name, { cause: error });
         }
     }
     assert.ok(programs > 1000, String(programs));
@@ -77,4 +76,29 @@ test("client uses distinguish direct declarations and calls made inside their li
     }
     assert.deepEqual(selected, new Set([1, 4, 6, 7, 8]));
     assert.deepEqual(indirect, new Set([2]));
+});
+
+test("a failing base borrows its argument and the skipped index does not", async () => {
+    const api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
+    const content = { library: true, source: [
+        "function list(n: int32): int32[] { return [n]; }",
+        "function end(log: mut<int32[]>): never { log.add(1); throw new Error(\"end\"); }",
+        "function later(log: mut<int32[]>): int32 { log.add(2); return 0; }",
+        "export function run(): int32 {",
+        "    let before: int32[] = []; let after: int32[] = [];",
+        "    return list(end(before))[uint32(later(after))];",
+        "}",
+    ] };
+    const { program } = api.checkSource(build(api, projectOf(content)));
+    assert.ok(program);
+    const flow = api.loanFlow(program);
+    const body = range(api.bodyCount(program)).find(i => api.bodyText(program, i) === "run");
+    const count = name => {
+        const slot = range(api.slotCount(program, body)).find(i => api.slotText(program, body, i) === name);
+        assert.notEqual(slot, undefined);
+        return api.size(api.lentSteps(flow, api.slotNode(flow, body, slot)));
+    };
+    assert.equal(count("before"), 1);
+    assert.equal(count("after"), 0);
+    assert.equal(api.sound(program, flow), true);
 });

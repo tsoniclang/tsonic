@@ -135,7 +135,7 @@ export function reached(flow: LoanFlow, node: uint32, origins: boolean, crossing
 }
 export function marked(marks: Uint32Vector, node: uint32): boolean { return marks.at(node) !== 0; }
 
-// The edges point to nodes and to steps that exist, and every borrow has its edge.
+// The edges point to nodes and to steps that exist, and every reached borrow has its edge.
 export function sound(program: Program, flow: LoanFlow): boolean {
     const bodies = new BodyList(program);
     for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
@@ -149,11 +149,11 @@ export function sound(program: Program, flow: LoanFlow): boolean {
         if (place.steps > code.rows.places.at(place.place).steps.count) return false;
     }
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
-        const code: borrow<Body> = bodies.code(program, body).body;
-        for (let position: uint32 = 0; position < code.rows.operations.count(); position += 1) {
-            const operation = code.rows.operations.at(new Id<OperationRow>(position)).operation;
+        const code = bodies.code(program, body);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const operation = code.body.row(id).operation;
             if (is<Borrow>(operation) && !lends(flow, body, operation)) return false;
-            if (is<InterfaceBuild>(operation) && !shows(flow, code, body, operation)) return false;
+            if (is<InterfaceBuild>(operation) && !shows(flow, code.body, body, operation)) return false;
         }
     }
     return true;
