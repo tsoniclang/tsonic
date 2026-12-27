@@ -1,14 +1,15 @@
 # The map of the language: its entries keep the order in which they were added.
 
 from .fault import Failure, missingkey
+from .list import checkedcount
 from .block import Releases, addressof
 from .place import Around, Planned, fillplace, forget, takefrom, takeoption
 
 comptime MapKey = Hashable & Equatable & Copyable & Deinitable
 
 # In the table: no entry, and an entry that is gone.
-comptime free: Int32 = -1
-comptime gone: Int32 = -2
+comptime free: Int = -1
+comptime gone: Int = -2
 
 
 def nothingleft[T: AnyType](var value: Optional[T]):
@@ -32,7 +33,7 @@ struct OrderedMap[K: MapKey, V: AnyType](
     var values: List[Optional[Self.V]]
     var hashes: List[UInt32]
     # Its length is a power of two, and at least a quarter of it is free.
-    var table: List[Int32]
+    var table: List[Int]
     var gaps: Int
 
     def __init__(out self) where conforms_to(Self.V, Movable):
@@ -51,48 +52,48 @@ struct OrderedMap[K: MapKey, V: AnyType](
         if len(self.table) == 0:
             return _Spot(0, False)
         var mask = len(self.table) - 1
-        var at = Int(code & UInt32(mask))
+        var at = Int(code) & mask
         while True:
             # The mask bounds the probe and only live entries have nonnegative indices.
             var entry = self.table.unsafe_get(at)
             if entry == free:
                 return _Spot(at, False)
-            if entry >= 0 and self.hashes.unsafe_get(Int(entry)) == code:
-                if self.keys.unsafe_get(Int(entry)).unsafe_value() == key:
+            if entry >= 0 and self.hashes.unsafe_get(entry) == code:
+                if self.keys.unsafe_get(entry).unsafe_value() == key:
                     return _Spot(at, True)
             at = (at + 1) & mask
 
-    def find(self, key: Self.K) -> Int32:
+    def find(self, key: Self.K) -> Int:
         """The number of the entry, or -1."""
         var slot = self.spot(key, UInt32(hash(key)))
         # A successful probe names a slot in the current table.
         return self.table.unsafe_get(slot.at) if slot.found else -1
 
     @always_inline
-    def first(self) -> Int32:
+    def first(self) -> Int:
         """The first entry, or -1."""
         return self.following(-1)
 
     @always_inline
-    def following(self, entry: Int32) -> Int32:
+    def following(self, entry: Int) -> Int:
         """The next entry that is not a gap, or -1."""
-        var at = Int(entry) + 1
+        var at = entry + 1
         while at < len(self.keys):
             # The cursor starts at zero or after a live entry and stops at the key count.
             if self.keys.unsafe_get(at) is not None:
-                return Int32(at)
+                return at
             at += 1
         return -1
 
     @always_inline
-    def keyat(ref self, entry: Int32) -> ref[Around[origin_of(self).mut]] Self.K:
+    def keyat(ref self, entry: Int) -> ref[Around[origin_of(self).mut]] Self.K:
         # Iteration lends a present key without changing the table.
-        return Pointer(to=self.keys.unsafe_get(Int(entry)).unsafe_value()).unsafe_origin_cast[Around[origin_of(self).mut]]()[]
+        return Pointer(to=self.keys.unsafe_get(entry).unsafe_value()).unsafe_origin_cast[Around[origin_of(self).mut]]()[]
 
     @always_inline
-    def valueat(ref self, entry: Int32) -> ref[Around[origin_of(self).mut]] Self.V:
+    def valueat(ref self, entry: Int) -> ref[Around[origin_of(self).mut]] Self.V:
         # The live key and its value occupy the same entry.
-        return Pointer(to=self.values.unsafe_get(Int(entry)).unsafe_value()).unsafe_origin_cast[Around[origin_of(self).mut]]()[]
+        return Pointer(to=self.values.unsafe_get(entry).unsafe_value()).unsafe_origin_cast[Around[origin_of(self).mut]]()[]
 
     def reserve(mut self, count: UInt32) where conforms_to(Self.V, Movable):
         self.keys.reserve(Int(count))
@@ -108,15 +109,15 @@ struct OrderedMap[K: MapKey, V: AnyType](
 
     def rebuild(mut self, size: Int) where conforms_to(Self.V, Movable):
         """Fills a new table from consecutive rows."""
-        self.table = List[Int32](length=size, fill=free)
+        self.table = List[Int](length=size, fill=free)
         for entry in range(len(self.keys)):
             # The hash column has one row per key and the new table has space.
             var at = self._vacant(self.hashes.unsafe_get(entry))
-            self.table.unsafe_get(at) = Int32(entry)
+            self.table.unsafe_get(at) = entry
 
     def _vacant(self, code: UInt32) -> Int:
         var mask = len(self.table) - 1
-        var at = Int(code & UInt32(mask))
+        var at = Int(code) & mask
         # A rebuilt table has a free slot and the mask bounds every probe.
         while self.table.unsafe_get(at) != free:
             at = (at + 1) & mask
@@ -144,9 +145,10 @@ struct OrderedMap[K: MapKey, V: AnyType](
         """A key that is not in the map."""
         # A removed row still occupies a slot until rebuild closes the gaps.
         var rows = len(self.keys)
+        _ = checkedcount(rows - self.gaps + 1)
         var slots = len(self.table)
         var growing = self.gaps == 0 and rows == self.hashes.capacity() and rows * 2 >= slots
-        var rebuild = growing or (rows + 1) * 4 > slots * 3 or self.gaps * 2 > rows
+        var rebuild = growing or rows == 0xffffffff or (rows + 1) * 4 > slots * 3 or self.gaps * 2 > rows
         if rebuild and self.gaps != 0:
             self.close()
         self.keys.append(key^)
@@ -159,7 +161,7 @@ struct OrderedMap[K: MapKey, V: AnyType](
             self.rebuild(size)
         else:
             # The columns grew independently of the table. Its free slot is still valid.
-            self.table.unsafe_get(at) = Int32(rows)
+            self.table.unsafe_get(at) = rows
 
     def replace(mut self, var key: Self.K, var value: Self.V) -> Optional[Self.V] where conforms_to(Self.V, Movable):
         """Stores the value, and gives the old one."""
@@ -169,7 +171,7 @@ struct OrderedMap[K: MapKey, V: AnyType](
             self._add(slot.at, key^, code, value^)
             return None
         # The successful probe selects an initialized value for replacement.
-        ref place = self.values.unsafe_get(Int(self.table.unsafe_get(slot.at))).unsafe_value()
+        ref place = self.values.unsafe_get(self.table.unsafe_get(slot.at)).unsafe_value()
         var old = takefrom(place)
         fillplace(place, value^)
         return old^
@@ -180,7 +182,7 @@ struct OrderedMap[K: MapKey, V: AnyType](
         if not slot.found:
             return None
         # The live row is removed from the index before its payload moves.
-        var entry = Int(self.table.unsafe_get(slot.at))
+        var entry = self.table.unsafe_get(slot.at)
         self.table.unsafe_get(slot.at) = gone
         self.keys.unsafe_get(entry) = None
         self.gaps += 1
@@ -213,7 +215,7 @@ struct OrderedMap[K: MapKey, V: AnyType](
 
 
 @always_inline
-def needentry(entry: Int32, place: StaticString) raises Failure -> Int32:
+def needentry(entry: Int, place: StaticString) raises Failure -> Int:
     if entry < 0:
         raise missingkey(place)
     return entry

@@ -49,6 +49,11 @@ for (const file of readdirSync("test/runtime").sort()) for (const check of build
     test(file + " " + check.name, context => {
         const program = buildMojo(join(folder, file), [...options, ...check.flags]);
         if (file === "events.mojo") return events(program, check);
+        if (check.name === "-O3" && file === "values.mojo") {
+            const tooLarge = limited(program, ["count-overflow"]);
+            assert.notEqual(tooLarge.code, 0);
+            assert.match(tooLarge.out, /ABORT: .*collection too large/);
+        }
         if (check.name === "-O3" && file === "shared.mojo") {
             for (const action of ["copy", "promote", "zero"]) for (const mode of [[], ["atomic"]]) {
                 const result = limited(program, [action, ...mode]);

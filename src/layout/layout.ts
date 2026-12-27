@@ -51,7 +51,7 @@ export class Layout {
     constructor(program: Program, selection: Selection, externals: Uint32Vector) {
         const bodies: borrow<BodyList> = selection.bodies;
         let environments = new Environments(program, bodies);
-        const places = placesOf(program);
+        const places = placesOf(program.types.count(), selection.contents);
         this.contents = selection.contents;
         this.read = lending(program, this.contents);
         const boxes = new Boxes(places);
@@ -59,7 +59,7 @@ export class Layout {
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection, environments);
         environments.planned(program, bodies, releasing.owners);
-        this.loans = new Loans(program, places);
+        this.loans = new Loans(program, selection, places);
         this.places = move(places);
         this.views = new Views(program);
         this.threads = new Threads(program, selection);

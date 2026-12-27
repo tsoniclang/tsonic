@@ -1,11 +1,32 @@
 # What a list needs beside the functions of Mojo.
 
 from std.memory import unsafe_memcpy
+from std.os import abort
 from std.traits import is_trivially_movable
 
 from .fault import Failure, bounds
 from .place import Change, Planned, Read, forget, takefrom
 from .slice import viewarray
+
+
+@always_inline
+def checkedcount(count: Int) -> Int:
+    # All terms are nonnegative UInt32 lengths added at native width.
+    if count > 0xffffffff:
+        abort("collection too large")
+    return count
+
+
+@always_inline
+def appendone[T: Movable](mut list: List[T], var value: T):
+    _ = checkedcount(len(list) + 1)
+    list.append(value^)
+
+
+@always_inline
+def insertone[T: Movable](mut list: List[T], at: Int, var value: T):
+    _ = checkedcount(len(list) + 1)
+    list.insert(at, value^)
 
 
 @always_inline
@@ -72,18 +93,24 @@ def resizecut[T: Copyable](mut list: List[T], count: UInt32, value: T) -> List[T
 # Appending. `room` is the number of single elements that still come after these.
 
 
+def appendcopied[T: Copyable](mut list: List[T], view: Span[T, Read]):
+    # In-place growth keeps the geometric policy of the native list.
+    _ = checkedcount(len(list) + len(view))
+    list.extend(view)
+
+
 def appendcopied[T: Copyable](mut list: List[T], room: UInt32, view: Span[T, Read]):
-    list.reserve(len(list) + len(view) + Int(room))
+    list.reserve(checkedcount(len(list) + len(view) + Int(room)))
     list.extend(view)
 
 
 def appendlist[T: Movable](mut list: List[T], room: UInt32, var other: List[T]):
-    list.reserve(len(list) + len(other) + Int(room))
+    list.reserve(checkedcount(len(list) + len(other) + Int(room)))
     list.extend(other^)
 
 
 def appendarray[T: Movable, count: Int](mut list: List[T], room: UInt32, var other: Array[T, count]):
-    list.reserve(len(list) + count + Int(room))
+    list.reserve(checkedcount(len(list) + count + Int(room)))
     appendmoved(list, viewarray(other))
     forget(other^)
 

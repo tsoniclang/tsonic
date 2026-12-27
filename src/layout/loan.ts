@@ -1,8 +1,10 @@
 import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
+import { rowAt, rowCount } from "@platform/list";
 import { type Kind, kindAtomic, kindMutex, kindSlice, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "./release.js";
@@ -62,12 +64,13 @@ export class Loans {
     private kept: Uint32Vector;
     private cells: Uint32Vector;
 
-    constructor(program: Program, places: Graph) {
+    constructor(program: Program, selection: Selection, places: Graph) {
         this.kept = zeros(program.types.count());
         this.cells = zeros(program.types.count());
-        for (let position: uint32 = 0; position < program.types.count(); position += 1) {
-            const type = new Id<TypeRow>(position);
-            if (program.types.open(type)) continue;
+        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+            const type = rowAt(selection.demand, i).subject;
+            if (!is<Id<TypeRow>>(type)) continue;
+            const position = type.position;
             const kind = program.types.kind(type);
             if (kind.same(kindAtomic) || kind.same(kindMutex)) this.cells.replace(position, 1);
             if (foreignClassName(program, type) !== null) this.kept.replace(position, 1);

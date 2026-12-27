@@ -1,11 +1,11 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Arithmetic } from "@core/operations/compute";
+import { type Arithmetic, Bound, through } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import type { ElementStep } from "@core/storage/place";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, rowCount } from "@platform/list";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { opDivide } from "@syntax/tokens/operators";
 import { kindBoolean } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
@@ -14,7 +14,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression } from "../../tree/expression.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
-import { operatorAnd, operatorEqual, operatorLess, operatorNegate, operatorNot } from "../../tree/operator.js";
+import { operatorAnd, operatorEqual, operatorLess, operatorLessEqual, operatorNegate, operatorNot } from "../../tree/operator.js";
 import { Assign, Evaluate, If, type Statement } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, invoke0, invoke1, invoke3, load, member, method0, method1, reference, truth, typeValue, unary } from "../frame/expression.js";
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
@@ -52,7 +52,10 @@ function block(link: mut<Link>, statement: Statement): Block {
 export function deviceBound(frame: mut<Frame>, source: Source, id: OperationId, index: ExpressionId, length: ExpressionId): void {
     const device = frame.link.gpu.device;
     if (device === null) throw new Error("A device bound without a device");
-    const valid = binary(frame.link.tree, operatorLess, index, length);
+    const bound = source.code.body.row(id).operation;
+    if (!is<Bound>(bound)) throw new Error("Expected a device bound");
+    const comparison = bound.comparison.same(through) ? operatorLessEqual : operatorLess;
+    const valid = binary(frame.link.tree, comparison, index, length);
     const type = frame.link.plain(intrinsicBool);
     const test = frame.keep(valid, type);
     frame.link.gpu.bounds.insert(device, id.position, test.position);

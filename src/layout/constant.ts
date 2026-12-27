@@ -10,6 +10,7 @@ import type { Selection } from "@program/targets/selection/selection";
 import type { LoanFlow } from "@program/loans/flow";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
+import { rowAt, rowCount } from "@platform/list";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
@@ -46,9 +47,10 @@ export class Bits {
     constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
         this.others = zeros(program.types.count());
         this.tags = zeros(program.types.count());
-        for (let position: uint32 = 0; position < program.types.count(); position += 1) {
-            const type = new Id<TypeRow>(position);
-            if (program.types.open(type)) continue;
+        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+            const type = rowAt(selection.demand, i).subject;
+            if (!is<Id<TypeRow>>(type)) continue;
+            const position = type.position;
             if (boxes.has(type) || !simple(program, type)) this.others.replace(position, 1);
             if (tagged(program, type) && !plainType(program, type)) this.tags.replace(position, 1);
         }

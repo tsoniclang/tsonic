@@ -6,7 +6,7 @@ import { kindAbsence, kindBoolean, kindEntry, kindError, kindIndex, kindMatch, k
     kindVoid, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeFailure, runtimeMatch, type RuntimeName, runtimePosition, runtimeRegExp, runtimeUnknown } from "../runtime/catalog.js";
-import { type Intrinsic, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, intrinsicFloat32, intrinsicFloat64, intrinsicInt16, intrinsicInt32, intrinsicInt64, intrinsicInt8,
+import { type Intrinsic, intrinsicInt, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, intrinsicFloat32, intrinsicFloat64, intrinsicInt16, intrinsicInt32, intrinsicInt64, intrinsicInt8,
     intrinsicNever, intrinsicNoneType, intrinsicString, intrinsicUInt16, intrinsicUInt32, intrinsicUInt64,
     intrinsicUInt8 } from "../tree/intrinsic.js";
 import { dispatched, scalar, scalarUnion } from "./union.js";
@@ -41,7 +41,7 @@ export function typeName(program: Program, type: TypeId): Intrinsic | RuntimeNam
     if (kind.same(kindBoolean)) return intrinsicBool;
     if (kind.same(kindString)) return intrinsicString;
     if (kind.same(kindIndex)) return intrinsicUInt32;
-    if (kind.same(kindEntry)) return intrinsicInt32;
+    if (kind.same(kindEntry)) return intrinsicInt;
     if (kind.same(kindError)) return runtimeFailure;
     if (kind.same(kindNever)) return intrinsicNever;
     if (kind.same(kindPosition)) return runtimePosition;

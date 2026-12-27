@@ -10,7 +10,7 @@ import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@plat
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeCharacterat, runtimeCharacterwidth, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
     runtimeStepwaits, runtimeTakeitem, runtimeWaits } from "../../runtime/catalog.js";
-import { intrinsicInt, intrinsicInt32, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorEqual, operatorIs, operatorLess } from "../../tree/operator.js";
 import { Assign, Evaluate, If, Return, While } from "../../tree/statement.js";
@@ -272,7 +272,7 @@ export function item(frame: mut<Frame>, source: Source, variables: Variables, op
     }
     const index = is<Element>(request) ? request.at : is<Entry>(request) ? request.at : null;
     if (index !== null) {
-        const form = is<Element>(request) ? intrinsicUInt32 : intrinsicInt32;
+        const form = is<Element>(request) ? intrinsicUInt32 : intrinsicInt;
         const at = plainInvoke(frame.link, form, found);
         give(frame, source, variables, index, new Result(at, true));
         const one = integer(frame.link.tree, 1);
