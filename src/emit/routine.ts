@@ -1,3 +1,4 @@
+import { Prefixes } from "./operations/prefix.js";
 import { readPassing } from "@types/rows/type-rows";
 import { neverFails } from "@core/bodies/verified";
 import { internal } from "../selection/diagnostic.js";
@@ -119,7 +120,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const planForBody = project(program, layout.selection.bodies, bodyId, keep);
     const ending = new Ending(tree, instance.code, frame, program, move(planForBody));
     const closures = new Closures(tree, frame, instance.code, program, statements);
-    const writer = new Writer(frame, move(ending), move(closures), new Outline(body));
+    const writer = new Writer(frame, move(ending), move(closures), new Outline(body), new Prefixes(instance.code, tree, statements));
     const refused = writer.root(tree, program, statements);
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);

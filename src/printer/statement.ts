@@ -4,7 +4,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
 import { quote } from "./words.js";
-import { Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -33,6 +33,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<Grow>(row)) return grow(out, tree, row);
     if (is<ReadNext>(row)) return readNext(out, tree, row);
     if (is<Group>(row)) return sequence(out, tree, row.body);
     if (is<CatchError>(row)) return caught(out, row);
@@ -78,15 +79,10 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         expression(out, tree, row.value);
         if (manual) out.text(") }");
     } else if (is<Evaluate>(row)) expression(out, tree, row.value);
-    else if (is<Return>(row)) {
-        returned(out, tree, row);
-    } else if (is<Branch>(row)) {
-        branch(out, tree, row);
-        return;
-    } else if (is<Repeat>(row)) {
-        repeat(out, tree, row);
-        return;
-    } else if (is<Jump>(row)) {
+    else if (is<Return>(row)) returned(out, tree, row);
+    else if (is<Branch>(row)) return branch(out, tree, row);
+    else if (is<Repeat>(row)) return repeat(out, tree, row);
+    else if (is<Jump>(row)) {
         out.text(row.target);
         out.text(decimal(row.label));
     }
@@ -539,4 +535,33 @@ function caught(out: mut<Writer>, row: CatchError): void {
     out.text("break 'catch");
     out.text(decimal(row.target.position));
     out.text(" error;");
+}
+
+function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
+    const active = row.active;
+    if (active !== null) {
+        out.text("if ");
+        out.text(binding(tree, active.name));
+        out.text(" == ");
+        out.text(decimal(active.source));
+        out.text(" ");
+    }
+    out.text("{ let (");
+    const tag = row.tag;
+    if (tag === null) out.text("prefix, suffix");
+    else {
+        if (tag.optional) out.text("Some(");
+        out.text(tag.path);
+        out.text(tag.optional ? "(prefix)), Some(" : "(prefix), ");
+        out.text(tag.path);
+        out.text(tag.optional ? "(suffix))" : "(suffix)");
+    }
+    out.text(") = (");
+    expression(out, tree, row.target);
+    out.text(", ");
+    expression(out, tree, row.suffix);
+    out.text(tag === null ? "); " : ") else { unreachable!() }; ");
+    if (row.list) out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
+    else out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
+    out.text("core::mem::swap(prefix, suffix); }");
 }

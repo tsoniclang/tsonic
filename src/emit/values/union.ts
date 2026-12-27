@@ -87,7 +87,7 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     return new Assign(result, tree.expressions.add(new Method(value, method)));
 }
 
-function tag(program: Program, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
+export function tag(program: Program, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
     if (absence(program, arm)) return new VariantPath("", false);
     if (optionalPayload(program, union) !== null) return new VariantPath("Some", false);
     return new VariantPath(loan ? loanArm(union, arm) : armPath(union, arm), nullable(program, union));

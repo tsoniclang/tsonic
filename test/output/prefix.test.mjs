@@ -84,3 +84,22 @@ export function snapshots(): boolean {
     const check = project.manifest.exports[0].fails ? ".unwrap()" : "";
     runClient(project, "fn main() { assert!(library::snapshots()" + check + "); }");
 });
+
+test("only the selected arm can give its prefix, even after an abandoned replacement", () => {
+    const { project, diagnostic } = emit(`
+function part(fail: boolean): string {
+    if (fail) throw new Error("stop");
+    return "!";
+}
+export function choose(): boolean {
+    let s = "a";
+    for (let i: int32 = 0; i < 4; i += 1) {
+        try { s = i === 2 ? "b" : i === 0 ? s + "." : s + part(i === 1); }
+        catch (e) { if (s !== "a.") return false; }
+    }
+    return s === "b!";
+}`);
+    assert.equal(diagnostic, null);
+    const check = project.manifest.exports[0].fails ? ".unwrap()" : "";
+    runClient(project, "fn main() { assert!(library::choose()" + check + "); }");
+});

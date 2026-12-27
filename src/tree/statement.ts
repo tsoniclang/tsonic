@@ -2,7 +2,7 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
-import type { Element, Expression } from "./expression.js";
+import type { Element, Expression, VariantPath } from "./expression.js";
 import type { Parameter } from "./type.js";
 import type { Id } from "@base/identity/id";
 
@@ -313,7 +313,31 @@ export class Group implements ImplicitlyCopyable {
     constructor(body: Block) { this.body = body; }
 }
 
-export type Statement = Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export class PrefixArm implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly source: uint32;
+    constructor(name: Id<Binding>, source: uint32) {
+        this.name = name;
+        this.source = source;
+    }
+}
+
+export class Grow implements ImplicitlyCopyable {
+    readonly target: Id<Expression>;
+    readonly suffix: Id<Expression>;
+    readonly active: PrefixArm | null;
+    readonly tag: VariantPath | null;
+    readonly list: boolean;
+    constructor(target: Id<Expression>, suffix: Id<Expression>, active: PrefixArm | null, tag: VariantPath | null, list: boolean) {
+        this.target = target;
+        this.suffix = suffix;
+        this.active = active;
+        this.tag = tag;
+        this.list = list;
+    }
+}
+
+export type Statement = Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

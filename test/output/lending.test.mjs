@@ -328,12 +328,18 @@ export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.field0\b/);
 });
 
-test("a self append uses the old suffix even if the text must grow", () => {
-    const { project, diagnostic } = emit(`
-export function twice(s: string): string { let result = s; result += result; return result; }`);
-    assert.equal(diagnostic, null);
-    const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /Clone::clone[^;]+;\s*tsonic_runtime::words::extend/);
+test("both self appends must snapshot both inputs and use the ordinary join", () => {
+    for (const update of ["result += result", "result = result + result"]) {
+        const { project, diagnostic } = emit(`
+export function twice(s: string): string { let result = s; ${update}; return result; }`);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        const join = text.match(/tsonic_runtime::template\(format_args!\("\{\}\{\}", (_v\d+), (_v\d+)\)\)/);
+        assert.ok(join, text);
+        assert.notEqual(join[1], join[2]);
+        for (const input of join.slice(1)) assert.match(text.slice(0, join.index), new RegExp(input + " = [^;]*Clone::clone"));
+        assert.doesNotMatch(text, /words::extend|mem::swap/);
+    }
 });
 
 test("computed vectors keep their call order and pass the three results by reference", () => {

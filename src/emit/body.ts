@@ -1,3 +1,4 @@
+import type { Prefixes } from "./operations/prefix.js";
 import { internal } from "../selection/diagnostic.js";
 import { wayCompleted, wayEnded, wayLeft, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
 import { Id } from "@base/identity/id";
@@ -41,8 +42,10 @@ export class Writer {
     readonly ending: origins<Ending, ending>;
     private readonly closures: origins<Closures, closures>;
     private readonly outline: Outline;
+    private readonly prefixes: Prefixes;
 
-    constructor(frame: Frame, ending: owned<Ending>, closures: owned<Closures>, outline: owned<Outline>) {
+    constructor(frame: Frame, ending: owned<Ending>, closures: owned<Closures>, outline: owned<Outline>, prefixes: owned<Prefixes>) {
+        this.prefixes = move(prefixes);
         this.outline = move(outline);
         this.closures = move(closures);
         this.frame = frame;
@@ -97,15 +100,17 @@ export class Writer {
                 continue;
             }
             if (is<Await | Start | Yield>(op)) {
-                const delivery = wait(tree, this.ending, program, id);
-                out.append(tree.addStatement(delivery));
+                out.append(this.delivery(tree, program, id));
                 continue;
             }
+            const prepared = this.prefixes.prepare(tree, this.frame, code, id, out);
             if (is<Scope>(op)) {
                 this.ending.flags.declare(tree, this.ending.plan, op.mark, out);
                 const reason = this.write(tree, program, op.body, this.outline.inside(id), out);
                 if (reason !== null) return reason;
             } else if (is<Write>(op)) {
+                const grow = this.prefixes.replace(tree, this.frame, program, code, id);
+                if (grow !== null) out.append(grow);
                 this.ending.paths(tree, replacements(code, id), false, out);
             } else if (is<Begin>(op)) {
                 const fields = program.fieldsOf(op.type);
@@ -116,7 +121,7 @@ export class Writer {
             } else if (is<Complete>(op)) {
                 const name = this.frame.name(op.object);
                 if (tree.bindings.at(name).guarded !== 0) out.append(tree.addStatement(new FilledObject(name)));
-            } else if (!this.frame.uses.spares(id) && !is<Pin | Unpin>(op) && !(is<Bound>(op) && !op.check(this.frame.test))) {
+            } else if (!prepared && !this.frame.uses.spares(id) && !is<Pin | Unpin>(op) && !(is<Bound>(op) && !op.check(this.frame.test))) {
                 const statement = this.operation(tree, program, code, id);
                 if (statement === null) return internal("a verified operation", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
@@ -125,6 +130,11 @@ export class Writer {
             this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
         }
         return null;
+    }
+
+    private delivery(tree: mut<Tree>, program: Program, id: OperationId): Id<Statement> {
+        const delivery = wait(tree, this.ending, program, id);
+        return tree.addStatement(delivery);
     }
 
     private output(tree: mut<Tree>, program: Program, id: OperationId, statement: Statement, out: mut<IdList<Statement>>): void {
