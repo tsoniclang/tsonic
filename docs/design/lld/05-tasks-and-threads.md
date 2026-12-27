@@ -344,6 +344,15 @@ the suffix. A produced Task remains a value.
   disposal this way. A worker thread cannot hand back an arbitrary Tsonic
   object by wrapping it in `Task<T>`.
 
+For `await tick()` a CLR task may finish on this same loop. Register
+the completion notification with TaskScheduler.Default and
+ExecuteSynchronously. This allows the completing thread to post the
+token without a trip through the pool. Never resume language code
+inside the notification. Read a void completion as Unit through the
+same observer, without an intermediate task. Read a typed completion
+through its Task<T> awaiter. Both forms keep fault and cancellation
+delivery on the owner. No registration depends on a captured context.
+
 For an unfinished external operation detach its observer from the body
 before requesting cancellation, which is advisory. Leave a small, separate
 recipient for disposal. A result posted after detachment cannot refer to
