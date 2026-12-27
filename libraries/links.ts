@@ -20,6 +20,7 @@ export class Link {
     conversions: string[];
     proven: Set<string>;
     cloneOn: uint32[];
+    requiresDuring: uint32[];
     traits: string[];
     bounds: string[];
     inputs: string[];
@@ -40,6 +41,7 @@ export class Link {
         this.conversions = [];
         this.proven = new Set<string>();
         this.cloneOn = [];
+        this.requiresDuring = [];
         this.traits = [];
         this.bounds = [];
         this.inputs = [];
@@ -61,6 +63,7 @@ export class Link {
         for (const value of this.conversions) { link.conversions.add(value); }
         for (const fact of this.proven) link.proven.add(fact);
         for (const index of this.cloneOn) link.cloneOn.add(index);
+        for (const index of this.requiresDuring) link.requiresDuring.add(index);
         for (const trait of this.traits) link.traits.add(trait);
         for (const value of this.bounds) { link.bounds.add(value); }
         for (const value of this.inputs) { link.inputs.add(value); }

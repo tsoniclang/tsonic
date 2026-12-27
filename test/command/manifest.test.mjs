@@ -265,6 +265,32 @@ test("an acknowledged unsafe call remains on the program thread", async () => {
     }
 });
 
+test("a retained native callback carries an explicit static bound at its own position", async () => {
+    for (const command of await commandsForInputs()) {
+        const { root, write } = inspectionProject("callback");
+        write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Failure;");
+        write("src/local.ts", "export declare function keep(n: int32, f: owned<() => int32>): void;");
+        const input = { keeps: true, calls: ["later"], accepts: "native" };
+        const keep = { thread: "program", requires: "nothing", fails: false, inputs: [{}, input] };
+        write("src/local.rules.json", JSON.stringify({ keep }));
+        write("src/main.ts", 'import { keep } from "./local"; export function main(): void { keep(1, (): int32 => 42); }');
+        for (const named of [false, true]) {
+            const bound = "FnOnce() -> Result<i32, Failure>";
+            function provider(lifetime) {
+                const signature = named ? "keep<F>(n:i32, f:F) where F: " + bound + lifetime
+                    : "keep(n:i32, f:impl " + bound + lifetime + ")";
+                write("src/local.rs", "use tsonic_runtime::Failure; pub fn " + signature + " { drop((n,f)); }");
+            }
+            provider("");
+            const problem = commandResult(command, root, "check", 1);
+            assert.match(problem, /RUST_LINK.*'static/);
+            provider(" + 'static");
+            commandResult(command, root, "build", 0);
+            assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /Held::new/);
+        }
+    }
+});
+
 function importForInspection(native) {
     const { root, write } = inspectionProject("tools");
     if (native) {

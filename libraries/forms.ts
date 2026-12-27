@@ -16,6 +16,7 @@ export class Form {
     waits: boolean;
     copy: boolean;
     callback: string;
+    staticBound: boolean;
 
     constructor(text: string, conversion: string) {
         this.text = text;
@@ -28,6 +29,7 @@ export class Form {
         this.waits = false;
         this.copy = false;
         this.callback = "";
+        this.staticBound = false;
     }
 }
 
@@ -80,14 +82,7 @@ export class Forms {
         const row = j.first(type);
         const kind = j.key(row);
         if (kind === "primitive") { return primitive(j.text(row), side); }
-        if (kind === "generic") {
-            const name = this.bounds.keys.get(j.text(row)) ?? j.text(row);
-            if (this.implicit.has(name)) { return missing("explicit use of a default type parameter"); }
-            const bound = this.bounds.paths.get(name) ?? 0;
-            if (bound !== 0) { return this.bound(bound, side); }
-            if (name === "Self" && this.owner.isEmpty) { return missing("unbound Self"); }
-            return direct(name === "Self" ? this.owner : spelling(name), false);
-        }
+        if (kind === "generic") return this.generic(j.text(row), side);
         if (kind === "qualified_path") {
             const actual = projection(this.doc, this.parent, row);
             if (actual === 0) { return missing("no unique associated type for " + j.field(row, "name")); }
@@ -127,7 +122,9 @@ export class Forms {
             if (side === "result" && !independent && this.loans.hasInputs() && family(this.doc, path) === "Iterator") {
                 return missing("iterator may retain an input loan without a stored origin");
             }
-            return this.bound(path, side);
+            let form = this.bound(path, side);
+            if (!form.callback.isEmpty) form.staticBound = independent;
+            return move(form);
         }
         return missing("no form for " + kind);
     }
@@ -140,6 +137,24 @@ export class Forms {
             if (j.field(param, "name") === name && j.field(j.get(kind, "type"), "primitive") === "usize") return true;
         }
         return false;
+    }
+
+    private generic(key: string, side: string): Form {
+        const name = this.bounds.keys.get(key) ?? key;
+        if (this.implicit.has(name)) return missing("explicit use of a default type parameter");
+        const bound = this.bounds.paths.get(name) ?? 0;
+        if (bound !== 0) {
+            let form = this.bound(bound, side);
+            if (!form.callback.isEmpty) {
+                const required = name + ":'static";
+                for (const value of this.bounds.native) {
+                    if (value === required) form.staticBound = true;
+                }
+            }
+            return move(form);
+        }
+        if (name === "Self" && this.owner.isEmpty) return missing("unbound Self");
+        return direct(name === "Self" ? this.owner : spelling(name), false);
     }
 
     private reference(row: uint32, side: string): Form {

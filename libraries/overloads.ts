@@ -49,6 +49,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         if (receiver) { item.link.receiver = true; }
         const text = inputText(input);
         if (!receiver || text !== forms.owner) { args.add(name + ": " + text); }
+        if (!input.callback.isEmpty && !input.staticBound) item.link.requiresDuring.add(item.link.inputs.count);
         item.link.inputs.add(text);
         item.link.names.add(name);
         item.link.conversions.add(input.conversion);

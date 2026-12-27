@@ -70,6 +70,11 @@ function scalarValue(program: Program, type: TypeId): boolean {
     return kind.numeric() || kind.same(kindBoolean);
 }
 
+function duringOnly(row: External, index: uint32): boolean {
+    const rule = row.rules.input(index);
+    return rule.calls.stated && !rule.calls.later && !rule.retained;
+}
+
 function declaration(program: Program, row: External, module: string): Declaration {
     const signature = row.signature;
     const owner = row.application.owner;
@@ -107,9 +112,7 @@ function declaration(program: Program, row: External, module: string): Declarati
         else if (input.content.owned() && !scalarValue(program, input.type)) text = "owned<" + text + ">";
         if (program.types.kind(input.type).same(kindCallable) && !input.content.mutable() &&
             program.types.resultBinding(input.type).access.value()) {
-            const rule = row.rules.input(i);
-            const during = rule.calls.stated && !rule.calls.later && !rule.retained;
-            wanted.callbacks.add(callbackShape(program, input.type, i, input.content.owned(), during));
+            wanted.callbacks.add(callbackShape(program, input.type, i, input.content.owned(), duringOnly(row, i)));
         }
         wanted.input(inputName(signature.receiver, i), text);
     }
@@ -378,6 +381,13 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
     if (link === null) {
         const site = siteOf(program, program.external(key).origin);
         output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", matched.error);
+        return;
+    }
+    for (const index of link.requiresDuring) {
+        const row = program.external(key);
+        if (duringOnly(row, index)) continue;
+        const site = siteOf(program, row.origin);
+        output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", "A retained native callback needs an explicit 'static bound");
         return;
     }
     for (const bound of link.bounds) {
