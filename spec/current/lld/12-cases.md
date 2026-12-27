@@ -63,7 +63,9 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cost/lists.ts` | sieve, matrix multiplication, heapsort, points, words, map counts and spreading a list | target storage |
 | `test/cost/growth.ts` | appending the same text to a local and to a field | target representation |
 | `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors, shared owners and a labelled break that releases an owner | target adapters |
-| `test/cost/waits.ts` | iterating a sequence and waiting through five calls | target scheduling |
+| `test/cost/waits.ts` | sequence traversal, five nested waits and the eight generator pairs below | target scheduling |
+| `test/cost/clock.ts` | the declaration of tick shared by the waiting pairs | the implementation of tick |
+| `test/cost/clock.rules.json` | the effects of the clock operation | timing and target bindings |
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluation.mjs` | making a constant for each call and comparing the results or required refusals of the interpreter | running a backend |
@@ -96,7 +98,12 @@ from the models that predict their results.
 
 ### Cost on each target
 
-Each backend builds the same five Tsonic sources in `test/cost` as libraries. The sources contain no timing code.
+Each backend builds the same five Tsonic libraries in `test/cost`. The sources contain no timing code.
+
+Build waits with the shared declaration and rules of `tick(): Task<void>`. The target supplies one scheduling turn per tick. It cannot fail or reenter and requires no particular thread. Use the same clock on both sides. Check the sum and the number of turns. With 100,000 inputs `asyncReady` gives each item without waiting, `asyncWaiting` waits on every 1,024th index starting at zero, and `bodyWaiting` waits on the same indices only for yielded items. These take 0, 98 and 65 turns respectively.
+
+Compare delegation (`delegated`), recursive traversal (`tree`), passing a sequence by ownership (`passed`), taking it from a field (`stored`) and two calls of the generator (`repeated`). In the last pair stop the first traversal early, close it and consume the new sequence to exhaustion. Never rewind an instance. Keep all eight inputs here. A target owns only its native implementation, bindings and measurements.
+
 A backend pairs each measured function with one written by hand in the target language.
 Use the same inputs and check observable results. Match the checks on both sides
 unless a recorded exception below specifies extra work. Each backend owns its measurements, limits and reasons in part 8 of its design.
@@ -119,7 +126,7 @@ limit is a defect. Preserve correctness and readability on both sides.
 The GPU library measures kernels separately.
 
 The TypeScript project for the tests excludes these Tsonic inputs, as it does the programs with the
-`.tsonic.ts` suffix. The file inventory check covers all five inputs.
+`.tsonic.ts` suffix. The file inventory check covers the five library sources, the clock declaration and its rules.
 
 ### All cases with a target
 
