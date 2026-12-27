@@ -54,7 +54,7 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | `Yielding` in typing/rows/statements | value, element | The element type is that of the sequence |
 | `FunctionModifier` in syntax/tokens/modifier | word, star | The places of `async` and `*`. `program/types/declarations` computes the form from these marks and stores it in `Instance.form` or `Closure.form` ([part 15](15-iteration-and-async.md#2-async-methods-and-arrows)). |
 | `BuiltIn` in types/builtins/operations | label, family, inputs, effect | The built-in operation that was selected. Typing, core and the evaluator use the same constant ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). |
-| `Crossing` in verify/releases/suspension | cut, earlier | A chain: this value was there before these suspensions. It is sorted by operation and equal chains are one row, so two paths meet by content. |
+| `Crossing` in verify/releases/suspension | point, earlier | This value was present at each suspension in the chain. Entries are sorted by point. Equal chains share a row, so paths meet by content. |
 | `Closing` in verify/releases/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
 
 `Selected` stands for an external operation too: its header has the slot of the contract. A call that is acknowledged is the same `DirectCall`, with the whole `unsafe(…)` as its node. So there is no new expression for it, no closure and no operation in core. `using` is a `Declaration` of a local with the type `Guard<T>`.
