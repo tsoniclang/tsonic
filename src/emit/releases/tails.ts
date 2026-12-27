@@ -12,6 +12,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { slotValue } from "../values/place.js";
 import { reference } from "../frame/expression.js";
+import { Chain, common } from "./chain.js";
 import type { Routes } from "./routes.js";
 import type { Flags } from "./flags.js";
 import { release, released } from "./release.js";
@@ -116,6 +117,8 @@ export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | nul
     const source: borrow<Source> = routes.flags.source;
     const projection: borrow<Projection> = routes.flags.projection;
     let list = new IdList<Statement>();
+    const head = common(routes, first, after, context);
+    let chain: Chain | null = null;
     for (let id = first; id !== null; id = source.code.action(id).then) {
         if (after !== null && id.same(after)) break;
         const row = source.code.action(id);
@@ -150,8 +153,15 @@ export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | nul
                 block = new If(guard, frame.link.tree.block(rows), null);
             }
         }
-        if (projection.fails(id)) block = guarded(frame, routes, id, block, context);
+        if (head !== null && head.same(id)) chain = new Chain(frame, list);
+        if (projection.fails(id)) {
+            block = chain === null ? guarded(frame, routes, id, block, context) : chain.guard(frame, routes, id, block);
+        }
         list.append(frame.link.tree.addStatement(block));
+    }
+    if (chain !== null) {
+        const finish = chain.finish(frame);
+        list.append(frame.link.tree.addStatement(finish));
     }
     return move(list);
 }

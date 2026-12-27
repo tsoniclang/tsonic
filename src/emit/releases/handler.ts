@@ -53,6 +53,8 @@ export function protect(frame: mut<Frame>, routes: Routes, open: Open, region: R
     frame.link.tree.from(0);
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const row = rowAt(region.cases, i);
+        // A failed end in this finally selects only enclosing scopes.
+        if (open.state !== null && frame.labels.lookup(open.state.position, row.answer.route.position) === null) continue;
         const work = crossed(frame, routes, row.starts.at(0), open.scope);
         if (work.count() === 0) continue;
         if (open.state === null) {

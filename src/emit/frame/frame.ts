@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -43,6 +44,8 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 export class Frame {
     link: mut<Link>;
     storage: Storage;
+    // Pairs of selector binding and assigned route in this body.
+    labels: PairIndex;
     private statements: IdList<Statement>;
     // Where the statements of each open block begin.
     private starts: Uint32Vector;
@@ -66,6 +69,7 @@ export class Frame {
     constructor(link: mut<Link>, slots: uint32) {
         this.link = link;
         this.storage = new Storage(slots);
+        this.labels = new PairIndex();
         this.taken = new IdList<Expression>();
         this.read = 0;
         this.statements = new IdList<Statement>();

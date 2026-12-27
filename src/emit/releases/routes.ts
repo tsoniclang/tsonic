@@ -102,6 +102,7 @@ export class Routes {
                 const open = rowAt(this.open, j - 1);
                 const state = open.state;
                 if (state === null || !exit.scope.same(open.scope)) continue;
+                frame.labels.insert(state.position, answer.route.position, 0);
                 const target = reference(frame.link.tree, state);
                 const value = integer(frame.link.tree, answer.route.position);
                 const set = frame.link.tree.expressions.add(new Assign(target, value));
