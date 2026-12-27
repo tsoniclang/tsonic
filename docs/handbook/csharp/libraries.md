@@ -65,6 +65,14 @@ The SDK projects copy the appropriate native libraries to the output
 for build and publish. Keep those files with the application when you
 copy it to another machine.
 
+### Workers in a single-file application
+
+A framework-dependent single-file application has no separate entry
+assembly. If you replace the worker environment, its executable must
+still be able to find .NET. For a runtime installed in your home
+directory, include its installation directory as `DOTNET_ROOT` in
+`WorkerOptions.env`. A self-contained application includes its runtime.
+
 ### TLS and HTTPS
 
 On Linux and macOS the C# provider uses .NET `SslStream`. These operations
