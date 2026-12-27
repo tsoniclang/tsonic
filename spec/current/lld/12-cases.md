@@ -430,7 +430,7 @@ The following files have these particular obligations. The check of each branch 
 
 ## 6. Whole projects
 
-The reference for comparison is the released `@tsonic/javascript` 0.2.0. Retain the ownership codes and positions, closure group, 71 failure programs, concurrency probes and interface input cases in the comparison inventory. In particular the reference reports IN01 for a project copy and for a missing or malformed project. Judge these against the current input contract as intended differences. Keep the named cases and reasons even when the owning chapter states only the current rule.
+The reference for comparison is the released `@tsonic/javascript` 0.2.0. Keep every case of the reference release in the comparison inventory, including the ownership codes and positions, closure group, failure programs, concurrency probes and interface input cases. In particular the reference reports IN01 for a project copy and for a missing or malformed project. Judge these against the current input contract as intended differences. Keep the named cases and reasons even when the owning chapter states only the current rule.
 
 Pair acceptance with refusal, destination with ordered effects and normal execution with failed release and close. Include missing-case mutations in tests of verification and a wrong destination in a consumer test. Keep the expected trace independent of the implementation under test.
 
