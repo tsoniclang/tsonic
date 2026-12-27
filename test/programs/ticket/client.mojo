@@ -8,7 +8,7 @@ def main():
     var loop = newloop()
     try:
         try:
-            var task = run(loop, Ticket(7))
+            var task = run(loop, make_ticket())
             if argv()[1] == "close":
                 print("waiting", loop.waiting)
                 endframe(task^.leave(), loop)

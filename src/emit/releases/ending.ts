@@ -1,17 +1,15 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Cleanup } from "@core/storage/layout";
 import type { InstanceId } from "@core/storage/key";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, move, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindGuard, kindList, kindMap, kindMutex, kindSequence, kindShared, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
-import { foreignClassName } from "../../layout/release.js";
 import { insideOf, releaseMethod } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeEndhook, runtimeEndhooklooped, runtimeEndplain, runtimeEndplainlooped, runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
+import { runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
     runtimeReleaseshared, runtimeValueas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
@@ -20,7 +18,7 @@ import { type CopyForm, StructEnd, StructForm } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import { operatorIsNot } from "../../tree/operator.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, type Statement, Variable } from "../../tree/statement.js";
-import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
+import { applied, runtimeCall } from "../adapters/apply.js";
 import { binary, type ExpressionId, invoke, invoke1, invoke2, member, method0, method1, reference, take } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
@@ -50,28 +48,9 @@ export function released(link: mut<Link>, type: TypeId, value: ExpressionId, loo
     return releaseCall(link, type, value, loop, false);
 }
 
-// A native class has no generated methods. Keep its value alive until the checked hook returns or throws.
-function nativeEnd(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
-    if (foreignClassName(link.program, type) !== null) {
-        const cleanup = link.program.cleanup(type);
-        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
-        if (hook !== null) {
-            const binding = link.instance(hook);
-            const callee = reference(link.tree, binding);
-            const throws = link.layout.releasing.hookThrows(type);
-            if (!link.layout.looped(link.layout.bodies.instance(hook))) {
-                return runtimeCall2(link, throws ? runtimeEndhook : runtimeEndplain, value, callee);
-            }
-            if (loop === null) throw new Error("Expected the loop for a native hook");
-            return runtimeCall3(link, throws ? runtimeEndhooklooped : runtimeEndplainlooped, value, callee, loop);
-        }
-    }
-    return runtimeCall(link, runtimeEndvalue, value);
-}
-
 // A field retains the origins of its struct through each take from a mutex.
 function releaseCall(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null, field: boolean): ExpressionId {
-    if (link.layout.releasing.whole(type)) return nativeEnd(link, type, value, loop);
+    if (link.layout.releasing.whole(type)) return runtimeCall(link, runtimeEndvalue, value);
     const looped = link.layout.releaseLooped(type);
     const step = link.layout.steps.at(type);
     if (step !== null) {

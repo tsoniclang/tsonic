@@ -60,7 +60,7 @@ function ticket(api, failing) {
     return project;
 }
 
-function client(at, project) {
+function client(at, project, held) {
     const entry = project.manifest.exports[0];
     assert.equal(entry.name, "run");
     assert.equal(entry.waits, true);
@@ -77,16 +77,21 @@ function client(at, project) {
     copyFileSync(join(import.meta.dirname, "steps.mojo"), join(at, "steps.mojo"));
     const source = readFileSync(join(import.meta.dirname, "client.mojo"), "utf8");
     const start = join(at, "client.mojo");
-    writeFileSync(start, `from ${entry.module} import ${entry.symbol} as run\n` + source);
+    const imports = `from ${entry.module} import ${entry.symbol} as run\n`;
+    const owner = project.manifest.types.find(type => type.name === "HeldTicket");
+    assert.equal(!!owner, held);
+    const item = held ? `from ${owner.module} import HeldTicket\n` : "";
+    const value = held ? "HeldTicket(Ticket(7))" : "Ticket(7)";
+    writeFileSync(start, imports + item + source.replace("make_ticket()", value));
     return start;
 }
 
 test("checked Ticket runs the finalizer before ending its owner on every exit", async () => {
     const at = scratch("ticket");
     const api = await writer();
-    const start = client(at, ticket(api, false));
+    const start = client(at, ticket(api, false), false);
     const failing = scratch("ending");
-    const dropping = client(failing, ticket(api, true));
+    const dropping = client(failing, ticket(api, true), true);
     for (const check of [{ flags: ["-O3"] }, memoryCheck()]) {
         verify(start, at, traces, check);
         verify(dropping, failing, endings, check);
