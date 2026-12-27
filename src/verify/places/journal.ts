@@ -1,14 +1,29 @@
+import type { Step } from "../../core/storage/place.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { ListId } from "./lists.js";
 import type { StateId } from "../state/state.js";
 import type { SubjectId } from "../state/subjects.js";
+
+// A checked projection awaiting allocation after the body walk.
+export class NewPlace {
+    readonly slot: SlotId;
+    readonly steps: List<Step>;
+    readonly type: TypeId;
+
+    constructor(slot: SlotId, steps: owned<List<Step>>, type: TypeId) {
+        this.slot = slot;
+        this.steps = move(steps);
+        this.type = type;
+    }
+}
 
 export class Misuse implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
