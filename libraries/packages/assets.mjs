@@ -70,12 +70,16 @@ export function assets(project, target, evaluation) {
     const graph = data.targets[target];
     if (!graph) throw Error("No restored " + target + ". " + restore);
     const result = [file];
-    const {Items} = JSON.parse(evaluation);
+    const {Items,Properties:{RuntimeIdentifier:rid}} = JSON.parse(evaluation);
+    const selected = rid ? target + "/" + rid : target;
+    const runtime = data.targets[selected];
+    if (!runtime) throw Error("No restored " + selected + ". " + restore);
     for (const row of Items.PackageVersion) result.push("central",row.Identity,row.Version ?? "");
     for (const row of Items.PackageReference) result.push("required",row.Identity,row.VersionOverride || row.Version || "");
     for (const [name,row] of Object.entries(data.project.frameworks?.[target]?.dependencies ?? {}))
         if (row.target === "Package") result.push("restored",name,row.version ?? "");
-    for (const id of Object.keys(graph).sort()) {
+    const ids = new Set([...Object.keys(graph),...Object.keys(runtime)]);
+    for (const id of [...ids].sort()) {
         const library = data.libraries[id];
         if (!library) throw Error("Unresolved library " + id);
         if (library.type === "project") {
@@ -86,7 +90,8 @@ export function assets(project, target, evaluation) {
         if (!base) throw Error("Missing " + id + ". " + restore);
         const folder = inside(base,library.path);
         for (const kind of ["compile","runtime"]) {
-            for (const path of Object.keys(graph[id][kind] ?? {}).sort()) {
+            const source = kind === "compile" ? graph : runtime;
+            for (const path of Object.keys(source[id]?.[kind] ?? {}).sort()) {
                 if (path.endsWith(".dll")) result.push(kind,id,inside(folder,path));
             }
         }

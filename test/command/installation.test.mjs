@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { accessSync, constants, readFileSync, realpathSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, readFileSync, realpathSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, relative, resolve } from "node:path";
 import test from "node:test";
@@ -82,4 +83,46 @@ test("the prepared SDK inspector works without invoking csc in check or build", 
     }
     assert.deepEqual(readFileSync(assembly),before);
     assert.deepEqual(readFileSync(env.CALLS,"utf8").trim().split("\n"),["msbuild","msbuild","exec","msbuild","exec"]);
+});
+
+test("the manifest records the portable compile image and the runtime image deployed by the SDK", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"csharp runtime graph "));
+    const feed = join(cwd,"node_modules");
+    const env = {...process.env,NUGET_PACKAGES:join(cwd,"cache")};
+    const run = (command,args) => execFileSync(command,args,{cwd,env,timeout:60000,encoding:"utf8"});
+    const hash = file => createHash("sha256").update(readFileSync(join(cwd,file))).digest("hex");
+    const rid = "linux-x64";
+    const runtime = "node_modules/runtime/bin/Release/net11.0/Probe.dll";
+    for (const image of ["runtime","portable"]) {
+        const folder = join(feed,image);
+        mkdirSync(folder,{recursive:true});
+        const project = join(folder,"Probe.csproj");
+        const pack = image === "portable";
+        writeFileSync(join(folder,"Api.cs"),`namespace Probe; public static class Tools { public static int Read() => ${pack ? 1 : 2}; }`);
+        writeFileSync(project,`<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net11.0</TargetFramework><Features>updated-memory-safety-rules</Features></PropertyGroup>
+${pack ? `<ItemGroup><None Include="../../${runtime}" Pack="true" PackagePath="runtimes/${rid}/lib/net11.0/"/></ItemGroup>` : ""}
+</Project>`);
+        run("dotnet",[pack ? "pack" : "build",project,"-c","Release","--source",feed,...(pack ? ["-o",feed] : [])]);
+    }
+    application(cwd);
+    const file = join(cwd,"Example.csproj");
+    writeFileSync(file,readFileSync(file,"utf8").replace("</PropertyGroup>",
+        `<RuntimeIdentifier>${rid}</RuntimeIdentifier><SelfContained>false</SelfContained><UseAppHost>false</UseAppHost></PropertyGroup>`)
+        .replace("</ItemGroup>",'<PackageReference Include="Probe" Version="1.0.0"/></ItemGroup>'));
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"),`import { Tools } from "Probe";
+export function main(): void { if (Tools.Read() !== 2) throw new Error("portable"); }`);
+    run("dotnet",["restore",file,"--source",feed]);
+    run(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"]);
+    run("dotnet",["build",file,"-c","Release","--no-restore"]);
+    const {references,runtimeId} = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
+    const compile = hash("node_modules/portable/bin/Release/net11.0/Probe.dll");
+    const deployed = hash(`bin/Release/net11.0/${rid}/Probe.dll`);
+    assert.equal(runtimeId,rid);
+    assert.equal(deployed,hash(runtime));
+    assert.notEqual(compile,deployed);
+    assert.deepEqual(references.filter(row => row.origin === "package/Probe/1.0.0").map(row => [row.role,row.digest]),
+        [["compile",compile],["runtime",deployed]]);
 });

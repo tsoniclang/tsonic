@@ -16,7 +16,7 @@ function project() {
 
 test("restore identifies the project and separates compile and runtime assets", () => {
     const {folder, file} = project();
-    const evaluation = JSON.stringify({Items:{PackageReference:[],PackageVersion:[]}});
+    const evaluation = JSON.stringify({Properties:{RuntimeIdentifier:""},Items:{PackageReference:[],PackageVersion:[]}});
     assert.throws(() => assets(file, "net11.0",evaluation), /project\.assets\.json.*dotnet restore/);
     const location = join(folder, "obj/project.assets.json");
     mkdirSync(dirname(location));
@@ -33,7 +33,8 @@ test("restore identifies the project and separates compile and runtime assets", 
         location, "compile","Lib/1",realpathSync(join(folder,"lib/ref.dll")),
         "runtime","Lib/1",realpathSync(join(folder,"lib/run.dll"))
     ]);
-    assert.throws(() => assets(file, "net11.0/linux-x64",evaluation), /No restored/);
+    const linux = JSON.stringify({...JSON.parse(evaluation),Properties:{RuntimeIdentifier:"linux-x64"}});
+    assert.throws(() => assets(file,"net11.0",linux),/No restored net11\.0\/linux-x64.*dotnet restore/);
     data.targets["net11.0"]["Lib/1"].compile = {"../outside.dll": {}};
     writeFileSync(join(folder,"outside.dll"), "");
     writeFileSync(location, JSON.stringify(data));
@@ -283,12 +284,19 @@ test("native and bootstrap hosts pass the same current and restored package requ
     const record = {restore:{projectPath:app},frameworks:{"net11.0":{dependencies:{
         Keep:{target:"Package",version:"[1.0.0, )"}, Old:{target:"Package",version:"[3.0.0, )"}
     }}}};
-    writeFileSync(join(fixture,"obj/project.assets.json"),JSON.stringify({project:record,targets:{"net11.0":{}}}));
-    const query = JSON.stringify({Items:{PackageReference:[
+    mkdirSync(join(fixture,"lib"));
+    for (const name of ["compile.dll","runtime.dll"]) writeFileSync(join(fixture,"lib",name),"bytes");
+    writeFileSync(join(fixture,"obj/project.assets.json"),JSON.stringify({project:record,
+        packageFolders:{[fixture]:{}}, libraries:{"Keep/2":{type:"package",path:"lib"}},
+        targets:{"net11.0":{"Keep/2":{compile:{"compile.dll":{}},runtime:{"wrong.dll":{}}}},
+            "net11.0/linux-x64":{"Keep/2":{compile:{"wrong.dll":{}},runtime:{"runtime.dll":{}}}}}}));
+    const query = JSON.stringify({Properties:{RuntimeIdentifier:"linux-x64"},Items:{PackageReference:[
         {Identity:"Keep",Version:"1.0.0",VersionOverride:"2.0.0"},{Identity:"New"}
     ],PackageVersion:[{Identity:"New",Version:"3.0.0"}]}});
     const expected = [join(fixture,"obj/project.assets.json"),"central","New","3.0.0",
-        "required","Keep","2.0.0","required","New","","restored","Keep","[1.0.0, )","restored","Old","[3.0.0, )"];
+        "required","Keep","2.0.0","required","New","","restored","Keep","[1.0.0, )","restored","Old","[3.0.0, )",
+        "compile","Keep/2",realpathSync(join(fixture,"lib/compile.dll")),
+        "runtime","Keep/2",realpathSync(join(fixture,"lib/runtime.dll"))];
     assert.deepEqual(assets(app,"net11.0",query),expected);
     cpSync(fileURLToPath(new URL("../../libraries/packages/assets.cs",import.meta.url)),join(folder,"Assets.cs"));
     writeFileSync(file,'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');

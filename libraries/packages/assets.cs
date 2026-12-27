@@ -177,6 +177,10 @@ public static class backend_libraries_packages_assets
         var result = new List<string> { file };
         using var query = JsonDocument.Parse(evaluation);
         var items = query.RootElement.GetProperty("Items");
+        string rid = Name(query.RootElement.GetProperty("Properties"), "RuntimeIdentifier");
+        string runtimeTarget = rid == "" ? target : target + "/" + rid;
+        if (!data.GetProperty("targets").TryGetProperty(runtimeTarget, out var runtime))
+            throw new InvalidDataException("No restored " + runtimeTarget + ". " + restore);
         static string Version(JsonElement row, string key) => row.TryGetProperty(key, out var v) ? v.GetString() ?? "" : "";
         foreach (var row in items.GetProperty("PackageVersion").EnumerateArray())
             result.AddRange(["central", Name(row, "Identity"), Version(row, "Version")]);
@@ -189,7 +193,7 @@ public static class backend_libraries_packages_assets
             frameworks.TryGetProperty(target, out var selected) && selected.TryGetProperty("dependencies", out var dependencies))
             foreach (var row in dependencies.EnumerateObject())
                 if (Name(row.Value, "target") == "Package") result.AddRange(["restored", row.Name, Version(row.Value, "version")]);
-        foreach (string id in Names(graph).Order(StringComparer.Ordinal))
+        foreach (string id in Names(graph).Union(Names(runtime)).Order(StringComparer.Ordinal))
         {
             if (!data.GetProperty("libraries").TryGetProperty(id, out var library))
                 throw new InvalidDataException("Unresolved library " + id);
@@ -206,7 +210,8 @@ public static class backend_libraries_packages_assets
             string folder = Inside(cache, relative);
             foreach (string kind in new[] { "compile", "runtime" })
             {
-                if (!graph.GetProperty(id).TryGetProperty(kind, out var inputs)) continue;
+                var assets = kind == "compile" ? graph : runtime;
+                if (!assets.TryGetProperty(id, out var row) || !row.TryGetProperty(kind, out var inputs)) continue;
                 foreach (string item in Names(inputs).Order(StringComparer.Ordinal))
                     if (item.EndsWith(".dll", StringComparison.Ordinal)) result.AddRange([kind, id, Inside(folder, item)]);
             }
