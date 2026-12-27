@@ -201,7 +201,10 @@ undelivered results. Protect each returned [first,after) and its exits.
 Use its cases by complete answer even for empty work. Index native
 labels by body, start and bound context. Emit Possible routes only.
 A region owns a native selector and finally only if a case has a local
-action. Decide that before scope entry. A break and a continue can both
+action. Decide that before scope entry. A ScopeExit from first up to
+after is empty if first is absent or equals after, including a non-null
+boundary pointing to outer work. Emit no test for such an interval.
+A break and a continue can both
 have empty work and still require different jumps. Keep the flags and
 destination of each start even without a selector.
 A failed operation may unwind directly to the enclosing CLR handler
