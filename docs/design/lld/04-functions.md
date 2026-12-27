@@ -109,7 +109,7 @@ Emit one function per closed instance. A missing slot name gets an id-based bind
 
 ## 4. Order of reading
 
-Read `nesting(verified, Late)` once for mixed Rust evaluation (part 24, Files). For every ordered use read `at(site)`. Only `here` allows nesting. Only `original` permits the source of that implicit copy through `via`. Retain conversions. Null keeps the temporary, as in `const n=xs.count; change(xs); use(n)`.
+Read `nesting(verified, Late)` once for mixed Rust evaluation (part 24, Files). For every ordered use read `at(site)`. Only `here` allows nesting. Only `original` permits the source of that implicit copy through `via`. At a text Compare use each directly granted original with an empty via as a read through the existing loan binding. Keep claims on the other inputs. Retain conversions. Null keeps the temporary, as in `const n=xs.count; change(xs); use(n)`.
 
 Three places need care:
 

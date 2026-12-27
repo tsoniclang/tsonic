@@ -165,6 +165,7 @@ Compare release output with handwritten Rust using the same algorithm, input, ch
 
 Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
+- `words` at 1.25. The loop compares row and name. Shared permits a direct read of name. The current row still needs its checked text claim and release. Handwritten Rust compares a borrowed string.
 - `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
 - `countedWords` at 1.5. Each put transfers an owned text key. A hit releases the spare claim. The handwritten map borrows keys from the input list. With 100,003 inputs the median ratio in five CPU measurements was 1.320.
 - `records` at 1.5. Both pushes store the two words directly. Rust output checks that the length still fits uint32. For the sum, keep the source loop and its conditional addition. The handwritten Rust uses `filter`, `map` and `sum`. On Linux x64 rustc 1.98.1 reduced eight records at a time there and one per turn in the checked loop. Do not recognize a sum or change the order of additions in the writer.
@@ -178,7 +179,7 @@ Include the labelled break and its owner release in the operations pair.
 Compare the answers first. Build both sides in one Cargo package at optimization
 level 3. Hide inputs and results from constant propagation, alternate
 measurement order and compare the best of 15 times per side. Batch
-small operations equally. Report both times and retain failing pairs.
+small operations equally. For the release gate run the timing executable alone in five successive processes. Take the median of the five ratios for each pair. Report the times from that process and retain every ratio. Require correct answers and turn counts in every process.
 The float timing input is an exactly representable non-midpoint. R26
 checks the other cases independently. The waits group requires slice 6.
 
