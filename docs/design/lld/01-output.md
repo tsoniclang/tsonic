@@ -2,8 +2,8 @@
 
 ## 1. Directory structure
 
-Directories appear with their first files. The architecture test checks
-this list against the checkout in both directions.
+The architecture test checks this list against the checkout in both directions.
+Directories appear with their first files. [Part 8](08-tests.md#1-files) gives each test folder its subject.
 
     src/
       emit/

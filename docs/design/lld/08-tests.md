@@ -11,7 +11,15 @@ including `.ts`, `.rules.json` and `.cs`, count as one. Use subject folders,
 including under `test/`. Do not split a large source into numbered parts.
 Generated program files are output. Splitting those follows part 1.
 
-See [part 1](01-output.md) for the inventory. Tests of storage and scheduling live under runtime and programs. The support folder holds the shared adapter, external caller and boundary fixtures.
+[Part 1](01-output.md#1-directory-structure) lists the files under `test/`.
+* `architecture/` checks the inventory, dependencies and use of shared answers.
+* `cases/` runs the shared cases and checks selection, including repeated names.
+* `command/` checks installation, native metadata, projection and generated output against the manifest.
+* `cost/` compares each group with handwritten C# kept beside its runner.
+* `libraries/` checks bindings and runs installed clients.
+* `programs/` runs whole programs. `runtime/` tests runtime components directly.
+* `self/` compares compiler generations.
+* `support/` holds shared builders, the adapter, external caller and boundary fixtures.
 
 Only the complete run invokes `npm run test:self` for `test/self/self.test.mjs`.
 With `TSONIC_SELF=1`, pass the JavaScript-hosted command (`TSONIC_CSHARP_COMMAND`)
