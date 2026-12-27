@@ -167,6 +167,12 @@ export class Storage {
 
     // A place of this type somewhere in the region, or null for any type. It is the region itself if nothing else is possible.
     inner(this: mut<Storage>, region: RegionId, type: TypeId | null): RegionId {
+        // All projections within a container or union share its loan position.
+        // A projected type alone could also select unrelated sibling cells.
+        if (type !== null && this.loose(region)) {
+            const seen = this.typeOf(region);
+            if (seen !== null && (this.evidence.inside(seen) !== null || this.evidence.armCount(seen) !== 0)) return region;
+        }
         const parent = this.regions.at(region).inside() ? this.regions.at(region).parent : null;
         const base = parent ?? region;
         const outer = this.typeOf(base);
