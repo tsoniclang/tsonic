@@ -88,7 +88,7 @@ export function main(): void {
     assert.doesNotMatch(adapter, /Address\.Of\(in .*\.id\(/);
 });
 
-test("a mismatched native result points at the declaration and keeps the last output", () => {
+test("a mismatched native result points at the first call and keeps the last output", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp result mismatch "));
     invoke(cwd, "new", 0);
     application(cwd);
@@ -107,7 +107,7 @@ test("a mismatched native result points at the declaration and keeps the last ou
     put("long");
     for (const action of ["check", "build"]) {
         const report = invoke(cwd, action, 1);
-        assert.match(report, /probe\.ts:1:.*CSHARP_LINK/);
+        assert.match(report, /src\/main\.ts:2:36 CSHARP_LINK/);
         assert.match(report, /answer/);
         assert.match(report, /\b(?:int|int32|Int32)\b/);
         assert.match(report, /\b(?:long|int64|Int64)\b/);
@@ -130,7 +130,7 @@ export function main(): void { if (add(2, 3) !== 5) throw new Error("sum"); }`);
         public static long add(byte a, int b) => a + b;
     }`);
     const report = invoke(cwd, "check", 1);
-    assert.match(report, /probe\.ts:1:.*CSHARP_LINK.*add.*input 2.*expected int.*found long/);
+    assert.match(report, /src\/main\.ts:2:36 CSHARP_LINK.*add.*input 2.*expected int.*found long/);
 });
 
 test("the evaluated unsafe option accepts SDK spelling and an inherited value", () => {
