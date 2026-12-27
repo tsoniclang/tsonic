@@ -291,7 +291,7 @@ Decode Scalar halves and width including negative zero. Quote Text. Use checked 
 
 ## 12. Sizes
 
-Use an exact JS number for each uint32 index. Where Node runs out of storage below the uint32 limit, rely on that platform limit. For a mutable byte list the caller supplies `count ≤ data.length ≤ 0xffffffff`. On growth alone, check the wide required count including supplied extra before allocating or writing. Exit with status 1 on overflow without catch or cleanup. Cap geometric capacity at `0xffffffff`. Test add, insert and append at the last byte and one past it in separate processes. Follow §11 for constants and queue type requests.
+Use an exact JS number for each uint32 index. Where Node runs out of storage below the uint32 limit, rely on that platform limit. For a mutable byte list the caller supplies `count ≤ data.length ≤ 0xffffffff`. A provider supplying bytes must also keep the length within `0xffffffff`. On growth alone, check the wide required count including supplied extra before allocating or writing. Exit with status 1 on overflow without catch or cleanup. Cap geometric capacity at `0xffffffff`. Test add, insert and append at the last byte and one past it in separate processes. Follow §11 for constants and queue type requests.
 
 ## 13. Tests
 
