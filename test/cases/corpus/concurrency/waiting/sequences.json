@@ -28,9 +28,7 @@
             "function f(): void { const k = new K(); { const t = pau(); } move(k).end(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 156, "end": 157, "related": [{ "at": "const k = new K();", "start": 118, "end": 136 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "closing-task-sequence-can-fail-2",
@@ -40,9 +38,7 @@
             "function f(): void { const k = new K(); { const t = sq(); } move(k).end(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 152, "end": 153, "related": [{ "at": "const k = new K();", "start": 115, "end": 133 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "closing-task-sequence-can-fail-3",
@@ -52,8 +48,55 @@
             "function f(): void { const k = new K(); { const t = pau(); const g = move((): int32 => { t; return 1; }); } move(k).end(); }",
             "export function main(): void {}"
           ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-loses-finish-owner",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function wait(): Task<int32> { return 1; }",
+            "async function pau(): Task<int32> { try { return await wait(); } finally { throw new Error(\"closed\"); } }",
+            "function f(): void { const k = new K(); { const t = pau(); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
           "refused": [
-            { "code": "FINISH02", "at": "}", "start": 203, "end": 204, "related": [{ "at": "const k = new K();", "start": 118, "end": 136 }] }
+            { "code": "FINISH02", "at": "}", "start": 263, "end": 264, "related": [{ "at": "const k = new K();", "start": 225, "end": 243 }] }
+          ]
+        },
+        {
+          "name": "closing-sequence-loses-finish-owner",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function* sq(): Sequence<int32> { try { yield 1; } finally { throw new Error(\"closed\"); } }",
+            "function f(): void { const k = new K(); { const t = sq(); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 199, "end": 200, "related": [{ "at": "const k = new K();", "start": 162, "end": 180 }] }
+          ]
+        },
+        {
+          "name": "closing-captured-task-loses-finish-owner",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function wait(): Task<int32> { return 1; }",
+            "async function pau(): Task<int32> { try { return await wait(); } finally { throw new Error(\"closed\"); } }",
+            "function f(): void { const k = new K(); { const t = pau(); const g = move((): int32 => { t; return 1; }); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 310, "end": 311, "related": [{ "at": "const k = new K();", "start": 225, "end": 243 }] }
+          ]
+        },
+        {
+          "name": "closing-unknown-task-loses-finish-owner",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function f(input: owned<Task<int32>>): void { const k = new K(); { const t = move(input); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 139, "end": 140, "related": [{ "at": "const k = new K();", "start": 95, "end": 113 }] }
           ]
         },
         {
