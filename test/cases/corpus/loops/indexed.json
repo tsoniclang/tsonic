@@ -147,9 +147,20 @@
           "source": "export async function run(items: owned<int32[]>, next: owned<Task<void>>): Task<void> { const seen: borrow<Indexed<int32>> = items; for (const item of seen) await move(next); }",
           "library": true,
           "refused": [
-            { "code": "SUSPEND03", "at": "await move(next)", "start": 157, "end": 173, "related": [{ "at": "seen", "start": 151, "end": 155 }] },
-            { "code": "LOCAL01", "at": "next", "start": 168, "end": 172, "related": [{ "at": "next: owned<Task<void>>", "start": 49, "end": 72 }] }
+            {"code": "LOCAL01", "at": "next", "start": 168, "end": 172, "related": [{"at": "next: owned<Task<void>>", "start": 49, "end": 72}]}
           ]
+        },
+        {
+          "name": "a-new-task-for-each-indexed-item",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function total(items: owned<int32[]>): Task<int32> { const seen: borrow<Indexed<int32>> = items; let sum: int32 = 0; for (const item of seen) { await later(); sum += item; } return sum; }",
+            "export async function run(): Task<int32> { return await total([2, 7]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 9, "evaluation": "CONST03"}]
         },
         {
           "name": "for-of-source-lent-until-loop-left-observable",

@@ -302,17 +302,21 @@
         {
           "name": "another-loan-of-it-is-used-after",
           "source": [
-            "async function pause(): Task<void> {}",
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
             "class A { n: int32; constructor(n: int32) { this.n = n; } }",
-            "export async function run(l: owned<A[]>): Task<int32> { const first: borrow<A> = l[0]; for (const a of l) await pause(); return first.n; }"
+            "async function total(l: owned<A[]>): Task<int32> { const first: borrow<A> = l[0]; for (const a of l) await pause(); return first.n; }",
+            "export async function run(): Task<int32> { return await total([new A(4), new A(9)]); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "first.n", "start": 226, "end": 233, "related": [{ "at": "const first: borrow<A> = l[0];", "start": 154, "end": 184 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 4, "evaluation": "CONST03"}]
         }
       ]
     },
     {
-      "rule": "A loan that the function did not make in the loop, or whose place can become another one, ends at the wait.",
+      "rule": "A loop can wait when the frame retains its source, its path and its authority.",
       "cases": [
         {
           "name": "a-source-that-is-lent",
@@ -341,7 +345,10 @@
             "export async function run(m: A[][]): Task<int32> { let n: int32 = 0; for (const row of m) for (const a of row) { await pause(); n += a.n; } return n; }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 211, "end": 224, "related": [{ "at": "m", "start": 185, "end": 186 }] }]
+          "refused": [
+            {"code": "SUSPEND03", "at": "await pause()", "start": 211, "end": 224, "related": [{"at": "m", "start": 185, "end": 186}]},
+            {"code": "SUSPEND03", "at": "await pause()", "start": 211, "end": 224, "related": [{"at": "row", "start": 204, "end": 207}]}
+          ]
         },
         {
           "name": "a-slice",
@@ -383,20 +390,28 @@
         {
           "name": "a-name-for-a-loan-before",
           "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(l: owned<int32[][]>): Task<void> { const row: borrow<int32[]> = l[0]; for (const n of row) await pause(); }"
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
+            "async function total(l: owned<int32[][]>): Task<int32> { let sum: int32 = 0; const row: borrow<int32[]> = l[0]; for (const n of row) { await pause(); sum += n; } return sum; }",
+            "export async function run(): Task<int32> { return await total([[2, 3]]); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 155, "end": 168, "related": [{ "at": "row", "start": 150, "end": 153 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         },
         {
           "name": "an-index-that-can-change",
           "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(l: owned<int32[][]>, i: uint32): Task<void> { for (const n of l[i]) await pause(); }"
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
+            "async function total(l: owned<int32[][]>, i: uint32): Task<int32> { let sum: int32 = 0; for (const n of l[i]) { await pause(); sum += n; } return sum; }",
+            "export async function run(): Task<int32> { return await total([[1], [2, 4]], 1); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 132, "end": 145, "related": [{ "at": "l[i]", "start": 126, "end": 130 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 6, "evaluation": "CONST03"}]
         },
         {
           "name": "one-of-two-sources",
@@ -410,11 +425,15 @@
         {
           "name": "a-shared-source",
           "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(l: owned<Shared<int32[]>>): Task<void> { for (const n of l.value) await pause(); }"
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
+            "async function total(l: owned<Shared<int32[]>>): Task<int32> { let sum: int32 = 0; for (const n of l.value) { await pause(); sum += n; } return sum; }",
+            "export async function run(): Task<int32> { return await total(new Shared<int32[]>([3, 4])); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 130, "end": 143, "related": [{ "at": "l.value", "start": 121, "end": 128 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         },
         {
           "name": "a-locked-source",
@@ -423,18 +442,25 @@
             "export async function run(l: owned<Mutex<int32[]>>): Task<void> { using g = l.lock(); for (const n of g.value) await pause(); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "n", "start": 135, "end": 136, "related": [{ "at": "using g = l.lock();", "start": 104, "end": 123 }] }, { "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "using g = l.lock();", "start": 104, "end": 123 }] }, { "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "g.value", "start": 140, "end": 147 }] }]
+          "refused": [
+            {"code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{"at": "using g = l.lock();", "start": 104, "end": 123}]},
+            {"code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{"at": "g.value", "start": 140, "end": 147}]}
+          ]
         },
         {
           "name": "the-item-of-an-indexed-value-after",
           "source": [
-            "async function pause(): Task<void> {}",
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
             "class A { n: int32; constructor(n: int32) { this.n = n; } }",
             "class B implements Indexed<A> { items: A[]; constructor() { this.items = [new A(1)]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<A, this> { return this.items[position]; } }",
-            "export async function run(b: owned<B>): Task<int32> { let n: int32 = 0; for (const a of b) { await pause(); n += a.n; } return n; }"
+            "async function total(b: owned<B>): Task<int32> { let n: int32 = 0; for (const a of b) { await pause(); n += a.n; } return n; }",
+            "export async function run(): Task<int32> { return await total(new B()); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "a.n", "start": 416, "end": 419, "related": [{ "at": "a", "start": 386, "end": 387 }] }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "the-item-of-an-indexed-value-before",
@@ -475,16 +501,20 @@
       ]
     },
     {
-      "rule": "A source at an index that is no constant can wait after it was taken out.",
+      "rule": "A saved index or a transferred row identifies the source across a wait.",
       "cases": [
         {
           "name": "a-source-at-an-index",
           "source": [
-            "async function pause(): Task<void> {}",
-            "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; for (const value of rows[index]) { await pause(); total += value; } return total; }"
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
+            "async function total(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; for (const value of rows[index]) { await pause(); total += value; } return total; }",
+            "export async function run(): Task<int32> { return await total([[2], [3, 4]], 1); }"
           ],
           "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 175, "end": 188, "related": [{ "at": "rows[index]", "start": 160, "end": 171 }], "reason": "The source is at an index that is no constant. Take it out before the loop, with remove or replace, and put it into a const." }]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         },
         {
           "name": "a-source-that-was-removed",

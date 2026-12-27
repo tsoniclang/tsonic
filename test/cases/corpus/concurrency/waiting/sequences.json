@@ -186,14 +186,16 @@
         {
           "name": "stores-around-suspension-6",
           "source": [
-            "async function pau(): Task<int32> { return 1; }",
+            "import { later } from \"./turn\";",
+            "async function pau(): Task<int32> { await later(); return 1; }",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "async function f(): Task<int32> { const p = new P(1); const q: borrow<P> = p; await pau(); return q.n; }",
-            "export function main(): void {}"
+            "export async function run(): Task<int32> { return await f(); }"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "q.n", "start": 228, "end": 231, "related": [{ "at": "const q: borrow<P> = p;", "start": 184, "end": 207 }] }
-          ]
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "stores-around-suspension-7",
@@ -226,27 +228,31 @@
         {
           "name": "stores-around-suspension-10",
           "source": [
+            "import { later } from \"./turn\";",
             "@reference class N { v: int32; constructor() { this.v = 1; } }",
             "async function f(): Task<int32> { const n = new N(); return n === await gp() ? 1 : 2; }",
-            "async function gp(): Task<N> { return new N(); }",
-            "export function main(): void {}"
+            "async function gp(): Task<N> { await later(); return new N(); }",
+            "export async function run(): Task<int32> { return await f(); }"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "await gp()", "start": 129, "end": 139, "related": [{ "at": "n", "start": 123, "end": 124 }] }
-          ]
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 2, "evaluation": "CONST03"}]
         },
         {
           "name": "stores-around-suspension-11",
           "source": [
-            "async function pau(): Task<int32> { return 1; }",
+            "import { later } from \"./turn\";",
+            "async function pau(): Task<int32> { await later(); return 1; }",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
-            "async function f(): Task<int32> { const p = new P(1); return pn(p, await pau()); }",
-            "function pn(p: P, n: int32): int32 { return n; }",
-            "export function main(): void {}"
+            "async function f(): Task<int32> { const p = new P(4); return pn(p, await pau()); }",
+            "function pn(p: P, n: int32): int32 { return p.n + n; }",
+            "export async function run(): Task<int32> { return await f(); }"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "await pau()", "start": 197, "end": 208, "related": [{ "at": "p", "start": 194, "end": 195 }] }
-          ]
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         },
         {
           "name": "stores-around-suspension-12",

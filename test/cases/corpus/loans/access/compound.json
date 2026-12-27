@@ -378,9 +378,15 @@
         },
         {
           "name": "wait-during-the-update",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step():Task<int32>{await later();return 5;}",
+            "export async function run():Task<int32>{let x:int32=3;x+=await step();return x;}"
+          ],
           "library": true,
-          "source": ["async function step():Task<int32>{return 5;}", "export async function run():Task<int32>{let x:int32=3;x+=await step();return x;}"],
-          "refused": [{"code": "SUSPEND03", "at": "await step()", "start": 102, "end": 114, "related": [{"at": "x", "start": 99, "end": 100}]}]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 8, "evaluation": "CONST03"}]
         }
       ]
     }

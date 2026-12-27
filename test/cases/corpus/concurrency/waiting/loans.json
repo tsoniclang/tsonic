@@ -198,16 +198,30 @@
         {
           "name": "loans-suspension-meets-5",
           "source": [
-            "async function pau(): Task<int32> { return 1; }",
+            "import { later } from \"./turn\";",
+            "async function pau(): Task<int32> { await later(); return 1; }",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function see(n: int32): int32 { return n; }",
             "async function f(): Task<int32> { const p = new P(1); const g = new G2(p.n); await pau(); return 1; }",
             "class G2 { v: borrow<int32, v>; constructor(v: int32) { this.v = v; } @drop end(this: mut<G2>): void { see(this.v); } }",
-            "export function main(): void {}"
+            "export async function run(): Task<int32> { return await f(); }"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "await pau()", "start": 251, "end": 262, "related": [{ "at": "const g = new G2(p.n);", "start": 228, "end": 250 }] }
-          ]
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
+        },
+        {
+          "name": "close-reads-the-retained-field",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Log { v: borrow<int32, v>; out: Shared<Atomic<int32>>; constructor(v: int32, out: Shared<Atomic<int32>>) { this.v = v; this.out = copy(out); } @drop end(this: mut<Log>): void { this.out.value.store(this.v); } }",
+            "function* values(out: owned<Shared<Atomic<int32>>>): Sequence<int32> { const p = new P(8); const g = new Log(p.n, out); yield 1; yield 2; }",
+            "export function run(): int32 { const out = new Shared<Atomic<int32>>(new Atomic<int32>(0)); for (const x of values(copy(out))) break; return out.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8, "evaluation": "CONST03"}]
         },
         {
           "name": "loans-suspension-meets-6",
@@ -245,28 +259,32 @@
         {
           "name": "loans-suspension-meets-9",
           "source": [
-            "async function pau(): Task<int32> { return 1; }",
+            "import { later } from \"./turn\";",
+            "async function pau(): Task<int32> { await later(); return 1; }",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
-            "function two(a: mut<int32>, b: int32): int32 { return b; }",
+            "function two(a: mut<int32>, b: int32): int32 { a += b; return a; }",
             "async function f(p: owned<P>): Task<int32> { return two(p.n, await pau()); }",
-            "export function main(): void {}"
+            "export async function run(): Task<int32> { return await f(new P(4)); }"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "await pau()", "start": 250, "end": 261, "related": [{ "at": "p.n", "start": 245, "end": 248 }] }
-          ]
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         },
         {
           "name": "loans-suspension-meets-10",
           "source": [
-            "async function pau(): Task<int32> { return 1; }",
+            "import { later } from \"./turn\";",
+            "async function pau(): Task<int32> { await later(); return 1; }",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
-            "function two(a: mut<int32>, b: int32): int32 { return b; }",
+            "function two(a: mut<int32>, b: int32): int32 { a += b; return a; }",
             "async function f(): Task<int32> { let p = new P(1); return two(p.n, await pau()); }",
-            "export function main(): void {}"
+            "export async function run(): Task<int32> { return await f(); }"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "await pau()", "start": 257, "end": 268, "related": [{ "at": "p.n", "start": 252, "end": 255 }] }
-          ]
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 2, "evaluation": "CONST03"}]
         },
         {
           "name": "end-a-loan-before-either-continuation",

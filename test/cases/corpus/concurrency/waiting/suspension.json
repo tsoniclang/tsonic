@@ -78,47 +78,90 @@
         {
           "name": "view-remains-borrowed-through-owned",
           "source": [
-            "",
-            "    ",
-            "    class View {",
-            "        n: borrow<int32,x>;",
-            "        constructor(x:int32) { this.n=x; }",
-            "    }",
-            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
-            "    async function pause():Task<int32> { return 2; }",
-            "",
-            "    async function read(x:int32):Task<int32> {",
-            "        const v = new View(x);",
-            "        const y = await pause();",
-            "        return v.n + y;",
-            "    }export function main(): void {}"
+            "class Cell { value: int32; constructor(value: int32) { this.value = value; } }",
+            "class View {",
+            "    n: borrow<int32,x>;",
+            "    constructor(x:int32) { this.n=x; }",
+            "}",
+            "async function pause():Task<int32> { return 2; }",
+            "async function read(x:Cell):Task<int32> {",
+            "    const v = new View(x.value);",
+            "    const y = await pause();",
+            "    return v.n + y;",
+            "}",
+            "export function main(): void {}"
           ],
-          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 341, "end": 344, "related": [{ "at": "const v = new View(x);", "start": 270, "end": 292 }] }]
+          "refused": [
+            {"code": "SUSPEND03", "at": "v.n", "start": 321, "end": 324, "related": [{"at": "const v = new View(x.value);", "start": 252, "end": 280}]}
+          ]
+        },
+        {
+          "name": "view-of-a-copied-input",
+          "source": [
+            "import { later } from \"./turn\";",
+            "class View {",
+            "    n: borrow<int32,x>;",
+            "    constructor(x:int32) { this.n=x; }",
+            "}",
+            "async function pause():Task<int32> { await later(); return 2; }",
+            "async function read(x:int32):Task<int32> {",
+            "    const v = new View(x);",
+            "    const y = await pause();",
+            "    return v.n + y;",
+            "}",
+            "export async function run(): Task<int32> { return await read(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
     {
-      "rule": "a scoped callback may not forward a borrowed result across await",
+      "rule": "a forwarded view needs backing in the frame across await",
       "cases": [
         {
           "name": "scoped-callback-may-not-forward",
           "source": [
-            "",
-            "    ",
-            "    class View {",
-            "        n: borrow<int32,x>;",
-            "        constructor(x:int32) { this.n=x; }",
-            "    }",
-            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
-            "    async function pause():Task<int32> { return 2; }",
-            "",
-            "    async function f(cb:(v:owned<View>)=>View, x:int32):Task<int32> {",
-            "        const v = cb(new View(x));",
-            "        const y = await pause();",
-            "        return v.n + y;",
-            "    }export function main(): void {}"
+            "class Cell { value: int32; constructor(value: int32) { this.value = value; } }",
+            "class View {",
+            "    n: borrow<int32,x>;",
+            "    constructor(x:int32) { this.n=x; }",
+            "}",
+            "async function pause():Task<int32> { return 2; }",
+            "async function f(cb:(v:owned<View>)=>View, x:Cell):Task<int32> {",
+            "    const v = cb(new View(x.value));",
+            "    const y = await pause();",
+            "    return v.n + y;",
+            "}",
+            "export function main(): void {}"
           ],
-          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 368, "end": 371, "related": [{ "at": "const v = cb(new View(x));", "start": 293, "end": 319 }] }]
+          "refused": [
+            {"code": "SUSPEND03", "at": "v.n", "start": 348, "end": 351, "related": [{"at": "const v = cb(new View(x.value));", "start": 275, "end": 307}]}
+          ]
+        },
+        {
+          "name": "callback-forwards-a-view-of-a-copy",
+          "source": [
+            "import { later } from \"./turn\";",
+            "class View {",
+            "    n: borrow<int32,x>;",
+            "    constructor(x:int32) { this.n=x; }",
+            "}",
+            "async function pause():Task<int32> { await later(); return 2; }",
+            "async function f(cb:(v:owned<View>)=>View, x:int32):Task<int32> {",
+            "    const v = cb(new View(x));",
+            "    const y = await pause();",
+            "    return v.n + y;",
+            "}",
+            "function pass(v: owned<View>): View { return move(v); }",
+            "export async function run(): Task<int32> { return await f(pass, 5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -148,27 +191,40 @@
       ]
     },
     {
-      "rule": "a captured borrowed input prevents an arrow from crossing await",
+      "rule": "an arrow can cross await when its captured input is copied into the frame",
       "cases": [
         {
           "name": "captured-borrowed-input-prevents-arrow",
           "source": [
-            "",
-            "    ",
-            "    class View {",
-            "        n: borrow<int32,x>;",
-            "        constructor(x:int32) { this.n=x; }",
-            "    }",
-            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
-            "    async function pause():Task<int32> { return 2; }",
-            "",
-            "    async function f(x:int32):Task<int32> {",
-            "        const cb = ():int32 => x;",
-            "        const y = await pause();",
-            "        return cb()+y;",
-            "    }export function main(): void {}"
+            "class Cell { value: int32; constructor(value: int32) { this.value = value; } }",
+            "async function pause():Task<int32> { return 2; }",
+            "async function f(x:Cell):Task<int32> {",
+            "    const cb = ():int32 => x.value;",
+            "    const y = await pause();",
+            "    return cb()+y;",
+            "}",
+            "export function main(): void {}"
           ],
-          "refused": [{ "code": "SUSPEND03", "at": "cb", "start": 341, "end": 343, "related": [{ "at": "const cb = ():int32 => x;", "start": 267, "end": 292 }] }]
+          "refused": [
+            {"code": "SUSPEND03", "at": "cb", "start": 243, "end": 245, "related": [{"at": "const cb = ():int32 => x.value;", "start": 171, "end": 202}]}
+          ]
+        },
+        {
+          "name": "arrow-captures-a-copied-input",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function pause():Task<int32> { await later(); return 2; }",
+            "async function f(x:int32):Task<int32> {",
+            "    const cb = ():int32 => x;",
+            "    const y = await pause();",
+            "    return cb()+y;",
+            "}",
+            "export async function run(): Task<int32> { return await f(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -178,19 +234,37 @@
         {
           "name": "borrow-held-only-by-prepared",
           "source": [
-            "",
-            "    ",
-            "    class View {",
-            "        n: borrow<int32,x>;",
-            "        constructor(x:int32) { this.n=x; }",
-            "    }",
-            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
-            "    async function pause():Task<int32> { return 2; }",
-            "",
-            "    function read(v:View, n:int32):int32 { return v.n+n; }",
-            "    async function f(x:int32):Task<int32> { return read(new View(x), await pause()); }export function main(): void {}"
+            "class Cell { value: int32; constructor(value: int32) { this.value = value; } }",
+            "class View {",
+            "    n: borrow<int32,x>;",
+            "    constructor(x:int32) { this.n=x; }",
+            "}",
+            "async function pause():Task<int32> { return 2; }",
+            "function read(v:View, n:int32):int32 { return v.n+n; }",
+            "async function f(x:Cell):Task<int32> { return read(new View(x.value), await pause()); }",
+            "export function main(): void {}"
           ],
-          "refused": [{"code": "SUSPEND03", "at": "await pause()", "start": 343, "end": 356, "related": [{"at": "new View(x)", "start": 330, "end": 341}]}]
+          "refused": [
+            {"code": "SUSPEND03", "at": "await pause()", "start": 331, "end": 344, "related": [{"at": "new View(x.value)", "start": 312, "end": 329}]}
+          ]
+        },
+        {
+          "name": "prepared-view-of-a-copied-input",
+          "source": [
+            "import { later } from \"./turn\";",
+            "class View {",
+            "    n: borrow<int32,x>;",
+            "    constructor(x:int32) { this.n=x; }",
+            "}",
+            "async function pause():Task<int32> { await later(); return 2; }",
+            "function read(v:View, n:int32):int32 { return v.n+n; }",
+            "async function f(x:int32):Task<int32> { return read(new View(x), await pause()); }",
+            "export async function run(): Task<int32> { return await f(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 7, "evaluation": "CONST03"}]
         }
       ]
     },
