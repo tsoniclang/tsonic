@@ -67,8 +67,8 @@ its spelling. The target needs assembly identities and calling conventions
 to lay out native values. That is why linking precedes layout. Local native calls bind by declaration.
 The user's C# compiler verifies their implementations alongside the
 generated code in a single project. Only the user owns project files.
-The project checks reference identities and contents before compilation
-and publication. Part 7 defines inspection, trust and that comparison.
+Part 7 checks restored inputs and records reference identities and digests
+in the manifest. Regenerate after an input changes.
 
 ## 3. What is already decided when output begins
 
