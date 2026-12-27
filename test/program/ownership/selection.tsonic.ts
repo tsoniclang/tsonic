@@ -1,3 +1,7 @@
+import { ElementUses } from "../../../src/core/bodies/element-uses.js";
+import type { Verified } from "../../../src/core/bodies/verified.js";
+import { Outline } from "../../../src/program/rows/outline.js";
+import { LoanSources } from "../../../src/program/loans/sources.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { startsTask, uses } from "../../../src/program/targets/callers.js";
 import { EndRemaining, Lose, RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
@@ -11,7 +15,7 @@ import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js";
 import { Id } from "../../../src/base/identity/id.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
-import { is, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, is, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { ById, ByName, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
@@ -142,4 +146,25 @@ export function callDependencies(): boolean {
     external.replace(2, 1);
     const tick = uses(program, selected, constants, external);
     return tick.body(0);
+}
+
+export function selectedLoans(): boolean {
+    const program = ticketProgram();
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) return false;
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    const elements = new ElementUses(code);
+    if (elements.following(code, code.body.root, 0, false) !== null) return false;
+    const local = new LoanSources(program, selected.contents, code);
+    const outline = new Outline(code.body);
+    const last = local.lastOperations(code, outline);
+    const uses = local.lastUses(code, outline);
+    if (last.at(0) !== 0 || uses.at(0) <= outline.size(0)) return false;
+    if (last.at(3) !== 6 || last.at(4) !== 0) return false;
+    const ticket = code.body.slot(new Id<Slot>(0)).type;
+    const release = selected.loans.nodes.released(ticket);
+    if (release === null || selected.loans.firstTo(release) === 0) return false;
+    return local.of(new Id<Slot>(0)).count() === 0;
 }

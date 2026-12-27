@@ -26,6 +26,7 @@ export async function checkBodyForms() {
     assert.equal(selection.implicitEnds(), true);
     assert.equal(selection.patternSite(), true);
     assert.equal(selection.callDependencies(), true);
+    assert.equal(selection.selectedLoans(), true);
 }
 
 // Random bodies as plain objects. A seed always gives the same body.

@@ -2,6 +2,7 @@ import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { neverFails } from "../../core/bodies/verified.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import type { DeliveryKey } from "../../core/storage/key.js";
 import { type ClassLayout, Cleanup, type InterfaceLayout } from "../../core/storage/layout.js";
@@ -216,7 +217,7 @@ class Duties {
             const hook = end.hook;
             if (hook === null) continue;
             this.visible.replace(i, 1);
-            if (!program.instance(hook).code.facts.fails) continue;
+            if (program.instance(hook).code.effect().same(neverFails)) continue;
             this.hooks.replace(i, 1);
             this.failures.replace(i, 1);
         }

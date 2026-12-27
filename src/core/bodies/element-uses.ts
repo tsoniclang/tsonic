@@ -5,34 +5,33 @@ import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../operat
 import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../operations/transfer.js";
 import type { Block } from "../storage/block.js";
-import { ElementStep, type PlaceId } from "../storage/place.js";
-import type { BodyRows } from "./body.js";
-import { Inputs } from "./inputs.js";
+import { ElementStep, type Place, type PlaceId } from "../storage/place.js";
+import type { Body } from "./body.js";
+import { FirstStore } from "./release.js";
+import { Possible, Replace } from "./ways.js";
 import type { Verified } from "./verified.js";
 
 // Index by the Bound identity, never by index spelling or slot alone.
-// A pin holds its place but does not read it. Inputs already makes that distinction.
+// The pin only holds its place stable. The consuming access has its own use.
 export class ElementUses {
     private counts: Uint32Vector;
 
     constructor(code: Verified) {
-        this.counts = zeros(code.body.rows.operations.count());
-        let inputs = new Inputs();
-        for (let n: uint32 = 0; n < code.body.rows.operations.count(); n += 1) {
-            const id = new Id<OperationRow>(n);
-            if (!code.reached(id)) continue;
-            inputs.read(code.body.rows, code.body.rows.operations.at(id).operation);
-            for (let i: uint32 = 0; i < inputs.count(); i += 1) {
-                const place = inputs.at(i).place;
-                if (place !== null) this.record(code.body.rows, place);
+        this.counts = zeros(code.body.operationCount());
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            if (is<Pin>(code.body.row(id).operation)) continue;
+            const uses = code.uses(id);
+            for (let i: uint32 = 0; i < uses.count; i += 1) {
+                const place = code.use(code.at(uses, i)).subject;
+                if (is<Id<Place>>(place)) this.record(code.body, place);
             }
         }
     }
 
-    private record(this: mut<ElementUses>, rows: BodyRows, place: PlaceId): void {
-        const steps = rows.places.at(place).steps;
+    private record(this: mut<ElementUses>, body: Body, place: PlaceId): void {
+        const steps = body.place(place).steps;
         for (let i: uint32 = 0; i < steps.count; i += 1) {
-            const step = rows.steps.at(rows.pool.at(steps, i));
+            const step = body.step(body.at(steps, i));
             if (!is<ElementStep>(step)) continue;
             const at = step.bound;
             if (at === null) continue;
@@ -43,21 +42,20 @@ export class ElementUses {
 
     // The one access on the successful edge. Failure and its cleanup still belong to the Bound.
     following(code: Verified, block: Block, position: uint32, test: boolean): OperationId | null {
-        const rows: borrow<BodyRows> = code.body.rows;
-        const id = rows.operation(block, position);
-        const bound = rows.operations.at(id).operation;
+        const body: borrow<Body> = code.body;
+        const id = body.operation(block, position);
+        const bound = body.row(id).operation;
         if (!is<Bound>(bound) || !bound.check(test) || this.counts.at(id.position) !== 1) return null;
-        if (!code.reached(id) || !code.facts.operations.at(id).completes) return null;
+        if (!code.reached(id) || !code.completes(id)) return null;
         for (let n = position + 1; n < block.count; n += 1) {
-            const next = rows.operation(block, n);
-            const facts = code.facts.operations.at(next);
-            if (!facts.reached || facts.previous !== null) return null;
-            const op = rows.operations.at(next).operation;
+            const next = body.operation(block, n);
+            if (!code.reached(next) || replacesOwner(code, next)) return null;
+            const op = body.row(next).operation;
             const place = accessedElement(op);
             if (place !== null) {
-                const steps = rows.places.at(place).steps;
+                const steps = body.place(place).steps;
                 for (let i: uint32 = 0; i < steps.count; i += 1) {
-                    const step = rows.steps.at(rows.pool.at(steps, i));
+                    const step = body.step(body.at(steps, i));
                     if (!is<ElementStep>(step)) continue;
                     const check = step.bound;
                     if (check !== null && check === id.position) return next;
@@ -65,11 +63,21 @@ export class ElementUses {
                 return null;
             }
             if (is<Pin>(op) || is<Unpin>(op)) continue;
-            if (facts.fails || !facts.completes) return null;
+            if (code.fails(next) || !code.completes(next)) return null;
             if (!(is<Arithmetic>(op) || is<Unary>(op) || is<Convert>(op) || is<Compare>(op) || is<Not>(op) || is<Test>(op))) return null;
         }
         return null;
     }
+}
+
+function replacesOwner(code: Verified, operation: OperationId): boolean {
+    const starts = code.starts(operation);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        if (!is<Replace>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+        if (!is<FirstStore>(code.replaced(start))) return true;
+    }
+    return false;
 }
 
 function accessedElement(op: Operation): PlaceId | null {

@@ -1,12 +1,26 @@
 import { Graph } from "../../base/order/graph.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
-import type { BodyList } from "../rows/body-list.js";
+import type { DemandIndex } from "../targets/selection/demand.js";
+import { TypeContents } from "../types/type-contents.js";
+import { BodyList } from "../rows/body-list.js";
 import { LoanNodes } from "./nodes.js";
 import { scanLoans } from "./scan.js";
 import type { LoanEdge, LoanTable } from "./table.js";
 import type { Program } from "../rows/program.js";
+
+export class LoanScope {
+    readonly bodies: borrow<BodyList, bodies>;
+    readonly contents: borrow<TypeContents, contents>;
+    readonly index: borrow<DemandIndex, index>;
+
+    constructor(bodies: BodyList, contents: TypeContents, index: DemandIndex) {
+        this.bodies = bodies;
+        this.contents = contents;
+        this.index = index;
+    }
+}
 
 // Where every loan of a program comes from, where it goes, and what is done through it.
 export class LoanFlow {
@@ -16,9 +30,10 @@ export class LoanFlow {
     private readonly forward: Graph;
     private readonly backward: Graph;
 
-    constructor(program: Program, bodies: BodyList) {
-        const nodes = new LoanNodes(program, bodies);
-        const table = scanLoans(program, bodies, nodes);
+    constructor(program: Program, scope: BodyList | LoanScope) {
+        const nodes = new LoanNodes(program, is<BodyList>(scope) ? scope : scope.bodies);
+        const table = is<BodyList>(scope) ? scanLoans(program, scope, nodes, new TypeContents(program), null)
+            : scanLoans(program, scope.bodies, nodes, scope.contents, scope.index);
         let forward = new Graph(nodes.count());
         let backward = new Graph(nodes.count());
         for (let position: uint32 = 0; position < rowCount(table.edges); position += 1) {
