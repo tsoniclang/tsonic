@@ -52,7 +52,7 @@ Use immutable records and runs. No public constructors for program facts. The si
     select(program: Program, choices: List<ById(entry) | ByName(root, name)>)
       → Selection | SelectionIssue(position: uint32?, reason)
     Selection { entries: List<Entry>, demand: List<Demand>, index: DemandIndex, contents: TypeContents,
-                bodies: BodyList, loans: LoanFlow, names: TypeNames, kernels: part 25 plan,
+                bodies: BodyList, outside: Outside, loans: LoanFlow, names: TypeNames, kernels: part 25 plan,
                 attributes: List<uint32> }
     Selection.hasDuty(type: TypeId) → boolean
     Demand { subject: checked id, reason: role, origin: Origin, home: ModuleId,
@@ -143,7 +143,7 @@ Something is reached by one of two questions exactly if one of the answers says 
 
 Use one node for each body, each external function, each constant and each requirement, and two for each type: its release and a call of a value. One pass answers each question.
 
-Answer Outside.gives by receipt and crosses by either direction. Use the part 0 loan graph directly for accesses, crossings, supports and last uses. A stopped edge limits storage propagation only. The earlier `const n=list.count` cannot be delayed across `change(list)` when `use(n)` follows. Always keep the original temporary if the part 0 nesting proof fails.
+Answer Outside.gives by receipt and crosses by either direction. Compute `Selection.outside` once for the selection. Loans, delivered duties, Callers and targets read that same answer. Targets cannot construct Outside. Use the part 0 loan graph directly for accesses, crossings, supports and last uses. A stopped edge limits storage propagation only. The earlier `const n=list.count` cannot be delayed across `change(list)` when `use(n)` follows. Always keep the original temporary if the part 0 nesting proof fails.
 
 ## 3. State
 
