@@ -131,12 +131,12 @@ What the backend cannot translate ends with a code, a message and the place in t
 | JS_PROVIDER | missing, duplicate or incompatible binding, public field mismatch, unsupported owner copy or end | `selection/library`, `selection/owners`, `command/links` |
 | JS_ASYNC01, JS_ASYNC02 | unsupported task handling or promise assimilation | selection/async |
 | JS_ATTR, JS_CAPABILITY | unsupported marker, provider feature or cross-thread representation at its use | `selection` |
-| JS_LIMIT | more than 384 nested body blocks including closures, or 256 nested aggregate or filled constants | `emit/control/depth`, `emit/values/constant` |
+| JS_LIMIT | more than 384 nested body blocks including closures (successive alternatives share one level), or 256 nested aggregate or filled constants | `emit/control/depth`, `emit/values/constant` |
 | JS_INTERNAL | a mistake in this repository. The message has the function or the constant that was written, and the type if it was a function for a type. | `emit/module` |
 
 Use P24 `siteOf` for the refusal and optional related site. Locate missing capabilities at use, attributes at markers and public conflicts at exports. Part 1 covers provider errors. Ignore valid unused rows.
 
-Queue helper requests without a depth limit. Bind long expressions in steps in evaluation order with their marks. Keep recursive writing of blocks, closures and constants within the stated bounds. Refuse deeper input at its source position with JS_LIMIT. Generate iterative release for recursive values. Resource exhaustion belongs to P0 assumptions. Guard count growth before changing storage. On overflow terminate the execution, including the host of a worker, without throwing through JavaScript handlers or running cleanup.
+Queue helper requests without a depth limit. Bind long expressions in steps in evaluation order with their marks. Follow a chain of alternatives iteratively, including the cases of one flat switch. Keep recursive writing of nested blocks, closures and constants within the stated bounds. Refuse deeper input at its source position with JS_LIMIT. Generate iterative release for recursive values. Resource exhaustion belongs to P0 assumptions. Guard count growth before changing storage. On overflow terminate the execution, including the host of a worker, without throwing through JavaScript handlers or running cleanup.
 
 ## 6. Scope
 

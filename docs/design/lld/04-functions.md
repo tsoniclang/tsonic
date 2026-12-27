@@ -207,7 +207,9 @@ Use one constructor per delivery. J9 found this faster than a `__proto__` litera
 
 ## 8. Control flow
 
-Before writing, walk the checked blocks iteratively. Count the root as one and each child block, including a closure body, as one more. Skip a device-only closure with no JavaScript body. Accept up to 384 levels. Give JS_LIMIT at the operation opening the next block. This bounds the recursive writer and printer. Preserve the parent's mark and cleanup context across each child.
+Before writing, walk the checked blocks iteratively. Count the root as one and a child block, including a closure body, as one more. Skip a device-only closure without a JavaScript body. Give JS_LIMIT at the operation opening a block beyond 384. Successive alternatives share a level. If the last reached operation in the no block of Choose is another Choose, count that operation at the level of the first one. Its test preparation, arms and other nested blocks keep their usual depth. A switch can have many cases at one source level.
+
+Follow that same chain iteratively when writing. Save the test, completed yes arm and origin of each choice. Enter its no edge once and write the preceding operations there before the next test. Finish choices from the last back to the first. Restore each origin and join the arms exactly as for one Choose, including values, transfers and changes on completion. Keep the parent's mark and cleanup context across each child. Part 1 covers printing.
 
 Scope uses a lexical block with flags initialized on entry. Choose uses `if` with the supplied arms. An ordinary Loop uses a labelled loop with a step block. Protect uses `try` and its actual handler or finalizer or both. Leave prepares ReturnExit, ThrowExit, BreakExit or ContinueExit and follows left. Use [part 3](03-loans-and-releases.md#7-releases) before dispatching to any destination.
 

@@ -237,7 +237,7 @@ The only code that produces JavaScript text.
 
 **Members.** `object.name` if the name is a valid identifier name, otherwise `object["name"]`. In an object literal the field `__proto__` is written `["__proto__"]`, because the plain form sets the prototype.
 
-**Depth.** Keep recursive printing within the block and constant bounds of parts 4 and 2. Bind long expressions in order with their marks. Include a closure's body height when deciding where to bind an intermediate result. Print a chain of left operands iteratively.
+**Depth.** Keep recursive printing within the block and constant bounds of parts 4 and 2. Bind long expressions in order with their marks. Include a closure's body height when deciding where to bind an intermediate result. Print a chain of left operands iteratively. Follow successive alternatives in a loop, including the false arm of a conditional expression. Write `else if` when the next test stands alone. Keep statements needed to prepare that test inside its `else` block. Open such blocks in order and close them in reverse order, with their names and marks.
 
 Requests for a helper enter the module's queue once, with the origin of the requesting work for an internal error. Register the binding before the request. Taking another request does not deepen the writer's stack or consume a depth budget.
 
@@ -515,4 +515,4 @@ The tests of the output keep the observations that require JavaScript here. [Par
 4. **Runtime.** Each file directly in Node, including two threads for `mutex` and `shared-worker`.
 5. **Catalog.** Equal to the exports of the files. The texts and names of the failures are equal to those of the frontend.
 6. **Project.** Checked examples for each message, unused imports, hook-only dependencies and ordering of roots.
-7. **Modules.** Accept 256 nested constants and 384 nested body blocks including closures. At the next level require JS_LIMIT with the source position. Check successful copy and end through at least 300 nested types. Check the result and call count for long expressions around closures. Exercise exports, imports and runtime dependencies. A genuine provider refusal still returns no files.
+7. **Modules.** Accept 256 nested constants and require JS_LIMIT with the source position at 257. Check the deepest source blocks and closures accepted by shared. Test at least 1,000 flat cases with a default, both early and late results, and a setup or effect that only a reached case may run. Check successful copy and end through at least 300 nested types. Check the result and call count for long expressions around closures. Exercise exports, imports and runtime dependencies. A genuine provider refusal still returns no files.
