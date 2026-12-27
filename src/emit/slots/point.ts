@@ -3,10 +3,11 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Block } from "@core/storage/block";
 import type { Verified } from "@core/bodies/verified";
 import type { Body } from "@core/bodies/body";
-import { Advance, Await, Scope, Start, Yield } from "@core/operations/control";
-import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
+import { Scope } from "@core/operations/control";
+import type { OperationId, OperationRow } from "@core/operations/operation";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
+import { pauses } from "./access.js";
 import type { Levels } from "./level.js";
 
 // The points in a block or in an operation: the numbers of the first and of the last one. Both are zero if there is none.
@@ -20,10 +21,6 @@ export class PointRange implements ImplicitlyCopyable {
     }
 
     any(): boolean { return this.last !== 0; }
-}
-
-function point(operation: Operation): boolean {
-    return is<Start | Await | Yield>(operation) || (is<Advance>(operation) && operation.waits);
 }
 
 // The points where a body can wait. They have the numbers 1, 2, … in the order in which the body is written.
@@ -45,7 +42,7 @@ export class Points {
         let count: uint32 = 0;
         for (let place: uint32 = 0; place < levels.count(); place += 1) {
             const id = levels.ordered(place);
-            if (!code.reached(id) || !point(body.row(id).operation)) continue;
+            if (!code.reached(id) || !pauses(code, id)) continue;
             count += 1;
             this.add(outline, id, count);
         }

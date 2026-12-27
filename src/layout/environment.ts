@@ -12,7 +12,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
-import { Stays } from "@program/targets/stays";
+import { Stays } from "@program/targets/control/stays";
 import type { TypeId } from "@types/rows/type-rows";
 
 // Where the environment of each closure lies.
@@ -36,14 +36,14 @@ export class Environments {
         this.owners = zeros(program.types.count());
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code: borrow<Verified> = bodies.code(program, body);
-            const stays = new Stays(code.body);
+            const stays = new Stays(code);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = code.body.row(id).operation;
                 // An environment without captures is a constant.
                 if (!is<ClosureBuild>(operation)) continue;
                 this.creators.replace(operation.body.position, body);
                 this.builds.replace(operation.body.position, id.position);
-                if (operation.captures.count === 0 || stays.inside(id)) continue;
+                if (operation.captures.count === 0 || stays.inside(program, id)) continue;
                 this.blocks.replace(operation.body.position, 1);
                 this.owners.replace(code.body.slot(operation.result).type.position, 1);
             }
@@ -79,7 +79,7 @@ export class Environments {
         const build = code.body.row(new Id<OperationRow>(this.builds.at(id.position))).operation;
         if (!is<ClosureBuild>(build)) throw new Error("Expected the construction of a closure");
         const value = code.body.capture(code.body.at(build.captures, position)).value;
-        return code.facts.ends.at(value);
+        return code.end(value);
     }
 
     // An environment that contains something with a planned release is in a block too, so that only the release of the function

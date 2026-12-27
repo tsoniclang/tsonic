@@ -67,7 +67,7 @@ export class Plan {
         const outline = new Outline(source.code.body);
         const levels = new Levels(outline, source.code.body);
         const points = new Points(outline, levels, source.code);
-        const literals = new Literals(source, outline);
+        const literals = new Literals(source);
         const object = source.object;
         const spaces = new Spaces(source.code, source.layout.releasing, object, outline);
         const releases = new Releases(source.code, source.layout.releasing.owners, spaces.kept(source.code, source.layout.releasing));

@@ -8,7 +8,7 @@ import type { Field } from "@core/storage/layout";
 import { FieldStep } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import type { Outline } from "@program/rows/outline";
+import { following } from "./access.js";
 import { fieldRun } from "../../layout/class.js";
 import type { Source } from "../frame/source.js";
 
@@ -18,32 +18,32 @@ export class Literals {
     private starts: Uint32Vector;
     private order: IdList<Field>;
 
-    constructor(source: Source, outline: Outline) {
+    constructor(source: Source) {
         const allOperations = source.code.body.operationCount();
         this.starts = zeros(allOperations);
         this.order = new IdList<Field>();
         for (let position: uint32 = 0; position < allOperations; position += 1) {
             const id = new Id<OperationRow>(position);
             const operation = source.code.body.row(id).operation;
-            if (!is<Begin>(operation)) continue;
+            if (!is<Begin>(operation) || !source.code.reached(id)) continue;
             const object = source.object;
-            if (object === null || !operation.result.same(object)) this.object(source, outline, id, operation.result);
+            if (object === null || !operation.result.same(object)) this.object(source, id, operation.result);
         }
     }
 
-    private object(this: mut<Literals>, source: Source, outline: Outline, begin: OperationId, object: SlotId): void {
+    private object(this: mut<Literals>, source: Source, begin: OperationId, object: SlotId): void {
         const fields = fieldRun(source.program, source.slot(object).type);
         const start = this.order.count() + 1;
         this.starts.replace(begin.position, start);
         let previous = begin;
         for (let position: uint32 = 0; position < fields.count; position += 1) {
-            const id = following(source, outline, previous);
+            const id = nextField(source, previous);
             const index = fieldOf(source, id, object);
             this.starts.replace(id.position, start + position);
             this.order.append(source.program.at(fields, index));
             previous = id;
         }
-        const last = following(source, outline, previous);
+        const last = nextField(source, previous);
         const end = source.code.body.row(last).operation;
         if (!is<Complete>(end) || !end.object.same(object)) throw new Error("Expected the end of the object");
         this.starts.replace(last.position, start);
@@ -58,8 +58,8 @@ export class Literals {
     }
 }
 
-function following(source: Source, outline: Outline, id: OperationId): OperationId {
-    const next = outline.following(source.code.body, id);
+function nextField(source: Source, id: OperationId): OperationId {
+    const next = following(source.code, id);
     if (next === null) throw new Error("Expected a complete object in one block");
     return next;
 }

@@ -8,7 +8,7 @@ import { type EdgeWay, wayClosed } from "@core/bodies/edge";
 import { Widen } from "@core/operations/build";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
-import { frameBody, makerOf } from "@program/targets/frames";
+import { frameBody, makerOf } from "@program/targets/control/frames";
 import { Await, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";

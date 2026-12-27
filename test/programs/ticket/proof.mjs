@@ -18,41 +18,42 @@ const traces = [
     ["close", wait + "waiting 1\n" + end + "closed 0\n"],
 ];
 
-// Import the fixture and writer into the same bootstrap program so the row types have one identity.
-function fixture(at) {
-    const source = new URL("../test/program/ownership/ticket.tsonic.ts", import.meta.resolve("@tsonic/host/build"));
-    const entry = relative(process.cwd(), join(at, "fixture.ts"));
-    writeFileSync(entry, readFileSync(source, "utf8").replace(/from "\.\.\/\.\.\/\.\.\/src\/([^"]+)\.js"/g, 'from "@$1"'));
-    return entry;
-}
+const hostRoots = ["test/program/ownership/ticket.tsonic.ts", "test/program/ownership/ending.tsonic.ts"];
 
 test("Ticket exposes its failure channel without inventing a catch for its finalizer", async () => {
     const at = scratch("effects");
     const root = join(at, "effects.ts");
     const use = relative(at, "src/layout/raising.js");
-    writeFileSync(root, `import { ticketProgram } from "./fixture.js";
+    const access = relative(at, "src/emit/slots/access.js");
+    writeFileSync(root, `import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { OperationRow } from "@core/operations/operation";
 import type { Verified } from "@core/bodies/verified";
 import type { borrow } from "@platform/core";
+import { following, pauses, readSlot } from "${access}";
 import { raises, Handlers } from "${use}";
-export function effects(): boolean {
-    const program = ticketProgram();
+export function effects(program: Program): boolean {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     const handlers = new Handlers(code);
+    const tick = new Id<OperationRow>(10);
+    const wait = new Id<OperationRow>(11);
+    const next = following(code, tick);
+    if (next === null || !next.same(wait) || pauses(code, tick) || !pauses(code, wait)) return false;
+    const uses = code.uses(wait);
+    const operand = readSlot(code, code.use(code.at(uses, 0)));
+    if (operand === null || operand.position !== 4) return false;
     return raises(code) && code.fails(new Id<OperationRow>(8)) && !code.fails(new Id<OperationRow>(10))
         && code.fails(new Id<OperationRow>(11)) && !handlers.enters(new Id<OperationRow>(0));
 }
 `);
-    fixture(at);
-    const api = await compileClient(relative(process.cwd(), root));
-    assert.equal(api.effects(), true);
+    const api = await compileClient(relative(process.cwd(), root), { hostRoots });
+    assert.equal(api.effects(api.ticketProgram()), true);
+    assert.equal(api.effects(api.failingTicketProgram()), true);
 });
 
-async function writer(at) {
-    const entry = fixture(at);
+async function writer() {
     const { contracts } = targetInputs(".");
-    return compileClient(entry, { roots: ["src/index.ts"], contracts });
+    return compileClient("src/index.ts", { hostRoots, contracts });
 }
 
 function ticket(api) {
@@ -89,7 +90,7 @@ function client(at, project) {
 
 test("checked Ticket runs the finalizer before ending its owner on every exit", async () => {
     const at = scratch("ticket");
-    const api = await writer(at);
+    const api = await writer();
     const start = client(at, ticket(api));
     for (const check of [{ flags: ["-O3"] }, memoryCheck()]) {
         const app = buildMojo(start, ["-I", at, ...check.flags]);

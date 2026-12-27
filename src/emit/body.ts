@@ -7,7 +7,8 @@ import { Bound, Compute } from "@core/operations/compute";
 import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit,
     Yield } from "@core/operations/control";
 import { type EdgeWay, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
-import { Inputs } from "@core/bodies/inputs";
+import { useTake } from "@core/bodies/verified";
+import { readSlot } from "./slots/access.js";
 import { type LoopId, rootScope, type ScopeId } from "@core/storage/marks";
 import type { Operation, OperationId } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
@@ -56,7 +57,6 @@ export class Writer {
     private readonly plan: borrow<Plan, plan>;
     private readonly declarations: Declarations;
     private scopes: origins<Scopes, source | plan>;
-    private inputs: Inputs;
     private jumps: Jumps;
     private resume: Resume;
 
@@ -67,7 +67,6 @@ export class Writer {
         this.plan = plan;
         this.declarations = new Declarations(source, plan);
         this.scopes = new Scopes(source, plan);
-        this.inputs = new Inputs();
         this.jumps = new Jumps();
     }
 
@@ -111,20 +110,21 @@ export class Writer {
     private ends(block: Block, position: uint32): boolean { return this.source.completes(this.source.code.body.operation(block, position)); }
 
     private completes(block: Block): boolean { return block.count === 0 || this.ends(block, block.count - 1); }
-
     private take(this: mut<Writer>, operation: Operation): void {
         const source: borrow<Source> = this.source;
-        this.inputs.read(source.code.body, operation);
+        const inputs = source.code.uses(this.frame.current);
         let count: uint32 = 0;
         let takes = false;
         let compute = is<Call>(operation) && nativeHandler(this.frame.link, operation);
-        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
-            const input = this.inputs.at(position);
-            if (source.nested(input.slot)) {
+        for (let position: uint32 = 0; position < inputs.count; position += 1) {
+            const input = source.code.use(source.code.at(inputs, position));
+            const slot = readSlot(source.code, input);
+            if (slot === null) continue;
+            if (source.nested(slot)) {
                 if (takes) compute = true;
                 count += 1;
-            } else if (input.taken && source.slot(input.slot).content.owned()) {
-                if (source.layout.releasing.has(source.slot(input.slot).type) || this.frame.space(input.slot) !== null) takes = true;
+            } else if (input.action.same(useTake) && source.slot(slot).content.owned()) {
+                if (source.layout.releasing.has(source.slot(slot).type) || this.frame.space(slot) !== null) takes = true;
             }
         }
         // An error in a later input must still find the earlier owner in its place.
@@ -548,7 +548,7 @@ export class Writer {
     // The next item of a sequence. At its end the loop is left, and the sequence is gone.
     private advance(this: mut<Writer>, id: OperationId, operation: Advance): void {
         this.scopes.before(this.frame, id);
-        if (!operation.waits) this.take(operation);
+        if (!this.plan.points.within(id).any()) this.take(operation);
         const source: borrow<Source> = this.source;
         const found = answer(this.frame, source, operation);
         this.scopes.close(this.frame);

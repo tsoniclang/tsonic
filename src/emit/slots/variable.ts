@@ -5,7 +5,8 @@ import type { Body } from "@core/bodies/body";
 import { Begin, Complete } from "@core/operations/build";
 import { Call, ValueTarget } from "@core/operations/call";
 import { Choose, type Exit, Leave, Protect, ReturnExit } from "@core/operations/control";
-import { Inputs, partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
+import { following, readSlot } from "./access.js";
+import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
 import { ArmStep, ElementStep, type PlaceId } from "@core/storage/place";
@@ -89,7 +90,6 @@ export class Variables {
 
     private operations(this: mut<Variables>, source: Source, outline: Outline, levels: Levels, literals: Literals): void {
         const rows: borrow<Body> = source.code.body;
-        let inputs = new Inputs();
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
             const operation = rows.row(id).operation;
             const spot = levels.operation(id);
@@ -105,13 +105,14 @@ export class Variables {
             }
             // A named loan reads its place at the uses of the loan.
             if (is<Borrow>(operation) && source.named(operation.result) !== null) continue;
-            inputs.read(rows, operation);
+            const inputs = source.code.uses(id);
             this.behind = false;
             const object = part && is<Write>(operation) ? source.place(operation.place).root : null;
             const target = is<Call>(operation) ? operation.target : null;
             const direct = is<ValueTarget>(target) && nameOnly(source, target);
-            for (let input: uint32 = direct ? 1 : 0; input < inputs.count(); input += 1) {
-                const slot = inputs.at(input).slot;
+            for (let input: uint32 = direct ? 1 : 0; input < inputs.count; input += 1) {
+                const slot = readSlot(source.code, source.code.use(source.code.at(inputs, input)));
+                if (slot === null) continue;
                 if (object === null || !is<Id<Slot>>(object) || !object.same(slot)) this.use(source, levels, slot, spot);
             }
             this.behind = true;
@@ -321,7 +322,7 @@ function delayed(source: Source, outline: Outline): Uint32Vector {
         const place = rows.place(operation.place);
         const root = place.root;
         if (!is<Id<Slot>>(root)) throw new Error("Expected a write to a slot");
-        const next = outline.following(rows, id);
+        const next = following(source.code, id);
         const given = next === null ? null : returnedSlot(rows, next);
         if (place.steps.count !== 0 || given === null || !given.same(root) || source.holds(root) || passes(source, outline, id)) result.replace(root.position, 1);
     }

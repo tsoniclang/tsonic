@@ -4,7 +4,7 @@ import { Specialize } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { Constant } from "@core/storage/constant";
-import { Advance, Await, type Background, type Start, Yield } from "@core/operations/control";
+import { Advance, Await, type Background, Produce, type Start, Yield } from "@core/operations/control";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
@@ -76,7 +76,7 @@ export function ask(frame: mut<Frame>, source: Source, operation: Start | Await 
         return true;
     }
     if (is<Advance>(operation)) {
-        const sequence = whole(frame, source, operation.sequence);
+        const sequence = whole(frame, source, operation.source);
         const address = method0(frame.link.tree, sequence, "leave");
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
@@ -159,13 +159,15 @@ export function receive(frame: mut<Frame>, source: Source, variables: Variables,
 export function answer(frame: mut<Frame>, source: Source, operation: Advance): ExpressionId {
     const address = frame.link.runtimeType(runtimeAddress);
     const type = typeOf1(frame.link, intrinsicOptional, address);
-    if (operation.waits) {
+    const request = operation.item;
+    if (!is<Produce>(request)) throw new Error("Expected a sequence request");
+    if (request.waits) {
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
         const found = runtimeCall2(frame.link, runtimeArrived, head, loop);
         return frame.keep(found, type);
     }
-    const sequence = whole(frame, source, operation.sequence);
+    const sequence = whole(frame, source, operation.source);
     const loop = loopOf(frame);
     const found = method1(frame.link.tree, sequence, "next", loop);
     return frame.keep(found, type);
@@ -173,20 +175,22 @@ export function answer(frame: mut<Frame>, source: Source, operation: Advance): E
 
 // The sequence and its item, if there is one.
 export function item(frame: mut<Frame>, source: Source, variables: Variables, operation: Advance, found: ExpressionId): void {
-    const kind = source.slot(operation.sequence).type;
+    const request = operation.item;
+    if (!is<Produce>(request)) throw new Error("Expected a sequence delivery");
+    const kind = source.slot(operation.source).type;
     const form = valueType(frame.link, kind);
     const callee = typeValue(frame.link.tree, form);
     // Only a successful advance reaches these two projections.
     const at = method0(frame.link.tree, found, "unsafe_value");
     const again = invoke1(frame.link.tree, callee, at);
-    give(frame, source, variables, operation.sequence, new Result(again, false));
-    const row = source.slot(operation.result);
+    give(frame, source, variables, operation.source, new Result(again, false));
+    const row = source.slot(request.value);
     const type = contentType(frame.link, row.type, row.content);
     const from = method0(frame.link.tree, found, "unsafe_value");
     const value = applied(frame.link, runtimeTakeitem, type, from);
     const held = heldAs(frame.link, row.type, row.content);
     const place = behind(frame.link.tree, value, held);
-    give(frame, source, variables, operation.result, new Result(place, false));
+    give(frame, source, variables, request.value, new Result(place, false));
 }
 
 // The body gives its result, or a sequence ends.
