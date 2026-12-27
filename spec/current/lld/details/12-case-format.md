@@ -41,11 +41,11 @@ The name of a case is unique in its file. Its full name is the path below `test/
 
 Keep each subject together within the file limit in section 10 of the high-level design. Write short calls, places and lists together on a line. Source lines in a list remain separate strings so that their line breaks and offsets are exact.
 
-A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
+A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Apply the substitution to text, preserving non-text fields such as the `form` flag. Large programs are written with parts.
 
 `named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. `refers` and `passes` are lists of `[name, id]`. `omitted` is a list of `{ id, name, count, reason, inputs }`, where an input is `{ at, type or kinds, values }`.
 
-`facts` is `{ fails, ends, reenters, thread, requires, inputs }`, and each input `{ keeps, escapes, accepts, writes, calls, requires, values }`. The words are those of [the interface](../11-interface.md); `true` and `false` stand for `yes` and `no`, `{ "text": … }` for a condition with a text, `{ "input": n }` for the thread of an input, and `calls` lists what is possible. A field that is absent is not stated. `bootstrap/statements.mjs` turns this form into calls, also for the functions of the platform.
+`facts` uses the fields of [part 11](../11-interface.md), including `fails`, `failslater`, `failsclose`, `ends`, `reenters`, `thread`, `requires`, `receiver`, `inputs` and `result`. Each input has `{ keeps, escapes, accepts, writes, calls, requires, values }`. The words are those of [the interface](../11-interface.md); `true` and `false` stand for `yes` and `no`, `{ "text": … }` for a condition with a text, `{ "input": n }` for the thread of an input, and `calls` lists what is possible. A field that is absent is not stated. `bootstrap/statements.mjs` turns this form into calls, also for the functions of the platform.
 
 ### Expectation
 
@@ -58,7 +58,7 @@ A case has exactly one of these:
 | `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
 | `invalid` | `{ code, field, instance, module, path, item }` of the issue; absent fields are null |
 
-A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module`, `related`, `text` and `applications`.
+A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. The reader also accepts `expectedSource` and `actualSource` for written types. A field that is absent is not compared, except `module`, `related`, `text` and `applications`.
 
 For a place in a text of `code`, the place is that of the `code`, and `text` has `at`, `start` and `end` in the text. `applications` has the `name` and the place of each application that leads to the text, the innermost first.
 
