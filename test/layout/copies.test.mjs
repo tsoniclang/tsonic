@@ -1,35 +1,48 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { load, arm, element, field, Program, target } from "../program/build.mjs";
-import { run } from "../program/run.mjs";
+import { before, test } from "node:test";
+import { compileClient } from "@tsonic/host/build";
+import { accepted, collect, prepared } from "../../scripts/project.mjs";
+import { target } from "../../scripts/target.mjs";
+import { store } from "../project/build.mjs";
 
-test.before(load);
-
-test("a mistake of the output names the function, the type and the place", () => {
-    const program = new Program(), { int32 } = program, list = program.list(int32), holder = program.record("Holder", { items: list });
-    const code = program.code(), value = code.input(holder), out = code.output(holder);
-    code.writeConstant([value, ["field", 0, list], ["constant", program.number(0, "uint32"), int32]], program.number(1));
-    code.leave(out, code.copy(code.temporary(holder), [value]));
-    program.entry("twice", code.done("twice", out));
-    assert.throws(() => program.print(), /Internal error in the output of twice, for the type Holder main:3: The type has no copy/);
+let client;
+before(async () => {
+    client = await compileClient("test/layout/copies.ts", {
+        contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
+    });
 });
 
-test("the copy of a member without a copy stops, and never gives the object itself", async () => {
-    const program = new Program(), { int32, uint32 } = program, list = program.list(int32);
-    const holder = program.uncopied(program.record("Holder", { items: list })), point = program.record("Point", { x: int32 }), either = program.union(int32, holder, point);
-    const change = program.code(), given = change.input(either, "change"), index = change.local(uint32);
-    change.writeConstant([index], program.number(0, "uint32"));
-    change.writeConstant([given, target(either), arm(holder), field(0, list), element(index, int32)], program.number(1));
-    change.writeConstant([given, target(either), arm(point), field(0, int32)], program.number(1));
-    change.end();
-    program.entry("change", change.done("change"));
-    const code = program.code(), value = code.input(either, "read"), out = code.output(either);
-    code.leave(out, code.copy(code.temporary(either), [value, target(either)]));
-    program.entry("copied", code.done("copied", out, either));
-    const { api, text } = await run(program), tags = [...text.matchAll(/tag === (\d+)/g)].map(([, tag]) => Number(tag));
-    const results = [...new Set(tags)].map(tag => {
-        const given = { tag, value: { items: [1], x: 1 } };
-        try { return api.copied(given).value === given.value ? "itself" : "copy"; } catch (error) { return error.message; }
+const holder = "class Holder { items:int32[]; constructor(){this.items=[1];} }\n";
+async function program(text) {
+    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named: null };
+    const checked = accepted(client, await collect(client, false, [root], {}));
+    const choices = client.createChoices();
+    client.selectEntry(choices, 0);
+    return prepared(client, checked, choices);
+}
+
+test("an internal request for an impossible copy retains the function, type, place and cause", async () => {
+    const source = holder + "export function twice(it:mut<Holder>):void {it.items[0]=1;}";
+    const error = client.requestCopy(await program(source));
+    assert.deepEqual({ ...error, cause: error.cause.message }, {
+        name: "twice", subject: "Holder", source: "main.ts", start: source.indexOf("export function"), cause: "The type has no copy",
     });
-    assert.deepEqual(results.sort(), ["Internal error: this member of a union has no copy", "copy"]);
+});
+
+test("a union copy stops with an internal error on the excluded arm and copies the mutable arm", async () => {
+    const request = await program(holder + `
+        class Point implements Copyable { x:int32; constructor(){this.x=1;} }
+        type Either = int32 | Holder | Point;
+        export function change(it:Either, h:mut<Holder>, p:mut<Point>):void { h.items[0]=1; p.x=1; }`);
+    const text = client.requestCopy(request);
+    assert.equal(typeof text, "string", JSON.stringify(text));
+    const at = await store({ files: [{ path: "module.mjs", text }], runtime: ["fault.mjs"] });
+    const { copied } = await import(at("module.mjs"));
+    const bad = { tag: client.inputTag(request, 1), value: { items: [1] } };
+    assert.throws(() => copied(bad), { message: "Internal error: this member of a union has no copy" });
+    const good = { tag: client.inputTag(request, 2), value: { x: 1 } };
+    const other = copied(good);
+    assert.deepEqual(other, good);
+    other.value.x = 2;
+    assert.equal(good.value.x, 1);
 });
