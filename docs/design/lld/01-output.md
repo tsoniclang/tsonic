@@ -559,8 +559,7 @@ only after all conversions succeed. Return a mutable replacement to the
 caller even on a failing body. Transfer a task result only on successful
 conversion. Ordinary result cleanup continues to own failed conversions.
 
-The address indexes a weak handle reference. A transferred owner can
-return to the same handle. Forget the address before freeing the object
+The address indexes a weak handle reference. A transferred owner can return to the same handle. Forget the address before freeing the object
 so reuse cannot revive an old handle. Guard lookup, loan counts and
 transfer with one lock. Run no Tsonic cleanup under the lock. Dispose
 detaches the owner once and invokes its generated element release policy.
@@ -576,8 +575,9 @@ only hiding needs over shared owned edges. Keep one native slot per handle.
 The handle contains no public fields. It shares the lease protocol with
 reference handles. A read can coexist with reads. A mutable or consuming
 call excludes all other access, including callback reentry and other threads.
-Hold async borrows through completion. Reject conflicting access before
-moving any input. A mutable update changes the slot itself.
+Acquire every handle lease in order before allocating any native argument
+cell. In `see(text, ticket)` a disposed ticket must leave no text cell.
+Hold async loans through completion. Move only after conversion. Mutate the actual slot.
 
 Move an owned argument out exactly once, leaving the old handle empty
 even on a failing call. An owned result initializes a fresh handle.
