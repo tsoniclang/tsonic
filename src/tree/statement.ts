@@ -31,11 +31,13 @@ export class Assign {
     value: Expression;
     bind: boolean;
     install: boolean;
+    collect: boolean;
     constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
         this.target = is<uint32>(slot) ? new Reference(slot) : move(slot);
         this.value = move(value);
         this.bind = false;
         this.install = false;
+        this.collect = false;
     }
 }
 

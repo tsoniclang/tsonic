@@ -148,7 +148,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     if (is<Bound>(operation) && !operation.check(frame.plan.test)) return null;
     if (is<UnpackList>(operation)) {
-        if (unpackList(frame.plan.shapes, rows, operation, routine)) return null;
+        if (unpackList(frame.plan.shapes, rows, operation, frame.plan.deferredUnpacks.has(id.position), routine)) return null;
         return internal("list pattern", siteOf(program, row.origin));
     }
     if (is<Unpack>(operation)) {

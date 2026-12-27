@@ -1,6 +1,6 @@
 import { identity } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
-import { TypeNames } from "@program/targets/type-names";
+import { TypeNames } from "@program/types/type-names";
 import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import { className } from "../layout/platform.js";

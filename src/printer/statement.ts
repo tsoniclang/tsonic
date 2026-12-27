@@ -7,6 +7,10 @@ import { expression, operand, projection } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
+function collect(call: string, enabled: boolean): string {
+    return enabled ? `try { ${call} } catch (Fault failure) { releaseError = failure; }` : call;
+}
+
 function release(symbols: Symbols, value: ReleaseValue): string {
     const place = operand(symbols, value.place);
     const group = value.group;
@@ -18,8 +22,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         call = `Work<${action}>.Run(ref ${place});`;
     }
     if (value.free) call += place + ".End();";
-    if (value.collect) return `try { ${call} } catch (Fault failure) { releaseError = failure; }`;
-    return call;
+    return collect(call, value.collect);
 }
 
 const enterWait = "{ bool wasInterrupted = Interrupted; try { ";
@@ -155,7 +158,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return value.hidden ? "#line hidden" : `#line ${value.line} "${value.path}"`;
-    if (is<Assign>(value)) return assignment(symbols, row, value, waits);
+    if (is<Assign>(value)) return collect(assignment(symbols, row, value, waits), value.collect);
     if (is<Return>(value)) {
         const resultType = row.outcome ?? row.result;
         const slot = value.slot;

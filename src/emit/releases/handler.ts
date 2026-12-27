@@ -24,7 +24,7 @@ function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
     on(plan, id, routine);
     selectCases(plan, id, routine);
     const route = plan.code.route(answer.route);
-    if (is<Replace | Shorten>(site)) release(plan, null, route.first, null, routine);
+    if (is<Replace | Shorten>(site)) release(plan, is<Replace>(site) ? id : null, route.first, null, routine);
     const to = route.to;
     if (is<ResumeWaiting>(to)) {
         const next = plan.code.route(plan.code.waiting(to.waiting).resume);
@@ -52,8 +52,8 @@ export function before(frame: Frame, id: OperationId, routine: mut<Routine>): bo
         const start = frame.plan.code.at(starts, i);
         const site = frame.plan.code.start(start).site;
         if (!is<Possible>(frame.plan.code.answer(start))) continue;
-        if (is<Replace>(site)) installed = true;
-        if (is<Replace | Suspend>(site)) arrive(frame, start, routine);
+        if (is<Replace | Shorten>(site)) installed = true;
+        if (is<Replace | Shorten | Suspend>(site)) arrive(frame, start, routine);
     }
     return installed;
 }

@@ -43,7 +43,7 @@ function clear(slot: uint32, routine: mut<Routine>): void {
     routine.statements.add(new ReleaseValue(new Reference(slot), null, true));
 }
 
-export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, routine: mut<Routine>): boolean {
+export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, deferred: boolean, routine: mut<Routine>): boolean {
     const program: borrow<Program> = shapes.program;
     const type = rows.slot(row.value).type;
     const form = sequenceType(shapes, type);
@@ -81,14 +81,17 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, routine:
         clear(tail.position, routine);
         range(tail.position, slot, row.width, 4294967295, routine);
     }
-    if (skipped === null && (form.ownsElements() || form.policy !== null)) unused(rows, row, routine);
+    if (deferred) return true;
+    if (skipped === null && (form.ownsElements() || form.policy !== null)) {
+        endUnclaimed(rows, row, false, routine);
+        return true;
+    }
     routine.statements.add(new Assign(null, new CollectionCall(slot, "", "FinishUnpack")));
     return true;
 }
 
-// Without a shared skipped slot, unclaimed positions owe no user
-// release. Their storage claims still have to end, in descending order.
-function unused(rows: Body, row: UnpackList, routine: mut<Routine>): void {
+// No named slot or tail participates in the residual end.
+export function endUnclaimed(rows: Body, row: UnpackList, collect: boolean, routine: mut<Routine>): void {
     let end: uint32 = row.others.tail === null ? 4294967295 : row.width;
     let count = row.named.count;
     while (true) {
@@ -98,10 +101,13 @@ function unused(rows: Body, row: UnpackList, routine: mut<Routine>): void {
             let call = new CollectionCall(row.value.position, "", "EndRange");
             call.arguments.add(new Literal(new Type("uint"), 0, start));
             call.arguments.add(new Literal(new Type("uint"), 0, end));
-            routine.statements.add(new Assign(null, move(call)));
+            let step = new Assign(null, move(call));
+            step.collect = collect;
+            routine.statements.add(move(step));
         }
         if (count === 0) break;
         count -= 1;
         end = next;
     }
+    routine.statements.add(new Assign(null, new CollectionCall(row.value.position, "", "FinishUnpack")));
 }

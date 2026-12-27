@@ -1,9 +1,15 @@
+import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
-import { type ActionId, ByFlag, EndRemaining, Fields, IfReady, Install, Lose, Release, RunEnd, Select, Whole } from "@core/bodies/release";
-import { FailedEnd, Possible, type StartId, Value } from "@core/bodies/ways";
+import { type ActionId, ByFlag, EndRemaining, Fields, FirstStore, IfReady, Install, Lose, Range, Release, type RemainingParts, reverseAcquisition, RunEnd, Select, Unclaimed, Whole } from "@core/bodies/release";
+import { FailedEnd, Possible, type Start, type StartId, Value } from "@core/bodies/ways";
 import type { ScopeId } from "@core/storage/marks";
+import { Call } from "@core/operations/call";
+import { UnpackList } from "@core/operations/parts";
+import { call } from "../operations/call.js";
+import { endUnclaimed } from "../operations/parts.js";
+import { append } from "../slots/append.js";
 import { Write } from "@core/operations/transfer";
-import { fieldAt } from "../../layout/class.js";
+import { fieldAt, fieldRun, identity } from "../../layout/class.js";
 import { Member, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Else, End, IfFlag, IfReleaseFailed, Propagate } from "../../tree/statement.js";
@@ -23,25 +29,58 @@ export function releaseIssue(plan: Plan): string | null {
     return null;
 }
 
-function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void {
-    const parts = plan.code.remaining(work.parts);
-    const live = parts.live;
+function endField(plan: Plan, parts: RemainingParts, position: uint32, routine: mut<Routine>): void {
     const type = plan.code.body.slot(parts.source).type;
-    const steps = new Steps(plan.shapes, plan.releasing);
-    if (is<Whole>(live)) {
-        stepRelease(steps, type, new Reference(parts.source.position), routine, null);
+    let value = new Reference(parts.source.position);
+    if (identity(plan.program, type)) value.fields.add(new Member("object", type.position));
+    value.fields.add(new Member("f", position));
+    const field = fieldAt(plan.program, type, position);
+    stepRelease(new Steps(plan.shapes, plan.releasing), field.type, value, routine, null);
+}
+
+function fields(plan: Plan, parts: RemainingParts, live: Fields, routine: mut<Routine>): void {
+    const run = live.positions;
+    if (parts.order.same(reverseAcquisition)) {
+        for (let i = run.count; i > 0; i -= 1) {
+            const field = plan.code.field(plan.code.at(run, i - 1));
+            endField(plan, parts, field.position, routine);
+        }
         return;
     }
-    if (!is<Fields>(live)) throw new Error("Missing detached range or unpack partition");
-    for (let i: uint32 = 0; i < live.positions.count; i += 1) {
-        const field = plan.code.field(plan.code.at(live.positions, i));
-        let value = new Reference(parts.source.position);
-        value.fields.add(new Member("f", field.position));
-        stepRelease(steps, fieldAt(plan.program, type, field.position).type, value, routine, null);
+    let present = new Set<uint32>();
+    for (let i: uint32 = 0; i < run.count; i += 1) {
+        present.add(plan.code.field(plan.code.at(run, i)).position);
+    }
+    const type = plan.code.body.slot(parts.source).type;
+    for (let i = fieldRun(plan.program, type).count; i > 0; i -= 1) {
+        if (present.has(i - 1)) endField(plan, parts, i - 1, routine);
     }
 }
 
-function workAt(plan: Plan, id: ActionId, routine: mut<Routine>): void {
+function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void {
+    const parts = plan.code.remaining(work.parts);
+    const live = parts.live;
+    const rows: borrow<Body> = plan.code.body;
+    if (is<Whole>(live)) {
+        const type = rows.slot(parts.source).type;
+        const steps = new Steps(plan.shapes, plan.releasing);
+        stepRelease(steps, type, new Reference(parts.source.position), routine, null);
+    } else if (is<Fields>(live)) fields(plan, parts, live, routine);
+    else if (is<Unclaimed>(live)) {
+        const unpack = rows.row(live.unpack).operation;
+        if (!is<UnpackList>(unpack)) throw new Error("Unclaimed needs a list pattern");
+        endUnclaimed(rows, unpack, routine.collecting, routine);
+    } else {
+        const op = rows.row(live.bounds).operation;
+        if (!is<Call>(op)) throw new Error("Range needs a collection call");
+        let step = call(plan.shapes, rows, op, routine, plan.choices);
+        if (step === null) throw new Error("Missing detached collection operation");
+        step.collect = routine.collecting;
+        append(plan, live.bounds, routine, move(step));
+    }
+}
+
+function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<Routine>): void {
     const work = plan.code.action(id).work;
     const steps = new Steps(plan.shapes, plan.releasing);
     if (is<RunEnd>(work)) {
@@ -61,8 +100,9 @@ function workAt(plan: Plan, id: ActionId, routine: mut<Routine>): void {
     } else if (is<Install>(work)) {
         const write = plan.code.body.row(work.write).operation;
         if (!is<Write>(write)) throw new Error("Install must name a write");
-        const item = transfer(plan.shapes, plan.code.body, write);
+        let item = transfer(plan.shapes, plan.code.body, write);
         if (item === null) throw new Error("Missing installation address");
+        if (replace !== null && is<FirstStore>(plan.code.replaced(replace))) item.install = false;
         routine.statements.add(move(item));
     } else throw new Error("Select needs two action arms");
 }
@@ -108,7 +148,9 @@ function protectedTail(plan: Plan, start: StartId, handler: ScopeId | null): Act
     return null;
 }
 
-export function release(plan: Plan, handler: ScopeId | null, first: ActionId | null, after: ActionId | null, routine: mut<Routine>): void {
+export function release(plan: Plan, site: ScopeId | StartId | null, first: ActionId | null, after: ActionId | null, routine: mut<Routine>): void {
+    const replace = is<Id<Start>>(site) ? site : null;
+    const handler = is<Id<Start>>(site) ? null : site;
     let current = first;
     while (current !== null) {
         const id = current;
@@ -121,9 +163,9 @@ export function release(plan: Plan, handler: ScopeId | null, first: ActionId | n
             on(plan, id, routine);
             if (!needed) continue;
             routine.statements.add(new IfFlag(work.flag.position));
-            release(plan, handler, work.yes, null, routine);
+            release(plan, site, work.yes, null, routine);
             routine.statements.add(new Else());
-            release(plan, handler, work.no, null, routine);
+            release(plan, site, work.no, null, routine);
             routine.statements.add(new End());
             continue;
         }
@@ -131,9 +173,10 @@ export function release(plan: Plan, handler: ScopeId | null, first: ActionId | n
         if (is<ByFlag>(guard) && !needed && plan.projection.changes(id).count() === 0) continue;
         if (is<ByFlag>(guard)) routine.statements.add(new IfFlag(guard.flag.position));
         on(plan, id, routine);
-        if (needed) {
+        // The detach and the mutation share one instruction, even for plain elements.
+        if (needed || (is<EndRemaining>(work) && is<Range | Unclaimed>(plan.code.remaining(work.parts).live))) {
             routine.collecting = plan.projection.fails(id);
-            workAt(plan, id, routine);
+            workAt(plan, id, replace, routine);
             if (plan.projection.fails(id)) failedEnd(plan, handler, id, routine);
         }
         if (is<ByFlag>(guard)) routine.statements.add(new End());
