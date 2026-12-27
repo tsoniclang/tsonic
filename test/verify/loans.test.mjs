@@ -1,17 +1,11 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { build } from "./bodies.mjs";
-import { loanTypes } from "./loan-bodies.mjs";
 import { check, client, effects, findings, start, text, types } from "./check-loans.mjs";
 
 const int = 0, pair = 1, editor = 2, view = 3, guard = 4, outer = 5, plain = 6, loans = 7, numbers = 8;
-// A closure has one opaque position, containing the loans of its captures.
-const arrow = loanTypes.length;
-before(async () => {
-    await start();
-    client.addType(types, "release", true, "conceals");
-    client.addField(types, editor, "owned");
-});
+const arrow = 14;
+before(start);
 
 const local = (type, content = "owned", scope = 0) => ({ kind: "local", type, content, scope });
 const temporary = (type, scope = 0) => ({ kind: "temporary", type, scope }), loan = (type, content, scope = 0) => ({ kind: "loan", type, content, scope });
@@ -155,12 +149,16 @@ test("all loans of an array are one", () => {
     assert.deepEqual(check(body([set(1)])), ["LOAN02 7 s5"]);
 });
 
-test("a loan made through a view ends when the view is replaced", () => {
+test("a detached read survives replacing a view but a loan of an owned field ends", () => {
     // const q: mut<V> = v; const m: borrow<int32> = q.a; q = new V(a, a); m;
     const body = last => ({ slots: [input(int, "read"), input(view), loan(view, "mut"), local(view, "mut"), loan(int, "read"), local(int, "read"), loan(int, "read"), loan(int, "read"), temporary(view), temporary(int)],
         operations: [lend(2, 1, "mut"), write(3, 2), lend(4, [3, "*", 0, "*"], "read"), write(5, 4), lend(6, [0, "*"], "read"), lend(7, [0, "*"], "read"), call(2, [6, 7], 8), last, copy(9, [5, "*"])] });
-    assert.deepEqual(check(body(write([3, "*"], 8))), ["LOAN02 8 s5"]);
+    assert.deepEqual(check(body(write([3, "*"], 8))), []);
     assert.deepEqual(check(body(call(0, [8]))), []);
+    const own = { slots: [input(pair), loan(pair, "mut"), local(pair, "mut"), loan(int, "read"), local(int, "read"), temporary(pair), temporary(int)],
+        operations: [lend(1, 0, "mut"), write(2, 1), lend(3, [2, "*", 0], "read"), write(4, 3),
+            call(0, [], 5), write([2, "*"], 5), copy(6, [4, "*"])] };
+    assert.deepEqual(check(own), ["LOAN02 6 s4"]);
 });
 
 // What a hook or a finish method does with its receiver.

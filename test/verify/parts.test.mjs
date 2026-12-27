@@ -127,8 +127,8 @@ test("direct and derived field loans keep the backing through an intervening emp
                 write(3, derived ? 2 : 1), set(4), { kind: "choose", test: 4, yes: [], no: [] },
                 ...change, { kind: "copy", to: 5, from: [3, "*"] }],
         });
-        // The break belongs to the original named loan (part 3, Loans, cause).
-        const index = derived ? 7 : 5, cause = derived ? " s7" : " s3";
+        // A read reborrow no longer needs s7. Both paths use s3 directly.
+        const index = derived ? 7 : 5, cause = " s3";
         assert.deepEqual(lending.check(body([set([0, 1])])), []);
         assert.deepEqual(lending.check(body([set([0, 0])])), ["LOAN02 " + index + cause]);
         assert.deepEqual(lending.check(body([call(0, [], 6), write(0, 6)])), ["LOAN02 " + (index + 1) + cause]);
