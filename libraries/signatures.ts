@@ -102,12 +102,16 @@ function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: s
     }
 }
 
-export function methodItem(scope: Scope, owner: string, method: uint32, sig: Signature, defaults: uint32): Item {
-    const source: borrow<Assembly> = scope.source;
-    const name = source.doc.text(6, method, 3);
+function requireStaticUse(source: Assembly, method: uint32): void {
     for (const attr of ["RequiresDynamicCodeAttribute", "RequiresUnreferencedCodeAttribute"]) {
         if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis." + attr)) { throw new Error(attr); }
     }
+}
+
+export function methodItem(scope: Scope, owner: string, method: uint32, sig: Signature, defaults: uint32): Item {
+    const source: borrow<Assembly> = scope.source;
+    const name = source.doc.text(6, method, 3);
+    requireStaticUse(source, method);
     let item = new Item(new Link(source.id, owner, name, method));
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";
