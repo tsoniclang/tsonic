@@ -54,13 +54,14 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 | verify/effects/escapes | What one edge out of the root scope lets out | Whether the edge is reached |
 | verify/checks/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
 | verify/effects/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
-| verify/checks/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
+| verify/checks/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-a-protected-region) | Decisions of a rule |
 | verify/checks/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/applications/entries | Application main and library exports | Repeating name resolution |
 | program/applications/demand | Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search | Overload ranking |
 | program/applications/sites | Module rows and source locations for origins | Writing diagnostics |
 | program/types/declarations | Callable definitions, signatures and body annotations | Computing a type again |
 | program/search/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |
+| program/assembly/validation | Check the complete candidate and every referenced body before publication | Construction of the rows |
 | program/assembly/compile | Sequence the stages, check every selected body and publish reachable instances | Admission |
 | program/rows/intact | Which declarations can be relied on after a finding, and which bodies mention only those | Checking a body |
 | program/templates/remaining | After a refused stage, the types of the bodies that were not checked yet and mention only intact declarations | Ownership, instances and publication |
@@ -110,7 +111,7 @@ Lower a conditional value to a choice whose reachable arms each install the same
 
 `core/bodies/walk` owns the order shared with evaluation. `Cursor { block, position }` identifies the next operation. `current(body)` returns its id or null at the end. `next()` advances once. `control(operation)` returns the existing scope, choice, loop, protected region or leave, or the sequential case. `afterLoop(loop, part, exit)` distinguishes body, step, continuation after the loop and propagation to the enclosing region. An enclosing frame stores the parent operation and the return cursor. Traversal never unrolls a loop into copies of its body.
 
-`last(body, block)` returns the operation whose completed edge ends a block, or null for an empty block. `exitOf(verified, scope, edge)` looks up the exact exit and returns its run of release steps, including a run of length zero, or null when there is no such exit. Only a departure carrying an error from a release calls `afterRelease(verified, scope, edge)`. It takes the original edge if present and otherwise looks up the released edge of the same operation.
+`last(body, block)` gives the last direct operation of a nonempty block. Null identifies an empty block. Its ordinary completion uses Empty. Follow [part 0](00-core-and-program.md#5-control-releases-and-failure) for the applicable start, scope intervals and destination. When an action fails follow that action’s FailedEnd answer for the active context.
 
 `Facts<K,V>` stores values by key id and remembers the previous presence and value of each change. A mark is a position in the undo log. A fork retains the changes of one path and restores the starting mark for the other. Joining visits changed keys, using the incoming value on an unchanged arm. A missing value is different from a dead path. A join with no continuing predecessor stays dead. Initialization intersects the ready sets of continuing paths. Liveness and effects take the union. Each rule supplies its merge including the case of a missing value on one side. Exits retain their destination and their facts separately. On scope exit local keys only are left behind. A round joins the entry with the continuing back edges and repeats only on change. A break contributes to the exit and never to the next round. Work is charged on every visit, findings only on settled paths.
 
@@ -166,7 +167,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 An operation whose result has type `never` has no normal successor. A container of such a type is a value in its own right. For a call without a body, the evidence of the target decides whether it can return. A built-in that takes an element and cannot report a miss has to give that element back. If its type is `never`, the call has no normal successor. Removing by index from `never[]` can still fail at the index. A `pop` of the same list can return null. The absence of a result slot alone does not distinguish a call of type `never` from a call of type `void`.
 
-**Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order in which control first left by them. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
+**Exits.** For every reached context give the starts that [part 0](00-core-and-program.md#5-control-releases-and-failure) requires. On a possible departure each scope crossed has an interval of actions, including an empty interval if no end runs. Use the final completed operation of a nonempty block or Empty for an empty one. Publish the settled facts after the last loop round. Share only identical answers. The implicitly copied scalar values of this chapter have no language end. Their storage belongs to their slots.
 
 **Work.** Each visit of an operation charges one unit at its origin, and each scope that an edge leaves one more.
 
@@ -258,3 +259,14 @@ In a compound assignment a target index can fail or have type `never`. Once a pl
 | `lowering/statements/assignment`, `lowering/statements/loops`, `lowering/statements/lower` | as above |
 
 **Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.
+
+## Required results
+
+- For a function with a type error, defer ownership diagnostics until its types are correct.
+- A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03.
+- If the value of a local was refused, the uses of its name give no LOCAL01.
+- If a place may not be written, the value of the assignment is checked too: `fixed = true;` with `const fixed: int32` is LOCAL02 and BODY02.
+- If neither operand fits a declared operator, each has its own CALL03, as in a call.
+- After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused.
+- Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`.
+- The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`.

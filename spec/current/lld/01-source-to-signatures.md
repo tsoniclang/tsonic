@@ -479,3 +479,12 @@ The written nesting ceiling is 128. A smaller project depth wins. On default Nod
 A shared origin of a union or fixed array can come from an open type. Project it when the result gets a type that is not a type parameter itself. If this type is still open, as `Box<T>` for `U`, its open parts keep the origin, and the next application projects them. For example, the result of `next(): T | null` keeps no provider for `int32 | null`. It still carries a shared origin if the non-null arm contains a loan. Compare the applied signature with the signature of the implementation after projecting both the result and its origins.
 
 Retain each pair of a generic requirement and its implementation. Check the relation between their value domains once the headers are complete and again when the proofs have propagated restrictions through calls. An implementation that now needs a value where the requirement permits `void` receives IMPL02 at its method name, related to the interface method.
+
+## Required results
+
+- `...` is one token, so a finding at it covers all three points.
+- After an error in the head of a declaration and the braces that follow it, the frontend goes on at the next word.
+- `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused.
+- FIELD04 names the member and the type of the value. A finding about two types has their written form beside the word of the kind.
+- After a refused declaration, a body that mentions it, also through other declarations, is not checked until the declaration is right. All other bodies still get their type findings.
+- A refused expression gives one finding.

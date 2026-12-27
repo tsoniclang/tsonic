@@ -42,8 +42,8 @@ An object of the interface is an ordinary class with readonly fields. No object 
 
 A number from outside is checked once, in `project/input` and `project/descriptions`, before anything uses it. These are the ten limits and the positions of inputs. The functions of the platform return only numbers that fit their declared type. So no other file asks whether a `uint32` is one ([high-level design](../HLD.md), code rule 4). A test of a range stays where the type does not give it, such as a position below the length of a list.
 
-**Differences from 0.2.0.** The cases stay in the inventory of the comparison and are marked as intended:
-1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. 0.2.0 reports IN01. A missing project, `null` or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. 0.2.0 reports IN01 here as well.
+**Input contract.** Keep these cases in the [comparison inventory](12-cases.md#6-whole-projects).
+1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. A missing project, `null` or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it.
 2. A row that is not a row (IN03 `row`), and an object of another kind as key or mapping, cannot be written, because the functions take texts.
 
 ## 3. Input
@@ -96,6 +96,8 @@ The functions that describe a library are in the section on parts 13 and 14.
 Bytes are viewed, not copied, until admission decodes them. A caller must not change them before `checkSource` returns.
 
 ## 4. Result
+
+Only a successful, fully checked result can yield an executable program view. Diagnostic, issue and limit outcomes expose no executable body. Reject inconsistent internal views before returning a successful result.
 
 `checkProject(project): Outcome` in `project/check` runs the compiler (LLD 02). `checkSource(project: mut<SourceProject>): Check` calls it and makes rows. The rows contain only texts, numbers, truth values, null and lists of rows. A caller reads fields and needs no function for each of them.
 
@@ -273,3 +275,7 @@ Before it writes anything, the backend compares these ids with its own table: ev
 Nothing says whether `statSync` can fail, so it can. A call with a text and a second input is LINK10 with the reason. If `"fs/promises"` is described too and gives the same `Stats`, that module has `referTo(p, "Stats", "fs.Stats")` and no class of its own.
 
 **Tests** on the invented target, beside those of part 14: the same version installed twice, with `referTo`, `passOn` and facts on both; two versions with the same spelling under two local names; two modules that refer to each other; a row for a file whose text has changed; `f(string)` given and `f(int32)` omitted, called with each, and with an omitted `f` whose input is unknown; a re-export in a later source that wants one more name; `"./x"` missing in one of two folders; a source with an error and an exhausted limit while collecting, with one and with five calls of `wantedModules`; a backend table with a missing, a double and an old link.
+
+## Regression checks
+
+- Count language events (nodes, selections, facts, operations and instances) for work limits. Preserve the dimension, location and trail of each limit. Test its exact boundary.

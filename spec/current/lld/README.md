@@ -4,12 +4,25 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 
 See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for supported features and provider requirements.
 
+## Reading order
+
+| Part | What it owns | Start here |
+|---|---|---|
+| A. Contract | Review the eight promises, ordered steps, lifetime rules, ways out, checked facts and boundary together. A missing required answer stops delivery. | [Promises](../HLD.md), [operations](00-core-and-program.md), [lifetime rules](details/03-loans.md), [ways out](00-core-and-program.md#5-control-releases-and-failure), [program](00-core-and-program.md#7-declarations-values-and-entry-points), [target queries](24-native-targets.md) |
+| B. Language | Explain each feature in terms of A. A loan in a feature follows the same numbered rule as any other loan. | 2–6, 8–9, 15, 17–20, 22–23, 25 and 27–30. Numeric bounds belong to 5. |
+| C. Inside | Choose how to obtain and check the answers. Preserve all behavior, including diagnostics and limits. | 1, [checker](details/03-checker.md), 7. The implementation sections of a feature stay beside their rule. |
+| D. Surroundings | Supply modules and descriptions, run builds and test the contracts. | 10–14, 16 and 21, including the case format and description examples. |
+
+A promise or an answer read by another stage belongs to the contract even when it is used in a feature chapter. The search, cache and layout of an index do not. A change to how the checker works must still pass the same examples. Use the chapter numbers below for references.
+
+## Chapter index
+
 | Part | Contents | File |
 | ---: | --- | --- |
-| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) |
+| 0 | core and `Program` | [The checked program](00-core-and-program.md) · [Implementation and views](00-program.md) · [Verifying cleanup](00-releases.md) |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) |
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) |
-| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) |
+| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) · [checker method](details/03-checker.md) |
 | 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) |
 | 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) |
 | 6 | closures, retention | [06-closures.md](06-closures.md) |
@@ -109,7 +122,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | lowering/statements | Turns a typed statement into control edges and storage effects | calls expressions frame places values | lower | assignment failure iteration loops patterns splits | 02 08 17 20 | program/typing |
 | verify/state | Defines the facts that a verification step receives and leaves behind | — | arms entries evidence inside makers recording remainder returns scopes state storage subjects supports | — | 02 03 08 | verify |
 | verify/effects | Computes the ways a body can finish, escape or wait | state | callers course crossings effects escapes frames outcome rule suppliers waiting | — | 02 06 08 09 | verify |
-| verify/places | Determines the storage an access reaches and the loans it can affect | effects state | access conditions demands journal lists origins pins records spares splits supply uses | — | 03 06 17 | verify |
+| verify/places | Determines the storage an access reaches and the loans it can affect | effects state | access conditions demands journal lists origins pins records splits supply uses | — | 03 06 17 | verify |
 | verify/obligations | Determines which values must remain available or be discharged on a path | effects places state | arrival blame closing fallible holdings installing known parts quiet threads unfinished | — | 03 09 20 | verify |
 | verify/releases | Determines how control edges discharge the obligations of a scope | effects obligations places state | handover publish release retention standing suspension | — | 03 06 09 | verify |
 | verify/checks | Runs the verification rules over a body and commits the resulting facts | effects obligations places releases state | scan verify ways | forward loans ownership | 02 03 | verify |
@@ -139,7 +152,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 3. Main functions with inputs and outputs.
 4. The language rules that the part decides, with their codes.
 5. Tests.
-6. Differences from version 0.2.0, if there are any.
+6. Record any intended difference in acceptance, code or position in the comparison tests of part 12, with a link to the rule.
 
 A file does not repeat the high-level design. It stays short enough to be read before a review.
 

@@ -14,12 +14,12 @@ Text, maps and sets share the rules below. See [target coverage](../../../docs/h
 | --- | --- |
 | `a + b`, `a += b` | joins two texts. Both sides are a `string`: no other value becomes a text by itself. |
 | `` `${x} pages` `` | joins texts and values. A value is a `string`, a `boolean` or a number. |
-| `a === b` | same characters |
-| `a.compare(b)` | order by the numbers of the characters, the same on every platform |
+| `a === b` | text equality under the [results in part 0](00-core-and-program.md#results) |
+| `a.compare(b)` | `int32` |
 | `a.contains(b)`, `a.startsWith(b)`, `a.endsWith(b)`, `a.isEmpty` | |
 | `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it. A `Slice<string>` has `join` too. |
-| `a.replaceAll(b, c)` | `a` with `c` in the place of every `b`, from left to right, without looking at what was put in. Both are texts, and `$` has no meaning. An empty `b` fails, as for `split`. |
-| `a.trim()`, `a.upper()`, `a.lower()` | by the rules of Unicode, without a language. `trim` removes characters with the property White_Space, so also U+0085, but not U+FEFF. |
+| `a.replaceAll(b, c)` | a text under [literal replacement](00-core-and-program.md#results) |
+| `a.trim()`, `a.upper()`, `a.lower()` | a text under the [text and pattern rules](00-core-and-program.md#language-faults) |
 | `for (const c of text)` | each character as its number, a `uint32` |
 | `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
@@ -27,24 +27,17 @@ Text, maps and sets share the rules below. See [target coverage](../../../docs/h
 | `a.toBytes()` | a `uint8[]` in UTF-8 |
 | `a.byteCount`, `a.characterCount` | counts; they read the text |
 
-**Exact rules**
-- `find("")` gives the place where the search begins. `split("")` fails. `slice(p, q)` with `q` before `p` fails.
-- **Upper and lower case.** `upper` and `lower` give what Unicode 17.0 says, on every target and in the compiler. This is a rule of the language and not of a platform.
-  - They follow the full default mapping, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized.
-  - The result does not depend on a locale, a language or a setting of the computer.
-  - Another version of Unicode comes only with a new version of the language.
-  - The platform of a target can have an older or a newer version, or other rules. The target corrects the difference, and the result stays that of 17.0. A program contains the correction only if it uses `upper` or `lower`.
-- `trim` does not depend on the version of a platform: the compiler and each runtime have the 25 characters written down. A pattern has the same version, with JavaScript as an exception ([part 19](19-regular-expressions.md), section 2).
-- `compare` goes by scalar values, also where the platform stores UTF-16.
-- `parse` reads the whole text: a sign, digits, and for any floating type a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
-- Numbers as text: whole numbers are exact, also with 64 bits. Each floating type uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.
-- A text that comes from a platform and contains half of a surrogate pair is refused at the boundary. Only in the text of an error that a library has raised, each half becomes U+FFFD, so that the first error is not lost.
+**Text results.** The [steps](00-core-and-program.md#steps-of-built-in-calls), [text and pattern rules](00-core-and-program.md#language-faults) and [results in part 0](00-core-and-program.md#results) apply equally to evaluation and native code. They cover empty input, Unicode, search, joining, parsing and the spelling of numbers.
 
-A character is a Unicode scalar value. There is no `length` and no `text[3]`, because the number would differ between platforms or cost a pass over the text.
+A target corrects any difference in its platform’s case data only when a program uses these operations. Change the Unicode version only with a language version.
 
-**Numbers as text** are the same everywhere. Whole numbers are decimal. `float16`, `bfloat16`, `float32` and `float64` have the shortest digits that give the same number again. Zero, and a number that is at least 10^-6 and below 10^21 in these digits, has no exponent: `0.000001`, `100000000000000000000`. Every other number has one digit before the point, and an exponent with its sign: `1.5e-7`, `1.5e+21`. A point stands only if digits follow it: `1`, `1e+21`. The sign of a number does not count here. **Reason:** a file that a program writes, and a constant that is worked out while compiling, must not depend on the target. If several texts of this length do, it is the nearest one, and of two that are equally near the one whose last digit is even: `1000000000000000.25` is `1000000000000000.2`, and not `.3`. JavaScript does this for a `float64`. A target whose platform decides the middle in another way, or lacks one of these formats, brings its own code for it.
+Refuse a text containing an unpaired surrogate at a platform boundary except for a [library error](00-core-and-program.md#where-targets-may-differ).
 
-**Building a long text.** Repeatedly extending an unshared text in its own place takes time linear in the total number of units, apart from evaluating the operands. This holds for `s += a`, `s = s + a + b` and a template starting with `${s}` when the old value is needed only as the prefix and the later operands cannot observe or change the place. The target can then grow the storage or defer copying. All checks and operands still run in order before the write. On failure the old value remains. Any other copy keeps its own value.
+There is no `length` or `text[3]`, because the number would differ between platforms or cost a pass over the text.
+
+**Examples.** Lowercase the final `Σ` in `ΟΣ` to `ς`. Uppercase `ß` to `SS`. Trim U+0085 and keep U+FEFF. The tie for `1000000000000000.25` gives `1000000000000000.2`. A file and a compiled constant must agree.
+
+**Building a long text.** Apply the [growth rule](00-core-and-program.md#capacity-and-cost) using [prefix links](00-core-and-program.md#prefix-links) at Write.
 
 ## 2. Places in a text
 
@@ -58,18 +51,18 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 
 | Written | Meaning |
 | --- | --- |
-| `text.start`, `text.end` | the two ends |
-| `text.find(b)`, `text.find(b, from)`, `text.findLast(b)` | the place where `b` begins, or `null` |
-| `p.after(b)` | the place behind `b` if it stands at `p`, else `null` |
-| `p.next()`, `p.previous()` | one character on or back, `null` at the end or the start |
-| `p.code` | the number of the character at `p`, `null` at the end |
+| `text.start`, `text.end` | first and last boundaries |
+| `text.find(b)`, `text.find(b, from)`, `text.findLast(b)` | `Position \| null` |
+| `p.after(b)` | `Position \| null` |
+| `p.next()`, `p.previous()` | `Position \| null` |
+| `p.code` | `uint32 \| null` |
 | `text.slice(p)`, `text.slice(p, q)` | the part from `p`, up to but not including `q` |
 | `p === q`, `p < q` | places in equal texts |
 | `text.offset16(p)`, `text.at16(n)` | the number in UTF-16 for a tool that needs it, and back |
 
-- A program cannot make a position from a number of its own except with `at16`, which gives `null` inside a character or behind the end.
-- **Two positions, or a text and a position, in one operation must have equal texts.** Otherwise the operation fails. Equal means `===`. So `end` of `"é"` never works with `"abc"`, and two separate texts with the same contents give the same result on every platform. For the same object this is one comparison of references.
-- A position keeps its text alive. `p.code`, `p.next()` and `p.after(b)` use only the text of the position, need no check and are the way for a parser.
+- Only `at16` accepts a number for a position. Use the [results in part 0](00-core-and-program.md#results) for search, scalar steps and UTF-16 boundaries.
+- Apply the [text value check](00-core-and-program.md#language-faults). For example, the end of `"é"` cannot be used in `"abc"`.
+- `p.code`, `p.next()` and `p.after(b)` use the position’s own text and need no foreign-position check.
 - **The check stays at each use,** also where a person can see that the position belongs to the text ([reason](24-native-targets.md#10-what-is-not-answered)).
 - The check compares references and lengths first and the contents last. A class that keeps text and position should read through the position.
 
@@ -86,8 +79,8 @@ The compiler does not use this type for its own source positions. Its offsets co
 
 | Written | Meaning |
 | --- | --- |
-| `m.set(k, v)` | adds, or replaces and releases the old value |
-| `m.replace(k, v)` | the same, and gives the old value or `null` |
+| `m.set(k, v)` | append on a miss. On a hit end the old value, install v even on failure, then propagate the error if any. |
+| `m.replace(k, v)` | install v and return the old value without ending it, or null on a miss |
 | `m.has(k)` | |
 | `m.get(k)` | the value or `null`: a copy if the type of the value is copied by itself, otherwise a loan for reading, `borrow<V \| null>`, that comes from `m` |
 | `m[k]` | the place of the value, for reading, changing and lending. It fails if there is none. |
@@ -96,9 +89,9 @@ The compiler does not use this type for its own source positions. Its offsets co
 | `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair, so `entry` alone is no value: it cannot be passed, stored or shown. |
 | `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`. `for (const key of s)` lends each key. |
 
-- `clear` and `reserve` follow the capacity rules of [lists](17-arrays.md). On JavaScript, maps and sets use the storage of the platform. A call of `reserve` evaluates its receiver and its argument in order and does nothing else.
+- `clear` and `reserve` follow the capacity rules of [lists](17-arrays.md). JavaScript maps and sets have host-managed capacity.
 - **Keys** are texts, whole numbers and `boolean`. Another type is MAP01, also a type parameter: a type of the program as a key needs an interface for equality and a hash. The language defines neither for user types. `float32` and `float64` are no keys.
-- **Order.** `for…of` gives the entries in the order in which their keys were added. Replacing keeps the place. A key that is removed and added again comes last. **Reason:** with an order that is not defined, the same program would write different files on different platforms, and some platforms change the order with every run. The order costs little: the entries stand in one block in this order, and a table of numbers finds them. Python, the dictionary of Mojo and JavaScript do the same.
+- **Order.** Use [Entry traversal](00-core-and-program.md#traversal) and [key equality](00-core-and-program.md#results). This keeps the output order of a program independent of the platform.
 - **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
 - While an entry is lent or a loop runs, nothing else in the map can be changed, also not another entry and not by `reserve`. A value that is lent for change can be changed itself. `m[k]` never changes the key and leaves no hole.
 - `if (m.has(k))` and then `m[k]` are two searches. `m.get(k)` is one.
@@ -106,20 +99,18 @@ The compiler does not use this type for its own source positions. Its offsets co
 - Whether `get` gives a copy or a loan is decided once, where it is written, by the question that decides everywhere whether a value is copied by itself. For a type parameter its bounds answer it: with `T extends ImplicitlyCopyable` it is a copy, without a bound a loan, also in an instance with `int32`. Neither the evaluation nor a backend decides it again.
 - Values that must be finished cannot be stored. An owner that can be dropped can.
 - A map and a set have one owner, like a list. They are moved or lent, never copied, and have no `===`.
-- `m.set(k, v)`, `m.replace(k, v)` and `s.add(k)` take a key that they keep, so a text is given as in every other place that stores it. `has`, `get`, `m[k]` and `remove` only read the key.
+- `set`, `replace` and `add` take keys. `has`, `get`, indexing and `remove` read keys. The [steps of built-in calls](00-core-and-program.md#steps-of-built-in-calls) define key retention on each path.
 - `Map` and `Set` are names of the language and need no import. `new Map<K, V>()` and `new Set<K>()` have no arguments and always their type arguments.
 
 ## 4. The map of each platform
 
-| | Form |
-| --- | --- |
-| JavaScript | `Map`, `Set` |
-| .NET, Rust | a block of entries and a table, because the map of the platform has no order. It is measured against that one. |
-| Mojo | the same. `Dict` keeps the order, also after removals, but does not close the gaps (section 3). |
+Each writer chooses a representation satisfying section 3, including order, average cost and reclamation of gaps. Exercise long insertion and deletion runs as well as replacement without a change in position. A native dictionary is suitable only when it meets those conditions.
 
 **A loan for change that may be missing** does not exist. `mut<V | null>` is something else: through it a caller could store `null` in an entry, or a value where there is no entry. What would be needed is a loan inside an arm of a union, with work in types, origins, cleanup and every backend, and `if (m.has(k)) change(m[k]);` does the same with a second search.
 
 ## 5. How the frontend does it
+
+Use the same commit and residual-duty contract as part 17. When replacing an entry, expose the new contents on failure of old-value disposal. Keep failure of key or value preparation separate.
 
 **One constant for each operation.** `types/builtins/operations` has one `BuiltIn` for each operation of a text, a position, a list and a resource. Typing, core, verify, the evaluator and a backend use the same constant. It says
 
@@ -137,22 +128,11 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **Members of a type name.** `int32.parse(a)`, `string.fromCode(c)` and `string.fromBytes(data)` are offers without a receiver. `string` is a name in the list of the language that has a meaning only in front of such a member.
 
-**Joining.** `a + b` and a template have the same typed form, `Joining`, with their parts in order. Lowering opens a `Joining` inside another one, so `"a" + b + "c"` is one `Join` with three parts. A part is evaluated completely before the next one. A name gives a copy of its value at this moment, as in arithmetic, so a later part can change the variable. `a += b` borrows the place, copies the old text, evaluates the parts of `b`, joins all of them at once and writes. `Join` cannot fail. The target can omit the snapshot only if it proves that every later part is independent of the place. It keeps all checks and waits for all the parts to succeed before it starts to extend the text. An error skips the write and preserves any effects of evaluating the parts.
+**Joining.** `a + b` and a template have the same typed form, `Joining`, with their parts in order. Lowering opens a `Joining` inside another one, so `"a" + b + "c"` is one `Join` with three parts. A part is evaluated completely before the next one. A name gives a copy of its value at this moment, as in arithmetic, so a later part can change the variable. `a += b` borrows the place, copies the old text, evaluates the parts of `b`, joins all of them at once and writes. `Join` cannot fail. Only the shared [prefix answer](00-core-and-program.md#prefix-links) permits substitution at Replace. A failed part skips the write and keeps its prior effects.
 
 **Templates.** The parser asks the scanner for one piece of text after the other, and reads the expression in `${…}` with the same parser as everywhere, because only the parser knows where a pattern begins (part 19, section 3). A piece is a `TextLiteral`, and empty pieces are left out. A template without `${` is a `TextLiteral` alone. A line break in a template is one line feed, whatever the file has. The escapes are those of a string, and `` \` `` and `\$`. A template with a function in front of it is refused.
 
-**Characters.** `for (const c of text)` is the one `Loop` with a count and an index, as for a list. Only the numbers mean something else: they count the units in which the platform stores a text. Three operations are needed.
-
-    count = Call units(text)
-    index = 0
-    loop {
-        valid = Compare index < count; Choose valid { } { Leave(break) }
-        c     = Call code at(text, index)
-        index = index + Call width(c)          // one step for each character
-        body
-    }
-
-`units` is the length of the text on the platform, `code at` the character that begins there, and `width` the number of units of a character. None of them can fail. There is no object for the place, no `null` and no call that is hidden. They have no name in the language, so a program never sees such a number. The index goes on before the body, so `continue` needs nothing.
+**Characters.** `for (const c of text)` uses [Advance with Scalar](00-core-and-program.md#traversal). It produces a uint32 scalar. Only the target knows how many storage units it traverses. No surrogate half can be an item.
 
 **Comparing positions** is a `Compare` with the subject `position`. It can fail, because the texts have to be equal.
 
@@ -162,7 +142,7 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/relations/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
 
-**An entry** is a value of the kind `Entry`, which has no name in the language and no place in a program: a number that means something only for one map and one backend, or none. `Find`, and `first` and `following` for a loop, give one. `found` tests it. The step `EntryStep` leads from the map to the key or to the value of the entry. An entry is good as long as nothing is added to the map or taken out of it. Lowering uses it at once, or holds the map until then, as it does for the index of a list.
+**An entry** is an internal Primitive(Entry) position tied to one collection. A Find can yield a missing position. An Entry traversal supplies only present positions. Its current position and the progress of the next request are distinct.
 
     m.has(k)          entry = Find(m, k); result = Call found(entry)
     m[k]              entry = Find(m, k, fails); then the place m, EntryStep(entry)
@@ -174,21 +154,13 @@ In typing the `get` with a loan is the operation `look`. A call of it is never i
 
 In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown index, whose bound is the type of the map. So a loan of a value excludes the whole map, and two values can never be shown to be separate. In verify the key and the value of an entry are two parts of the map that do not overlap.
 
-**The loop over a map** is the one `Loop` with an entry instead of an index.
-
-    entry = Call first(map)
-    loop {
-        valid = Call found(entry); Choose valid { } { Leave(break) }
-        key   = Borrow map, EntryStep(entry, key)
-        value = Borrow map, EntryStep(entry, value)
-        body
-    } step { entry = Call following(map, entry) }
+**Map and set traversal.** Use [Advance with Entry](00-core-and-program.md#traversal). Borrow the key and then the map value from the same present position. Consume no stored element. Exhaustion enters the break block without putting a position.
 
 `entry.key` and `entry.value` are two locals of the body, each a loan. There is no object for the pair, and what a test shows about `entry.value` is known as for every other name. The name `entry` alone is MAP02, also in an arrow. An arrow takes the loans that it uses.
 
-**`set`** stores the new value and releases the old value. A failure of the release leaves the new value stored and passes the error on. The release cannot observe the order of the two operations because `set` has exclusive access to the map. So `set` has the effects `adds` and `releases`, and `clear` has `releases`. A `clear` releases the values from the last to the first.
+**`set`** uses [builtPut](00-core-and-program.md#steps-of-built-in-calls) for both installation paths, including failure of the old end.
 
-**Evaluation.** The compiler does all operations of maps and sets. The evaluator keeps the old cell in place while releasing it and holds the replacement in `Installing` until the release ends, even on failure. This storage choice cannot be observed under the exclusive access of `set`. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
+**Evaluation.** The evaluator follows the same checked sequence. For a recursive map end values before retained keys, including every descendant, then continue with the preceding live entry in reverse insertion order. Use a cursor for pending key work on success and failure. No traversal of gaps can duplicate a duty.
 
 | Mistake | Report |
 | --- | --- |
@@ -208,11 +180,11 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 | Constants | Inputs | Result |
 | --- | --- | --- |
 | `builtByteCount`, `builtCharacterCount`, `builtIsEmpty` | T | N, N, `boolean` |
-| `builtCompare` | T, T | `int32`: less than 0, 0 or more than 0 |
+| `builtCompare` | T, T | `int32` under the [results in part 0](00-core-and-program.md#results) |
 | `builtContains`, `builtStartsWith`, `builtEndsWith` | T, T | `boolean` |
 | `builtTrim`, `builtUpper`, `builtLower` | T | T |
 | `builtSplit` | T, T | `string[]`. Fails with `faultSeparator` if the second one is empty. |
-| `builtReplaceAll` | T, T, T | T: the first one with the third in the place of every second. Fails with `faultSeparator` if the second one is empty. |
+| `builtReplaceAll` | T, T, T | T under the [results in part 0](00-core-and-program.md#results) |
 | `builtJoin` | loan of a `string[]` or a `Slice<string>`, T | T |
 | `builtToBytes`, `builtFromBytes` | T; loan of a `Slice<uint8>` | `uint8[]`; T or `null` |
 | `builtFromCode`, `builtParse` | N; T | T or `null`; the number type or `null`. The type of the target is the number type. |
@@ -222,7 +194,6 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 | `builtOffset16`, `builtAt16` | T, P; T, N | N; P or `null` |
 | `builtAfter` | P, T | P or `null` |
 | `builtNext`, `builtPrevious`, `builtCode` | P | P or `null`, P or `null`, N or `null` |
-| `builtUnits`, `builtCodeAt`, `builtWidth` | T; T, N; N | N. Only for a loop, see section 5. |
 
 - `find` with a start, `slice` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/domains/operators`.
 - `Join { result, parts }` takes its parts by copy, in order. A part is a text, a number or a truth value. It cannot fail.
@@ -236,7 +207,7 @@ Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and
 | `builtMap`, `builtSet` | none | a new empty map or set |
 | `builtCount` | map or set | `uint32` |
 | `builtGet` | map, K | a copy of the value, or `null` |
-| `builtPut` | map for change, key owned, value owned | nothing. Store the new value and release the old one. A failure of the release leaves the new value stored. The order of the two cannot be observed. |
+| `builtPut` | map for change, key owned, value owned | no result. Follow [builtPut](00-core-and-program.md#steps-of-built-in-calls) through installation. |
 | `builtReplace` | the same | the old value, or `null` |
 | `builtTake` | map for change, K | the value, or `null` |
 | `builtInclude` | set for change, key owned | `boolean`: the key is new |
@@ -244,13 +215,12 @@ Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and
 | `builtClear` | map or set for change | nothing. The values are released from the last to the first. The memory is kept. |
 | `builtReserve` | map or set for change, `uint32` | nothing |
 | `builtFound` | E | `boolean` |
-| `builtFirst`, `builtFollowing` | map; map, E | E. Only for a loop. `following` goes over the gaps of removed entries. |
 
-- None of them fails by itself. `builtPut` and `builtClear` have an error edge `released` if the release of a value can fail. Everything is complete then: the new value is stored, or the map is empty.
+- builtPut and builtClear have no direct failure. Follow the failed end of the selected action after completing required installation or range disposal.
 - `Find` with `fails` fails with `faultKey`.
 - `EntryStep(entry, key)` is a place in the map. With `key` it can only be read. Without it a `Write` and a loan for change are possible, and `replace` through such a loan. A `Move` of the value or of a part of it is MOVE01, because it would leave a hole in the map. None of them changes which entries there are.
-- `for…of` is a `Loop` with an entry slot of the role `loop`. The map does not change in it, so a backend can use an iterator of its platform for the two calls.
-- The order is that of the first insertion. `builtPut` and `builtReplace` for a key that is there keep its place.
+- A native iterator may serve Entry if it preserves the stored key, order, current entry and the loan through the complete round.
+- Preserve the [order of Entry](00-core-and-program.md#traversal).
 - For a `Set`, `EntryStep` has always `key`.
 
 ## 8. Proof

@@ -140,8 +140,8 @@ The machine has one list of activities. The last one is running.
 | `InChoice` | the end of the selected block |
 | `InLoop(loop, part)` | the end of body or step |
 | `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region. Each region has a scope. Only a present handler gives an `InHandler` |
-| `InFinalizer(protect, waiting)` | the end of the finalizer. `waiting` is the departure that continues after it, or null. |
-| `Draining(list, position, then, error)` | release steps. `then` is a departure, the `Write` that stores next, or the list around an `Either`. |
+| `InFinalizer(protect, waiting)` | the current Waiting row and its actual pending value or error. Even a normal arrival has a resume route. |
+| `Draining(route, action, cursor, error)` | the current checked action, the next remaining part of a range and the last escaping error. Null action means delivery to the route destination. |
 | `Discarding(location, type, position)` | the hook, then the parts of one value |
 | `Elements(object, type, left)`, `Captures(environment, closure, left)` | the elements of an array, or what a closure owns, the last one first |
 | `Calling(result)` | the end of a called body |
@@ -150,22 +150,22 @@ The machine has one list of activities. The last one is running.
 
 An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on. Control leaves the root block only through a `Leave`, so the end of the root block is a fault of the compiler. A called body and the requested one end by a departure as well.
 
-**A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit` with the slot of the value, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
+**A departure** is `Departure { start: StartId, route: RouteId }`. Get the route from the checked answer for this start. Hold actual values in frame slots. The machine executes the work and transfers to the supplied destination, leaving only the recorded scopes. The following activities implement that transfer.
 
 | Activity | Effect |
 | --- | --- |
-| `InScope` | finds the exit of the scope for this edge and runs its releases. Then the departure goes on. |
-| `InLoop` | ends here if the goal is this loop |
-| `InBody` | an error goes to the handler, if there is one. Otherwise see the finalizer. |
-| `InBody`, `InHandler`, with a finalizer | an error is put into the `pending` slot, the departure waits, and the finalizer runs. If it ends normally, the departure goes on. If it leaves by itself, the exits of its `Leave` release what waited. |
-| `InFinalizer` | ends here. What waited is dropped. |
+| `InScope` | execute this start's interval of actions once |
+| `InLoop` | dispatch LoopBody, LoopStep or AfterLoop only for the named loop |
+| `InBody` | bind the error slot only for the selected Handler |
+| `InBody`, `InHandler`, with a finalizer | for Finalizer save the waiting reason, its payload, parent and resume route |
+| `InFinalizer` | on normal completion resume its saved route. On displacement use the indicated Lose at its boundary. A local handler leaves the outer waiting value alone. |
 | `Hooked` | section 5 |
 | `Calling` | a return puts the result into the slot of the call. An error leaves the call by its `failed` edge. |
 | `Requested` | the outcome `Produced` or `Escaped` |
 
-The machine never works out what to release. It looks for the row `(scope, edge)`, and a missing row means an empty list. After an error in a release the row for the way `released` is used where the first edge has none, as described in section 5 of [Core and Program](00-core-and-program.md).
+The only empty work is a Possible route with no first action or an empty interval within it. A missing answer or reaching an Impossible outcome is a compiler error. A failed action follows its exact failure route. For `try { return make(); } finally { fail(); }` never return the waiting value after failure.
 
-**Flags.** Before a body with flags runs for the first time, `flags` makes two tables from its facts: the changes by operation, and the flags by scope. Each frame has the state of its flags. The flags of a scope get the value of their field `start` when control enters it, in each round of a loop. It is true for an owned input, which no operation fills. An edge changes flags when control goes over it: before the releases on this edge, and for `released` when the error takes over. A change with `unless` needs the state before the operation. A flag that is named there has no such change itself, so the changes with `unless` come first and see the old state.
+**Flags.** Index the checked changes by Start or Action. Each frame keeps its own bits. At every scope entry, including a new loop round, initialize the scope flags to their start values. At each change point test all conditions against the preceding bits before applying that set of changes. Clear a consumed part before entering its end.
 
 **Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
 
@@ -183,11 +183,11 @@ A callable constant denotes a declared function. A slot can also hold the loan o
 
 ## 5. Releases
 
-`Draining` runs a list of `ReleaseStep` in order. `Either` selects a list. A `Release` that is `plain` or whose condition is false does nothing. Otherwise its place is resolved and `Discarding` begins.
+`Draining` executes the current Action. Select uses the frame flag once. For RunEnd skip a false guard. For a present owner clear its duty before Discarding, even for a plain end needing no storage work. Install fills the held destination. Lose consumes the indicated pending value. EndRemaining advances its cursor before each disposal. Continue at then on success or at the supplied failure answer on error.
 
 `Discarding` follows the `Cleanup` of the type: the hook gets a loan of the whole value, then the parts in their order. A part that is an arm counts only if it is active. A function value releases the captures it owns, the last one first. An interface value releases the object it owns, by its own class. The cell is empty afterwards. It keeps its arm, also after a `Move`: a payload that is replaced leaves the union with its arm, and the place of the new payload is found by it.
 
-An error in a release does not end the list. The rest runs, and then the departure goes on with the new error in place of its goal. The previous value of a `Write` is released before the new one is stored; if that fails, the new value is stored nevertheless.
+On an error run the remaining work of the failure route. A later error replaces the earlier one. If ending the previous value of a Write fails, Install still runs before delivery. A handler can therefore read the new value. Do not also run the original success suffix.
 
 ## 6. Constants
 
@@ -208,7 +208,7 @@ The private return of a request can copy a projection, as in `comptime(make()[0]
 
 ## 7. What may not run
 
-`Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Background`, `Await`, `Yield`, `Advance`, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written. See also [the rule for matching a pattern](19-regular-expressions.md#3-the-frontend).
+`Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Background`, `Await`, `Yield`, `Advance` with Produce, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written. See also [the rule for matching a pattern](19-regular-expressions.md#3-the-frontend). The [execution boundary](00-core-and-program.md#execution) applies only to operations with a defined evaluator rule. Pattern and Unknown calls, shared handles, weak claims, locks, atomics and platform-dependent power are outside that subset. The special compiler operation for syntax is outside the published program. Execute Element, Entry and Scalar with their own saved positions. Follow the same failed end and installation routes as a target.
 
 ## 8. Costs
 
@@ -229,7 +229,7 @@ The private return of a request can copy a projection, as in `comptime(make()[0]
 
 An operation on a text pays for the units that it looks at, in units of the platform that runs the compiler ([part 1](01-source-to-signatures.md#2-base-and-source)), so a walk through a text grows with its length. For the common beginning of two texts, the units of the whole characters that are equal are charged once, and one more if both texts go on. `offset16` and `at16` look at the units from the beginning of the text to the place, and at none on a platform with UTF-16. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
-These numbers differ from version 0.2.0, which charged for syntax nodes. The limits and their names are the same.
+Charge the work described here. Keep the named limits of this section.
 
 ## 9. Requirements for other files
 
@@ -339,7 +339,6 @@ The functions that the language itself supplies for `Indexed` have written resul
 Check the expression in its declaration context, using the declared type as an expectation if present. Form an ordinary owned return. A request uses a private zero-input signature and has no source-visible callable name. The private group reserves the request first, then follows calls. Each request reserves its reachable callees before evaluation. Verification includes both arms of a branch even when evaluation takes only one. The machine reads module values on demand, and a read of a missing value returns `NeededConstant`. A call whose instance is still missing returns `NeededInstance`. The driver supplies the row before resuming the same machine. Reuse the body queue, effect solver, verifier, retention solver and row writer. The request does not spend a published instance slot. Code used only during evaluation contributes no public entries, constants, layouts or functions. Only a verified request can reach the interpreter.
 
 Read all storage through the same `Source` interface. Share one evaluation account across the project. The result of a scalar request keeps its exact bits. Use the constant writer for structured data. A second request for a type on its active inference path is CONST01. A read of an unfinished value on its active evaluation path is CONST02. A typed dependency can provide a type before its value is demanded. An operation that the compiler cannot run is CONST03. An escaping error is CONST04 with its fault, message, operation, call chain and requesting site. Keep the message and trail of the same error through a rethrow. A handler still sees the whole message. Only the detail of a finding bounds it ([part 11](11-interface.md)). A limit has its own report and publishes no partial result.
-
 
 ### Sharing across requests and publication
 
@@ -561,3 +560,13 @@ For `comptime(f()) ?? y`, retain the result of the operand once, owned if the ch
 An arrow can contain requests, like its function. Its operands belong to the declaration around it, in the order of their nodes, and are lowered from the rows of the arrow.
 
 The trial of an arrow for an overload does not use the answers of requests, since the choice of a declaration would otherwise depend on code that runs. In a trial such a test is open. The end of the body then counts as reached only if it is reached for all outcomes of the open tests. `typing/branches/endings` decides this: for each statement it computes the set of the possible ways out, where one way out is a subset of *goes on*, `break`, `continue` and *fails*. A jump over a loop is a way that does not go on. An open test gives the union of the sets of both arms, an ordinary test combines each pair. The end is avoidable if some subset does not go on. The arrow of the chosen declaration is then checked with the answers, and gets BODY01 if its end is reached.
+
+## Required results
+
+- For `const x = true || input`, a rejected `comptime(x)` identifies the runtime input `input`, even after an earlier `if (x)`.
+- In the choice between candidates, a missing return in the body of an arrow does not count if the body asks for a `comptime` answer that is not known yet. Two candidates that both stay are CALL04.
+- Copying a number in an evaluation charges no bytes, because it allocates nothing. A loop that only computes numbers, such as `while (true) { n = 1 - n; }`, ends with the limit `evaluationSteps`.
+- Generic definitions are proved before the bodies that the program reaches. If a generic definition has an ownership finding, those of ordinary functions follow when it is corrected.
+- A shift width or an index that only the evaluation gives is checked in every body: in an arrow, in a generic function and its instances, and behind a `catch`. What can fail is decided with the same values, so a function has one answer, whether a constant of a module calls it or not.
+- If the shift width of a function that runs during evaluation is out of range, only NUM04 at the width is reported, not also the constant whose evaluation reached it.
+- If an evaluation fails with an error that a cleanup method lets out, the finding is DROP03 at the method, as without the evaluation.

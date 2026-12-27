@@ -58,7 +58,7 @@ A function and all arrows inside it are a **group**. `program` finds the arrows 
 
 The body starts with an empty `Narrowing` and empty `Routes`. `break` and `continue` do not reach a loop outside (LOOP01), and `return` belongs to the arrow. A name from outside has its declared type. What a test outside has shown does not hold inside, because the arrow can run later:
 
-    if (w !== null) { const k = (): int32 => w.n; }       // FIELD04, as in 0.2.0
+    if (w !== null) { const k = (): int32 => w.n; }       // FIELD04
 
 The value of a `const` outside is known inside. An expression as the body is a `Return` with the arrow as origin. A name whose declaration has not been reached is LOCAL01 at its use.
 
@@ -163,23 +163,15 @@ A kept value must not depend on anything:
 
 The second error is needed because the type says that the result carries the loans of `v`, and a caller of `f` trusts that. If the result does not name them, the caller has to give an independent value anyway, and the conversion is allowed.
 
-**In one body.** `verify/checks/loans` looks at each entry of a kept value. An entry in storage of this body, or in the storage of an input that is a loan, is ORIGIN02. An entry that comes from a loan inside an input makes this body keep that input. A capture counts as an input of the arrow. For a place behind an input the function only keeps an input whose loans the declaration does not show: a function, an interface value or a value whose type is a type argument, as in [part 9](09-concurrency.md), section 9. A declared loan is ORIGIN02 in the body.
+Check whether a function, receiver, capture or callback can keep an input or a loan inside it after the stated lifetime. Include storage through another input, a conversion to a function or interface, the implementations behind it and every closed application. A read input can be retained through a copied view. For `keep(view(local))` reject retention of a local loan. Report ORIGIN02 where a declared loan would escape. Otherwise require the corresponding retention promise from the caller. A chosen implementation must not keep more than its advertised signature permits.
 
-The mode of the input does not matter. A function that gets a view by read can copy it into a `@reference` object. 0.2.0 looks only at owned inputs, so there a loan of a local can get out through such a function. What a function keeps of an input that is a loan is something inside of what it refers to. A caller of a function value gives such an input as a loan of anything and expects it back. So a conversion of a function that keeps an input of this kind is always ORIGIN02, whatever its result names.
-
-**Over all bodies.** The graph in `verify/places/demands` has one node for each input of a function or an arrow, in each instance. It never takes part in the choice of an overload. Bodies add to it in any order: this input is kept, this input is kept if that one is, or a finding if that input is kept. After the last body `solve` goes back from the kept inputs over the calls. The rule about replaced receivers (03, section 5) uses the same graph: a node is a share there and an input here. Findings are reported in the order of the source.
-
-A method that supplies a function of an interface is compared with it in the same way as a function that is converted, for each pair of a class and an interface that the program shows. The receiver is its first input. A method that keeps `f` cannot supply a function whose result names `f`: the result says where its loans come from, and does not say that nobody else has them. The position is where the class names the interface.
-
-The conversion of an arrow is its `ClosureBuild`. The conversion of a declared function is its `FunctionReference`: `program` notes each one with its position while it collects the calls of a group, and adds the waiting finding after the bodies. The related position is the parameter.
-
-`Evidence` gets the questions `lasting(type)`, whether what is in a value of the type can be there after every loan, `inputCount(type)` and `input(type, position)` for a function type, and `parameter(body, position)` for the related position. For a trailing input left out of an arrow, this last answer is `null`. The input still belongs to the signature and the call. The body has no name for it and cannot keep it, so conversion adds no waiting finding for it. External functions and built-in operations answer with `keeps(target, input)` in part 9.
+For each position record who is kept, through which destination and for how long. Keep the original receiver position distinct from argument zero. These requirements cannot select an overload after the call has been chosen. The [checker method](details/03-checker.md#5-retention) gives the propagation over bodies.
 
 ## 9. Core, facts and evaluation
 
-For each capture the operation before is a `Borrow` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
+For each capture the operation before is a `Borrow`, a `Copy` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
 
-The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, or a `Move`. Whether the environment can lie in the frame that made it is no fact in core. JavaScript has no choice and does not ask. For other targets `Program` answers it for each `ClosureBuild` ([Core and Program](00-core-and-program.md), section 7).
+The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, a `Copy` of an eligible value, or a `Move`. Whether the environment can lie in the frame that made it is no fact in core. JavaScript has no choice and does not ask. For other targets `Program` answers it for each `ClosureBuild` ([Core and Program](00-core-and-program.md), section 7).
 
 A closure releases its owned captures, the last one first (03, section 3). A type that contains a function has a release with an empty `Cleanup`, because only the value knows what it owns. `evaluate` has all operations already.
 
@@ -201,7 +193,7 @@ A moving arrow keeps the loans that its captured values contain. Returning it ne
 | MOVE02, ORIGIN02 | the same | verify/checks/loans, verify/checks/ownership |
 | ORIGIN02 | what a function or an object keeps must live long enough | verify/releases/retention |
 
-Differences from 0.2.0: a function keeps inputs of every mode (section 8). Taking an unfinished value into a closure gives only ARROW02, without the FINISH02 that follows from it. Returning an arrow that changes a local gives ARROW02, not ORIGIN02, because both hold and typing comes first. A closure whose release uses a loan cannot be returned (section 9). For `const k = move(j)` with a changing function in `j`, the related position is the declaration of `j`, not the arrow that was stored in it. A missing value or a hole is related to the name or the field, as without an arrow; 0.2.0 names the whole declaration or the use in the arrow. What a function or an object keeps is related to the declaration of the storage, not to the place where it was borrowed. Two arguments of one call that cannot be kept are two findings. ACCESS01 in an arrow relates to the whole parameter, as in a function.
+A function keeps inputs of every mode (section 8). Taking an unfinished value into a closure gives only ARROW02, without the FINISH02 that follows from it. Returning an arrow that changes a local gives ARROW02, not ORIGIN02, because both hold and typing comes first. A closure whose release uses a loan cannot be returned (section 9). For `const k = move(j)` with a changing function in `j`, the related position is the declaration of `j`, not the arrow that was stored in it. A missing value or a hole is related to the name or the field, as without an arrow. What a function or an object keeps is related to the declaration of the storage, not to the place where it was borrowed. Two arguments of one call that cannot be kept are two findings. ACCESS01 in an arrow relates to the whole parameter, as in a function.
 
 ## 11. Tests
 
@@ -209,4 +201,13 @@ Differences from 0.2.0: a function keeps inputs of every mode (section 8). Takin
 - `test/cases/corpus/closures/callbacks/persistent.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.
-- `test/comparisons`: random programs with closures, compared with 0.2.0 ([group `closures`](12-cases.md#6-whole-projects)). Changing a rule on purpose has to fail a test.
+- `test/comparisons`: random programs with closures, run against the reference ([group `closures`](12-cases.md#6-whole-projects)). Changing a rule on purpose has to fail a test.
+
+## Required results
+
+- A method such as `on(this: mut<Events>, f: owned<() => void>): void { this.all.add(move(f)); }` is accepted, and a caller has to give a function that holds no loan (ORIGIN02 at the argument).
+- A method that keeps an input cannot supply a function of an interface whose result names this input (ORIGIN02 where the class names the interface).
+- A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02).
+- A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it.
+- Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
+- An arrow with more parameters than its type is ARROW01 at the first parameter without a type, in a generic and an overloaded call as in a plain one.

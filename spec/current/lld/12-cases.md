@@ -145,7 +145,7 @@ The caller supplies the public compiler functions as `api`. The target supplies 
 
 **A wait that actually suspends.** A single-source case with `"turn": true` gets one additional module, `turn.ts`, in the same package. Its source imports `later` from `"./turn"`, with a local name if needed. The module declares `export declare function later(): Task<void>;`. The named operation `later` takes no inputs, needs nothing, cannot fail or call back before returning and uses the current loop. Each adapter links it to a task that is still pending on return and completes in a later turn. It makes no promise about the order in which two such tasks finish. A program that needs an order has one task wait for the other. The same declaration and link serve generated programs. A case that only awaits an already completed task cannot require a suspension ([part 9](09-concurrency.md)).
 
-One expected outcome applies to each shared case on every backend. Keep tests that depend on immediate closing of suspended tasks, unstarted inputs or target-specific release errors in the target suites. See [the test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases) for the division. Use `turn` wherever a test requires a real wait. A stand-alone call of a task belongs to the background on every target. Exercise it from a process entry so that the test can observe completion and uncaught errors.
+One expected outcome applies to each shared case on every backend. Keep tests that depend on immediate closing of suspended tasks or target-specific release errors in the target suites. See [the test design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/08-tests.md#3-shared-cases) for the division. Use `turn` wherever a test requires a real wait. A stand-alone call of a task belongs to the background on every target. Exercise it from a process entry so that the test can observe completion and uncaught errors. Include close before the first request in the shared cases. For a generator with no language input end, compare generated JavaScript to the unchanged native form byte for byte. Check the guarded case for cleanup exactly once before entry and for normal queuing after the first request.
 
 **A native call.** A single-source case with `"boundary": true` also gets `boundary.ts` in its package. Import from `"./boundary"`. The one module in `test/cases/boundary.mjs` owns the declarations, including overloaded names, and their facts. A target links the used operations by id to its native test module. It uses the usual calls, conversions, handling of errors and releases. No link may depend on a case name or its expected answer.
 
@@ -231,6 +231,10 @@ For a split, check both lengths and the elements of the original storage after w
 
 For loops with suspension, combine waits at each pair of the source, test, body, advance and step that the form admits, then at all of them together. Include nested loops, exits on either side of a wait and waits in the body, handler and finalizer of a `try`. Exercise generators with yields and with yields and waits together, wherever closing permits them. Use a task that actually suspends. Check the order of the items, skipped rounds and the effects of cleanup.
 
+**Loan crossings.** In `use(local, await step())` compare `const local = new P(1)` with an inline `new P(1)`. Accept both when the frame owns P and step cannot interfere. Accept a view of independently supported frame storage and a reassigned holder when every incoming grant qualifies. Reject an ordinary borrowed caller input, a branch with one unsupported grant and a callback that could replace the backing. Require SUSPEND03 for an unprotected crossing. Keep direct access conflicts at the conflicting operation.
+
+Run with immediate and genuinely delayed delivery. Fail during preparation and delivery, close before use and keep a dependent read made only by cleanup. Count a computed index once. Include an external loan with and without a checked retention guarantee, a guard and a second wait while closing. Check exact live storage and rights, the same element after movement and one end per owner on each route. An undelivered argument remains with the preparer.
+
 When a loop source fails before the loop begins, check the handler and a later local, also inside an arrow with captures. No item, statement in the loop or later argument of the source runs. For an inferred result, check a return of a void expression and a return whose operand is abrupt. In either case the finalizer still runs. Compare class fields, constructor arguments and missing fields in a description, and observe both copies after resizing a list with an object. Matching an agreed pattern still requires execution on the target.
 
 Check which constants a test or a count needs, including an inferred result in a drop hook and a computed body whose parameter reads an extent. Compare the exported arrays of two forms when zero entries occur explicitly or by construction. A private class can lack a counterpart. The header of a common form selects only the names that it needs from a description.
@@ -251,7 +255,7 @@ A rule whose result cannot be observed by running a program uses the optional st
 
 A backend cannot select which of the shared cases it executes. A temporary refusal follows the exact `pending` check above. Before release its list must be empty. Verify the two checks by removing the only observation of a rule and by adding an unexercised form.
 
-**Counting the forms of a call.** After all answers agree, the backend gives the shared check the names of the cases it ran. Require exactly the cases with calls. Compile the same sources with the test client and select only the names actually called in the first root. For one entry take only the bodies that `Reach` makes available from that entry. The test builds the forward edges from the public rows and the node numbers of [part 24](24-native-targets.md#2-who-reaches-what). A call reaches its concrete instance, the suppliers of its function type or the implementations of the selected interface member. A release reaches its hook and the releases of its contents. Follow these edges from the entry. Merely making an arrow or an interface table gives no mark for a body. This measures static reach from real calls. It does not say which branch a particular argument took.
+**Counting the forms of a call.** After all answers agree, the backend gives the shared check the names of the cases it ran. Require exactly the cases with calls. Compile the same sources with the test client and select only the names actually called in the first root. For one entry take only the bodies that `Reach` makes available from that entry. The test builds the forward edges from the public rows and the node numbers of [part 24](24-native-targets.md#2-selection). A call reaches its concrete instance, the suppliers of its function type or the implementations of the selected interface member. A release reaches its hook and the releases of its contents. Follow these edges from the entry. Merely making an arrow or an interface table gives no mark for a body. This measures static reach from real calls. It does not say which branch a particular argument took.
 
 Read the operations of the root block in written order, the exit of each leave and the rule of each conversion. Follow slots, places, the result and their constituent types and fields. For written statements take the source body of the reached instance or closure in the syntax of the same project. Skip nested arrows until they are reached themselves. Text made during checking has no written statement in those input modules and gets no mark for one. Its reached operations count as usual.
 
@@ -368,11 +372,11 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
 | `numbers/integers` | `bit-operands.json`, `operators.json`, `oracle.json`, `ranges.json`, `unsigned-shift.json` |
 | `ownership/activation` | `begun-loans.json`, `callee.json`, `grants.json`, `hook-receivers.json`, `lent-values.json`, `owned.json`, `receiver.json`, `start.json` |
-| `ownership/control` | `branches.json`, `conditions.json`, `early-ends.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
+| `ownership/control` | `branches.json`, `conditions.json`, `departures.json`, `early-ends.json`, `early-exits.json`, `jump-transfers.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
 | `ownership/fields` | `calls.json`, `faults.json`, `grants.json`, `joins.json`, `loops.json`, `nested-fields.json`, `retry.json`, `whole.json` |
 | `ownership/finish` | `arrival.json`, `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
 | `ownership/places` | `exchange-through-places.json`, `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
-| `ownership/transfers` | `advice.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `spare-text.json`, `transfer.json` |
+| `ownership/transfers` | `advice.json`, `backing.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `spare-text.json`, `transfer.json` |
 | `records/instances` | `creation.json`, `handlers.json`, `members.json`, `values.json` |
 | `slices/split` | `forms.json`, `instances.json`, `loops.json`, `positions.json` |
 
@@ -423,6 +427,10 @@ The following files have these particular obligations. The check of each branch 
 ## [5. What is no case](details/12-case-format.md#5-what-is-no-case)
 
 ## 6. Whole projects
+
+The reference for comparison is the released `@tsonic/javascript` 0.2.0. Retain the ownership codes and positions, closure group, 71 failure programs, concurrency probes and interface input cases in the comparison inventory. In particular the reference reports IN01 for a project copy and for a missing or malformed project. Judge these against the current input contract as intended differences. Keep the named cases and reasons even when the owning chapter states only the current rule.
+
+Pair acceptance with refusal, destination with ordered effects and normal execution with failed release and close. Include missing-case mutations in tests of verification and a wrong destination in a consumer test. Keep the expected trace independent of the implementation under test.
 
 The cases compare what the language says about small programs. A second command compares two compilers on whole projects: 0.2.0, and a compiler with the present interface and a backend. It also measures them. It is used until no comparison with 0.2.0 is needed.
 
@@ -539,6 +547,27 @@ A project with more than 100000 bytes of source is compiled three times in a pro
 
 ## Tests by subject
 
+Use the [part 0 control cases](00-releases.md#independent-tests) as independent fixtures. Include an error that reaches a catch only through cleanup, a failed close of a held request, a handoff between pause and close, distinct entry and execution failures, a field replacement retaining its rank and a read of a borrowed map entry in a finalizer. Compare the observable order to the expected trace.
+
+For [prefix permission](00-core-and-program.md#prefix-links) check the published answer and the execution separately. Each row is a required test. Use an ordinary text and a list with a whole first spread where applicable.
+
+| Construction or path | Required observation |
+| --- | --- |
+| `s += x`, `s = s + x + y`, template beginning with s, `xs = [...xs, n]` | True on the first read. One evaluation per suffix and correct order. |
+| `s = s + (p ? x : y)` | True on the one prefix. Only the selected suffix runs. |
+| `s = p ? s + x : s + y` and `s = (p ? s : s) + x` | True separately on both supplying arms. Only one transfer at the final Replace. |
+| `s = s + independent()` in a try whose catch reads s | True on success even if the call can fail. On failure the handler sees the original. |
+| Repeated assignment in a loop to a local, field or stable indexed place | True on each eligible iteration. Evaluate the index once. |
+| `s = s + await next()` on a private frame local | True across immediate and delayed delivery. Keep the prior value on failure and close. |
+| `if (s !== null) s = s + "!"` for nullable text, and the nullable list counterpart | True from the active arm through owned Widen. Preserve the tag. |
+| `out = out + (out === "" ? "" : ", ") + item` | True. Test the old text before choosing the separator. |
+| `out += repeatFor(out.byteCount)`, `s = s + indentOf(s)` or `xs = [...xs, next(xs)]` with a call that only reads | True. Finish the read before Replace. Preserve any copy kept by a callback and detach if still shared. |
+| A suffix may change, move or invalidate the place directly, by callback or through an unresolved alias | False. Preserve the earlier snapshot. |
+| `s = s + s` or `xs = [...xs, ...xs]` | False. The second use reads the old value. |
+| Same value but a different destination, saved index or active payload | False. Do not use equality of contents to prove identity. |
+
+For a true answer measure work across doubled lengths with unique storage and one initially shared buffer. Check at most one detachment for that sharing, an unchanged alias, geometric capacity where controlled and linear total growth work. For false check ordinary native behavior without imposing a growth bound.
+
 The structure check uses the same subject and size rules for source and test modules. In `test/comparisons/libraries` the license of an adapted program is a companion of that program. The companion and its JSON source form one unit. Each rule names its own tests. These are the other files of the same modules and the shared test clients. A client only constructs inputs or reads results. The test decides which result is required.
 
 | Module | Tests or provides | Additional files |
@@ -560,3 +589,7 @@ The structure check uses the same subject and size rules for source and test mod
 | `test/comparisons/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
 | `test/cost` | Tsonic inputs for timed pairs on every target | Section 1 |
 | `test/applications` | application runner and its shared console declaration | See the tests of the corresponding rule. |
+
+## Regression checks
+
+- Treat any difference from the release baseline in acceptance, diagnostic code or position as a defect until the intended difference is recorded with its owning rule and test. Use the comparison inventory to identify the baseline and the recorded exceptions.

@@ -47,12 +47,16 @@ Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the d
 
 - Enter the right side of `&&` with the true facts and the right side of `||` with the false facts. Join the edges with the same answer. A conditional and an `if` use the same rule. Only continuing edges contribute after the choice.
 - Check the receiver before the inputs. A store, move or exclusive use invalidates the affected path and overlapping projections. Siblings keep their facts. After an assignment the place has the arms of the value, except behind an index that is not known. Taking the address of an arm for mutation cannot replace the wrapper with a different arm. Use the selected input mode and the actual destination for invalidation.
+
+  Use one dependency identity for a common field and its projections through narrowed alternatives. Whole replacement invalidates every such projection on each outcome that can replace it. A later use requires fresh evidence.
 - A loop joins entry and back edges. A `continue` reaches the step before returning to the test. A `break` reaches only the exit. The false edge of the last test joins the breaks. Recheck from a saved mark when a fact at entry weakens. Discard provisional rows and findings, retain spent work. A choice of callee can depend on a fact that the call itself weakens. Keep the dependency from fact to selection and back. A cycle through a selection is LOOP02, with ordered call sites. Part 5 extends this to overloads.
 - A known scalar or index is available only while its source is available on every path. Consuming the source ends the proof. The ownership rule still decides LOCAL01 and MOVE02 on the resulting core.
 
 ## 5. Lowering and cleanup
 
 For `Test`, prepare a place once, including any computed root. Read the tag without copying the payload. A known test still evaluates its source. Use [`Widen`](00-core-and-program.md) at a union destination when the storage types differ and every possible arm fits, including after a test has excluded some arms of the source. This works for owned inputs and read loans. Narrowed reads and transfers use the typed path. Moving the active arm removes the owner of the entire union. A part of the payload cannot be moved (MOVE01), because a union has one state ([part 3](03-ownership.md)). Keep the payload alive for the destination. The emptied wrapper owes no release.
+
+After substitution allow a single remaining payload. Use the checked conversion of part 0 and preserve any nullable outer layer.
 
 When a transfer selects a place, apply only the projections written after the choice to each arm. With no projection, transfer from the storage of that arm and widen its value to the result type of the choice before the join. For example, `copy(b ? 1 : null)` needs the same two union arms as `b ? 1 : null`. A nested choice forms its own result first.
 

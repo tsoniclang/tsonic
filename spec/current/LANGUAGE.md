@@ -541,7 +541,7 @@ file has.
   value of a class, an interface type or a type parameter with exactly one
   `Indexed<T>`; anything else is LOOP03. All but a sequence are lent for reading until the
   loop is left, so a change inside is LOAN02. An `await` or a `yield` inside
-  is allowed if the function owns the source, and is SUSPEND03 otherwise
+  requires proof for each live loan, with SUSPEND03 on failure
   ([part 9](lld/09-concurrency.md#loops-that-wait)). Each item is a loan of the element or of the key of a set, a
   character of a text as a `uint32`, or an entry of a map: `item.key` and
   `item.value` are loans, and `item` alone is no value (MAP02). A map and a
@@ -559,8 +559,8 @@ file has.
   interface or a bound.
 - `Unknown` is a value of a library whose type the library does not say. It is held, copied and
   passed, and has only `asString()`, `asBoolean()`, `asNumber<N>()`, which give the value or
-  `null`, and `isAbsent()`. `asNumber` does not convert and gives only a number that `N` has
-  exactly. `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
+  `null`, and `isAbsent()`. Apply the [numeric projection rule](lld/00-core-and-program.md#results).
+  `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
   whose class is `Shareable`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
   is never `Sendable` or `Shareable`, is not compared (BODY03) and is no constant (CONST03).
 - `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.

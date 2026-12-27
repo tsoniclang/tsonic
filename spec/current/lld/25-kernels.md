@@ -128,7 +128,7 @@ A local loan of device storage may be used within its verified lifetime.
 
 | Verified form | Device action |
 | --- | --- |
-| Move, Copy, Borrow, Write, Pin, Unpin | Keep verified order and places. Check an element before addressing it when required by [part 28](target-access/28-access.md). Never move a host loan into the launch. |
+| Move, Copy, Borrow, Write, Pin, Unpin | Use ordered accesses, checked replacements and held destinations. Test a required bound before addressing the element as in [part 28](target-access/28-access.md). Never move a host loan into the launch. |
 | Arithmetic, Unary, Compare, Not, Convert, Test, Bound | Use the closed value type. A failing bound or integer division records the site. [Part 28](target-access/28-access.md) governs emission of a bound. |
 | Begin, Complete, ArrayBuild, ArrayFill, Widen, Unpack, UnpackList, Split | Use the fixed layout. Refuse a heap layout or text operation with KERNEL02. |
 | ClosureBuild, callable constant, ValueTarget | Bind a static identity and its environment. KERNEL03 if it is unknown. |
@@ -136,8 +136,9 @@ A local loan of device storage may be used within its verified lifetime.
 | Call of an external | Require the device fact and apply the stated role, otherwise KERNEL02. |
 | BuiltInTarget | Allow scalar and fixed storage operations. Allocation, host state and synchronization of host threads give KERNEL02. |
 | Scope, Choose, Loop, Leave with return, break or continue | Preserve order, branches and the verified destination. |
-| InterfaceBuild, SlotTarget, Find, Join, Protect, throw, Start, Background, Await, Yield, Advance | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
-| Quoted, OpenCompute, open target | Already eliminated by closing the program. Their presence is a compiler error. |
+| Advance with Element | Use the checked index and fixed extent on admitted device storage. On exhaustion take ended before addressing an element. Preserve the current position through the round. |
+| InterfaceBuild, SlotTarget, Find, Join, Protect, throw, Start, Background, Await, Yield, Advance with Entry, Scalar or Produce | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
+| An unresolved template form | Publication error. The device walk takes only a closed body. |
 
 A feature test takes a constant name. Treat its result as a static choice
 when preparing each variant. Visit only the selected arm for its output and

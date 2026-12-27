@@ -239,7 +239,7 @@ initialized only after evaluation and installation succeed. Before the last
 required field is installed, allow only direct initialization and operations
 on already initialized parts. No use, capture, publication or cleanup hook
 of incomplete `this`. On failure, release **only** installed fields in
-reverse successful installation order. Construction with no fields starts
+reverse [order of arrival](lld/03-ownership.md), using the field rule for replacement. Construction with no fields starts
 complete. From the instant the last field is installed the normal whole-value
 release rule applies, even if a later validation fails. A successful exit
 requires a complete receiver. Code relying on additional invariants in a
@@ -385,15 +385,14 @@ function f(w: owned<Tx | K | null>, b: boolean): void {
   No implicit conversion from a borrowed object. Identity, not an allocation
   address, is the observable relation.
 - `handle.weak()` creates a `Weak<T>`. `weak.upgrade()` returns an owned
-  `Shared<T> | null`. It atomically obtains a strong owner while at least
-  one exists or returns absence. The last strong release closes upgrades
-  before starting exactly one payload cleanup. A concurrent upgrade either
-  acquired first or failed; never resurrect a payload from zero. Weak
-  bookkeeping can outlive it. Strong cycles require design with weak links;
-  no implicit collector or finalization promise.
+  `Shared<T> | null` under the [last strong release rule](lld/00-core-and-program.md#results).
+  A concurrent upgrade acquires first or fails. Weak
+
+  bookkeeping can outlive the payload. Strong cycles require design with weak links,
+  without an implicit collector or finalization promise.
 - Mutation through read access is restricted to contracted primitives.
-  `Atomic` provides indivisible operations on supported scalar storage
-  with sequential consistency for the base API. Device storage has separate
+  For `Atomic` use [the base operations](lld/00-core-and-program.md#results). Device storage has separate
+
   [atomic operations](GPU.md#two-threads-at-one-place) supplied by a library. No unsynchronized view
   of its cell. `Mutex<T>` owns its payload; it does not bestow authority
   over some independently accessible variable. Neither mechanism permits
@@ -421,16 +420,12 @@ and guard. Release on every scope exit, including return and failure,
 even if the last field access occurred earlier. No unlock on failed entry,
 escaping loan, moved guard or second grant through an alias.
 
-Require acquire/release synchronization between holders. Statically reject
-a nested acquisition of a definitely held identity. If a different path,
-alias or callback attempts same-execution reentry, fail synchronously with
-a reentry error **before** waiting or granting. A different owner contends
-normally. The owner is the current synchronous execution on its thread,
-including nested callbacks; it cannot migrate with a live guard. No implicit
-poisoning or rollback after a thrown error. No guarantee against multi-lock
-deadlock. A target primitive that simply recurses or can deadlock on
-same-owner reentry is insufficient. Detection is a cost of this lock
-operation only, never of an ordinary borrow.
+Statically reject a nested acquisition of a definitely held identity.
+For dynamic reentry and synchronization apply [Lock](lld/00-core-and-program.md#results).
+The owner is the current synchronous execution on its thread, including
+nested callbacks. It cannot migrate with a live guard. There is no
+guarantee against multi-lock deadlock. Detection applies only to a lock
+operation, never to an ordinary borrow.
 
 ## Transfer, sharing and suspension
 
@@ -507,9 +502,7 @@ owns any result that was prepared but not delivered.
 
 At every possible suspension, including an await that may complete immediately:
 
-1. Determine continuation and cleanup liveness. No live loan, loan-bearing
-   view, capture carrying a loan or synchronous guard may cross. A dead
-   trivial view need not be stored. A not-yet-released guard remains live.
+1. Determine continuation and cleanup liveness. Reject live synchronous guards and unprotected loans, including those in captures and views. A dead trivial view needs no frame slot. A guard remains live until released. Apply the [four conditions in part 9](lld/09-concurrency.md#5-what-lives-across-a-suspension) to every incoming grant. Keep the backing and required rights through every resume and close, including cleanup-only uses.
    A completed left operand can still be needed by a binary operation
    whose right operand suspends. A scalar observation is a value. An
    identity comparison needs the observed object to remain live.
@@ -522,10 +515,7 @@ At every possible suspension, including an await that may complete immediately:
    silently copy a borrowed input to save it in a frame.
 3. When the target performs a close, it unwinds the live owned state through the actual
    finally and release paths once. No forgotten explicit obligation, including
-   before first advance. Closing is terminal, not a catchable resumption;
-   no yield or await from cleanup on close. Reject a suspended state with
-   no valid close path. Task/sequence protocols own completion delivery,
-   scheduling and platform integration, not the type checker.
+   before first advance. Close bypasses handlers enclosing the suspension. A handler inside cleanup can handle its own error. An escaping error continues close. A `break` out of the finalizer ends the close only on arrival after the loop. A `continue` leaving the finalizer does so on arrival at the loop step. An inner jump that stays inside the closing finalizer does neither. Nothing that runs because of a close may wait again. Reject any reachable `await` or `yield` on that path, including after such a jump (CLOSE01). Reject a suspension without a valid close path. Task and sequence protocols implement delivery, scheduling and platform integration.
 
 This defines safety at suspension, not a mandate for the frontend to
 synthesize machines. The provider must specify start, completion and the consequences of ending

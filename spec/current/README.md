@@ -82,7 +82,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 37 | Controlled interior mutation | Resources | E05 |
 | 38 | No same-owner lock reentry | Resources | E05 |
 | 39 | Transfer versus shared thread access | Resources | E06 |
-| 40 | No live loans or guards across suspension | Resources | E07 |
+| 40 | Prove each live loan across suspension and exclude guards | Resources | E07 |
 | 41 | Exact literal selection, fixed defaults | Values | B02, B04 |
 | 42 | Explicit established numeric conversion | Values | B02, B04 |
 | 43 | Wrapping and checked fixed-width arithmetic | Values | B03 |

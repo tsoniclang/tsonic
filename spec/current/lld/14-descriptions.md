@@ -95,12 +95,15 @@ A test compares the selected with the full description: the same program has the
 
 ## 4. Facts
 
+Preserve the receiver separately from numbered inputs through verification. Apply the declared normal and failure writes, retention, invocation and reentrancy effects to the designated place at the applicable cut. Missing required facts reject admission.
+
 **With a careful value.** If a target says nothing, this holds. It only forbids more. A value is an upper bound: `fails yes` means that it may fail, `calls later` that it may be called later or never. It never allows something: that a library may release a value is no proof that a duty was done.
 
 | Fact | Values | Careful value |
 | --- | --- | --- |
-| `fails` | `no`, `yes` | yes |
+| `fails` | `no` or `yes` at entry | yes |
 | `ends` | `yes`: it may end normally, `no` | yes |
+| Later execution and close of returned work | separate possible failures, executionMayFail and closeMayFail | yes for each applicable unknown, false when inapplicable |
 | `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
 | `keeps` | `no`, `yes`, for an input that is owned or copied | yes |
 | `calls` | during the call; later; how often; same or any thread; overlapping, also with itself | all of them: at once and later, often, on any thread, overlapping |
@@ -260,7 +263,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | Mojo `ref` with open mutability, `out`, `deinit` | two overloads, the result, `owned`. If this does not fit exactly, it is left out. |
 | a bound that Tsonic does not have, such as `new()` | left out |
 
-**Reading.** Metadata inspection loads no library code. The Mojo reader uses `mojo doc` on installed sources or a compiled `.mojoc`. C# reads restored compile assets and current imported assemblies. The SDK checks local sources with the generated code in one project. Report missing or stale inputs with the user command under [B8](13-modules.md#8-building). No reader initializes, restores or builds the platform project. Rust uses locked offline `cargo metadata` for crate identities. Rustdoc type checks a crate when its signature data is absent or stale. The pinned stable toolchain needs `RUSTC_BOOTSTRAP=1` only for this read of unstable JSON, never for a program build. Check the format version. Build scripts and procedural macros of the crate and its dependencies can run even during `check`. Use trusted inputs. Offline resolution and a separate cache do not restrict what third-party code can do.
+**Reading.** Parsing an existing metadata document does not execute the described application. Producing or refreshing that document can execute third-party code. The Mojo reader uses `mojo doc` on installed sources or a compiled `.mojoc`. C# reads restored compile assets and current imported assemblies. The SDK checks local sources with the generated code in one project. Report missing or stale inputs with the user command under [B8](13-modules.md#8-building). The reader must not initialize, restore or build the user application. Rust uses locked offline `cargo metadata` for crate identities. Rustdoc type checks a crate when its signature data is absent or stale. The pinned stable toolchain needs `RUSTC_BOOTSTRAP=1` only for this read of unstable JSON, never for a program build. Check the format version. Build scripts and procedural macros of the crate and its dependencies can run even during `check`. Use trusted inputs. Offline resolution and a separate cache do not restrict what third-party code can do.
 
 ## 7. One form for each kind of thing
 
@@ -299,7 +302,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
-**An asynchronous result has no fact of its own.** The rules of the check are the same for each `Task`, whoever made it. What the library and the backend owe each other is the same for every operation and stands in [part 9, section 8](09-concurrency.md#8-external-operations). An operation that cannot keep it is left out.
+**An asynchronous result.** Publish the [three effects](00-core-and-program.md#7-declarations-values-and-entry-points) for the selected operation. Entry failure gives no result. A task or producer successfully returned can fail at await or request. Ending that particular work can fail independently. Neither later possibility is excluded by successful entry or by lack of an entry error. Apply the same [thread and transfer obligations](09-concurrency.md#8-external-operations) to every supplier.
 
 **What holds for native files on every target.** A native file is code of the platform. Its functions have the types of the platform that the target gives for the types in the declaration, and it uses nothing of the output.
 
@@ -308,7 +311,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | a task and an async sequence | They have the form of the platform: a `Promise` and an async iterable on JavaScript, `Task<T>` on .NET, the pending form of the runtime on Mojo, a future and a struct with `async fn next` on Rust. The backend converts them at the call. The types of the declaration say everything about it, so the rules file says nothing. .NET leaves an async sequence out: closing an `IAsyncEnumerable<T>` can wait, and closing here ends at once. |
 | a task as an input | only `owned`, because it is waited for once. Another one is refused by the target. |
 | what happens when the file is loaded | nothing that can be noticed. It may prepare private data. |
-| what stays between two calls | JavaScript and Rust use module variables. C# uses static data on the native module class. Keep thread-bound state per thread. Mojo has no variables outside of functions. There the backend keeps a place for each thread and gives it to the functions that need it, before the inputs of the declaration, and the loop of the thread in the same way. The declaration does not show it. |
+| what stays between two calls | Maintain the declared lifetime and identity across calls. Give each thread its own thread-bound state and the matching loop. Keep hidden state out of the source declaration. Each writer supplies the storage and calling convention, for example a loop object holding retained callbacks. |
 
 **A function that a library keeps.** The library owns it and ends it exactly once on the program thread, after its last call or when detached, whichever ends its use. This includes cancellation, removal of a listener, release of its source and a call that failed. If a call is still running, wait until it returns or fails. An error of the end follows the rule for an error of the call. Mojo and Rust end remaining handlers with the loop. In C# account for each invocation of a retained delegate and detach it deterministically. JavaScript makes no guarantee for a listener still attached at program exit.
 

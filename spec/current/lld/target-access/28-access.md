@@ -93,7 +93,7 @@ test checks. Check recovery after a fault and the order of side effects
 and cleanup. Refuse wrong forms, maps, static contradictions and invalid
 loans in both modes. Compare equal work against handwritten loops.
 
-## 5. Difference from 0.2.0
+## 5. Scope of an acknowledgement
 
 An acknowledgement can cover a single subscript. The default access
 continues to be checked.

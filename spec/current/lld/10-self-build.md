@@ -144,3 +144,7 @@ Each JavaScript call runs in a new process. For native targets, put the calls of
 ### Coverage
 
 Every name of the closed list in [Language](../LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `test/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.
+
+## Regression checks
+
+- Keep the behavior of generated JavaScript. Its size and speed must be no worse on the cost tests and Tsumo.

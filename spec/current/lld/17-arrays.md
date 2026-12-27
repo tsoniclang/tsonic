@@ -21,7 +21,7 @@ Arrays, lists and slices share the rules below. See [target coverage](../../../d
 - With a number the size is fixed, without one it can grow. A literal is fixed unless a type asks for a list. `[]` needs a type.
 - The compiler never changes one form into another. A list or an array can be lent as a `Slice`, and that is written by the type of the input.
 - `int32[2][3]` is 2 rows of 3: `grid[row][column]`. The first number is the outer one, also with a name for the row: with `type Row = int32[3]`, `Row[2]` is the same type. `int32[][3]` is a list of rows of 3, `int32[2][]` holds two lists. Brackets around a part keep it together: `(int32[2])[3]` is three pairs.
-- `new uint8[4096]()` needs an element that has a start: numbers, `boolean`, a type with `null`, and arrays of these. Other elements are given one by one. The name before the bracket is a type. With 0 elements every type is allowed.
+- For `new uint8[4096]()` and every other `ArrayFill` the [zero rule](00-core-and-program.md#results) determines whether initialization is possible. Otherwise provide the elements individually.
 - The size must fit `uint32`, including zero. In a type use a literal, a name or a qualified name, such as `int32[page.w]`. In a construction, `new int32[two(N)]()` takes an expression. Both ask for [evaluation](07-evaluation.md#values-required-by-types) without an explicit `comptime`. A named calculation can also supply `Index<size>`. Ordinary indices do not ask for evaluation.
 - `const` covers the contents, so a list that changes is a `let`.
 - There is no second way to write a fixed array. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
@@ -53,8 +53,8 @@ If the extent is open, check the count and any known index for each closed use, 
 
 - A slice has no size that is known at compile time. A type parameter and the result of a `typefn` always stand for a type with a size, also after inference, so `T = Slice<int32>` is refused. `Slice<T>` with `T = int32` is fine. An alias `type Bytes = Slice<uint8>` is a name for it and can stand where the slice can.
 - So `Slice<T>` stands only where a loan is: as an input for reading, or directly in `borrow<…>` or `mut<…>`. Every other place is SIG11: an `owned<…>` input, a field, a local or a result without a loan, a module constant, an arm of a union, an element, and every type argument.
-- A slice cannot be a variable that owns, and it cannot be copied. It lives by the rules of every loan: it ends before its source, and not across `await` or `yield`.
-- A whole array or list fits an input `Slice<T>`. `a.slice(start, end)` lends a part, and `a.slice(start)` everything from there on. The end is not included, both are checked once, and an empty part is allowed. An end behind the last element fails like `a[i]`, and an end before the start fails like that of a text.
+- A slice cannot be a variable that owns, and it cannot be copied. It lives by the rules of every loan: it ends before its source, and crossing `await` or `yield` requires the [suspension proof](09-concurrency.md#5-what-lives-across-a-suspension).
+- A whole array or list fits an input `Slice<T>`. For the bounds and defaults of `a.slice(start, end)` and `a.slice(start)` use the [part 0 calls](00-core-and-program.md#steps-of-built-in-calls) and their [results](00-core-and-program.md#results).
 - The place says whether a part can change: `a.slice(1, 3)` for a `mut<Slice<T>>` is one that can, and everywhere else it reads. Without an annotation a local gets one that reads. A part that can change is only given by a source that can be changed. A `const` never gives one (ACCESS01). The source is then lent for change when `start` and `end` are there, as for any method, so `a.slice(1, a.count)` is accepted.
 - While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. Single elements with known, different indexes are separate places, as in an array. This also holds for the elements of an input `data: Slice<T>`. But the check of an index of a list or a slice reads the count, and this ends a loan for change of another element. So two such loans at once need an array, or `split`. Within one call both indexes are checked before the first loan begins, so `swap(a[0], a[1])` is accepted for a list too. For a part that the same body has made it does not: `part[0]` is not the first element of the source, so all elements of such a part count as one place.
 - `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are. How a program gets the two is in [section 9](#9-split).
@@ -76,8 +76,8 @@ A fixed array has one owner and cannot be copied, even as a field of a record or
 | `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Ask for room for `n` elements in all. The count stays the same. |
 | `a.resize(n, value)` | `resize(this: mut<T[]>, count: uint32, value: borrow<T>): void`, for a `T` with `copy(value)`. Every new element is such a copy. |
 
-- Where the target controls capacity, including Mojo and .NET, `reserve(n)` makes room in one allocation if there is too little. JavaScript controls the storage of ordinary arrays itself. The operation reads the list and evaluates `n` in order and does nothing else. A list of bytes has its own storage on JavaScript and reserves room.
-- `a.exchange(i, j)` is `exchange(this: mut<Slice<T>>, first: uint32, second: uint32): void`, for an array, a list and a slice. The two elements change places. Both inputs are evaluated from left to right, as for every call. Then the operation checks `first` and after it `second`, and fails like `a[i]` before anything changes. So `second()` runs in `a.exchange(bad, second())`. With two equal indexes nothing changes, and outside of the range they fail as well. Nothing is copied or released, so it works for elements that cannot be copied.
+- Apply the [capacity request](00-core-and-program.md#results) to `reserve(n)`. Ordinary JavaScript arrays have host-managed capacity. Byte lists on JavaScript, and lists on Mojo and .NET, have controlled capacity.
+- `a.exchange(i, j)` is `exchange(this: mut<Slice<T>>, first: uint32, second: uint32): void` for an array, list or slice. Evaluation precedes the [two checks](00-core-and-program.md#results), so `second()` runs even in `a.exchange(bad, second())`. No element needs copy permission.
 - They are operations of the language with the rules of these signatures. So `a.add(a.count)` is accepted as for any method, and `a.add(a.pop() ?? 0)` is ACCESS03: the list can be read until the call begins, and not changed.
 - `pop` does not exist if `T` can be `null`, because the two would be mixed up. In generic code each instance is checked ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)).
 - What is released, and in which order, is in [Resources](../RESOURCES.md#values-with-many-elements). `add`, `reserve` and `resize` do not fail by themselves. A smaller `resize` can fail by the release of an element.
@@ -87,33 +87,16 @@ A fixed array has one owner and cannot be copied, even as a field of a record or
 
 ## 4. On each platform
 
-| | `int32[3]` | `int32[]` | `Slice<int32>` |
-| --- | --- | --- | --- |
-| JavaScript | an array | an array | the array with start and count |
-| .NET | a value with 3 elements in place | a Tsonic-owned native block, count and capacity | `Span<int>`, `ReadOnlySpan<int>` |
-| Mojo | `Array` | `List` | `Span` |
-| Rust | `[i32; 3]` | `Vec<i32>` | `&[i32]`, `&mut [i32]` |
+Keep the fixed extent of an array, the count and capacity behavior of a list and the live range, access mode and backing identity of a slice. The same closed type must have a consistent layout across a program. A target can choose a size threshold for placing fixed storage in a separate block if it follows from that type alone.
 
-- The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.
-- C# uses native storage owned by Tsonic for lists, text and objects. Keep a borrowed span stable for the entire call. A managed array belongs to the boundary described below.
-- JavaScript: an array of numbers is a plain array, except that one of `uint8` is a `Uint8Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms as an `Int32Array` and 2 ms as a plain array.
+- For example a Rust read of a slice can use `&[i32]`. A slice stored across calls has its declared lifetime. A native span valid for one call cannot implement that lifetime by itself.
+- Use the representation chosen for that closed element type and extent consistently in construction, access, public declarations and [unfilled storage](target-access/30-memory.md#2-unfilled-storage). The writer owns the representation table. For example JS distinguishes a fixed float16 array from a growable float16 list. A slice can view either without copying.
 
 ## 5. `int[]` of .NET, and similar types
 
-It has a size that is known when the program runs, and it cannot grow. A Tsonic program needs no form of its own for it: a list with `resize` or `reserve` is one block too, and a function that must not grow it takes a slice.
+A foreign fixed-size array can have a runtime length. Preserve its declared length, visible range, identity, mutations and retention. Do not let spare capacity determine whether aliases see a change. A copy may replace an input only when the contract preserves every required observation. Transfer ends the old claim exactly once.
 
-| At the boundary | What happens |
-| --- | --- |
-| input `ReadOnlySpan<int>` | a slice, no copy |
-| input `Span<int>` | a slice that can be changed, no copy |
-| input `int[]` | a copy of exactly the elements, or the list is given away with `move` |
-| given away with `move` | Copy exactly the live elements into a managed array and end the old owner. Even a full native block cannot become a CLR array. |
-| input `int[]` that the library changes, such as `Array.Reverse` | needs a handle, see below, because a change of a copy would be lost |
-| result `int[]` | a handle, because the library may still hold it. It can be passed on without a copy, and `toList()` copies it. |
-
-`toArray()` makes such a handle from a list. Then the program sees what the library changes. The rule for an input does not depend on spare places: the library could compare two inputs, and the answer must not change with the capacity.
-
-What .NET does not say in its metadata, such as whether an input is kept, follows the careful values of [part 14](14-descriptions.md).
+For example a synchronous, nonretaining reader can borrow the live slice for its whole call. A caller that needs to see writes through a retained foreign handle must keep that identity. Moving a native list into a CLR array can require copying its live elements and ending the old storage. A managed handle can expose later changes. The C# writer defines the actual handle, span and conversion rules. Apply the careful defaults of [part 14](14-descriptions.md) for any missing retention information.
 
 ## 6. Not in these forms
 
@@ -127,8 +110,10 @@ What .NET does not say in its metadata, such as whether an input is kept, follow
 - **Typing.** `typing/collections/arrays` finds the array that a place asks for and makes the one `Collection` that also serves `Index.from<N>`. `typing/expressions/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.
 - **Open extent.** `[]` is an `ArrayType` with the leaf `openExtent` in the place of the number. `new T[]()` is refused by the parser. The kind `List` is a library type like `Array`, with one argument and without a name.
 - **Operations of a list.** `typing/rows/offers` finds the operation behind a name, and `typing/resources/resources` checks its inputs, as for every other type of the library ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). The result is a `ResourceCall`. Each `BuiltIn` says how it takes its receiver and its inputs. Lowering makes a `Call` with a `BuiltInTarget` from it, and the first input is a loan of the list. So all rules for calls hold without a second mechanism, and a backend needs one function for each operation. `a[i]` is `Borrow a`, `Call count`, `Bound`, and then the place with an `ElementStep`.
-- **What verify needs to know.** `BuiltIn` has four facts for this. `adds`: the last input goes into an element of the first one. `takes`: the result is an element that leaves the list. `releases`: elements of the first input are released when the operation has ended. For `adds` the loans of the value join those of the elements, by the rules of a `Write` to an element with an unknown index. For `releases` the loans that a hook uses must hold, and an error of such a release leaves by the `released` edge, as after a `Write`. For `takes` the result depends on what the loans in the elements depend on. `mixes`: elements change places. Afterwards every element can hold what any of them held, also for indexes that are known, which is more than can happen. A value that must be finished cannot be an element (FINISH02 where the list is made or filled).
-- **Program.** A literal is an `ArrayBuild`, also for a list, `new T[4]()` an `ArrayFill`. `ArrayFill` of an array of arrays gives every inner array its own object. The evaluator builds them, and a backend has to do the same.
+- **What verify needs to know.** `BuiltIn` has four facts for this. `adds`: the last input goes into an element of the first one. `takes`: the result is an element that leaves the list. `releases`: elements of the first input are released when the operation has ended. For `adds` the loans of the value join those of the elements, by the rules of a `Write` to an element with an unknown index. For `releases` the loans that a hook uses must hold, and a failure follows FailedEnd of the actual action, as at replacement. For `takes` the result depends on what the loans in the elements depend on. `mixes`: elements change places. Afterwards every element can hold what any of them held, also for indexes that are known, which is more than can happen. A value that must be finished cannot be an element (FINISH02 where the list is made or filled).
+
+  For each shortening or removal supply the committed contents, transferred result if present and the residual range of end actions on failure. Check stored dependencies at insertion as for a field write.
+- **Program.** A literal is an `ArrayBuild`, also for a list, `new T[4]()` an `ArrayFill`. Apply the [zero rule](00-core-and-program.md#results) at each level.
 
 **Slices.**
 
@@ -165,9 +150,9 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 - `fails(inputs)` of the constant says for one call whether it can fail. A part with one input cannot. With a start or an end it fails with the text of `faultBounds` if the end, or the start without an end, is greater than the count, and otherwise with `faultOrder` if the end is before the start.
 - A slot or a field with a loan of a `Slice<T>` holds the view itself, never the address of a variable with a view. So `Borrow` of a place whose type is a slice gives the same view again, and a `TargetStep` to a slice does nothing. A `Slice<T>` is never the type of a slot with an owned value.
 - An `ElementStep` below a slice has an index from the start of the slice, which was compared with its count.
-- `clear` and a smaller `resize` release elements after the operation. If a release fails, the others still run, and the error leaves by the `released` edge.
-- `ArrayBuild` and `AggregateConstant` can have the type of a list. `ArrayFill` of an array of arrays gives each inner array its own object.
-- `for…of` over an array, a list or a slice is a `Loop` with an index slot of the role `loop`, a `Compare` with the count from before the loop and an `ElementStep` without a `Bound`. Its index step cannot fail. Over a sequence it is an `Advance`.
+- `clear` and shrinking `resize` detach the removed range. Shorten ends the range last first. On a failing end continue from the saved cursor. Deliver the last failure through FailedEnd.
+- `ArrayBuild` and `AggregateConstant` can have the type of a list. For `ArrayFill` use the [zero rule](00-core-and-program.md#results).
+- A [traversal](00-core-and-program.md#traversal) of an array, list or slice uses Advance with Element. The delivered relative position proves that particular access. Keep the original backing and slice offset. This does not prove a separate subscript safe. Sequence traversal uses Produce.
 
 ## 9. `split`
 
@@ -257,7 +242,7 @@ sum(...list);        // the array itself, without a copy
 - **Order.** The parts are evaluated and put into the list from left to right, each when it is its turn. So `[...a, change(a)]` has the elements of `a` from before the call. If a part fails, the list ends with what it has.
 - `[...a]` is the way to copy a list, so there is no `clone`.
 
-**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The second input of an append is the number of single elements that still come. Where the target controls capacity, a literal that begins with its only source has one block of exactly the right size. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
+**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The [growth rule](00-core-and-program.md#capacity-and-cost) covers the extra capacity input, fresh allocation and reuse of the first spread. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
 
 The two constants are operations of core and no members of a list. `a.addAll(b)` is not in the design.
 
