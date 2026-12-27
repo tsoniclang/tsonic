@@ -268,7 +268,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | `Step` | From | To |
 | --- | --- | --- |
 | `FieldStep(position)` | object or record | the field at this position of its layout |
-| `SharedStep(name, type, members)` | union | field of the active alternative. Each possible member has a MemberField(member, position) with a concrete field position. An excluded member is never selected. |
+| `SharedStep(name, type, fields)` | union | field of the active alternative. Each possible member has a MemberField(member, position) with a concrete field position. An excluded member is never selected. |
 | `ElementStep(index, bound)` | array, list or slice | Element at a constant or slot index. An optional Bound position identifies its check. A current Element from Advance proves its own projection on this source directly. |
 | `EntryStep(entry, key)` | map or set | The key if key is true, otherwise the value. The entry comes from a successful Find or the current Entry of Advance for this source. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
@@ -361,7 +361,7 @@ Patterns use ECMA-262, 15th edition (2024), section 22.2 in Unicode mode, withou
 | `Convert` | `result: SlotId, from: NumericDomain, to: NumericDomain, rule: ConversionRule, policy: ArithmeticPolicy, operand: Operand, fails: boolean` | Read operand, check rule and policy if fails, give converted value. | next or failed at check |
 | `Bound` | `index: Operand, length: Operand, comparison: Comparison, fails: boolean, acknowledged: boolean` | Read index then length once. Below tests index < length and Through tests index ≤ length, both unsigned. Use the original count. If fails, test in evaluation and test builds, and in ordinary output unless acknowledged. Attribute failure to the operation origin. | next or failed at the executed check before handoff. Retain the failure route even if the check is omitted. |
 | `Find` | `result: SlotId, map: PlaceId, key: Operand, fails: boolean, misses: boolean` | Read map then key. Search once. On a miss fail if fails, otherwise give a missing entry. The misses mode supplies a null result on the absent branch of an optional loan. On a hit give an entry tied to the map. | next or failed before any change |
-| `Test` | `result: SlotId, place: PlaceId, arms: Run<TypeRow>` | Read the discriminant of place. Give true if the active type belongs to arms. A single stored type uses the same test. | next. A known result still evaluates the source. |
+| `Test` | `result: SlotId, place: PlaceId, arms: Run<TypeRow>, shape: TypeId?, view: TypeId` | Only a template can have a shape. The view gives the type known at this test for verification. Read the discriminant of place. Give true if the active type belongs to arms. A single stored type uses the same test. | next. A known result still evaluates the source. |
 | `Begin` | `result: SlotId, type: TypeId` | Put an incomplete owner in result. All fields start absent. A first store assigns the next arrival rank. Replacement preserves that rank even on failed disposal. | next. On failure during partial construction end present fields in reverse arrival order. |
 | `Complete` | `object: SlotId` | Change object from partial to complete with all its field owners and rights. | next |
 | `ArrayBuild` | `result: SlotId, type: TypeId, elements: Run<Taken>` | Take each input, put it at its index, give the completed fixed array or list of the result type. | next. An earlier element expression failure precedes these takes |
@@ -872,7 +872,7 @@ Nonempty last and until give inclusive limits for the place or right on each pat
 
 ### Evidence for a branch
 
-During validation derive the restrictions on a Choose from the checked body, closed types and constant values. Reuse the [condition rules of part 3](03-ownership.md#what-a-condition-says) with these inputs, independently of the checker’s incoming states. Use this search only when an owning slot can hold an arm with no duty. No separate table of restrictions is needed.
+During validation derive the restrictions on a Choose from the checked body, closed types and constant values. Reuse the [condition rules of part 3](03-ownership.md#2-what-a-place-holds) with these inputs, independently of the checker’s incoming states. Use this search only when an owning slot can hold an arm with no duty. No separate table of restrictions is needed.
 
 For example, on the null way of `if (x !== null) move(x).end()`, the null arm has NoEnd. The other way still owes the transfer. Swapping the test, substituting a different place or writing x between test and use cannot justify omitting its end. An arm with no duty needs no presence bit for cleanup. Preserve that knowledge on direct transfers. An owned value that still needs an end cannot disappear at a join with a vacant place.
 
