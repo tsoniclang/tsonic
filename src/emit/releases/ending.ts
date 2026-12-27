@@ -132,7 +132,11 @@ export class Endings {
     }
 
     add(this: mut<Endings>, link: mut<Link>, statement: Statement, throws: boolean): void {
-        this.statements.append(link.tree.addStatement(statement));
+        this.include(link.tree.addStatement(statement), throws);
+    }
+
+    include(this: mut<Endings>, statement: Id<Statement>, throws: boolean): void {
+        this.statements.append(statement);
         this.throwing.append(throws ? 1 : 0);
     }
 

@@ -44,7 +44,14 @@ class Placements {
                 const at = this.nesting.at(new Site(id, use.order));
                 if (at === null) continue;
                 const original = at.original;
-                if (original !== null && original.via.count === 0) this.places.replace(original.copy.position, 1);
+                if (original !== null) {
+                    const via = original.via;
+                    // The original place can supply the final read through a loan
+                    // even when the producer must remain at its own position.
+                    if (via.count === 0 || (via.count === 1 && is<Borrow>(code.body.row(this.nesting.via(via, 0)).operation))) {
+                        this.places.replace(original.copy.position, 1);
+                    }
+                }
                 if (!at.here) continue;
                 const slot = resultOf(code.body.row(at.producer).operation);
                 if (slot !== null && temporary(code.body, slot)) this.nested.replace(slot.position, 1);

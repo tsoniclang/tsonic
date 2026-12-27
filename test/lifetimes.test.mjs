@@ -7,7 +7,7 @@ import { functions } from "./support/natives.mjs";
 import { compileFolder, write } from "./support/program.mjs";
 
 const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
-const { combinations, compareCombinations } = await fromHost("cases/generated/combinations");
+const { combinations, compareCombinations, compareImmediateClear } = await fromHost("cases/generated/combinations");
 const { runSet } = await fromHost("cases/generated/run");
 const { printing } = await fromHost("applications/run");
 
@@ -103,6 +103,11 @@ for (const thread of [false, true]) {
         context.diagnostic(JSON.stringify(counts));
     });
 }
+
+test("clearing pending tasks detaches once and propagates the last failed end", async () => {
+    const counts = await compareImmediateClear(engine(), { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+});
 
 test("leaving the scope closes a pending task before it creates the holder", async context => {
     const close = "export function cancel(): void { const pending = run(); note(7); }";

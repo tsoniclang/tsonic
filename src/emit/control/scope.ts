@@ -19,6 +19,7 @@ import { operatorEqual } from "../../tree/operator.js";
 import { Assign, Handler, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, reference, take, truth } from "../frame/expression.js";
 import { Finalizers, Guard, type Passage } from "./finalizer.js";
+import { Endings } from "../releases/ending.js";
 import { Flags } from "../releases/flags.js";
 import type { Frame } from "../frame/frame.js";
 import { hoisted, infallible } from "../releases/handler.js";
@@ -365,6 +366,7 @@ export class Scopes {
     }
 
     private actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null, store: Id<Statement> | null): void {
+        if (child === null && first !== null && this.common(first)) return this.sequence(frame, first);
         let current = first;
         let pending = child;
         while (current !== null) {
@@ -397,6 +399,53 @@ export class Scopes {
                 frame.statement(new If(test, firstBlock, secondBlock));
             } else this.flags.apply(frame, id);
         }
+    }
+
+    // A pending failure may travel down the success chain only if each
+    // failed end uses the identical next action and an ordinary native raise.
+    private common(first: ActionId): boolean {
+        let current: ActionId | null = first;
+        let joined = false;
+        while (current !== null) {
+            const id: ActionId = current;
+            const action = this.source.code.action(id);
+            current = action.then;
+            if (!this.plan.projection.work(id)) continue;
+            if (!is<RunEnd>(action.work)) return false;
+            const failure = action.failure;
+            if (!is<Possible>(failure)) continue;
+            const next = this.source.code.route(failure.route);
+            if (is<Finalizer>(next.to) || this.escapes(next.to) !== this.handlers.count()) return false;
+            const rest = next.first;
+            if (current === null ? rest !== null : rest === null || !current.same(rest)) return false;
+            if (current !== null) joined = true;
+        }
+        return joined;
+    }
+
+    private sequence(this: mut<Scopes>, frame: mut<Frame>, first: ActionId): void {
+        let endings = new Endings();
+        let current: ActionId | null = first;
+        while (current !== null) {
+            const id: ActionId = current;
+            const action = this.source.code.action(id);
+            current = action.then;
+            const work = action.work;
+            frame.enter();
+            let throws = false;
+            if (is<RunEnd>(work) && this.plan.projection.work(id)) {
+                const step = this.source.code.release(work.step);
+                if (this.plan.variables.unusedEnd(this.source, step)) this.flags.apply(frame, id);
+                else if (is<Possible>(action.failure)) {
+                    throws = throwsNative(this.source, step);
+                    release(frame, this.source, this.flags, id, step);
+                } else this.run(frame, id, step, null);
+            } else this.flags.apply(frame, id);
+            const emitted = frame.leave();
+            for (let i: uint32 = 0; i < emitted.count(); i += 1) endings.include(emitted.at(i), throws && i + 1 === emitted.count());
+        }
+        const rows = endings.finish(frame.link);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) frame.include(rows.at(i));
     }
 
     // A failed end follows its own suffix. It may lose a pending result before the handler.
