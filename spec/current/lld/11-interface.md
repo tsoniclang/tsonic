@@ -229,7 +229,7 @@ Descriptions can name ids that come later; unknown ids are looked for when the a
     - A target describes only what is left after it has split a function by the number of inputs and by the forms that it gives. `readFileSync(path, "utf8")` with a text or a `URL` as path is two: the first is given, the second is omitted with `"object"` for the path.
     - Alternatives that belong together are separate omissions, each with an id of its own. An input has a type or kinds: both, or the same kind twice, is IN10.
     - Three cases differ. An input without a row is unknown and rules nothing out. The type `never` rules out every argument, for example for a `ref struct` of .NET. The kind `"null"` is a `null` that is written; an input that is left out is a matter of `count`.
-- **`nameItems`** compares `text` with the content of the module. A difference is IN10, so facts for yesterday's file are never used for today's. Each `name` has to fit exactly one declaration; none and several are IN10. This is for a native file and for the platform list.
+- **`nameItems`.** Compare the supplied text once with the catalog text of every named file (IN10 on a difference), and require each name to match exactly one declaration (IN10 otherwise) only in files already reached for parsing. For example, an unused `misc.ts` with stale text fails without parsing it.
 
 **Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` counts inputs and type parameters, and for `"result"` the inputs of the functions that the operation gives ([part 14](14-descriptions.md), section 9). It is 0 for the first two. A function without a subject below is about the input at `position`.
 
