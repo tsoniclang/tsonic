@@ -36,6 +36,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         struct.ts             structs, traits and their impl blocks
         types.ts              types
         words.ts              reserved words, identifiers with r#, quoting
+        walk.ts               direct synchronous producer and consumer blocks
         writer.ts             the growing text with its indentation
       layout/                 how values and loans are represented
         attributes.ts         resolve requested markers by identity
@@ -44,6 +45,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               choose the form under the checked access and support
+        rounds.ts             native closure storage for a granted traversal
         readiness.ts          which contained Rust tasks can complete in their first poll
         shape.ts              the type of Rust for a closed type
         union.ts              Rust payload and arm forms for selected optionals

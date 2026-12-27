@@ -151,11 +151,20 @@ Concurrent wake tokens contain no reference to the consumed frame. Retire queue 
         for (let i: uint32 = 0; i < n; i += 1) yield i;
     }
 
-Give a Sequence a single owned producer with a pinned body and an input gate. `numbers(3)` holds the inputs at Start. Its first request enters the statements. Closing before that request runs Start.closed on the held inputs. A completed body returns Caller(Void), which the request adapter maps to Exhausted.
+Give a Sequence a single owned producer. `numbers(3)` holds the inputs at Start. Closing before the first request runs Start.closed. Caller(Void) means Exhausted.
 
-Use the same part 24 containment and unique maker answers as for tasks. Where the producer stays inside the caller and all holders have its type, reserve its concrete future with `pin!` and its one item cell in that caller. Resume directly. No erased poll or heap allocation is needed. An escaping, recursive or type-erased producer needs an independent pinned allocation. Both forms invoke the same Rust body, with the same Start, Yield, request and close. A break or an error still closes the producer.
+For a direct synchronous producer, part 24 Frames.traversal names the sole consuming loop when the frame stays in its caller and a round cannot wait. Use the supplied request. Where the Rust round can be called as FnMut, pass it to the producer as a generic argument. At Call store the arguments. Run no user code until Advance. Emit one body tree. Specialize only the input gate and the yield points for this calling convention.
 
-Hand off Yield through the one item cell in section 6. Poll again only on the next request. Keep the producer paused after handoff. On early departure use its checked release. Closing a consumed producer is inert. The consumer in [part 4](04-functions.md#9-loops-over-values) uses a synchronous match. Delegation uses the same Advance and Yield rows.
+    // for (const x of numbers(n)) { if (x == 7) break; sum += x; }
+    |x| {
+        if x == 7 { return ControlFlow::Break(()); }
+        sum += x;
+        ControlFlow::Continue(())
+    }
+
+At each Yield give the item directly to the round. Continue enters the supplied completion. Break returns the consumer transfer outside the producer's handlers. A consumer error or return belongs to the consumer. End the round and the item before the producer. At the producer end run Yield.closed including any finalizer. Carry its result to the checked RunEnd, including its guard and FailedEnd. A producer failure takes Advance.failed. Exhaustion consumes the producer and takes Advance.ended. There is no item cell, polling or allocation on this path.
+
+If a round needs a captured move or a transfer Rust cannot express across the closure, keep the ordinary sequence. For a contained producer with holders of the same type reserve its future with `pin!` and one item cell in the caller. Otherwise use an independent pinned allocation. Hand off Yield through the cell in section 6. Poll again only on request. Part 4, Loops over values, uses a synchronous match. Delegation uses the same Advance and Yield rows.
 
 ## 8. Async sequences
 
