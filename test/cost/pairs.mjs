@@ -29,12 +29,14 @@ export const groups = {
         optional: [50_000_000], caught: [2_000_000], owners: [2_000_000, 37],
     },
     waits: { items: [10_000_000], nested: [1_000_000] },
+    construction: { fourFields: [10_000_000] },
     depth: { depth2: [60_000], depth12: [12_000] },
 };
 
 export async function prepare(group) {
     const root = import.meta.resolve("@tsonic/host/build");
-    const input = group === "depth" ? new URL("./depth/input.ts", import.meta.url) : new URL("../test/cost/" + group + ".ts", root);
+    const local = group === "depth" || group === "construction";
+    const input = local ? new URL("./" + group + "/input.ts", import.meta.url) : new URL("../test/cost/" + group + ".ts", root);
     const source = readFileSync(input, "utf8");
     const names = Object.keys(groups[group]);
     const output = compile({ "main.ts": source }, { names });
