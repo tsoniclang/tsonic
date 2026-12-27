@@ -340,3 +340,39 @@ test("P1 checks an element on the same path, collection and index before use", (
         second.comparison = { inclusive: true };
     });
 });
+
+test("P1 validates every step from the type of its parent", () => {
+    const program = candidate(`
+        class A { a: int32; b: boolean; constructor() { this.a = 1; this.b = true; } }
+        class B { b: boolean; a: int32; constructor() { this.b = false; this.a = 2; } }
+        export function field(x: A): int32 { return x.a; }
+        export function both(x: A | B): int32 { return x.a; }
+        export function arm(x: A | null): int32 { return x === null ? 0 : x.a; }
+        export function payload(x: Shared<A>): int32 { return x.value.a; }
+        export function maps(x: Map<string, int32>, y: Map<string, int32>): int32 { return x["a"] + y["b"]; }
+    `);
+    damage(program, "field", rows => {
+        rows.steps.rows.find(s => s.value.position === 0).value.position = 1;
+    });
+    damage(program, "both", rows => {
+        const [a, b] = rows.members.rows;
+        assert.notEqual(a.position, b.position);
+        a.position = b.position;
+    });
+    for (const name of ["field", "arm", "payload"]) {
+        damage(program, name, rows => {
+            // Keep the terminal type intact. Change the step before the field.
+            const path = rows.places.rows.find(p => p.steps.count > 1);
+            const position = rows.pool.positions.rows[path.steps.first + path.steps.count - 2];
+            const prior = rows.steps.rows[position].value;
+            assert.notDeepEqual(prior.type, path.type);
+            prior.type = path.type;
+        });
+    }
+    damage(program, "maps", rows => {
+        // Retain the entry and all use ids. Change only the map being indexed.
+        const [first, second] = rows.places.rows.filter(p => p.steps.count === 2);
+        assert.notDeepEqual(first.root, second.root);
+        second.root = first.root;
+    });
+});
