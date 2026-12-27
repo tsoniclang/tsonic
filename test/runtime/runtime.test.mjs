@@ -148,8 +148,9 @@ class Probe
         if (map.Get(1) != 5) throw new Exception();
         map.Reserve(1000);
         if (map.Count() != 12 || map.Replace(90, 91) != 90) throw new Exception();
-        uint first = map.First();
-        if (map.KeyAt(first) != 0 || map.KeyAt(map.Following(first)) != 90) throw new Exception();
+        uint scan = 0;
+        if (!map.TryNextLive(ref scan, out uint first) || map.KeyAt(first) != 0 ||
+            !map.TryNextLive(ref scan, out uint second) || map.KeyAt(second) != 90) throw new Exception();
         map.ValueAt(map.Require(1)) = 22;
         if (map.Get(1) != 22 || map.Get(2) != null) throw new Exception();
         map.End();

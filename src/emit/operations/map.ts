@@ -5,7 +5,7 @@ import type { BodyRows } from "@core/bodies/body";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Find } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
-import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet,
+import { type BuiltIn, builtClear, builtCount, builtExclude, builtFound, builtGet,
     builtInclude, builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
 import { tableType, storage, movableOnly } from "../../layout/shape.js";
 import { Binary, DefaultValue, Literal, MemberCall, Reference } from "../../tree/expression.js";
@@ -24,8 +24,6 @@ function method(built: BuiltIn): string | null {
     if (built.same(builtCount)) return "Count";
     if (built.same(builtReserve)) return "Reserve";
     if (built.same(builtClear)) return "Clear";
-    if (built.same(builtFirst)) return "First";
-    if (built.same(builtFollowing)) return "Following";
     return null;
 }
 

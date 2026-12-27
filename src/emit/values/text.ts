@@ -11,7 +11,7 @@ import { Type } from "../../tree/type.js";
 import { kindBFloat16, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64, kindString } from "@types/domains/domains";
 import { type BuiltIn, builtJoin, builtSplit, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16,
     builtNext, builtPrevious, builtCode, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
-    builtStartsWith, builtEndsWith, builtCodeAt, builtUnits, builtWidth } from "@types/builtins/operations";
+    builtStartsWith, builtEndsWith } from "@types/builtins/operations";
 import { Literal, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
@@ -44,9 +44,6 @@ function method(built: BuiltIn): string | null {
     if (built.same(builtContains)) return "Contains";
     if (built.same(builtStartsWith)) return "StartsWith";
     if (built.same(builtEndsWith)) return "EndsWith";
-    if (built.same(builtCodeAt)) return "CodeAt";
-    if (built.same(builtUnits)) return "Units";
-    if (built.same(builtWidth)) return "Width";
     return null;
 }
 

@@ -45,7 +45,7 @@ internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
 
     internal readonly ref T At(uint index)
     {
-        Bounds.Check(index, Length);
+        Bounds.Below(index, Length);
         return ref Element(index);
     }
 
@@ -132,7 +132,7 @@ internal struct OwnedFixed<T, S, Policy> : StoredValue<OwnedFixed<T, S, Policy>>
     internal readonly ref T Element(uint index) => ref items.Element(index);
     internal readonly ref T At(uint index)
     {
-        Bounds.Check(index, count);
+        Bounds.Below(index, count);
         return ref items.Element(index);
     }
 

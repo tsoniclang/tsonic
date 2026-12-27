@@ -131,7 +131,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal readonly ref T At(uint index)
     {
-        Bounds.Check(index, count);
+        Bounds.Below(index, count);
         unsafe { return ref data[index]; }
     }
 
@@ -169,11 +169,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void Insert(uint index, T value)
     {
-        if (index > count)
-        {
-            Policy.End(ref value);
-            throw new Fault(Messages.Bounds);
-        }
+        // The Through check precedes handoff of value.
         if (count == capacity) Grow();
         unsafe
         {
@@ -185,7 +181,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal T Remove(uint index)
     {
-        Bounds.Check(index, count);
+        Bounds.Below(index, count);
         unsafe
         {
             T result = data[index];
@@ -238,8 +234,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void EndRange(uint first, uint end)
     {
-        uint limit = Math.Min(count, end);
-        unsafe { if (Policy.Releases) while (limit > first) Policy.End(ref data[--limit]); }
+        EndDetached(first, Math.Min(count, end));
     }
 
     // Every live position now belongs to a named slot, skipped, tail
@@ -276,7 +271,13 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     {
         ulong needed = (ulong)count + source.Count() + remaining;
         if (needed > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        Reserve((uint)needed);
+        // A new literal reserves its exact final size. An existing prefix
+        // can grow repeatedly, so charge a relocation to the added room.
+        if (needed > capacity)
+        {
+            ulong doubled = Math.Min(uint.MaxValue, (ulong)capacity * 2);
+            Reserve((uint)Math.Max(needed, doubled));
+        }
         if (owned || !Policy.Releases)
         {
             unsafe { source.CopyTo(data + count); }
@@ -321,11 +322,18 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     private void Trim(uint size)
     {
-        if (!Policy.Releases) { count = size; return; }
+        uint limit = count;
+        count = size;
+        EndDetached(size, limit);
+    }
+
+    private void EndDetached(uint first, uint limit)
+    {
+        if (!Policy.Releases) return;
         Fault? failure = null;
-        while (count > size)
+        while (limit > first)
         {
-            try { unsafe { /* Decrement first so a failed End cannot retry this slot. */ Policy.End(ref data[--count]); } }
+            try { unsafe { Policy.End(ref data[--limit]); } }
             catch (Fault error) { failure = error; }
         }
         if (failure != null) throw failure;

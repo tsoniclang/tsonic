@@ -4,7 +4,7 @@ import { optionalTags } from "../values/union.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import type { Call } from "@core/operations/call";
-import type { Bound } from "@core/operations/compute";
+import { type Bound, through } from "@core/operations/compute";
 import type { Split } from "@core/operations/split";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
@@ -81,7 +81,7 @@ export function bound(shapes: Shapes, rows: BodyRows, row: Bound): Assign | null
     const index = operand(shapes, rows, row.index);
     const size = operand(shapes, rows, row.length);
     if (index === null || size === null) return null;
-    let check = new CollectionCall(null, "Bounds", "Check");
+    let check = new CollectionCall(null, "Bounds", row.comparison.same(through) ? "Through" : "Below");
     check.arguments.add(move(index));
     check.arguments.add(move(size));
     return new Assign(null, move(check));

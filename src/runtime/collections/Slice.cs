@@ -2,9 +2,14 @@ namespace Tsonic.Generated;
 
 internal static class Bounds
 {
-    internal static void Check(uint index, uint count)
+    internal static void Below(uint index, uint count)
     {
         if (index >= count) throw new Fault(Messages.Bounds);
+    }
+
+    internal static void Through(uint index, uint count)
+    {
+        if (index > count) throw new Fault(Messages.Bounds);
     }
 }
 
@@ -34,7 +39,7 @@ internal readonly struct Slice<T> where T : unmanaged
 
     internal ref T At(uint index)
     {
-        Bounds.Check(index, count);
+        Bounds.Below(index, count);
         unsafe { return ref data[index]; }
     }
 
@@ -55,7 +60,8 @@ internal readonly struct Slice<T> where T : unmanaged
 
     internal Slice<T> Part(uint start, uint end)
     {
-        if (start > count || end > count) throw new Fault(Messages.Bounds);
+        Bounds.Through(start, count);
+        Bounds.Through(end, count);
         if (end < start) throw new Fault(Messages.Order);
         unsafe { return new Slice<T>(data + start, end - start); }
     }
