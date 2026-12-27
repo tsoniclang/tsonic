@@ -100,6 +100,76 @@
       ]
     },
     {
+      "rule": "A copied shared handle keeps the mutex field, with runtime checking when identity is uncertain",
+      "noRuntime": "The inputs are shared handles. These cases check which identities can be established before execution.",
+      "cases": [
+        {
+          "name": "copied-lock-distinct-input",
+          "library": true,
+          "source": [
+            "export function f(m: Shared<Mutex<int32>>, n: Shared<Mutex<int32>>): void {",
+            "    const q = copy(n);",
+            "    using a = m.value.lock();",
+            "    using b = q.value.lock();",
+            "}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "copied-lock-unknown-input",
+          "library": true,
+          "source": [
+            "export function f(m: Shared<Mutex<int32>>, n: Shared<Mutex<int32>>, flag: boolean): void {",
+            "    const q = flag ? copy(m) : copy(n);",
+            "    using a = m.value.lock();",
+            "    using b = q.value.lock();",
+            "}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "copied-lock-field-a",
+          "library": true,
+          "source": [
+            "class Pair { a: Mutex<int32>; b: Mutex<int32>; constructor() { this.a = new Mutex<int32>(1); this.b = new Mutex<int32>(2); } }",
+            "export function f(m: Shared<Pair>): void {",
+            "    const q = copy(m);",
+            "    using first = m.value.a.lock();",
+            "    using second = q.value.a.lock();",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "LOCK02",
+              "at": "using second = q.value.a.lock();",
+              "start": 233,
+              "end": 265,
+              "related": [
+                {
+                  "at": "using first = m.value.a.lock();",
+                  "start": 197,
+                  "end": 228
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "copied-lock-field-b",
+          "library": true,
+          "source": [
+            "class Pair { a: Mutex<int32>; b: Mutex<int32>; constructor() { this.a = new Mutex<int32>(1); this.b = new Mutex<int32>(2); } }",
+            "export function f(m: Shared<Pair>): void {",
+            "    const q = copy(m);",
+            "    using first = m.value.a.lock();",
+            "    using second = q.value.b.lock();",
+            "}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
       "rule": "Breaking a waiting loop closes the generator and delivers the cleanup failure",
       "noRuntime": "Application main checks the error and cannot be selected as a library call.",
       "cases": [
