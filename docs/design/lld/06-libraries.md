@@ -210,7 +210,7 @@ Use part 24 Supply over selected external applications. At each used position re
 | Checked information | Native implementation |
 | --- | --- |
 | described, unsupported, condition | honor the declared and default rules. Retain the supplied reason and site on refusal. Bind a condition to the specific native use. |
-| mayFail, executionMayFail, closeMayFail | Bind entry, delivery and explicit close separately. Native Drop supplies infallible close even when closeMayFail. If more work or an error is due, require the provider’s close binding at the call. Propagate its outcome before guarded destruction. |
+| mayFail, executionMayFail, closeMayFail | At each closed link compare the entry conversion, completion conversion and explicit close adapter with their respective effects. A conversion other than `none` can fail. The explicit adapter returns Result and can fail. Give RUST_LINK at the declaration if any phase lacks its required failure edge. Null completion uses the declared runtime value. Native Drop supplies infallible close even when closeMayFail. If more work or an error is due, require the provider’s close binding at the call. Propagate its outcome before guarded destruction. |
 | returns, independent, device | respect divergence and thread restrictions. For device-only execution use part 9. |
 | receiver and inputs | check receiver separately. Use normalWrite or failureWrite on the selected exit. None leaves storage intact, Contents permits inner changes, Replace needs a whole-value binding. |
 | retained, plain | check Rust lifetimes and actual native form. Reject an escaping temporary or incompatible plain ABI. |
@@ -380,6 +380,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | part 0 origin extents and roots, `slot(&mut x)` writes through, retained callbacks, failed ends, Drop and explicit close, one link for two applications | libraries |
 | two versions of one crate in one program; a crate under another name; a crate with features | command |
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
+| a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
 | a native file with a wrong input, result or error, and one that is missing | command |
 | native files: a failure, a result that comes later, a class with a constructor and methods, two functions with one name | command |
 | npm source-only dependency without Cargo files, nested npm instances, workspace path links, native dependency with a Cargo alias | command |
