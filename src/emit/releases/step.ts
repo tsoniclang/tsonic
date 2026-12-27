@@ -1,44 +1,52 @@
-import type { Releasing } from "@program/targets/releasing";
-import { IdList } from "@base/identity/list";
-import { zeros } from "@base/identity/uint32-vector";
+import { zeros, Uint32Vector } from "@base/identity/uint32-vector";
+import type { IdList } from "@base/identity/list";
 import { Cleanup, FieldPart } from "@core/storage/layout";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
+import { localField } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { Defer, type Statement } from "../../tree/statement.js";
+import { Field, Receiver } from "../../tree/expression.js";
+import { Attempt, Defer, Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 
-// The last address queued is visited first. Fields with only native
-// storage stay live until every planned language action has finished.
+// Language parts come first. The remaining fields have only storage
+// work, which can still include a recursive allocation below a wrapper.
 export function schedule(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId, out: mut<IdList<Statement>>): boolean {
-    const releases: borrow<Releasing> = layout.releasing;
-    const group = releases.group(type);
     const fields = program.fieldsOf(type);
+    if (fields === null) return false;
     const cleanup = program.cleanup(type);
-    if (group === null || fields === null) return false;
     let used = zeros(fields.count);
-    let parts = new IdList<Statement>();
-    const count: uint32 = is<Cleanup>(cleanup) ? cleanup.parts.count : 0;
-    for (let i = count; i !== 0; i -= 1) {
-        if (!is<Cleanup>(cleanup)) return false;
-        const part = program.part(program.at(cleanup.parts, i - 1));
-        if (!is<FieldPart>(part)) return false;
-        used.replace(part.position, 1);
-        const child = releases.group(part.type);
-        const recursive = child !== null && child === group;
-        const method = !layout.ends(part.type) ? "native" : recursive ? "visit" : releases.throws(part.type) ? "attempt" : "release";
-        parts.append(tree.addStatement(new Defer(part.position, method)));
+    let order = new Uint32Vector(0xffff_ffff);
+    if (is<Cleanup>(cleanup)) {
+        for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
+            const part = program.part(program.at(cleanup.parts, i));
+            if (!is<FieldPart>(part)) return false;
+            used.replace(part.position, 1);
+            order.append(part.position);
+        }
     }
-    for (let i = fields.count; i !== 0; i -= 1) {
-        if (used.at(i - 1) !== 0) continue;
-        // A plain field can close a Rust storage cycle even when there
-        // is no language cleanup for it. Never recurse through a loan.
-        const field = program.field(program.at(fields, i - 1));
-        const child = releases.group(field.type);
-        const visit = field.content.owned() && layout.ends(field.type) && child !== null && child === group;
-        out.append(tree.addStatement(new Defer(i - 1, visit ? "visit" : "native")));
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        if (used.at(i) === 0) order.append(i);
     }
-    for (let i: uint32 = 0; i < parts.count(); i += 1) out.append(parts.at(i));
+
+    // Direct calls consume in order. Step queues addresses in reverse.
+    const group = layout.releasing.group(type);
+    const receiver = tree.expressions.add(new Receiver(false));
+    for (let i: uint32 = 0; i < order.count(); i += 1) {
+        const at = order.at(group === null ? i : order.count() - 1 - i);
+        const field = program.field(program.at(fields, at));
+        const end = field.content.owned() && layout.ends(field.type);
+        const fails = layout.releasing.throws(field.type);
+        if (group !== null) {
+            const child = layout.releasing.group(field.type);
+            const visit = child !== null && child === group;
+            const method = !end ? "native" : visit ? "visit" : fails ? "attempt" : "release";
+            out.append(tree.addStatement(new Defer(at, method)));
+        } else if (end) {
+            const value = tree.expressions.add(new Field(receiver, localField(at)));
+            out.append(tree.addStatement(fails ? new Attempt(value, false) : new Destroy(value, false)));
+        }
+    }
     return true;
 }

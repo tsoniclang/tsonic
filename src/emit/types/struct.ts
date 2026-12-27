@@ -2,16 +2,15 @@ import { neverFails } from "@core/bodies/verified";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
-import { localField } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
-import { Cleanup as CleanupRow, type ClassLayout, FieldPart } from "@core/storage/layout";
+import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
 import { Cleanup } from "../../tree/item.js";
-import { Address, type Expression, Field, Invoke, Receiver } from "../../tree/expression.js";
-import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
+import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
+import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { siteOf, Refusal } from "@program/targets/refusal";
@@ -94,14 +93,13 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
 function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId): Cleanup | Refusal | null {
     if (!layout.ends(type)) return null;
     const cleanup = program.cleanup(type);
-    if (!is<CleanupRow>(cleanup) && layout.releasing.group(type) === null) return null;
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.releasing.group(type) !== null;
     let body = new IdList<Statement>();
-    const receiver = tree.expressions.add(new Receiver(recursive));
     const hook = is<CleanupRow>(cleanup) ? cleanup.hook : null;
     if (hook !== null) {
+        const receiver = tree.expressions.add(new Receiver(recursive));
         const instance: borrow<Instance> = program.instance(hook);
         let inputs = new IdList<Expression>();
         inputs.append(tree.expressions.add(new Address(receiver, true, true)));
@@ -109,17 +107,6 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         const call = tree.expressions.add(new Invoke(moduleName(instance.module), functionName(hook), run, false, false));
         body.append(tree.addStatement(!instance.code.effect().same(neverFails) ? new Attempt(call, true) : new Evaluate(call)));
     }
-    if (recursive) {
-        if (!schedule(tree, program, layout, type, body)) return internal("recursive field release", site);
-        return new Cleanup(tree.block(body), layout.releasing.throws(type), true);
-    }
-    if (!is<CleanupRow>(cleanup)) return null;
-    for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
-        const part = program.part(program.at(cleanup.parts, i));
-        if (!is<FieldPart>(part)) return internal("the struct field cleanup invariant", site);
-        if (!layout.releasing.has(part.type)) continue;
-        const value = tree.expressions.add(new Field(receiver, localField(part.position)));
-        body.append(tree.addStatement(layout.releasing.throws(part.type) ? new Attempt(value, false) : new Destroy(value, false)));
-    }
-    return new Cleanup(tree.block(body), layout.releasing.throws(type), false);
+    if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);
+    return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive);
 }

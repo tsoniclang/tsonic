@@ -96,3 +96,34 @@ fn main() {
     }).unwrap();
 }`);
 });
+
+test("union arms and outer records release recursive storage through plain fields", () => {
+    const { project, diagnostic } = emit(`
+class Link {
+    readonly items: Link[];
+    constructor(items: owned<Link[]>) { this.items = move(items); }
+}
+class Wrap {
+    readonly head: Link;
+    constructor(head: owned<Link>) { this.head = move(head); }
+}
+function chain(count: int32): Link {
+    let value = new Link([]);
+    for (let i = 1; i < count; i += 1) value = new Link([move(value)]);
+    return move(value);
+}
+function either(count: int32): Wrap | int32 {
+    if (count === 0) return 0;
+    return new Wrap(chain(count));
+}
+export function run(count: int32): int32 {
+    const top = either(count);
+    return 8;
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+fn main() {
+    assert_eq!(library::run(0), 8);
+    assert_eq!(library::run(50000), 8);
+}`);
+});
