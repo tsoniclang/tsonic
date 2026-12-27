@@ -348,8 +348,8 @@ emitProject reserves methods before emitTypes and emitModule. startModule suppli
 
 ## 3. What is read from Program
 
-The command supplies the checked program, output request, native links and source paths to `emitCSharp`. It retains framework and package identities for the manifest.
-It returns one project or one [refusal](07-command.md). No file access here.
+The exported `emitCSharp` borrows the checked program and consumes `owned<CSharpOptions>` from `createOptions` on both success and [refusal](07-command.md).
+The command calls `emitProject` with its local options, retaining framework and package identities for the manifest. Neither emitter accesses files.
 Project files are relative names and text, plus requests for the command to
 supply required runtime files. Identical input gives identical output.
 
