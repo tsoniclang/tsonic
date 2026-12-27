@@ -237,6 +237,39 @@ syntactic loop. For `try{return make()}finally{work()}` apply part 3 once. Do no
 generate `return Make();` before resolving a possible lost result.
 A CLR finally cannot contain a jump to the caller's continuation.
 
+### Final scalar choice
+
+Use the completed C# statements in printer/module. For a synchronous
+scalar result, a single final if with two arms can return from each
+arm. Its continuation must consist solely of returning the prepared
+scalar, optionally preceded by one plain copy between scalar locals.
+Print that same continuation at the end of each arm. Keep every
+assignment, source position and call in order. Only one copy executes.
+For `return p ? f() : g()` this gives `if (p) { x=F(); return x; }
+else { x=G(); return x; }`. It avoids the extra join that can keep the
+JIT from treating the short arm as a base case.
+
+Require one if, else and end, with only assignments and source lines
+outside the continuation. Exclude captured storage, address results,
+bindings, physical installation and cleanup. In particular a finally,
+a jump, a second choice or a wait keeps the ordinary statement order.
+Do not search source expressions or move an operand to a different use.
+
+Automatic inline hints belong to printer/attribute. Leave annotated
+methods alone. Keep a one-choice plain union constructor visible to
+the caller's tag test when it contains only assignments without calls,
+control braces, source lines, returns and unreachable sentinels.
+For a final scalar choice with scalar value inputs, request inlining
+when the method has one or two direct calls to itself and at most
+sixteen assignments, all copies, literals, scalar arithmetic, tests,
+conversions or those calls. A caller can then use the cheap terminating
+arm without another frame. Limit duplication to a small body and exclude
+other calls and indirect dispatch. The CLR decides whether to inline.
+
+Check two distinct returns on a terminal choice, a recursive hint,
+a choice without recursion, an explicit hint and a protected return.
+Compare recursive calls against hand C# with the ordinary calls limit.
+
 ### Generated control flow diagnostics
 
 Collect the jump targets of each routine before printing. Emit only
