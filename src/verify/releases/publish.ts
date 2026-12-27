@@ -108,7 +108,7 @@ export function planPublication(records: mut<Records>, held: mut<Holdings>, repo
 export class Publication {
     private readonly records: borrow<Records, records>;
     private readonly work: WorkAt;
-    private readonly graph: borrow<Routes, graph>;
+    private graph: origins<Routes, records>;
     private facts: mut<Facts, facts>;
     private fallible: mut<Fallible, fallible>;
     private changes: origins<Changes, records>;
@@ -123,12 +123,12 @@ export class Publication {
     private places: List<NewPlace>;
     homes: List<Slot>;
 
-    constructor(records: Records, graph: Routes, work: owned<WorkAt>, facts: mut<Facts>,
+    constructor(records: Records, work: owned<WorkAt>, facts: mut<Facts>,
         fallible: mut<Fallible>, rights: mut<UseEvidence>) {
         this.rights = rights;
         this.steps = new ReleaseSteps();
         this.records = records;
-        this.graph = graph;
+        this.graph = new Routes(records, new Id<Slot>(records.body.slotCount()), facts);
         this.work = move(work);
         this.pins = new PairIndex();
         this.facts = facts;
@@ -185,7 +185,8 @@ export class Publication {
             const evidence = this.rights.endEvidence(section.point, slot);
             const context = this.graph.actionContext(this.facts, section.point);
             const clears = this.changes.cleared(section.point, row.place.position) !== null;
-            const known = this.steps.claim(section, context, row, tail, fails, clears, evidence, this.facts.actions.count());
+            const continuation = this.steps.continuation(section, context, tail, fails);
+            const known = this.steps.claim(row, clears, evidence, continuation, this.facts.actions.count());
             if (known !== null) return known;
         }
         const step = this.facts.releases.add(row);
@@ -541,7 +542,8 @@ export class Publication {
         }
     }
 
-    run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): void {
+    run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
+        this.graph.build(this.facts, outcomes);
         this.routes();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
@@ -573,6 +575,7 @@ export class Publication {
             this.facts.conversion.append(proof);
         }
         this.actions();
+        return this.graph.needsError;
     }
 
     finish(this: owned<Publication>): List<NewPlace> {

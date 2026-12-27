@@ -1,4 +1,3 @@
-import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -30,7 +29,6 @@ import { solveComparisons } from "../places/overlap.js";
 import { checkComparisons, requestComparisons } from "./scan.js";
 import { Facts as FlowFacts } from "../../flow/facts.js";
 import { planPublication, Publication } from "../releases/publish.js";
-import { Routes } from "../releases/routes.js";
 import { fillPrefixes } from "../places/prefixes.js";
 import { lends } from "../obligations/quiet.js";
 import { crossed } from "../releases/retention.js";
@@ -165,19 +163,16 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (survivors === null) return null;
     crossed(handover, rule.records);
     relate(handover.threads, handover.owner, rule.records, outcomes, new Reading(course, suppliers));
-    const error = new Id<Slot>(course.body.slotCount());
     const work = planPublication(rule.records, held, reports);
     if (work === null) return null;
-    let routes = new Routes(rule.records, error, facts);
-    routes.build(facts, outcomes);
-    let publisher = new Publication(rule.records, routes, move(work), facts, rule.fallible, handover.uses);
-    publisher.run(survivors, outcomes);
+    let publisher = new Publication(rule.records, move(work), facts, rule.fallible, handover.uses);
+    const needsError = publisher.run(survivors, outcomes);
     const none = createList<Slot>();
     const homes = move(publisher.homes);
     publisher.homes = move(none);
     const places = move(publisher).finish();
     facts.ends = move(fallible).takeEnds();
-    return new Published(routes.needsError, move(places), move(homes));
+    return new Published(needsError, move(places), move(homes));
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {

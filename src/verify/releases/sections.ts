@@ -337,23 +337,25 @@ export class ReleaseSteps {
         return this.pair(route, outside);
     }
 
-    // A place fixes its type. A release can only clear its own presence flag.
-    claim(this: mut<ReleaseSteps>, section: Section, context: Context, step: Release, tail: Tail,
-        fails: boolean, clears: boolean, evidence: uint32 | null, next: uint32): ActionId | null {
-        const when = step.when;
-        const guard: uint32 = is<ByFlag>(when) ? when.flag.position + 2 : is<IfReady>(when) ? 1 : 0;
-        const plain: uint32 = step.plain ? 2 : 0;
-        const flags = this.pair(guard, clears ? plain + 1 : plain);
-        const slot = this.pair(step.place.position, flags);
-        const use = this.pair(slot, evidence === null ? 0 : evidence + 1);
+    continuation(this: mut<ReleaseSteps>, section: Section, context: Context, tail: Tail, fails: boolean): uint32 {
         const waiting = context.waiting;
         const closing = context.closing;
         const frame = this.pair(waiting === null ? 0 : waiting.position + 1, closing === null ? 0 : closing.position + 1);
         const owner = this.pair(section.scope.position, frame);
         const failed: uint32 = fails ? this.cut(section, tail) + 1 : 0;
         const exit = this.pair(index(tail.normal), failed);
-        const key = this.pair(owner, exit);
-        const known = this.actions.insert(use, key, next);
+        return this.pair(owner, exit);
+    }
+
+    // A place fixes its type. A release can only clear its own presence flag.
+    claim(this: mut<ReleaseSteps>, step: Release, clears: boolean, evidence: uint32 | null, continuation: uint32, next: uint32): ActionId | null {
+        const when = step.when;
+        const guard: uint32 = is<ByFlag>(when) ? when.flag.position + 2 : is<IfReady>(when) ? 1 : 0;
+        const plain: uint32 = step.plain ? 2 : 0;
+        const flags = this.pair(guard, clears ? plain + 1 : plain);
+        const slot = this.pair(step.place.position, flags);
+        const use = this.pair(slot, evidence === null ? 0 : evidence + 1);
+        const known = this.actions.insert(use, continuation, next);
         return known === null ? null : new Id<Action>(known);
     }
 }
