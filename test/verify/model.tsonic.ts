@@ -194,7 +194,7 @@ export class Answers implements Evidence, SourceIndex {
     form(): BodyForm { return this.bodyForm; }
     isNever(type: TypeId): boolean { return false; }
     isAbsence(type: TypeId): boolean { return false; }
-    settles(type: TypeId): boolean { return true; }
+    taskResult(type: TypeId): TypeId | null { return null; }
     // Even external operations can fail, and those from ten on are tied to their thread.
     mayFail(external: ExternalId): boolean { return external.position % 2 === 0; }
     executionMayFail(external: ExternalId): boolean { return (external.position & 2) !== 0; }

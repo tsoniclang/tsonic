@@ -35,7 +35,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindString, kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { kindAbsence, kindString, kindGuard, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
 import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
@@ -456,7 +456,10 @@ export class BodyEvidence implements Evidence {
     isAbsence(type: TypeId): boolean { return this.headers.types().kind(type).same(kindAbsence); }
     isNever(type: TypeId): boolean { return this.headers.types().kind(type).same(kindNever); }
 
-    settles(type: TypeId): boolean { return !this.isNever(this.headers.types().argument(type, 0)); }
+    taskResult(type: TypeId): TypeId | null {
+        const types = this.headers.types();
+        return types.kind(type).same(kindTask) ? types.argument(type, 0) : null;
+    }
 
     private rules(external: ExternalId): borrow<ExternalRules, this> {
         return this.demand.externals.rules(external);

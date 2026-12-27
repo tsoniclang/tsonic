@@ -118,8 +118,8 @@ export interface Evidence {
     form(): BodyForm;
     isNever(type: TypeId): boolean;
     isAbsence(type: TypeId): boolean;
-    // Whether a task of this type can end with a value.
-    settles(type: TypeId): boolean;
+    // The value delivered by a task. A sequence has no stored task result.
+    taskResult(type: TypeId): TypeId | null;
     // Whether an external function or an operation of the language can replace the whole of what the input refers to, and
     // whether it keeps the input.
     replaces(target: Target, input: uint32): boolean;

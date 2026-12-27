@@ -67,9 +67,9 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Compute>(operation)) return continuing(computeFails(operation) && !course.before());
     if (is<Await>(operation)) {
         const task = operation.task;
-        const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
-        const fails = !is<Id<Slot>>(task) || course.executionMayFail(task);
-        return new Outcome(true, fails, settles);
+        if (!is<Id<Slot>>(task)) return new Outcome(true, true, true);
+        const result = course.evidence.taskResult(course.body.rows.slots.at(task).type);
+        return new Outcome(true, course.executionMayFail(task), result === null || !course.evidence.isNever(result));
     }
     if (is<Advance>(operation)) return continuing(is<Produce>(operation.item) && course.executionMayFail(operation.source));
     if (is<Split>(operation)) return continuing(operation.fails && !course.before());

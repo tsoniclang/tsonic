@@ -174,3 +174,22 @@ export function run(n: int32): int32 {
 }`;
     assert.equal(observed(text, api.resumedFailure), true);
 });
+
+test("a stored task owes its pending close or unread value, never a stored execution error", () => {
+    const pending = `
+async function tick(): Task<void> {}
+async function pending(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }
+class Item { constructor() {} @drop end(this: mut<Item>): void { const t = pending(); } }
+`;
+    function result(type, body) {
+        return observed(pending + `
+async function make(): Task<${type}> { ${body} }
+export function run(): void { const t = make(); }`);
+    }
+    assert.equal(result("int32", 'throw new Error("execution");'), "quiet");
+    assert.equal(result("int32", "return 1;"), "quiet");
+    assert.equal(result("Item", "return new Item();"), "fails");
+    assert.equal(result("Item[]", "return [new Item()];"), "fails");
+    assert.equal(result("Task<void>", "return pending();"), "fails");
+    assert.equal(observed(pending + "export function run(): void { const t = pending(); }"), "fails");
+});

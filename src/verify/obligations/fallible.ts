@@ -126,11 +126,19 @@ export class Fallible {
         return result;
     }
 
+    // Close either interrupts the producer or ends an unread task result.
+    // An execution error stored instead of a value is delivered only by await.
+    private close(this: mut<Fallible>, slot: SlotId, type: TypeId): boolean {
+        if (this.course.closeMayFail(slot)) return true;
+        const result = this.course.evidence.taskResult(type);
+        return result !== null && this.type(result);
+    }
+
     // A function that is known fails if something that it owns does.
     private examine(this: mut<Fallible>, slot: SlotId): boolean {
         const row: Slot = this.course.body.rows.slots.at(slot);
         if (!row.content.owned()) return false;
-        if (this.course.evidence.delayed(row.type)) return this.course.closeMayFail(slot);
+        if (this.course.evidence.delayed(row.type)) return this.close(slot, row.type);
         if (!this.type(row.type)) return false;
         const source = this.suppliers.of(slot);
         if (source === null) return true;
@@ -154,7 +162,7 @@ export class Fallible {
             const row: Slot = this.course.body.rows.slots.at(id);
             if (!row.content.owned() || !this.type(row.type)) continue;
             if (this.course.evidence.delayed(row.type)) {
-                if (this.course.closeMayFail(id)) return true;
+                if (this.close(id, row.type)) return true;
                 continue;
             }
             const source = this.suppliers.of(id);
