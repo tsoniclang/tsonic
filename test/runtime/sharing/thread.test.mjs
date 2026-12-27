@@ -2,35 +2,21 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { Worker } from "node:worker_threads";
-import { load, Program } from "../../program/build.mjs";
-import { run } from "../../program/run.mjs";
+import { run } from "../../program/source.mjs";
 
-test.before(load);
-
-// Functions that make, copy, watch, upgrade and release a `Shared` of the type.
-function handles(payload) {
-    const program = new Program(), type = payload(program);
-    const shared = program.shared(type), weak = program.weak(type), maybe = program.union(shared, program.absence);
-    program.cleanup(type);
-    program.cleanup(shared);
-    program.cleanup(maybe, [["arm", shared]]);
-    const give = (code, name, result, value) => { const out = code.output(result); code.leave(out, value); code.done(name, out); };
-    const make = program.code(), from = make.input(type);
-    give(make, "make", shared, make.builtIn("shared", shared, [make.move(make.temporary(type), [from])], make.temporary(shared)));
-    const again = program.code();
-    give(again, "again", shared, again.copy(again.temporary(shared), [again.input(shared, "read")]));
-    const watch = program.code(), seen = watch.input(shared, "read");
-    give(watch, "watch", weak, watch.builtIn("weaken", shared, [seen], watch.temporary(weak)));
-    const upgrade = program.code(), watcher = upgrade.input(weak);
-    give(upgrade, "upgrade", maybe, upgrade.builtIn("upgrade", weak, [watcher], upgrade.temporary(maybe)));
-    const drop = program.code(), it = drop.input(maybe);
-    drop.scope(() => drop.end());
-    drop.facts({ exits: [[[drop.last() - 1, "left", [{ place: [it], type: maybe }]]]] });
-    drop.done("drop");
-    return program;
+function handles(payload, definitions = "") {
+    return `${definitions}
+        type Value = ${payload};
+        export function make(value: owned<Value>): Shared<Value> { return new Shared<Value>(move(value)); }
+        export function again(it: Shared<Value>): Shared<Value> { return copy(it); }
+        export function watch(it: Shared<Value>): Weak<Value> { return it.weak(); }
+        export function upgrade(it: Weak<Value>): Shared<Value> | null { return it.upgrade(); }
+        export function drop(it: owned<Shared<Value> | null>): void {}
+        export function end(it: owned<Shared<Value>>): void {}`;
 }
+
 test("the main thread counts owners with a number", async context => {
-    const { api, text } = await run(handles(program => program.task(program.int32)));
+    const { api, text } = await run(handles("Task<int32>"));
     const task = Promise.resolve(1), observer = context.mock.method(task, "catch");
     const first = api.make(task), second = api.again(first), watcher = api.watch(first);
     api.drop(first);
@@ -44,9 +30,8 @@ test("the main thread counts owners with a number", async context => {
 });
 
 test("a value that has to stay in its thread cannot be posted, and its owners are counted with a number", async context => {
-    const program = handles(program => program.task(program.int32));
-    program.forWorker();
-    const { api, text } = await run(program);
+    const program = handles("Task<int32>");
+    const { api, text } = await run(program, { worker: true });
     const task = Promise.resolve(1), observer = context.mock.method(task, "catch");
     const first = api.make(task), second = api.again(first);
     assert.throws(() => structuredClone(first), { name: "DataCloneError" });
@@ -59,15 +44,11 @@ test("a value that has to stay in its thread cannot be posted, and its owners ar
 });
 
 test("threads that copy, upgrade and release the same value release it once", async () => {
-    const program = handles(program => {
-        const { int32 } = program;
-        return program.record("File", { cell: program.atomic(int32), number: int32 });
-    });
-    program.forWorker();
-    const { api, path, text } = await run(program);
+    const program = handles("File", "type File = { cell: Atomic<int32>, number: int32 };");
+    const { api, path, text } = await run(program, { worker: true });
     assert.doesNotMatch(text, /keepLocal/);
     const source = `import { parentPort, workerData } from "node:worker_threads";
-        import { again, drop, upgrade, watch } from "file://${path}";
+        import { again, drop, upgrade, watch } from "${path}";
         const { handle, start, rounds } = workerData, watcher = watch(handle);
         Atomics.wait(start, 0, 0);
         let refused = 0;
