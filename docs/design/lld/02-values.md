@@ -228,7 +228,14 @@ union from the original arm. A temporary owned union would acquire an
 unnecessary claim. Keep explicit copies and all copies without the fact.
 
 **Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. The emitter recognizes a copy of the held place, a text suffix,
-a join and a store to the same place. Format multiple suffix parts using the same rules as a normal join. A single string passes directly. Removed temporaries
+a join and a store to the same place. Format multiple suffix parts using the same rules as a normal join.
+A single immediately consumed implicit copy of an immutable text input can
+lend that input. The input contract keeps it unchanged for the call. A
+destination that could invalidate the input requires the caller to take a
+snapshot. Self-appends and possible aliases inside the body keep their
+snapshot. Pass the suffix before borrowing the destination. The runtime
+accepts an owned or borrowed suffix and reads it only during the append.
+Removed temporaries
 must be single-use. Preserve the suffix before taking the mutable
 reference. Keep the ordinary join if a branch, release, call or flag
 change intervenes. When a moved list is spread into an empty destination
