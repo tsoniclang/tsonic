@@ -243,4 +243,6 @@ The calculation has no input from the compiler or a target. For occurrence `i`, 
 - In a completed task the resumption marker precedes the complete occurrence. Only the immediate-close target suites require the exact log `[7]` when the caller records 7 and leaves before resumption. On JavaScript the pending task can still resume.
 - In the thread, one complete occurrence with the received number.
 
+A program that requires immediate task close lives once in `test/cases/generated` with its own comparison, runs in shared preparation, and executes only in the C#, Rust and Mojo suites alongside the complete common corpus.
+
 The runner compares the returned values, any failure, and every record in order. It checks six holders at each place, both sides of each choice and the specified refusals. No leg of the product depends on a random sample. Each program names its holder and place so a missing pair and a wrong comparison identify the same small source.
