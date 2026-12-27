@@ -4,7 +4,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
 import { quote } from "./words.js";
-import { Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -69,7 +69,8 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     else if (is<Pair>(row)) {
         pair(out, tree, row);
         expression(out, tree, row.value);
-    } else if (is<Assign>(row)) {
+    } else if (is<Hold>(row)) hold(out, tree, row);
+    else if (is<Assign>(row)) {
         const manual = tree.bindings.at(row.target).manual;
         if (manual) out.text("unsafe { ");
         out.text(binding(tree, row.target));
@@ -90,6 +91,13 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(decimal(row.label));
     }
     out.text(";");
+}
+
+function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
+    out.text("let ");
+    out.text(binding(tree, row.target));
+    out.text(" = ");
+    expression(out, tree, row.value);
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {

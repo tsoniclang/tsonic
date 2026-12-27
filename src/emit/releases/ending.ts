@@ -4,12 +4,14 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select } from "@core/bodies/release";
 import { type Verified, neverFails } from "@core/bodies/verified";
 import { AfterLoop, Caller, CallerError, Closer, Completed, type Context, Finalizer, First, Handler,
-    LoopBody, LoopStep, Next, Paused, Possible, ResumeWaiting, type RouteId, Shorten, Start,
+    LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Shorten, Start,
     type StartId, Stop, Value } from "@core/bodies/ways";
 import { Yield } from "@core/operations/control";
 import { Edge } from "@core/bodies/edge";
 import type { OperationId } from "@core/operations/operation";
 import { Write } from "@core/operations/transfer";
+import { FieldStep } from "@core/storage/place";
+import { Binding } from "../../tree/binding.js";
 import type { Slot } from "@core/storage/slot";
 import { Error, type ImplicitlyCopyable, type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -17,7 +19,7 @@ import type { Projection } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
 import { fieldName, identity, structPath } from "../../layout/class.js";
 import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
-import { Branch, CatchError, Destroy, End, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
+import { Branch, CatchError, Destroy, End, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { failedEnd } from "../control/control.js";
 import { Arms, save } from "../control/finalizer.js";
@@ -29,12 +31,34 @@ import { Access, place } from "../values/place.js";
 import { Flags } from "./flags.js";
 import { releasedInputs } from "./release.js";
 
+class Held implements ImplicitlyCopyable {
+    readonly write: OperationId;
+    readonly end: ActionId;
+    readonly address: Id<Expression>;
+    readonly value: Id<Expression>;
+
+    constructor(write: OperationId, end: ActionId, address: Id<Expression>, value: Id<Expression>) {
+        this.write = write;
+        this.end = end;
+        this.address = address;
+        this.value = value;
+    }
+}
+
+function hold(tree: mut<Tree>, out: mut<IdList<Statement>>, name: string, value: Id<Expression>): Id<Expression> {
+    const local = tree.bindings.add(new Binding(0, name, false, null));
+    out.append(tree.addStatement(new Hold(local, value)));
+    return tree.read(local);
+}
+
 // A position on one checked route. A closed wait has already ended its
 // outstanding request, so its first RunEnd consumes the returned Result.
 class Position implements ImplicitlyCopyable {
     readonly context: Start | Context;
     readonly closed: boolean;
-    constructor(context: Start | Context, closed: boolean) {
+    readonly held: Held | null;
+    constructor(context: Start | Context, closed: boolean, held: Held | null) {
+        this.held = held;
         this.context = context;
         this.closed = closed;
     }
@@ -87,9 +111,9 @@ export class Ending {
             if (!is<Possible>(answer)) throw new Error("Impossible start in Rust block");
             const to = this.code.route(answer.route).to;
             const resume = is<ResumeWaiting>(to);
-            if (ids.count() === 1 && !resume) return this.enter(tree, id, closed, out);
+            if (ids.count() === 1 && !resume) return this.enter(tree, id, closed, out, null);
             let rows = new IdList<Statement>();
-            this.enter(tree, id, closed, rows);
+            this.enter(tree, id, closed, rows, null);
             if (rows.count() !== 0) work = true;
             const block = tree.block(rows);
             arms.add(tree, this.code, start, block, resume);
@@ -100,11 +124,35 @@ export class Ending {
         }
     }
 
-    private enter(tree: mut<Tree>, id: StartId, closed: boolean, out: mut<IdList<Statement>>): void {
+    private enter(tree: mut<Tree>, id: StartId, closed: boolean, out: mut<IdList<Statement>>, saved: Held | null): void {
         const answer = this.code.answer(id);
         if (!is<Possible>(answer)) throw new Error("Impossible departure");
         this.flags.on(tree, this.plan, id, out);
-        this.route(tree, answer.route, new Position(this.code.start(id), closed), out);
+        const start = this.code.start(id);
+        const site = start.site;
+        const held = is<Replace>(site) ? this.freeze(tree, site, answer.route, out) : saved;
+        this.route(tree, answer.route, new Position(start, closed, held), out);
+    }
+
+    // Rust can move a local or a direct field. Through a loan or a
+    // collection projection only the checked old end may take the value.
+    private freeze(tree: mut<Tree>, site: Replace, id: RouteId, out: mut<IdList<Statement>>): Held | null {
+        const first = this.code.route(id).first;
+        if (first === null || !this.plan.work(first) || !is<RunEnd>(this.code.action(first).work)) return null;
+        const op = this.code.body.row(site.write).operation;
+        if (!is<Write>(op)) throw new Error("Expected a checked replacement");
+        const path = this.code.body.place(op.place);
+        for (let i: uint32 = 0; i < path.steps.count; i += 1) {
+            if (is<FieldStep>(this.code.body.step(this.code.body.at(path.steps, i)))) continue;
+            const target = place(tree, this.frame, this.program, this.code, new Access(op.place, true, false));
+            if (target === null) throw new Error("Missing projected destination");
+            const location = tree.expressions.add(new Address(target, true, false));
+            const address = hold(tree, out, "dest", location);
+            const value = taken(tree, this.frame, this.program, op.value);
+            if (value === null) throw new Error("Missing replacement input");
+            return new Held(site.write, first, address, hold(tree, out, "incoming", value));
+        }
+        return null;
     }
 
     private route(tree: mut<Tree>, id: RouteId, at: Position, out: mut<IdList<Statement>>): void {
@@ -114,7 +162,7 @@ export class Ending {
         if (is<First | Next | Completed | Paused>(to)) return;
         if (is<ResumeWaiting>(to)) {
             const resume = this.code.waiting(to.waiting).resume;
-            return this.route(tree, resume, new Position(this.code.arrival(id), false), out);
+            return this.route(tree, resume, new Position(this.code.arrival(id), false, null), out);
         }
         if (is<Finalizer>(to)) out.append(tree.addStatement(save(this.code, to.waiting)));
         else if (is<AfterLoop>(to)) out.append(tree.addStatement(exitLoop(to.loop.position)));
@@ -181,7 +229,7 @@ export class Ending {
                 const release = this.code.release(work.step);
                 const when = release.when;
                 const consume = at.closed && first !== null && first.same(id) && this.claim(at.context, release);
-                const step = new Position(at.context, consume);
+                const step = new Position(at.context, consume, at.held);
                 if (is<ByFlag>(when)) {
                     let guarded = new IdList<Statement>();
                     this.run(tree, id, step, guarded);
@@ -193,6 +241,12 @@ export class Ending {
                 this.flags.on(tree, this.plan, id, out);
                 if (!this.plan.work(id)) continue;
                 if (is<Install>(work)) {
+                    const held = at.held;
+                    if (held !== null && held.write.same(work.write)) {
+                        const target = tree.dereference(held.address);
+                        out.append(tree.addStatement(new Initialize(target, held.value)));
+                        continue;
+                    }
                     const write = this.code.body.row(work.write).operation;
                     if (!is<Write>(write)) throw new Error("Expected checked install");
                     const store = transfer(tree, this.frame, this.program, this.code, write);
@@ -226,7 +280,9 @@ export class Ending {
         const release = this.code.release(work.step);
         if (at.closed) return this.end(tree, id, null, at, out);
         if (is<IfReady>(release.when)) throw new Error("IfReady requires pending offer");
-        const owner = this.owner(tree, release);
+        const held = at.held;
+        const owner = held !== null && held.end.same(id)
+            ? tree.verified(new Method(held.address, "read")) : this.owner(tree, release);
         if (release.plain || !this.frame.layout.releasing.has(release.type)) {
             out.append(tree.addStatement(new Destroy(owner, true)));
         } else this.end(tree, id, owner, at, out);
@@ -257,7 +313,7 @@ export class Ending {
         }
         const failed = failedEnd(this.code, id, at.context);
         let rows = new IdList<Statement>();
-        this.enter(tree, failed, false, rows);
+        this.enter(tree, failed, false, rows, at.held);
         const body = tree.block(rows);
         out.append(tree.addStatement(new End(value, body)));
     }

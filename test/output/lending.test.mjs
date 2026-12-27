@@ -496,3 +496,14 @@ test("a record created inside a choice keeps the same backing for its later end"
     assert.deepEqual(slots, [...new Set(slots)]);
     assert.match(body, /let mut space_v\d+ =[\s\S]*if _v\d+ \{[\s\S]*if live\d+/);
 });
+
+test("a borrowed replacement saves the destination and input until Install", () => {
+    const { project, diagnostic } = emit(`
+        class R { @drop close(this: mut<R>): void {} }
+        function fill(r: mut<R>): void { r = new R(); }
+        export function run(): void { let r = new R(); fill(r); }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /let (dest\d+) = [^;]*&raw mut[^;]*;\s*let (incoming\d+) = [^;]+;[\s\S]*\1\)\.read\(\)[\s\S]*\1[^;]*\.write\(\2\)/);
+});
