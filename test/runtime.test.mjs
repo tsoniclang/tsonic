@@ -50,10 +50,10 @@ for (const file of readdirSync("test/runtime").sort()) for (const check of build
         const program = buildMojo(join(folder, file), [...options, ...check.flags]);
         if (file === "events.mojo") return events(program, check);
         if (check.name === "-O3" && file === "shared.mojo") {
-            for (const action of ["copy", "promote"]) for (const mode of [[], ["atomic"]]) {
+            for (const action of ["copy", "promote", "zero"]) for (const mode of [[], ["atomic"]]) {
                 const result = limited(program, [action, ...mode]);
                 assert.notEqual(result.code, 0);
-                assert.match(result.out, /ABORT: .*too many owners/);
+                assert.match(result.out, action === "zero" ? /ABORT: .*adding an owner after the last release/ : /ABORT: .*too many owners/);
             }
         }
         if (check.name === "-O3" && file === "pattern.mojo") {

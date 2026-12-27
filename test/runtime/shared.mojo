@@ -6,7 +6,7 @@ from tsonic_runtime.block import placeat
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.mutex import Mutex, cell, lockmutex
-from tsonic_runtime.place import LocalAtomic, Planned, endvalue, lendstate, takefrom
+from tsonic_runtime.place import LocalAtomic, Planned, endvalue, lend, lendstate, takefrom
 from tsonic_runtime.shared import Shared, Weak, releaseshared, sharedvalue, startshared, upgradeweak, weakof
 from tsonic_runtime.task import Pending, Work
 
@@ -92,6 +92,26 @@ def failingpayload(mut checks: Checks):
         checks.that(failure.text == "loud", "failure survives block release")
 
 
+@no_inline
+def aliases[exposed: Bool](
+    a: Pointer[Mutex[Int32, exposed], ImmUnsafeAnyOrigin],
+    b: Pointer[Mutex[Int32, exposed], ImmUnsafeAnyOrigin],
+) raises Failure -> Int32:
+    var first = lockmutex(a[], "first")
+    first.at() += 2
+    var refused = False
+    try:
+        var second = lockmutex(b[], "again")
+        second^.release()
+    except failure:
+        refused = failure.text == "The lock is already held"
+    first^.release()
+    var after = lockmutex(b[], "after")
+    var result = after.at()
+    after^.release()
+    return result if refused else -1
+
+
 def locks[exposed: Bool](mut checks: Checks) raises Failure:
     var mutex = Mutex[Int32, exposed](4)
     var held = lockmutex(mutex, "a")
@@ -118,27 +138,45 @@ def locks[exposed: Bool](mut checks: Checks) raises Failure:
     var final = lockmutex(mutex, "after")
     checks.that(final.at() == 5, "released on failure")
     final^.release()
+    var seen = aliases(lend(mutex), lend(mutex))
+    checks.that(seen == 7, "an alias sees the held gate and the changed payload")
+    var next = lockmutex(mutex, "caller")
+    checks.that(next.at() == 7, "the caller sees the release and the change")
+    next^.release()
 
 
 def counters[atomic: Bool](mut checks: Checks, mode: String):
-    var n: UInt32 = 0xfffffffe
+    var n: UInt32 = 0x7fffffff
     var at = Pointer(to=n).unsafe_origin_cast[MutUntrackedOrigin]()
     addowner[atomic](at)
-    checks.that(n == 0xffffffff, "last representable owner")
+    checks.that(n == 0x80000000, "last permitted owner")
     if mode == "copy":
         addowner[atomic](at)
     if mode == "promote":
         _ = addunlessgone[atomic](at)
-    checks.that(not leaveowner[atomic](at) and n == 0xfffffffe, "decrement from maximum")
-    checks.that(addunlessgone[atomic](at) and n == 0xffffffff, "last representable promotion")
+    checks.that(not leaveowner[atomic](at) and n == 0x7fffffff, "decrement from maximum")
+    checks.that(addunlessgone[atomic](at) and n == 0x80000000, "last permitted promotion")
     n = 0
+    if mode == "zero":
+        addowner[atomic](at)
     checks.that(not addunlessgone[atomic](at) and n == 0, "no revival")
+
+
+@no_inline
+def increment(
+    a: Pointer[LocalAtomic[Int32], ImmUnsafeAnyOrigin],
+    b: Pointer[LocalAtomic[Int32], ImmUnsafeAnyOrigin],
+) -> Int32:
+    lendstate(a[])[].store(a[].load() + 1)
+    return b[].load()
 
 
 def cells(mut checks: Checks):
     var local = LocalAtomic[Int32](12)
     lendstate(local)[].store(13)
     checks.that(local.load() == 13, "local store")
+    var seen = increment(lend(local), lend(local))
+    checks.that(seen == 14 and local.load() == 14, "aliased local store")
     var exposedCell = Atomic[Int32](14)
     lendstate(exposedCell)[].store(15)
     checks.that(exposedCell.load() == 15, "exposed store")

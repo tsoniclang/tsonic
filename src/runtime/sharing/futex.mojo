@@ -26,14 +26,14 @@ struct Futex(Lock):
     def held(self, thread: UInt64) -> Bool:
         return cell(self.owner).load() == thread
 
-    def enter(self, thread: UInt64):
+    def enter(ref self, thread: UInt64):
         var free: UInt64 = 0
         if cell(self.owner).compare_exchange(free, thread):
             return
         self.wait(thread)
 
     @no_inline
-    def wait(self, thread: UInt64):
+    def wait(ref self, thread: UInt64):
         """Tries for a short time and then sleeps."""
         for _ in range(attempts):
             var free: UInt64 = 0
@@ -48,7 +48,7 @@ struct Futex(Lock):
             _ = external_call["syscall", Int](futexcall, lendstate(self.turn), futexwait, turn, 0, 0, 0)
         _ = cell(self.waiting).fetch_sub(1)
 
-    def leave(self):
+    def leave(ref self):
         cell(self.owner).store(0)
         if cell(self.waiting).load() != 0:
             _ = cell(self.turn).fetch_add(1)

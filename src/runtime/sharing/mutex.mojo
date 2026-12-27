@@ -18,10 +18,10 @@ trait Lock(Movable, Deinitable):
     def held(self, thread: UInt64) -> Bool:
         ...
 
-    def enter(self, thread: UInt64):
+    def enter(ref self, thread: UInt64):
         ...
 
-    def leave(self):
+    def leave(ref self):
         ...
 
 
@@ -34,11 +34,11 @@ struct LocalGate(Lock):
     def held(self, thread: UInt64) -> Bool:
         return self.busy
 
-    def enter(self, thread: UInt64):
+    def enter(ref self, thread: UInt64):
         # A local gate is reachable only on this thread, which has just tested reentry.
         Pointer(to=self.busy).unsafe_mut_cast[True]()[] = True
 
-    def leave(self):
+    def leave(ref self):
         # Only the live guard calls leave.
         Pointer(to=self.busy).unsafe_mut_cast[True]()[] = False
 

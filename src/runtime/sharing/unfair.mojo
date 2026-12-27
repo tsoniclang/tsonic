@@ -16,10 +16,10 @@ struct Unfair(Lock):
     def held(self, thread: UInt64) -> Bool:
         return cell(self.owner).load() == thread
 
-    def enter(self, thread: UInt64):
+    def enter(ref self, thread: UInt64):
         external_call["os_unfair_lock_lock", NoneType](lendstate(self.lock))
         cell(self.owner).store(thread)
 
-    def leave(self):
+    def leave(ref self):
         cell(self.owner).store(0)
         external_call["os_unfair_lock_unlock", NoneType](lendstate(self.lock))

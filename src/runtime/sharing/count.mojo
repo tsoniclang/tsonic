@@ -15,8 +15,17 @@ def shared(count: Counts) -> ref[MutUntrackedOrigin] Atomic[UInt32]:
 
 @always_inline
 def addowner[atomic: Bool](count: Counts):
-    if not addunlessgone[atomic](count):
+    var previous: UInt32
+    comptime if atomic:
+        previous = shared(count).fetch_add[ordering=Ordering.relaxed](1)
+    else:
+        previous = count[]
+        count[] += 1
+    if previous == 0:
         abort("a defect of the compiler: adding an owner after the last release")
+    # Concurrent increments have the upper half of the range until abort stops the process.
+    if previous >= 0x80000000:
+        abort("too many owners")
 
 
 @always_inline
@@ -35,7 +44,7 @@ def addunlessgone[atomic: Bool](count: Counts) -> Bool:
     comptime if atomic:
         var seen = shared(count).load()
         while seen != 0:
-            if seen == 0xffffffff:
+            if seen >= 0x80000000:
                 abort("too many owners")
             if shared(count).compare_exchange(seen, seen + 1):
                 return True
@@ -43,7 +52,7 @@ def addunlessgone[atomic: Bool](count: Counts) -> Bool:
     else:
         if count[] == 0:
             return False
-        if count[] == 0xffffffff:
+        if count[] >= 0x80000000:
             abort("too many owners")
         count[] += 1
         return True
