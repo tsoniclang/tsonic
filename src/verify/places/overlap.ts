@@ -8,7 +8,7 @@ import { FieldStep, PayloadStep, type Place, type Step } from "../../core/storag
 import { rowAt, rowCount } from "../../platform/list.js";
 import { inputOf } from "../effects/course.js";
 import type { Ledger } from "./access.js";
-import type { Lending } from "../state/supports.js";
+import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type Parts, Unpack } from "../../core/operations/parts.js";
@@ -16,7 +16,7 @@ import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import type { RegionId, Regions } from "../../flow/regions.js";
-import { Error, is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "../effects/course.js";
 import type { Entry, Touch } from "../state/entries.js";
 import { afterOperation, beforeOperation, completedRoute, enteringBody, failedEnd, type Points, replacing, shortening } from "../state/recording.js";
@@ -62,6 +62,29 @@ export function cuts(ledger: Ledger, cell: RegionId, entry: Entry, region: Regio
         if (regions.overlaps(parent, region)) return true;
     }
     return false;
+}
+
+// Whether the loan in the cell came from the source of a loop that the current operation does not allow, or the source from it.
+export function follows(ledger: mut<Ledger>, held: Lending, cell: RegionId, support: SupportId): boolean {
+    for (let position: uint32 = 0; position < ledger.unlocked.count(); position += 1) {
+        const cells = ledger.storage.ofSlot(ledger.unlocked.at(position));
+        if (cells.count() !== 1) continue;
+        const source = ledger.supports.needs(held.get(cells.at(0)) ?? noSupport());
+        const needs = ledger.supports.needs(support);
+        if (ledger.supports.cells.contains(source, cell) || ledger.supports.cells.contains(needs, cells.at(0))) return true;
+    }
+    return false;
+}
+
+export function dependents(ledger: mut<Ledger>, id: SupportId, parent: RegionId): IdList<Entry> {
+    let result = new IdList<Entry>();
+    for (let i: uint32 = 0; i < ledger.supports.entryCount(id); i += 1) {
+        const entry = ledger.supports.entryAt(id, i);
+        ledger.work += 1;
+        if (entry.status.cut !== null || !ledger.supports.cells.contains(entry.way.needs, parent)) continue;
+        result.append(ledger.supports.entryId(id, i));
+    }
+    return move(result);
 }
 
 // Each initial input has its own origin. A new grant uses the operation

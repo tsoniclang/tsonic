@@ -23,7 +23,7 @@ import { landings, loanCells, positionCells, supportIn, usualIn } from "../state
 import type { Records } from "./records.js";
 import type { Comparisons } from "./demands.js";
 import { UseEvidence, liveUses } from "./uses.js";
-import { cuts, independent, lockIdentity } from "./overlap.js";
+import { cuts, dependents, follows, independent, lockIdentity } from "./overlap.js";
 import { Makers } from "../state/makers.js";
 import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
@@ -408,7 +408,7 @@ export class Ledger {
         for (let position: uint32 = 0; position < count; position += 1) {
             const entry = this.supports.entryAt(support, position);
             if (!cuts(this, cell, entry, at.region, touch)) continue;
-            if (this.follows(held, cell, support)) return;
+            if (follows(this, held, cell, support)) return;
             if (this.guards.at(root.position) !== 0) {
                 this.unlocked.append(root);
                 return;
@@ -420,6 +420,26 @@ export class Ledger {
         const changed = this.supports.conflicts(support, conflicts, new Id<OperationRow>(by));
         held.set(cell, changed);
         this.list(cell);
+        this.inherit(held, cell, new Id<OperationRow>(by));
+    }
+
+    // A way includes all required ancestors. Damage reaches each dependent
+    // grant in this state, before a join can replace it on just one arm.
+    private inherit(this: mut<Ledger>, held: mut<Lending>, parent: RegionId, by: OperationId): void {
+        let next = this.firsts.at(this.rootOf(parent).position);
+        while (next !== 0) {
+            const pair = next - 1;
+            next = this.nexts.at(pair);
+            const cell = new Id<Region>(this.pairs.rightAt(pair));
+            this.work += 1;
+            const id = held.get(cell);
+            if (id === null || parent.same(cell) || this.over(cell)) continue;
+            const lost = dependents(this, id, parent);
+            if (lost.count() === 0) continue;
+            const changed = this.supports.conflicts(id, lost, by);
+            held.set(cell, changed);
+            this.list(cell);
+        }
     }
 
     // A loan that begins breaks the others as if it had not waited. One that was made after it is broken now.
@@ -445,18 +465,6 @@ export class Ledger {
             this.strike(held, end, new Touch(true, true, false));
         }
         this.begun = null;
-    }
-
-    // Whether the loan in the cell came from the source of a loop that the current operation does not allow, or the source from it.
-    private follows(this: mut<Ledger>, held: Lending, cell: RegionId, support: SupportId): boolean {
-        for (let position: uint32 = 0; position < this.unlocked.count(); position += 1) {
-            const cells = this.storage.ofSlot(this.unlocked.at(position));
-            if (cells.count() !== 1) continue;
-            const source = this.supports.needs(held.get(cells.at(0)) ?? noSupport());
-            const needs = this.supports.needs(support);
-            if (this.supports.cells.contains(source, cell) || this.supports.cells.contains(needs, cells.at(0))) return true;
-        }
-        return false;
     }
 
     // A caller loan needs a retention guarantee. A direct projection of a
@@ -486,7 +494,7 @@ export class Ledger {
             if (this.supports.entry(id).status.cut !== null || this.supported(slot, id, crossings)) continue;
             lost.append(id);
         }
-        if (lost.count() === 0 || this.follows(held, cell, support)) return;
+        if (lost.count() === 0 || follows(this, held, cell, support)) return;
         if (this.guards.at(slot.position) !== 0) {
             this.unlocked.append(slot);
             return;
@@ -495,6 +503,7 @@ export class Ledger {
         const cut = this.supports.conflicts(support, lost, by);
         this.store(held, cell, cut);
         this.list(cell);
+        this.inherit(held, cell, by);
     }
 
     suspend(this: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {

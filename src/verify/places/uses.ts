@@ -42,6 +42,7 @@ export class Window implements ImplicitlyCopyable {
 // The slots that have ended on the edge that the walk looks at. They end one after the other.
 export class Endings {
     private edge: Edge | null;
+    private previous: OperationId | null;
     private round: uint32;
     // The round in which each scope was left.
     private rounds: Uint32Vector;
@@ -52,6 +53,7 @@ export class Endings {
 
     constructor() {
         this.edge = null;
+        this.previous = null;
         this.round = 0;
         this.rounds = new Uint32Vector(0xffff_ffff);
         this.scope = null;
@@ -59,10 +61,15 @@ export class Endings {
         this.active = false;
     }
 
-    leave(this: mut<Endings>, scope: ScopeId, edge: Edge): void {
+    leave(this: mut<Endings>, scope: ScopeId, edge: Edge, end: OperationId | null): void {
         const last = this.edge;
         while (this.rounds.count() <= scope.position) this.rounds.append(0);
-        if (last === null || !last.same(edge) || this.rounds.at(scope.position) === this.round) {
+        // Matched returns can visit the same edge again with a different
+        // set of ended scopes. One unwind runs strictly outwards, ending
+        // at the root, whose closing operation is absent.
+        const inner = this.previous;
+        this.previous = end;
+        if (last === null || !last.same(edge) || inner === null || (end !== null && end.position <= inner.position)) {
             this.edge = edge;
             this.round += 1;
         }
@@ -141,10 +148,9 @@ export class Search {
             if (broken(ledger, support, window) || endings.needed(ledger, support)) return true;
             let near = new IdList<Region>();
             inside(ledger, held, support, near);
-            const cells = ledger.supports.needs(support);
-            const count = ledger.supports.cells.count(cells);
-            ledger.work += 1 + count;
-            for (let position: uint32 = 0; position < count; position += 1) near.append(ledger.supports.cells.at(cells, position));
+            // Parent failures travel with the actual grant. Looking up
+            // every parent here combines incompatible paths after a join.
+            ledger.work += 1;
             for (let position: uint32 = 0; position < near.count(); position += 1) {
                 if (this.first(near.at(position))) pending.append(near.at(position));
             }
@@ -165,7 +171,7 @@ export class Search {
             const failed = broken(ledger, support, window) || endings.needed(ledger, support);
             if (failed && !explained(ledger, held, endings, support)) return next;
             inside(ledger, held, support, pending);
-            outside(ledger, held, support, pending);
+            if (failed) outside(ledger, held, support, pending);
         }
         return null;
     }

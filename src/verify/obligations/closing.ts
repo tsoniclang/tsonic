@@ -75,7 +75,7 @@ export class Closing {
         const result = givenBy(this.body, edge);
         if (this.guarded && result !== null && scope.same(rootScope())) blame.waited(ledger, held, result, edge.operation);
         if (this.hooks.count() === 0) return false;
-        blame.endings.leave(scope, edge);
+        blame.endings.leave(scope, edge, this.scopes.end(scope));
         const first: uint32 = scope.position === 0 ? 0 : this.ends.at(scope.position - 1);
         const end = this.ends.at(scope.position);
         ledger.work += end - first;
