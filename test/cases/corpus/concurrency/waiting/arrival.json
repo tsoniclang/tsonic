@@ -1,0 +1,85 @@
+{
+  "rules": [
+    {
+      "rule": "A surviving slot retains only the input loan carried on that arrival at a wait.",
+      "cases": [
+        {
+          "name": "input-only-needed-after-replacement",
+          "source": [
+            "class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; v=new View(x); } finally { await pause(); }",
+            "    return v.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        },
+        {
+          "name": "wait-after-the-finalizer",
+          "source": [
+            "class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; v=new View(x); } finally { } await pause();",
+            "    return v.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        },
+        {
+          "name": "no-later-use",
+          "source": [
+            "class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; v=new View(x); } finally { await pause(); }",
+            "    return 42;",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        },
+        {
+          "name": "read-original-after-wait",
+          "source": [
+            "class View { n:borrow<int32,x>; constructor(x:int32){this.n=x;} }",
+            "async function pause():Task<int32>{ return 42; }",
+            "export async function f(v:owned<View>, b:owned<boolean>):Task<int32>{",
+            "    const x:int32=1;",
+            "    try { if(b) return 1; } finally { await pause(); }",
+            "    return v.n;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "v:owned<View>",
+              "start": 139,
+              "end": 152,
+              "related": [
+                {
+                  "at": "await pause()",
+                  "start": 244,
+                  "end": 257
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

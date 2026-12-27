@@ -309,7 +309,7 @@ export class UseEvidence {
     }
 
     private publish(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
-        index: uint32 | null): UseRights {
+        index: uint32 | null, point: uint32 | null): UseRights {
         if (index === null) {
             const first = facts.pool.count();
             return new UseRights(new Run<Support>(first, 0), new Run<Start>(first, 0));
@@ -320,6 +320,7 @@ export class UseEvidence {
         const rows: borrow<List<Trace>> = rowAt(this.rows, index);
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             const trace: Trace = rowAt(rows, i);
+            if (point !== null && trace.point !== point) continue;
             rights.append(this.chains.publish(records, places, facts, trace));
             let link = this.chains.at(trace.root);
             while (link.child !== null) link = this.chains.at(link.child);
@@ -332,7 +333,7 @@ export class UseEvidence {
     forOperation(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
         operation: OperationId, order: uint32): UseRights {
         const rows = this.operations.lookup(operation.position, order);
-        return this.publish(records, facts, places, rows);
+        return this.publish(records, facts, places, rows, null);
     }
 
     forAction(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
@@ -350,13 +351,19 @@ export class UseEvidence {
             }
         }
         else if (is<Id<Slot>>(subject)) rows = this.actions.lookup(point, subject.position);
-        return this.publish(records, facts, places, rows);
+        return this.publish(records, facts, places, rows, null);
     }
 
     forLive(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
         operation: OperationId, slot: SlotId): UseRights {
         const rows = this.live.lookup(operation.position, slot.position);
-        return this.publish(records, facts, places, rows);
+        return this.publish(records, facts, places, rows, null);
+    }
+
+    forLiveAt(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
+        point: uint32, slot: SlotId): UseRights {
+        const rows = this.live.lookup(records.points.site(point), slot.position);
+        return this.publish(records, facts, places, rows, point);
     }
 }
 

@@ -35,13 +35,13 @@ class Stored implements ImplicitlyCopyable {
     constructor() {}
 }
 
-// It was there before the suspension `cut`, and before those in the chain `earlier`, which come before it in the text.
+// The value was present at this before point and every point of the prefix.
 class Crossing implements ImplicitlyCopyable {
-    readonly cut: OperationId;
+    readonly point: uint32;
     readonly earlier: Id<Mark>;
 
-    constructor(cut: OperationId, earlier: Id<Mark>) {
-        this.cut = cut;
+    constructor(point: uint32, earlier: Id<Mark>) {
+        this.point = point;
         this.earlier = earlier;
     }
 }
@@ -90,21 +90,21 @@ class Chains {
         return row.protect;
     }
 
-    private link(this: mut<Chains>, cut: OperationId, earlier: Id<Mark>): Id<Mark> {
+    private link(this: mut<Chains>, point: uint32, earlier: Id<Mark>): Id<Mark> {
         const next = this.rows.count();
-        const known = this.known.insert(earlier.position, cut.position, next);
-        return known === null ? this.rows.add(new Crossing(cut, earlier)) : new Id<Mark>(known);
+        const known = this.known.insert(earlier.position, point, next);
+        return known === null ? this.rows.add(new Crossing(point, earlier)) : new Id<Mark>(known);
     }
 
-    add(this: mut<Chains>, chain: Id<Mark>, cut: OperationId): Id<Mark> {
+    add(this: mut<Chains>, chain: Id<Mark>, point: uint32): Id<Mark> {
         const start = this.stored();
-        const one = this.link(cut, start);
+        const one = this.link(point, start);
         return this.join(chain, one);
     }
 
     // The suspensions of both. The later part of a chain comes first, so equal ends are found at once.
     join(this: mut<Chains>, left: Id<Mark>, right: Id<Mark>): Id<Mark> {
-        let cuts = new IdList<OperationRow>();
+        let cuts = new Uint32Vector(0xffff_ffff);
         let first = left;
         let second = right;
         const none = this.stored();
@@ -119,12 +119,12 @@ class Chains {
             const other = this.crossing(second);
             this.work += 1;
             if (one === null || other === null) throw new Error("Expected a suspension");
-            if (one.cut.position >= other.cut.position) {
-                if (other.cut.same(one.cut)) second = other.earlier;
-                cuts.append(one.cut);
+            if (one.point >= other.point) {
+                if (other.point === one.point) second = other.earlier;
+                cuts.append(one.point);
                 first = one.earlier;
             } else {
-                cuts.append(other.cut);
+                cuts.append(other.point);
                 second = other.earlier;
             }
         }
@@ -134,38 +134,60 @@ class Chains {
     }
 }
 
-// Which slots live across which suspension.
-export class Survivors {
+// Ordered chains of distinct slots. Links are one-based.
+class LiveSlots {
     private slots: IdList<Slot>;
-    // One more than the last entry of each operation, and than the entry before each one.
     private lasts: Uint32Vector;
     private links: Uint32Vector;
     private known: PairIndex;
 
-    constructor(body: Body) {
+    constructor(limit: uint32) {
         this.slots = new IdList<Slot>();
-        this.lasts = new Uint32Vector(body.rows.operations.count());
+        this.lasts = new Uint32Vector(limit);
         this.links = new Uint32Vector(0xffff_ffff);
         this.known = new PairIndex();
     }
 
-    add(this: mut<Survivors>, operation: OperationId, slot: SlotId): boolean {
-        if (this.known.insert(slot.position, operation.position, 0) !== null) return false;
-        this.lasts.extend(operation.position + 1);
-        this.links.append(this.lasts.at(operation.position));
+    add(this: mut<LiveSlots>, key: uint32, slot: SlotId): boolean {
+        if (this.known.insert(slot.position, key, 0) !== null) return false;
+        this.lasts.extend(key + 1);
+        this.links.append(this.lasts.at(key));
         this.slots.append(slot);
-        this.lasts.replace(operation.position, this.slots.count());
+        this.lasts.replace(key, this.slots.count());
         return true;
     }
 
-    // The entries of an operation form a chain that ends with zero.
-    first(operation: uint32): uint32 { return operation < this.lasts.count() ? this.lasts.at(operation) : 0; }
-    has(operation: OperationId, slot: SlotId): boolean {
-        return this.known.lookup(slot.position, operation.position) !== null;
-    }
-
+    first(key: uint32): uint32 { return key < this.lasts.count() ? this.lasts.at(key) : 0; }
+    has(key: uint32, slot: SlotId): boolean { return this.known.lookup(slot.position, key) !== null; }
     after(entry: uint32): uint32 { return this.links.at(entry - 1); }
     slot(entry: uint32): SlotId { return this.slots.at(entry - 1); }
+}
+
+// A frame saves exactly the slots needed by its own arrival. The operation
+// also exposes the union to clients that allocate space for the whole body.
+export class Survivors {
+    private arrivals: LiveSlots;
+    private operations: LiveSlots;
+
+    constructor(body: Body) {
+        this.arrivals = new LiveSlots(0xffff_ffff);
+        this.operations = new LiveSlots(body.rows.operations.count());
+    }
+
+    add(this: mut<Survivors>, point: uint32, operation: uint32, slot: SlotId): boolean {
+        if (!this.arrivals.add(point, slot)) return false;
+        this.operations.add(operation, slot);
+        return true;
+    }
+
+    has(point: uint32, slot: SlotId): boolean { return this.arrivals.has(point, slot); }
+    firstAt(point: uint32): uint32 { return this.arrivals.first(point); }
+    afterAt(entry: uint32): uint32 { return this.arrivals.after(entry); }
+    slotAt(entry: uint32): SlotId { return this.arrivals.slot(entry); }
+
+    first(operation: uint32): uint32 { return this.operations.first(operation); }
+    after(entry: uint32): uint32 { return this.operations.after(entry); }
+    slot(entry: uint32): SlotId { return this.operations.slot(entry); }
 }
 
 // Values that live across a suspension, and a suspension while the body is being closed. The rules for owners and loans
@@ -290,7 +312,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         let next: Crossing | null = last;
         while (next !== null) {
             if (this.seen.insert(slot.position, chain.position, 0) !== null) return;
-            this.survive(next.cut, slot);
+            this.survive(next.point, slot);
             this.chains.work += 1;
             chain = next.earlier;
             next = this.chains.crossing(chain);
@@ -298,12 +320,12 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     }
 
     // With a loan that stays, everything that it is made of is needed too.
-    private survive(this: mut<Suspension>, cut: OperationId, slot: SlotId): void {
+    private survive(this: mut<Suspension>, point: uint32, slot: SlotId): void {
         let pending = new IdList<Slot>();
         pending.append(slot);
         while (pending.count() !== 0) {
             const next = pending.pop();
-            if (!this.survivors.add(cut, next)) continue;
+            if (!this.survivors.add(point, this.records.points.site(point), next)) continue;
             const backing = this.suppliers.backing(next);
             if (backing !== null) pending.append(backing);
             const parts = this.suppliers.parts(next);
@@ -320,6 +342,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             const whole = this.records.evidence.span(origin);
             this.add(Misuse.plain(issueCLOSE01, site, whole));
         }
+        const point = this.recording.point;
+        if (point === null || this.records.points.site(point) !== operation.position) throw new Error("Unmatched suspension point");
         this.follow(facts);
         const count = this.held.count();
         let kept: uint32 = 0;
@@ -332,8 +356,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             }
             this.held.replace(kept, slot);
             kept += 1;
-            if (this.needed.at(slot.position) !== 0) this.survive(operation, slot);
-            facts.set(slot, this.chains.add(chain, operation));
+            if (this.needed.at(slot.position) !== 0) this.survive(point, slot);
+            facts.set(slot, this.chains.add(chain, point));
         }
         this.held.truncate(kept);
         return this.charge(operation, count, reports);

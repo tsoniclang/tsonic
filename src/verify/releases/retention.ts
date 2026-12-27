@@ -179,7 +179,7 @@ export function crossed(handover: mut<Handover>, records: Records, survivors: Su
     if (records.evidence.form().yields) return;
     for (let row: uint32 = 0; row < handover.crossings.count(); row += 1) {
         const cut = handover.crossings.cut(row);
-        if (!survivors.has(cut, handover.crossings.slot(row))) continue;
+        if (!survivors.has(handover.crossings.point(row), handover.crossings.slot(row))) continue;
         const input = handover.crossings.input(row);
         const slot = records.body.rows.pool.at(records.body.inputs, input);
         const type = records.body.rows.slots.at(slot).type;
