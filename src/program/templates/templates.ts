@@ -5,7 +5,6 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
-import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { type BodyId, DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { Run } from "../../core/storage/run.js";
@@ -24,7 +23,7 @@ import type { Span } from "../../source/span.js";
 import { Demand, demandProof } from "../applications/demand.js";
 import { contained, Groups } from "./groups.js";
 import { Expansion, Shared } from "../applications/instantiate.js";
-import { Facts, Pending } from "../applications/pending.js";
+import { direct, Facts, Pending, type Projected } from "../applications/pending.js";
 import { generic } from "../applications/translation.js";
 
 class ProofWork {
@@ -150,7 +149,7 @@ export class Proof {
                 work.operands.made(headers, group, id, sources.at(id).rows());
             }
             const varied = open && bodies !== null && varies(headers.types(), bodies, this.shared.constants, first);
-            work.pending.add(closures, move(bodies));
+            work.pending.add(closures, direct(move(bodies)));
             if (varied) work.pending.varied.replace(i, 1);
             if (open) {
                 const constants = new Run<Constant>(first, this.shared.constants.count() - first);
@@ -297,10 +296,10 @@ export class Templates {
     }
 
     body(this: mut<Templates>, headers: mut<Headers>, demand: mut<Demand>, index: uint32, output: mut<Arena<Constant>>,
-        reports: mut<Reports>): List<Body> | null {
+        reports: mut<Reports>): Projected | null {
         const key = demand.key(index);
         const id = key.declaration;
-        if (!generic(demand.bindings, headers, id)) return this.sources.translate(headers, demand, id, output, reports);
+        if (!generic(demand.bindings, headers, id)) return direct(this.sources.translate(headers, demand, id, output, reports));
         if (!this.require(demand.bindings, headers, id, reports)) return null;
         const proof = this.at(id);
         let expansion = new Expansion(proof.template(id), proof.shared, demand.requested(index));

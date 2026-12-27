@@ -24,7 +24,7 @@ import { Bonds } from "../templates/bonds.js";
 import { Demand } from "../applications/demand.js";
 import { contained, Groups } from "../templates/groups.js";
 import { ProgramRows } from "../rows/program.js";
-import { Facts, Pending } from "../applications/pending.js";
+import { direct, Facts, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
 import { Templates } from "../templates/templates.js";
 
@@ -105,7 +105,7 @@ export class Bodies {
         const arrows = demand.arrows.count();
         const body = source.translate(headers, demand, rows.constants, reports);
         if (body === null) return false;
-        this.pending.add(arrows, move(body));
+        this.pending.add(arrows, direct(move(body)));
         return true;
     }
 
@@ -192,7 +192,7 @@ export class Bodies {
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 
     operand(this: mut<Bodies>, first: uint32, group: owned<List<Body>>): void {
-        this.pending.add(first, move(group));
+        this.pending.add(first, direct(move(group)));
     }
 
     // Failure aborts compilation. Only a successful group may pass this queue to another request.

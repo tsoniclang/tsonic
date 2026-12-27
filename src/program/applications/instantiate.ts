@@ -1,3 +1,6 @@
+import { Ways } from "../../core/bodies/ways.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { Projected } from "./pending.js";
 import { answerKey } from "../projection/answers.js";
 import type { IdList } from "../../base/identity/list.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -321,6 +324,23 @@ class Application implements ImplicitlyCopyable {
 }
 
 // The function and its arrows for one application.
+// The selected part may borrow the shared template or be a projection
+// owned by this expansion. Keep only its small Ways rows until verification.
+function selectedWays(part: Part): List<Ways> {
+    let result = createList<Ways>();
+    for (let i: uint32 = 0; i < part.count(); i += 1) {
+        const from = part.ways(i);
+        let ways = new Ways();
+        for (let j: uint32 = 0; j < from.count(); j += 1) {
+            const id = new Id<OperationRow>(j);
+            if (from.reached(id)) ways.add(from.fails(id), from.completes(id), from.exit(id));
+            else ways.skip();
+        }
+        appendRow(result, move(ways));
+    }
+    return move(result);
+}
+
 export class Expansion {
     private readonly template: borrow<Template, template>;
     private readonly shared: borrow<Shared, shared>;
@@ -358,7 +378,7 @@ export class Expansion {
     }
 
     build(this: mut<Expansion>, headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
-        reports: mut<Reports>): List<Body> | null {
+        reports: mut<Reports>): Projected | null {
         let map = this.reach(headers, key, demand, reports);
         if (map === null) return null;
         const filling = new Filling(this.part(), this.shared, this.site);
@@ -369,6 +389,7 @@ export class Expansion {
         }
         if (reports.stopped()) return null;
         filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
-        return filling.bodies(headers, demand, map, reports);
+        const bodies = filling.bodies(headers, demand, map, reports);
+        return bodies === null ? null : new Projected(move(bodies), selectedWays(this.part()));
     }
 }
