@@ -1,6 +1,6 @@
 # 5. Tasks, sequences and threads
 
-Use P0 “Where targets may differ”, “Results” and the suspension rows with P24 state and frames.
+Use P0 “Where targets may differ”, “Results” and the suspension rows with P24 frames and guards.
 
 ## 1. Files
 
@@ -70,7 +70,7 @@ Use Node handle lifetime and P0 “Background, entry” including listener, stat
 
 ## 6. Closing
 
-**JS_ASYNC01.** “Await this task, hand it on, or call it as a statement to run it in the background.” Use P24 `state` at the exact action. Report Known ordinary task loss at the disposal site, including a field, overwritten owner, detached element or lost result. Relate creation if in the same source. Use the actual route, Waiting and closing context. Read `arrival` after a jump. A clean active close is still closing.
+**JS_ASYNC01.** “Await this task, hand it on, or call it as a statement to run it in the background.” Read the action guard and live parts. Report certain ordinary task loss at the disposal site, including a field, overwritten owner, detached element or lost result. Relate creation if in the same source. Use the actual route, Waiting and closing context. Read `arrival` after a jump. A clean active close is still closing.
 
 For `const t = start(); if (p) return; await t` the ordinary return is refused. On a throw, on active close and on statically unknown disposal observe without joining or cancelling. In `async function* g(){ const t=start(); yield 1; await t }` clean close at yield takes this observation path. A later ordinary loss after a jump out of that close again uses the ordinary rule.
 
@@ -78,7 +78,7 @@ Attach a consuming fulfillment handler only to the abandoned owner. Release a la
 
 **JS_ASYNC02.** “Promise resolution would unwrap this value. Put it in a record before returning or yielding it.” Refuse a known task or callable `then` at affected returns, yields or provider results. Test the actual JS shape. A free function or `$mN` is safe. Opaque external shapes use native resolution.
 
-**Unstarted async producer.** Generate `guardInputs` only if `Start.closed` can owe input work. Otherwise keep the native generator byte for byte, with no added adapter, branch, helper or request. Keep guarded inputs outside the lazy body. Moves and calls transfer that same guard. Read `inputEnd` and `progress` at the action. `BeforeFirst` uses the unopened end, `Requested` the iterator and `Unknown` the actual producer state. `NotProducer` takes no producer path.
+**Unstarted async producer.** Generate `guardInputs` only if `Start.closed` can owe input work. Otherwise keep the native generator byte for byte, with no added adapter, branch, helper or request. Keep guarded inputs outside the lazy body. Moves and calls transfer that same guard. The producer handles a single close. Its guard ends unopened inputs or delegates to the started iterator.
 
 On unread loss mark closed, detach each duty before its checked end and execute synchronously on the owner thread, even on throw. Follow `FailedEnd` to the last error. `returnIterator` invokes the guard’s private synchronous end so failure propagates directly. Public return resolves done or rejects the last end error. The guard needs no optional throw method. Later closes have no work. First next instead transfers inputs once before entering the body. Forward every request to that same native iterator and preserve its queue.
 
@@ -90,7 +90,7 @@ Protect native yield only where close needs a distinct path. A normal next or in
 
 ## 8. Async sequences
 
-For waiting Produce use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Read the active `iterator` from P24 state. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
+For waiting Produce use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Advance source for the iterator. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
 
 For this native async iterator action only, if the body and close both fail, bind the body error to the failure route's error slot. On break or return use the close error. Keep later cleanup, loss of any pending result and the destination. A subsequent failure has its own route. Even with explicit iteration keep this same precedence.
 

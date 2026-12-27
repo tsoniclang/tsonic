@@ -1,6 +1,6 @@
 # 3. Loans and releases
 
-Read P0 “Slots and places”, “Control, releases and failure” and “Verified bodies” through P24 state, structure and control. Choose JS syntax and storage here.
+Read P0 “Slots and places”, “Control, releases and failure” and “Verified bodies” through P24 structure and control. Choose JS syntax and storage here.
 
 ## 1. Files
 
@@ -93,7 +93,7 @@ Read the supplied start by site and active waiting and closing contexts. Use `st
 | Suspend | frame of [part 5](05-tasks-and-threads.md#3-where-a-frame-lies) |
 | FailedEnd | catch for that action in the still current context |
 
-Use P24 `project(body, retained)` with no extra retention for GC. Pass additional physical needs by type, place, remaining set or action id. Read work and possible failure at original ids. Follow `then`, selected arms and `FailedEnd`. Keep destination, uses, consumption and `Install` even without emitted ends. Use `state(start, action, place)` before the action or at entry with null. Marks describe possibilities only.
+Use P24 `project(body, retained)` with no extra retention for GC. Pass additional physical needs by type, place, remaining set or action id. Read work and possible failure at original ids. Follow `then`, selected arms and `FailedEnd`. Keep destination, uses, consumption and `Install` even without emitted ends. Use the guard on RunEnd, LiveParts on EndRemaining and replaced(start) at a write.
 
 | Work | Native form |
 | --- | --- |
@@ -111,7 +111,7 @@ Whole invokes the supplied cleanup once. Fields with ReverseAcquisition read the
 
 Use P0 “Which releases can fail”. A nonthrowing `end(slot)` or `end(place)` can omit a catch for that occupant. A present null closure has no environment. A present closure names its proved environment. Absent proof keeps the full effect. NeverFails permits a direct call. ReleaseFailureOnly still needs the cleanup escape. WrittenFailurePossible preserves direct and cleanup paths at their respective cuts.
 
-Use nested finally when it implements the actions. Share code only for matching bindings, changes, marks and continuations. Otherwise keep the current error and a selector for the given suffix. On failure continue at `FailedEnd` after consumption with closing intact. Finish a detached range from its saved cursor. Keep the last error.
+Use nested finally when it implements the actions. Share code only for matching bindings, changes and continuations. Otherwise keep the current error and a selector for the given suffix. On failure continue at `FailedEnd` after consumption with closing intact. Finish a detached range from its saved cursor. Keep the last error.
 
 For `try { return file } finally { work() }` keep the owned result pending. A handled error inside work preserves it. An escaping error can lead to Lose. Protect that end in turn with its own failure answer. Preserve the displaced payload up to the exact loss boundary in P0 “A result that nobody gets”. [Part 4](04-functions.md#8-control-flow) maps destinations. The only special collision is P0 asynchronous iteration.
 ## 9. Deep structures

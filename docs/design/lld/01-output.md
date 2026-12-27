@@ -482,7 +482,7 @@ For `class Folder { children: Folder[]; }` in a public result with ordinary fiel
 | --- | --- |
 | `createOptions(worker)` | native bindings and worker profile. Test mode retains checks for acknowledged accesses. |
 | `createChoices()`, `selectEntry(choices, entry)`, `selectName(choices, root, name)` | collect the caller’s ordered choices |
-| `prepareJavaScript(program, choices)` | call P24 `select(program, choices)` once. Retain its immutable selection or return the first `SelectionIssue` with position and reason |
+| `prepareJavaScript(program, choices)` | call P24 `select(program, choices)` once. JavaScriptPreparation contains the request or the first issue with position and reason. The other field is null. The internal union tag stays private. |
 | `externals(request)` | ordered application positions including repeated rules ids, origin and native arity |
 | `linkFunction(options, id, form, specifier, access, name)` | adds a link |
 | `linkStatic(options, name)` | the function of the last link is a static one with this name, and the link names its class |
