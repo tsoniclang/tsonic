@@ -115,8 +115,8 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | Foreign errors may have lone surrogates. | capture at P0 delivery, including rejecting await | runtime/library |
 | **The letters depend on the version of Node.** | emit the native case methods and require Unicode 17.0 in the platform tests | `emit/values/text`, `test/runtime/text/letters.test.mjs` |
 | **`import()` calls a function with the name `then`.** | an export with this name is refused | `selection/exports` |
-| **A `RegExp` keeps a place inside.** | it is set before each search | `runtime/pattern` |
-| **The native stack ends.** The specification promises that a chain of values of any length is released. | the release of a type that can own another value of its type is a loop with a list of pending work | `emit/releases/unwind`, `runtime/release` |
+| **A `RegExp` keeps a place inside.** | it is set before each search | `runtime/text/pattern.mjs` |
+| **The native stack ends.** The specification promises that a chain of values of any length is released. | the release of a type that can own another value of its type is a loop with a list of pending work | `emit/releases/unwind`, `runtime/release.mjs` |
 | **An error names places of the output.** | each module has a source map, and the start file switches them on | `printer/mapping`, `project/start` |
 
 ## 5. Limits and refusals

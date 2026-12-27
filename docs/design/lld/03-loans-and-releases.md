@@ -27,7 +27,7 @@ Read P0 “Slots and places”, “Control, releases and failure” and “Verif
 
 `Own` passes the prepared value. `Read` passes the stable value or reference. Keep its backing in the caller where the support outlives that value. A direct read of a scalar can use its bits while the underlying right remains live. Never turn an owning or change access into a read.
 
-`Change` passes a base and key at each internal or exported Tsonic call. At a foreign boundary [part 6](06-libraries.md#values-of-a-native-file) can adapt a contents-only view. The same convention works on a method, a returned location and a callback without discovering connections among callers. Within a body use the place expression directly.
+`Change` passes a base and key at each internal or exported Tsonic call. A slice descriptor does not lend a replaceable slot (part 2 §6). At a foreign boundary [part 6](06-libraries.md#values-of-a-native-file) can adapt a contents-only view. The same convention works on a method, a returned location and a callback without discovering connections among callers. Within a body use the place expression directly.
 
     function raise(base, key) { base[key] = base[key] + 1 | 0; }
     raise(pixel, "red");
@@ -128,7 +128,7 @@ Use the P24 ownership group even for plain members. Read Finish, Visible, hook a
     }
     function step_Next(value, work) { if (value !== null) step_Node(value, work); }
 
-`unwind` is in `runtime/release`:
+The loop in `runtime/release.mjs` runs each step.
 
     export function unwind(step, value) {
         const work = [];
