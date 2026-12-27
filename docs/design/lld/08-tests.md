@@ -119,7 +119,9 @@ integer precision, signed zero, Unicode and special number spellings in
 the test transport. A crash, missing answer or failed build fails that
 case. Never retry with a changed expected result. Exercise `everyOutput`
 with `emit(program, positions)`, `single` and `check` for all additional
-library roots. Compile against the real references.
+library roots. If two closed entries share a public name, selection
+must still refuse the repeated name. Exercise each entry separately by
+id in that case. Never drop the group. Compile against the real references.
 
 Fail pending cases, wrong outcomes and internal failures. Use shared
 fixtures, integrated witness, handbook, whole projects and generated cases.
@@ -127,6 +129,11 @@ Record inputs, compiler, host and result. Compile the same CLR client
 for `export function f(){return {n:1}}` after adding an earlier unrelated
 export. Require unchanged names. Include aliases, module clashes,
 closed applications, anonymous types and manifest collision extensions.
+
+For a failed constructor compare live native storage before and after
+the call. Collect and wait for fault finalizers at both measurements.
+An unreachable message may still hold a claim. A partially installed
+field has no such finalizer and must already have been released.
 
 ## 4. Native runs
 

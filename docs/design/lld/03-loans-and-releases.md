@@ -164,6 +164,15 @@ Declare a single binding as `ref` or `ref readonly` at its definition when it do
   requires exactly that installation. An early incoming failure leaves x
   intact. A failing old end still exposes the new x to the handler.
 
+A synchronous return may give the protected result slot to the adjacent
+producer of an owned union. Only FirstStore has no old occupant to lose.
+Require the same closed type, a whole temporary taken once, the placement
+grant at that take and no intervening work. Install at the producer's
+success and omit the temporary and its storage end. The result still
+belongs to the callee until the checked return. Failure before installation
+creates no result. Failure during cleanup follows the loss route once.
+Keep the temporary in every other case.
+
 ## 7. Releases
 
 Use part 0, Control, releases and failure and part 24, Structure.
@@ -191,10 +200,15 @@ with storage needs by type, place, remaining set or action, including
 undelivered results. Protect each returned [first,after) and its exits.
 Use its cases by complete answer even for empty work. Index native
 labels by body, start and bound context. Emit Possible routes only.
-Keep each transfer when the region has no local action. It needs no CLR
-selector or finally. A failed operation uses the enclosing CLR handler
-directly when its failed edge emits no local statements. Otherwise put
-the edge's work in its guard in the supplied order.
+A region owns a native selector and finally only if a case has a local
+action. Decide that before scope entry. A break and a continue can both
+have empty work and still require different jumps. Keep the flags and
+destination of each start even without a selector.
+A failed operation may unwind directly to the enclosing CLR handler
+only when its checked failed edge needs no local instructions. Otherwise
+guard the operation and run those instructions once on failure, in
+order, before propagation. This includes flag or selector writes even
+when no owner ends. Neither success nor a jump enters this guard.
 Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck and NoSuchOutcome
 exclude execution. A missing start or uncovered arrival is a compiler defect.
 

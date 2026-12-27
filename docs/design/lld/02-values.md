@@ -418,6 +418,8 @@ clears detached ranges before ending the source.
 Read `nesting(verified,reads).at({operation,order})` as in part 24, Files.
 Request once per body. Use Ordered for left-to-right value reads and Late
 for delayed or mixed reads. Nest a consecutive suffix with `here`.
+Only a use of the whole slot qualifies, whether named directly or as
+the root of a whole place. A destination write is never a read.
 Use `original` independently for the indicated implicit copy via the
 supplied forwarding path. Keep all checks, conversions and physical ends.
 Without that answer `read(copy(x))` uses `Read(in tmp)`. A Borrow takes
@@ -431,6 +433,10 @@ and ends the copied handle once. Require adjacent copy and take, a live
 list element, no owned payload parts, effects, other uses or hooks.
 Keep the bounds check and the original evaluation point. This removes
 an unobservable retain and release pair. It grants no new loan.
+The element must keep the payload alive through the read. A chain of
+plain assignments into the result and a release in the return's finally
+preserve that condition. A change of the value, a user branch, a possible
+failure in the accessor or another end prevents the reduction.
 
 ## 11. Constants
 
