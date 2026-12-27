@@ -338,3 +338,12 @@ export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.deepEqual(loaded.map(match => match[2]), ["1", "2", "3"]);
     assert.ok(text.includes("(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
 });
+
+test("a narrowed absence widens to a reading input with a different payload", async () => {
+    const { shared } = await import("../support/adapter.mjs");
+    const { readCases } = await shared("read.mjs");
+    const [row] = await readCases(["loans/choices/null-loans:lend-the-absent-member-of-another-optional"]);
+    const { project, diagnostic } = emit(row.content.source.join("\n"));
+    assert.equal(diagnostic, null);
+    assert.match(project.files.map(file => file.text).join("\n"), / = None;/);
+});

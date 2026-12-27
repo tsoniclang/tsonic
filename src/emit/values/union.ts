@@ -27,27 +27,30 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
-    return widened(tree, frame, program, row, value, mode.read());
+    if (mode.read()) return widened(tree, frame, program, row, value);
+    if (row.from.same(row.to)) return new Assign(result, value);
+    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, false));
+    const arm = onlyArm(program, row.to);
+    if (arm !== null && !row.from.same(arm)) return null;
+    return new Assign(result, pack(tree, new Forms(program, frame.layout), row.to, row.from, value));
 }
 
-export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Widen, value: Id<Expression>, read: boolean): Assign | null {
+export function widened(tree: mut<Tree>, frame: Frame, program: Program, row: Widen, value: Id<Expression>): Assign | null {
     const result = frame.name(row.result);
+    if (absence(program, row.from)) return new Assign(result, tree.expressions.add(new Optional(null)));
     const arm = onlyArm(program, row.to);
     if (row.from.same(row.to)) return new Assign(result, value);
-    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, read));
+    if (program.types.kind(row.from).same(kindUnion)) return new Assign(result, remap(tree, program, row, value, true));
     if (arm !== null && !row.from.same(arm)) return null;
-    if (read) {
-        let loan = value;
-        if (pointer(program, row.from, readPassing, frame.layout)) {
-            const raw = tree.expressions.add(new Method(value, "cast_mut"));
-            const address = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
-            loan = tree.expressions.add(new VerifiedAccess(address));
-        }
-        if (arm === null) loan = invoke(tree, loanArm(row.to, row.from), loan);
-        if (nullable(program, row.to)) loan = tree.expressions.add(new Optional(loan));
-        return new Assign(result, loan);
+    let loan = value;
+    if (pointer(program, row.from, readPassing, frame.layout)) {
+        const raw = tree.expressions.add(new Method(value, "cast_mut"));
+        const address = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
+        loan = tree.expressions.add(new VerifiedAccess(address));
     }
-    return new Assign(result, pack(tree, new Forms(program, frame.layout), row.to, row.from, value));
+    if (arm === null) loan = invoke(tree, loanArm(row.to, row.from), loan);
+    if (nullable(program, row.to)) loan = tree.expressions.add(new Optional(loan));
+    return new Assign(result, loan);
 }
 
 export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Test): Assign | null {

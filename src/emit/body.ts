@@ -138,7 +138,7 @@ export class Writer {
             if (!is<Assign>(address)) return internal("reading address", siteOf(program, code.body.rows.operations.at(id).origin));
             const from = code.body.rows.places.at(op.place).type;
             const to = code.body.rows.slots.at(loan.result).type;
-            const action = from.same(to) ? address : widened(tree, this.frame, program, new Widen(loan.result, from, to, op.result), address.value, true);
+            const action = from.same(to) ? address : widened(tree, this.frame, program, new Widen(loan.result, from, to, op.result), address.value);
             const end = action === null ? null : this.ending.write(tree, program, code, id, action);
             if (end === null) return internal("reading input", siteOf(program, code.body.rows.operations.at(id).origin));
             out.append(tree.addStatement(end));
