@@ -19,7 +19,7 @@ import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
-import { Selection } from "../../../src/program/targets/selection/selection.js";
+import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
@@ -195,13 +195,20 @@ export function outsideGives(program: Program, type: uint32): boolean {
     return outside.gives(new Id<TypeRow>(type));
 }
 
-export function selectedEntries(program: Program): Selection {
-    let entries = createList<Entry>();
-    for (let i: uint32 = 0; i < program.entries(); i += 1) appendRow(entries, program.entry(i));
-    return new Selection(program, move(entries));
+export function selectedEntries(program: Program): Selection | null {
+    let choices = createList<Choice>();
+    if (program.main === null) {
+        for (let i: uint32 = 0; i < program.entries(); i += 1) appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
+    }
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        if (program.main === null && program.entries() === 0 && selected.reason === "NoLibraryEntry") return null;
+        throw new Error(selected.reason);
+    }
+    return move(selected);
 }
 
-export function owners(program: Program): SharedOwners { return new SharedOwners(program, selectedEntries(program)); }
+export function owners(program: Program, selected: Selection): SharedOwners { return new SharedOwners(program, selected); }
 export function cross(owners: SharedOwners, type: uint32): boolean { return owners.cross(new Id<TypeRow>(type)); }
 
 // No type has something of the platform.
