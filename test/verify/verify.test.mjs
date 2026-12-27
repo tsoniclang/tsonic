@@ -404,17 +404,70 @@ test("an error that a handler catches does not leave the function", () => {
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, false, false, true, true, true, false]);
 });
 
-test("many edges into one finalizer, and many finalizers around one edge, cost little", () => {
+test("many edges into one finalizer stay within the work bound", () => {
     const most = 400_000, wide = guards(1, "input");
-    assert.equal(check({ slots: wide.slots, scopes: 5, operations: [wide.guard({ body: count(1000, () => wide.fail(1)), last: [wide.fail(0)] })] }, instances, most).stopped, false);
+    const region = wide.guard({ body: count(1000, () => wide.fail(1)), last: [wide.fail(0)] });
+    assert.equal(check({ slots: wide.slots, scopes: region.mark + 1, operations: [region] }, instances, most).stopped, false);
+});
+
+test("nested finalizers preserve each distinct transfer within the work bound", () => {
     const nest = (depth, last) => {
         const it = guards(1, "input");
         let body = [it.fail(1)];
         for (let level = 0; level < depth; level += 1) body = [it.guard({ body, last: last(it) })];
-        return it.run(...body, { kind: "return" }).stopped;
+        const program = { slots: it.slots, scopes: body[0].mark + 1, operations: [...body, { kind: "return" }] };
+        return check(program, instances, 400_000).stopped;
     };
     assert.equal(nest(60, it => [it.fail(0)]), false);
     assert.equal(nest(60, it => [it.fail(1)]), false);
+});
+
+// Three fields have hooks, as does the whole receiver. The input ends once on either path.
+function constructorPaths(make) {
+    const it = guards(4);
+    it.add("input", 1);
+    const fill = field => {
+        const [call, value] = it.make(1);
+        return [call, { kind: "write", to: [0, field], value }];
+    };
+    const region = make(it, fill), operations = [{ kind: "begin", to: 0 }, region];
+    const seen = {};
+    compare({ building: true, slots: it.slots, scopes: region.mark + 1, operations }, seen, "shared constructor exit");
+    assert.equal(seen.accepted, 1);
+}
+
+test("an inner throw ends the input once and only the fields that arrived", () => {
+    // Fail before b or fill b, then enter the same inner finalizer. End c, then b only if it arrived.
+    constructorPaths(({ guard, fail, throws }, fill) => {
+        const inner = guard({ body: [{ kind: "return" }], last: [...fill(2), ...throws()] });
+        return guard({ body: [fail(1), ...fill(1)], last: [inner] });
+    });
+});
+
+test("a shared finalizer distinguishes an occupied replacement from a first arrival", () => {
+    // On success b precedes c and the second b displaces its old value. On failure c precedes b.
+    constructorPaths(({ guard, fail, throws }, fill) => {
+        const inner = guard({ body: [{ kind: "return" }], last: [...fill(2), ...fill(1), ...throws()] });
+        return guard({ body: [fail(1), ...fill(1)], last: [inner] });
+    });
+});
+
+test("a displaced transfer still ends the whole receiver when the last field arrives", () => {
+    // Failure before a leaves c and b. Success completes the receiver when the outer finalizer fills c.
+    constructorPaths(({ guard, fail, throws }, fill) => {
+        const inner = guard({ body: [fail(1), ...fill(0)], last: throws() });
+        return guard({ body: [...fill(1), inner], last: fill(2) });
+    });
+});
+
+test("a failure resumed through an inner finalizer displaces only a pending result", () => {
+    const it = guards(1);
+    it.add("input", 1);
+    const inner = it.guard({ body: it.throws(), last: [it.fail(0)] });
+    const outer = it.guard({ body: [it.fail(1), ...it.give()], last: [inner] });
+    const seen = {};
+    compare({ slots: it.slots, scopes: outer.mark + 1, operations: [outer] }, seen, "resumed failure");
+    assert.equal(seen.accepted, 1);
 });
 
 test("a captured value is whole when the closure ends", () => {

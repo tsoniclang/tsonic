@@ -27,7 +27,7 @@ import type { Course } from "../effects/course.js";
 import { readPlace } from "../effects/outcome.js";
 import { dutyNothing } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
-import { hole, setState, settle, stateOf, usual } from "../obligations/holdings.js";
+import { hole, setState, settle, stateOf, mergedHolding } from "../obligations/holdings.js";
 import { Known, rouse } from "../obligations/known.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "../places/journal.js";
 import { Escapes } from "../effects/escapes.js";
@@ -38,8 +38,8 @@ import { abandoning, contribution, replaced, replacedPart, Request } from "../re
 import { givenBy } from "../state/returns.js";
 import type { Rule } from "../effects/rule.js";
 import { Standing } from "../releases/standing.js";
-import { empty, full, incomplete, joined, lesser, maybe, present, type State, unfinished, whole } from "../state/state.js";
-import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "../state/subjects.js";
+import { empty, full, incomplete, lesser, maybe, present, type State, unfinished, whole } from "../state/state.js";
+import { FieldSubject, type Subject, type SubjectId, type Target } from "../state/subjects.js";
 import { delivered, enclosed, keepCaptures, listed, stored } from "../obligations/unfinished.js";
 import type { Departing } from "../effects/waiting.js";
 
@@ -404,7 +404,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (!this.charge(this.records.subjects.parts(subject) + this.known.count(), operation, reports)) return false;
         if (!whole(before)) {
             if (!acquire(this.records, held, subject, operation, reports)) return false;
-            if (this.recorded(subject)) this.records.note(new Fill(subject, operation, before));
+            if (this.recorded(subject) && !is<Write>(this.body.row(operation).operation)) {
+                this.records.note(new Fill(subject, operation, before));
+            }
         }
         setState(this.records.subjects, held, subject, full());
         settle(this.records.subjects, held, subject);
@@ -446,7 +448,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (own === null) return false;
         const releases = this.records.lists.append(waited, own);
         // Every reached exit has an answer, including zero-work and empty exits.
-        this.records.note(new Departure(scope, edge, releases));
+        this.records.note(new Departure(scope, edge, releases, held.logged(), waited));
         this.spill(scope, edge, releases);
         return true;
     }
@@ -537,7 +539,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             this.records.recording = kept;
             this.records.returns.lose(edge.operation);
         }
-        if (!own.same(noReleases())) this.records.note(new Departure(scope, edge, own));
+        if (!own.same(noReleases())) this.records.note(new Departure(scope, edge, own, null, own));
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);
         return true;
@@ -584,9 +586,6 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     rewind(this: mut<Ownership>, mark: uint32): void { this.records.rewind(mark); }
 
     merge(this: mut<Ownership>, key: SubjectId, left: Id<State> | null, right: Id<State> | null): Id<State> | null {
-        if (is<ArrivalSubject>(this.records.subjects.at(key))) return left === null ? right : left;
-        const normal = usual(this.records.subjects, key);
-        const state = joined(left === null ? normal : left, right === null ? normal : right);
-        return state.same(normal) ? null : state;
+        return mergedHolding(this.records.subjects, key, left, right);
     }
 }

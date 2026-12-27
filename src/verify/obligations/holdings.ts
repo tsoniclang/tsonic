@@ -2,12 +2,19 @@ import { IdList } from "../../base/identity/list.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import type { Holdings } from "../places/records.js";
 import { type Duty, dutyNothing } from "../state/evidence.js";
-import { empty, full, lenient, settled, type StateId, whole } from "../state/state.js";
-import { FieldSubject, type Subject, type SubjectId, type Subjects } from "../state/subjects.js";
+import { empty, full, joined, lenient, settled, type StateId, whole } from "../state/state.js";
+import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Subjects } from "../state/subjects.js";
 
 // Without a row a slot is empty and a field is full. A row never says the same.
 export function usual(subjects: Subjects, subject: SubjectId): StateId {
     return is<FieldSubject>(subjects.at(subject)) ? full() : empty();
+}
+
+export function mergedHolding(subjects: Subjects, key: SubjectId, left: StateId | null, right: StateId | null): StateId | null {
+    if (is<ArrivalSubject>(subjects.at(key))) return left === null ? right : left;
+    const normal = usual(subjects, key);
+    const state = joined(left === null ? normal : left, right === null ? normal : right);
+    return state.same(normal) ? null : state;
 }
 
 export function stateOf(subjects: Subjects, held: Holdings, subject: SubjectId): StateId {

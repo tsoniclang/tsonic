@@ -60,7 +60,14 @@ export class Departure implements ImplicitlyCopyable {
     readonly edge: Edge;
     readonly releases: ListId;
 
-    constructor(scope: ScopeId, edge: Edge, releases: ListId) {
+    // A regular crossing observes the holdings at this log position. A
+    // separate loss after a failing end has no ordinary crossing of its own.
+    readonly log: uint32 | null;
+    readonly waited: ListId;
+
+    constructor(scope: ScopeId, edge: Edge, releases: ListId, log: uint32 | null, waited: ListId) {
+        this.log = log;
+        this.waited = waited;
         this.scope = scope;
         this.edge = edge;
         this.releases = releases;

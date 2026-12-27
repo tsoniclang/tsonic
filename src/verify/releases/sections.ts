@@ -8,54 +8,91 @@ import type { SlotId } from "../../core/storage/slot.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Run } from "../../core/storage/run.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Departure, Replacement } from "../places/journal.js";
 import { type ListId, noReleases } from "../places/lists.js";
-import type { Records } from "../places/records.js";
+import type { Holdings, Records } from "../places/records.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import type { Routes } from "./routes.js";
+
+import type { Reports } from "../../diagnostics/reports.js";
+import { Facts as FlowFacts } from "../../flow/facts.js";
+import { mergedHolding } from "../obligations/holdings.js";
+import type { Subject } from "../state/subjects.js";
+import { joined, type State, unsure } from "../state/state.js";
+import { Standing } from "./standing.js";
+import { admitted, Request } from "./release.js";
+
+// A local departure can run under several callers. Only if they owe
+// different work do we need the union of their holdings in this scope.
+class Crossing {
+    private held: FlowFacts<Subject, State>;
+    private seen: PairIndex;
+    private waited: ListId;
+    private fresh: boolean;
+    readonly point: uint32;
+    readonly index: uint32;
+
+    constructor(point: uint32, index: uint32) {
+        this.point = point;
+        this.index = index;
+        this.held = new FlowFacts<Subject, State>();
+        this.seen = new PairIndex();
+        this.waited = noReleases();
+        this.fresh = true;
+    }
+
+    observe(this: mut<Crossing>, records: mut<Records>, held: Holdings, row: Departure, call: mut<Request>): boolean {
+        const count = records.scopes.ownerCount(row.scope);
+        if (!admitted(records, count + records.subjects.scopeParts(row.scope), call)) return false;
+        let open = new IdList<Subject>();
+        for (let i: uint32 = 0; i < count; i += 1) open.append(records.scopes.owner(row.scope, i));
+        while (open.count() !== 0) {
+            const key = open.pop();
+            const value = held.get(key);
+            const next = this.fresh ? value : mergedHolding(records.subjects, key, this.held.get(key), value);
+            this.held.set(key, next);
+            let child = records.subjects.firstBelow(key);
+            while (child !== null) {
+                open.append(child);
+                child = records.subjects.next(child);
+            }
+        }
+        // Pending results have already left the holdings. Their individual
+        // presence guards select the displaced payload on this invocation.
+        if (!row.waited.same(noReleases()) && this.seen.insert(row.waited.position, 0, 1) === null) {
+            this.waited = records.lists.append(row.waited, this.waited);
+        }
+        this.fresh = false;
+        return true;
+    }
+
+    plan(records: mut<Records>, standing: mut<Standing>, input: mut<Holdings>, call: mut<Request>): ListId | null {
+        input.undo(0);
+        for (let i: uint32 = 0; i < this.held.count(); i += 1) {
+            const key = this.held.keyAt(i);
+            input.set(key, this.held.get(key));
+        }
+        const list = standing.departing(records, input, call);
+        return list === null ? null : records.lists.append(this.waited, list);
+    }
+}
 
 export class WorkAt {
     private exits: List<Departure>;
     private previous: Uint32Vector;
     private heads: Uint32Vector;
     private replacements: PairIndex;
+    private stores: List<Replacement>;
     private failures: PairIndex;
 
-    constructor(records: Records) {
-        const points: borrow<Points> = records.points;
+    constructor(points: Points) {
         this.heads = zeros(points.count());
         this.previous = new Uint32Vector(0xffff_ffff);
         this.exits = createList<Departure>();
         this.replacements = new PairIndex();
+        this.stores = createList<Replacement>();
         this.failures = new PairIndex();
-        let local = new PairIndex();
-        let crossed = new PairIndex();
-        for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
-            const row = records.journal.at(i);
-            if (!is<Departure>(row) && !is<Replacement>(row)) continue;
-            const point = records.journal.pointAt(i);
-            if (is<Departure>(row)) {
-                // A local finalizer can be visited once per enclosing caller.
-                // The same scope and interned list denote one local exit.
-                // A distinct loss at this boundary is still separate work.
-                const next = rowCount(this.exits);
-                const at = local.insert(point, row.scope.position, next) ?? next;
-                if (crossed.insert(at, row.releases.position, 1) !== null) continue;
-                // A caller with no pending value still crosses the scope.
-                // Keep the work at that crossing, before outer scopes.
-                if (at !== next) {
-                    if (row.releases.same(noReleases())) continue;
-                    if (rowAt(this.exits, at).releases.same(noReleases())) {
-                        exchangeRow(this.exits, at, row);
-                        continue;
-                    }
-                }
-                this.previous.append(this.heads.at(point));
-                appendRow(this.exits, row);
-                this.heads.replace(point, rowCount(this.exits));
-            } else this.replacements.insert(point, 0, i);
-        }
         for (let i: uint32 = 0; i < points.count(); i += 1) {
             if (points.phase(i) !== failedEnd) continue;
             const from = points.from(points.predecessor(i, 0));
@@ -63,15 +100,101 @@ export class WorkAt {
         }
     }
 
+    collect(this: mut<WorkAt>, records: mut<Records>, held: mut<Holdings>, reports: mut<Reports>): boolean {
+        let local = new PairIndex();
+        let losses = new PairIndex();
+        let shared = new PairIndex();
+        let groups = createList<Crossing>();
+        for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
+            const row = records.journal.at(i);
+            if (!is<Departure>(row) && !is<Replacement>(row)) continue;
+            const point = records.journal.pointAt(i);
+            if (is<Replacement>(row)) {
+                this.store(records, point, row);
+                continue;
+            }
+            const next = rowCount(this.exits);
+            if (row.log === null) {
+                if (losses.insert(point, row.releases.position, next) !== null) continue;
+            } else {
+                const old = local.insert(point, row.scope.position, next);
+                if (old !== null) {
+                    if (!rowAt(this.exits, old).releases.same(row.releases)
+                        && shared.insert(point, row.scope.position, rowCount(groups)) === null) {
+                        appendRow(groups, new Crossing(point, old));
+                    }
+                    continue;
+                }
+            }
+            this.previous.append(this.heads.at(point));
+            appendRow(this.exits, row);
+            this.heads.replace(point, next + 1);
+        }
+        if (rowCount(groups) === 0) return true;
+        if (!gather(records, held, reports, shared, groups)) return false;
+        let standing = new Standing(records.body, records.scopes);
+        let input = new FlowFacts<Subject, State>();
+        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+            const group: borrow<Crossing> = rowAt(groups, i);
+            const row = rowAt(this.exits, group.index);
+            let call = new Request(row.scope, row.edge, reports, records.points.phase(group.point) === failedEnd);
+            const plan = group.plan(records, standing, input, call);
+            if (plan === null) return false;
+            const common = new Departure(row.scope, row.edge, plan, row.log, row.waited);
+            exchangeRow(this.exits, group.index, common);
+        }
+        return true;
+    }
+
     first(point: uint32): uint32 { return this.heads.at(point); }
     next(entry: uint32): uint32 { return this.previous.at(entry - 1); }
     scope(entry: uint32): Departure { return rowAt(this.exits, entry - 1); }
-    replacement(point: uint32): uint32 {
-        const list = this.replacements.lookup(point, 0);
-        if (list === null) throw new Error("Missing occupancy of a write");
-        return list;
+    private store(this: mut<WorkAt>, records: mut<Records>, point: uint32, row: Replacement): void {
+        const index = this.replacements.insert(point, 0, rowCount(this.stores));
+        if (index === null) {
+            appendRow(this.stores, row);
+            return;
+        }
+        const old: Replacement = rowAt(this.stores, index);
+        const subject = row.subject;
+        if (subject === null || row.before.same(old.before)) return;
+        const before = joined(old.before, row.before);
+        const owes = !row.releases.same(noReleases()) || !old.releases.same(noReleases());
+        const work = owes ? records.lists.owner(subject, unsure(before)) : noReleases();
+        exchangeRow(this.stores, index, new Replacement(row.operation, work, before, subject));
+    }
+
+    replacement(points: Points, point: uint32): Replacement {
+        const before = points.from(points.predecessor(point, 0));
+        const index = this.replacements.lookup(before, 0);
+        if (index === null) throw new Error("Missing occupancy of a write");
+        return rowAt(this.stores, index);
     }
     failure(point: uint32, scope: uint32): uint32 | null { return this.failures.lookup(point, scope); }
+}
+
+// The settled walk is over. Restore only the snapshots required for
+// differing exits, by moving backwards through the one fact log once.
+function gather(records: mut<Records>, held: mut<Holdings>, reports: mut<Reports>, shared: PairIndex, groups: mut<List<Crossing>>): boolean {
+    let end = held.logged();
+    for (let index = records.journal.count(); index > 0; index -= 1) {
+        const row = records.journal.at(index - 1);
+        if (!is<Departure>(row)) continue;
+        const log = row.log;
+        if (log === null) continue;
+        const point = records.journal.pointAt(index - 1);
+        const group = shared.lookup(point, row.scope.position);
+        if (group === null) continue;
+        let call = new Request(row.scope, row.edge, reports, records.points.phase(point) === failedEnd);
+        if (!admitted(records, end - log, call)) return false;
+        while (end > log) {
+            end -= 1;
+            const change = held.loggedAt(end);
+            held.set(change.key, change.before);
+        }
+        if (!editRow(groups, group).observe(records, held, row, call)) return false;
+    }
+    return true;
 }
 
 // A chain starts at an action and carries the ordered scope intervals it crosses.

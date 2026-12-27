@@ -25,7 +25,7 @@ import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Fallible } from "../obligations/fallible.js";
-import { NewPlace, Replacement, type Entry } from "../places/journal.js";
+import { NewPlace, type Replacement } from "../places/journal.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, noReleases, OwnerStep, PartStep } from "../places/lists.js";
 import type { Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/chains.js";
@@ -101,7 +101,6 @@ export class Publication {
     private readonly records: borrow<Records, records>;
     private readonly work: WorkAt;
     private readonly graph: borrow<Routes, graph>;
-    private readonly outcomes: borrow<List<Outcome>, outcomes>;
     private facts: mut<Facts, facts>;
     private fallible: mut<Fallible, fallible>;
     private changes: origins<Changes, records>;
@@ -114,11 +113,10 @@ export class Publication {
     private places: List<NewPlace>;
     homes: List<Slot>;
 
-    constructor(records: Records, graph: Routes, outcomes: List<Outcome>, facts: mut<Facts>, fallible: mut<Fallible>) {
+    constructor(records: Records, graph: Routes, work: owned<WorkAt>, facts: mut<Facts>, fallible: mut<Fallible>) {
         this.records = records;
         this.graph = graph;
-        this.outcomes = outcomes;
-        this.work = new WorkAt(records);
+        this.work = move(work);
         this.pins = new PairIndex();
         this.facts = facts;
         this.fallible = fallible;
@@ -160,7 +158,7 @@ export class Publication {
     private action(this: mut<Publication>, section: Section, work: Work, tail: Tail, canFail: boolean): ActionId {
         const id = new Id<Action>(this.facts.actions.count());
         const failure: Answer = canFail ? this.failure(section, id, tail.failed) : new Impossible(this.facts.proofs.add(is<Install | Select>(work) ? new NoSuchOutcome() : new ResolvedEffect()));
-        const changes = this.changes.atAction(this.facts, section.point, id, work);
+        const changes = this.changes.atAction(this.facts, section.point, id, work, this.work);
         this.points.append(section.point);
         return this.facts.actions.add(new Action(section.scope, work, tail.normal, failure, changes));
     }
@@ -265,10 +263,7 @@ export class Publication {
         if (!is<Write>(op)) throw new Error("Replacement without Write");
         const root = this.records.body.place(op.place).root;
         if (!is<Id<Slot>>(root)) throw new Error("Write to constant");
-        const points: borrow<Points> = this.records.points;
-        const before = points.from(points.predecessor(t.point, 0));
-        const old: Entry = this.records.journal.at(this.work.replacement(before));
-        if (!is<Replacement>(old)) throw new Error("Missing replacement");
+        const old = this.work.replacement(this.records.points, t.point);
         const list = old.releases;
         const answer = this.occupancy(old, root);
         this.facts.replaced.exchange(start, answer);
@@ -517,7 +512,7 @@ export class Publication {
         }
     }
 
-    run(this: mut<Publication>, survivors: Survivors, rights: mut<UseEvidence>): void {
+    run(this: mut<Publication>, survivors: Survivors, rights: mut<UseEvidence>, outcomes: List<Outcome>): void {
         this.routes();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
@@ -535,7 +530,7 @@ export class Publication {
             const live = this.live(survivors, rights, id, null);
             const rows = orderedUses(this.records.body, id);
             const uses = this.uses(rights, id, rows);
-            this.facts.operations.append(new OperationFacts(rowAt(this.outcomes, i), starts, live, waiting, uses));
+            this.facts.operations.append(new OperationFacts(rowAt(outcomes, i), starts, live, waiting, uses));
             const proof = conversion(this.records, this.facts, id);
             this.facts.conversion.append(proof);
         }
