@@ -140,11 +140,14 @@ export class Writer {
     private output(tree: mut<Tree>, program: Program, id: OperationId, statement: Statement, out: mut<IdList<Statement>>): void {
         const code: borrow<Verified> = this.ending.code;
         const op = code.body.row(id).operation;
-        const action = is<Call>(op) ? launch(tree, this.ending, program, id, statement) : statement;
+        const filled = this.prefixes.fill(tree, id, statement);
+        const action = is<Call>(op) ? launch(tree, this.ending, program, id, filled) : filled;
         const errors = is<Call>(op) && this.ending.inputs.at(id.position) === 2 && !code.fails(id)
             ? this.ending.shortened(id) : starts(code, id, wayFailed);
         const failed = this.ending.block(tree, errors, false);
-        if (failed === null && is<Assign>(action) && this.frame.uses.nested(id) && !tree.bindings.at(action.target).manual) {
+        const parameter = is<Borrow>(op) && program.types.kind(code.body.place(op.place).type).numeric()
+            && !this.frame.waits && !this.frame.yields && this.frame.uses.parameter(code, op);
+        if (failed === null && is<Assign>(action) && (parameter || this.frame.uses.nested(id)) && !tree.bindings.at(action.target).manual) {
             tree.substitute(action.target, action.value);
             return;
         }

@@ -342,13 +342,13 @@ export class Grow implements ImplicitlyCopyable {
     readonly suffix: Id<Expression>;
     readonly active: PrefixArm | null;
     readonly tag: VariantPath | null;
-    readonly list: boolean;
-    constructor(target: Id<Expression>, suffix: Id<Expression>, active: PrefixArm | null, tag: VariantPath | null, list: boolean) {
+    readonly items: Run<Expression> | null;
+    constructor(target: Id<Expression>, suffix: Id<Expression>, active: PrefixArm | null, tag: VariantPath | null, items: Run<Expression> | null) {
         this.target = target;
         this.suffix = suffix;
         this.active = active;
         this.tag = tag;
-        this.list = list;
+        this.items = items;
     }
 }
 

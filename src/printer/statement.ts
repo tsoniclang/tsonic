@@ -495,8 +495,14 @@ function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
     out.text(", ");
     expression(out, tree, row.suffix);
     out.text(tag === null ? "); " : ") else { unreachable!() }; ");
-    if (row.list) out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
-    else out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
+    const items = row.items;
+    if (items === null) out.text("tsonic_runtime::words::extend(&*suffix, prefix); ");
+    else if (items.count === 0) out.text("tsonic_runtime::list::spread_list(prefix, 0, core::mem::take(suffix)); ");
+    else for (let i: uint32 = 0; i < items.count; i += 1) {
+        out.text("tsonic_runtime::list::add(prefix, ");
+        expression(out, tree, tree.expressions.item(items, i));
+        out.text("); ");
+    }
     out.text("core::mem::swap(prefix, suffix); }");
 }
 

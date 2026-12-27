@@ -14,7 +14,7 @@ import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
-import { usePut, type Verified } from "@core/bodies/verified";
+import { usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, type Slot } from "@core/storage/slot";
 import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
@@ -47,19 +47,46 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
     }
 }
 
-function inputs(code: Verified, answers: Nesting, ends: Releasing, producers: mut<Uint32Vector>, loans: mut<Uint32Vector>): Uint32Vector {
+class Operands {
+    addresses: Uint32Vector;
+    producers: Uint32Vector;
+    loans: Uint32Vector;
+
+    constructor(count: uint32) {
+        this.addresses = zeros(count);
+        this.producers = zeros(count);
+        this.loans = zeros(count);
+    }
+
+    // An address operand needs its own storage. A use of the referent
+    // alone can share an unchanged parameter binding.
+    visit(this: mut<Operands>, code: Verified, use: Use): void {
+        const subject = use.subject;
+        if (is<Id<Slot>>(subject) && !use.action.same(usePut)) this.addresses.replace(subject.position, 1);
+        if (!is<Id<Place>>(subject)) return;
+        const place = code.body.place(subject);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) return;
+        if (place.steps.count !== 1 || !is<TargetStep>(code.body.step(code.body.at(place.steps, 0)))) {
+            this.addresses.replace(root.position, 1);
+        }
+    }
+}
+
+function inputs(code: Verified, answers: Nesting, ends: Releasing, slots: mut<Operands>): Uint32Vector {
     let sites = zeros(code.body.operationCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
-        if (is<Advance>(operation) && is<Produce>(operation.item)) producers.replace(operation.source.position, 1);
+        if (is<Advance>(operation) && is<Produce>(operation.item)) slots.producers.replace(operation.source.position, 1);
         let suffix = scalar(operation) || is<Choose | Write | Call>(operation);
         const reads = code.uses(id);
         for (let j = reads.count; j > 0; j -= 1) {
             const read = code.use(code.at(reads, j - 1));
+            slots.visit(code, read);
             const at = answers.at(new Site(id, read.order));
             if (is<Call>(operation) && at !== null) {
                 const original = at.original;
-                if (original !== null) lend(code, answers, ends, original, loans);
+                if (original !== null) lend(code, answers, ends, original, slots.loans);
             }
             if (read.action.same(usePut) || !suffix || at === null || !at.here) continue;
             const producer = at.producer;
@@ -107,9 +134,7 @@ export class Uses {
 
     private readonly placement: Nesting;
     private readonly consumers: Uint32Vector;
-    private readonly producers: Uint32Vector;
-
-    private readonly loans: Uint32Vector;
+    private readonly slots: Operands;
 
     constructor(fillers: Fillers, code: Verified, program: Program, layout: Layout, body: uint32) {
         this.body = body;
@@ -118,17 +143,15 @@ export class Uses {
         this.stays = move(stays);
         this.fillers = fillers;
         const placement = nesting(code, late);
-        let producers = zeros(code.body.slotCount());
-        let loans = zeros(code.body.slotCount());
-        this.consumers = inputs(code, placement, layout.releasing, producers, loans);
-        this.loans = move(loans);
-        this.producers = move(producers);
+        let slots = new Operands(code.body.slotCount());
+        this.consumers = inputs(code, placement, layout.releasing, slots);
+        this.slots = move(slots);
         this.placement = move(placement);
     }
 
     localFrame(position: uint32): uint32 { return this.framesAt.count() === 0 ? 0 : this.framesAt.at(position); }
 
-    producer(slot: Id<Slot>): boolean { return this.producers.at(slot.position) !== 0; }
+    producer(slot: Id<Slot>): boolean { return this.slots.producers.at(slot.position) !== 0; }
 
     spares(id: OperationId): boolean { return this.placement.spares(id); }
 
@@ -144,10 +167,21 @@ export class Uses {
         return false;
     }
 
-    original(position: uint32): boolean { return this.loans.at(position) !== 0; }
+    parameter(code: Verified, row: Borrow): boolean {
+        if (!row.access.mutable() || this.slots.addresses.at(row.result.position) !== 0) return false;
+        if (!this.fillers.waits(row.result)) return false;
+        const place = code.body.place(row.place);
+        const root = place.root;
+        if (!is<Id<Slot>>(root) || !this.fillers.original(root)) return false;
+        const slot = code.body.slot(root);
+        if (!is<InputSlot>(slot.role) || !slot.content.mutable()) return false;
+        return place.steps.count === 1 && is<TargetStep>(code.body.step(code.body.at(place.steps, 0)));
+    }
+
+    original(position: uint32): boolean { return this.slots.loans.at(position) !== 0; }
 
     private loan(position: uint32): PlaceId | null {
-        const origin = this.loans.at(position);
+        const origin = this.slots.loans.at(position);
         if (origin !== 0) return new Id<Place>(origin - 1);
         const slot = new Id<Slot>(position);
         const loan = this.fillers.loan(slot);
