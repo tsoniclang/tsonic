@@ -1,4 +1,4 @@
-// The names that no Tsonic library covers, for the target.
+// The package and the names that the target has to describe.
 
 // `folder` is that of the package that asks for the name.
 export class Use {
@@ -16,16 +16,18 @@ export class Use {
 }
 
 export class Question {
-    // The folder of the package that is built.
+    // The package of the command. A library has neither main nor platform entries.
     readonly folder: string;
+    readonly library: boolean;
     readonly uses: Use[];
     // Every name that stands behind a point in the sources.
     readonly members: string[];
     // Installed Tsonic packages that supplied a module, in discovery order.
     readonly libraries: string[];
 
-    constructor(folder: string, uses: owned<Use[]>, members: owned<string[]>, libraries: owned<string[]>) {
+    constructor(folder: string, library: boolean, uses: owned<Use[]>, members: owned<string[]>, libraries: owned<string[]>) {
         this.folder = folder;
+        this.library = library;
         this.uses = move(uses);
         this.members = move(members);
         this.libraries = move(libraries);

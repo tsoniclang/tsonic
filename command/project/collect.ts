@@ -163,7 +163,8 @@ export class Collecting {
         for (let i: uint32 = 1; i < this.libraries.packages.count; i += 1) {
             if (this.opened.has(i)) libraries.add(this.libraries.packages[i].folder);
         }
-        const question = new Question(this.libraries.packages[0].folder, move(uses), move(members), move(libraries));
+        const root: borrow<Package> = this.libraries.packages[0];
+        const question = new Question(root.folder, root.library, move(uses), move(members), move(libraries));
         const replies = asked(this.project, question, target, this.findings);
         if (!this.findings.none()) return;
         for (let position: uint32 = 0; position < question.uses.count; position += 1) {

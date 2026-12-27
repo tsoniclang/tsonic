@@ -75,7 +75,11 @@ export class Invented<Backend extends Target> implements Target {
     // The library `lib:math` has `twice`, `choose`, which is left out for a text, and `never`, which cannot be used.
     describe(this: mut<Invented<Backend>>, question: Question, answer: mut<Answer>): void {
         this.asked += 1;
-        if (this.unavailable) return answer.refuse("X03", "The platform x cannot describe this package.");
+        if (this.unavailable) {
+            const reason = question.library ? "The platform x cannot describe this source library."
+                : "The platform x cannot describe this package.";
+            return answer.refuse("X03", reason);
+        }
         let known = false;
         let row: uint32 = 0;
         for (const use of question.uses) {

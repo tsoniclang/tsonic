@@ -80,6 +80,7 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
         import { cleaned, forward } from "@command/settings/paths";
         import type { Question, Use } from "@command/project/question";
         function first(q: Question): Use { return q.uses[0]; }
+        function library(q: Question): boolean { return q.library; }
         function path(file: string) { return cleaned(forward(file)); }
         import type { Target } from "@command/target";
         import { quoted } from "@command/output/json";
@@ -89,6 +90,7 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
     `);
     assert.throws(() => check('import { Use } from "@command/project/question"; new Use("a", "b", "c", []);'), /cannot construct Use/);
     assert.throws(() => check('import type { Use } from "@command/project/question"; function edit(u: Use) { u.folder = ""; }'), /write to Use.folder/);
+    assert.throws(() => check('import type { Question } from "@command/project/question"; function edit(q: Question) { q.library = true; }'), /write to Question.library/);
     assert.throws(() => check('import { replaced } from "@command/settings/paths";'), /paths.replaced/);
     assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
 });

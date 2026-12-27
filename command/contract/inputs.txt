@@ -448,13 +448,37 @@ $ build
 = 1
 - out/x
 
+== a platform entry without a main still requires emission
+-- tsonic.json
+{ "targets": { "x": { "entry": "src/go.ts", "unavailable": true } } }
+-- src/go.ts
+export function go(): int32 { return 1; }
+$ check
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+$ build
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+- out/x
+
 == a library without entries still needs the target before checking
 -- tsonic.json
 { "targets": { "x": { "unavailable": true } } }
 -- src/index.ts
 export function read(): int32 { return 1; }
 $ check
-! tsonic.json X03 The platform x cannot describe this package.
+! tsonic.json X03 The platform x cannot describe this source library.
+= 1
+- out/x
+
+== a source library with a platform name still needs its description
+-- tsonic.json
+{ "targets": { "x": { "unavailable": true } } }
+-- src/index.ts
+import { twice } from "lib:math";
+export function read(): int32 { return twice(1); }
+$ check
+! tsonic.json X03 The platform x cannot describe this source library.
 = 1
 - out/x
 
