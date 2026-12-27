@@ -4,16 +4,13 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { FieldStep, SharedStep } from "../../core/storage/place.js";
+import type { FieldStep, Place, SharedStep } from "../../core/storage/place.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { type Region, type RegionId, Regions } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Evidence, Placing } from "./evidence.js";
-
-// An object of the same class for the third time on one path stands for everything below it.
-const most: uint32 = 3;
 
 // The regions of one body. The number of a root is the position of its slot.
 export class Storage {
@@ -46,6 +43,8 @@ export class Storage {
     private slots: Uint32Vector;
     // The names of shared fields.
     private names: TextIndex;
+    // An explicit comparison may observe a prefix of a recursive path.
+    private readonly tested: uint32;
 
     constructor(body: Body, evidence: Evidence) {
         this.body = body;
@@ -65,6 +64,12 @@ export class Storage {
         this.listed = new Uint32Vector(0xffff_ffff);
         this.slots = zeros(body.rows.slots.count());
         this.names = new TextIndex(0xffff_fff0);
+        let tested: uint32 = 0;
+        for (let i: uint32 = 0; i < body.rows.places.count(); i += 1) {
+            const count = body.rows.places.at(new Id<Place>(i)).steps.count;
+            if (count > tested) tested = count;
+        }
+        this.tested = tested;
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             this.plain.append(slot.content.owned() && evidence.loanCount(slot.type) === 0 ? 1 : 0);
@@ -241,17 +246,22 @@ export class Storage {
         return this.keep(target, known, mixed ? target.position + 1 : 0, false);
     }
 
-    // The region stands for everything below it, so a path through a loan does not go further.
+    // Keep every tested step. Beyond that prefix the same type at the
+    // same residual projection represents a cycle, not another field to
+    // allocate. A summary cell never proves exactness or disjointness.
     closed(region: RegionId): boolean {
+        const row = this.regions.at(region);
+        if (row.depth <= this.tested || row.loose) return false;
         const type = this.types.at(region.position);
-        if (type === 0 || this.loose(region) || this.fieldCount(region) === 0) return false;
-        let seen: uint32 = 0;
-        let at: RegionId | null = region;
+        if (type === 0 || this.fieldCount(region) === 0) return false;
+        let at = row.parent;
         while (at !== null) {
-            if (this.types.at(at.position) === type) seen += 1;
-            at = this.regions.at(at).parent;
+            const outer = this.regions.at(at);
+            if (outer.depth < this.tested) break;
+            if (this.types.at(at.position) === type) return true;
+            at = outer.parent;
         }
-        return seen >= most;
+        return false;
     }
 
     // The cell for a loan in this region.
@@ -313,7 +323,6 @@ export class Storage {
         let at = type;
         const depth = this.evidence.loan(type, position).depth;
         for (let step: uint32 = 0; step < depth; step += 1) {
-            if (this.closed(region)) return this.cell(region);
             const place = this.evidence.loanField(type, position, step);
             const field = this.evidence.field(at, place);
             region = this.field(region, place, field.type, field.content.owned());

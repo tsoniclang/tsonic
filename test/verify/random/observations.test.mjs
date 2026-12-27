@@ -365,3 +365,26 @@ test("a reachable empty point can have distinct matching caller edges", async ()
     const api = await client;
     assert.equal(api.pointHistory(), true);
 });
+
+test("a missing caller, stale demand or empty proof withholds the result", async () => {
+    const api = await client;
+    assert.equal(api.evidenced(true, true, true), true);
+    for (const controls of [[false, true, true], [true, false, true], [true, true, false]]) {
+        assert.throws(() => api.evidenced(...controls), /comparison|predecessor/i);
+    }
+});
+
+test("a return can be lost on just one continuation and delivered on the other", async () => {
+    const api = await client;
+    assert.equal(api.returnDispositions(), true);
+});
+
+test("a detached part is absent on failure and the outstanding range remains", async () => {
+    const api = await client;
+    assert.equal(api.partStates(), true);
+});
+
+test("a saved producer and its progress follow the holder, independent of its neighbour", async () => {
+    const api = await client;
+    assert.equal(api.independentProgress(), true);
+});

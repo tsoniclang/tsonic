@@ -236,3 +236,39 @@ export class Subjects {
 }
 
 function listed(entry: uint32): SubjectId | null { return entry === 0 ? null : new Id<Subject>(entry - 1); }
+
+// The producer is an interned supplier, not the slot containing it now.
+// Observations at a point refer to these rows by position. Renaming a
+// carrier never consumes a neighbour's outstanding request.
+export class Stage implements ImplicitlyCopyable { constructor() {} }
+export const ready = new Id<Stage>(0);
+export const requested = new Id<Stage>(1);
+export const delivered = new Id<Stage>(2);
+export const closed = new Id<Stage>(3);
+
+export class Progress {
+    private productions: PairIndex;
+    private holdings: PairIndex;
+
+    constructor() {
+        this.productions = new PairIndex();
+        this.holdings = new PairIndex();
+    }
+
+    fact(this: mut<Progress>, holder: SlotId, producer: uint32, stage: Id<Stage>): uint32 {
+        const next = this.productions.count();
+        const production = this.productions.insert(producer, stage.position, next) ?? next;
+        const row = this.holdings.count();
+        return this.holdings.insert(holder.position, production, row) ?? row;
+    }
+
+    producer(fact: uint32): uint32 { return this.productions.leftAt(this.holdings.rightAt(fact)); }
+    holder(fact: uint32): SlotId { return new Id<Slot>(this.holdings.leftAt(fact)); }
+    stage(fact: uint32): Id<Stage> { return new Id<Stage>(this.productions.rightAt(this.holdings.rightAt(fact))); }
+
+    transfer(this: mut<Progress>, fact: uint32, holder: SlotId): uint32 {
+        const producer = this.producer(fact);
+        const stage = this.stage(fact);
+        return this.fact(holder, producer, stage);
+    }
+}

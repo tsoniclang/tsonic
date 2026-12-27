@@ -150,3 +150,72 @@ export function pointHistory(): boolean {
     if (points.mate(c) !== null || first === null || second === null || first !== 0 || second !== 1) return false;
     return points.predecessor(to, 0) === a && points.predecessor(to, 1) === b && points.predecessor(to, 2) === c;
 }
+
+import { type ComparisonAnswers, verifyComparisons } from "../../../src/verify/state/evidence.js";
+import { Remaining } from "../../../src/verify/state/remainder.js";
+import { Dispositions } from "../../../src/verify/state/returns.js";
+import { Progress, ready, requested } from "../../../src/verify/state/subjects.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+
+class Checked implements ComparisonAnswers {
+    readonly caller: boolean;
+    readonly settled: boolean;
+    readonly completeSet: boolean;
+
+    constructor(caller: boolean, settled: boolean, completeSet: boolean) {
+        this.caller = caller;
+        this.settled = settled;
+        this.completeSet = completeSet;
+    }
+
+    count(): uint32 { return 1; }
+    pointAt(_index: uint32): uint32 { return 1; }
+    accounts(_index: uint32, edge: uint32): boolean { return edge === 0 || this.caller; }
+    settledAt(_index: uint32): boolean { return this.settled; }
+    complete(): boolean { return this.completeSet; }
+}
+
+export function evidenced(caller: boolean, settled: boolean, completeSet: boolean): boolean {
+    let points = new Points();
+    const from = points.point(0, 0, 0);
+    const to = points.point(1, 0, 0);
+    points.edge(from, to, 0, 0);
+    points.edge(from, to, 0, 1);
+    verifyComparisons(points, new Checked(caller, settled, completeSet));
+    return true;
+}
+
+export function returnDispositions(): boolean {
+    let results = new Dispositions();
+    const slot = new Id<Slot>(0);
+    const source = new Id<OperationRow>(2);
+    results.save(0, slot, source);
+    results.save(1, slot, source);
+    if (!results.consume(0, slot, true) || results.consume(0, slot, true)) return false;
+    if (!results.consume(1, slot, false)) return false;
+    return results.lost(0, slot) && !results.lost(1, slot);
+}
+
+export function partStates(): boolean {
+    let rest = new Remaining();
+    const slot = new Id<Slot>(1);
+    const field = rest.field(slot, 0);
+    const range = rest.range(slot, new Id<OperationRow>(0));
+    const before = rest.mark();
+    rest.detach(field);
+    if (rest.present(field) || !rest.present(range)) return false;
+    rest.restore(before);
+    return rest.present(field) && rest.present(range) && !field.same(range);
+}
+
+export function independentProgress(): boolean {
+    let progress = new Progress();
+    const first = new Id<Slot>(0);
+    const next = new Id<Slot>(1);
+    const source = progress.fact(first, 1, requested);
+    const other = progress.fact(next, 0, ready);
+    const moved = progress.transfer(source, next);
+    if (moved === other || progress.producer(moved) !== 1 || !progress.stage(moved).same(requested)) return false;
+    const delivered = progress.fact(next, 1, ready);
+    return progress.holder(moved).same(next) && progress.holder(source).same(first) && moved !== delivered;
+}

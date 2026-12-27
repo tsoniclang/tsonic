@@ -1,3 +1,4 @@
+import type { Points } from "./recording.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Target } from "../../core/operations/call.js";
 import type { ConstantId } from "../../core/storage/constant.js";
@@ -5,7 +6,7 @@ import type { BodyForm } from "../../core/bodies/function.js";
 import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Field } from "../../core/storage/layout.js";
 import type { Origin } from "../../core/storage/origin.js";
-import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { Input, PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
@@ -177,4 +178,31 @@ export interface Evidence {
     // Those of this body.
     ownPromiseCount(): uint32;
     ownPromise(position: uint32): OriginPromise;
+}
+
+// The request owner supplies settled answers. Coverage is checked against
+// the incoming structural edges, including each distinct matching caller.
+export interface ComparisonAnswers {
+    count(): uint32;
+    pointAt(index: uint32): uint32;
+    accounts(index: uint32, edge: uint32): boolean;
+    settledAt(index: uint32): boolean;
+    complete(): boolean;
+}
+
+export function verifyComparisons(points: Points, answers: ComparisonAnswers): void {
+    if (!answers.complete()) throw new Error("Incomplete comparison evidence");
+    for (let i: uint32 = 0; i < answers.count(); i += 1) {
+        if (!answers.settledAt(i)) throw new Error("Unsettled comparison");
+        const point = answers.pointAt(i);
+        if (point >= points.count()) throw new Error("Comparison without a structural point");
+        const count = points.incoming(point);
+        if (count === 0) throw new Error("Comparison without an entry or predecessor");
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const edge = points.predecessor(point, j);
+            if (points.to(edge) !== point || !answers.accounts(i, edge)) {
+                throw new Error("Missing comparison predecessor");
+            }
+        }
+    }
 }

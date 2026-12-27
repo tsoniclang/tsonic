@@ -1,3 +1,4 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -5,7 +6,7 @@ import { Leave, ReturnExit } from "../../core/operations/control.js";
 import { type Edge, wayLeft } from "../../core/bodies/edge.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { is, type mut } from "../../platform/core.js";
+import { Error, type uint32, is, type mut } from "../../platform/core.js";
 
 // The exit of the operation, if it is a return.
 export function returnOf(body: Body, id: OperationId): ReturnExit | null {
@@ -40,5 +41,33 @@ export class Returns {
     of(slot: SlotId): OperationId | null {
         const source = this.sources.at(slot.position);
         return source === 0 ? null : new Id<OperationRow>(source - 1);
+    }
+}
+
+// The same return can be pending at independent finalizer entries. A
+// replacement consumes only the matching payload and can lose it once.
+export class Dispositions {
+    private sources: PairIndex;
+    private ends: PairIndex;
+
+    constructor() {
+        this.sources = new PairIndex();
+        this.ends = new PairIndex();
+    }
+
+    save(this: mut<Dispositions>, caller: uint32, slot: SlotId, source: OperationId): void {
+        const before = this.sources.insert(caller, slot.position, source.position);
+        if (before !== null && before !== source.position) throw new Error("A pending payload changed source");
+    }
+
+    consume(this: mut<Dispositions>, caller: uint32, slot: SlotId, lost: boolean): boolean {
+        if (this.sources.lookup(caller, slot.position) === null) throw new Error("Unmatched return disposition");
+        return this.ends.insert(caller, slot.position, lost ? 1 : 0) === null;
+    }
+
+    lost(caller: uint32, slot: SlotId): boolean {
+        const outcome = this.ends.lookup(caller, slot.position);
+        if (outcome === null) throw new Error("Unsettled return disposition");
+        return outcome === 1;
     }
 }

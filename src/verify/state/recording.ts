@@ -1,7 +1,9 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { Reason } from "../../core/bodies/ways.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 
 // Provisional transfers build the relation. They cannot issue either
 // findings or verification rows. A settled visit names its exact point.
@@ -24,9 +26,34 @@ export class Recording implements ImplicitlyCopyable {
 export const everything = new Recording(true, true, null);
 export const nothing = new Recording(false, false, null);
 
+// A waiting continuation and a close have distinct extents. A local jump
+// can finish one while retaining the other. Zero is the body context.
+export class ControlFrame implements ImplicitlyCopyable {
+    readonly protect: OperationId | null;
+    readonly reason: Reason | null;
+    readonly resume: uint32 | null;
+    readonly outer: uint32;
+    readonly closing: OperationId | null;
+
+    constructor(protect: OperationId | null, reason: Reason | null, resume: uint32 | null,
+        outer: uint32, closing: OperationId | null) {
+        if ((protect === null) !== (reason === null) || (protect === null) !== (resume === null)) {
+            throw new Error("Partial waiting continuation");
+        }
+        if (protect === null && closing === null) throw new Error("Control frame without an extent");
+        this.protect = protect;
+        this.reason = reason;
+        this.resume = resume;
+        this.outer = outer;
+        this.closing = closing;
+    }
+}
+
 // Points name only the local frame. A matching caller belongs to an
 // incoming edge, never to the key of every point inside the subroutine.
 export class Points {
+    private contexts: List<ControlFrame>;
+    private callers: PairIndex;
     private sites: PairIndex;
     private points: PairIndex;
     private incomingEdges: List<Uint32Vector>;
@@ -35,6 +62,8 @@ export class Points {
     private edges: PairIndex;
 
     constructor() {
+        this.contexts = createList<ControlFrame>();
+        this.callers = new PairIndex();
         this.sites = new PairIndex();
         this.points = new PairIndex();
         this.incomingEdges = createList<Uint32Vector>();
@@ -51,6 +80,22 @@ export class Points {
         if (prior !== null) return prior;
         appendRow(this.incomingEdges, new Uint32Vector(0xffff_ffff));
         return position;
+    }
+
+    // The caller names the complete incoming transfer. A second input
+    // observation of that transfer shares the same descriptor.
+    context(this: mut<Points>, caller: uint32, label: uint32, frame: ControlFrame): uint32 {
+        const count = rowCount(this.contexts);
+        if (frame.outer > count) throw new Error("Control frame has no enclosing context");
+        const prior = this.callers.insert(caller, label, count + 1);
+        if (prior !== null) return prior;
+        appendRow(this.contexts, frame);
+        return count + 1;
+    }
+
+    frameAt(index: uint32): ControlFrame {
+        if (index === 0) throw new Error("The body has no pending frame");
+        return rowAt(this.contexts, index - 1);
     }
 
     count(): uint32 { return this.points.count(); }

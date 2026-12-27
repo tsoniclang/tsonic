@@ -1,3 +1,5 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { IdList } from "../../base/identity/list.js";
 import { noMembers } from "../../base/identity/sets.js";
 import type { Region, RegionId } from "../../flow/regions.js";
@@ -114,29 +116,49 @@ class Search {
     // The loan is one for change.
     private readonly changes: boolean;
     rows: List<Reached>;
+    private links: PairIndex;
+    private pending: Uint32Vector;
 
     constructor(first: Reached, seen: TypeId, changes: boolean) {
         this.seen = seen;
         this.changes = changes;
         this.rows = createList<Reached>();
+        this.links = new PairIndex();
+        this.pending = new Uint32Vector(0xffff_ffff);
         appendRow(this.rows, first);
+        this.pending.append(0);
     }
 
-    // A region has one row with everything on the ways to it.
-    private add(this: mut<Search>, supports: mut<Supports>, region: RegionId, way: Way): void {
-        for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
-            const row = rowAt(this.rows, position);
-            if (!row.region.same(region)) continue;
-            const through = supports.cells.union(row.way.through, way.through);
-            const needs = supports.cells.union(row.way.needs, way.needs);
-            exchangeRow(this.rows, position, new Reached(region, new Way(through, needs, null)));
+    // A later incoming path can add another parent after its successor
+    // has been visited. Revisit that edge on growth. Keep two different
+    // grants to the same backing separate, even in a recursive component.
+    private add(this: mut<Search>, supports: mut<Supports>, cell: RegionId, id: uint32, reached: Reached): void {
+        const next = rowCount(this.rows);
+        const known = this.links.insert(cell.position, id, next);
+        if (known === null) {
+            appendRow(this.rows, reached);
+            this.pending.append(next);
             return;
         }
-        appendRow(this.rows, new Reached(region, way));
+        const prior = rowAt(this.rows, known);
+        const through = supports.cells.union(prior.way.through, reached.way.through);
+        const needs = supports.cells.union(prior.way.needs, reached.way.needs);
+        if (through.same(prior.way.through) && needs.same(prior.way.needs)) return;
+        const way = new Way(through, needs, reached.way.view);
+        exchangeRow(this.rows, known, new Reached(reached.region, way));
+        this.pending.append(known);
+    }
+
+    close(this: mut<Search>, storage: mut<Storage>, supports: mut<Supports>, held: Lending): void {
+        while (this.pending.count() !== 0) {
+            const next = this.pending.pop();
+            const row: Reached = rowAt(this.rows, next);
+            this.follow(storage, supports, held, row);
+        }
     }
 
     // What the loans in the region refer to. A loan for change leads there only through others for change.
-    follow(this: mut<Search>, storage: mut<Storage>, supports: mut<Supports>, held: Lending, from: Reached): void {
+    private follow(this: mut<Search>, storage: mut<Storage>, supports: mut<Supports>, held: Lending, from: Reached): void {
         const type = storage.typeOf(from.region);
         // The input has brought loans of several types there. What is behind them has the same input.
         if (type === null || !storage.placing(type, this.seen).behind) return;
@@ -154,7 +176,8 @@ class Search {
                     const through = supports.cells.union(from.way.through, entry.way.through);
                     const needs = supports.cells.union(from.way.needs, entry.way.needs);
                     const way = new Way(supports.cells.add(through, cell), supports.cells.add(needs, cell), null);
-                    this.add(supports, storage.around(entry.region), way);
+                    const id = supports.entryId(support, at);
+                    this.add(supports, cell, id.position, new Reached(storage.around(entry.region), way));
                 }
             }
         }
@@ -177,6 +200,7 @@ export function landings(storage: mut<Storage>, supports: mut<Supports>, held: L
         return move(result);
     }
     let search = new Search(new Reached(first, entry.way), type, entry.access.changes);
+    search.close(storage, supports, held);
     for (let position: uint32 = 0; position < rowCount(search.rows); position += 1) {
         const row: Reached = rowAt(search.rows, position);
         const whole = storage.typeOf(row.region);
@@ -184,7 +208,6 @@ export function landings(storage: mut<Storage>, supports: mut<Supports>, held: L
             const region = storage.inner(row.region, type);
             appendRow(result, new Reached(region, row.way));
         }
-        search.follow(storage, supports, held, row);
     }
     storage.work += rowCount(search.rows);
     return move(result);
