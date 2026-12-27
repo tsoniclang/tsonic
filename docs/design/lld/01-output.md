@@ -319,7 +319,7 @@ The folders have one order: tree, runtime, printer, layout, selection, emit, pro
 | --- | --- |
 | `tree`, `printer` | `base`, `platform` |
 | `runtime` | `base` |
-| `layout`, `selection`, `emit`, `project` | [Part 0](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/00-core-and-program.md) through [part 24, Files](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md#1-files) |
+| `layout`, `selection`, `emit`, `project` | [Part 0](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/program/checked-program.md) through [part 24, Files](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md#1-files) |
 | `libraries` | `base`, `platform` |
 | `command` | the shared command, `src/index.ts`, `libraries` |
 

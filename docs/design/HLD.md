@@ -1,6 +1,6 @@
 # High-level design
 
-[Part 0](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/00-core-and-program.md) defines program meaning. [Part 24](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md) defines the writer's queries. Parts 1–9 below are local.
+[Part 0](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/program/checked-program.md) defines program meaning. [Part 24](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md) defines the writer's queries. Parts 1–9 below are local.
 
 ## 1. Task
 
