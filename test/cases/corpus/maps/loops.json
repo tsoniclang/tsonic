@@ -108,7 +108,77 @@
           "name": "another-member",
           "source": "export function run(ages: Map<string, int32>): void { for (const entry of ages) { const n = entry.name; } }",
           "library": true,
-          "refused": [{ "code": "FIELD04", "at": "name", "start": 98, "end": 102 }]
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 92, "end": 97, "related": [{ "at": "entry", "start": 65, "end": 70 }] }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-key-property",
+          "source": "export function run(ages: Map<string, int32>): boolean { for (const entry of ages) return entry.isEmpty; return false; }",
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 90, "end": 95, "related": [{ "at": "entry", "start": 68, "end": 73 }] }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-grouped-key-property",
+          "source": "export function run(ages: Map<string, int32>): boolean { for (const entry of ages) return (entry).isEmpty; return false; }",
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 91, "end": 96, "related": [{ "at": "entry", "start": 68, "end": 73 }] }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-key-method",
+          "source": "export function run(ages: Map<string, int32>): boolean { for (const entry of ages) return entry.startsWith(\"a\"); return false; }",
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 90, "end": 95, "related": [{ "at": "entry", "start": 68, "end": 73 }] }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-grouped-key-method",
+          "source": "export function run(ages: Map<string, int32>): boolean { for (const entry of ages) return (entry).startsWith(\"a\"); return false; }",
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 91, "end": 96, "related": [{ "at": "entry", "start": 68, "end": 73 }] }
+          ]
+        },
+        {
+          "name": "entry-method-in-arrow",
+          "source": "export function run(ages: Map<string, int32>): void { for (const entry of ages) { const get = (): boolean => entry.startsWith(\"a\"); } }",
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 109, "end": 114, "related": [{ "at": "entry", "start": 65, "end": 70 }] }
+          ]
+        },
+        {
+          "name": "the-key-is-no-second-entry",
+          "source": "export function run(ages: Map<string, int32>): int32 { for (const entry of ages) return entry.key.value; return 0; }",
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "value", "start": 98, "end": 103 }
+          ]
+        },
+        {
+          "name": "entry-key-members",
+          "source": "export function run(): boolean { let ages = new Map<string, int32>(); ages.set(\"abc\", 3); for (const entry of ages) return !(entry).key.isEmpty && entry.key.startsWith(\"a\") && entry.value === 3; return false; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": true }]
+        },
+        {
+          "name": "entry-value-call",
+          "source": "export function run(steps: Map<string, () => int32>): int32 { for (const entry of steps) return (entry).value(); return 0; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "set-item-members",
+          "source": "export function run(): boolean { let names = new Set<string>(); names.add(\"abc\"); for (const entry of names) return !entry.isEmpty && !(entry).isEmpty && entry.startsWith(\"a\") && (entry).startsWith(\"a\"); return false; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": true }]
         },
         {
           "name": "in-parentheses",

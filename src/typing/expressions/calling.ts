@@ -414,6 +414,12 @@ export class Calls {
         const receiver = this.stack.results.pop();
         const value: TypedExpression = rows.expressions.at(receiver);
         const written = spelling(context.bindings.syntax(), task.name);
+        const selection = new SelectField(task.callee, task.name);
+        const part = selection.entry(context, rows, value, written, reports);
+        if (part !== null) {
+            this.stored(context, rows, task, part, reports);
+            return;
+        }
         const faulted = is<Faulty>(value.meaning);
         const offer = faulted ? null : offered(context.headers.types(), value.type, written);
         if (offer !== null && !offer.property) {
@@ -443,7 +449,7 @@ export class Calls {
         }
         const family = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
         if (inside || (family !== null && is<FieldHeader>(context.headers.at(family.first)))) {
-            const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
+            const field = selection.select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
             this.stored(context, rows, task, place, reports);
             return;

@@ -13,13 +13,14 @@ import { scalarAt, unitLength } from "../../platform/strings.js";
 import { unitWidth } from "../../platform/text.js";
 import { FieldHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
+import { Identifier } from "../../syntax/nodes/production.js";
 import { kindInterface, kindNominal, kindRecord, kindString, kindUInt32, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { type ExpressionId, Faulty, Projection, type TypedExpression, View, type Meaning, Read } from "../rows/expressions.js";
+import { type ExpressionId, Faulty, Projection, type TypedExpression, View, Read } from "../rows/expressions.js";
 import { FieldAt, Rights } from "../rows/field-rows.js";
 import { faulty } from "../places/findings.js";
 import type { LocalId } from "../rows/locals.js";
@@ -120,12 +121,10 @@ export function inRecord(types: Types, type: TypeId, name: string): boolean {
     return types.kind(type).same(kindRecord) && types.fieldPosition(type, name) !== null;
 }
 
-// The key or the value of an entry of a map.
-function partOfEntry(rows: TypedRows, meaning: Meaning, name: string): LocalId | null {
-    if (!is<Read>(meaning)) return null;
-    const value = rows.locals.valueOf(meaning.local);
-    if (value === null || name === "value") return value;
-    return name === "key" ? meaning.local : null;
+function missingPart(context: Context, rows: mut<TypedRows>, node: NodeId, key: LocalId, reports: mut<Reports>): ExpressionId {
+    const syntax = context.bindings.syntax();
+    reports.report(Finding.plain(issueMAP02, syntax.span(node), syntax.span(rows.locals.at(key).site)));
+    return faulty(context, rows, node);
 }
 
 // The name of an entry is only good in front of one of its two members. `base` is the receiver of the member that is read.
@@ -134,9 +133,7 @@ export function entryName(context: Context, rows: mut<TypedRows>, id: Expression
     const value: TypedExpression = rows.expressions.at(id);
     const form = value.meaning;
     if (!is<Read>(form) || rows.locals.valueOf(form.local) === null || (base !== null && base.same(value.node))) return id;
-    const syntax = context.bindings.syntax();
-    reports.report(Finding.plain(issueMAP02, syntax.span(value.node), syntax.span(rows.locals.at(form.local).site)));
-    return faulty(context, rows, value.node);
+    return missingPart(context, rows, value.node, form.local, reports);
 }
 
 // What the value around a field allows. A union has one state, so a part of its payload cannot leave a hole.
@@ -155,17 +152,26 @@ export class SelectField implements ImplicitlyCopyable {
         this.name = name;
     }
 
+    // The bare name and entry.key read the same local. Only the name still needs a part.
+    entry(context: Context, rows: mut<TypedRows>, base: TypedExpression, written: string, reports: mut<Reports>): ExpressionId | null {
+        const form = base.meaning;
+        if (!is<Read>(form)) return null;
+        const value = rows.locals.valueOf(form.local);
+        if (value === null || !is<Identifier>(context.bindings.syntax().production(base.node))) return null;
+        const half = written === "key" ? form.local : written === "value" ? value : null;
+        if (half === null) return missingPart(context, rows, base.node, form.local, reports);
+        const type = rows.locals.at(half).type;
+        return rows.expression(this.node, type, new Read(half));
+    }
+
     select(context: mut<Context>, rows: mut<TypedRows>, base: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value: TypedExpression = rows.expressions.at(base);
         if (is<Faulty>(value.meaning)) return null;
         const label = spelling(context.bindings.syntax(), this.name);
         const path = this.name.same(this.node) ? pointed(label) : null;
         const written = path === null ? label : path.name;
-        const half = partOfEntry(rows, value.meaning, written);
-        if (half !== null) {
-            const type = rows.locals.at(half).type;
-            return rows.expression(this.node, type, new Read(half));
-        }
+        const part = this.entry(context, rows, value, written, reports);
+        if (part !== null) return part;
         const types = context.headers.types();
         if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
         if (written === "code" && types.kind(value.type).same(kindString)) {
