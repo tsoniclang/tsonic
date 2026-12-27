@@ -30,7 +30,7 @@ import { ForkStep, type ListId, type ListRow, type ListStep, noReleases, OwnerSt
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Holdings, Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/chains.js";
-import { dutyNothing, dutyPlain } from "../state/evidence.js";
+import { dutyNothing, dutyPlain, dutyRelease } from "../state/evidence.js";
 import { present, unsure } from "../state/state.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import { FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
@@ -292,7 +292,9 @@ export class Publication {
         const value: Taken | null = is<Await>(op) ? op.task : is<Yield>(op) ? op.value : is<Advance>(op) ? op.source : null;
         if (!is<Id<Slot>>(value)) return rest.head;
         const subject = this.records.subjects.slot(value);
-        const duty = this.records.subjects.lenient(subject);
+        // Await and Advance transferred the request to the frame. Closing always ends
+        // that request, even when its result would require an explicit finish.
+        const duty = is<Yield>(op) ? this.records.subjects.lenient(subject) : dutyRelease;
         if (duty.same(dutyNothing)) return rest.head;
         const place = this.place(subject);
         const slot = this.records.body.slot(value);

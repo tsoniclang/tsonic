@@ -1,3 +1,4 @@
+import { wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
 import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
@@ -445,7 +446,7 @@ export function receiverOnFailure(fails: boolean): boolean {
     return delivered && ended === fails;
 }
 
-import { Caller, CallerError, descendingIndex, EndRemaining, Install, Lose, Range, Shorten } from "../../../src/core/bodies/release.js";
+import { Always, Caller, CallerError, descendingIndex, EndRemaining, Frame, Install, Lose, Range, Shorten } from "../../../src/core/bodies/release.js";
 import { Value } from "../../../src/core/bodies/ways.js";
 import { Await } from "../../../src/core/operations/control.js";
 
@@ -556,4 +557,20 @@ export function widenedField(program: Program): boolean {
             && is<Borrow>(code.body.row(choices.via(original.via, 1)).operation);
     }
     return false;
+}
+
+export function closesRequest(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    if (code.frameRowCount() !== 1) return false;
+    const frame = code.frameRow(new Id<Frame>(0));
+    const task = frame.outstanding;
+    const answer = code.answer(frame.close);
+    if (task === null || !is<Possible>(answer)) return false;
+    const first = code.route(answer.route).first;
+    if (first === null) return false;
+    const work = code.action(first).work;
+    if (!is<RunEnd>(work)) return false;
+    const release = code.release(work.step);
+    const owner = wholeSlot(code.body.rows, release.place);
+    return owner !== null && owner.same(task) && is<Always>(release.when) && !release.plain;
 }

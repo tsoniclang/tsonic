@@ -237,3 +237,12 @@ test("a read input supplies its own field through widening, but a writer or an e
         assert.equal(trace(source, (await client).widenedField), expected, source);
     }
 });
+
+test("closing an await ends the outstanding request even when its result requires finish", async () => {
+    const trace = await runner();
+    const source = `class K { @finish end(this: owned<K>): void {} }
+        export async function g(): Task<int32> { const k = await f(); move(k).end(); return 1; }
+        export async function f(): Task<K> { return new K(); }
+        export function main(): void {}`;
+    assert.equal(trace(source, (await client).closesRequest), true);
+});
