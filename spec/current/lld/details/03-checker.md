@@ -82,6 +82,8 @@ Leastness is for these transfer rules. It does not prove that they cover the lan
 
 Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts. Merge only equal holder, grant, backing, parent demand, access and status. Keep a broken right with its own holder and backing until killed. A possible broken right makes its use fail. So a loan that goes through `n` choices of the same variable has one entry and not one for each way.
 
+After checking the old cleanup uses, on each committed path of `clear` including a failed end, replace the stored element loans with the empty set only if the receiver names exactly one whole container and its cells are separate from those of other values.
+
 The pairs whose cells can outlive their root are linked by the scope of the root, in the order in which they were found. Empty scopes need no separate list. To follow a loan, check the loans of a place or install a result, gather cells into working lists of the walk and use them before the next gathering. Keep their order and repetitions, including those of several positions in one cell. The same visits count towards the work of the operation.
 
 Most uses find nothing broken. `verify/places/access` keeps a list of the cells in open scopes whose loans have been broken. If none of them is broken now, a use ends there. Otherwise the use follows the sets, each cell once, and looks for the nearest cause only if it has reached a broken loan.
