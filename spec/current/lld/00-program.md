@@ -172,7 +172,8 @@ An edge without a place comes from an operation that names no place. It is `same
 | a function that is a value; a class behind an interface | its inputs and its result | those of the type or of the interface | `same`, in both directions |
 | a class behind an interface | `view` | the receiver of each function | `same` |
 | `lock` | the mutex | `guard` | `same` |
-| an operation of a list that releases elements | the list | `released` of the type of the list | `same` |
+| a collection call that releases elements | the collection | `released` of the collection type | `same`, once at the call. Its `EndRemaining(Range)` performs this disposal and introduces no second loan. |
+| `EndRemaining(Whole)` or `Lose` of an owned value | the source or pending result slot | `released` of its type | a part |
 | the hook of a type | `released` | the receiver of the hook | `same` |
 | an operation that lends an element, an entry or a slice | the list, the array, the map or the slice | the slot with the result | a part |
 | `Split` | the whole | each half | a part |
