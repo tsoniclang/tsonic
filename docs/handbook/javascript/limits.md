@@ -121,9 +121,9 @@ A program can pass the language checks and still have an interface that JavaScri
 
 For errors in the program itself, see [compiler errors](../reference/errors.md). For the settings file or the output folder, see [command errors](../reference/limits.md#check-the-project-settings).
 
-`JS_EXPORT` can say "No selected export takes back an owned FileHandle". A package that offers JavaScript callers a function with an owned `FileHandle` as its result, such as `openSync`, must also offer a function that takes ownership:
+`JS_EXPORT` can say "No selected export takes back an owned FileHandle". A package that offers JavaScript callers a function with an owned `FileHandle` as its result, such as `openSync`, must also offer a function that takes ownership. This excerpt assumes the package has already declared or imported `FileHandle`.
 
-```ts
+```ts sketch
 export function close(file: owned<FileHandle>): void {}
 ```
 

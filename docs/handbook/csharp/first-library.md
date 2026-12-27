@@ -30,7 +30,7 @@ Create `src/main.ts`. Postage costs 75 cents per box plus a single
 The function `weigh` takes a record. The caller can ask for a price
 synchronously with `charge` or await `quote`.
 
-```ts sketch
+```ts {file="main.ts" target="csharp" result="compiles"}
 export function charge(boxes: uint32): uint32 {
     return checked(boxes * 75 + 25);
 }

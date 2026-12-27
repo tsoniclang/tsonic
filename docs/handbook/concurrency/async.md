@@ -131,7 +131,7 @@ export async function same(item: Package): Task<boolean> {
 
 ```errors
 return item === await next();
-       ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Write owned<T> for this input. Then the function has the value itself while it waits.
+                ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Await it in a statement before, and put the result into a const.
 ```
 
 If the question is whether the label matches, read its number first. Two different objects can have the same label. For object identity, [give ownership](../ownership/ownership.md) of the input to the task instead.

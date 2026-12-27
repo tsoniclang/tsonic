@@ -20,7 +20,7 @@ Save this file as `src/main.ts`. It charges 75 cents per box and a single handli
 
 The library also returns a record and provides a task for a price quote.
 
-```ts sketch
+```ts {file="main.ts" target="mojo" result="compiles"}
 export function charge(boxes: uint32): uint32 {
     return checked(boxes * 75 + 25);
 }

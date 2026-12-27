@@ -51,7 +51,7 @@ export function nights(): int32 {
 
 ```errors
 const changed = { nights: 3, ...booking };
-                                ^ RECORD01 "nights" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
+                                ^ RECORD01 "nights" The record has a missing, extra or repeated field. To omit a field from an owned source, write const { extra, ...others } = move(a) and spread others.
 ```
 
 The name in the message is the one that occurs twice. Write `{ ...booking, nights: 3 }`. If two sources supply the same name, a final written field can replace both.

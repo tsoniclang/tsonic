@@ -46,7 +46,7 @@ export async function total(): Task<int32> {
 
 ```errors
 for await (const part of parts()) {
-                         ^ LOOP03 expected AsyncSequence found Sequence<int32> Only an array, a list, a map, a set, a text, a sequence or a value with exactly one Indexed<T> can stand after of. After for await it is an AsyncSequence.
+                         ^ LOOP03 expected AsyncSequence found Sequence<int32> Only an array, a list, a map, a set, a text, a sequence or a value with exactly one Indexed<T> can stand after of. After for await it is an AsyncSequence. Use a plain for loop with a synchronous sequence.
 ```
 
 Use a plain loop if the items arrive immediately. Its body can still wait for work on each item.

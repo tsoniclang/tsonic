@@ -73,11 +73,11 @@ export async function bill(): Task<int32> {
 }
 ```
 
-## Wait before beginning a change
+## Change a local across a wait
 
-When adding a value to a running total, wait for it first. `+=` begins changing its destination before it evaluates the right side. Even an ordinary local number cannot stay open for a change while the task waits.
+`+=` selects the destination before evaluating the right side. Here the task owns `sum`. No other code can change it during the wait, so the task can finish the addition when `count` returns.
 
-```ts {file="cartons.ts" refused="SUSPEND03"}
+```ts {file="cartons.ts" call="await cartons()" gives="10"}
 async function count(row: int32): Task<int32> { return row * 2; }
 
 export async function cartons(): Task<int32> {
@@ -89,12 +89,7 @@ export async function cartons(): Task<int32> {
 }
 ```
 
-```errors
-sum += await count(row);
-       ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Await it in a statement before, and put the result into a const.
-```
-
-Save the answer and then add it.
+You can also wait for the answer before selecting the destination. Both versions return `10`.
 
 ```ts {file="cartons.ts" call="await cartons()" gives="10"}
 async function count(row: int32): Task<int32> { return row * 2; }
@@ -109,9 +104,9 @@ export async function cartons(): Task<int32> {
 }
 ```
 
-In a call the receiver comes before the arguments. The following call already has `fees` for a change when the wait starts.
+A call selects its receiver before its arguments. The task owns `fees` and `fee` cannot reach it. The list stays available for `add` while the task waits.
 
-```ts {file="fees.ts" refused="SUSPEND03"}
+```ts {file="fees.ts" call="await collect()" gives="6"}
 async function fee(): Task<int32> { return 6; }
 
 export async function collect(): Task<int32> {
@@ -121,12 +116,7 @@ export async function collect(): Task<int32> {
 }
 ```
 
-```errors
-fees.add(await fee());
-         ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Await it in a statement before, and put the result into a const.
-```
-
-Finish the wait before taking the list for a change.
+To keep the borrow shorter, finish the wait before calling `add`.
 
 ```ts {file="fees.ts" call="await collect()" gives="6"}
 async function fee(): Task<int32> { return 6; }

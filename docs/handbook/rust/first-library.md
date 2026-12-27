@@ -36,7 +36,7 @@ Create `src/main.ts`. Postage costs 75 cents per box plus a single
 The library also returns a record and consumes an implementation
 of the `Sink` interface.
 
-```ts sketch
+```ts {file="main.ts" target="rust" result="compiles"}
 export function charge(boxes: uint32): uint32 {
     return checked(boxes * 75 + 25);
 }

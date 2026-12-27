@@ -33,7 +33,7 @@ The `js:` and `node:` names stay the same in Tsonic source. Each
 installed package supplies the implementations for this target.
 Put this program in `src/main.ts`.
 
-```ts sketch
+```ts {file="main.ts" target="csharp" prints="today.json 360\n"}
 import { console } from "js:globals";
 import { basename, join } from "node:path";
 import { parse } from "@tsonic/json";

@@ -19,7 +19,7 @@ Use a [slice](../collections/slices.md) when you want Tsonic to track
 a view’s lifetime. A raw pointer carries no loan. In `src/main.ts`,
 the last read of `values` keeps the list alive while the pointer is in use.
 
-```ts sketch
+```ts {file="main.ts" target="rust" entry="main" result="compiles"}
 import { pointer } from "@tsonic/pointers";
 
 export function main(): void {
