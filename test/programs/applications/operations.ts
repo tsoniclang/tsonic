@@ -107,7 +107,7 @@ export function programFor(input: owned<Inputs>, code: owned<Verified>): Program
     for (let i: uint32 = 0; i < input.arity; i += 1) args.append(input.rows.inputs.add(new Input(input.parameter, ownedPassing)));
     const signature = new CallSignature(input.rows.pool.run(args), false, input.result, ownedPassing, input.types.ownedBinding());
     input.rows.instances.append(new Instance(definition, application, ordinaryForm, signature, move(code)));
-    input.rows.entries.add(new Entry(module, "run", new Id<InstanceKey>(0)));
+    input.rows.entries.add(new Entry(module, "run", new Id<InstanceKey>(0), definition.origin));
     let sites = new Table<Node, Site>();
     for (let n: uint32 = 0; n < 4; n += 1) sites.append(new Site(module, n, n + 1));
     let lines = createList<Lines>();
